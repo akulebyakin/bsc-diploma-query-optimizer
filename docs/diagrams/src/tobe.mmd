@@ -1,0 +1,9 @@
+flowchart TD
+  A([Slow endpoint or alert]) --> B[Platform shows problem queries<br/>linked to class, method, endpoint]
+  B --> C[Platform generates candidate recommendations]
+  C --> D[Platform replays workload on isolated DB copy<br/>repeated runs, confidence interval]
+  D --> E{Verified effect}
+  E -- improves --> F[Developer reviews evidence<br/>before / after, side effects]
+  E -- neutral or degrades --> G[Recommendation rejected, reason shown]
+  F --> H[Developer applies change in code or migration]
+  H --> I([Metrics confirm effect])

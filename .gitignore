@@ -1,0 +1,12 @@
+.env
+*.log
+__pycache__/
+.venv/
+node_modules/
+target/
+build/
+.idea/
+.vscode/
+.DS_Store
+# raw interview data and consent forms must never be committed
+private/

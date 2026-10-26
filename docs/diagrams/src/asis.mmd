@@ -1,0 +1,13 @@
+flowchart TD
+  A([Slow endpoint reported<br/>or p95 alert]) --> B[Enable SQL logging or<br/>check pg_stat_statements]
+  B --> C[Pick top-N slowest<br/>queries manually]
+  C --> E[Find the Java code behind<br/>each query by hand]
+  E --> F[Run EXPLAIN ANALYZE on<br/>production-like data]
+  F --> G[Choose fix: index,<br/>fetch strategy or rewrite]
+  G --> H[Apply on staging,<br/>measure ad hoc]
+  H --> I{Better?}
+  I -- no --> G
+  I -- yes --> J[Deploy and<br/>watch metrics]
+  J -. side effects found later .-> A
+  classDef pain fill:#fde2e2,stroke:#c0392b,color:#000
+  class C,E,H,J pain

@@ -1,0 +1,38 @@
+<html><head><meta charset="utf-8"><style>
+body{margin:0;font-family:Arial,sans-serif;background:#fff;color:#222}
+.s{width:900px;border:2px solid #444;margin:0;padding:0;background:#fafafa}
+.h{background:#2b3a55;color:#fff;padding:10px 16px;font-size:16px;display:flex;justify-content:space-between}
+.b{padding:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border:1px solid #999;padding:6px 8px;text-align:left}
+th{background:#e4e8ef}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;color:#fff}
+.r{background:#c0392b}.o{background:#d68910}.g{background:#1e8449}
+.btn{display:inline-block;border:1px solid #2b3a55;padding:6px 12px;margin-right:8px;background:#fff;font-size:13px}
+.bar{height:18px;display:inline-block}
+.note{font-size:12px;color:#666;margin-top:8px}
+.box{border:1px solid #999;background:#fff;padding:10px;margin-bottom:12px;font-size:14px}
+pre{margin:0;font-size:13px;background:#f1f1f1;padding:8px}
+</style></head><body>
+<div class="s" id="m1"><div class="h"><span>Problem queries</span><span>Project: shop-service | Env: staging</span></div><div class="b">
+<div style="margin-bottom:10px">Endpoint: <span class="btn">GET /orders &#9660;</span> Type: <span class="btn">All &#9660;</span> Status: <span class="btn">Open &#9660;</span></div>
+<table><tr><th>#</th><th>Type</th><th>Query (normalized)</th><th>Calls</th><th>Total time</th><th>Code location</th><th></th></tr>
+<tr><td>1</td><td><span class="tag r">N+1</span></td><td>select ... from order_item where order_id=?</td><td>1 240</td><td>38%</td><td>OrderService.listOrders():57</td><td><span class="btn">Open</span></td></tr>
+<tr><td>2</td><td><span class="tag o">Seq scan</span></td><td>select ... from customer where email=?</td><td>310</td><td>21%</td><td>CustomerRepository.findByEmail</td><td><span class="btn">Open</span></td></tr>
+<tr><td>3</td><td><span class="tag o">Missing index</span></td><td>select ... from payment where status=? and created_at&gt;?</td><td>95</td><td>9%</td><td>PaymentQueries.recent():31</td><td><span class="btn">Open</span></td></tr></table>
+<div class="note">Mockup for US5.1 and US1.2 (illustrative data, not measurements)</div></div></div>
+<div class="s" id="m2"><div class="h"><span>Recommendation R-12: create index on customer(email)</span><span>Verdict: <b>IMPROVES</b></span></div><div class="b">
+<div class="box"><pre>CREATE INDEX CONCURRENTLY idx_customer_email ON customer (email);</pre></div>
+<table><tr><th>Metric</th><th>Before</th><th>After</th><th>Change</th><th>95% CI</th></tr>
+<tr><td>Query median, ms</td><td>--</td><td>--</td><td>-- x</td><td>[--, --]</td></tr>
+<tr><td>Workload p95, ms</td><td>--</td><td>--</td><td>-- %</td><td>[--, --]</td></tr>
+<tr><td>Write statements, median ms</td><td>--</td><td>--</td><td>-- %</td><td>[--, --]</td></tr></table>
+<div style="margin:12px 0"><span class="btn">Plan before</span><span class="btn">Plan after</span><span class="btn">Export report</span><span class="btn">Re-run verification</span></div>
+<div class="note">Runs: N = -- on isolated DB copy; placeholders until experiments are done. Mockup for US5.2 and US4.2</div></div></div>
+<div class="s" id="m3"><div class="h"><span>Live metrics</span><span>Window: last 15 min | Refresh: 5 s</span></div><div class="b">
+<table><tr><th>Endpoint</th><th>Calls/min</th><th>SQL per request</th><th>p95 latency</th><th>Trend</th></tr>
+<tr><td>GET /orders</td><td>--</td><td>--</td><td>-- ms</td><td><span class="bar" style="width:120px;background:#c0392b"></span></td></tr>
+<tr><td>GET /customers</td><td>--</td><td>--</td><td>-- ms</td><td><span class="bar" style="width:70px;background:#d68910"></span></td></tr>
+<tr><td>POST /payments</td><td>--</td><td>--</td><td>-- ms</td><td><span class="bar" style="width:40px;background:#1e8449"></span></td></tr></table>
+<div class="note">Mockup for US6.1 (values are placeholders)</div></div></div>
+</body></html>

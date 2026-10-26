@@ -1,0 +1,22 @@
+flowchart LR
+  Dev[Developer]:::user
+  Lead[Tech lead]:::user
+  Dba[DBA]:::user
+  Ops[DevOps engineer]:::user
+  P{{Platform<br/>detection, recommendation,<br/>verification by replay}}
+  App[Target Java application<br/>Spring + Hibernate + agent]:::ext
+  Db[(Target PostgreSQL<br/>schema, statistics, snapshot)]:::ext
+  Dock[Docker Engine<br/>isolated DB copies]:::ext
+  Llm[LLM provider API]:::ext
+  Dev -- review problems and evidence --> P
+  Lead -- approve, view reports --> P
+  Dba -- inspect plans and indexes --> P
+  Ops -- deploy, configure agent --> P
+  App -- executed SQL, code location, timings --> P
+  P -- schema and statistics requests --> Db
+  Db -- snapshot or sample data --> P
+  P -- start and stop DB copies --> Dock
+  P -- prompt: SQL, plan, schema, code --> Llm
+  Llm -- explanation, rewritten query --> P
+  classDef user fill:#e3f0ff,stroke:#2b6cb0,color:#000
+  classDef ext fill:#f0f0f0,stroke:#666,color:#000

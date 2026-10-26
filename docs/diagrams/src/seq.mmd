@@ -1,0 +1,25 @@
+sequenceDiagram
+  actor Dev as Developer
+  participant UI as Web UI
+  participant API as Platform API
+  participant An as Analyzer
+  participant Rg as Recommendation generator
+  participant Vf as Verification service
+  participant DB as Isolated DB copy
+  Dev->>UI: Open recommendation R
+  UI->>API: Request verification of R
+  API->>Vf: Start verification job
+  Vf->>DB: Start container from snapshot
+  loop N runs
+    Vf->>DB: Replay workload (baseline)
+    Vf->>DB: Apply R
+    Vf->>DB: Replay workload (with R)
+  end
+  Vf->>Vf: Compute speedup and confidence interval
+  alt R improves, no regression
+    Vf->>API: Verdict = improves
+  else neutral or degrades
+    Vf->>API: Verdict = rejected
+  end
+  API->>UI: Verdict, before/after metrics
+  UI->>Dev: Show evidence

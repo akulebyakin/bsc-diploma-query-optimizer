@@ -1,0 +1,28 @@
+# KPIs and non-functional requirements
+
+All values are **proposals** to be checked in a pilot. Reference machine: to be described (e.g. 4 vCPU, 16 GB RAM).
+
+## KPIs
+| KPI | Definition | Baseline | Target | Verification |
+|---|---|---|---|---|
+| KPI1 | Detection quality: precision TP/(TP+FP), recall TP/(TP+FN) of detected inefficient statements | B1 manual top 10 | Recall >= 0.90, precision >= 0.80, F1 above B1 | Exp.1: 3 apps, >= 30 injected defects |
+| KPI2 | Median speedup of accepted recommendations (median duration before / after; >= 10 runs, 95% CI) | B2, B3 without verification | Median >= 2x (reference: 2x median for manual fixes in Rails, another stack [Yang ICSE18]) | Exp.2 |
+| KPI3 | Harmful share: recommended changes whose replay shows slowdown > 5% of workload (95% CI above zero) / all shown | B2, B3 without verification | <= 5% for the platform | Exp.3, independent replay with new runs |
+| KPI4 | Time to locate code: median minutes from slow endpoint to naming class and method of the main offending statement | Manual with logs and pg_stat_statements | At least 50% shorter | Task test, >= 5 developers |
+
+## NFR
+| ID | Category | Requirement | Indicator and value | Method |
+|---|---|---|---|---|
+| NFR1 | Performance | Agent must not slow the target noticeably | p95 latency up <= 5%, CPU up <= 3%, default sampling, 200 req/s | Load test with/without agent, >= 10 runs, 95% CI |
+| NFR2 | Performance | Results soon after collection; verification in acceptable time | Problems for 100,000 statements visible within 60 s; 10 runs per variant on a snapshot <= 1 GB within 15 min | Timed tests on reference machine |
+| NFR3 | Measurement validity | Statistically sound verdicts | >= 10 runs per variant; 95% interval; baseline variation > 10% = inconclusive | Automated test with synthetic runs of known effect |
+| NFR4 | Privacy | Raw parameter values do not leave the application by default | 0 raw values in metadata DB for 100% of test statements | Automated scan after test suite |
+| NFR5 | Security | Authenticated access, protected transport | 100% endpoints need token or role; TLS >= 1.2; no high-severity dependency finding | Integration tests; dependency check in CI |
+| NFR6 | Availability | Platform available; agent fails safe | >= 99% in a 30-day pilot; 0 agent exceptions reach application code in fault injection | Uptime check; fault injection |
+| NFR7 | Usability, accessibility | Usable without training; WCAG 2.1 AA | SUS >= 68; >= 80% find code behind the most expensive statement unaided; 0 critical WCAG violations on 3 main screens | Usability test (>= 5 developers); automated a11y check |
+
+## Legal and ethical (summary of BA section 2.8)
+- Deployed by the user organization on its own infrastructure (confirm with supervisor); parameters masked in the agent (GDPR data minimization / protection by design). Verify article numbers against the official text.
+- Interviews: informed consent, anonymization, recordings only with permission, material kept out of the repository (`private/`).
+- LLM module off by default, sends masked statements, plans and schema only; local model allowed.
+- Dependency licenses recorded; avoid copyleft for the agent; check licenses of experimental apps.

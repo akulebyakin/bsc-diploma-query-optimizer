@@ -1,0 +1,49 @@
+# CONTEXT (read this first)
+
+Last updated: 2026-10-26. Keep this file to one page. Details live in `docs/`.
+
+## Project
+- **Author:** Andrei Kulebiakin, 5th year, Informatics, European Humanities University (EHU). Individual project.
+- **Supervisor:** Prof. Yurii V. Mishcheriakov (check spelling on the title page).
+- **Level:** Bachelor or Master - to be confirmed (title page placeholder).
+- **Title:** Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient Database Queries in Java Applications.
+- **Language of all deliverables:** English. Working chat with the owner: Russian.
+
+## One-paragraph idea
+Spring/Hibernate applications often suffer from inefficient SQL (N+1, full table scans, missing indexes). Existing tools either detect without measuring (application level) or recommend from planner cost estimates (index advisors). The platform collects executed SQL with code location through a Java agent, detects problems, generates recommendations (index, ORM change, query rewrite, LLM-assisted) and **verifies each recommendation by replaying the workload on an isolated PostgreSQL copy** with repeated runs and a confidence interval. Only changes with a measured positive effect are recommended.
+
+## Research question
+Does a verification-based approach (replay on a DB copy with a statistical verdict) improve detection accuracy, speedup and the share of harmful recommendations compared with manual selection of the slowest queries, static recommendations and LLM recommendations without verification?
+
+## Problems -> goals -> KPIs
+| Problem | Goal | KPI (target = proposal, to be tested) |
+|---|---|---|
+| PR1 SQL cannot be traced quickly to Java code | BG1 | KPI4 time to locate code: at least 50% shorter than manual |
+| PR2 N+1 invisible in review and on small data | BG2 | KPI1 detection recall >= 0.90, precision >= 0.80, F1 above B1 |
+| PR3 recommendations are not checked on real execution | BG3 | KPI2 median speedup >= 2x; KPI3 harmful share <= 5% |
+| PR4 effect measured ad hoc, no repeated runs | BG4 | KPI2, KPI3 |
+
+## Stack and scope (decided)
+Java 17+, Spring Boot 3.x, Hibernate 6.x (confirm), PostgreSQL (target and metadata DB), Docker Compose. Out of scope: other languages/DBs, cross-service tracing, locking problems, automatic application of changes. See `docs/decisions/`.
+
+## Baselines
+B1 manual top-10 by total time; B2 static recommendations (ORM rules, planner-cost index advice); B3 LLM recommendations without verification; P proposed approach (same candidate generators + verification gate).
+
+## Deadlines
+| Date | What |
+|---|---|
+| 2026-10-30 | BA block (Introduction, Ch.1, Ch.2) as one DOCX `BA_Kulebiakin_Andrei.docx`, 15-20 pages, English. E-mail subject: `Diplom [BA] Kulebiakin Andrei` |
+| 2026-11-09..17 | Online defense: English talk (5 min per the message; defense PDF says 5-7 - confirm), 8 slides + title slide |
+
+## Current stage
+BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the student must replace yellow placeholders with own data (interviews, survey, tool trial). Next: slides and talk, interview guide, then implementation and experiments.
+
+## Where things are
+- Rules for any agent: `AGENTS.md`
+- Plan and tasks: `PLAN.md` and the GitHub Project (https://github.com/users/akulebyakin/projects/5)
+- Session journal: `LOG.md`
+- Decisions (ADR): `docs/decisions/`
+- Requirements, backlog, NFR, risks: `docs/requirements/`
+- Sources and their verification status: `docs/literature.md`
+- Thesis text: `docs/thesis/`
+- Diagrams and mockups: `docs/diagrams/`
