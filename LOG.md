@@ -7,3 +7,4 @@ Append-only session journal. Newest entry at the bottom. Format: date - agent - 
 - Files: whole repository initial content.
 - Next: owner collects interviews/survey/tool trial and fills yellow placeholders; verify sources; cut to 15-20 pages; then slides and talk.
 - Open questions: Bachelor or Master; talk length 5 vs 5-7 min; citation style confirmation; Hibernate/Spring versions; LLM budget; which 3 open-source apps (licenses).
+- Also: created GitHub issues #1-#14 (BA tasks, defense, epics E1-E7, literature, dataset). GitHub Projects v2 cannot be edited from agent sessions (GraphQL blocked), so issues must be added to the Project by hand or by an auto-add workflow.
