@@ -38,7 +38,7 @@ Act as scientific supervisor, technical architect and critical reviewer of a Com
 | `src/`, `tests/` | coding agent | review |
 | `docs/experiments/`, `docs/requirements/` | reviewer/analysis agent | propose changes |
 | `CONTEXT.md`, `PLAN.md`, `LOG.md` | everyone (small edits, append-only for LOG) | |
-Roles are not fixed to a vendor; record which agent took which area in `LOG.md`.
+Roles are not fixed to a vendor; record in `LOG.md` which role (e.g. writing role, coding role, review role) took which area. Do not name the tool or model.
 
 ## Language
 Repository content: English. Conversation with the owner: Russian unless the owner writes in English.
