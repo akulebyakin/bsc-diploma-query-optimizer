@@ -1,0 +1,62 @@
+# ADR 0005: Replay design - workload, snapshot, isolation and measurement protocol
+
+- Status: accepted
+- Date: 2026-10-28
+- Deciders: owner
+- Resolves the open question "replay design" of ADR 0002.
+- Refines the BA-block wording of US2.2 (execution plans are taken on the snapshot copy, not on the target database); BA text unchanged.
+
+## Context
+Verification (US4.1) replays a workload before and after a change on an isolated PostgreSQL copy. Constraints:
+- Bind values are masked in the application (ADR 0004), so the platform has no real parameter values.
+- An N+1 fix changes the SQL that the ORM emits, so the captured statements cannot be replayed unchanged on the "after" side.
+- One developer, a laptop, Docker, no paid cloud (A4); measurement noise is high (R3).
+
+## Options
+
+### Workload capture
+| Criterion | A. Trace replay (captured statements of a window, original order) | B. Scripted SQL scenario per application | C. HTTP replay against the application (before/after builds) |
+|---|---|---|---|
+| Fidelity | Real statement mix and frequencies | Low, author bias | Highest (includes ORM behaviour) |
+| Effort | Medium | Low per app, does not scale | High: patched application, application container |
+| Privacy | Good (value shapes only) | Good | Good |
+| N+1 fix | Before side captured; after side as equivalent SQL | Yes | True fix |
+
+### Snapshot and isolation
+| Criterion | A. `pg_restore` per run | B. One container per job, restore once into a template database, `CREATE DATABASE ... TEMPLATE` per variant | C. Docker volume or image per snapshot |
+|---|---|---|---|
+| Isolation | Full | New container per job; separate database per variant | Full |
+| Speed for 1 GB | Slow | Fast file copy | Fast after build |
+| Complexity | Low | Low | Medium, Docker-specific |
+
+## Decision
+Workload option A, snapshot option B, with the following protocol.
+
+**Workload.** The replayed workload is focused on the recommendation: statements of the capture window that touch the affected tables, in captured order. The MVP replays SELECT statements only; write statements (index write overhead, US4.4) are Should.
+
+**Parameters.** Values are synthesized from the snapshot with a fixed seed, guided by the value shape sent by the starter (e.g. `col = ?` gets values sampled from that column; a shape with a trailing `%` gets a prefix of an existing value plus `%`).
+
+**N+1 after-variant.** Generated as the SQL the proposed ORM change would emit: a batch fetch `... WHERE fk IN (?, ..., ?)` (as with `@BatchSize` or `hibernate.default_batch_fetch_size`) or the `JOIN FETCH` statement.
+
+**Snapshot.** A `pg_dump -Fc` file registered per project. A registered snapshot is required before analysis: execution plans for full-scan detection (US2.2) are obtained with `EXPLAIN (FORMAT JSON)` on a copy restored from the snapshot. The platform never connects to the target database.
+
+**Isolation.** One new PostgreSQL container per verification job, restored once into a template database; each variant gets its own database cloned from the template. `ANALYZE` after restore and after applying the change. Each measured run executes inside `BEGIN ... ROLLBACK`.
+
+**Measurement protocol.**
+- Container resources fixed and recorded (default `--cpus=2 --memory=2g`), fixed PostgreSQL settings (`jit=off`, autovacuum off during measurement, explicit `shared_buffers`), image pinned by digest.
+- Warm-up: 3 discarded runs per variant. Measured: n >= 10 runs per variant (configurable, lower values rejected).
+- Before and after runs are interleaved; the order is randomized with a fixed, recorded seed.
+- One run = client-side wall time of the focused workload over JDBC. If a run is shorter than about 50 ms, the workload is repeated inside the run.
+- For every run the number of statements (= round trips) is recorded.
+- A configurable fixed per-statement latency (default 0 ms) is added on the client side. Replay over loopback hides most of the round-trip cost that dominates N+1 in real deployments; for N+1 verification the latency is set explicitly and recorded with the result.
+- Stored evidence: all raw run times, statement counts, latency setting, seeds, container limits, image digest, snapshot hash.
+
+## Consequences
+- Verdicts measure database execution plus round trips on a copy; they are evidence, not a guarantee for production (R2).
+- Limitations to state in the thesis:
+  - Synthetic parameters may differ from the production distribution of values and selectivity.
+  - The N+1 after-variant is an SQL-level equivalent; Hibernate hydration and the exact SQL of the real fix are not measured. HTTP-level replay (option C) is future work.
+  - The added per-statement latency is a model of network cost, not a measurement; its value changes the N+1 effect size and is reported with every N+1 verdict.
+  - Runs are rolled back, so commit cost is not measured; SELECT-only replay ignores write overhead of indexes in the MVP.
+  - A laptop with Docker is noisy; many verdicts may be `inconclusive` (see ADR 0006).
+- A project without a registered snapshot cannot be analyzed for full scans or verified.

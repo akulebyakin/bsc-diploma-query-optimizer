@@ -2,7 +2,7 @@
 
 Diploma project (EHU, Informatics): **Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient Database Queries in Java Applications**.
 
-A Java agent collects SQL from Spring/Hibernate applications, the platform detects inefficient queries (N+1, full scans, missing indexes), generates recommendations and verifies each one by replaying the workload on an isolated PostgreSQL copy with repeated runs and a confidence interval.
+An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, ADR 0004) collects SQL from Spring/Hibernate applications, the platform detects inefficient queries (N+1, full scans, missing indexes), generates recommendations and verifies each one by replaying the workload on an isolated PostgreSQL copy with repeated runs and a confidence interval.
 
 ## Start here
 - `CONTEXT.md` - one-page summary of the project and current state
@@ -22,4 +22,4 @@ src/  tests/         implementation (not started)
 ```
 
 ## Status
-Planning stage; BA block in preparation (due 2026-10-30). Implementation has not started. Installation and reproduction instructions will be added with the first code.
+Planning stage; BA block in preparation (due 2026-10-30). Architecture decided (ADR 0001-0007); implementation starts after 2026-10-30. A spike on Spring PetClinic is described in `bench/petclinic/README.md`. Installation and reproduction instructions will be added with the first code.
