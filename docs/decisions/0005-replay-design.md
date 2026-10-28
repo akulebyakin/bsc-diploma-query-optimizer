@@ -38,6 +38,8 @@ Workload option A, snapshot option B, with the following protocol.
 
 **N+1 after-variant.** Generated as the SQL the proposed ORM change would emit: a batch fetch `... WHERE fk IN (?, ..., ?)` (as with `@BatchSize` or `hibernate.default_batch_fetch_size`) or the `JOIN FETCH` statement.
 
+**N+1 parameters.** Child statement parameters are not sampled independently. Within each run the parent statement is executed first and the child parameters (e.g. `pet_id`) are taken from its result, as the ORM does. The before-variant issues one child statement per parent row with these ids; the `IN (...)` after-variant uses exactly the same ids. Both variants therefore read the same rows.
+
 **Snapshot.** A `pg_dump -Fc` file registered per project. A registered snapshot is required before analysis: execution plans for full-scan detection (US2.2) are obtained with `EXPLAIN (FORMAT JSON)` on a copy restored from the snapshot. The platform never connects to the target database.
 
 **Isolation.** One new PostgreSQL container per verification job, restored once into a template database; each variant gets its own database cloned from the template. `ANALYZE` after restore and after applying the change. Each measured run executes inside `BEGIN ... ROLLBACK`.
@@ -56,6 +58,7 @@ Workload option A, snapshot option B, with the following protocol.
 - Limitations to state in the thesis:
   - Synthetic parameters may differ from the production distribution of values and selectivity.
   - The N+1 after-variant is an SQL-level equivalent; Hibernate hydration and the exact SQL of the real fix are not measured. HTTP-level replay (option C) is future work.
+  - N+1 child ids come from the parent result on the snapshot, so the number of child statements per run follows the snapshot data (and the synthesized parent parameters), not the counts captured in the application. Repeat counts in verification can differ from those reported by detection; both are stored.
   - The added per-statement latency is a model of network cost, not a measurement; its value changes the N+1 effect size and is reported with every N+1 verdict.
   - Runs are rolled back, so commit cost is not measured; SELECT-only replay ignores write overhead of indexes in the MVP.
   - A laptop with Docker is noisy; many verdicts may be `inconclusive` (see ADR 0006).
