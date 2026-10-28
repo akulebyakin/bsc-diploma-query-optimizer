@@ -5,7 +5,7 @@ Spike done on 2026-10-28 (PLAN.md Phase 2a, step 2). Purpose: check whether PetC
 ## Pinned version
 - Repository: https://github.com/spring-projects/spring-petclinic (license: Apache-2.0, `LICENSE.txt`)
 - Commit: `66747e344ec6d4ec5fce2c603c1b61eeeadda8ff` (2025-10-14), the last commit on the first-parent history of `main` that uses **Spring Boot 3.5.6**. Hibernate ORM reported at start-up: 6.6.29.Final.
-- Why not the current `main`: at the time of the spike `main` (`500158f7`, 2026-09-29) uses Spring Boot 4.1.0. CONTEXT.md and ADR 0003 assume Spring Boot 3.x / Hibernate 6.x. Whether the starter should also support Boot 4 is an open question.
+- Why not the current `main`: at the time of the spike `main` (`500158f7`, 2026-09-29) uses Spring Boot 4.1.0. CONTEXT.md and ADR 0003 assume Spring Boot 3.x / Hibernate 6.x. Decision (2026-10-28): Spring Boot 4 / Hibernate 7 is out of MVP scope and recorded as a limitation and future work (ADR 0004).
 - PostgreSQL image: `postgres:18.0` (the image named in the pinned commit's `docker-compose.yml`), digest `sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c`. Database collation `en_US.utf8`.
 
 ## Environment
@@ -43,7 +43,7 @@ Seeded (`setseed(0.42)`) generator on top of PetClinic's data: 100,000 owners wi
 | `GET /owners/500` | 8 | 6 | 0 |
 
 - The `visits` N+1 reaches the US2.1 threshold of 10 on the owner list page.
-- The `pets` N+1 is capped at 5 by the fixed page size, so it stays below the threshold of 10. It is a real N+1 that the default threshold misses; report it as a detection limitation, or discuss the threshold.
+- The `pets` N+1 is capped at 5 by the fixed page size, so it stays below the threshold of 10. Decision (2026-10-28): the threshold stays at 10; this is recorded as a **known detector miss** (a real N+1 not reported by US2.1) and counted as a false negative in Exp.1.
 - On the original 10-owner data set the `visits` repeat count is below 10, so scaled data are needed for detection too.
 
 ### 2. Missing index: present naturally (with scaled data)

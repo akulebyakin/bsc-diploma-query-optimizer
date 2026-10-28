@@ -32,6 +32,6 @@ Design constraints that follow from requirements:
 ## Consequences
 - US1.1 acceptance criterion changes from "start-up parameter" to "dependency plus configuration properties, no source change" (updated in `docs/requirements/backlog.md`).
 - Only statements issued through the wrapped Spring-managed `DataSource` are collected. Applications that create connections elsewhere are out of scope.
-- The starter targets Java 17 and Spring Boot 3.x; other frameworks need their own integration.
+- The starter targets Java 17 and Spring Boot 3.x with Hibernate 6.x; other frameworks need their own integration. Spring Boot 4 / Hibernate 7 is out of MVP scope and listed as a limitation and future work (decided 2026-10-28; the current PetClinic `main` already uses Boot 4.1, so the MVP uses the last Boot 3.x commit, see `bench/petclinic/README.md`).
 - Overhead (NFR1) must still be measured; a proxy is not free.
 - Future work: bytecode instrumentation for applications that cannot take a dependency.

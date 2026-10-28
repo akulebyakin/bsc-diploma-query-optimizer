@@ -14,3 +14,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - agent - 
 - Files: `docs/decisions/0004-0007`, `docs/requirements/backlog.md`, `docs/requirements/nfr-and-kpi.md`, `CONTEXT.md`, `README.md`, `PLAN.md`, `bench/petclinic/README.md`, `bench/petclinic/scale-data.sql`, `LOG.md`.
 - Next: after 2026-10-30, PLAN.md Phase 2a step 3 (Maven skeleton, docker-compose, Flyway), then US7.1.
 - Open questions: support Spring Boot 4 / Hibernate 7 in the starter (current PetClinic `main` is Boot 4.1)? The `pets` N+1 is capped at 5 by page size and stays below the US2.1 threshold of 10 - keep the threshold and report it as a miss, or lower it? Whether to update the BA text for US1.1, US2.2, US4.2, KPI2, KPI3 (owner decides). Docker runs through colima, which was stopped at session start and was started for the spike.
+
+## 2026-10-28 - architecture and coding role (PR #15 review fixes)
+- Done: owner review of PR #15. LOG and AGENTS.md record roles, not tools. ADR 0005: N+1 child parameters taken from the parent result within the same run, same ids for the `IN (...)` after-variant, consequence added to limitations. ADR 0006: CV gate precedes interval rules (known conservative choice, kept from BA wording); practical significance note (UI and reports show point estimate and CI). Open questions resolved: Spring Boot 4 / Hibernate 7 out of MVP scope (limitation, future work, ADR 0004); N+1 threshold stays 10, PetClinic `pets` N+1 recorded as a known detector miss.
+- Files: `AGENTS.md`, `LOG.md`, `PLAN.md`, `docs/decisions/0004`, `0005`, `0006`, `bench/petclinic/README.md`.
+- Next: merge PR #15; after 2026-10-30 PLAN.md Phase 2a step 3.
+- Open questions: whether to update the BA text for US1.1, US2.2, US4.2, KPI2, KPI3 (owner decides).

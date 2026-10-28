@@ -63,7 +63,7 @@ Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, A
 4. [ ] US7.1 project registration and token (401 on invalid token, nothing stored)
 5. [ ] Starter: US1.1 (adjusted), US1.2, US1.4, US1.3 hook; tests: masking, code location, fault injection (collector down, network cut)
 6. [ ] Ingest and storage; NFR4 scan test (no raw bind value in logs or metadata DB)
-7. [ ] Detection US2.1 (N+1, threshold 10) and US2.2 (EXPLAIN on snapshot copy, row threshold)
+7. [ ] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold)
 8. [ ] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified`
 9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests
 10. [ ] UI US5.1, US5.2 (Thymeleaf + htmx)
