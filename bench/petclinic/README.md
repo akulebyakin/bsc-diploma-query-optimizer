@@ -11,7 +11,15 @@ Spike done on 2026-10-28 (PLAN.md Phase 2a, step 2). Purpose: check whether PetC
 ## Environment
 macOS 26.6.2, Apple M4; colima 0.10.3 (6 CPU, 12 GiB), Docker Engine 29.5.2; Temurin 21.0.5 (PetClinic compiled with `--release 17`); PetClinic's own Maven wrapper.
 
-## Commands
+## Rerun the spike
+```bash
+bench/petclinic/spike.sh
+```
+The script builds PetClinic at the pinned commit (its tests are skipped), starts a fresh `postgres:18.0` container, creates the scaled data set twice and compares fingerprints, starts PetClinic on it, sends each probe request 3 times and counts the statements per request from the Hibernate SQL log, then runs `EXPLAIN ANALYZE` for the owner search with and without a `text_pattern_ops` index. The container is removed at the end. The report goes to `results/spike-<timestamp>.txt` with date, repository commit, PetClinic commit, image digest and versions; the build and the app log stay in `target/spike/` (not committed). Settings can be overridden through environment variables at the top of the script.
+
+Limits of the method: statement counts come from the Hibernate log, not from the platform collector; all timings are single runs on a warm cache and are not measurements of an effect.
+
+## Commands (manual spike of 2026-10-28)
 ```bash
 git clone https://github.com/spring-projects/spring-petclinic.git
 cd spring-petclinic && git checkout 66747e344ec6d4ec5fce2c603c1b61eeeadda8ff
