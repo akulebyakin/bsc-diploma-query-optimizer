@@ -1,6 +1,6 @@
 # LOG
 
-Append-only session journal. Newest entry at the bottom. Format: date - agent - done - files - next - open questions.
+Append-only session journal. Newest entry at the bottom. Format: date - role - done - files - next - open questions.
 
 ## 2026-10-26 - planning/writing agent
 - Done: studied BA and defense requirements; created Google Doc template and a filled example for the chosen topic; generated 4 diagrams and 3 mockups; set up this repository (CONTEXT, AGENTS, PLAN, ADRs, backlog, NFR, risks, literature status).
