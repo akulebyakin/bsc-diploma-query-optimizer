@@ -29,3 +29,9 @@
 - Status: UNVERIFIED (the write-overhead claim is made for the same reason in P5 of the BA text citing [10], [13]; check what these pages actually say)
 - Source: [10], [13] (check), PostgreSQL docs
 - Use in thesis: pain point P5; US4.4 (Should) measures write overhead; "recommend dropping unused indexes" is future work
+
+### Hypothetical indexes as a cheap pre-screen
+- Claim: the HypoPG extension creates hypothetical indexes that the planner considers in plain `EXPLAIN` (without `ANALYZE`) without building them; a candidate index the planner would not use could be dropped before the full replay verification, which saves replay time.
+- Status: UNVERIFIED (idea; HypoPG behaviour not checked, and a planner-cost filter can discard an index that would help, which is the weakness the verification gate addresses)
+- Source: to be added (see `learning-resources.md`, P2: J. Rouhaud's article and the HypoPG repository)
+- Use in thesis: future work or an optional pre-filter before ADR 0005 replay; if used, measure how many verified improvements the filter would have discarded

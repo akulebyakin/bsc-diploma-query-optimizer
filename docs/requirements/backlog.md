@@ -1,6 +1,6 @@
 # Backlog: 7 epics, 24 user stories
 
-M = Must, S = Should, C = Could, W = Won't (this release). Same wording as Appendix A of the BA document.
+M = Must, S = Should, C = Could, W = Won't (this release). Based on Appendix A of the BA document. Since PR #15, US1.1, US2.2 and US4.2 here differ from the BA text; the BA requirements say Appendix A must match section 2.5, so the owner decides which wording goes into both before submission.
 
 | Epic | Name | Problems / goals / KPIs | Stories |
 |---|---|---|---|

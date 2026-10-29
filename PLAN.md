@@ -12,12 +12,13 @@ Mirror of the GitHub Project (https://github.com/users/akulebyakin/projects/5). 
 - [ ] Verify all sources in `docs/literature.md` (open every primary page)
 - [ ] Cut main text to 15-20 pages after page setup (A4, margins 25/10/20/20 mm)
 - [ ] Insert 7 images, TOC, page numbers; fill AI-use statement truthfully
-- [ ] Confirm with supervisor: Bachelor/Master, citation style (IEEE), name spelling, scope, KPI targets
-- [ ] Export DOCX `BA_Kulebiakin_Andrei.docx`, send with subject `Diplom [BA] Kulebiakin Andrei`
+- [ ] Confirm with supervisor: English spelling of his name and degree on the title page, citation style for the final thesis (BA block: IEEE, allowed by the BA requirements), scope, KPI targets. Level resolved: bachelor project (`docs/university/requirements-and-deadlines.md`)
+- [ ] Export DOCX `BA_Kulebiakin_Andrei.docx`, send by 2026-10-30 (inclusive) to the experts Katsiaryna.Shylina@esdc.lt and Elena.Nekrash@esdc.lt, subject `Diplom [BA] Kulebiakin Andrei`, single attachment, body: full name, topic, supervisor
 
-## Phase 1 - Defense of BA (2026-11-09..17)
+## Phase 1 - Defense of BA (2026-11-09..17, date not in the university documents; confirm)
 - [ ] Slides: title + 8 (map: 1 Intro, 2 Intro, 3 §1.1/2.2, 4 §1.3/1.4, 5 §2.1/2.3, 6 §2.5/2.6, 7 §2.7/2.8, 8 §2.4/2.9)
-- [ ] English talk, timed to 5 min (confirm 5 vs 5-7)
+- [ ] English talk, 5-7 min per the defense requirements (aim for 5); backup slides: full analog table, backlog, risk table, use case text
+- [ ] Each slide cites its thesis section at the bottom; at most 30 words per slide
 - [ ] Q&A preparation: likely committee questions per slide
 
 ## Phase 2 - Thesis development (after BA)
@@ -71,7 +72,7 @@ Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, A
 
 Quality rules for the MVP: fail-open starter with fault-injection test (NFR6); raw bind values never logged or stored, with automated test (NFR4); verdict logic pure and unit-tested with synthetic data of known effect (NFR3); measured numbers always carry command, commit and date; no invented results.
 
-MVP risks: PetClinic lacks a natural N+1 or missing index (inject only with owner approval, labeled as injected); synthetic parameters unrealistic; laptop noise -> many `inconclusive`; SQL-level N+1 after-variant differs from real ORM behaviour; Docker socket in platform; starter destabilizes target app.
+MVP risks: PetClinic defects found by the spike depend on the seeded scaled data and the pinned commit (`bench/petclinic/README.md`); the `pets` N+1 is a known detector miss; `schema.sql` adds a duplicate index on every restart, so snapshots must come from a freshly initialised database; synthetic parameters unrealistic; laptop noise -> many `inconclusive`; SQL-level N+1 after-variant differs from real ORM behaviour; Docker socket in platform; starter destabilizes target app.
 
 Cut order for the MVP if time is short: Hibernate metamodel export (name table/FK instead of entity association), bootstrap sensitivity check, UI polish, separate analysis copy (reuse verification container), Docker Compose for the platform itself. Never cut: isolated replay, >= 10 runs, CI, verdict rule, NFR3 test, masking, fail-open.
 
