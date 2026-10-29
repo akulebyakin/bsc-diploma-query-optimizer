@@ -32,3 +32,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/university/*`, `AGENTS.md`, `CONTEXT.md`, `PLAN.md`, `README.md`, `LOG.md`, `docs/thesis/README.md`, `docs/requirements/backlog.md`, `docs/knowledge/learning-resources.md`, `docs/knowledge/sql-optimization.md`, `docs/knowledge/future-work.md`.
 - Next: owner submits the BA block by 2026-10-30; confirm the open questions in `docs/university/requirements-and-deadlines.md`.
 - Open questions: English spelling of the supervisor's name; one or both expert addresses; citation style for the final thesis (IEEE vs. Chicago); defense date; deadlines after the defense.
+
+## 2026-10-29 - coding role
+- Done: turned the manual PetClinic spike into a rerunnable script `bench/petclinic/spike.sh` (pinned commit, fresh PostgreSQL container, scaled data created twice with fingerprint comparison, statements per request from the Hibernate SQL log with 3 repeats per URL, EXPLAIN ANALYZE with and without a `text_pattern_ops` index, report with date, commits, image digest and versions). Reference run from commit `8a006f0` reproduces the 2026-10-28 findings (report in `bench/petclinic/results/`).
+- Files: `bench/petclinic/spike.sh`, `bench/petclinic/README.md`, `bench/petclinic/results/spike-20261029-215711.txt`, `LOG.md`.
+- Next: after 2026-10-30, PLAN.md Phase 2a step 3 (Maven skeleton).
+- Open questions: none new.
