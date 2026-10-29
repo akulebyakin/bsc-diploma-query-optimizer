@@ -1,6 +1,6 @@
 # CONTEXT (read this first)
 
-Last updated: 2026-10-26. Keep this file to one page. Details live in `docs/`.
+Last updated: 2026-10-28. Keep this file to one page. Details live in `docs/`.
 
 ## Project
 - **Author:** Andrei Kulebiakin, 5th year, Informatics, European Humanities University (EHU). Individual project.
@@ -10,7 +10,7 @@ Last updated: 2026-10-26. Keep this file to one page. Details live in `docs/`.
 - **Language of all deliverables:** English. Working chat with the owner: Russian.
 
 ## One-paragraph idea
-Spring/Hibernate applications often suffer from inefficient SQL (N+1, full table scans, missing indexes). Existing tools either detect without measuring (application level) or recommend from planner cost estimates (index advisors). The platform collects executed SQL with code location through a Java agent, detects problems, generates recommendations (index, ORM change, query rewrite, LLM-assisted) and **verifies each recommendation by replaying the workload on an isolated PostgreSQL copy** with repeated runs and a confidence interval. Only changes with a measured positive effect are recommended.
+Spring/Hibernate applications often suffer from inefficient SQL (N+1, full table scans, missing indexes). Existing tools either detect without measuring (application level) or recommend from planner cost estimates (index advisors). The platform collects executed SQL with code location through an in-process collector (Spring Boot starter wrapping the JDBC `DataSource`), detects problems, generates recommendations (index, ORM change, query rewrite, LLM-assisted) and **verifies each recommendation by replaying the workload on an isolated PostgreSQL copy** with repeated runs and a confidence interval. Only changes with a measured positive effect are recommended.
 
 ## Research question
 Does a verification-based approach (replay on a DB copy with a statistical verdict) improve detection accuracy, speedup and the share of harmful recommendations compared with manual selection of the slowest queries, static recommendations and LLM recommendations without verification?
@@ -24,7 +24,7 @@ Does a verification-based approach (replay on a DB copy with a statistical verdi
 | PR4 effect measured ad hoc, no repeated runs | BG4 | KPI2, KPI3 |
 
 ## Stack and scope (decided)
-Java 17+, Spring Boot 3.x, Hibernate 6.x (confirm), PostgreSQL (target and metadata DB), Docker Compose. Out of scope: other languages/DBs, cross-service tracing, locking problems, automatic application of changes. See `docs/decisions/`.
+Java 17+, Spring Boot 3.x, Hibernate 6.x (confirm), PostgreSQL (target and metadata DB), Docker Compose. Collector = data source proxy starter (ADR 0004). Replay = focused trace replay, SELECT-only in the MVP, snapshot restored into a fresh container per job (ADR 0005). Verdict = Welch interval on log times, ratio of geometric means, neutral margin [0.95, 1.05] (ADR 0006). Platform = Spring Boot monolith + Thymeleaf + htmx, Maven (ADR 0007). Out of scope: other languages/DBs, cross-service tracing, locking problems, automatic application of changes. See `docs/decisions/`.
 
 ## Baselines
 B1 manual top-10 by total time; B2 static recommendations (ORM rules, planner-cost index advice); B3 LLM recommendations without verification; P proposed approach (same candidate generators + verification gate).
@@ -36,7 +36,7 @@ B1 manual top-10 by total time; B2 static recommendations (ORM rules, planner-co
 | 2026-11-09..17 | Online defense: English talk (5 min per the message; defense PDF says 5-7 - confirm), 8 slides + title slide |
 
 ## Current stage
-BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the student must replace yellow placeholders with own data (interviews, survey, tool trial). Next: slides and talk, interview guide, then implementation and experiments.
+BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the student must replace yellow placeholders with own data (interviews, survey, tool trial). Next: slides and talk, interview guide. MVP (vertical slice on Spring PetClinic, PLAN.md Phase 2a): ADR 0004-0007 and PetClinic spike done 2026-10-28 (`bench/petclinic/README.md`); code starts after 2026-10-30.
 
 ## Where things are
 - Rules for any agent: `AGENTS.md`

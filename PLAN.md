@@ -37,6 +37,44 @@ Each step: what, why, result, dependencies, done-criterion are in the ADR/issue.
 13. [ ] Thesis writing (structure: Introduction, Problem, Background, Related Work, Methodology, System Design, Implementation, Experimental Setup, Results, Discussion, Limitations, Conclusion, Future Work; follow official EHU guidelines when they differ)
 14. [ ] Presentation and defense preparation
 
+## Phase 2a - MVP vertical slice (agreed 2026-10-28)
+Goal: one end-to-end run on Spring PetClinic (PostgreSQL) that produces a verified verdict for one index recommendation and one N+1 fix. Decisions: ADR 0004-0007. Code starts after 2026-10-30.
+
+Components and data flow:
+```
+ Target app (PetClinic, source unchanged)                Platform (Spring Boot monolith)
+ qopt-starter: request filter (endpoint, request id)     ingest API (project token, 401)
+   DataSource proxy -> SQL, duration, app frame,  -----> metadata PostgreSQL (Flyway)
+   value shapes only (no bind values)          HTTPS     analyzer: fingerprint, N+1 per request,
+   per-request Sampler, bounded async queue,   JSON        full scan via EXPLAIN on snapshot copy
+   fail-open                                              recommender: CREATE INDEX, N+1 fix + SQL after-variant
+        | JDBC                                            verifier: container per job, replay before/after,
+        v                                                   >= 10 runs, Welch-log CI, verdict
+ Target PostgreSQL --pg_dump (scaled, seeded)--> snapshot --> isolated PostgreSQL containers
+                                                          web UI: problem list, before/after comparison
+```
+
+Layout (Maven multi-module at repo root): `qopt-protocol/` (event records, Java 17), `qopt-starter/` (Java 17), `qopt-platform/` (Java 21; `verify.stats` is pure Java), `bench/petclinic/` (pinned app, scaler, seeded workload, snapshot, `run-e2e.sh`), `docker-compose.yml`, `.env.example`.
+
+Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, ADRs after each module):
+1. [x] ADR 0004-0007, backlog/KPI updates (2026-10-28)
+2. [x] Spike: PetClinic `66747e34` (Boot 3.5.6) on PostgreSQL 18.0; natural N+1 (`Pet.visits`) and natural missing-index candidate (`owners.last_name` prefix LIKE) found with seeded scaled data; no injection needed (2026-10-28, `bench/petclinic/README.md`)
+3. [ ] Skeleton: parent POM with pinned versions, modules, docker-compose, Flyway baseline, README run section
+4. [ ] US7.1 project registration and token (401 on invalid token, nothing stored)
+5. [ ] Starter: US1.1 (adjusted), US1.2, US1.4, US1.3 hook; tests: masking, code location, fault injection (collector down, network cut)
+6. [ ] Ingest and storage; NFR4 scan test (no raw bind value in logs or metadata DB)
+7. [ ] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold)
+8. [ ] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified`
+9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests
+10. [ ] UI US5.1, US5.2 (Thymeleaf + htmx)
+11. [ ] One-script defense demo: slow endpoint -> problem with code location -> recommendation -> replay -> before/after with CI (`bench/petclinic/run-e2e.sh`); pilot record `docs/experiments/E0-mvp-pilot.md`
+
+Quality rules for the MVP: fail-open starter with fault-injection test (NFR6); raw bind values never logged or stored, with automated test (NFR4); verdict logic pure and unit-tested with synthetic data of known effect (NFR3); measured numbers always carry command, commit and date; no invented results.
+
+MVP risks: PetClinic lacks a natural N+1 or missing index (inject only with owner approval, labeled as injected); synthetic parameters unrealistic; laptop noise -> many `inconclusive`; SQL-level N+1 after-variant differs from real ORM behaviour; Docker socket in platform; starter destabilizes target app.
+
+Cut order for the MVP if time is short: Hibernate metamodel export (name table/FK instead of entity association), bootstrap sensitivity check, UI polish, separate analysis copy (reuse verification container), Docker Compose for the platform itself. Never cut: isolated replay, >= 10 runs, CI, verdict rule, NFR3 test, masking, fail-open.
+
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
 - **Extended:** Should stories (10) - sampling, missing-index ranking, query rewrite, LLM assistant, write-overhead report, plans view, live metrics, roles.
