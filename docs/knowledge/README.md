@@ -18,5 +18,6 @@ Status meaning: `verified` = primary source opened, date noted; `UNVERIFIED` = g
 - `sql-optimization.md` - plans and indexes (recommender, Chapter 1.2)
 - `orm-vs-sql.md` - when the ORM layer is replaced (scope boundary)
 - `future-work.md` - ideas outside the current scope, with the reason
+- `learning-resources.md` - videos, articles, courses and documentation to study, with priority and status
 
 Work items that follow from a note are tracked as issues labelled `thesis-input` and linked from the note.
