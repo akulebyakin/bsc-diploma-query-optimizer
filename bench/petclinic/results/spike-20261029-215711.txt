@@ -101,4 +101,4 @@ Aggregate  (cost=2637.12..2637.14 rows=1 width=8)
 
 == Done ==
 report: bench/petclinic/results/spike-20261029-215711.txt
-app log: /Users/andrei/Projects/sdc/bsc-diploma-query-optimizer/bench/petclinic/target/spike/app-20261029-215711.log (not committed)
+app log: bench/petclinic/target/spike/app-20261029-215711.log (not committed)

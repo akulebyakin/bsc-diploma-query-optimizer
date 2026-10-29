@@ -65,19 +65,25 @@ fi
 git -C "$WORK/spring-petclinic" fetch -q origin
 git -C "$WORK/spring-petclinic" checkout -q "$PETCLINIC_COMMIT"
 (cd "$WORK/spring-petclinic" && ./mvnw -q -B package -DskipTests -Dcheckstyle.skip)
-JAR="$(ls "$WORK"/spring-petclinic/target/spring-petclinic-*.jar | head -1)"
+JARS=("$WORK"/spring-petclinic/target/spring-petclinic-*.jar)
+JAR="${JARS[0]}"
+[[ -f "$JAR" ]] || { echo "PetClinic jar not found in $WORK/spring-petclinic/target" >&2; exit 1; }
 log "jar: $(basename "$JAR") (PetClinic tests skipped)"
 SQL_DIR="$WORK/spring-petclinic/src/main/resources/db/postgres"
 
 section "PostgreSQL"
 docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=petclinic -e POSTGRES_USER=petclinic \
-  -e POSTGRES_DB=petclinic -p "$PG_PORT:5432" "$PG_IMAGE" >/dev/null
+  -e POSTGRES_DB=petclinic -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
+PG_READY=""
 for _ in $(seq 1 60); do
-  docker exec "$CONTAINER" pg_isready -U petclinic -d petclinic >/dev/null 2>&1 && break; sleep 1
+  docker exec "$CONTAINER" pg_isready -U petclinic -d petclinic >/dev/null 2>&1 && { PG_READY=1; break; }; sleep 1
 done
+[[ -n "$PG_READY" ]] || { echo "PostgreSQL did not become ready within 60 s; see 'docker logs $CONTAINER'" >&2; exit 1; }
 sleep 2 # the official image restarts the server once after initialisation
 until docker exec "$CONTAINER" pg_isready -U petclinic -d petclinic >/dev/null 2>&1; do sleep 1; done
-log "image:     $PG_IMAGE $(docker inspect --format '{{.Image}}' "$CONTAINER")"
+log "image:     $PG_IMAGE"
+log "repo digest: $(docker image inspect --format '{{join .RepoDigests " "}}' "$PG_IMAGE")"
+log "image id:  $(docker inspect --format '{{.Image}}' "$CONTAINER") (local, platform-specific)"
 log "server:    $(psql_db petclinic -Atc 'show server_version')"
 log "collation: $(psql_db petclinic -Atc "select datcollate from pg_database where datname = 'petclinic'")"
 
@@ -149,4 +155,4 @@ psql_db scale_a -qc "drop index spike_owners_last_name_pattern" >/dev/null
 
 section "Done"
 log "report: ${REPORT#"$REPO_ROOT"/}"
-log "app log: $APP_LOG (not committed)"
+log "app log: ${APP_LOG#"$REPO_ROOT"/} (not committed)"
