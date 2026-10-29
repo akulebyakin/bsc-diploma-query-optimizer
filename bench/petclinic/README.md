@@ -17,6 +17,8 @@ bench/petclinic/spike.sh
 ```
 The script builds PetClinic at the pinned commit (its tests are skipped), starts a fresh `postgres:18.0` container, creates the scaled data set twice and compares fingerprints, starts PetClinic on it, sends each probe request 3 times and counts the statements per request from the Hibernate SQL log, then runs `EXPLAIN ANALYZE` for the owner search with and without a `text_pattern_ops` index. The container is removed at the end. The report goes to `results/spike-<timestamp>.txt` with date, repository commit, PetClinic commit, image digest and versions; the build and the app log stay in `target/spike/` (not committed). Settings can be overridden through environment variables at the top of the script.
 
+Reference run: `results/spike-20261029-215711.txt` (2026-10-29, repository commit `8a006f0`). It reproduces the manual findings below: same data fingerprint, 21 / 24 / 8 statements per request with 14 / 17 / 6 repeated `visits` statements, Seq Scan without and Index Scan with the `text_pattern_ops` index.
+
 Limits of the method: statement counts come from the Hibernate log, not from the platform collector; all timings are single runs on a warm cache and are not measurements of an effect.
 
 ## Commands (manual spike of 2026-10-28)

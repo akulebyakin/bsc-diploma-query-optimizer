@@ -1,0 +1,104 @@
+
+== Environment ==
+date:              2026-10-29T20:57:11Z
+repository commit: 8a006f04f994c7517798c38cf482a8beab3c462f
+petclinic commit:  66747e344ec6d4ec5fce2c603c1b61eeeadda8ff
+os:                Darwin 25.6.0 arm64
+java:              OpenJDK Runtime Environment Temurin-21.0.5+11 (build 21.0.5+11-LTS)
+docker server:     29.5.2 (6 CPU, 12513603584 bytes)
+
+== Build PetClinic ==
+jar: spring-petclinic-3.5.0-SNAPSHOT.jar (PetClinic tests skipped)
+
+== PostgreSQL ==
+image:     postgres:18.0 sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c
+server:    18.0 (Debian 18.0-1.pgdg13+3)
+collation: en_US.utf8
+
+== Scaled data set (scale-data.sql), created twice to check determinism ==
+scale_a: 100010 owners, 299899 pets, 901592 visits, md5(last names) 5f9ee09bf60cb25dbcacee253686e264
+scale_b: 100010 owners, 299899 pets, 901592 visits, md5(last names) 5f9ee09bf60cb25dbcacee253686e264
+result: identical (deterministic)
+database size: 148 MB
+indexes on owners before app start: 2 (owners_last_name_idx, owners_pkey)
+
+== N+1 check: SQL statements per request (Hibernate SQL log) ==
+hibernate: Hibernate ORM core version 6.6.29.Final
+spring boot: spring-boot-3.5.6.jar
+indexes on owners after app start: 3 (owners_last_name_idx, owners_last_name_idx1, owners_pkey)
+method: count 'org.hibernate.SQL' log lines before and after one curl request; the app receives no other traffic.
+        Response times are single requests, not measurements.
+
+GET /owners?lastName=Abc (repeat 1/3): http/time 200 0.145777s, statements 21
+    14 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     5 x pets     select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 o
+     1 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_
+     1 x owners   select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+
+GET /owners?lastName=Abc (repeat 2/3): http/time 200 0.036939s, statements 21
+    14 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     5 x pets     select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 o
+     1 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_
+     1 x owners   select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+
+GET /owners?lastName=Abc (repeat 3/3): http/time 200 0.035290s, statements 21
+    14 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     5 x pets     select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 o
+     1 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_
+     1 x owners   select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+
+GET /owners?lastName=&page=3 (repeat 1/3): http/time 200 3.318014s, statements 24
+    17 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     5 x pets     select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 o
+     1 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_
+     1 x owners   select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+
+GET /owners?lastName=&page=3 (repeat 2/3): http/time 200 3.145566s, statements 24
+    17 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     5 x pets     select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 o
+     1 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_
+     1 x owners   select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+
+GET /owners?lastName=&page=3 (repeat 3/3): http/time 200 3.146848s, statements 24
+    17 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     5 x pets     select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 o
+     1 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_
+     1 x owners   select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+
+GET /owners/500 (repeat 1/3): http/time 200 0.035274s, statements 8
+     6 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     2 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone,p1_0.owner_id,p1_0.id,p1_0
+
+GET /owners/500 (repeat 2/3): http/time 200 0.015031s, statements 8
+     6 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     2 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone,p1_0.owner_id,p1_0.id,p1_0
+
+GET /owners/500 (repeat 3/3): http/time 200 0.014074s, statements 8
+     6 x visits   select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0
+     2 x owners   select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone,p1_0.owner_id,p1_0.id,p1_0
+
+== Missing-index check: owner search (single EXPLAIN ANALYZE runs, warm cache) ==
+statement: select count(o1_0.id) from owners o1_0 where o1_0.last_name like 'Abc%' escape '\'
+-- without additional index
+Aggregate  (cost=2387.15..2387.16 rows=1 width=8) (actual time=4.008..4.008 rows=1.00 loops=1)
+  ->  Seq Scan on owners o1_0  (cost=0.00..2387.12 rows=10 width=4) (actual time=0.220..4.004 rows=7.00 loops=1)
+        Filter: (last_name ~~ 'Abc%'::text)
+        Rows Removed by Filter: 100003
+Planning Time: 0.259 ms
+Execution Time: 4.022 ms
+-- with: create index on owners (last_name text_pattern_ops)
+Aggregate  (cost=8.34..8.35 rows=1 width=8) (actual time=0.038..0.038 rows=1.00 loops=1)
+  ->  Index Scan using spike_owners_last_name_pattern on owners o1_0  (cost=0.29..8.31 rows=10 width=4) (actual time=0.016..0.036 rows=7.00 loops=1)
+        Index Cond: ((last_name ~>=~ 'Abc'::text) AND (last_name ~<~ 'Abd'::text))
+        Filter: (last_name ~~ 'Abc%'::text)
+        Index Searches: 1
+Planning Time: 0.347 ms
+Execution Time: 0.053 ms
+-- empty search with the index: select count(o1_0.id) from owners o1_0 where o1_0.last_name like '%' escape '\'
+Aggregate  (cost=2637.12..2637.14 rows=1 width=8)
+  ->  Seq Scan on owners o1_0  (cost=0.00..2387.12 rows=100000 width=4)
+        Filter: (last_name ~~ '%'::text)
+
+== Done ==
+report: bench/petclinic/results/spike-20261029-215711.txt
+app log: /Users/andrei/Projects/sdc/bsc-diploma-query-optimizer/bench/petclinic/target/spike/app-20261029-215711.log (not committed)
