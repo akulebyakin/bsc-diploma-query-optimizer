@@ -20,3 +20,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `AGENTS.md`, `LOG.md`, `PLAN.md`, `docs/decisions/0004`, `0005`, `0006`, `bench/petclinic/README.md`.
 - Next: merge PR #15; after 2026-10-30 PLAN.md Phase 2a step 3.
 - Open questions: whether to update the BA text for US1.1, US2.2, US4.2, KPI2, KPI3 (owner decides).
+
+## 2026-10-29 - documentation role (PRs #16, #21, #22, entries added afterwards)
+- Done: PR #16 added the rule against AI attribution to `AGENTS.md` and changed the LOG format to record roles. PR #21 added the knowledge base with verification status per note (`docs/knowledge/`: README, finding-problems, sql-optimization, orm-vs-sql, future-work) and linked it from `README.md`. PR #22 added `docs/knowledge/learning-resources.md` (videos, articles, courses by priority, all unchecked). The three PRs had no LOG entries; added here.
+- Files: `AGENTS.md`, `LOG.md`, `README.md`, `docs/knowledge/*`.
+- Next: open the learning resources and update their status; turn UNVERIFIED notes into verified ones with sources in `docs/literature.md`.
+- Open questions: none.
+
+## 2026-10-29 - project management role (university documents)
+- Done: added `docs/university/` with Markdown transcriptions of the BA block requirements, the defense requirements, the EHU writing rules (2025) and the topic application, plus the original PDFs and an English summary `requirements-and-deadlines.md`. Redacted the student e-mail address (contains the student ID); the application DOCX is not committed. Resolved: level (bachelor project), talk length 5-7 min, submission recipients and format, page limits, supervisor's name in Cyrillic, affiliation and degree. Updated CONTEXT, PLAN, README, AGENTS (link to the requirements; exception to the no-attribution rule for the AI-use statement). Replaced the stale PetClinic MVP risk in PLAN.md with the spike results. Backlog header no longer claims the same wording as BA Appendix A. Added two hypothetical-index resources and an UNVERIFIED HypoPG pre-screen idea to the knowledge base.
+- Files: `docs/university/*`, `AGENTS.md`, `CONTEXT.md`, `PLAN.md`, `README.md`, `LOG.md`, `docs/thesis/README.md`, `docs/requirements/backlog.md`, `docs/knowledge/learning-resources.md`, `docs/knowledge/sql-optimization.md`, `docs/knowledge/future-work.md`.
+- Next: owner submits the BA block by 2026-10-30; confirm the open questions in `docs/university/requirements-and-deadlines.md`.
+- Open questions: English spelling of the supervisor's name; one or both expert addresses; citation style for the final thesis (IEEE vs. Chicago); defense date; deadlines after the defense.

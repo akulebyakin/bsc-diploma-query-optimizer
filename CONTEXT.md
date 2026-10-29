@@ -1,11 +1,11 @@
 # CONTEXT (read this first)
 
-Last updated: 2026-10-28. Keep this file to one page. Details live in `docs/`.
+Last updated: 2026-10-29. Keep this file to one page. Details live in `docs/`.
 
 ## Project
 - **Author:** Andrei Kulebiakin, 5th year, Informatics, European Humanities University (EHU). Individual project.
-- **Supervisor:** Prof. Yurii V. Mishcheriakov (check spelling on the title page).
-- **Level:** Bachelor or Master - to be confirmed (title page placeholder).
+- **Supervisor:** Prof. Yurii V. Mishcheriakov (Юрій Валентинович Міщеряков), Candidate of Technical Sciences, Kharkiv National University of Radio Electronics. The application gives only the Cyrillic form; confirm the English spelling.
+- **Level:** Bachelor project (diploma project application; EHU rules). University requirements: `docs/university/`.
 - **Title:** Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient Database Queries in Java Applications.
 - **Language of all deliverables:** English. Working chat with the owner: Russian.
 
@@ -32,8 +32,9 @@ B1 manual top-10 by total time; B2 static recommendations (ORM rules, planner-co
 ## Deadlines
 | Date | What |
 |---|---|
-| 2026-10-30 | BA block (Introduction, Ch.1, Ch.2) as one DOCX `BA_Kulebiakin_Andrei.docx`, 15-20 pages, English. E-mail subject: `Diplom [BA] Kulebiakin Andrei` |
-| 2026-11-09..17 | Online defense: English talk (5 min per the message; defense PDF says 5-7 - confirm), 8 slides + title slide |
+| 2026-10-30 (inclusive) | BA block (Introduction, Ch.1, Ch.2) as one DOCX `BA_Kulebiakin_Andrei.docx`, 15-20 pages, English, to Katsiaryna.Shylina@esdc.lt and Elena.Nekrash@esdc.lt. E-mail subject: `Diplom [BA] Kulebiakin Andrei` |
+| 2026-11-09..17 | Online defense (date from the supervisor's message, not in the documents): English talk 5-7 min, 8 slides + title slide |
+| not set | Implementation, experiments, final thesis (theoretical part 20-30 sheets, upload to talpykla.elaba.lt with signed declaration) |
 
 ## Current stage
 BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the student must replace yellow placeholders with own data (interviews, survey, tool trial). Next: slides and talk, interview guide. MVP (vertical slice on Spring PetClinic, PLAN.md Phase 2a): ADR 0004-0007 and PetClinic spike done 2026-10-28 (`bench/petclinic/README.md`); code starts after 2026-10-30.

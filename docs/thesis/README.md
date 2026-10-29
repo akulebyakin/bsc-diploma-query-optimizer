@@ -16,7 +16,7 @@ Status of the example: about 24 pages of main text in a default-margin export (l
 | Introduction | relevance, goal, 3-5 objectives, object/subject, methods | problem 15% |
 | Ch.1 | 1.1 AS-IS/TO-BE, 1.2 sources, 1.3 analogs (3+, 5+ criteria), 1.4 conclusions | analogs 20%, sources 10% |
 | Ch.2 | 2.1 vision/KPIs ... 2.10 conclusions (requirements, NFR, legal, risks) | requirements 35%, concept/risks 10% |
-| Defense and formatting | 5 min English talk, 8 slides + title | 10% |
+| Defense and formatting | 5-7 min English talk, 8 slides + title | 10% |
 
 Automatic grade 1-4 if: no goal/objectives, no epics/user stories, scope below minimum complexity, plagiarism or undeclared AI text.
 

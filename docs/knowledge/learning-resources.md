@@ -27,6 +27,8 @@ Priority: P1 = before the BA submission (2026-10-30), P2 = before implementation
 | Markus Winand, indexing | YouTube search | https://www.youtube.com/results?search_query=Markus+Winand+indexing | to do |
 | PostgreSQL High Performance Tuning Guide | Udemy | https://www.udemy.com/course/postgresql-high-performance-tuning-guide/ | to do |
 | Hands-on High Performance SQL | Udemy | https://www.udemy.com/course/hands-on-high-performance-sql/ | to do |
+| How about hypothetical indexes? (J. Rouhaud, 2015; check against the PostgreSQL version used) | article | https://rjuju.github.io/postgresql/2015/07/02/how-about-hypothetical-indexes.html | to do |
+| HypoPG: PostgreSQL extension for hypothetical indexes (check license and supported versions) | repository | https://github.com/HypoPG/hypopg | to do |
 
 ## P2 - Testcontainers (replay, isolated containers)
 | Resource | Type | Link | Status |

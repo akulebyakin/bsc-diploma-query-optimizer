@@ -10,3 +10,4 @@
 | HTTP-level replay against the patched application | Higher fidelity, much higher effort (ADR 0005 option C) | ADR 0005 |
 | Replay of write statements | MVP replays SELECT only | ADR 0005, US4.4 |
 | Cross-service distributed tracing | Different problem class | ADR 0003 |
+| Pre-screen index candidates with hypothetical indexes (HypoPG) before replay | Extra extension in the snapshot container; planner-cost filter can discard useful indexes; idea UNVERIFIED | sql-optimization.md, ADR 0005 |

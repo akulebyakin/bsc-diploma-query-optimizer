@@ -9,10 +9,12 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `AGENTS.md` - rules for any agent or contributor
 - `PLAN.md` - roadmap; GitHub Project: https://github.com/users/akulebyakin/projects/5
 - `LOG.md` - session journal
+- `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
 
 ## Layout
 ```
+docs/university/     university requirements, deadlines, topic application
 docs/decisions/      architecture and scope decisions (ADR)
 docs/requirements/   backlog, KPI and NFR, risks
 docs/thesis/         thesis documents and notes
