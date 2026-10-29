@@ -9,7 +9,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `AGENTS.md` - rules for any agent or contributor
 - `PLAN.md` - roadmap; GitHub Project: https://github.com/users/akulebyakin/projects/5
 - `LOG.md` - session journal
-- `docs/` - decisions, requirements, literature, thesis, diagrams, experiments
+- `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
 
 ## Layout
 ```
