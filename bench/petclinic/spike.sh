@@ -74,13 +74,17 @@ SQL_DIR="$WORK/spring-petclinic/src/main/resources/db/postgres"
 section "PostgreSQL"
 docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=petclinic -e POSTGRES_USER=petclinic \
   -e POSTGRES_DB=petclinic -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
-PG_READY=""
-for _ in $(seq 1 60); do
-  docker exec "$CONTAINER" pg_isready -U petclinic -d petclinic >/dev/null 2>&1 && { PG_READY=1; break; }; sleep 1
-done
-[[ -n "$PG_READY" ]] || { echo "PostgreSQL did not become ready within 60 s; see 'docker logs $CONTAINER'" >&2; exit 1; }
+wait_for_postgres() {
+  for _ in $(seq 1 "$1"); do
+    docker exec "$CONTAINER" pg_isready -U petclinic -d petclinic >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  echo "PostgreSQL did not become ready within $1 s; see 'docker logs $CONTAINER'" >&2
+  exit 1
+}
+wait_for_postgres 60
 sleep 2 # the official image restarts the server once after initialisation
-until docker exec "$CONTAINER" pg_isready -U petclinic -d petclinic >/dev/null 2>&1; do sleep 1; done
+wait_for_postgres 30
 log "image:     $PG_IMAGE"
 log "repo digest: $(docker image inspect --format '{{join .RepoDigests " "}}' "$PG_IMAGE")"
 log "image id:  $(docker inspect --format '{{.Image}}' "$CONTAINER") (local, platform-specific)"
