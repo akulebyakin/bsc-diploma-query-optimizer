@@ -19,6 +19,8 @@ The script builds PetClinic at the pinned commit (its tests are skipped), starts
 
 Reference run: `results/spike-20261029-215711.txt` (2026-10-29, repository commit `8a006f0`). It reproduces the manual findings below: same data fingerprint, 21 / 24 / 8 statements per request with 14 / 17 / 6 repeated `visits` statements, Seq Scan without and Index Scan with the `text_pattern_ops` index.
 
+Independent reproduction (2026-10-29, Linux, manual and scripted): [repro-2026-10-29.md](repro-2026-10-29.md), raw logs and plans in `raw/2026-10-29-linux/`. All counts, fingerprints and plan shapes match.
+
 Limits of the method: statement counts come from the Hibernate log, not from the platform collector; all timings are single runs on a warm cache and are not measurements of an effect.
 
 ## Commands (manual spike of 2026-10-28)

@@ -38,3 +38,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `bench/petclinic/spike.sh`, `bench/petclinic/README.md`, `bench/petclinic/results/spike-20261029-215711.txt`, `LOG.md`.
 - Next: after 2026-10-30, PLAN.md Phase 2a step 3 (Maven skeleton).
 - Open questions: none new.
+
+## 2026-10-29 - project management role (independent reproduction)
+- Done: reviewed and merged #30 (`spike.sh`). Ran it unchanged on Linux and it passed. Independently reproduced the PetClinic spike on Linux, manually with PostgreSQL 18.6 Maven binaries (ICU `en-US` collation) and with `spike.sh` on Docker `postgres:18.0`. Counts, data fingerprint, statements per request and plan shapes match the 2026-10-28 README; timings differ (single runs). Small script fixes: port bound to localhost, repo digest recorded, relative log path, readiness failure check, shellcheck clean.
+- Files: `bench/petclinic/repro-2026-10-29.md`, `bench/petclinic/raw/2026-10-29-linux/*`, `bench/petclinic/results/spike-20261029-220730.txt`, `bench/petclinic/results/spike-20261029-215711.txt` (path redaction), `bench/petclinic/spike.sh`, `bench/petclinic/README.md`, `LOG.md`.
+- Next: the owner reruns `spike.sh` himself before citing the results in the BA.
+- Open questions: none new.
