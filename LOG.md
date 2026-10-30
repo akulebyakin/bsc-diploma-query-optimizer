@@ -44,6 +44,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `bench/petclinic/repro-2026-10-29.md`, `bench/petclinic/raw/2026-10-29-linux/*`, `bench/petclinic/results/spike-20261029-220730.txt`, `bench/petclinic/results/spike-20261029-215711.txt` (path redaction), `bench/petclinic/spike.sh`, `bench/petclinic/README.md`, `LOG.md`.
 - Next: the owner reruns `spike.sh` himself before citing the results in the BA.
 - Open questions: none new.
+
 ## 2026-10-30 - design role
 - Done: redesigned the three Appendix B.5 mockups in Figma in place (US2.1 problem list, US4.1 start verification, US4.2 verification result): one focal point per screen, shared sidebar and top bar components, labels of 1-4 words, minimum 20 px text in the 1440 frame, verdict colour coding. Content fixes: index suggestion uses `text_pattern_ops` (the plain btree index already exists, spike); N+1 code location `OwnerController.processFindForm()` with association `Pet.visits` (eager) instead of `Pet.getVisits()`; missing-index row removed from US2.1 (belongs to US2.2). Exported 2x PNGs.
 - Files: `docs/thesis/figures/mockups/` (3 PNG, README with captions), `LOG.md`.
