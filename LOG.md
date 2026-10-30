@@ -44,3 +44,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/thesis/figures/mockups/` (3 PNG, README with captions), `LOG.md`.
 - Next: insert the figures into Appendix B.5 of the BA document.
 - Open questions: Appendix A of the BA document still has the old US4.2 wording (mean ratio, no 0.95-1.05 zone), while the US4.2 mockup follows ADR 0006.
+
+## 2026-10-30 - design role (mockups, second version)
+- Done: owner rejected the first redesign. Read the final BA document (sections 2.1-2.6, Appendix A and B.5; not changed). Rebuilt the three B.5 mockups from scratch as a light, simple product UI at normal web sizes (Inter, 13-14 px), around one example: N+1 on `Pet.visits` -> place in code -> suggested fix `@BatchSize` -> verification with workload, database copy and number of runs -> result with verdict, median and 95th percentile before and after, speedup, 95% interval against the 0.95-1.05 zone and the 10 + 10 runs. Exported 2x PNGs, replacing the first version.
+- Files: `docs/thesis/figures/mockups/` (3 PNG, README), `LOG.md`.
+- Next: owner review; insert the figures into Appendix B.5.
+- Open questions: the mockups now verify the N+1 fix, not the index suggestion used earlier.
