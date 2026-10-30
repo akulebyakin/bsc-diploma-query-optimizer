@@ -38,3 +38,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `bench/petclinic/spike.sh`, `bench/petclinic/README.md`, `bench/petclinic/results/spike-20261029-215711.txt`, `LOG.md`.
 - Next: after 2026-10-30, PLAN.md Phase 2a step 3 (Maven skeleton).
 - Open questions: none new.
+
+## 2026-10-30 - design role
+- Done: redesigned the three Appendix B.5 mockups in Figma in place (US2.1 problem list, US4.1 start verification, US4.2 verification result): one focal point per screen, shared sidebar and top bar components, labels of 1-4 words, minimum 20 px text in the 1440 frame, verdict colour coding. Content fixes: index suggestion uses `text_pattern_ops` (the plain btree index already exists, spike); N+1 code location `OwnerController.processFindForm()` with association `Pet.visits` (eager) instead of `Pet.getVisits()`; missing-index row removed from US2.1 (belongs to US2.2). Exported 2x PNGs.
+- Files: `docs/thesis/figures/mockups/` (3 PNG, README with captions), `LOG.md`.
+- Next: insert the figures into Appendix B.5 of the BA document.
+- Open questions: Appendix A of the BA document still has the old US4.2 wording (mean ratio, no 0.95-1.05 zone), while the US4.2 mockup follows ADR 0006.
