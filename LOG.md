@@ -39,6 +39,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: after 2026-10-30, PLAN.md Phase 2a step 3 (Maven skeleton).
 - Open questions: none new.
 
+## 2026-10-29 - project management role (independent reproduction)
+- Done: reviewed and merged #30 (`spike.sh`). Ran it unchanged on Linux and it passed. Independently reproduced the PetClinic spike on Linux, manually with PostgreSQL 18.6 Maven binaries (ICU `en-US` collation) and with `spike.sh` on Docker `postgres:18.0`. Counts, data fingerprint, statements per request and plan shapes match the 2026-10-28 README; timings differ (single runs). Small script fixes: port bound to localhost, repo digest recorded, relative log path, readiness failure check, shellcheck clean.
+- Files: `bench/petclinic/repro-2026-10-29.md`, `bench/petclinic/raw/2026-10-29-linux/*`, `bench/petclinic/results/spike-20261029-220730.txt`, `bench/petclinic/results/spike-20261029-215711.txt` (path redaction), `bench/petclinic/spike.sh`, `bench/petclinic/README.md`, `LOG.md`.
+- Next: the owner reruns `spike.sh` himself before citing the results in the BA.
+- Open questions: none new.
 ## 2026-10-30 - design role
 - Done: redesigned the three Appendix B.5 mockups in Figma in place (US2.1 problem list, US4.1 start verification, US4.2 verification result): one focal point per screen, shared sidebar and top bar components, labels of 1-4 words, minimum 20 px text in the 1440 frame, verdict colour coding. Content fixes: index suggestion uses `text_pattern_ops` (the plain btree index already exists, spike); N+1 code location `OwnerController.processFindForm()` with association `Pet.visits` (eager) instead of `Pet.getVisits()`; missing-index row removed from US2.1 (belongs to US2.2). Exported 2x PNGs.
 - Files: `docs/thesis/figures/mockups/` (3 PNG, README with captions), `LOG.md`.
@@ -49,4 +54,4 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: owner rejected the first redesign. Read the final BA document (sections 2.1-2.6, Appendix A and B.5; not changed). Rebuilt the three B.5 mockups from scratch as a light, simple product UI at normal web sizes (Inter, 13-14 px), around one example: N+1 on `Pet.visits` -> place in code -> suggested fix `@BatchSize` -> verification with workload, database copy and number of runs -> result with verdict, median and 95th percentile before and after, speedup, 95% interval against the 0.95-1.05 zone and the 10 + 10 runs. Exported 2x PNGs, replacing the first version.
 - Files: `docs/thesis/figures/mockups/` (3 PNG, README), `LOG.md`.
 - Next: owner review; insert the figures into Appendix B.5.
-- Open questions: the mockups now verify the N+1 fix, not the index suggestion used earlier.
+- Open questions: the mockups now verify the N+1 fix, not the index suggestion used earlier. The question about the old US4.2 wording in the first entry is closed: the final BA document states US4.2 without the mean-ratio wording.

@@ -1,0 +1,26 @@
+# Recaptured 2026-10-29 ~22:10 CET on the manual-reproduction cluster (PostgreSQL 18.6 Maven binaries, database scale_test).
+# Single EXPLAIN ANALYZE runs, warm cache; timings are machine-dependent and not measurements of an effect.
+server: 18.6
+database: scale_test collate C.utf8, locale provider i, locale en-US
+fingerprint: 100010 owners, 299899 pets, 901592 visits, md5(last names) 5f9ee09bf60cb25dbcacee253686e264
+indexes on owners: owners_last_name_idx: CREATE INDEX owners_last_name_idx ON public.owners USING btree (last_name); owners_pkey: CREATE UNIQUE INDEX owners_pkey ON public.owners USING btree (id)
+statement: select count(o1_0.id) from owners o1_0 where o1_0.last_name like 'Abc%' escape '\'
+-- without additional index
+Aggregate  (cost=2387.15..2387.16 rows=1 width=8) (actual time=6.629..6.630 rows=1.00 loops=1)
+  ->  Seq Scan on owners o1_0  (cost=0.00..2387.12 rows=10 width=4) (actual time=0.364..6.622 rows=7.00 loops=1)
+        Filter: (last_name ~~ 'Abc%'::text)
+        Rows Removed by Filter: 100003
+Planning Time: 3.490 ms
+Execution Time: 6.653 ms
+-- with: create index on owners (last_name text_pattern_ops)
+Aggregate  (cost=8.34..8.35 rows=1 width=8) (actual time=0.044..0.044 rows=1.00 loops=1)
+  ->  Index Scan using repro_owners_last_name_pattern on owners o1_0  (cost=0.29..8.31 rows=10 width=4) (actual time=0.031..0.040 rows=7.00 loops=1)
+        Index Cond: ((last_name ~>=~ 'Abc'::text) AND (last_name ~<~ 'Abd'::text))
+        Filter: (last_name ~~ 'Abc%'::text)
+        Index Searches: 1
+Planning Time: 2.423 ms
+Execution Time: 0.062 ms
+-- empty search with the index: select count(o1_0.id) from owners o1_0 where o1_0.last_name like '%' escape '\'
+Aggregate  (cost=2637.12..2637.14 rows=1 width=8)
+  ->  Seq Scan on owners o1_0  (cost=0.00..2387.12 rows=100000 width=4)
+        Filter: (last_name ~~ '%'::text)
