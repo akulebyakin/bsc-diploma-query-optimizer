@@ -77,3 +77,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-verdict/src/main/java/...` (`VerdictCalculator`, `VerdictConfig`, `VerdictResult`, `VariantSummary`, `BootstrapInterval`, `Verdict`, `Stats`, `BcaBootstrap`), `qopt-verdict/src/test/java/...`, `qopt-verdict/README.md`, `LOG.md`.
 - Next: platform uses the module for US4.2 / US5.2 after the replay track; review of the PR by the architecture role.
 - Open questions: `harmful` is computed from the interval alone, also when the CV gate gives INCONCLUSIVE (ADR 0006 states it next to rule 3); confirm this reading for KPI3. Whether ADR 0006 and US4.2 should say that about 5% is a necessary bound and that NEUTRAL is typical only up to CV about 4% at n = 10.
+
+## 2026-11-01 - coding role (track C, PR #35 review fixes)
+- Done: review of PR #35 (architecture role), test and guard fixes only, formulas unchanged. BCa split into testable parts (`sortedReplicates`, `biasCorrection`, `adjustedLevel`, `bounds`) with hand-computed level checks; `z0` asserted against a one-million-resample reference; skewed worked example where BCa and percentile upper bounds differ by 0.08; worked example at confidence 0.90. Welch coverage now 10,000 repetitions with band [0.94, 0.96]: observed 0.9545 and 0.9529. `decide` and `isHarmful` reject non-finite arguments; `evaluate` rejects run times whose mean or variance overflows; BCa bound is NaN when `1 - a z <= 0`.
+- Checked: `./mvnw verify` passes (40 verdict unit tests).
+- Files: `qopt-verdict/src/main/java/.../BcaBootstrap.java`, `BootstrapInterval.java`, `VerdictCalculator.java`, `qopt-verdict/src/test/java/...`, `qopt-verdict/README.md`, `LOG.md`.
+- Next: architecture role re-review; merge after the owner's OK.
+- Open questions: the reviewer's suggested `z0` values (0.009, -0.0008, 0.021) are within Monte Carlo noise of 0; the sign of `z0` is stable only for the skewed example, so it is asserted only there.

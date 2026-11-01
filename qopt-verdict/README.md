@@ -17,9 +17,9 @@ r.ciLower(); r.ciUpper();        // 0.4946, 0.5212 (ratio after / before)
 r.before().median(); r.before().p95();
 r.bootstrap().lower();           // sensitivity check only
 ```
-`evaluate` throws `IllegalArgumentException` if a variant has fewer than `minRuns` runs or contains a value that is zero, negative, NaN or infinite. The input arrays are copied and not modified.
+`evaluate` throws `IllegalArgumentException` if a variant has fewer than `minRuns` runs, contains a value that is zero, negative, NaN or infinite, or has values so large that its mean or variance overflows. The input arrays are copied and not modified.
 
-`VerdictCalculator.decide(cv, ciLower, ciUpper, config)` applies the rule to stored values; `isHarmful(ciLower, config)` gives the KPI3 flag.
+`VerdictCalculator.decide(cv, ciLower, ciUpper, config)` applies the rule to stored values; `isHarmful(ciLower, config)` gives the KPI3 flag. Both reject non-finite arguments, so a NaN CV cannot pass the gate.
 
 ### Configuration (`VerdictConfig.defaults()`)
 | Parameter | Default | Source |
@@ -58,7 +58,7 @@ Let `b_1..b_m` be the before and `a_1..a_n` the after run times, `x = ln b`, `y 
   - Resampling: each resample draws `m` before runs and `n` after runs independently with replacement (stratified by variant), with `org.apache.commons.math3.random.MersenneTwister(seed)`, so the same input and seed give the same interval on every JVM.
   - Bias correction `z0 = Φ⁻¹(p)`, `p = (#{θ* < θ̂} + #{θ* ≤ θ̂}) / (2B)`, with `p` clamped to `[0.5/B, 1 - 0.5/B]` so that `z0` stays finite.
   - Acceleration from the multi-sample jackknife: leave out one run of one variant at a time, `U_ji = (n_j - 1)(θ̄_j - θ_(ji))`, `a = Σ_j Σ_i U_ji³ / n_j³ / (6 (Σ_j Σ_i U_ji² / n_j²)^{3/2})`; `a = 0` if all jackknife values are equal. This is the formula used by SciPy `stats.bootstrap(method="BCa")`.
-  - Bounds: type 7 percentiles of the sorted replicates at `Φ(z0 + (z0 + z_q) / (1 - a (z0 + z_q)))` for `q = α/2` and `1 - α/2`.
+  - Bounds: type 7 percentiles of the sorted replicates at `Φ(z0 + (z0 + z_q) / (1 - a (z0 + z_q)))` for `q = α/2` and `1 - α/2`. If `1 - a (z0 + z_q) ≤ 0` the transformation is not monotone and the bound is NaN instead of a clamped value; this needs `|a (z0 + z_q)| ≥ 1`, far outside the accelerations seen for run times (0.003-0.14 in the tests).
   - The bootstrap interval never changes the verdict.
 
 ## Tests and observed results
@@ -68,17 +68,18 @@ All tests are unit tests without Docker (`*Test`, Surefire). Every random genera
 ./mvnw -pl qopt-verdict test
 ```
 
-- `WorkedExamplesTest`: three examples (improvement; neutral; unequal sizes and variances, degrades and harmful). Reference values come from SciPy 1.13.1 / NumPy 1.26.4; the commands and output are pasted in the class comment. Welch interval, df, geometric means, CV, median, p95 and the BCa acceleration agree within 1e-9; the BCa bounds (different random generator) agree within 0.004.
+- `WorkedExamplesTest`: three examples (improvement; neutral; unequal sizes and variances, degrades and harmful), the improvement at confidence 0.90, and a skewed example (one slow after run) where the BCa upper bound (0.716) differs from the percentile bound (0.635) far beyond the Monte Carlo error. Reference values come from SciPy 1.13.1 / NumPy 1.26.4; the commands and output are pasted in the class comment. Welch interval, df, geometric means, CV, median, p95 and the BCa acceleration agree within 1e-9; the BCa bounds (different random generator) within 0.004; the bias correction `z0` within 0.04 of a one-million-resample reference.
+- `BcaBootstrapTest`: adjusted levels against hand-computed values (Python `statistics.NormalDist`), bounds read from known replicates, tie handling in `z0`, NaN when `1 - a z ≤ 0`.
 - `VerdictRuleTest`: boundary of every rule (`Math.nextUp` / `nextDown` around 0.10, 1, 0.95, 1.05), rule precedence, the harmful threshold, constant runs.
 - `InputValidationTest`, `StatsTest` (percentile and CV by hand), `DeterminismTest` (same input and seed give an equal result including the bootstrap interval; another seed changes only the bootstrap interval).
-- `SimulationTest`: log-normal runs with known true ratio, `n = 10` per variant, 2,000 repetitions unless stated, log-scale `σ = sqrt(ln(1 + CV²))`.
+- `SimulationTest`: log-normal runs with known true ratio, `n = 10` per variant, 2,000 repetitions unless stated (Welch coverage: 10,000, band [0.94, 0.96], about ±4.6 standard errors, so a z quantile instead of t, expected coverage about 0.934, fails), log-scale `σ = sqrt(ln(1 + CV²))`.
 
 Observed on 2026-11-01 (output lines of `SimulationTest`):
 
 | Check | Setting | Observed |
 |---|---|---|
-| Welch CI coverage | ratio 0.7, CV 5% / 5% | 0.9595 |
-| Welch CI coverage | ratio 1.0, CV 3% / 12% (unequal variances) | 0.9600 |
+| Welch CI coverage (10,000 reps) | ratio 0.7, CV 5% / 5% | 0.9545 |
+| Welch CI coverage (10,000 reps) | ratio 1.0, CV 3% / 12% (unequal variances) | 0.9529 |
 | BCa coverage (1,000 reps, 2,000 resamples) | ratio of means 0.7, CV 5% / 5% | 0.9140 |
 | Known improvement | ratio 0.5, CV 3% | IMPROVES 2000 / 2000 |
 | Known degradation | ratio 1.5, CV 3% | DEGRADES 2000 / 2000 |
