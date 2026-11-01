@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 
+import io.github.akulebyakin.qopt.platform.analysis.Fingerprints;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,7 +26,10 @@ public class IngestRepository {
         this.json = json;
     }
 
-    /** Stores the batch and all its statements in one transaction; returns the batch id. */
+    /**
+     * Stores the batch and all its statements in one transaction; returns the batch id. The statement fingerprint
+     * (US2.1) is computed here, so an analysis running concurrently never sees a statement without one.
+     */
     @Transactional
     public long store(long projectId, EventBatch batch, Instant receivedAt) {
         Long batchId = jdbc.queryForObject("""
@@ -38,8 +42,8 @@ public class IngestRepository {
         jdbc.batchUpdate("""
                 INSERT INTO statement_event (project_id, batch_id, request_id, endpoint, started_at, duration_ns,
                                              normalized_sql, params, location_class, location_method,
-                                             location_line, batch_size, success)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)""",
+                                             location_line, batch_size, success, fingerprint)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)""",
                 batch.statements(), JDBC_BATCH, (ps, s) -> {
                     CodeLocation location = s.location();
                     ps.setLong(1, projectId);
@@ -59,6 +63,7 @@ public class IngestRepository {
                     }
                     ps.setInt(12, s.batchSize());
                     ps.setBoolean(13, s.success());
+                    ps.setString(14, Fingerprints.of(s.sql()));
                 });
         return batchId;
     }

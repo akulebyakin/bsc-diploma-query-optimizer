@@ -50,7 +50,7 @@ class AnalysisController {
                            @RequestParam(required = false) String status) {
         requireProject(projectId);
         return repository.problems(projectId, endpoint, upper(type, TYPES, "type"),
-                upper(status, Set.of(Problem.OPEN), "status"));
+                upper(status, Set.of(Problem.OPEN, Problem.NOT_DETECTED), "status"));
     }
 
     @GetMapping("/recommendations")
