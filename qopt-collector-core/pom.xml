@@ -12,6 +12,11 @@
   <name>qopt-collector-core</name>
   <description>Framework-neutral collector: DataSource proxy listener, masking, code location, queue, sender (ADR 0004, ADR 0008)</description>
 
+  <properties>
+    <!-- test only: parses the hand-written JSON in unit tests; never a runtime dependency (ADR 0008) -->
+    <jackson-test.version>2.19.2</jackson-test.version>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>io.github.akulebyakin.qopt</groupId>
@@ -20,6 +25,12 @@
     <dependency>
       <groupId>net.ttddyy</groupId>
       <artifactId>datasource-proxy</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>${jackson-test.version}</version>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
@@ -32,4 +43,14 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <resources>
+      <!-- collector.properties carries the project version reported as collectorVersion -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+      </resource>
+    </resources>
+  </build>
 </project>

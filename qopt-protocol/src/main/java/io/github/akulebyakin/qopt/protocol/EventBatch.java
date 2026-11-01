@@ -10,7 +10,8 @@ import java.util.Objects;
  * @param appName         name of the target application ({@code spring.application.name} or configured)
  * @param collectorVersion version of the collector that produced the batch
  * @param sentAtEpochMillis time the batch was sent, epoch milliseconds
- * @param droppedEvents   events dropped in the collector since the previous batch (queue overflow, sampling excluded)
+ * @param droppedEvents   events dropped since the previous batch: queue overflow or failed send; requests not sampled
+ *                        are not counted
  * @param statements      collected statements, in execution order within each request
  */
 public record EventBatch(

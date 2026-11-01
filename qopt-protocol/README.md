@@ -7,6 +7,7 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
 - Header `Authorization: Bearer <project token>` (US7.1).
 - Responses: `202` accepted; `400` malformed, unknown field or unknown `protocolVersion`, or over a platform limit; `401` missing or invalid token (nothing stored); `415` content type other than `application/json`.
 - The collector never retries in a way that blocks the application; a failed batch is dropped and counted (NFR6).
+- `droppedEvents`: events dropped since the previous batch: queue overflow or failed send; requests not sampled are not counted.
 
 ## Privacy (US1.4, NFR4)
 `sql` has inline literals replaced by `?`. Bind values are never sent; each parameter is described only by `ParamShape`. Adding a field that carries a value requires a new ADR.

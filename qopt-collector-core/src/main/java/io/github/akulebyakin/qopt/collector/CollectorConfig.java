@@ -1,0 +1,95 @@
+package io.github.akulebyakin.qopt.collector;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
+/**
+ * Collector settings; the starters bind them from {@code qopt.*} properties.
+ *
+ * @param collectorUrl   base URL of the platform, e.g. {@code http://localhost:8080}; the ingest path is appended
+ * @param token          project token sent as {@code Authorization: Bearer <token>}
+ * @param appName        application name reported in every batch
+ * @param appPackages    packages whose frames count as application code (US1.2)
+ * @param queueCapacity  maximum number of events waiting to be sent; further events are dropped and counted
+ * @param batchSize      maximum number of events per batch
+ * @param flushInterval  maximum time an event waits before its batch is sent
+ * @param connectTimeout HTTP connect timeout
+ * @param requestTimeout HTTP request timeout
+ */
+public record CollectorConfig(
+        URI collectorUrl,
+        String token,
+        String appName,
+        List<String> appPackages,
+        int queueCapacity,
+        int batchSize,
+        Duration flushInterval,
+        Duration connectTimeout,
+        Duration requestTimeout) {
+
+    public static final int DEFAULT_QUEUE_CAPACITY = 10_000;
+    public static final int DEFAULT_BATCH_SIZE = 500;
+    public static final Duration DEFAULT_FLUSH_INTERVAL = Duration.ofSeconds(5);
+    public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(5);
+
+    public CollectorConfig {
+        Objects.requireNonNull(collectorUrl, "collectorUrl");
+        if (!"http".equalsIgnoreCase(collectorUrl.getScheme()) && !"https".equalsIgnoreCase(collectorUrl.getScheme())) {
+            throw new IllegalArgumentException("collectorUrl must be an http or https URL");
+        }
+        if (collectorUrl.getRawUserInfo() != null) {
+            // credentials belong in the token; a URL with user information would also end up in logs
+            throw new IllegalArgumentException("collectorUrl must not contain user information");
+        }
+        if (collectorUrl.getHost() == null) {
+            throw new IllegalArgumentException("collectorUrl must have a host");
+        }
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("token must be set");
+        }
+        if (appName == null || appName.isBlank()) {
+            appName = "application";
+        }
+        appPackages = appPackages == null ? List.of() : List.copyOf(appPackages);
+        if (queueCapacity < 1 || batchSize < 1) {
+            throw new IllegalArgumentException("queueCapacity and batchSize must be positive");
+        }
+        requirePositive(flushInterval, "flushInterval");
+        requirePositive(connectTimeout, "connectTimeout");
+        requirePositive(requestTimeout, "requestTimeout");
+    }
+
+    /** Settings with default queue, batch and timeout values. */
+    public static CollectorConfig of(URI collectorUrl, String token, String appName, List<String> appPackages) {
+        return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
+                DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT);
+    }
+
+    /** True if the token would travel unencrypted to another machine (http to a non-loopback host, NFR5). */
+    public boolean sendsTokenInClear() {
+        if (!"http".equalsIgnoreCase(collectorUrl.getScheme())) {
+            return false;
+        }
+        String host = collectorUrl.getHost().toLowerCase(Locale.ROOT);
+        return !(host.equals("localhost") || host.endsWith(".localhost") || host.startsWith("127.")
+                || host.equals("[::1]") || host.equals("::1"));
+    }
+
+    /** The token is a secret and is left out. */
+    @Override
+    public String toString() {
+        return "CollectorConfig[collectorUrl=" + collectorUrl + ", appName=" + appName + ", appPackages="
+                + appPackages + ", queueCapacity=" + queueCapacity + ", batchSize=" + batchSize + ", flushInterval="
+                + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout + "]";
+    }
+
+    private static void requirePositive(Duration d, String name) {
+        if (d == null || d.isZero() || d.isNegative()) {
+            throw new IllegalArgumentException(name + " must be positive");
+        }
+    }
+}
