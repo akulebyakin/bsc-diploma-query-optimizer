@@ -54,9 +54,29 @@ class NPlusOneAdvisorTest {
     }
 
     @Test
+    void noAfterVariantWhenTheRewriteIsNotSafe() {
+        NPlusOneAdvisor.Fix limited = NPlusOneAdvisor.advise(finding("select * from visits v where v.pet_id = ?"
+                + " order by v.visit_date desc limit ?", Rows.PETS_SQL, 12), Optional.empty()).orElseThrow();
+        assertThat(limited.afterSqlTemplate()).isNull();
+        assertThat(limited.afterSqlNote()).contains("LIMIT");
+        assertThat(limited.ormChanges()).isNotEmpty();
+
+        NPlusOneAdvisor.Fix extraPredicate = NPlusOneAdvisor.advise(finding("select * from visits v"
+                + " where v.visit_date > ? and v.pet_id = ?", Rows.PETS_SQL, 12), Optional.empty()).orElseThrow();
+        assertThat(extraPredicate.fkColumn()).isEqualTo("pet_id");
+        assertThat(extraPredicate.afterSqlTemplate()).isNull();
+        assertThat(extraPredicate.afterSqlNote()).contains("not the only predicate");
+
+        NPlusOneAdvisor.Fix trailingAnd = NPlusOneAdvisor.advise(finding("select * from visits v"
+                + " where v.pet_id = ? and v.deleted = false", Rows.PETS_SQL, 12), Optional.empty()).orElseThrow();
+        assertThat(trailingAnd.afterSqlTemplate()).isNull();
+    }
+
+    @Test
     void noRecommendationWithoutAForeignKeyEquality() {
         assertThat(NPlusOneAdvisor.advise(finding("select * from visits v where v.visit_date > ?", null, 10),
                 Optional.empty())).isEmpty();
+        assertThat(NPlusOneAdvisor.advise(finding("select * from visits v", null, 10), Optional.empty())).isEmpty();
         // the compared column belongs to a joined table, not the first one
         assertThat(NPlusOneAdvisor.advise(finding("select * from visits v join pets p on p.id = v.pet_id"
                 + " where p.owner_id = ?", null, 10), Optional.empty())).isEmpty();

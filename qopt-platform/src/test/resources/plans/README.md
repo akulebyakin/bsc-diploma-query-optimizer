@@ -9,6 +9,7 @@ collation `en_US.utf8`, on `../petclinic/schema.sql` plus `../petclinic/scale-da
 |---|---|
 | `owners-count-like.json` | `select count(o1_0.id) from owners o1_0 where o1_0.last_name like $1 escape $2` |
 | `pets-by-owner.json` | `select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=$1 order by p1_0.name` |
+| `owners-count-prefix-verbose.json` | `EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON)` of `select count(o1_0.id) from owners o1_0 where o1_0.last_name like 'a%' escape E'\\'` (the planning SQL with the prefix literal) |
 | `owners-join-pets.json` | `select o.id from owners o join pets p on p.owner_id=o.id where o.city = $1 and p.name like $2` |
 
-Command (per statement): `psql -Atc "EXPLAIN (GENERIC_PLAN, FORMAT JSON) <statement>"`.
+Command (per statement; the VERBOSE fixture through a psql script file, to keep the backslash): `psql -Atc "EXPLAIN (GENERIC_PLAN, FORMAT JSON) <statement>"`.

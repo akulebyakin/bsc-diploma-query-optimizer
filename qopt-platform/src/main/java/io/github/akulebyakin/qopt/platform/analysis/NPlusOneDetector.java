@@ -14,6 +14,8 @@ import java.util.Objects;
  * that differ only in parameter values (the fingerprint has at least one placeholder) is an N+1 occurrence. The
  * repeated statements need not be consecutive (PetClinic interleaves {@code pets} and {@code visits}). The parent is
  * the nearest statement with a different fingerprint before the first repeat. Statements outside a request are ignored.
+ * Only queries (SELECT or WITH) count: repeated writes (e.g. a DELETE per row) are a batching problem with a different
+ * fix, not an N+1 load. Without bind values, repeats with identical values cannot be told apart and are counted too.
  *
  * <p>Requests are fed one at a time ({@link #acceptRequest}); occurrences are aggregated per endpoint and repeated
  * fingerprint into findings.
@@ -57,7 +59,8 @@ public final class NPlusOneDetector {
         for (Map.Entry<String, List<Integer>> entry : positions.entrySet()) {
             List<Integer> repeats = entry.getValue();
             StatementRow first = request.get(repeats.get(0));
-            if (repeats.size() < threshold || Fingerprints.placeholders(first.sql()) == 0) {
+            if (repeats.size() < threshold || !Fingerprints.isQuery(first.sql())
+                    || Fingerprints.placeholders(first.sql()) == 0) {
                 continue;
             }
             StatementRow parent = null;

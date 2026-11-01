@@ -13,6 +13,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param nPlusOneThreshold    US2.1: repeats per request that make an N+1 problem
  * @param fullScanRowThreshold US2.2: a sequential scan is flagged when the table's estimated rows exceed this
  * @param statementTimeout     timeout of each catalog query and {@code EXPLAIN} on the analysis database
+ * @param maxPlanningTime      US2.2 stops planning after this time; the run is then {@code PARTIAL}
+ * @param maxFingerprints      US2.2 plans at most this many SELECT fingerprints (largest total time first)
  */
 @ConfigurationProperties("qopt.analysis")
 public record AnalysisProperties(
@@ -21,7 +23,9 @@ public record AnalysisProperties(
         String password,
         @DefaultValue("10") int nPlusOneThreshold,
         @DefaultValue("10000") long fullScanRowThreshold,
-        @DefaultValue("10s") Duration statementTimeout) {
+        @DefaultValue("10s") Duration statementTimeout,
+        @DefaultValue("60s") Duration maxPlanningTime,
+        @DefaultValue("1000") int maxFingerprints) {
 
     public AnalysisProperties {
         if (nPlusOneThreshold < 1) {
@@ -29,6 +33,9 @@ public record AnalysisProperties(
         }
         if (fullScanRowThreshold < 0) {
             throw new IllegalArgumentException("qopt.analysis.full-scan-row-threshold must not be negative");
+        }
+        if (maxFingerprints < 1) {
+            throw new IllegalArgumentException("qopt.analysis.max-fingerprints must be at least 1");
         }
     }
 

@@ -11,8 +11,11 @@ public final class PlanParser {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /** A {@code Seq Scan} node: relation name as written in the plan, alias, estimated output rows, filter or null. */
-    public record SeqScan(String relation, String alias, double planRows, String filter) {
+    /**
+     * A {@code Seq Scan} node: schema (only with {@code VERBOSE}, else null), relation name, alias, estimated output
+     * rows, filter or null.
+     */
+    public record SeqScan(String schema, String relation, String alias, double planRows, String filter) {
     }
 
     private PlanParser() {
@@ -32,7 +35,7 @@ public final class PlanParser {
             return;
         }
         if ("Seq Scan".equals(text(node, "Node Type")) && node.hasNonNull("Relation Name")) {
-            scans.add(new SeqScan(text(node, "Relation Name"), text(node, "Alias"),
+            scans.add(new SeqScan(text(node, "Schema"), text(node, "Relation Name"), text(node, "Alias"),
                     node.path("Plan Rows").asDouble(), text(node, "Filter")));
         }
         JsonNode children = node.get("Plans");

@@ -3,12 +3,13 @@ package io.github.akulebyakin.qopt.platform.analysis;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisDatabase.Session;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisDatabase.Table;
@@ -24,8 +25,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * On-demand analysis of one project (PLAN.md Phase 2a steps 7 and 8): fingerprints, N+1 detection (US2.1), full-scan
- * detection on the analysis database (US2.2) and recommendations (US3.1, US3.2). Synchronous in the MVP; each run
- * replaces the project's problems and recommendations. Logs carry counts only, never SQL text.
+ * detection on the analysis database (US2.2) and recommendations (US3.1, US3.2). Synchronous in the MVP; the
+ * full-scan step is bounded by {@code qopt.analysis.max-planning-time} and {@code max-fingerprints}. Logs carry counts
+ * and fingerprints only, never SQL text.
  */
 @Service
 public class AnalysisService {
@@ -73,7 +75,7 @@ public class AnalysisService {
                     fullScan = FullScanResult.skipped("analysis database is PostgreSQL " + version
                             + "; EXPLAIN (GENERIC_PLAN) needs " + MIN_GENERIC_PLAN_VERSION + " or later");
                 } else {
-                    fullScan = detectFullScans(projectId, session, endpointTotals);
+                    fullScan = detectFullScans(projectId, session, endpointTotals, started);
                 }
                 for (NPlusOneFinding f : nPlusOne) {
                     drafts.add(nPlusOneDraft(f, session));
@@ -104,24 +106,47 @@ public class AnalysisService {
         }
     }
 
-    /** US2.2 and US3.1: one generic plan per SELECT fingerprint, one problem per flagged table and endpoint. */
-    private FullScanResult detectFullScans(long projectId, Session session, Map<String, Long> endpointTotals) {
+    /**
+     * US2.2 and US3.1: one generic plan per SELECT fingerprint, largest total time first, one problem per flagged
+     * table and endpoint. A parameter with a prefix-shaped value is planned with {@link Fingerprints#PREFIX_LITERAL}
+     * (a planning aid: a pattern index needs a constant), all other parameters stay generic.
+     */
+    private FullScanResult detectFullScans(long projectId, Session session, Map<String, Long> endpointTotals,
+                                           Instant started) {
         Map<String, List<FingerprintGroup>> byFingerprint = new LinkedHashMap<>();
         for (FingerprintGroup g : repository.fingerprintGroups(projectId)) {
-            byFingerprint.computeIfAbsent(g.fingerprint(), k -> new ArrayList<>()).add(g);
+            if (Fingerprints.isQuery(g.sql())) {
+                byFingerprint.computeIfAbsent(g.fingerprint(), k -> new ArrayList<>()).add(g);
+            }
         }
+        List<Map.Entry<String, List<FingerprintGroup>>> ordered = new ArrayList<>(byFingerprint.entrySet());
+        ordered.sort(Comparator.comparingLong((Map.Entry<String, List<FingerprintGroup>> e) ->
+                e.getValue().stream().mapToLong(FingerprintGroup::durationNanos).sum()).reversed());
+
+        Instant deadline = started.plus(properties.maxPlanningTime());
         Map<String, Optional<Table>> tables = new HashMap<>();
+        TreeSet<String> withoutStatistics = new TreeSet<>();
         List<ProblemDraft> drafts = new ArrayList<>();
         int explained = 0;
         int failed = 0;
-        for (Map.Entry<String, List<FingerprintGroup>> entry : byFingerprint.entrySet()) {
-            String sql = entry.getValue().get(0).sql();
-            if (!isSelect(sql)) {
-                continue;
+        String limit = null;
+        for (int i = 0; i < ordered.size(); i++) {
+            if (i >= properties.maxFingerprints()) {
+                limit = "fingerprint limit " + properties.maxFingerprints();
+            } else if (clock.instant().isAfter(deadline)) {
+                limit = "time limit " + properties.maxPlanningTime();
             }
+            if (limit != null) {
+                limit = "planned " + i + " of " + ordered.size() + " SELECT fingerprints (" + limit
+                        + "); the rest were not checked";
+                break;
+            }
+            Map.Entry<String, List<FingerprintGroup>> entry = ordered.get(i);
+            String sql = entry.getValue().get(0).sql();
+            IndexAdvisor.LikeShapes shapes = repository.likeShapes(projectId, entry.getKey());
             String plan;
             try {
-                plan = session.explainGenericPlan(Fingerprints.toPositional(sql));
+                plan = session.explainGenericPlan(Fingerprints.toPlanningSql(sql, prefixLiterals(shapes)));
                 explained++;
             } catch (AnalysisDatabaseException | IllegalArgumentException e) {
                 failed++;
@@ -130,20 +155,48 @@ public class AnalysisService {
                 continue; // e.g. a masked literal in a position where PostgreSQL needs a constant
             }
             for (PlanParser.SeqScan scan : PlanParser.seqScans(plan)) {
-                Optional<Table> table = tables.computeIfAbsent(scan.relation(), session::table);
-                if (table.isEmpty() || table.get().estimatedRows() <= properties.fullScanRowThreshold()) {
+                Optional<Table> table = tables.computeIfAbsent(scan.schema() + "." + scan.relation(),
+                        k -> session.table(scan.schema(), scan.relation()));
+                if (table.isEmpty()) {
                     continue;
                 }
                 Table t = table.get();
+                if (!t.analyzed()) {
+                    withoutStatistics.add(t.qualifiedName());
+                    continue;
+                }
+                if (t.estimatedRows() <= properties.fullScanRowThreshold()) {
+                    continue;
+                }
                 List<Predicate> predicates = FilterPredicates.parse(scan.filter(), scan.alias());
-                IndexAdvisor.Advice advice = IndexAdvisor.advise(t, predicates, session.columns(t.oid()),
-                        repository.likeShapes(projectId, entry.getKey()), session.indexes(t.oid()));
+                IndexAdvisor.Advice advice = IndexAdvisor.advise(t, predicates, session.columns(t.oid()), shapes,
+                        session.indexes(t.oid()));
                 for (FingerprintGroup g : entry.getValue()) {
                     drafts.add(fullScanDraft(g, t, scan, advice, endpointTotals));
                 }
             }
         }
-        return new FullScanResult(AnalysisRun.DONE, null, explained, failed, drafts);
+        List<String> notes = new ArrayList<>();
+        if (limit != null) {
+            notes.add(limit);
+        }
+        if (!withoutStatistics.isEmpty()) {
+            notes.add("tables without statistics (reltuples = -1), not checked; run ANALYZE on the analysis copy: "
+                    + String.join(", ", withoutStatistics));
+        }
+        return new FullScanResult(limit == null ? AnalysisRun.DONE : AnalysisRun.PARTIAL,
+                notes.isEmpty() ? null : String.join("; ", notes), explained, failed, drafts);
+    }
+
+    /** Placeholders whose stored value shapes include a prefix pattern, planned with a constant prefix. */
+    static Map<Integer, String> prefixLiterals(IndexAdvisor.LikeShapes shapes) {
+        Map<Integer, String> literals = new HashMap<>();
+        shapes.prefixAndTotalByParam().keySet().forEach(index -> {
+            if (shapes.prefix(index)) {
+                literals.put(index, Fingerprints.PREFIX_LITERAL);
+            }
+        });
+        return literals;
     }
 
     private static ProblemDraft fullScanDraft(FingerprintGroup g, Table t, PlanParser.SeqScan scan,
@@ -155,9 +208,9 @@ public class AnalysisService {
         List<Recommendation> recommendations = advice.candidate()
                 .map(c -> List.of(new Recommendation(null, null, Recommendation.CREATE_INDEX,
                         Recommendation.UNVERIFIED,
-                        "Sequential scan on " + t.schema() + "." + t.name() + " (about " + Math.round(t.estimatedRows())
+                        "Sequential scan on " + t.qualifiedName() + " (about " + Math.round(t.estimatedRows())
                                 + " rows); proposed index on " + columnList(c),
-                        c.ddl(), g.sql(), null, null, null, null, null, null, null, null)))
+                        c.ddl(), g.sql(), null, null, null, null, null, null, null, null, null)))
                 .orElse(List.of());
         return new ProblemDraft(problem, recommendations);
     }
@@ -174,7 +227,7 @@ public class AnalysisService {
         NPlusOneAdvisor.Fix fix = withoutCatalog.get();
         String supportingIndex = null;
         if (session != null) {
-            Optional<Table> child = session.table(fix.childTable());
+            Optional<Table> child = session.table(null, fix.childTable());
             if (child.isPresent()) {
                 Optional<String> referenced = session.referencedTable(child.get().oid(), fix.fkColumn());
                 if (referenced.isPresent()) {
@@ -189,14 +242,9 @@ public class AnalysisService {
         }
         Recommendation recommendation = new Recommendation(null, null, Recommendation.N_PLUS_ONE_FIX,
                 Recommendation.UNVERIFIED, fix.summary(), supportingIndex, fix.beforeSql(), fix.afterSqlTemplate(),
-                fix.parentSql(), fix.childTable(), fix.fkColumn(), fix.parentTable(), fix.association(),
-                fix.batchSize(), fix.ormChanges());
+                fix.afterSqlNote(), fix.parentSql(), fix.childTable(), fix.fkColumn(), fix.parentTable(),
+                fix.association(), fix.batchSize(), fix.ormChanges());
         return new ProblemDraft(problem, List.of(recommendation));
-    }
-
-    static boolean isSelect(String sql) {
-        String head = sql.stripLeading().toLowerCase(Locale.ROOT);
-        return head.startsWith("select") || head.startsWith("with");
     }
 
     private static String columnList(IndexAdvisor.IndexCandidate c) {

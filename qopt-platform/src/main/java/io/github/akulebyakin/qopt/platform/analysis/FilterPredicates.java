@@ -16,15 +16,29 @@ public final class FilterPredicates {
 
     public enum Kind { EQUALITY, RANGE, LIKE }
 
-    /** One term; {@code paramIndex} is the {@code $n} of the compared value, or 0 for a constant. */
-    public record Predicate(String column, Kind kind, int paramIndex) {
+    /**
+     * One term; {@code paramIndex} is the {@code $n} of the compared value, or 0 for a constant, whose text (without
+     * a cast, quotes removed) is then in {@code constant}.
+     */
+    public record Predicate(String column, Kind kind, int paramIndex, String constant) {
+
+        public Predicate(String column, Kind kind, int paramIndex) {
+            this(column, kind, paramIndex, null);
+        }
+
+        /** A LIKE pattern constant with a trailing and no leading wildcard, e.g. {@code 'a%'}. */
+        boolean prefixPatternConstant() {
+            return kind == Kind.LIKE && constant != null && constant.endsWith("%") && !constant.startsWith("%")
+                    && !constant.startsWith("_");
+        }
     }
 
     // (alias.)column, optionally wrapped as (column)::type, then an operator and the compared value
     private static final Pattern TERM = Pattern.compile(
             "^\\(?(?:(\\w+)\\.)?(\\w+|\"(?:[^\"]|\"\")+\")\\)?(?:::[a-z][a-z0-9_ ]*(?:\\[\\])?)?\\s+(=|<=|>=|<|>|~~)\\s+(.+)$");
     private static final Pattern PARAM = Pattern.compile("\\$(\\d+)");
-    private static final Pattern CONSTANT = Pattern.compile("^(?:'(?:[^']|'')*'|-?\\d+(?:\\.\\d+)?)(?:::[a-z][a-z0-9_ ]*)?$");
+    private static final Pattern CONSTANT = Pattern.compile(
+            "^(?:'((?:[^']|'')*)'|(-?\\d+(?:\\.\\d+)?))(?:::[a-z][a-z0-9_ ]*)?$");
 
     private FilterPredicates() {
     }
@@ -46,11 +60,14 @@ public final class FilterPredicates {
             }
             String value = m.group(4).strip();
             Matcher param = PARAM.matcher(value);
+            Matcher constant = CONSTANT.matcher(value);
             int paramIndex;
+            String constantText = null;
             if (param.find()) {
                 paramIndex = Integer.parseInt(param.group(1));
-            } else if (CONSTANT.matcher(value).matches()) {
+            } else if (constant.matches()) {
                 paramIndex = 0;
+                constantText = constant.group(1) != null ? constant.group(1).replace("''", "'") : constant.group(2);
             } else {
                 continue; // compares with another column or expression
             }
@@ -59,7 +76,7 @@ public final class FilterPredicates {
                 case "~~" -> Kind.LIKE;
                 default -> Kind.RANGE;
             };
-            predicates.add(new Predicate(unquote(m.group(2)), kind, paramIndex));
+            predicates.add(new Predicate(unquote(m.group(2)), kind, paramIndex, constantText));
         }
         return predicates;
     }

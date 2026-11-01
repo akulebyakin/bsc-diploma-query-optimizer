@@ -25,7 +25,7 @@ class PlanParserTest {
     void nestedSeqScanUnderAggregate() throws IOException {
         List<PlanParser.SeqScan> scans = PlanParser.seqScans(fixture("owners-count-like.json"));
         assertThat(scans).containsExactly(
-                new PlanParser.SeqScan("owners", "o1_0", 100, "(last_name ~~ like_escape($1, $2))"));
+                new PlanParser.SeqScan(null, "owners", "o1_0", 100, "(last_name ~~ like_escape($1, $2))"));
         assertThat(FilterPredicates.parse(scans.get(0).filter(), "o1_0"))
                 .containsExactly(new Predicate("last_name", Kind.LIKE, 1));
     }
@@ -39,6 +39,18 @@ class PlanParserTest {
                     assertThat(s.relation()).isEqualTo("types");
                     assertThat(s.filter()).isNull();
                 });
+    }
+
+    @Test
+    void verbosePlanWithPrefixLiteralGivesSchemaAndAConstantPattern() throws IOException {
+        // the planning SQL of the PetClinic count statement: prefix parameter as 'a%', ESCAPE ? as the backslash
+        List<PlanParser.SeqScan> scans = PlanParser.seqScans(fixture("owners-count-prefix-verbose.json"));
+        assertThat(scans).singleElement().satisfies(s -> {
+            assertThat(s.schema()).isEqualTo("public");
+            assertThat(s.filter()).isEqualTo("(o1_0.last_name ~~ 'a%'::text)");
+            assertThat(FilterPredicates.parse(s.filter(), s.alias()))
+                    .containsExactly(new Predicate("last_name", Kind.LIKE, 0, "a%"));
+        });
     }
 
     @Test

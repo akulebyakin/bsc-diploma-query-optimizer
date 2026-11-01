@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisDatabase.Column;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisDatabase.Index;
@@ -19,17 +19,18 @@ import io.github.akulebyakin.qopt.platform.analysis.FilterPredicates.Predicate;
  * US3.1: derives a btree index from the predicates of a sequential scan's filter. Equality columns come first, then
  * the first range column (a btree can use only one range column for its index condition, so further range columns
  * are left out). A prefix {@code LIKE} (at least one observed value with a trailing and no leading {@code %}, see
- * {@link LikeShapes}) is a range column; under a collation other than {@code C} or {@code POSIX} a default btree
- * cannot serve it, so the column gets {@code text_pattern_ops}. Other {@code LIKE} patterns are not indexable by a
- * btree and are left out. A recommendation that an existing valid, non-partial btree index already covers is skipped.
+ * {@link LikeShapes}, or a constant prefix pattern) is a range column; under a collation that does not sort by bytes or
+ * code points (not libc {@code C}/{@code POSIX}, not builtin) a default btree cannot serve it, so the column gets the
+ * pattern operator class of its type ({@code text_pattern_ops}, {@code varchar_pattern_ops},
+ * {@code bpchar_pattern_ops}); other types, e.g. {@code citext}, get no index and a reason. Other {@code LIKE}
+ * patterns are not indexable by a btree and are left out. A recommendation that an existing valid, non-partial btree index already covers is skipped.
  */
 public final class IndexAdvisor {
 
-    static final String PATTERN_OPS = "text_pattern_ops";
-    private static final Set<String> PATTERN_OPCLASSES = Set.of("text_pattern_ops", "varchar_pattern_ops",
-            "bpchar_pattern_ops");
-    private static final Set<String> C_COLLATIONS = Set.of("C", "POSIX");
-    private static final Pattern SIMPLE_IDENTIFIER = Pattern.compile("[a-z_][a-z0-9_$]*");
+    private static final Map<String, String> PATTERN_OPCLASS_BY_TYPE = Map.of(
+            "text", "text_pattern_ops", "varchar", "varchar_pattern_ops", "bpchar", "bpchar_pattern_ops");
+    private static final Set<String> PATTERN_OPCLASSES = Set.copyOf(PATTERN_OPCLASS_BY_TYPE.values());
+    private static final int MAX_IDENTIFIER = 63;
 
     /** One index column; {@code opclass} null for the default operator class. */
     public record IndexColumn(String name, String opclass) {
@@ -67,6 +68,7 @@ public final class IndexAdvisor {
                                 LikeShapes shapes, List<Index> existing) {
         Set<String> equality = new LinkedHashSet<>();
         IndexColumn range = null;
+        String skipped = null;
         for (Predicate p : predicates) {
             Column column = columns.get(p.column());
             if (column == null) {
@@ -76,9 +78,19 @@ public final class IndexAdvisor {
                 equality.add(p.column());
             } else if (range == null && p.kind() == Kind.RANGE) {
                 range = new IndexColumn(p.column(), null);
-            } else if (range == null && p.kind() == Kind.LIKE && p.paramIndex() > 0 && shapes.prefix(p.paramIndex())) {
-                boolean cCollation = column.collation() != null && C_COLLATIONS.contains(column.collation());
-                range = new IndexColumn(p.column(), cCollation ? null : PATTERN_OPS);
+            } else if (range == null && p.kind() == Kind.LIKE && prefix(p, shapes)) {
+                if (column.cLikeCollation()) {
+                    range = new IndexColumn(p.column(), null);
+                } else {
+                    String opclass = PATTERN_OPCLASS_BY_TYPE.get(column.baseType());
+                    if (opclass == null) {
+                        skipped = "prefix LIKE on " + p.column() + " of type " + column.baseType()
+                                + " has no pattern operator class"
+                                + ("citext".equals(column.baseType()) ? " (citext compares case-insensitively)" : "");
+                    } else {
+                        range = new IndexColumn(p.column(), opclass);
+                    }
+                }
             }
         }
         if (range != null && equality.contains(range.name())) {
@@ -90,7 +102,7 @@ public final class IndexAdvisor {
             indexColumns.add(range);
         }
         if (indexColumns.isEmpty()) {
-            return Advice.none("no equality, range or prefix LIKE predicate in the filter");
+            return Advice.none(skipped != null ? skipped : "no equality, range or prefix LIKE predicate in the filter");
         }
         for (Index index : existing) {
             if (covers(index, indexColumns, equality.size())) {
@@ -98,7 +110,12 @@ public final class IndexAdvisor {
             }
         }
         return new Advice(Optional.of(new IndexCandidate(List.copyOf(indexColumns), equality.size(),
-                ddl(table, indexColumns))), null);
+                ddl(table, indexColumns))), skipped);
+    }
+
+    /** A prefix pattern: a parameter with a prefix-shaped execution, or a constant such as the planning literal. */
+    private static boolean prefix(Predicate p, LikeShapes shapes) {
+        return p.paramIndex() > 0 ? shapes.prefix(p.paramIndex()) : p.prefixPatternConstant();
     }
 
     /**
@@ -124,12 +141,16 @@ public final class IndexAdvisor {
             IndexColumn range = wanted.get(equalityColumns);
             String column = index.columns().get(equalityColumns);
             boolean patternClass = PATTERN_OPCLASSES.contains(index.opclasses().get(equalityColumns));
-            boolean wantsPattern = PATTERN_OPS.equals(range.opclass());
+            boolean wantsPattern = range.opclass() != null;
             return range.name().equals(column) && patternClass == wantsPattern;
         }
         return true;
     }
 
+    /**
+     * {@code CREATE INDEX} with all identifiers quoted (reserved words such as {@code order} stay valid). A name over
+     * 63 characters is cut and ends with a hash of the full name, so that different long names stay different.
+     */
     static String ddl(Table table, List<IndexColumn> columns) {
         StringBuilder name = new StringBuilder("qopt_").append(table.name());
         List<String> parts = new ArrayList<>();
@@ -138,16 +159,16 @@ public final class IndexAdvisor {
             parts.add(quote(c.name()) + (c.opclass() == null ? "" : " " + c.opclass()));
         }
         name.append(columns.get(columns.size() - 1).opclass() == null ? "_idx" : "_pattern_idx");
-        String indexName = name.toString().toLowerCase().replaceAll("[^a-z0-9_]", "_");
-        if (indexName.length() > 63) {
-            indexName = indexName.substring(0, 63);
+        String indexName = name.toString().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+        if (indexName.length() > MAX_IDENTIFIER) {
+            indexName = indexName.substring(0, MAX_IDENTIFIER - 9) + "_"
+                    + Fingerprints.sha256(indexName).substring(0, 8);
         }
-        return "CREATE INDEX " + indexName + " ON " + quote(table.schema()) + "." + quote(table.name())
+        return "CREATE INDEX " + quote(indexName) + " ON " + quote(table.schema()) + "." + quote(table.name())
                 + " (" + String.join(", ", parts) + ")";
     }
 
     static String quote(String identifier) {
-        return SIMPLE_IDENTIFIER.matcher(identifier).matches() ? identifier
-                : "\"" + identifier.replace("\"", "\"\"") + "\"";
+        return "\"" + identifier.replace("\"", "\"\"") + "\"";
     }
 }

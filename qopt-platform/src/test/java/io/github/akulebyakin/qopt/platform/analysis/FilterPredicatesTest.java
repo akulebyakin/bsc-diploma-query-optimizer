@@ -21,8 +21,8 @@ class FilterPredicatesTest {
         assertThat(FilterPredicates.parse("(((last_name)::text ~~ $1) AND (o.city = 'Madison'::text)"
                 + " AND (\"Weird Col\" < 5))", "o")).containsExactly(
                 new Predicate("last_name", Kind.LIKE, 1),
-                new Predicate("city", Kind.EQUALITY, 0),
-                new Predicate("Weird Col", Kind.RANGE, 0));
+                new Predicate("city", Kind.EQUALITY, 0, "Madison"),
+                new Predicate("Weird Col", Kind.RANGE, 0, "5"));
     }
 
     @Test
@@ -30,6 +30,17 @@ class FilterPredicatesTest {
         // column comparison, other alias, not-equal, ILIKE, IS NULL
         assertThat(FilterPredicates.parse("((a = b) AND (x.c = $1) AND (d <> $2) AND (e ~~* $3) AND (f IS NULL)"
                 + " AND (g > $4))", "t")).containsExactly(new Predicate("g", Kind.RANGE, 4));
+    }
+
+    @Test
+    void prefixPatternConstants() {
+        assertThat(FilterPredicates.parse("(o.last_name ~~ 'O''Br%'::text)", "o")).singleElement()
+                .satisfies(p -> {
+                    assertThat(p.constant()).isEqualTo("O'Br%");
+                    assertThat(p.prefixPatternConstant()).isTrue();
+                });
+        assertThat(FilterPredicates.parse("(last_name ~~ '%son'::text)", "o").get(0).prefixPatternConstant()).isFalse();
+        assertThat(FilterPredicates.parse("(last_name ~~ $1)", "o").get(0).prefixPatternConstant()).isFalse();
     }
 
     @Test
@@ -42,7 +53,7 @@ class FilterPredicatesTest {
     @Test
     void literalContainingKeywordsDoesNotSplit() {
         assertThat(FilterPredicates.parse("((name = 'x AND y OR z'::text) AND (id > $1))", "t")).containsExactly(
-                new Predicate("name", Kind.EQUALITY, 0),
+                new Predicate("name", Kind.EQUALITY, 0, "x AND y OR z"),
                 new Predicate("id", Kind.RANGE, 1));
     }
 }

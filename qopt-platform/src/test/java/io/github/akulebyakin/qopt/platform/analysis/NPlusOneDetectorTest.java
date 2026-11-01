@@ -99,6 +99,16 @@ class NPlusOneDetectorTest {
     }
 
     @Test
+    void repeatedWritesAreNotNPlusOne() {
+        // 10 deletes in a loop: a batching problem, not an N+1 load
+        Rows rows = new Rows().add("r1", Rows.PETS_SQL);
+        for (int i = 0; i < 12; i++) {
+            rows.add("r1", "delete from visits where id = ?");
+        }
+        assertThat(NPlusOneDetector.detect(rows.list(), 10)).isEmpty();
+    }
+
+    @Test
     void findingsAreSeparatedByEndpointAndThresholdIsConfigurable() {
         Rows rows = new Rows();
         rows.add("a", "GET /owners", Rows.PETS_SQL, 1);

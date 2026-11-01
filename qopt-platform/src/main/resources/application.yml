@@ -28,3 +28,5 @@ qopt:
     password: ${QOPT_ANALYSIS_PASSWORD:}
     n-plus-one-threshold: ${QOPT_ANALYSIS_N_PLUS_ONE_THRESHOLD:10}
     full-scan-row-threshold: ${QOPT_ANALYSIS_FULL_SCAN_ROW_THRESHOLD:10000}
+    max-planning-time: ${QOPT_ANALYSIS_MAX_PLANNING_TIME:60s}
+    max-fingerprints: ${QOPT_ANALYSIS_MAX_FINGERPRINTS:1000}

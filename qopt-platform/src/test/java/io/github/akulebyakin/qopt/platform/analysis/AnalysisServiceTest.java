@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import io.github.akulebyakin.qopt.platform.analysis.AnalysisDatabase.Table;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository.ProblemDraft;
 import io.github.akulebyakin.qopt.platform.analysis.JdbcAnalysisDatabase.AnalysisDatabaseException;
 
@@ -28,7 +29,10 @@ import org.mockito.ArgumentCaptor;
 class AnalysisServiceTest {
 
     static final AnalysisProperties CONFIGURED = new AnalysisProperties("jdbc:postgresql://copy/db", "u", "p", 10,
-            10_000, Duration.ofSeconds(5));
+            10_000, Duration.ofSeconds(5), Duration.ofSeconds(60), 1000);
+    static final String SEQ_SCAN_PLAN = """
+            [{"Plan": {"Node Type": "Seq Scan", "Relation Name": "owners", "Schema": "public", "Alias": "o1_0",
+                       "Plan Rows": 100, "Filter": "(o1_0.last_name ~~ 'a%'::text)"}}]""";
 
     AnalysisRepository repository = mock(AnalysisRepository.class);
     ArgumentCaptor<AnalysisRun> run = ArgumentCaptor.forClass(AnalysisRun.class);
@@ -40,6 +44,7 @@ class AnalysisServiceTest {
     void spikeData() {
         when(repository.projectExists(1)).thenReturn(true);
         when(repository.counts(1)).thenReturn(new long[] {21, 1});
+        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
         when(repository.endpointTotals(1)).thenReturn(Map.of("GET /owners", 2_100_000L));
         List<StatementRow> request = new Rows().ownerPage("r", 3, 3, 3, 3, 2).list();
         when(repository.saveRun(any(), any())).thenAnswer(i -> i.getArgument(0));
@@ -100,7 +105,8 @@ class AnalysisServiceTest {
 
     @Test
     void notConfiguredSaysSo() {
-        AnalysisProperties none = new AnalysisProperties("", null, null, 10, 10_000, Duration.ofSeconds(5));
+        AnalysisProperties none = new AnalysisProperties("", null, null, 10, 10_000, Duration.ofSeconds(5),
+                Duration.ofSeconds(60), 1000);
         service(new StubDatabase(null) {
             @Override
             public boolean configured() {
@@ -112,10 +118,57 @@ class AnalysisServiceTest {
         verify(repository, org.mockito.Mockito.never()).likeShapes(anyLong(), any());
     }
 
-    /** Analysis database whose EXPLAIN fails (plan null) and whose catalog is empty. */
+    @Test
+    void fingerprintLimitGivesAPartialRunAndTheMostExpensiveFingerprintIsPlannedFirst() {
+        String cheap = "select o.id from owners o where o.city = ?";
+        when(repository.fingerprintGroups(1)).thenReturn(List.of(
+                new AnalysisRepository.FingerprintGroup(Fingerprints.of(cheap), "GET /owners", cheap, 1, 10,
+                        Rows.CONTROLLER),
+                new AnalysisRepository.FingerprintGroup(Fingerprints.of(Rows.OWNERS_SQL), "GET /owners",
+                        Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER),
+                new AnalysisRepository.FingerprintGroup(Fingerprints.of("delete from owners where id = ?"),
+                        "GET /owners", "delete from owners where id = ?", 1, 900_000, Rows.CONTROLLER)));
+        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
+        StubDatabase db = new StubDatabase(SEQ_SCAN_PLAN);
+        AnalysisProperties one = new AnalysisProperties("jdbc:postgresql://copy/db", "u", "p", 10, 10_000,
+                Duration.ofSeconds(5), Duration.ofSeconds(60), 1);
+        service(db, one).analyze(1);
+        verify(repository).saveRun(run.capture(), any());
+        assertThat(run.getValue().fullScanStatus()).isEqualTo(AnalysisRun.PARTIAL);
+        // the DELETE is not planned at all; of the two queries only the more expensive one
+        assertThat(run.getValue().fullScanNote()).contains("planned 1 of 2 SELECT fingerprints")
+                .contains("fingerprint limit 1");
+        assertThat(db.explained).containsExactly(Fingerprints.toPositional(Rows.OWNERS_SQL));
+    }
+
+    @Test
+    void tablesWithoutStatisticsAreReportedNotSkippedSilently() {
+        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
+        StubDatabase db = new StubDatabase(SEQ_SCAN_PLAN);
+        db.table = new Table(7, "public", "owners", -1);
+        service(db, CONFIGURED).analyze(1);
+        verify(repository).saveRun(run.capture(), drafts.capture());
+        assertThat(run.getValue().fullScanStatus()).isEqualTo(AnalysisRun.DONE);
+        assertThat(run.getValue().fullScanNote()).contains("reltuples = -1").contains("public.owners");
+        assertThat(drafts.getValue()).extracting(d -> d.problem().type()).containsExactly(Problem.N_PLUS_ONE);
+    }
+
+    @Test
+    void prefixShapedParametersArePlannedWithTheLiteral() {
+        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(
+                Map.of(1, new long[] {2, 3}, 2, new long[] {0, 3})));
+        StubDatabase db = new StubDatabase(SEQ_SCAN_PLAN);
+        service(db, CONFIGURED).analyze(1);
+        assertThat(db.explained).singleElement().satisfies(sql -> assertThat(sql)
+                .endsWith("where o1_0.last_name like 'a%' escape E'\\\\'"));
+    }
+
+    /** Analysis database whose EXPLAIN fails (plan null) or returns {@code plan}, with an optional single table. */
     static class StubDatabase implements AnalysisDatabase {
         private final String plan;
         private int version = 18;
+        Table table;
+        final List<String> explained = new java.util.ArrayList<>();
 
         StubDatabase(String plan) {
             this.plan = plan;
@@ -144,12 +197,13 @@ class AnalysisServiceTest {
                     if (plan == null) {
                         throw new AnalysisDatabaseException("EXPLAIN failed (SQLState 42601)", null);
                     }
+                    explained.add(positionalSql);
                     return plan;
                 }
 
                 @Override
-                public Optional<Table> table(String relationName) {
-                    return Optional.empty();
+                public Optional<Table> table(String schema, String relationName) {
+                    return Optional.ofNullable(table);
                 }
 
                 @Override

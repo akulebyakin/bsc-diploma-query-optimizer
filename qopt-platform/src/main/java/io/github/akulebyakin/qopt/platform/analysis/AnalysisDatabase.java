@@ -22,13 +22,19 @@ public interface AnalysisDatabase {
         /** Major version of the server; {@code EXPLAIN (GENERIC_PLAN)} needs 16 or later. */
         int serverMajorVersion();
 
-        /** {@code EXPLAIN (GENERIC_PLAN, FORMAT JSON)} of one statement written with {@code $1..$n}. */
+        /**
+         * {@code EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON)} of one statement written with {@code $1..$n}; one
+         * trailing {@code ;} is removed, any other {@code ;} is refused.
+         */
         String explainGenericPlan(String positionalSql);
 
-        /** The table a plan's relation name resolves to under the session's search path. */
-        Optional<Table> table(String relationName);
+        /**
+         * The table named by a plan node: by schema and name when the plan gives the schema ({@code EXPLAIN VERBOSE}),
+         * otherwise ({@code schema} null) as the name resolves under the session's search path.
+         */
+        Optional<Table> table(String schema, String relationName);
 
-        /** Columns of the table with their type name and effective collation (null for non-collatable types). */
+        /** Columns of the table with their base type and effective collation. */
         Map<String, Column> columns(long tableOid);
 
         /** Indexes of the table. */
@@ -41,10 +47,31 @@ public interface AnalysisDatabase {
         void close();
     }
 
+    /** A table; {@code estimatedRows} is {@code pg_class.reltuples}, -1 if the table was never analyzed. */
     record Table(long oid, String schema, String name, double estimatedRows) {
+
+        boolean analyzed() {
+            return estimatedRows >= 0;
+        }
+
+        String qualifiedName() {
+            return schema + "." + name;
+        }
     }
 
-    record Column(String name, String type, String collation) {
+    /**
+     * A column: {@code baseType} is the {@code pg_type.typname} of its type (e.g. {@code text}, {@code varchar},
+     * {@code bpchar}, {@code citext}); {@code collationProvider} is {@code c} (libc), {@code i} (ICU), {@code b}
+     * (builtin) or null for a non-collatable type; {@code collationLocale} the locale of the effective collation (the
+     * database default resolved).
+     */
+    record Column(String name, String baseType, String collationProvider, String collationLocale) {
+
+        /** True if the collation sorts by bytes or code points, so a default btree serves a prefix LIKE. */
+        boolean cLikeCollation() {
+            return "b".equals(collationProvider)
+                    || ("c".equals(collationProvider) && ("C".equals(collationLocale) || "POSIX".equals(collationLocale)));
+        }
     }
 
     /**

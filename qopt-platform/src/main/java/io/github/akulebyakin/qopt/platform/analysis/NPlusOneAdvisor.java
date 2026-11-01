@@ -25,8 +25,12 @@ public final class NPlusOneAdvisor {
     private static final Pattern FROM = Pattern.compile(
             "\\bfrom\\s+((?:" + IDENT + "\\.)?" + IDENT + ")(?:\\s+(?:as\\s+)?(" + IDENT + "))?",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern WHERE = Pattern.compile("\\bwhere\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern FK_EQUALS = Pattern.compile(
-            "\\bwhere\\s+((?:(" + IDENT + ")\\.)?(" + IDENT + ")\\s*=\\s*\\?)", Pattern.CASE_INSENSITIVE);
+            "((?:(" + IDENT + ")\\.)?(" + IDENT + ")\\s*=\\s*\\?)", Pattern.CASE_INSENSITIVE);
+    // what may follow "where fk = ?" for a safe IN rewrite: nothing, or an ORDER BY without row limits
+    private static final Pattern SAFE_TAIL = Pattern.compile("^\\s*(?:order\\s+by\\s+[^?]*)?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ROW_LIMIT = Pattern.compile("\\b(?:limit|offset|fetch)\\b", Pattern.CASE_INSENSITIVE);
 
     /** One ORM change; {@code kind} is {@code BATCH_SIZE}, {@code DEFAULT_BATCH_FETCH_SIZE} or {@code JOIN_FETCH}. */
     public record OrmChange(String kind, String text) {
@@ -34,8 +38,8 @@ public final class NPlusOneAdvisor {
 
     /** Everything a later verification needs, plus the text shown to the developer. */
     public record Fix(String childTable, String fkColumn, String parentTable, String association, int batchSize,
-                      String beforeSql, String afterSqlTemplate, String parentSql, List<OrmChange> ormChanges,
-                      String summary) {
+                      String beforeSql, String afterSqlTemplate, String afterSqlNote, String parentSql,
+                      List<OrmChange> ormChanges, String summary) {
     }
 
     /** First table of a statement and its alias (null if none). */
@@ -47,32 +51,54 @@ public final class NPlusOneAdvisor {
 
     /**
      * @param referencedTable table referenced by the foreign key in the analysis database, if known
-     * @return empty if the repeated statement has no {@code where [alias.]column = ?} on its first table
+     * @return empty if the repeated statement has no {@code [alias.]column = ?} on its first table in its WHERE clause;
+     *         the after-variant is null (with a note) unless that equality is the only predicate and only an
+     *         {@code ORDER BY} without row limits follows
      */
     public static Optional<Fix> advise(NPlusOneFinding finding, Optional<String> referencedTable) {
         Optional<TableRef> child = firstTable(finding.sql());
         if (child.isEmpty()) {
             return Optional.empty();
         }
-        Matcher fk = FK_EQUALS.matcher(finding.sql());
-        if (!fk.find()) {
+        Matcher where = WHERE.matcher(finding.sql());
+        if (!where.find()) {
             return Optional.empty();
         }
-        String qualifier = fk.group(2);
+        Matcher fk = FK_EQUALS.matcher(finding.sql());
         String childAlias = child.get().alias();
-        if (qualifier != null && !qualifier.equalsIgnoreCase(childAlias)
-                && !qualifier.equalsIgnoreCase(unqualified(child.get().table()))) {
-            return Optional.empty(); // the compared column belongs to a joined table
+        String childName = unqualified(child.get().table());
+        String qualifier = null;
+        boolean found = false;
+        int from = where.end();
+        while (fk.find(from)) {
+            qualifier = fk.group(2);
+            if (qualifier == null || qualifier.equalsIgnoreCase(childAlias) || qualifier.equalsIgnoreCase(childName)) {
+                found = true;
+                break;
+            }
+            from = fk.end(); // the compared column belongs to a joined table
+        }
+        if (!found) {
+            return Optional.empty();
         }
         String fkColumn = unquote(fk.group(3));
-        String childTable = unqualified(child.get().table());
+        String childTable = childName;
         String parentTable = referencedTable
                 .or(() -> finding.parentSql() == null ? Optional.empty()
                         : firstTable(finding.parentSql()).map(t -> unqualified(t.table())))
                 .orElse(null);
-        String column = (qualifier == null ? "" : qualifier + ".") + fk.group(3);
-        String after = finding.sql().substring(0, fk.start(1)) + column + " in (" + IDS_MARKER + ")"
-                + finding.sql().substring(fk.end(1));
+        String afterSql = null;
+        String afterNote = null;
+        String tail = finding.sql().substring(fk.end(1));
+        if (ROW_LIMIT.matcher(tail).find()) {
+            afterNote = "no IN after-variant: LIMIT, OFFSET or FETCH would apply to the whole batch, not per parent";
+        } else if (!finding.sql().substring(where.end(), fk.start(1)).isBlank() || !SAFE_TAIL.matcher(tail).matches()) {
+            afterNote = "no IN after-variant: " + fk.group(3) + " = ? is not the only predicate, or the statement has"
+                    + " clauses other than ORDER BY after it, so the rewrite could change the result";
+        } else {
+            String column = (qualifier == null ? "" : qualifier + ".") + fk.group(3);
+            afterSql = finding.sql().substring(0, fk.start(1)) + column + " in (" + IDS_MARKER + ")" + tail;
+        }
         int batchSize = batchSize(finding.repeatMax());
         String association = (parentTable == null ? "?" : parentTable) + " -> " + childTable + "." + fkColumn;
         String location = location(finding.location());
@@ -89,8 +115,8 @@ public final class NPlusOneAdvisor {
         String summary = "N+1 on " + association + ": up to " + finding.repeatMax() + " statements per request at "
                 + location + "; batch the loads with @BatchSize(size = " + batchSize + ")"
                 + " (entity association not inferred from SQL; named by table and foreign key)";
-        return Optional.of(new Fix(childTable, fkColumn, parentTable, association, batchSize, finding.sql(), after,
-                finding.parentSql(), List.copyOf(changes), summary));
+        return Optional.of(new Fix(childTable, fkColumn, parentTable, association, batchSize, finding.sql(), afterSql,
+                afterNote, finding.parentSql(), List.copyOf(changes), summary));
     }
 
     /** The after-variant with {@code n} placeholders in the {@code IN} list. */

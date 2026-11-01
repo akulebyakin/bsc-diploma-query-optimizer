@@ -24,12 +24,18 @@ class IndexAdvisorTest {
             List.of("text_ops"));
     static final LikeShapes NO_SHAPES = new LikeShapes(Map.of());
 
+    /** libc collation {@code locale}, or {@code "icu:..."} / {@code "builtin:..."} for the other providers. */
     static Map<String, Column> columns(String collation) {
+        String provider = collation.startsWith("icu:") ? "i" : collation.startsWith("builtin:") ? "b" : "c";
+        String locale = collation.substring(collation.indexOf(':') + 1);
         Map<String, Column> columns = new LinkedHashMap<>();
-        columns.put("id", new Column("id", "integer", null));
-        columns.put("last_name", new Column("last_name", "text", collation));
-        columns.put("city", new Column("city", "text", collation));
-        columns.put("created", new Column("created", "date", null));
+        columns.put("id", new Column("id", "int4", null, null));
+        columns.put("last_name", new Column("last_name", "text", provider, locale));
+        columns.put("city", new Column("city", "text", provider, locale));
+        columns.put("created", new Column("created", "date", null, null));
+        columns.put("code", new Column("code", "bpchar", provider, locale));
+        columns.put("email", new Column("email", "varchar", provider, locale));
+        columns.put("nick", new Column("nick", "citext", provider, locale));
         return columns;
     }
 
@@ -48,7 +54,7 @@ class IndexAdvisorTest {
         assertThat(advice.candidate()).hasValueSatisfying(c -> {
             assertThat(c.equalityColumns()).isEqualTo(1);
             // only the first range column: a btree uses one range column for its index condition
-            assertThat(c.ddl()).isEqualTo("CREATE INDEX qopt_owners_city_created_idx ON public.owners (city, created)");
+            assertThat(c.ddl()).isEqualTo("CREATE INDEX \"qopt_owners_city_created_idx\" ON \"public\".\"owners\" (\"city\", \"created\")");
         });
     }
 
@@ -58,7 +64,8 @@ class IndexAdvisorTest {
         Advice advice = IndexAdvisor.advise(OWNERS, List.of(new Predicate("last_name", Kind.LIKE, 1)),
                 columns("en_US.utf8"), prefixShapes(), List.of(PKEY, LAST_NAME));
         assertThat(advice.candidate()).hasValueSatisfying(c -> assertThat(c.ddl()).isEqualTo(
-                "CREATE INDEX qopt_owners_last_name_pattern_idx ON public.owners (last_name text_pattern_ops)"));
+                "CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\""
+                        + " (\"last_name\" text_pattern_ops)"));
     }
 
     @Test
@@ -67,6 +74,40 @@ class IndexAdvisorTest {
                 columns("C"), prefixShapes(), List.of(PKEY, LAST_NAME));
         assertThat(advice.candidate()).isEmpty();
         assertThat(advice.reason()).contains("owners_last_name_idx");
+    }
+
+    @Test
+    void patternOperatorClassFollowsTheColumnTypeAndCitextIsSkipped() {
+        assertThat(IndexAdvisor.advise(OWNERS, List.of(new Predicate("code", Kind.LIKE, 1)), columns("en_US.utf8"),
+                prefixShapes(), List.of()).candidate().orElseThrow().ddl()).endsWith("(\"code\" bpchar_pattern_ops)");
+        assertThat(IndexAdvisor.advise(OWNERS, List.of(new Predicate("email", Kind.LIKE, 1)), columns("en_US.utf8"),
+                prefixShapes(), List.of()).candidate().orElseThrow().ddl()).endsWith("(\"email\" varchar_pattern_ops)");
+        Advice citext = IndexAdvisor.advise(OWNERS, List.of(new Predicate("nick", Kind.LIKE, 1)),
+                columns("en_US.utf8"), prefixShapes(), List.of());
+        assertThat(citext.candidate()).isEmpty();
+        assertThat(citext.reason()).contains("citext");
+    }
+
+    @Test
+    void collationProviders() {
+        List<Predicate> like = List.of(new Predicate("last_name", Kind.LIKE, 1));
+        // builtin provider sorts by code point: the default class serves a prefix LIKE
+        assertThat(IndexAdvisor.advise(OWNERS, like, columns("builtin:C.UTF-8"), prefixShapes(), List.of())
+                .candidate().orElseThrow().columns().get(0).opclass()).isNull();
+        // ICU never sorts by bytes
+        assertThat(IndexAdvisor.advise(OWNERS, like, columns("icu:en-US"), prefixShapes(), List.of())
+                .candidate().orElseThrow().columns().get(0).opclass()).isEqualTo("text_pattern_ops");
+        // libc C.UTF-8 is not treated as C
+        assertThat(IndexAdvisor.advise(OWNERS, like, columns("C.UTF-8"), prefixShapes(), List.of())
+                .candidate().orElseThrow().columns().get(0).opclass()).isEqualTo("text_pattern_ops");
+    }
+
+    @Test
+    void constantPrefixPatternFromThePlanningLiteral() {
+        assertThat(IndexAdvisor.advise(OWNERS, List.of(new Predicate("last_name", Kind.LIKE, 0, "a%")),
+                columns("en_US.utf8"), NO_SHAPES, List.of(LAST_NAME)).candidate()).isPresent();
+        assertThat(IndexAdvisor.advise(OWNERS, List.of(new Predicate("last_name", Kind.LIKE, 0, "%a")),
+                columns("en_US.utf8"), NO_SHAPES, List.of(LAST_NAME)).candidate()).isEmpty();
     }
 
     @Test
@@ -116,9 +157,24 @@ class IndexAdvisorTest {
     }
 
     @Test
-    void identifiersAreQuotedWhenNeeded() {
+    void identifiersAreAlwaysQuoted() {
         Table odd = new Table(2, "My Schema", "Order", 1);
         assertThat(IndexAdvisor.ddl(odd, List.of(new IndexAdvisor.IndexColumn("Created At", null))))
-                .isEqualTo("CREATE INDEX qopt_order_created_at_idx ON \"My Schema\".\"Order\" (\"Created At\")");
+                .isEqualTo("CREATE INDEX \"qopt_order_created_at_idx\" ON \"My Schema\".\"Order\" (\"Created At\")");
+        assertThat(IndexAdvisor.ddl(new Table(3, "public", "user", 1), List.of(new IndexAdvisor.IndexColumn("order", null))))
+                .isEqualTo("CREATE INDEX \"qopt_user_order_idx\" ON \"public\".\"user\" (\"order\")");
+    }
+
+    @Test
+    void longIndexNamesStayUniqueWithin63Characters() {
+        Table t = new Table(4, "public", "a_rather_long_table_name_for_testing", 1);
+        String first = IndexAdvisor.ddl(t, List.of(new IndexAdvisor.IndexColumn("customer_reference_one", null),
+                new IndexAdvisor.IndexColumn("created_at", null)));
+        String second = IndexAdvisor.ddl(t, List.of(new IndexAdvisor.IndexColumn("customer_reference_one", null),
+                new IndexAdvisor.IndexColumn("created_on", null)));
+        String firstName = first.split("\"")[1];
+        String secondName = second.split("\"")[1];
+        assertThat(firstName).hasSize(63).isNotEqualTo(secondName);
+        assertThat(secondName).hasSize(63);
     }
 }

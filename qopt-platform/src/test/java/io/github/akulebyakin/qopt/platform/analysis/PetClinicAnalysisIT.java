@@ -44,6 +44,9 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
         registry.add("qopt.analysis.password", AbstractPostgresIT::databasePassword);
     }
 
+    static final String INDEX_DDL = "CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\""
+            + " (\"last_name\" text_pattern_ops)";
+
     private long ingestSpike() throws Exception {
         String token = registerProject("petclinic");
         SpikeBatches s = SpikeBatches.start();
@@ -80,8 +83,6 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
                 .andExpect(jsonPath("$.nPlusOneProblems").value(1))
                 .andExpect(jsonPath("$.fullScanProblems").value(2))
                 .andExpect(jsonPath("$.recommendations").value(3));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_event WHERE fingerprint IS NULL",
-                Integer.class)).isZero();
 
         // US2.1: visits found; pets (5 repeats per page) is the known miss; owner page (6 visits) below threshold
         JsonNode nPlusOne = body(admin(get(base + "/problems").param("type", "N_PLUS_ONE")).andExpect(status().isOk()));
@@ -109,7 +110,8 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
             assertThat(p.at("/fullScan/table").asString()).isEqualTo("owners");
             assertThat(p.at("/fullScan/schema").asString()).isEqualTo("public");
             assertThat(p.at("/fullScan/tableRows").asDouble()).isEqualTo(20_000);
-            assertThat(p.at("/fullScan/filter").asString()).isEqualTo("(last_name ~~ like_escape($1, $2))");
+            // planned with the prefix literal 'a%' and the backslash for ESCAPE ? (ADR 0005 amendment)
+            assertThat(p.at("/fullScan/filter").asString()).isEqualTo("(o1_0.last_name ~~ 'a%'::text)");
         }
         java.util.List<String> scanned = new java.util.ArrayList<>();
         fullScans.forEach(p -> scanned.add(p.get("statementSql").asString()));
@@ -128,8 +130,7 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
         assertThat(indexes).hasSize(2);
         for (JsonNode r : indexes) {
             assertThat(r.get("status").asString()).isEqualTo("UNVERIFIED");
-            assertThat(r.get("indexDdl").asString()).isEqualTo(
-                    "CREATE INDEX qopt_owners_last_name_pattern_idx ON public.owners (last_name text_pattern_ops)");
+            assertThat(r.get("indexDdl").asString()).isEqualTo(INDEX_DDL);
         }
 
         // US3.2: @BatchSize on the association behind visits.pet_id, IN (...) after-variant, nothing to index
@@ -146,6 +147,7 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
         assertThat(fix.get("beforeSql").asString()).isEqualTo(Rows.VISITS_SQL);
         assertThat(fix.get("parentSql").asString()).isEqualTo(Rows.PETS_SQL);
         assertThat(fix.get("afterSqlTemplate").asString()).contains("where v1_0.pet_id in ({ids}) order by");
+        assertThat(fix.get("afterSqlNote").isNull()).isTrue();
         assertThat(fix.get("indexDdl").isNull()).isTrue(); // visits_pet_id_idx exists
         assertThat(fix.at("/ormChanges/0/kind").asString()).isEqualTo("BATCH_SIZE");
         assertThat(fix.at("/ormChanges/0/text").asString()).contains("@BatchSize(size = 32)").contains("visits.pet_id");
@@ -160,9 +162,25 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
     }
 
     @Test
-    void recommendedIndexChangesThePlanOnTheCopy() throws Exception {
+    void fingerprintsAreStoredAtIngestAndOldRowsAreBackFilled() throws Exception {
         long projectId = ingestSpike();
-        admin(post("/api/v1/projects/" + projectId + "/analysis")).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_event WHERE fingerprint IS NULL",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT DISTINCT fingerprint FROM statement_event WHERE normalized_sql = ?",
+                String.class, Rows.VISITS_SQL)).isEqualTo(Fingerprints.of(Rows.VISITS_SQL));
+        // rows stored before ingest computed fingerprints
+        jdbc.update("UPDATE statement_event SET fingerprint = NULL");
+        admin(post("/api/v1/projects/" + projectId + "/analysis")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nPlusOneProblems").value(1));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_event WHERE fingerprint IS NULL",
+                Integer.class)).isZero();
+    }
+
+    @Test
+    void afterApplyingTheRecommendedIndexTheFullScanIsNoLongerReported() throws Exception {
+        long projectId = ingestSpike();
+        String base = "/api/v1/projects/" + projectId;
+        admin(post(base + "/analysis")).andExpect(status().isOk()).andExpect(jsonPath("$.fullScanProblems").value(2));
         String ddl = jdbc.queryForObject("SELECT DISTINCT index_ddl FROM recommendation WHERE kind = 'CREATE_INDEX'",
                 String.class);
         String explain = "EXPLAIN (FORMAT JSON) select count(o1_0.id) from owners o1_0"
@@ -170,19 +188,41 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
         try (Connection c = DriverManager.getConnection(ANALYSIS_URL, databaseUser(), databasePassword());
              Statement s = c.createStatement()) {
             assertThat(plan(s, explain)).contains("\"Seq Scan\"");
-            c.setAutoCommit(false);
             s.execute(ddl);
-            assertThat(plan(s, explain)).doesNotContain("\"Seq Scan\"").contains("qopt_owners_last_name_pattern_idx");
-            c.rollback();
+            try {
+                assertThat(plan(s, explain)).doesNotContain("\"Seq Scan\"")
+                        .contains("qopt_owners_last_name_pattern_idx");
+                admin(post(base + "/analysis")).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.fullScanProblems").value(0))
+                        .andExpect(jsonPath("$.nPlusOneProblems").value(1));
+                admin(get(base + "/problems").param("type", "FULL_SCAN").param("status", "OPEN"))
+                        .andExpect(jsonPath("$", hasSize(0)));
+                // kept, with their recommendations, for the verification results that refer to them
+                admin(get(base + "/problems").param("type", "FULL_SCAN").param("status", "NOT_DETECTED"))
+                        .andExpect(jsonPath("$", hasSize(2)));
+            } finally {
+                s.execute("DROP INDEX qopt_owners_last_name_pattern_idx");
+            }
         }
+        // detected again without the index: OPEN with the same id
+        admin(post(base + "/analysis")).andExpect(status().isOk()).andExpect(jsonPath("$.fullScanProblems").value(2));
+        assertThat(count("problem")).isEqualTo(3);
     }
 
     @Test
-    void rerunReplacesProblemsAndUnknownProjectIs404() throws Exception {
+    void rerunKeepsProblemAndRecommendationIdsAndUnknownProjectIs404() throws Exception {
         long projectId = ingestSpike();
         String base = "/api/v1/projects/" + projectId;
         admin(post(base + "/analysis")).andExpect(status().isOk());
+        java.util.List<Long> problemIds = jdbc.queryForList("SELECT id FROM problem ORDER BY id", Long.class);
+        java.util.List<Long> recommendationIds = jdbc.queryForList("SELECT id FROM recommendation ORDER BY id",
+                Long.class);
         admin(post(base + "/analysis")).andExpect(status().isOk()).andExpect(jsonPath("$.nPlusOneProblems").value(1));
+        assertThat(jdbc.queryForList("SELECT id FROM problem ORDER BY id", Long.class)).isEqualTo(problemIds);
+        assertThat(jdbc.queryForList("SELECT id FROM recommendation ORDER BY id", Long.class))
+                .isEqualTo(recommendationIds);
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT analysis_run_id) FROM problem", Integer.class))
+                .isEqualTo(1);
         assertThat(count("problem")).isEqualTo(3);
         assertThat(count("recommendation")).isEqualTo(3);
         assertThat(count("analysis_run")).isEqualTo(2);
