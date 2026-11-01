@@ -1,0 +1,263 @@
+package io.github.akulebyakin.qopt.replay;
+
+import io.github.akulebyakin.qopt.protocol.LengthBucket;
+import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.replay.measure.Measurement;
+import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
+import io.github.akulebyakin.qopt.replay.measure.MeasurementRunner;
+import io.github.akulebyakin.qopt.replay.measure.RunRecord;
+import io.github.akulebyakin.qopt.replay.measure.Variant;
+import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
+import io.github.akulebyakin.qopt.replay.snapshot.AnalysisDatabase;
+import io.github.akulebyakin.qopt.replay.snapshot.ContainerSettings;
+import io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase;
+import io.github.akulebyakin.qopt.replay.snapshot.SnapshotEvidence;
+import io.github.akulebyakin.qopt.replay.workload.JdbcRunExecutor;
+import io.github.akulebyakin.qopt.replay.workload.Workload;
+import io.github.akulebyakin.qopt.replay.workload.WorkloadStats;
+import io.github.akulebyakin.qopt.verdict.VerdictConfig;
+import io.github.akulebyakin.qopt.verdict.VerdictResult;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.testcontainers.DockerClientFactory;
+import org.testcontainers.containers.Container;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.utility.MountableFile;
+
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * End-to-end replay on Docker. A PetClinic-shaped database is generated in a throwaway container and dumped with
+ * {@code pg_dump -Fc}; every test then works from that file only, in its own snapshot container.
+ */
+class ReplayIT {
+
+    // statements as Hibernate 6 emits them for PetClinic (bench/petclinic/README.md), after collector masking
+    private static final String OWNER_SEARCH = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,"
+            + "o1_0.telephone from owners o1_0 where o1_0.last_name like ? escape ? offset ? rows fetch first ? rows only";
+    private static final String OWNER_COUNT = "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape ?";
+    private static final String PETS_OF_OWNER = "select p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id "
+            + "from pets p1_0 where p1_0.owner_id=?";
+    private static final String VISITS_OF_PET = "select v1_0.pet_id,v1_0.id,v1_0.description,v1_0.visit_date "
+            + "from visits v1_0 where v1_0.pet_id=?";
+    private static final String PATTERN_INDEX = "create index owners_last_name_pattern on owners (last_name text_pattern_ops)";
+
+    @TempDir
+    static Path dir;
+    static Path dump;
+
+    @BeforeAll
+    static void createSnapshotFile() throws Exception {
+        try (PostgreSQLContainer source = new PostgreSQLContainer(
+                DockerImageName.parse(ContainerSettings.DEFAULT_IMAGE).asCompatibleSubstituteFor("postgres"))
+                .withDatabaseName("petclinic")) {
+            source.start();
+            source.copyFileToContainer(MountableFile.forClasspathResource("petclinic-shaped.sql"), "/tmp/petclinic.sql");
+            exec(source, "psql", "-U", source.getUsername(), "-d", "petclinic", "-v", "ON_ERROR_STOP=1", "-q",
+                    "-f", "/tmp/petclinic.sql");
+            exec(source, "pg_dump", "-U", source.getUsername(), "-Fc", "-f", "/tmp/petclinic.dump", "petclinic");
+            dump = dir.resolve("petclinic.dump");
+            source.copyFileFromContainer("/tmp/petclinic.dump", dump.toString());
+        }
+    }
+
+    @Test
+    void indexVariantPrefixLikeWithTextPatternOps() throws Exception {
+        List<ParamShape> likeShapes = List.of(
+                new ParamShape(1, "VARCHAR", false, LengthBucket.UP_TO_8, false, true),
+                new ParamShape(2, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false),
+                new ParamShape(3, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false));
+        IndexChange change = new IndexChange(PATTERN_INDEX, List.of(
+                new FocusedStatement(OWNER_SEARCH, likeShapes, Map.of(2, 0, 3, 5)),
+                new FocusedStatement(OWNER_COUNT, likeShapes.subList(0, 1))));
+
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            VerificationResult r = new Verifier(snapshot, MeasurementConfig.defaults(), SynthesisConfig.defaults(),
+                    VerdictConfig.defaults()).verifyIndex(change);
+            print("index", r);
+
+            VerdictResult v = r.verdict();
+            assertThat(v.ratio()).isLessThan(1.0);
+            assertThat(r.measured(Variant.BEFORE)).hasSize(10);
+            assertThat(r.measured(Variant.AFTER)).hasSize(10);
+            assertThat(r.runs().stream().filter(RunRecord::warmup)).hasSize(8);
+            int perExecution = 2 * SynthesisConfig.defaults().parameterSets();
+            assertThat(r.statementCounts(Variant.BEFORE)).containsOnly(perExecution * r.evidence().repetitions());
+            assertThat(r.statementCounts(Variant.AFTER)).containsOnly(perExecution * r.evidence().repetitions());
+            assertThat(r.evidence().beforeWorkload().rows()).isEqualTo(r.evidence().afterWorkload().rows()).isPositive();
+
+            Evidence e = r.evidence();
+            SnapshotEvidence s = e.snapshot();
+            assertThat(s.snapshotSha256()).hasSize(64);
+            assertThat(s.nanoCpusApplied()).isEqualTo(2_000_000_000L);
+            assertThat(s.memoryApplied()).isEqualTo(2048L * 1024 * 1024);
+            assertThat(s.repoDigests()).anyMatch(d -> d.endsWith("41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c"));
+            assertThat(s.serverVersion()).startsWith("PostgreSQL 18.0");
+            assertThat(s.settings()).containsEntry("jit", "off").containsEntry("autovacuum", "off")
+                    .containsEntry("shared_buffers", "65536 (8kB)").containsEntry("datcollate", "en_US.utf8");
+            assertThat(e.order()).isEqualTo(io.github.akulebyakin.qopt.replay.measure.RunOrder.interleaved(10, e.measurement().orderSeed()));
+            assertThat(e.statements()).hasSize(2);
+            assertThat(e.statements().get(0).notes()).anyMatch(n -> n.contains("ESCAPE"));
+            assertThat(e.statements().get(0).bindings()).anyMatch(b -> b.contains("owners.last_name"));
+
+            // the change lives only in the after-variant; the plan shows why
+            try (Connection c = snapshot.connect(r.evidence().afterDatabase()); Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery("explain select * from owners where last_name like 'Abc%'")) {
+                assertThat(planText(rs)).contains("owners_last_name_pattern");
+            }
+
+            AnalysisDatabase analysis = snapshot.analysisDatabase();
+            try (Connection c = analysis.dataSource().getConnection(); Statement st = c.createStatement()) {
+                try (ResultSet rs = st.executeQuery("explain (format json) select * from owners where last_name like 'Abc%'")) {
+                    assertThat(planText(rs)).contains("Seq Scan");
+                }
+                assertThatThrownBy(() -> st.execute("create table x (id int)")).isInstanceOf(SQLException.class);
+                assertThatThrownBy(() -> st.execute("set transaction read write; delete from visits"))
+                        .isInstanceOf(SQLException.class);
+            }
+        }
+    }
+
+    @Test
+    void nPlusOneVariantReadsTheSameIdsWithFewerStatements() throws Exception {
+        NPlusOneChange change = NPlusOneChange.batchFetch(
+                new FocusedStatement(PETS_OF_OWNER,
+                        List.of(new ParamShape(1, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false))),
+                "id", VISITS_OF_PET);
+        MeasurementConfig config = MeasurementConfig.defaults().withLatencyPerStatement(Duration.ofNanos(200_000));
+        SynthesisConfig synthesis = SynthesisConfig.defaults().withParameterSets(1);
+
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            VerificationResult r = new Verifier(snapshot, config, synthesis, VerdictConfig.defaults()).verifyNPlusOne(change);
+            print("n+1", r);
+
+            WorkloadStats before = r.evidence().beforeWorkload();
+            WorkloadStats after = r.evidence().afterWorkload();
+            assertThat(before.childStatements()).isGreaterThan(1);
+            assertThat(after.childStatements()).isEqualTo(1);
+            assertThat(before.keysDigest()).isEqualTo(after.keysDigest());
+            assertThat(before.rows()).isEqualTo(after.rows());
+            int reps = r.evidence().repetitions();
+            assertThat(r.statementCounts(Variant.BEFORE)).containsOnly(reps * (1 + before.childStatements()));
+            assertThat(r.statementCounts(Variant.AFTER)).containsOnly(reps * 2);
+            for (RunRecord run : r.runs()) {
+                assertThat(run.sample().injectedLatencyNanos()).isEqualTo(run.sample().statements() * 200_000L);
+                assertThat(run.sample().waitedLatencyNanos()).isGreaterThanOrEqualTo(run.sample().injectedLatencyNanos());
+                assertThat(run.sample().wallNanos()).isGreaterThan(run.sample().waitedLatencyNanos());
+            }
+            assertThat(r.evidence().measurement().latencyPerStatementNanos()).isEqualTo(200_000L);
+        }
+    }
+
+    @Test
+    void rollbackKeepsVariantDataAndChangesDieWithTheContainer() throws Exception {
+        String containerId;
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            containerId = snapshot.containerId();
+            snapshot.createVariant("iso");
+            try (Connection check = snapshot.connect("iso"); Connection runner = snapshot.connect("iso")) {
+                String checksum = checksum(check);
+                Workload writer = (c, meter) -> {
+                    try (Statement st = c.createStatement()) {
+                        meter.beforeStatement();
+                        st.executeUpdate("insert into visits (pet_id, visit_date, description) values (1, current_date, 'x')");
+                        meter.beforeStatement();
+                        st.executeUpdate("update visits set description = 'changed' where id % 100 = 0");
+                        meter.beforeStatement();
+                        st.executeUpdate("delete from visits where id = (select min(id) from visits)");
+                    }
+                    return new WorkloadStats(3, 0, 0, null);
+                };
+                JdbcRunExecutor executor = new JdbcRunExecutor(runner, writer, 0);
+                Measurement m = MeasurementRunner.run(executor, executor, MeasurementConfig.defaults().withMinRun(Duration.ZERO));
+                assertThat(m.runs()).hasSize(28);
+                assertThat(checksum(check)).isEqualTo(checksum);
+            }
+
+            // a committed change in one variant does not reach the template or later variants
+            snapshot.createVariant("changed");
+            try (Connection c = snapshot.connect("changed"); Statement st = c.createStatement()) {
+                st.execute(PATTERN_INDEX);
+                st.execute("delete from visits where id % 2 = 0");
+            }
+            snapshot.createVariant("fresh");
+            try (Connection fresh = snapshot.connect("fresh"); Connection iso = snapshot.connect("iso")) {
+                assertThat(checksum(fresh)).isEqualTo(checksum(iso));
+                assertThat(indexExists(fresh)).isFalse();
+            }
+        }
+        assertThat(DockerClientFactory.instance().client().listContainersCmd().withShowAll(true)
+                .withIdFilter(List.of(containerId)).exec()).isEmpty();
+
+        try (SnapshotDatabase again = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            assertThat(again.containerId()).isNotEqualTo(containerId);
+            again.createVariant("restored");
+            try (Connection c = again.connect("restored"); Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery("select count(*) from pg_database where datname in ('iso', 'changed', 'fresh')")) {
+                rs.next();
+                assertThat(rs.getInt(1)).isZero();
+                assertThat(indexExists(c)).isFalse();
+            }
+        }
+    }
+
+    private static String checksum(Connection c) throws SQLException {
+        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                "select count(*) || ':' || md5(string_agg(id || '|' || pet_id || '|' || visit_date || '|' || description, ',' order by id)) from visits")) {
+            rs.next();
+            return rs.getString(1);
+        }
+    }
+
+    private static boolean indexExists(Connection c) throws SQLException {
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("select 1 from pg_indexes where indexname = 'owners_last_name_pattern'")) {
+            return rs.next();
+        }
+    }
+
+    private static String planText(ResultSet rs) throws SQLException {
+        StringBuilder sb = new StringBuilder();
+        while (rs.next()) {
+            sb.append(rs.getString(1)).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static void exec(PostgreSQLContainer c, String... command) throws Exception {
+        Container.ExecResult r = c.execInContainer(command);
+        assertThat(r.getExitCode()).as(r.getStderr()).isZero();
+    }
+
+    private static void print(String label, VerificationResult r) {
+        VerdictResult v = r.verdict();
+        System.out.printf("[%s] verdict=%s ratio=%.4f ci=[%.4f, %.4f] speedup=%.2f baselineCv=%.4f%n", label, v.verdict(),
+                v.ratio(), v.ciLower(), v.ciUpper(), v.speedup(), v.baselineCv());
+        System.out.printf("[%s] before median=%.3f ms p95=%.3f ms; after median=%.3f ms p95=%.3f ms; repetitions=%d; "
+                        + "calibration=%.3f ms%n", label, v.before().median(), v.before().p95(), v.after().median(),
+                v.after().p95(), r.evidence().repetitions(), r.evidence().calibrationNanos() / 1e6);
+        System.out.printf("[%s] before ms=%s%n[%s] after ms=%s%n", label, Arrays.toString(millis(r, Variant.BEFORE)),
+                label, Arrays.toString(millis(r, Variant.AFTER)));
+        System.out.printf("[%s] statements before=%s after=%s; workload before=%s after=%s%n", label,
+                Arrays.toString(r.statementCounts(Variant.BEFORE)), Arrays.toString(r.statementCounts(Variant.AFTER)),
+                r.evidence().beforeWorkload(), r.evidence().afterWorkload());
+        System.out.printf("[%s] snapshot=%s%n", label, r.evidence().snapshot());
+    }
+
+    private static String[] millis(VerificationResult r, Variant v) {
+        return Arrays.stream(r.wallNanos(v)).mapToObj(n -> String.format("%.2f", n / 1e6)).toArray(String[]::new);
+    }
+}
