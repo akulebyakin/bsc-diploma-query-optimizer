@@ -7,6 +7,8 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.LengthBucket;
+import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
 import org.junit.jupiter.api.Test;
@@ -59,5 +61,64 @@ class BatchValidatorTest {
     void rejectsBlankSql() {
         StatementEvent s = new StatementEvent(null, null, 0, 0, " ", List.of(), null, 1, true);
         assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(s)))).hasMessageContaining("sql");
+    }
+
+    @Test
+    void rejectsNulCharactersInEveryStringWithoutQuotingThem() {
+        StatementEvent ok = TestBatches.ownersStatement("r");
+        List<StatementEvent> bad = List.of(
+                new StatementEvent("r", "GET /", 0, 0, "select\u0000 1", List.of(), null, 1, true),
+                new StatementEvent("r\u0000", "GET /", 0, 0, "select 1", List.of(), null, 1, true),
+                new StatementEvent("r", "GET /\u0000", 0, 0, "select 1", List.of(), null, 1, true),
+                new StatementEvent("r", "GET /", 0, 0, "select 1", List.of(),
+                        new CodeLocation("C\u0000", "m", 1), 1, true),
+                new StatementEvent("r", "GET /", 0, 0, "select 1", List.of(),
+                        new CodeLocation("C", "m\u0000", 1), 1, true),
+                new StatementEvent("r", "GET /", 0, 0, "select ?",
+                        List.of(new ParamShape(1, "VAR\u0000CHAR", false, LengthBucket.UP_TO_8, false, false)),
+                        null, 1, true));
+        for (StatementEvent s : bad) {
+            assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(ok, s))))
+                    .isInstanceOf(InvalidBatchException.class)
+                    .hasMessageStartingWith("statements[1].")
+                    .hasMessageEndingWith("contains a NUL character");
+        }
+        assertThatThrownBy(() -> validator.validate(new EventBatch(1, "pet\u0000clinic", "0.1.0", 0, 0, List.of())))
+                .hasMessage("appName contains a NUL character");
+        assertThatThrownBy(() -> validator.validate(new EventBatch(1, "petclinic", "0.1\u0000", 0, 0, List.of())))
+                .hasMessage("collectorVersion contains a NUL character");
+    }
+
+    @Test
+    void rejectsLongJdbcType() {
+        StatementEvent s = new StatementEvent("r", "GET /", 0, 0, "select ?",
+                List.of(new ParamShape(1, "X".repeat(BatchValidator.MAX_JDBC_TYPE + 1), false,
+                        LengthBucket.NOT_APPLICABLE, false, false)), null, 1, true);
+        assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(s))))
+                .hasMessage("statements[0].params[0].jdbcType is longer than 64 characters");
+    }
+
+    @Test
+    void rejectsTimestampsOutsideTheSupportedRange() {
+        assertThatThrownBy(() -> validator.validate(new EventBatch(1, "a", "b", Long.MAX_VALUE, 0, List.of())))
+                .hasMessage("sentAtEpochMillis is outside 1970-01-01..9999-12-31");
+        assertThatThrownBy(() -> validator.validate(new EventBatch(1, "a", "b", -1, 0, List.of())))
+                .hasMessageContaining("sentAtEpochMillis");
+        assertThatCode(() -> validator.validate(
+                new EventBatch(1, "a", "b", BatchValidator.MAX_EPOCH_MILLIS, 0, List.of()))).doesNotThrowAnyException();
+        StatementEvent s = new StatementEvent("r", "GET /", Long.MAX_VALUE, 0, "select 1", List.of(), null, 1, true);
+        assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(s))))
+                .hasMessage("statements[0].startedAtEpochMillis is outside 1970-01-01..9999-12-31");
+    }
+
+    @Test
+    void rejectsLineNumberBelowMinusOne() {
+        StatementEvent unknownLine = new StatementEvent("r", "GET /", 0, 0, "select 1", List.of(),
+                new CodeLocation("C", "m", -1), 1, true);
+        assertThatCode(() -> validator.validate(TestBatches.batch(List.of(unknownLine)))).doesNotThrowAnyException();
+        StatementEvent s = new StatementEvent("r", "GET /", 0, 0, "select 1", List.of(),
+                new CodeLocation("C", "m", -2), 1, true);
+        assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(s))))
+                .hasMessage("statements[0].location.lineNumber is below -1");
     }
 }

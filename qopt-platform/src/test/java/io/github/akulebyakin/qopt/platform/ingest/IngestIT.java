@@ -148,6 +148,56 @@ class IngestIT extends AbstractPostgresIT {
     }
 
     @Test
+    void nulCharactersAndOutOfRangeTimestampsAre400AndNothingIsStored(CapturedOutput output) throws Exception {
+        String token = registerProject("petclinic");
+        String ex = TestBatches.README_EXAMPLE;
+        // JSON escapes, so the parsed strings contain a real NUL, which PostgreSQL text and jsonb reject
+        String nul = "\\u0000";
+        for (String body : new String[] {
+                ex.replace("from visits", "from" + nul + " visits"),
+                ex.replace("\"GET /owners\"", "\"GET /owners" + nul + "\""),
+                ex.replace("\"appName\": \"petclinic\"", "\"appName\": \"pet" + nul + "clinic\""),
+                ex.replace("\"requestId\": \"6f1c2a\"", "\"requestId\": \"6f1c2a" + nul + "\""),
+                ex.replace("\"jdbcType\": \"INTEGER\"", "\"jdbcType\": \"INTEGER" + nul + "\""),
+                ex.replace("1793568000000", String.valueOf(Long.MAX_VALUE)),
+                ex.replace("1793567999120", "-5")}) {
+            ingest(token, body).andExpect(status().isBadRequest());
+        }
+        assertThat(count("ingest_batch")).isZero();
+        assertThat(count("statement_event")).isZero();
+        assertThat(output.getAll()).doesNotContain("from visits").doesNotContain("ERROR");
+    }
+
+    @Test
+    void databaseFailureIs500RollsBackTheWholeBatchAndLogsNoSql(CapturedOutput output) throws Exception {
+        String token = registerProject("petclinic");
+        // a constraint that only the second statement of the batch violates: batch row and first statement are
+        // already inserted when the database rejects the second one
+        jdbc.execute("ALTER TABLE statement_event ADD CONSTRAINT it_reject_visits"
+                + " CHECK (normalized_sql NOT LIKE '%from visits%')");
+        try {
+            ingest(token, TestBatches.twoStatements())
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.error").value("batch not stored"));
+        } finally {
+            jdbc.execute("ALTER TABLE statement_event DROP CONSTRAINT it_reject_visits");
+        }
+
+        assertThat(count("ingest_batch")).isZero();
+        assertThat(count("statement_event")).isZero();
+        assertThat(output.getAll()).contains("Ingest batch not stored: project=")
+                .doesNotContain("from visits")
+                .doesNotContain("owners o1_0")
+                .doesNotContain("trailingWildcard")
+                .doesNotContain("it_reject_visits")
+                .doesNotContain(token);
+
+        // the platform keeps working after the failure
+        ingest(token, TestBatches.twoStatements()).andExpect(status().isAccepted());
+        assertThat(count("statement_event")).isEqualTo(2);
+    }
+
+    @Test
     void registrationPageShowsTokenOnceAndItWorks() throws Exception {
         String page = mvc.perform(post("/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)).with(csrf())
                         .param("name", "ui-project"))

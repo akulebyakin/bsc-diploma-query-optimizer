@@ -17,10 +17,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -45,6 +47,8 @@ class IngestController {
         this.validator = new BatchValidator(properties.maxStatements());
         this.reader = json.readerFor(EventBatch.class)
                 .with(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                // a field outside the contract may carry a value (NFR4); reject it instead of dropping it silently
+                .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         this.maxBodyBytes = (int) properties.maxBodySize().toBytes();
         this.clock = clock;
@@ -87,6 +91,18 @@ class IngestController {
                 project.projectId(), batchId, batch.statements().size(), batch.droppedEvents());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Map.of("batchId", batchId, "statements", batch.statements().size()));
+    }
+
+    /**
+     * A database failure should not happen for a validated batch. Its message (and that of its causes) contains
+     * the bound INSERT row, i.e. SQL text, so only the exception type is logged. The transaction is rolled back.
+     */
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<Map<String, Object>> storageFailed(DataAccessException e,
+                                                      @AuthenticationPrincipal ProjectPrincipal project) {
+        log.error("Ingest batch not stored: project={} database error ({})",
+                project == null ? null : project.projectId(), e.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "batch not stored"));
     }
 
     private static ResponseEntity<Map<String, Object>> reject(ProjectPrincipal project, String reason) {

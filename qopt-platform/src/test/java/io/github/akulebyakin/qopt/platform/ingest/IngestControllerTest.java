@@ -141,6 +141,28 @@ class IngestControllerTest {
     }
 
     @Test
+    void unknownFieldsAre400() throws Exception {
+        mvc.perform(ingest(TestBatches.README_EXAMPLE.replace("\"isNull\": false,", "\"isNull\": false, \"value\": \"secret\","))
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isBadRequest());
+        mvc.perform(ingest(TestBatches.README_EXAMPLE.replace("\"appName\"", "\"extra\": 1, \"appName\""))
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void databaseFailureIs500WithoutLoggingTheMessage(CapturedOutput output) throws Exception {
+        when(repository.store(anyLong(), any(), any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException(
+                "Batch entry 1 insert into statement_event values (... 'select secret_sql_marker' ...)"));
+        mvc.perform(ingest(TestBatches.README_EXAMPLE).header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error").value("batch not stored"));
+        assertThat(output.getAll()).contains("Ingest batch not stored: project=7 database error (DataIntegrityViolationException)")
+                .doesNotContain("secret_sql_marker");
+    }
+
+    @Test
     void unknownProtocolVersionIs400() throws Exception {
         mvc.perform(ingest(TestBatches.README_EXAMPLE.replace("\"protocolVersion\": 1", "\"protocolVersion\": 2"))
                         .header("Authorization", "Bearer " + TOKEN))

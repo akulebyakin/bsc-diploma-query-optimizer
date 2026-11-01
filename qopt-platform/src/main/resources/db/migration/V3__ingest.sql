@@ -28,7 +28,7 @@ CREATE TABLE statement_event (
     params          jsonb        NOT NULL,
     location_class  varchar(500),
     location_method varchar(200),
-    location_line   integer,
+    location_line   integer      CHECK (location_line >= -1),
     batch_size      integer      NOT NULL CHECK (batch_size >= 1),
     success         boolean      NOT NULL
 );
