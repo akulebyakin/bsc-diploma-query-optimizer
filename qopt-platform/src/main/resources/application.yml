@@ -20,3 +20,11 @@ qopt:
   ingest:
     max-body-size: ${QOPT_INGEST_MAX_BODY_SIZE:8MB}
     max-statements: ${QOPT_INGEST_MAX_STATEMENTS:5000}
+  # PLAN.md Phase 2a steps 7 and 8. jdbc-url must point to a copy restored from a project snapshot, never to the
+  # target database (ADR 0005); without it, full-scan detection and index recommendations are skipped
+  analysis:
+    jdbc-url: ${QOPT_ANALYSIS_JDBC_URL:}
+    username: ${QOPT_ANALYSIS_USERNAME:}
+    password: ${QOPT_ANALYSIS_PASSWORD:}
+    n-plus-one-threshold: ${QOPT_ANALYSIS_N_PLUS_ONE_THRESHOLD:10}
+    full-scan-row-threshold: ${QOPT_ANALYSIS_FULL_SCAN_ROW_THRESHOLD:10000}

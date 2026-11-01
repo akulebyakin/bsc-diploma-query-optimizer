@@ -1,0 +1,143 @@
+package io.github.akulebyakin.qopt.platform.analysis;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * US3.2: an ORM-level fix for an N+1 finding, derived from the SQL text. The child table and foreign key column come
+ * from the repeated statement's {@code where alias.fk = ?}; the parent table from the foreign key in the analysis
+ * database if available, otherwise from the first table of the parent statement. Entity and association names are not
+ * visible in SQL, so the association is named by table and foreign key (the cut-order fallback of PLAN.md). The SQL
+ * after-variant replaces {@code alias.fk = ?} with an {@code IN} list (ADR 0005), written with the marker
+ * {@value #IDS_MARKER} that {@link #expand} turns into {@code n} placeholders.
+ */
+public final class NPlusOneAdvisor {
+
+    public static final String IDS_MARKER = "{ids}";
+
+    private static final Set<String> NOT_AN_ALIAS = Set.of("where", "join", "left", "right", "inner", "outer", "full",
+            "cross", "on", "order", "group", "limit", "offset", "fetch", "for", "union", "having", "window", "natural");
+    private static final String IDENT = "(?:\"(?:[^\"]|\"\")+\"|[A-Za-z_][A-Za-z0-9_$]*)";
+    private static final Pattern FROM = Pattern.compile(
+            "\\bfrom\\s+((?:" + IDENT + "\\.)?" + IDENT + ")(?:\\s+(?:as\\s+)?(" + IDENT + "))?",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern FK_EQUALS = Pattern.compile(
+            "\\bwhere\\s+((?:(" + IDENT + ")\\.)?(" + IDENT + ")\\s*=\\s*\\?)", Pattern.CASE_INSENSITIVE);
+
+    /** One ORM change; {@code kind} is {@code BATCH_SIZE}, {@code DEFAULT_BATCH_FETCH_SIZE} or {@code JOIN_FETCH}. */
+    public record OrmChange(String kind, String text) {
+    }
+
+    /** Everything a later verification needs, plus the text shown to the developer. */
+    public record Fix(String childTable, String fkColumn, String parentTable, String association, int batchSize,
+                      String beforeSql, String afterSqlTemplate, String parentSql, List<OrmChange> ormChanges,
+                      String summary) {
+    }
+
+    /** First table of a statement and its alias (null if none). */
+    record TableRef(String table, String alias) {
+    }
+
+    private NPlusOneAdvisor() {
+    }
+
+    /**
+     * @param referencedTable table referenced by the foreign key in the analysis database, if known
+     * @return empty if the repeated statement has no {@code where [alias.]column = ?} on its first table
+     */
+    public static Optional<Fix> advise(NPlusOneFinding finding, Optional<String> referencedTable) {
+        Optional<TableRef> child = firstTable(finding.sql());
+        if (child.isEmpty()) {
+            return Optional.empty();
+        }
+        Matcher fk = FK_EQUALS.matcher(finding.sql());
+        if (!fk.find()) {
+            return Optional.empty();
+        }
+        String qualifier = fk.group(2);
+        String childAlias = child.get().alias();
+        if (qualifier != null && !qualifier.equalsIgnoreCase(childAlias)
+                && !qualifier.equalsIgnoreCase(unqualified(child.get().table()))) {
+            return Optional.empty(); // the compared column belongs to a joined table
+        }
+        String fkColumn = unquote(fk.group(3));
+        String childTable = unqualified(child.get().table());
+        String parentTable = referencedTable
+                .or(() -> finding.parentSql() == null ? Optional.empty()
+                        : firstTable(finding.parentSql()).map(t -> unqualified(t.table())))
+                .orElse(null);
+        String column = (qualifier == null ? "" : qualifier + ".") + fk.group(3);
+        String after = finding.sql().substring(0, fk.start(1)) + column + " in (" + IDS_MARKER + ")"
+                + finding.sql().substring(fk.end(1));
+        int batchSize = batchSize(finding.repeatMax());
+        String association = (parentTable == null ? "?" : parentTable) + " -> " + childTable + "." + fkColumn;
+        String location = location(finding.location());
+
+        List<OrmChange> changes = new ArrayList<>();
+        changes.add(new OrmChange("BATCH_SIZE", "Annotate the collection of " + childTable
+                + " rows mapped by foreign key " + childTable + "." + fkColumn + " on the entity of table "
+                + (parentTable == null ? "(parent)" : parentTable) + " with @BatchSize(size = " + batchSize + ")"));
+        changes.add(new OrmChange("DEFAULT_BATCH_FETCH_SIZE",
+                "Or set spring.jpa.properties.hibernate.default_batch_fetch_size=" + batchSize
+                        + " to batch all lazy and eager collection loads"));
+        changes.add(new OrmChange("JOIN_FETCH", "Or load the association with JOIN FETCH (or an entity graph) in the"
+                + " query run at " + location + ", so that " + childTable + " rows are read with their parent rows"));
+        String summary = "N+1 on " + association + ": up to " + finding.repeatMax() + " statements per request at "
+                + location + "; batch the loads with @BatchSize(size = " + batchSize + ")"
+                + " (entity association not inferred from SQL; named by table and foreign key)";
+        return Optional.of(new Fix(childTable, fkColumn, parentTable, association, batchSize, finding.sql(), after,
+                finding.parentSql(), List.copyOf(changes), summary));
+    }
+
+    /** The after-variant with {@code n} placeholders in the {@code IN} list. */
+    public static String expand(String afterSqlTemplate, int n) {
+        if (n < 1) {
+            throw new IllegalArgumentException("n must be at least 1");
+        }
+        return afterSqlTemplate.replace(IDS_MARKER, String.join(", ", java.util.Collections.nCopies(n, "?")));
+    }
+
+    /** Next power of two at or above the largest repeat count, between 16 and 256. */
+    static int batchSize(int repeatMax) {
+        int size = 16;
+        while (size < repeatMax && size < 256) {
+            size *= 2;
+        }
+        return size;
+    }
+
+    static Optional<TableRef> firstTable(String sql) {
+        Matcher m = FROM.matcher(sql);
+        if (!m.find()) {
+            return Optional.empty();
+        }
+        String alias = m.group(2);
+        if (alias != null && NOT_AN_ALIAS.contains(alias.toLowerCase())) {
+            alias = null;
+        }
+        return Optional.of(new TableRef(m.group(1), alias));
+    }
+
+    private static String unqualified(String table) {
+        int dot = table.lastIndexOf('.');
+        return unquote(dot < 0 ? table : table.substring(dot + 1));
+    }
+
+    private static String unquote(String identifier) {
+        return identifier.startsWith("\"") ? identifier.substring(1, identifier.length() - 1).replace("\"\"", "\"")
+                : identifier;
+    }
+
+    private static String location(StatementRow.Location location) {
+        if (location == null || !location.known()) {
+            return "an unknown code location";
+        }
+        String simpleName = location.className().substring(location.className().lastIndexOf('.') + 1);
+        return simpleName + "." + location.methodName() + "()"
+                + (location.lineNumber() == null || location.lineNumber() < 0 ? "" : ":" + location.lineNumber());
+    }
+}

@@ -1,0 +1,50 @@
+package io.github.akulebyakin.qopt.platform.analysis;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Extracts sequential scans from {@code EXPLAIN (FORMAT JSON)} output (US2.2). */
+public final class PlanParser {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** A {@code Seq Scan} node: relation name as written in the plan, alias, estimated output rows, filter or null. */
+    public record SeqScan(String relation, String alias, double planRows, String filter) {
+    }
+
+    private PlanParser() {
+    }
+
+    public static List<SeqScan> seqScans(String explainJson) {
+        JsonNode root = JSON.readTree(explainJson);
+        List<SeqScan> scans = new ArrayList<>();
+        for (JsonNode statement : root) {
+            collect(statement.get("Plan"), scans);
+        }
+        return scans;
+    }
+
+    private static void collect(JsonNode node, List<SeqScan> scans) {
+        if (node == null || node.isNull()) {
+            return;
+        }
+        if ("Seq Scan".equals(text(node, "Node Type")) && node.hasNonNull("Relation Name")) {
+            scans.add(new SeqScan(text(node, "Relation Name"), text(node, "Alias"),
+                    node.path("Plan Rows").asDouble(), text(node, "Filter")));
+        }
+        JsonNode children = node.get("Plans");
+        if (children != null) {
+            for (JsonNode child : children) {
+                collect(child, scans);
+            }
+        }
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        return value == null || value.isNull() ? null : value.asString();
+    }
+}

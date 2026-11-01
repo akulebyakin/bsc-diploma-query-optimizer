@@ -1,0 +1,176 @@
+package io.github.akulebyakin.qopt.platform.analysis;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository.ProblemDraft;
+import io.github.akulebyakin.qopt.platform.analysis.JdbcAnalysisDatabase.AnalysisDatabaseException;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/** Failure and skip paths of the analysis with a mocked metadata repository and a stub analysis database. */
+class AnalysisServiceTest {
+
+    static final AnalysisProperties CONFIGURED = new AnalysisProperties("jdbc:postgresql://copy/db", "u", "p", 10,
+            10_000, Duration.ofSeconds(5));
+
+    AnalysisRepository repository = mock(AnalysisRepository.class);
+    ArgumentCaptor<AnalysisRun> run = ArgumentCaptor.forClass(AnalysisRun.class);
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<List<ProblemDraft>> drafts = ArgumentCaptor.forClass(List.class);
+
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void spikeData() {
+        when(repository.projectExists(1)).thenReturn(true);
+        when(repository.counts(1)).thenReturn(new long[] {21, 1});
+        when(repository.endpointTotals(1)).thenReturn(Map.of("GET /owners", 2_100_000L));
+        List<StatementRow> request = new Rows().ownerPage("r", 3, 3, 3, 3, 2).list();
+        when(repository.saveRun(any(), any())).thenAnswer(i -> i.getArgument(0));
+        org.mockito.Mockito.doAnswer(i -> {
+            ((Consumer<List<StatementRow>>) i.getArgument(1)).accept(request);
+            return null;
+        }).when(repository).forEachRequest(eq(1L), any());
+        when(repository.fingerprintGroups(1)).thenReturn(List.of(new AnalysisRepository.FingerprintGroup(
+                Fingerprints.of(Rows.OWNERS_SQL), "GET /owners", Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER)));
+    }
+
+    AnalysisService service(AnalysisDatabase database, AnalysisProperties properties) {
+        return new AnalysisService(repository, database, properties,
+                Clock.fixed(Instant.parse("2026-11-01T12:00:00Z"), ZoneOffset.UTC));
+    }
+
+    @Test
+    void unknownProjectIsNotAnalyzed() {
+        assertThat(service(new StubDatabase(null), CONFIGURED).analyze(2)).isEmpty();
+    }
+
+    @Test
+    void unreachableDatabaseSkipsFullScansButKeepsNPlusOne() {
+        AnalysisDatabase down = new StubDatabase(null) {
+            @Override
+            public Session open() {
+                throw new AnalysisDatabaseException("cannot connect to the analysis database", null);
+            }
+        };
+        service(down, CONFIGURED).analyze(1);
+        verify(repository).saveRun(run.capture(), drafts.capture());
+        assertThat(run.getValue().fullScanStatus()).isEqualTo(AnalysisRun.SKIPPED);
+        assertThat(run.getValue().fullScanNote()).contains("cannot connect");
+        assertThat(drafts.getValue()).singleElement().satisfies(d -> {
+            assertThat(d.problem().type()).isEqualTo(Problem.N_PLUS_ONE);
+            assertThat(d.recommendations()).singleElement()
+                    .satisfies(r -> assertThat(r.kind()).isEqualTo(Recommendation.N_PLUS_ONE_FIX));
+        });
+    }
+
+    @Test
+    void serverWithoutGenericPlansIsSkipped() {
+        service(new StubDatabase(null).version(15), CONFIGURED).analyze(1);
+        verify(repository).saveRun(run.capture(), any());
+        assertThat(run.getValue().fullScanStatus()).isEqualTo(AnalysisRun.SKIPPED);
+        assertThat(run.getValue().fullScanNote()).contains("PostgreSQL 15").contains("16 or later");
+    }
+
+    @Test
+    void failedExplainIsCountedAndAnalysisContinues() {
+        service(new StubDatabase(null), CONFIGURED).analyze(1);
+        verify(repository).saveRun(run.capture(), drafts.capture());
+        assertThat(run.getValue().fullScanStatus()).isEqualTo(AnalysisRun.DONE);
+        assertThat(run.getValue().plansExplained()).isZero();
+        assertThat(run.getValue().plansFailed()).isEqualTo(1);
+        assertThat(drafts.getValue()).extracting(d -> d.problem().type()).containsExactly(Problem.N_PLUS_ONE);
+    }
+
+    @Test
+    void notConfiguredSaysSo() {
+        AnalysisProperties none = new AnalysisProperties("", null, null, 10, 10_000, Duration.ofSeconds(5));
+        service(new StubDatabase(null) {
+            @Override
+            public boolean configured() {
+                return false;
+            }
+        }, none).analyze(1);
+        verify(repository).saveRun(run.capture(), any());
+        assertThat(run.getValue().fullScanNote()).contains("no analysis database configured");
+        verify(repository, org.mockito.Mockito.never()).likeShapes(anyLong(), any());
+    }
+
+    /** Analysis database whose EXPLAIN fails (plan null) and whose catalog is empty. */
+    static class StubDatabase implements AnalysisDatabase {
+        private final String plan;
+        private int version = 18;
+
+        StubDatabase(String plan) {
+            this.plan = plan;
+        }
+
+        StubDatabase version(int version) {
+            this.version = version;
+            return this;
+        }
+
+        @Override
+        public boolean configured() {
+            return true;
+        }
+
+        @Override
+        public Session open() {
+            return new Session() {
+                @Override
+                public int serverMajorVersion() {
+                    return version;
+                }
+
+                @Override
+                public String explainGenericPlan(String positionalSql) {
+                    if (plan == null) {
+                        throw new AnalysisDatabaseException("EXPLAIN failed (SQLState 42601)", null);
+                    }
+                    return plan;
+                }
+
+                @Override
+                public Optional<Table> table(String relationName) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public Map<String, Column> columns(long tableOid) {
+                    return Map.of();
+                }
+
+                @Override
+                public List<Index> indexes(long tableOid) {
+                    return List.of();
+                }
+
+                @Override
+                public Optional<String> referencedTable(long tableOid, String column) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public void close() {
+                }
+            };
+        }
+    }
+}
