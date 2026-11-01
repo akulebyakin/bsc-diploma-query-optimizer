@@ -76,3 +76,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-platform/pom.xml`, `qopt-platform/README.md`, `qopt-platform/src/**` (packages `project`, `ingest`, `security`, test `testsupport`), `.env.example`, `PLAN.md`, `LOG.md`.
 - Next: wave 2 (detection, recommendations) builds on `statement_event`; end-to-end NFR4 test with the starter once the collector lands.
 - Open questions: CSRF stays on for `POST /api/v1/projects`, so non-browser clients must fetch a CSRF token from the `/projects` form first; exempting JSON-only admin requests from CSRF would make the REST endpoint usable from scripts (decision for the architecture role). Defaults of 8 MB / 5000 statements per batch must match the collector's batch size.
+
+## 2026-11-01 - coding role (PR #36 review fixes)
+- Done: ingest validation now also rejects NUL characters in every string (incl. `jdbcType`, capped at 64), timestamps outside 1970-01-01..9999-12-31, `lineNumber` below -1 (also a CHECK in V3, not applied anywhere shared yet) and unknown JSON fields, so a valid batch cannot fail in the database. A database failure during ingest answers 500 with a generic body and logs only the exception type (its message contains the bound row). Admin user beans moved to `AdminUserConfig` with an `ApplicationContextRunner` test of the startup failure. Scanner also covers `json` and text/varchar/char arrays; positive controls for varchar, json and arrays; Javadoc states that the platform-level negative check cannot fail by construction. 415 added to the `qopt-protocol` README status list (doc only).
+- Checked: `./mvnw verify` passes (platform: 36 unit tests, 16 integration tests). A real constraint violation on the second row of a batch gives 500, 0 rows in both tables, one log line without SQL.
+- Files: `qopt-platform/src/**`, `qopt-platform/README.md`, `qopt-protocol/README.md`, `LOG.md`.
+- Next: owner approval and squash-merge of PR #36.
+- Open questions: CSRF on `POST /api/v1/projects` (see previous entry).

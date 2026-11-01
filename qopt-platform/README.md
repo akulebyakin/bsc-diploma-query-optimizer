@@ -24,8 +24,11 @@ REST: `POST /api/v1/projects` with `{"name": "..."}` answers `201` with `{id, na
 Contract: `qopt-protocol/README.md`. Answers:
 - `202` stored, body `{batchId, statements}`;
 - `401` missing or invalid token, nothing read or stored;
-- `400` malformed JSON, contract violation (e.g. missing `appName`, negative duration), unknown `protocolVersion`, body larger than `QOPT_INGEST_MAX_BODY_SIZE` (default 8 MB) or more than `QOPT_INGEST_MAX_STATEMENTS` statements (default 5000), field longer than its column; nothing stored;
-- `415` content type other than `application/json`.
+- `400` malformed JSON, contract violation (e.g. missing `appName`, negative duration), unknown field (a field outside the contract could carry a value, NFR4), unknown `protocolVersion`, body larger than `QOPT_INGEST_MAX_BODY_SIZE` (default 8 MB) or more than `QOPT_INGEST_MAX_STATEMENTS` statements (default 5000), field longer than its column, NUL character in a string, timestamp outside 1970-01-01..9999-12-31, `lineNumber` below -1; nothing stored;
+- `415` content type other than `application/json`;
+- `500` database failure (should not happen for a validated batch); the transaction is rolled back and only the exception type is logged, because database messages contain the bound row.
+
+Memory: the body is buffered in full (up to `QOPT_INGEST_MAX_BODY_SIZE`) and then parsed into records, so one in-flight request can hold a few times that limit in heap (roughly 30-40 MB at the 8 MB default, not measured); concurrent requests are bounded only by the Tomcat thread pool (200 by default). Lower the limit or the pool if the platform runs with a small heap.
 
 A batch and its statements are stored in one transaction (`ingest_batch`, `statement_event`, migration `V3__ingest.sql`). Request bodies, SQL text and parser messages are never logged; log lines carry project id, batch id and counts.
 
