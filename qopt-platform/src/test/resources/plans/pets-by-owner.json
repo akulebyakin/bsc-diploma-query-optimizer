@@ -1,0 +1,75 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Sort",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 9.51,
+      "Total Cost": 9.52,
+      "Plan Rows": 3,
+      "Plan Width": 31,
+      "Disabled": false,
+      "Sort Key": ["p1_0.name"],
+      "Plans": [
+        {
+          "Node Type": "Hash Join",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Join Type": "Left",
+          "Startup Cost": 1.43,
+          "Total Cost": 9.49,
+          "Plan Rows": 3,
+          "Plan Width": 31,
+          "Disabled": false,
+          "Inner Unique": true,
+          "Hash Cond": "(p1_0.type_id = t1_0.id)",
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "pets_owner_id_idx",
+              "Relation Name": "pets",
+              "Alias": "p1_0",
+              "Startup Cost": 0.29,
+              "Total Cost": 8.34,
+              "Plan Rows": 3,
+              "Plan Width": 26,
+              "Disabled": false,
+              "Index Cond": "(owner_id = $1)"
+            },
+            {
+              "Node Type": "Hash",
+              "Parent Relationship": "Inner",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 1.06,
+              "Total Cost": 1.06,
+              "Plan Rows": 6,
+              "Plan Width": 9,
+              "Disabled": false,
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "types",
+                  "Alias": "t1_0",
+                  "Startup Cost": 0.00,
+                  "Total Cost": 1.06,
+                  "Plan Rows": 6,
+                  "Plan Width": 9,
+                  "Disabled": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

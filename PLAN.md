@@ -64,9 +64,9 @@ Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, A
 4. [x] US7.1 project registration and token (401 on invalid token, nothing stored) (2026-11-01, `qopt-platform/README.md`)
 5. [x] Collector core + Boot 3 and Boot 4 starters (ADR 0008): US1.1 (adjusted), US1.2, US1.4, US1.3 hook; tests: masking, code location, fault injection (collector down, network cut), one test app per Boot line (2026-11-01)
 6. [x] Ingest and storage; NFR4 scan test (no raw bind value in logs or metadata DB) (2026-11-01; platform-level scan and NFR5 endpoint test; end-to-end NFR4 test with the starter still open)
-7. [ ] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold)
-8. [ ] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified`
-9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests
+7. [x] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold) (2026-11-01; generic plans per ADR 0005 amendment; analysis copy configured by `qopt.analysis.*` until wave 3)
+8. [x] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified` (2026-11-01, `qopt-platform/README.md`)
+9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests (partial 2026-11-01: `qopt-verdict` and the `qopt-replay` engine done; platform verification job, snapshot registration and mapping of recommendations to replay specs open, wave 3)
 10. [ ] UI US5.1, US5.2 (Thymeleaf + htmx)
 11. [ ] One-script defense demo: slow endpoint -> problem with code location -> recommendation -> replay -> before/after with CI (`bench/petclinic/run-e2e.sh`); pilot record `docs/experiments/E0-mvp-pilot.md`
 

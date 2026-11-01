@@ -1,0 +1,143 @@
+package io.github.akulebyakin.qopt.platform.analysis;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Reads the simple predicates of a scan's {@code Filter} as PostgreSQL prints it, e.g.
+ * {@code ((visit_date >= $1) AND (description = $2))} or {@code (last_name ~~ like_escape($1, $2))}. Only a
+ * conjunction of {@code column op value} terms is understood; a filter with {@code OR} gives no predicates, and terms
+ * that compare two columns or use other operators are left out.
+ */
+public final class FilterPredicates {
+
+    public enum Kind { EQUALITY, RANGE, LIKE }
+
+    /**
+     * One term; {@code paramIndex} is the {@code $n} of the compared value, or 0 for a constant, whose text (without
+     * a cast, quotes removed) is then in {@code constant}.
+     */
+    public record Predicate(String column, Kind kind, int paramIndex, String constant) {
+
+        public Predicate(String column, Kind kind, int paramIndex) {
+            this(column, kind, paramIndex, null);
+        }
+
+        /** A LIKE pattern constant with a trailing and no leading wildcard, e.g. {@code 'a%'}. */
+        boolean prefixPatternConstant() {
+            return kind == Kind.LIKE && constant != null && constant.endsWith("%") && !constant.startsWith("%")
+                    && !constant.startsWith("_");
+        }
+    }
+
+    // (alias.)column, optionally wrapped as (column)::type, then an operator and the compared value
+    private static final Pattern TERM = Pattern.compile(
+            "^\\(?(?:(\\w+)\\.)?(\\w+|\"(?:[^\"]|\"\")+\")\\)?(?:::[a-z][a-z0-9_ ]*(?:\\[\\])?)?\\s+(=|<=|>=|<|>|~~)\\s+(.+)$");
+    private static final Pattern PARAM = Pattern.compile("\\$(\\d+)");
+    private static final Pattern CONSTANT = Pattern.compile(
+            "^(?:'((?:[^']|'')*)'|(-?\\d+(?:\\.\\d+)?))(?:::[a-z][a-z0-9_ ]*)?$");
+
+    private FilterPredicates() {
+    }
+
+    /** Predicates of the filter; empty if the filter is null, contains OR, or has no supported term. */
+    public static List<Predicate> parse(String filter, String alias) {
+        if (filter == null) {
+            return List.of();
+        }
+        Optional<List<String>> terms = conjuncts(stripParens(filter.strip()));
+        if (terms.isEmpty()) {
+            return List.of();
+        }
+        List<Predicate> predicates = new ArrayList<>();
+        for (String term : terms.get()) {
+            Matcher m = TERM.matcher(stripParens(term));
+            if (!m.matches() || (m.group(1) != null && !m.group(1).equals(alias))) {
+                continue;
+            }
+            String value = m.group(4).strip();
+            Matcher param = PARAM.matcher(value);
+            Matcher constant = CONSTANT.matcher(value);
+            int paramIndex;
+            String constantText = null;
+            if (param.find()) {
+                paramIndex = Integer.parseInt(param.group(1));
+            } else if (constant.matches()) {
+                paramIndex = 0;
+                constantText = constant.group(1) != null ? constant.group(1).replace("''", "'") : constant.group(2);
+            } else {
+                continue; // compares with another column or expression
+            }
+            Kind kind = switch (m.group(3)) {
+                case "=" -> Kind.EQUALITY;
+                case "~~" -> Kind.LIKE;
+                default -> Kind.RANGE;
+            };
+            predicates.add(new Predicate(unquote(m.group(2)), kind, paramIndex, constantText));
+        }
+        return predicates;
+    }
+
+    /** Splits on top-level AND; empty if a top-level or nested OR is present. */
+    static Optional<List<String>> conjuncts(String expression) {
+        List<String> parts = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        boolean quoted = false;
+        for (int i = 0; i < expression.length(); i++) {
+            char c = expression.charAt(i);
+            if (c == '\'') {
+                quoted = !quoted;
+            } else if (quoted) {
+                continue;
+            } else if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            } else if (expression.startsWith(" OR ", i)) {
+                return Optional.empty();
+            } else if (depth == 0 && expression.startsWith(" AND ", i)) {
+                parts.add(expression.substring(start, i));
+                start = i + 5;
+            }
+        }
+        parts.add(expression.substring(start));
+        return Optional.of(parts);
+    }
+
+    /** Removes parentheses that enclose the whole expression. */
+    static String stripParens(String s) {
+        String result = s.strip();
+        while (result.startsWith("(") && result.endsWith(")") && enclosesAll(result)) {
+            result = result.substring(1, result.length() - 1).strip();
+        }
+        return result;
+    }
+
+    private static boolean enclosesAll(String s) {
+        int depth = 0;
+        boolean quoted = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\'') {
+                quoted = !quoted;
+            } else if (!quoted && c == '(') {
+                depth++;
+            } else if (!quoted && c == ')') {
+                depth--;
+                if (depth == 0 && i < s.length() - 1) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static String unquote(String identifier) {
+        return identifier.startsWith("\"") ? identifier.substring(1, identifier.length() - 1).replace("\"\"", "\"")
+                : identifier;
+    }
+}

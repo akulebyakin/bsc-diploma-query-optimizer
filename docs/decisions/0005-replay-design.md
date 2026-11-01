@@ -1,6 +1,6 @@
 # ADR 0005: Replay design - workload, snapshot, isolation and measurement protocol
 
-- Status: accepted
+- Status: accepted; amended 2026-11-01 (generic plans for full-scan detection; form of the N+1 after-variant and snapshot server settings; see the amendments at the end)
 - Date: 2026-10-28
 - Deciders: owner
 - Resolves the open question "replay design" of ADR 0002.
@@ -63,6 +63,15 @@ Workload option A, snapshot option B, with the following protocol.
   - Runs are rolled back, so commit cost is not measured; SELECT-only replay ignores write overhead of indexes in the MVP.
   - A laptop with Docker is noisy; many verdicts may be `inconclusive` (see ADR 0006).
 - A project without a registered snapshot cannot be analyzed for full scans or verified.
+
+## Amendment 2026-11-01: generic plans for detection
+Full-scan detection (US2.2) does not synthesize parameter values. It plans each captured SELECT statement on the analysis copy with `EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON)` (PostgreSQL 16 or later), with the `?` placeholders written as `$1..$n`; the planner then uses default selectivities instead of values. Reasons: detection needs only the plan shape, and a generic plan needs no values, so it is cheaper and does not depend on the parameter synthesizer.
+
+Two planning aids replace a placeholder by a constant:
+- A parameter whose captured value shapes include a prefix pattern (trailing `%`, no leading `%`) is planned with the representative constant `'a%'`. With a parameter, PostgreSQL cannot derive the index range of a `LIKE`, so the plan would stay a sequential scan even with a suitable `text_pattern_ops` index (checked on `postgres:18.0`), and a re-analysis after the index is applied would still report the scan. The constant is a planning aid, not a measured or synthesized value.
+- An `ESCAPE ?` placeholder (Hibernate's `escape '\'`, masked by the collector) is planned with the backslash, so that the pattern stays a constant.
+
+Verification (US4.1) is unchanged and still replays with values synthesized from the snapshot; whether an index helps the workload (e.g. a mix of selective prefixes and empty searches) is decided there. In the MVP the analysis copy is configured by `qopt.analysis.*` and must be restored from a snapshot; wave 3 replaces this with the snapshot restore of `qopt-replay`.
 
 ## Amendment 2026-11-01: form of the N+1 after-variant, snapshot server settings
 Recorded while implementing `qopt-replay` (PLAN.md Phase 2a step 9). The decision above is unchanged otherwise.
