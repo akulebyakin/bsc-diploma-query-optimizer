@@ -1,0 +1,121 @@
+package io.github.akulebyakin.qopt.collector;
+
+import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import java.io.InputStream;
+import java.util.Properties;
+import java.util.function.Consumer;
+import javax.sql.DataSource;
+import net.ttddyy.dsproxy.listener.QueryExecutionListener;
+import net.ttddyy.dsproxy.support.ProxyDataSource;
+import net.ttddyy.dsproxy.support.ProxyDataSourceBuilder;
+
+/**
+ * Entry point used by the starters: owns the queue and the sender thread and wraps {@code DataSource}s.
+ *
+ * <p>Fail-open (NFR6): {@link #wrap} returns the original data source if wrapping fails, the listener never throws,
+ * and sending happens on a daemon thread with bounded memory.
+ */
+public final class Collector implements AutoCloseable {
+
+    /** Name given to the proxy; used to recognise a data source that is already wrapped. */
+    static final String PROXY_NAME = "qopt";
+
+    static final String VERSION = readVersion();
+
+    private final EventQueue queue;
+    private final BatchSender sender;
+    private final QueryExecutionListener listener;
+
+    private Collector(CollectorConfig config, BatchTransport transport, Consumer<StatementEvent> sinkOverride) {
+        this.queue = new EventQueue(config.queueCapacity());
+        this.sender = new BatchSender(queue, transport, config, VERSION);
+        this.listener = new StatementListener(new CodeLocator(config.appPackages()),
+                sinkOverride != null ? sinkOverride : queue::offer);
+    }
+
+    /** Creates a collector that posts batches over HTTP and starts its sender thread. */
+    public static Collector start(CollectorConfig config) {
+        return start(config, new HttpBatchTransport(config));
+    }
+
+    /** Creates a collector with a custom transport (tests, other delivery paths) and starts its sender thread. */
+    public static Collector start(CollectorConfig config, BatchTransport transport) {
+        Collector collector = new Collector(config, transport, null);
+        collector.sender.start();
+        return collector;
+    }
+
+    /** Test hook: events go to {@code sink} instead of the queue. */
+    static Collector withSink(CollectorConfig config, BatchTransport transport, Consumer<StatementEvent> sink) {
+        Collector collector = new Collector(config, transport, sink);
+        collector.sender.start();
+        return collector;
+    }
+
+    /** Wraps {@code dataSource} with the collecting proxy; returns it unchanged if it is already wrapped or on error. */
+    public DataSource wrap(DataSource dataSource) {
+        if (dataSource == null || isWrapped(dataSource)) {
+            return dataSource;
+        }
+        try {
+            return ProxyDataSourceBuilder.create(dataSource).name(PROXY_NAME).listener(listener).build();
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Throwable t) {
+            CollectorDiagnostics.internalError(t);
+            return dataSource;
+        }
+    }
+
+    /** True if {@code dataSource} is a proxy created by {@link #wrap}. */
+    public static boolean isWrapped(DataSource dataSource) {
+        return dataSource instanceof ProxyDataSource proxy && PROXY_NAME.equals(proxy.getDataSourceName());
+    }
+
+    /** The listener, for applications that build their own datasource-proxy. */
+    public QueryExecutionListener listener() {
+        return listener;
+    }
+
+    public Stats stats() {
+        return new Stats(queue.size(), queue.overflowTotal(), sender.sentBatches(), sender.sentEvents(),
+                sender.failedBatches(), sender.failedEvents(), CollectorDiagnostics.internalErrors());
+    }
+
+    /** Stops the sender after one final flush, waiting at most two seconds. */
+    @Override
+    public void close() {
+        sender.stop(2_000);
+    }
+
+    /**
+     * Counters since start.
+     *
+     * @param queued          events waiting in the queue
+     * @param overflowDropped events dropped because the queue was full
+     * @param sentBatches     batches accepted by the platform
+     * @param sentEvents      events in accepted batches
+     * @param failedBatches   batches dropped after a failed send or an internal error
+     * @param failedEvents    events in failed batches
+     * @param internalErrors  unexpected exceptions caught in collector code (all collectors in this class loader)
+     */
+    public record Stats(int queued, long overflowDropped, long sentBatches, long sentEvents, long failedBatches,
+            long failedEvents, long internalErrors) {
+    }
+
+    private static String readVersion() {
+        try (InputStream in = Collector.class.getResourceAsStream("collector.properties")) {
+            if (in != null) {
+                Properties p = new Properties();
+                p.load(in);
+                String v = p.getProperty("version");
+                if (v != null && !v.isBlank() && !v.startsWith("${")) {
+                    return v;
+                }
+            }
+        } catch (Exception e) {
+            // fall through to the default
+        }
+        return "unknown";
+    }
+}

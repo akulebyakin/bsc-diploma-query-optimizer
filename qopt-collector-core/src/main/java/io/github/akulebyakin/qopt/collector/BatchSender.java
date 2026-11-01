@@ -1,0 +1,165 @@
+package io.github.akulebyakin.qopt.collector;
+
+import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Background daemon thread that takes events from the queue and sends them in batches. A batch is sent when it
+ * reaches {@code batchSize} or when its first event has waited {@code flushInterval}. A failed send drops the batch:
+ * its events are added to {@code droppedEvents} of the next batch and the failure is counted (NFR6).
+ */
+final class BatchSender implements Runnable {
+
+    private final EventQueue queue;
+    private final BatchTransport transport;
+    private final String appName;
+    private final String collectorVersion;
+    private final int batchSize;
+    private final long flushNanos;
+
+    private final AtomicLong sentBatches = new AtomicLong();
+    private final AtomicLong sentEvents = new AtomicLong();
+    private final AtomicLong failedBatches = new AtomicLong();
+    private final AtomicLong failedEvents = new AtomicLong();
+
+    private volatile boolean running = true;
+    private volatile Thread thread;
+
+    BatchSender(EventQueue queue, BatchTransport transport, CollectorConfig config, String collectorVersion) {
+        this.queue = queue;
+        this.transport = transport;
+        this.appName = config.appName();
+        this.collectorVersion = collectorVersion;
+        this.batchSize = config.batchSize();
+        this.flushNanos = config.flushInterval().toNanos();
+    }
+
+    void start() {
+        Thread t = new Thread(this, "qopt-sender");
+        t.setDaemon(true);
+        thread = t;
+        t.start();
+    }
+
+    /** Stops the thread and sends what is queued once, waiting at most {@code waitMillis} for it. */
+    void stop(long waitMillis) {
+        running = false;
+        Thread t = thread;
+        if (t != null) {
+            t.interrupt();
+            try {
+                t.join(waitMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    @Override
+    public void run() {
+        List<StatementEvent> batch = new ArrayList<>(batchSize);
+        long deadline = 0;
+        while (running) {
+            try {
+                if (batch.isEmpty()) {
+                    StatementEvent first = queue.poll(flushNanos);
+                    if (first == null) {
+                        continue;
+                    }
+                    batch.add(first);
+                    deadline = System.nanoTime() + flushNanos;
+                }
+                queue.drainTo(batch, batchSize - batch.size());
+                long remaining = deadline - System.nanoTime();
+                if (batch.size() >= batchSize || remaining <= 0) {
+                    send(batch);
+                    batch = new ArrayList<>(batchSize);
+                    continue;
+                }
+                StatementEvent next = queue.poll(remaining);
+                if (next != null) {
+                    batch.add(next);
+                }
+            } catch (InterruptedException e) {
+                if (!running) {
+                    break;
+                }
+            } catch (VirtualMachineError e) {
+                throw e;
+            } catch (Throwable t) {
+                CollectorDiagnostics.internalError(t);
+                failed(batch.size());
+                batch = new ArrayList<>(batchSize);
+            }
+        }
+        // final flush on shutdown; interrupt status is cleared so that the HTTP call can run
+        Thread.interrupted();
+        try {
+            queue.drainTo(batch, Integer.MAX_VALUE);
+            for (int from = 0; from < batch.size(); from += batchSize) {
+                send(new ArrayList<>(batch.subList(from, Math.min(batch.size(), from + batchSize))));
+            }
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Throwable t) {
+            CollectorDiagnostics.internalError(t);
+        }
+    }
+
+    /** Sends one batch; never throws except for JVM errors. */
+    void send(List<StatementEvent> events) {
+        if (events.isEmpty()) {
+            return;
+        }
+        long dropped = queue.takeDropped();
+        try {
+            EventBatch batch = new EventBatch(Protocol.VERSION, appName, collectorVersion,
+                    System.currentTimeMillis(), dropped, events);
+            transport.send(JsonWriter.write(batch));
+            sentBatches.incrementAndGet();
+            sentEvents.addAndGet(events.size());
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Throwable t) {
+            if (t instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            queue.addDropped(dropped);
+            failed(events.size());
+            long failures = failedBatches.get();
+            String message = "qopt collector could not send a batch (" + t.getClass().getName()
+                    + "); dropped " + events.size() + " events, failed batches so far: " + failures;
+            if (failures == 1) {
+                CollectorDiagnostics.warn(message);
+            } else {
+                CollectorDiagnostics.debug(message);
+            }
+        }
+    }
+
+    private void failed(int events) {
+        failedBatches.incrementAndGet();
+        failedEvents.addAndGet(events);
+        queue.addDropped(events);
+    }
+
+    long sentBatches() {
+        return sentBatches.get();
+    }
+
+    long sentEvents() {
+        return sentEvents.get();
+    }
+
+    long failedBatches() {
+        return failedBatches.get();
+    }
+
+    long failedEvents() {
+        return failedEvents.get();
+    }
+}

@@ -1,0 +1,186 @@
+package io.github.akulebyakin.qopt.collector;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.sample.SampleDao;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+class CollectorTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private final List<String> sent = new CopyOnWriteArrayList<>();
+    private final List<StatementEvent> events = new CopyOnWriteArrayList<>();
+
+    @AfterEach
+    void clearRequest() {
+        RequestContext.end();
+    }
+
+    @Test
+    void markerValuesNeverAppearInSentJson() throws Exception {
+        Collector collector = Collector.start(TestConfigs.config(100, 50, Duration.ofSeconds(30)), sent::add);
+        SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+
+        dao.findPerson();
+        dao.findPersonInline();
+        dao.insertBatch();
+        assertThatThrownBy(dao::failing).isInstanceOf(SQLException.class).hasMessage("stub failure");
+        collector.close(); // final flush
+
+        String all = String.join("\n", sent);
+        assertThat(sent).isNotEmpty();
+        assertThat(all).doesNotContain(SampleDao.EMAIL, SampleDao.CARD, SampleDao.LONG_TEXT, "secret", "confidential",
+                "example.org", "4111");
+        JsonNode statements = MAPPER.readTree(sent.get(0)).get("statements");
+        assertThat(statements).hasSize(4);
+        assertThat(statements.get(0).get("sql").asText())
+                .isEqualTo("select * from person where email = ? and card = ? and note = ? and id = ?");
+        assertThat(statements.get(0).get("params")).hasSize(4);
+        assertThat(statements.get(0).get("params").get(2).get("length").asText()).isEqualTo("LONGER");
+        assertThat(statements.get(1).get("sql").asText())
+                .isEqualTo("select * from person where email = ? and card = ? and note = ?  ");
+    }
+
+    @Test
+    void buildsEventsWithLocationBatchSizeAndSuccess() throws Exception {
+        try (Collector collector = Collector.withSink(TestConfigs.config(100, 50, Duration.ofSeconds(30)),
+                json -> { }, events::add)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            dao.findPerson();
+            dao.insertBatch();
+            assertThatThrownBy(dao::failing).isInstanceOf(SQLException.class);
+        }
+        assertThat(events).hasSize(3);
+        assertThat(events).allSatisfy(e -> {
+            assertThat(e.location().className()).isEqualTo(SampleDao.class.getName());
+            assertThat(e.location().lineNumber()).isPositive();
+            assertThat(e.requestId()).isNull();
+            assertThat(e.endpoint()).isNull();
+            assertThat(e.durationNanos()).isNotNegative();
+        });
+        assertThat(events).extracting(e -> e.location().methodName())
+                .containsExactly("findPerson", "insertBatch", "failing");
+        assertThat(events.get(0).batchSize()).isEqualTo(1);
+        assertThat(events.get(1).batchSize()).isEqualTo(2);
+        assertThat(events.get(1).params()).hasSize(1);
+        assertThat(events).extracting(StatementEvent::success).containsExactly(true, true, false);
+    }
+
+    @Test
+    void groupsStatementsByRequestAndSkipsUnsampledRequests() throws Exception {
+        try (Collector collector = Collector.withSink(TestConfigs.config(100, 50, Duration.ofSeconds(30)),
+                json -> { }, events::add)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+
+            RequestContext.begin("GET", true);
+            dao.findPerson(); // before the route is known, e.g. in a filter
+            RequestContext.setRoutePattern("/owners/{ownerId}");
+            dao.findPerson();
+            dao.findPerson();
+            RequestContext.end();
+
+            RequestContext.begin("POST", true);
+            dao.insertBatch();
+            RequestContext.end();
+
+            RequestContext.begin("GET", false);
+            dao.findPerson();
+            RequestContext.end();
+
+            dao.findPerson();
+        }
+        assertThat(events).hasSize(5);
+        String first = events.get(0).requestId();
+        assertThat(first).isNotNull().hasSize(32);
+        assertThat(events.subList(0, 3)).allSatisfy(e -> assertThat(e.requestId()).isEqualTo(first));
+        assertThat(events.get(0).endpoint()).isEqualTo("GET [unmatched]");
+        assertThat(events.get(1).endpoint()).isEqualTo("GET /owners/{ownerId}");
+        assertThat(events.get(2).endpoint()).isEqualTo("GET /owners/{ownerId}");
+        assertThat(events.get(3).requestId()).isNotNull().isNotEqualTo(first);
+        assertThat(events.get(3).endpoint()).isEqualTo("POST [unmatched]");
+        assertThat(events.get(4).requestId()).isNull();
+        assertThat(events.get(4).endpoint()).isNull();
+    }
+
+    @Test
+    void sendsByBatchSizeAndByFlushInterval() throws Exception {
+        try (Collector collector = Collector.start(TestConfigs.config(100, 2, Duration.ofMillis(200)), sent::add)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            for (int i = 0; i < 5; i++) {
+                dao.findPerson();
+            }
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (collector.stats().sentEvents() < 5 && System.nanoTime() < deadline) {
+                Thread.sleep(20);
+            }
+            assertThat(collector.stats().sentEvents()).isEqualTo(5);
+            assertThat(collector.stats().sentBatches()).isEqualTo(3);
+        }
+        for (String json : sent) {
+            assertThat(MAPPER.readTree(json).get("statements").size()).isLessThanOrEqualTo(2);
+        }
+    }
+
+    @Test
+    void queueOverflowDropsAndReportsDroppedEvents() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        List<JsonNode> batches = new CopyOnWriteArrayList<>();
+        BatchTransport blocking = json -> {
+            release.await(10, TimeUnit.SECONDS);
+            batches.add(MAPPER.readTree(json));
+        };
+        int executed = 50;
+        try (Collector collector = Collector.start(TestConfigs.config(5, 1, Duration.ofMillis(20)), blocking)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            long start = System.nanoTime();
+            for (int i = 0; i < executed; i++) {
+                dao.findPerson();
+            }
+            // the application never waits for the blocked sender
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+            assertThat(collector.stats().overflowDropped()).isGreaterThan(0);
+            release.countDown();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (collector.stats().queued() > 0 && System.nanoTime() < deadline) {
+                Thread.sleep(20);
+            }
+            dao.findPerson(); // one more batch carries the drop count
+            Thread.sleep(300);
+            long overflow = collector.stats().overflowDropped();
+            long delivered = batches.stream().mapToLong(b -> b.get("statements").size()).sum();
+            long reported = batches.stream().mapToLong(b -> b.get("droppedEvents").asLong()).sum();
+            assertThat(delivered + overflow).isEqualTo(executed + 1);
+            assertThat(reported).isEqualTo(overflow);
+        }
+    }
+
+    @Test
+    void wrapsOnlyOnce() {
+        try (Collector collector = Collector.start(TestConfigs.config(10, 10, Duration.ofSeconds(1)), json -> { })) {
+            DataSource raw = StubJdbc.dataSource();
+            DataSource wrapped = collector.wrap(raw);
+            assertThat(wrapped).isNotSameAs(raw);
+            assertThat(Collector.isWrapped(wrapped)).isTrue();
+            assertThat(Collector.isWrapped(raw)).isFalse();
+            assertThat(collector.wrap(wrapped)).isSameAs(wrapped);
+        }
+    }
+
+    @Test
+    void reportsTheCollectorVersion() {
+        assertThat(Collector.VERSION).isNotBlank().doesNotStartWith("${");
+    }
+}

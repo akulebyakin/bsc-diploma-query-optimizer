@@ -1,0 +1,82 @@
+package io.github.akulebyakin.qopt.collector;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+class SqlNormalizerTest {
+
+    private static String n(String sql) {
+        return SqlNormalizer.normalize(sql);
+    }
+
+    @Test
+    void keepsHibernateSqlWithPlaceholdersUnchanged() {
+        String sql = "select v1_0.pet_id,v1_0.id,v1_0.visit_date from visits v1_0 where v1_0.pet_id=? offset ? rows";
+        assertThat(n(sql)).isEqualTo(sql);
+    }
+
+    @Test
+    void replacesStringAndNumberLiterals() {
+        assertThat(n("select * from owners where last_name = 'Davis' and id = 42 limit 10"))
+                .isEqualTo("select * from owners where last_name = ? and id = ? limit ?");
+        assertThat(n("select 3.14, .5, 1e10, 2.5E-3, 0x1F from t")).isEqualTo("select ?, ?, ?, ?, ? from t");
+        assertThat(n("where x in (1,2,3) and y=-7")).isEqualTo("where x in (?,?,?) and y=-?");
+    }
+
+    @Test
+    void keepsDigitsInsideIdentifiersAndPositionalParameters() {
+        assertThat(n("select t1.col2 from tab3 t1 where t1.a = $1 and t1.b = $12"))
+                .isEqualTo("select t1.col2 from tab3 t1 where t1.a = $1 and t1.b = $12");
+    }
+
+    @Test
+    void handlesEscapedQuotes() {
+        assertThat(n("where name = 'O''Brien' and x = 1")).isEqualTo("where name = ? and x = ?");
+        assertThat(n("where name = E'it\\'s \\\\ fine' and x = 1")).isEqualTo("where name = ? and x = ?");
+        assertThat(n("where a = '' and b = ''''")).isEqualTo("where a = ? and b = ?");
+    }
+
+    @Test
+    void handlesPrefixedStringsAndCasts() {
+        assertThat(n("select B'1010', X'1F', N'abc', U&'d\\0061t' from t")).isEqualTo("select ?, ?, ?, ? from t");
+        assertThat(n("where created > '2026-01-01'::date")).isEqualTo("where created > ?::date");
+    }
+
+    @Test
+    void keepsQuotedIdentifiers() {
+        assertThat(n("select \"user\".\"e'mail\" from \"user\" where \"user\".id = 5"))
+                .isEqualTo("select \"user\".\"e'mail\" from \"user\" where \"user\".id = ?");
+    }
+
+    @Test
+    void removesComments() {
+        assertThat(n("/* load Owner 'secret' */ select 1 -- trailing 'x' 42\nfrom t"))
+                .isEqualTo("  select ?  \nfrom t");
+        assertThat(n("select /* outer /* nested 7 */ still */ 1")).isEqualTo("select   ?");
+    }
+
+    @Test
+    void replacesDollarQuotedStrings() {
+        assertThat(n("select $$it's 4111$$, $fn$body 'x' $fn$ from t")).isEqualTo("select ?, ? from t");
+    }
+
+    @Test
+    void identifierEndingInLetterBeforeQuoteIsNotAPrefix() {
+        // "type'..." can only appear in malformed SQL, but must still not leak the literal
+        assertThat(n("select name'x' from t")).doesNotContain("x'");
+    }
+
+    @Test
+    void unterminatedLiteralIsReplacedToTheEnd() {
+        assertThat(n("select 'secret")).isEqualTo("select ?");
+        assertThat(n("select /* secret")).isEqualTo("select  ");
+        assertThat(n("select $$secret")).isEqualTo("select ?");
+    }
+
+    @Test
+    void nullAndEmptyAreReturnedAsIs() {
+        assertThat(n(null)).isNull();
+        assertThat(n("")).isEmpty();
+    }
+}

@@ -1,0 +1,128 @@
+package io.github.akulebyakin.qopt.collector;
+
+import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.protocol.StatementEvent;
+
+/**
+ * Hand-written JSON for {@link EventBatch} as specified in {@code qopt-protocol/README.md} (no Jackson, ADR 0008).
+ * Field names are the record component names.
+ */
+public final class JsonWriter {
+
+    private static final char[] HEX = "0123456789abcdef".toCharArray();
+
+    private JsonWriter() {
+    }
+
+    public static String write(EventBatch batch) {
+        StringBuilder sb = new StringBuilder(256 + batch.statements().size() * 256);
+        sb.append('{');
+        field(sb, "protocolVersion").append(batch.protocolVersion()).append(',');
+        field(sb, "appName");
+        string(sb, batch.appName()).append(',');
+        field(sb, "collectorVersion");
+        string(sb, batch.collectorVersion()).append(',');
+        field(sb, "sentAtEpochMillis").append(batch.sentAtEpochMillis()).append(',');
+        field(sb, "droppedEvents").append(batch.droppedEvents()).append(',');
+        field(sb, "statements").append('[');
+        boolean first = true;
+        for (StatementEvent e : batch.statements()) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            statement(sb, e);
+        }
+        sb.append("]}");
+        return sb.toString();
+    }
+
+    private static void statement(StringBuilder sb, StatementEvent e) {
+        sb.append('{');
+        field(sb, "requestId");
+        string(sb, e.requestId()).append(',');
+        field(sb, "endpoint");
+        string(sb, e.endpoint()).append(',');
+        field(sb, "startedAtEpochMillis").append(e.startedAtEpochMillis()).append(',');
+        field(sb, "durationNanos").append(e.durationNanos()).append(',');
+        field(sb, "sql");
+        string(sb, e.sql()).append(',');
+        field(sb, "params").append('[');
+        boolean first = true;
+        for (ParamShape p : e.params()) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            param(sb, p);
+        }
+        sb.append("],");
+        field(sb, "location");
+        location(sb, e.location()).append(',');
+        field(sb, "batchSize").append(e.batchSize()).append(',');
+        field(sb, "success").append(e.success());
+        sb.append('}');
+    }
+
+    private static void param(StringBuilder sb, ParamShape p) {
+        sb.append('{');
+        field(sb, "index").append(p.index()).append(',');
+        field(sb, "jdbcType");
+        string(sb, p.jdbcType()).append(',');
+        field(sb, "isNull").append(p.isNull()).append(',');
+        field(sb, "length");
+        string(sb, p.length().name()).append(',');
+        field(sb, "leadingWildcard").append(p.leadingWildcard()).append(',');
+        field(sb, "trailingWildcard").append(p.trailingWildcard());
+        sb.append('}');
+    }
+
+    private static StringBuilder location(StringBuilder sb, CodeLocation l) {
+        if (l == null) {
+            return sb.append("null");
+        }
+        sb.append('{');
+        field(sb, "className");
+        string(sb, l.className()).append(',');
+        field(sb, "methodName");
+        string(sb, l.methodName()).append(',');
+        field(sb, "lineNumber").append(l.lineNumber());
+        return sb.append('}');
+    }
+
+    private static StringBuilder field(StringBuilder sb, String name) {
+        return sb.append('"').append(name).append("\":");
+    }
+
+    /** Appends a JSON string literal (RFC 8259): quote, backslash and control characters are escaped. */
+    static StringBuilder string(StringBuilder sb, String s) {
+        if (s == null) {
+            return sb.append("null");
+        }
+        sb.append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                case '\b' -> sb.append("\\b");
+                case '\f' -> sb.append("\\f");
+                default -> {
+                    // control characters, and U+2028/U+2029 which break JavaScript consumers
+                    if (c < 0x20 || c == ' ' || c == ' ') {
+                        sb.append("\\u").append(HEX[(c >> 12) & 0xF]).append(HEX[(c >> 8) & 0xF])
+                                .append(HEX[(c >> 4) & 0xF]).append(HEX[c & 0xF]);
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.append('"');
+    }
+}
