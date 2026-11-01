@@ -11,3 +11,12 @@ spring:
 
 server:
   port: ${QOPT_PORT:8080}
+
+qopt:
+  # single administrator for the UI and project registration (ADR 0007); no default password
+  admin:
+    user: ${QOPT_ADMIN_USER:admin}
+    password: ${QOPT_ADMIN_PASSWORD:}
+  ingest:
+    max-body-size: ${QOPT_INGEST_MAX_BODY_SIZE:8MB}
+    max-statements: ${QOPT_INGEST_MAX_STATEMENTS:5000}

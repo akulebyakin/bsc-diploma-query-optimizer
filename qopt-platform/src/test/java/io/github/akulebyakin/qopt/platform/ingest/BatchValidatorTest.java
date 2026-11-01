@@ -1,0 +1,63 @@
+package io.github.akulebyakin.qopt.platform.ingest;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+
+import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.StatementEvent;
+
+import org.junit.jupiter.api.Test;
+
+class BatchValidatorTest {
+
+    private final BatchValidator validator = new BatchValidator(10);
+
+    @Test
+    void acceptsValidBatchAndEmptyBatch() {
+        assertThatCode(() -> validator.validate(TestBatches.twoStatements())).doesNotThrowAnyException();
+        assertThatCode(() -> validator.validate(TestBatches.batch(List.of()))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsUnknownProtocolVersion() {
+        EventBatch b = TestBatches.twoStatements();
+        EventBatch v2 = new EventBatch(2, b.appName(), b.collectorVersion(), b.sentAtEpochMillis(), 0, b.statements());
+        assertThatThrownBy(() -> validator.validate(v2)).isInstanceOf(InvalidBatchException.class)
+                .hasMessageContaining("protocolVersion");
+    }
+
+    @Test
+    void rejectsTooManyStatements() {
+        assertThatCode(() -> validator.validate(TestBatches.withStatements(10))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> validator.validate(TestBatches.withStatements(11)))
+                .isInstanceOf(InvalidBatchException.class).hasMessageContaining("limit is 10");
+    }
+
+    @Test
+    void rejectsBlankAppName() {
+        EventBatch b = new EventBatch(1, " ", "0.1.0", 0, 0, List.of());
+        assertThatThrownBy(() -> validator.validate(b)).hasMessageContaining("appName");
+    }
+
+    @Test
+    void rejectsFieldsLongerThanTheirColumnWithoutQuotingThem() {
+        String longEndpoint = "GET /" + "x".repeat(BatchValidator.MAX_ENDPOINT);
+        StatementEvent s = new StatementEvent("r", longEndpoint, 0, 0, "select 1", List.of(), null, 1, true);
+        assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(s))))
+                .hasMessage("statements[0].endpoint is longer than 500 characters");
+
+        StatementEvent loc = new StatementEvent("r", "GET /", 0, 0, "select 1", List.of(),
+                new CodeLocation("C".repeat(BatchValidator.MAX_LOCATION_CLASS + 1), "m", 1), 1, true);
+        assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(loc))))
+                .hasMessageContaining("location.className");
+    }
+
+    @Test
+    void rejectsBlankSql() {
+        StatementEvent s = new StatementEvent(null, null, 0, 0, " ", List.of(), null, 1, true);
+        assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(s)))).hasMessageContaining("sql");
+    }
+}

@@ -2,31 +2,27 @@ package io.github.akulebyakin.qopt.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Starts the platform on a real PostgreSQL and checks that Flyway applied the baseline. Needs Docker. */
-@SpringBootTest
-@Testcontainers
-class PlatformApplicationIT {
-
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.0");
-
-    @Autowired
-    JdbcTemplate jdbc;
+/** Starts the platform on a real PostgreSQL and checks that Flyway applied all migrations. Needs Docker. */
+class PlatformApplicationIT extends AbstractPostgresIT {
 
     @Test
-    void flywayBaselineApplied() {
+    void flywayMigrationsApplied() {
         Integer applied = jdbc.queryForObject(
-                "select count(*) from flyway_schema_history where version = '1' and success", Integer.class);
-        assertThat(applied).isEqualTo(1);
+                "select count(*) from flyway_schema_history where version in ('1', '2', '3') and success",
+                Integer.class);
+        assertThat(applied).isEqualTo(3);
+    }
+
+    @Test
+    void lookupIndexesExist() {
+        Integer indexes = jdbc.queryForObject("""
+                select count(*) from pg_indexes where tablename = 'statement_event'
+                  and indexname in ('statement_event_project_request_idx', 'statement_event_project_endpoint_idx')""",
+                Integer.class);
+        assertThat(indexes).isEqualTo(2);
     }
 }
