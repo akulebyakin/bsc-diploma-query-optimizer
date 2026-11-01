@@ -61,9 +61,9 @@ Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, A
 1. [x] ADR 0004-0007, backlog/KPI updates (2026-10-28)
 2. [x] Spike: PetClinic `66747e34` (Boot 3.5.6) on PostgreSQL 18.0; natural N+1 (`Pet.visits`) and natural missing-index candidate (`owners.last_name` prefix LIKE) found with seeded scaled data; no injection needed (2026-10-28, `bench/petclinic/README.md`)
 3. [x] Skeleton: parent POM with pinned versions, modules, event contract (`qopt-protocol`), docker-compose, Flyway baseline, Maven wrapper, CI (compile + unit tests), README run section; ADR 0008 (2026-11-01)
-4. [ ] US7.1 project registration and token (401 on invalid token, nothing stored)
+4. [x] US7.1 project registration and token (401 on invalid token, nothing stored) (2026-11-01, `qopt-platform/README.md`)
 5. [ ] Collector core + Boot 3 and Boot 4 starters (ADR 0008): US1.1 (adjusted), US1.2, US1.4, US1.3 hook; tests: masking, code location, fault injection (collector down, network cut), one test app per Boot line
-6. [ ] Ingest and storage; NFR4 scan test (no raw bind value in logs or metadata DB)
+6. [x] Ingest and storage; NFR4 scan test (no raw bind value in logs or metadata DB) (2026-11-01; platform-level scan and NFR5 endpoint test; end-to-end NFR4 test with the starter still open)
 7. [ ] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold)
 8. [ ] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified`
 9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests
