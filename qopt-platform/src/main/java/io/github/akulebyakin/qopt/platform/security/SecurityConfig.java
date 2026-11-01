@@ -8,19 +8,14 @@ import io.github.akulebyakin.qopt.platform.project.ProjectService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
@@ -33,7 +28,7 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
  * </ul>
  */
 @Configuration
-@EnableConfigurationProperties(AdminProperties.class)
+@Import(AdminUserConfig.class)
 public class SecurityConfig {
 
     static final String INGEST_API = "/api/v1/ingest/**";
@@ -65,25 +60,6 @@ public class SecurityConfig {
                         .anyRequest().hasRole("ADMIN"))
                 .httpBasic(Customizer.withDefaults());
         return http.build();
-    }
-
-    @Bean
-    PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    }
-
-    @Bean
-    UserDetailsService adminUser(AdminProperties admin, PasswordEncoder encoder) {
-        if (admin.user() == null || admin.user().isBlank()) {
-            throw new IllegalStateException("QOPT_ADMIN_USER must be set");
-        }
-        if (admin.password() == null || admin.password().isBlank()) {
-            throw new IllegalStateException("QOPT_ADMIN_PASSWORD must be set; there is no default administrator password");
-        }
-        return new InMemoryUserDetailsManager(User.withUsername(admin.user())
-                .password(encoder.encode(admin.password()))
-                .roles("ADMIN")
-                .build());
     }
 
     private static AuthenticationEntryPoint bearerEntryPoint() {

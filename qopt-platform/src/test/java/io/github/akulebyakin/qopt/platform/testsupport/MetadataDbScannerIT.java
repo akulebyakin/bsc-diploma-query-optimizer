@@ -15,7 +15,12 @@ import org.junit.jupiter.api.Test;
 
 /**
  * NFR4 at platform level: the scanner finds a marker that is present (positive control) and finds none after a
- * normal ingest. The end-to-end NFR4 test with the starter and a target application comes with the collector.
+ * normal ingest.
+ * <p>
+ * Limitation: the negative check cannot fail as long as the platform stores what it receives, because the batch
+ * built here carries only parameter shapes; it guards against the platform itself adding values (e.g. the plain
+ * token). The real NFR4 test is the end-to-end one, where a target application binds the marker values through the
+ * starter and the metadata database is scanned afterwards.
  */
 class MetadataDbScannerIT extends AbstractPostgresIT {
 
@@ -47,12 +52,35 @@ class MetadataDbScannerIT extends AbstractPostgresIT {
                 VALUES (?, ?, now(), 1, ?, ?::jsonb, 1, true)""",
                 projectId, batchId, "select * from owners where last_name = 'Franklin-qopt-7c1e'",
                 "[{\"index\": 1, \"value\": \"qopt-marker-4711\"}]");
+        jdbc.update("""
+                INSERT INTO statement_event (project_id, batch_id, endpoint, started_at, duration_ns, normalized_sql,
+                                             params, batch_size, success)
+                VALUES (?, ?, ?, now(), 1, 'select 1', '[]'::jsonb, 1, true)""",
+                projectId, batchId, "GET /owners/6085551023");
 
         List<MetadataDbScanner.Hit> hits = new MetadataDbScanner(jdbc).scan(RAW_VALUES);
         assertThat(hits).extracting(h -> h.column().table() + "." + h.column().column() + "=" + h.marker())
                 .containsExactlyInAnyOrder(
                         "statement_event.normalized_sql=Franklin-qopt-7c1e",
-                        "statement_event.params=qopt-marker-4711");
+                        "statement_event.params=qopt-marker-4711",
+                        "statement_event.endpoint=6085551023");
+    }
+
+    @Test
+    void positiveControlJsonAndTextArrayColumnsAreScanned() {
+        jdbc.execute("CREATE TABLE it_scan_probe (j json, a text[], v varchar(20)[])");
+        try {
+            jdbc.update("INSERT INTO it_scan_probe VALUES (?::json, ?::text[], ?::varchar[])",
+                    "{\"v\": \"Franklin-qopt-7c1e\"}", "{a,qopt-marker-4711}", "{6085551023}");
+            List<MetadataDbScanner.Hit> hits = new MetadataDbScanner(jdbc).scan(RAW_VALUES);
+            assertThat(hits).extracting(h -> h.column().table() + "." + h.column().column() + "=" + h.marker())
+                    .containsExactlyInAnyOrder(
+                            "it_scan_probe.j=Franklin-qopt-7c1e",
+                            "it_scan_probe.a=qopt-marker-4711",
+                            "it_scan_probe.v=6085551023");
+        } finally {
+            jdbc.execute("DROP TABLE it_scan_probe");
+        }
     }
 
     @Test

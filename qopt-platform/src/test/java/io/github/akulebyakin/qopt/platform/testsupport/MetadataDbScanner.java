@@ -7,8 +7,9 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * NFR4 check: searches every {@code text}, {@code varchar}, {@code char} and {@code jsonb} column of the metadata
- * database (all non-system schemas) for marker strings, e.g. raw bind values used by a test application.
+ * NFR4 check: searches every {@code text}, {@code varchar}, {@code char}, {@code json} and {@code jsonb} column and
+ * every array of {@code text}, {@code varchar} or {@code char} in the metadata database (all non-system schemas) for
+ * marker strings, e.g. raw bind values used by a test application.
  * Matching is a plain substring search ({@code strpos}), so markers need no escaping. Reusable by any test that
  * has a {@link JdbcTemplate} on the metadata database.
  */
@@ -26,7 +27,7 @@ public final class MetadataDbScanner {
         this.jdbc = jdbc;
     }
 
-    /** Text-like columns of ordinary tables outside the PostgreSQL system schemas. */
+    /** Text-like columns (and arrays of them) of ordinary tables outside the PostgreSQL system schemas. */
     public List<Column> scannedColumns() {
         return jdbc.query("""
                 SELECT c.table_schema, c.table_name, c.column_name, c.data_type
@@ -36,7 +37,8 @@ public final class MetadataDbScanner {
                 WHERE t.table_type = 'BASE TABLE'
                   AND c.table_schema NOT IN ('pg_catalog', 'information_schema')
                   AND c.table_schema NOT LIKE 'pg_toast%'
-                  AND c.data_type IN ('text', 'character varying', 'character', 'jsonb')
+                  AND (c.data_type IN ('text', 'character varying', 'character', 'json', 'jsonb')
+                       OR (c.data_type = 'ARRAY' AND c.udt_name IN ('_text', '_varchar', '_bpchar')))
                 ORDER BY c.table_schema, c.table_name, c.ordinal_position""",
                 (rs, n) -> new Column(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
     }
