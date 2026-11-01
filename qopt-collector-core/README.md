@@ -6,15 +6,16 @@ Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Ja
 | Part | Class | Notes |
 |---|---|---|
 | Listener | `StatementListener` | datasource-proxy listener; one `StatementEvent` per executed statement. A `PreparedStatement` batch is one event with `batchSize` = parameter sets; a `Statement` batch is one event per SQL string with the time split evenly. |
-| SQL normalization | `SqlNormalizer` | Inline string and numeric literals become `?`. Handles doubled quotes, `E'..'` backslash escapes, `B/X/N/U&` prefixes, dollar quoting, quoted identifiers, `$1` parameters. Comments are removed (they may carry values). |
+| SQL normalization | `SqlNormalizer` | Inline string and numeric literals become `?`. Handles doubled quotes, `E'..'` backslash escapes, `B/X/N/U&` prefixes, dollar quoting, quoted identifiers, `$1` parameters. Comments are removed (they may carry values). A `\'` inside a plain string is ambiguous (escape under `standard_conforming_strings=off` or MySQL, closing quote otherwise), so everything from the opening quote to the end of the statement is masked (fail closed). |
 | Parameter shapes | `ParamShapes` | JDBC type (from the setter, `setNull` type or `setObject` target type; otherwise the Java class name), null flag, `LengthBucket`, leading/trailing `%`. The value is read only to compute the shape and is never stored (US1.4, NFR4). |
 | Code location | `CodeLocator` | First stack frame in `appPackages`; skips the collector itself, CGLIB (`$$`), JDK proxies, Hibernate and ByteBuddy proxies. |
-| Request context | `RequestContext` | Thread-local request id (128-bit random hex), endpoint `METHOD /route/{pattern}`, sampling decision. Before a route is matched the endpoint is `METHOD [unmatched]`. Outside a request both are null. |
+| Request context | `RequestContext` | Thread-local request id (128-bit random hex), endpoint `METHOD /route/{pattern}`, sampling decision. Before a route is matched the endpoint is `METHOD [unmatched]`. Methods other than the nine standard HTTP methods are reported as `OTHER`. Outside a request both are null. |
 | Sampling | `Sampler` | Decides per request. Default `Sampler.ALWAYS`. Statements outside a request are always collected. |
 | Queue | `EventQueue` | Bounded, non-blocking; overflow drops and counts. |
 | Sender | `BatchSender`, `HttpBatchTransport` | Daemon thread; a batch is sent at `batchSize` or when its first event has waited `flushInterval`. `java.net.http`, connect and request timeouts, `Authorization: Bearer <token>`, no retries. |
 | JSON | `JsonWriter` | Hand-written, RFC 8259 escaping, format of `qopt-protocol/README.md`. |
 | Facade | `Collector` | `start(config)`, `wrap(dataSource)` (never twice), `stats()`, `close()` (one final flush, at most 2 s). |
+| Configuration | `CollectorConfig` | Rejects a URL with user information (credentials belong in the token and would reach logs); `toString` leaves out the token. A warning is logged once if the token would travel over plain http to a non-loopback host (NFR5). |
 
 ## `droppedEvents`
 Each batch reports the events dropped since the previous successful batch: queue overflow plus events of batches that failed to send (connection error, timeout, non-2xx). Requests skipped by the `Sampler` are not counted. `Collector.stats()` keeps the totals separately.
@@ -26,6 +27,8 @@ Listener, request context and sender catch every exception except `VirtualMachin
 - Statements on threads other than the request thread (async, thread pools) are collected as outside a request.
 - Only statements issued through a wrapped `DataSource` are visible (ADR 0004).
 - The normalizer is a lexer, not a parser; `IN (?, ?, ?)` lists are not collapsed.
+- The normalized form changes with the length of `IN (...)` lists; grouping is left to detection.
+- `close()` waits at most 2 s for the final flush; on Java 17 the `HttpClient` has no `close()` and is left to the garbage collector.
 - Overhead (NFR1) is not measured yet.
 
 ## Tests
