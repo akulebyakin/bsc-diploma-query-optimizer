@@ -4,6 +4,7 @@ import io.github.akulebyakin.qopt.collector.Collector;
 import io.github.akulebyakin.qopt.collector.CollectorConfig;
 import io.github.akulebyakin.qopt.collector.Sampler;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import javax.sql.DataSource;
 import org.apache.commons.logging.Log;
@@ -17,7 +18,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -31,15 +33,20 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "qopt", name = "enabled", havingValue = "true")
-@EnableConfigurationProperties(QoptProperties.class)
 public class QoptAutoConfiguration {
 
     private static final Log LOG = LogFactory.getLog(QoptAutoConfiguration.class);
 
-    /** The collector, or a null bean if the configuration is invalid (collection is then off). */
+    /**
+     * The collector, or a null bean if the configuration is invalid (collection is then off). The properties are bound
+     * here rather than through {@code @EnableConfigurationProperties}, so that a malformed value (e.g.
+     * {@code qopt.flush-interval=abc}) is caught instead of failing the application context.
+     */
     @Bean(destroyMethod = "close")
-    public Collector qoptCollector(QoptProperties properties, Environment environment, BeanFactory beanFactory) {
+    public Collector qoptCollector(Environment environment, BeanFactory beanFactory) {
         try {
+            QoptProperties properties = Binder.get(environment)
+                    .bind("qopt", QoptProperties.class).orElseGet(QoptProperties::new);
             List<String> packages = properties.getAppPackages();
             if (packages.isEmpty() && AutoConfigurationPackages.has(beanFactory)) {
                 packages = AutoConfigurationPackages.get(beanFactory);
@@ -49,15 +56,28 @@ public class QoptAutoConfiguration {
             if (properties.getCollectorUrl() == null || properties.getCollectorUrl().isBlank()) {
                 throw new IllegalArgumentException("qopt.collector-url must be set");
             }
-            CollectorConfig config = new CollectorConfig(URI.create(properties.getCollectorUrl().trim()),
+            CollectorConfig config = new CollectorConfig(parseUrl(properties.getCollectorUrl()),
                     properties.getToken(), appName, packages, properties.getQueueCapacity(),
                     properties.getBatchSize(), properties.getFlushInterval(), properties.getConnectTimeout(),
                     properties.getRequestTimeout());
             LOG.info("qopt collector enabled: " + config);
             return Collector.start(config);
+        } catch (BindException e) {
+            // the message of the cause may quote the value; only the property name is logged
+            LOG.warn("qopt collector disabled: invalid value for property '" + (e.getProperty() != null ? e.getProperty().getName() : e.getName()) + "'");
+            return null;
         } catch (RuntimeException e) {
             LOG.warn("qopt collector disabled because of invalid configuration: " + e.getMessage());
             return null;
+        }
+    }
+
+    /** Parses the URL without echoing it in error messages (it might carry credentials). */
+    private static URI parseUrl(String url) {
+        try {
+            return new URI(url.trim());
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("qopt.collector-url is not a valid URI");
         }
     }
 
@@ -77,6 +97,11 @@ public class QoptAutoConfiguration {
                     return bean;
                 }
                 try {
+                    if (DelegationChecks.delegatesToWrapped(dataSource)) {
+                        // e.g. TransactionAwareDataSourceProxy or a routing DataSource over a wrapped pool:
+                        // wrapping it as well would report every statement twice
+                        return bean;
+                    }
                     Collector c = collector.getIfAvailable();
                     return c == null ? bean : c.wrap(dataSource);
                 } catch (RuntimeException e) {

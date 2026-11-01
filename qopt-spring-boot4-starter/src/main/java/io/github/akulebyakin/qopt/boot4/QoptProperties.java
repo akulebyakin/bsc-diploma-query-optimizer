@@ -6,12 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** {@code qopt.*} properties of the collector (ADR 0004). */
+/**
+ * {@code qopt.*} properties of the collector (ADR 0004). Bound by {@link QoptAutoConfiguration} inside fail-open code,
+ * so that a malformed value disables collection instead of stopping the application (NFR6).
+ */
 @ConfigurationProperties(prefix = "qopt")
 public class QoptProperties {
 
     /** Turns collection on; off by default. */
-    private boolean enabled;
+    private boolean enabled = false;
 
     /** Project token issued by the platform. */
     private String token;
@@ -25,14 +28,19 @@ public class QoptProperties {
     /** Application name in batches; defaults to {@code spring.application.name}. */
     private String appName;
 
+    /** Events waiting to be sent; further events are dropped and counted. */
     private int queueCapacity = CollectorConfig.DEFAULT_QUEUE_CAPACITY;
 
+    /** Maximum number of events per batch. */
     private int batchSize = CollectorConfig.DEFAULT_BATCH_SIZE;
 
+    /** Maximum time an event waits before its batch is sent. */
     private Duration flushInterval = CollectorConfig.DEFAULT_FLUSH_INTERVAL;
 
+    /** HTTP connect timeout. */
     private Duration connectTimeout = CollectorConfig.DEFAULT_CONNECT_TIMEOUT;
 
+    /** HTTP request timeout. */
     private Duration requestTimeout = CollectorConfig.DEFAULT_REQUEST_TIMEOUT;
 
     public boolean isEnabled() {

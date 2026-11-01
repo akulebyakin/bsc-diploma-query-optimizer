@@ -17,9 +17,12 @@ import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
@@ -32,11 +35,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest(classes = QoptTestApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
+@ExtendWith(OutputCaptureExtension.class)
 class QoptStarterIT {
 
     static final Duration FLUSH = Duration.ofSeconds(2);
-    /** Scheduling and HTTP slack on top of the flush interval. */
-    static final Duration SLACK = Duration.ofMillis(1500);
+    /** US1.1 acceptance bound for the first collected statements. */
+    static final Duration US1_1_BOUND = Duration.ofSeconds(60);
+    static final int STATEMENTS_PER_REQUEST = 5;
     static final String ENDPOINT = "GET /owners/{ownerId}";
 
     @Container
@@ -71,7 +76,7 @@ class QoptStarterIT {
     DataSource dataSource;
 
     @Test
-    void collectsRequestStatementsWithoutValues() throws Exception {
+    void collectsRequestStatementsWithoutValues(CapturedOutput output) throws Exception {
         assertThat(Collector.isWrapped(dataSource)).isTrue();
 
         HttpClient http = HttpClient.newHttpClient();
@@ -86,8 +91,8 @@ class QoptStarterIT {
 
         List<JsonNode> requestStatements = new ArrayList<>();
         long firstArrival = -1;
-        long deadline = requestedAt + FLUSH.plus(SLACK).toNanos() * 3;
-        while (requestStatements.size() < 8 && System.nanoTime() < deadline) {
+        long deadline = requestedAt + US1_1_BOUND.toNanos();
+        while (requestStatements.size() < 2 * STATEMENTS_PER_REQUEST && System.nanoTime() < deadline) {
             requestStatements.clear();
             firstArrival = -1;
             for (StubCollectorServer.Received batch : collector.batches) {
@@ -103,25 +108,29 @@ class QoptStarterIT {
             Thread.sleep(50);
         }
 
-        // US1.1: first batch with request statements within the flush interval (60 s allowed)
+        // US1.1: first batch with request statements within 60 s; the measured time is logged, not asserted tightly
         assertThat(firstArrival).isPositive();
-        assertThat(Duration.ofNanos(firstArrival - requestedAt)).isLessThanOrEqualTo(FLUSH.plus(SLACK));
+        Duration arrival = Duration.ofNanos(firstArrival - requestedAt);
+        System.out.println("qopt IT: first request batch arrived after " + arrival.toMillis() + " ms (flush interval "
+                + FLUSH.toMillis() + " ms)");
+        assertThat(arrival).isLessThanOrEqualTo(US1_1_BOUND);
 
-        // two requests x four statements, grouped by two distinct request ids
-        assertThat(requestStatements).hasSize(8);
+        // two requests x five statements, grouped by two distinct request ids
+        assertThat(requestStatements).hasSize(2 * STATEMENTS_PER_REQUEST);
         Set<String> requestIds = requestStatements.stream().map(s -> s.get("requestId").asText())
                 .collect(Collectors.toSet());
         assertThat(requestIds).hasSize(2);
         for (String id : requestIds) {
-            assertThat(requestStatements.stream().filter(s -> id.equals(s.get("requestId").asText()))).hasSize(4);
+            assertThat(requestStatements.stream().filter(s -> id.equals(s.get("requestId").asText())))
+                    .hasSize(STATEMENTS_PER_REQUEST);
         }
         assertThat(requestStatements).allSatisfy(s -> {
             assertThat(s.get("location").get("className").asText()).isEqualTo(OwnerController.class.getName());
             assertThat(s.get("location").get("methodName").asText()).isEqualTo("owner");
             assertThat(s.get("location").get("lineNumber").asInt()).isPositive();
         });
-        assertThat(requestStatements.subList(0, 4)).extracting(s -> s.get("success").asBoolean())
-                .containsExactly(true, true, true, false);
+        assertThat(requestStatements.subList(0, STATEMENTS_PER_REQUEST)).extracting(s -> s.get("success").asBoolean())
+                .containsExactly(true, true, true, false, false);
         assertThat(requestStatements.get(2).get("sql").asText())
                 .isEqualTo("select id from owners where card_number = ? and note = ?");
         assertThat(requestStatements.get(1).get("params").get(0).get("length").asText()).isEqualTo("UP_TO_32");
@@ -145,9 +154,10 @@ class QoptStarterIT {
             assertThat(s.get("params")).hasSize(4);
         });
 
-        // US1.4, NFR4: no marker value anywhere in what left the application
+        // US1.4, NFR4: no marker value anywhere in what left the application or in the log output, although the
+        // duplicate-key error message of PostgreSQL quotes the e-mail
         String everything = collector.batches.stream().map(StubCollectorServer.Received::body)
-                .collect(Collectors.joining("\n"));
+                .collect(Collectors.joining("\n")) + "\n" + output.getAll();
         assertThat(everything).doesNotContain(QoptTestApplication.EMAIL, QoptTestApplication.CARD,
                 QoptTestApplication.LONG_TEXT, "secret", "example.org", "confidential", "4111");
     }

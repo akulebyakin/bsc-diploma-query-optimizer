@@ -1,0 +1,10 @@
+{
+  "properties": [
+    { "name": "qopt.enabled", "type": "java.lang.Boolean", "defaultValue": false },
+    { "name": "qopt.queue-capacity", "type": "java.lang.Integer", "defaultValue": 10000 },
+    { "name": "qopt.batch-size", "type": "java.lang.Integer", "defaultValue": 500 },
+    { "name": "qopt.flush-interval", "type": "java.time.Duration", "defaultValue": "5s" },
+    { "name": "qopt.connect-timeout", "type": "java.time.Duration", "defaultValue": "2s" },
+    { "name": "qopt.request-timeout", "type": "java.time.Duration", "defaultValue": "5s" }
+  ]
+}

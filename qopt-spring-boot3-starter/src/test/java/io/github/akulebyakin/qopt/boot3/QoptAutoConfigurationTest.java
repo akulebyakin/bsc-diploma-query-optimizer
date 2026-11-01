@@ -5,13 +5,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.akulebyakin.qopt.collector.Collector;
 import io.github.akulebyakin.qopt.collector.Sampler;
 import java.lang.reflect.Proxy;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
+import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /** Auto-configuration wiring without Docker: conditions, DataSource wrapping, fail-open on bad configuration. */
@@ -73,6 +79,68 @@ class QoptAutoConfigurationTest {
             assertThat(context.getBeanProvider(Collector.class).getIfAvailable()).isNull();
             assertThat(Collector.isWrapped(context.getBean(DataSource.class))).isFalse();
         });
+    }
+
+    @Test
+    void malformedTypedPropertiesLeaveApplicationRunningWithoutCollection() {
+        for (String bad : new String[] {"qopt.flush-interval=abc", "qopt.queue-capacity=abc", "qopt.batch-size=-1"}) {
+            runner.withPropertyValues(VALID).withPropertyValues(bad).run(context -> {
+                assertThat(context).as(bad).hasNotFailed();
+                assertThat(context.getBeanProvider(Collector.class).getIfAvailable()).as(bad).isNull();
+                assertThat(Collector.isWrapped(context.getBean(DataSource.class))).as(bad).isFalse();
+            });
+        }
+    }
+
+    @Test
+    void missingTokenOrUrlWithCredentialsLeavesApplicationRunningWithoutCollection() {
+        runner.withPropertyValues("qopt.enabled=true", "qopt.collector-url=http://127.0.0.1:9").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBeanProvider(Collector.class).getIfAvailable()).isNull();
+        });
+        runner.withPropertyValues("qopt.enabled=true", "qopt.token=t",
+                "qopt.collector-url=http://user:pw@127.0.0.1:9").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeanProvider(Collector.class).getIfAvailable()).isNull();
+                });
+    }
+
+    @Test
+    void decoratorOverAWrappedDataSourceIsNotWrappedAgain() {
+        runner.withPropertyValues(VALID).withUserConfiguration(DecoratorConfiguration.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(Collector.isWrapped(context.getBean("dataSource", DataSource.class))).isTrue();
+            assertThat(Collector.isWrapped(context.getBean("transactionAware", DataSource.class))).isFalse();
+            assertThat(Collector.isWrapped(context.getBean("routing", DataSource.class))).isFalse();
+            // a decorator over a DataSource that is not a bean (and so not wrapped) is wrapped itself
+            assertThat(Collector.isWrapped(context.getBean("standalone", DataSource.class))).isTrue();
+        });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class DecoratorConfiguration {
+
+        @Bean
+        DataSource transactionAware(@Qualifier("dataSource") DataSource dataSource) {
+            return new TransactionAwareDataSourceProxy(dataSource);
+        }
+
+        @Bean
+        DataSource routing(@Qualifier("dataSource") DataSource dataSource) {
+            AbstractRoutingDataSource routing = new AbstractRoutingDataSource() {
+                @Override
+                protected Object determineCurrentLookupKey() {
+                    return "main";
+                }
+            };
+            routing.setTargetDataSources(Map.of("main", dataSource));
+            return routing;
+        }
+
+        @Bean
+        DataSource standalone() {
+            return new TransactionAwareDataSourceProxy(stubDataSource());
+        }
     }
 
     @Test

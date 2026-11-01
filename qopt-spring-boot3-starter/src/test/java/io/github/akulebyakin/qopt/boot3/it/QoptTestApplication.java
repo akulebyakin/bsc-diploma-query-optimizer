@@ -18,7 +18,8 @@ public class QoptTestApplication {
     ApplicationRunner schema(JdbcTemplate jdbc) {
         return args -> {
             jdbc.execute("create table if not exists owners (id bigint primary key, email text, card_number bigint,"
-                    + " note text)");
+                    + " note text,"
+                    + " unique (email))");
             jdbc.update("insert into owners values (?, ?, ?, ?) on conflict do nothing", 1L, EMAIL,
                     Long.parseLong(CARD), LONG_TEXT);
         };
