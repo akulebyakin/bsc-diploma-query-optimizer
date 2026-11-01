@@ -55,20 +55,25 @@ Components and data flow:
                                                           web UI: problem list, before/after comparison
 ```
 
-Layout (Maven multi-module at repo root): `qopt-protocol/` (event records, Java 17), `qopt-starter/` (Java 17), `qopt-platform/` (Java 21; `verify.stats` is pure Java), `bench/petclinic/` (pinned app, scaler, seeded workload, snapshot, `run-e2e.sh`), `docker-compose.yml`, `.env.example`.
+Layout (Maven multi-module at repo root, ADR 0008): `qopt-protocol/` (event records), `qopt-collector-core/` (no Spring), `qopt-spring-boot3-starter/`, `qopt-spring-boot4-starter/`, `qopt-verdict/` (pure statistics), all Java 17; `qopt-platform/` (Spring Boot 4, Java 21); `bench/petclinic/` (pinned app, scaler, seeded workload, snapshot, `run-e2e.sh`), `docker-compose.yml`, `.env.example`.
 
 Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, ADRs after each module):
 1. [x] ADR 0004-0007, backlog/KPI updates (2026-10-28)
 2. [x] Spike: PetClinic `66747e34` (Boot 3.5.6) on PostgreSQL 18.0; natural N+1 (`Pet.visits`) and natural missing-index candidate (`owners.last_name` prefix LIKE) found with seeded scaled data; no injection needed (2026-10-28, `bench/petclinic/README.md`)
-3. [ ] Skeleton: parent POM with pinned versions, modules, docker-compose, Flyway baseline, README run section
+3. [x] Skeleton: parent POM with pinned versions, modules, event contract (`qopt-protocol`), docker-compose, Flyway baseline, Maven wrapper, CI (compile + unit tests), README run section; ADR 0008 (2026-11-01)
 4. [ ] US7.1 project registration and token (401 on invalid token, nothing stored)
-5. [ ] Starter: US1.1 (adjusted), US1.2, US1.4, US1.3 hook; tests: masking, code location, fault injection (collector down, network cut)
+5. [ ] Collector core + Boot 3 and Boot 4 starters (ADR 0008): US1.1 (adjusted), US1.2, US1.4, US1.3 hook; tests: masking, code location, fault injection (collector down, network cut), one test app per Boot line
 6. [ ] Ingest and storage; NFR4 scan test (no raw bind value in logs or metadata DB)
 7. [ ] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold)
 8. [ ] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified`
 9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests
 10. [ ] UI US5.1, US5.2 (Thymeleaf + htmx)
 11. [ ] One-script defense demo: slow endpoint -> problem with code location -> recommendation -> replay -> before/after with CI (`bench/petclinic/run-e2e.sh`); pilot record `docs/experiments/E0-mvp-pilot.md`
+
+Parallel tracks (each in its own session, branch and PR; PRs reviewed against the ADRs and merged after the owner's OK):
+- Wave 1, after step 3: A = step 5 (collector modules only); B = steps 4 and 6 (`qopt-platform` project, auth, ingest, storage); C = statistics part of step 9 (`qopt-verdict` only, NFR3).
+- Wave 2, after A and B: D = steps 7 and 8 (detection, recommendations); E = rest of step 9 (snapshot manager, replay, verification job).
+- Wave 3: F = step 10 (UI); then step 11 (demo script, pilot record).
 
 Quality rules for the MVP: fail-open starter with fault-injection test (NFR6); raw bind values never logged or stored, with automated test (NFR4); verdict logic pure and unit-tested with synthetic data of known effect (NFR3); measured numbers always carry command, commit and date; no invented results.
 

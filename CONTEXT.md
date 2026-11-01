@@ -1,6 +1,6 @@
 # CONTEXT (read this first)
 
-Last updated: 2026-10-29. Keep this file to one page. Details live in `docs/`.
+Last updated: 2026-11-01. Keep this file to one page. Details live in `docs/`.
 
 ## Project
 - **Author:** Andrei Kulebiakin, 5th year, Informatics, European Humanities University (EHU). Individual project.
@@ -24,7 +24,7 @@ Does a verification-based approach (replay on a DB copy with a statistical verdi
 | PR4 effect measured ad hoc, no repeated runs | BG4 | KPI2, KPI3 |
 
 ## Stack and scope (decided)
-Java 17+, Spring Boot 3.x, Hibernate 6.x (confirm), PostgreSQL (target and metadata DB), Docker Compose. Collector = data source proxy starter (ADR 0004). Replay = focused trace replay, SELECT-only in the MVP, snapshot restored into a fresh container per job (ADR 0005). Verdict = Welch interval on log times, ratio of geometric means, neutral margin [0.95, 1.05] (ADR 0006). Platform = Spring Boot monolith + Thymeleaf + htmx, Maven (ADR 0007). Out of scope: other languages/DBs, cross-service tracing, locking problems, automatic application of changes. See `docs/decisions/`.
+Target apps: Java 17+, Spring Boot 3.x or 4.x, Hibernate 6 or 7, PostgreSQL. Platform: Java 21, Spring Boot 4, PostgreSQL metadata DB, Docker Compose. Collector = data source proxy with a framework-neutral core and one starter per Boot line (ADR 0004, ADR 0008). Replay = focused trace replay, SELECT-only in the MVP, snapshot restored into a fresh container per job (ADR 0005). Verdict = Welch interval on log times, ratio of geometric means, neutral margin [0.95, 1.05] (ADR 0006). Platform = Spring Boot monolith + Thymeleaf + htmx, Maven (ADR 0007). Out of scope: other languages/DBs, cross-service tracing, locking problems, automatic application of changes. See `docs/decisions/`.
 
 ## Baselines
 B1 manual top-10 by total time; B2 static recommendations (ORM rules, planner-cost index advice); B3 LLM recommendations without verification; P proposed approach (same candidate generators + verification gate).
@@ -37,7 +37,7 @@ B1 manual top-10 by total time; B2 static recommendations (ORM rules, planner-co
 | not set | Implementation, experiments, final thesis (theoretical part 20-30 sheets, upload to talpykla.elaba.lt with signed declaration) |
 
 ## Current stage
-BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the student must replace yellow placeholders with own data (interviews, survey, tool trial). Next: slides and talk, interview guide. MVP (vertical slice on Spring PetClinic, PLAN.md Phase 2a): ADR 0004-0007 and PetClinic spike done 2026-10-28 (`bench/petclinic/README.md`); code starts after 2026-10-30.
+BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the student must replace yellow placeholders with own data (interviews, survey, tool trial). Next: slides and talk, interview guide. MVP (vertical slice on Spring PetClinic, PLAN.md Phase 2a): ADR 0004-0008, PetClinic spike (`bench/petclinic/README.md`) and Maven skeleton done; implementation runs in parallel tracks (PLAN.md) while the owner prepares the defense.
 
 ## Where things are
 - Rules for any agent: `AGENTS.md`

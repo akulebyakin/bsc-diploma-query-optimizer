@@ -62,3 +62,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `bench/petclinic/spike.sh`, `LOG.md`.
 - Next: after 2026-10-30, PLAN.md Phase 2a step 3 (Maven skeleton).
 - Open questions: none new.
+
+## 2026-11-01 - architecture and coding role (MVP start, skeleton)
+- Done: owner decisions for the MVP start: MVP coding runs in parallel with the defense preparation (not needed for the defense); collector split into a framework-neutral core plus Spring Boot 3 and Boot 4 starters, platform on Boot 4 (ADR 0008, amends ADR 0004 and 0007); PRs reviewed by the architecture role and merged after the owner's OK; CI only compiles and runs unit tests. Built PLAN.md Phase 2a step 3: parent POM with pinned versions (Boot 3.5.16 for the Boot 3 starter, 4.1.2 for the Boot 4 starter and platform), six modules, event contract in `qopt-protocol` with README and unit tests, platform application with Flyway baseline and a Testcontainers integration test, docker-compose for the metadata database, `.env.example`, Maven wrapper, GitHub Actions workflow. Defined parallel implementation tracks in PLAN.md.
+- Checked: `./mvnw verify` passes (3 unit tests, 1 integration test on `postgres:18.0`); the platform jar starts against `docker compose` and serves `/`.
+- Files: `pom.xml`, `qopt-*/`, `.mvn/`, `mvnw`, `mvnw.cmd`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `docs/decisions/0008-module-layout-and-boot-versions.md`, `docs/decisions/0004`, `0007` (status line), `AGENTS.md` (ownership table), `README.md`, `PLAN.md`, `CONTEXT.md`, `LOG.md`.
+- Next: wave 1 tracks A (collector), B (platform ingest), C (verdict) in separate sessions.
+- Open questions: none.

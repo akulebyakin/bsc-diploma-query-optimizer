@@ -1,0 +1,40 @@
+# qopt-protocol
+
+Contract between the collector (`qopt-collector-core`, used by both starters) and the platform ingest API. Java records without dependencies; JSON field names are the record component names.
+
+## Transport
+- `POST {qopt.collector-url}/api/v1/ingest/batches`, body `application/json`, one `EventBatch` per request.
+- Header `Authorization: Bearer <project token>` (US7.1).
+- Responses: `202` accepted; `400` malformed or unknown `protocolVersion`; `401` missing or invalid token (nothing stored).
+- The collector never retries in a way that blocks the application; a failed batch is dropped and counted (NFR6).
+
+## Privacy (US1.4, NFR4)
+`sql` has inline literals replaced by `?`. Bind values are never sent; each parameter is described only by `ParamShape`. Adding a field that carries a value requires a new ADR.
+
+## Example
+```json
+{
+  "protocolVersion": 1,
+  "appName": "petclinic",
+  "collectorVersion": "0.1.0",
+  "sentAtEpochMillis": 1793568000000,
+  "droppedEvents": 0,
+  "statements": [
+    {
+      "requestId": "6f1c2a",
+      "endpoint": "GET /owners",
+      "startedAtEpochMillis": 1793567999120,
+      "durationNanos": 412000,
+      "sql": "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=?",
+      "params": [
+        { "index": 1, "jdbcType": "INTEGER", "isNull": false, "length": "NOT_APPLICABLE",
+          "leadingWildcard": false, "trailingWildcard": false }
+      ],
+      "location": { "className": "org.springframework.samples.petclinic.owner.OwnerController",
+                    "methodName": "processFindForm", "lineNumber": 112 },
+      "batchSize": 1,
+      "success": true
+    }
+  ]
+}
+```
