@@ -63,3 +63,24 @@ Workload option A, snapshot option B, with the following protocol.
   - Runs are rolled back, so commit cost is not measured; SELECT-only replay ignores write overhead of indexes in the MVP.
   - A laptop with Docker is noisy; many verdicts may be `inconclusive` (see ADR 0006).
 - A project without a registered snapshot cannot be analyzed for full scans or verified.
+
+## Amendment 2026-11-01: form of the N+1 after-variant, snapshot server settings
+Recorded while implementing `qopt-replay` (PLAN.md Phase 2a step 9). The decision above is unchanged otherwise.
+
+**N+1 after-variant.** The decision named `... WHERE fk IN (?, ..., ?)` as the batch-fetch SQL. On the pinned PetClinic (`66747e34`, Hibernate ORM 6.6.29.Final, PostgreSQL 18.0) with `@BatchSize(size = 20)` on `Pet.visits` (`bench/petclinic/batchsize-visits.patch`, `bench/petclinic/batchsize-check.sh`), Hibernate emits one statement with a single array parameter instead:
+
+```
+select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+binding parameter (1:ARRAY) <- [[76702, 76699, 76700, 76701]]
+```
+
+Report: `bench/petclinic/results/batchsize-20261101-224050.txt`. `GET /owners?lastName=Abc` issued 12 statements (21 without the fix, `bench/petclinic/README.md`). There was one batch per owner, holding that owner's pet ids, and the array was not padded to the batch size. Therefore:
+- The default after-variant is `fk = any (?)` with the child ids bound as one SQL array (`BatchForm.ANY_ARRAY`).
+- `IN (?, ..., ?)` stays available as an option (`BatchForm.IN_LIST`).
+- Both forms read the same ids; this is checked per verification.
+- The `JOIN FETCH` form is not implemented in the MVP.
+
+**Snapshot server settings.** Besides `jit=off`, autovacuum off and an explicit `shared_buffers`, the snapshot container runs with `fsync=off`.
+- This is accepted for the MVP because the replay is SELECT-only and every run is rolled back, so durability cost is never part of a measured run. It only shortens the restore and the cloning of variant databases.
+- Write workloads (US4.4, index write overhead) must revisit this setting, because `fsync` changes the cost of writes and commits.
+- All settings are recorded with every result.
