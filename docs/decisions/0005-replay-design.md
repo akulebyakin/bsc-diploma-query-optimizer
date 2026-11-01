@@ -1,6 +1,6 @@
 # ADR 0005: Replay design - workload, snapshot, isolation and measurement protocol
 
-- Status: accepted; amended 2026-11-01 (generic plans for full-scan detection, see the amendment at the end)
+- Status: accepted; amended 2026-11-01 (generic plans for full-scan detection; form of the N+1 after-variant and snapshot server settings; see the amendments at the end)
 - Date: 2026-10-28
 - Deciders: owner
 - Resolves the open question "replay design" of ADR 0002.
@@ -72,3 +72,24 @@ Two planning aids replace a placeholder by a constant:
 - An `ESCAPE ?` placeholder (Hibernate's `escape '\'`, masked by the collector) is planned with the backslash, so that the pattern stays a constant.
 
 Verification (US4.1) is unchanged and still replays with values synthesized from the snapshot; whether an index helps the workload (e.g. a mix of selective prefixes and empty searches) is decided there. In the MVP the analysis copy is configured by `qopt.analysis.*` and must be restored from a snapshot; wave 3 replaces this with the snapshot restore of `qopt-replay`.
+
+## Amendment 2026-11-01: form of the N+1 after-variant, snapshot server settings
+Recorded while implementing `qopt-replay` (PLAN.md Phase 2a step 9). The decision above is unchanged otherwise.
+
+**N+1 after-variant.** The decision named `... WHERE fk IN (?, ..., ?)` as the batch-fetch SQL. On the pinned PetClinic (`66747e34`, Hibernate ORM 6.6.29.Final, PostgreSQL 18.0) with `@BatchSize(size = 20)` on `Pet.visits` (`bench/petclinic/batchsize-visits.patch`, `bench/petclinic/batchsize-check.sh`), Hibernate emits one statement with a single array parameter instead:
+
+```
+select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+binding parameter (1:ARRAY) <- [[76702, 76699, 76700, 76701]]
+```
+
+Report: `bench/petclinic/results/batchsize-20261101-224050.txt`. `GET /owners?lastName=Abc` issued 12 statements (21 without the fix, `bench/petclinic/README.md`). There was one batch per owner, holding that owner's pet ids, and the array was not padded to the batch size. Therefore:
+- The default after-variant is `fk = any (?)` with the child ids bound as one SQL array (`BatchForm.ANY_ARRAY`).
+- `IN (?, ..., ?)` stays available as an option (`BatchForm.IN_LIST`).
+- Both forms read the same ids; this is checked per verification.
+- The `JOIN FETCH` form is not implemented in the MVP.
+
+**Snapshot server settings.** Besides `jit=off`, autovacuum off and an explicit `shared_buffers`, the snapshot container runs with `fsync=off`.
+- This is accepted for the MVP because the replay is SELECT-only and every run is rolled back, so durability cost is never part of a measured run. It only shortens the restore and the cloning of variant databases.
+- Write workloads (US4.4, index write overhead) must revisit this setting, because `fsync` changes the cost of writes and commits.
+- All settings are recorded with every result.

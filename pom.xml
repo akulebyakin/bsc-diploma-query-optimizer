@@ -17,6 +17,7 @@
     <module>qopt-spring-boot3-starter</module>
     <module>qopt-spring-boot4-starter</module>
     <module>qopt-verdict</module>
+    <module>qopt-replay</module>
     <module>qopt-platform</module>
   </modules>
 

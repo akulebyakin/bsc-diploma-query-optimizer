@@ -1,0 +1,100 @@
+package io.github.akulebyakin.qopt.replay.params;
+
+import io.github.akulebyakin.qopt.protocol.LengthBucket;
+import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.replay.FocusedStatement;
+import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
+import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer.Source;
+import org.junit.jupiter.api.Test;
+
+import java.sql.Types;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ParameterSynthesizerPlanTest {
+
+    private static final String OWNER_SEARCH = "select o1_0.id from owners o1_0 where o1_0.last_name like ? escape ? "
+            + "offset ? rows fetch first ? rows only";
+
+    private static ParamShape text(int index, LengthBucket length, boolean leading, boolean trailing) {
+        return new ParamShape(index, "VARCHAR", false, length, leading, trailing);
+    }
+
+    private static ParamShape integer(int index) {
+        return new ParamShape(index, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false);
+    }
+
+    @Test
+    void paginationWithoutFixedValueIsRefused() {
+        FocusedStatement st = new FocusedStatement(OWNER_SEARCH,
+                List.of(text(1, LengthBucket.UP_TO_8, false, true), integer(2), integer(3)));
+        assertThatThrownBy(() -> ParameterSynthesizer.plan(st, SynthesisConfig.defaults()))
+                .isInstanceOf(ReplayRefusedException.class)
+                .hasMessageContaining("$2 is a OFFSET value").hasMessageContaining("supply a fixed value");
+    }
+
+    @Test
+    void paginationWithFixedValuesAndPrefixPattern() {
+        FocusedStatement st = new FocusedStatement(OWNER_SEARCH,
+                List.of(text(1, LengthBucket.UP_TO_8, false, true), integer(2), integer(3)), Map.of(2, 0, 3, 5));
+        ParameterSynthesizer.Plan plan = ParameterSynthesizer.plan(st, SynthesisConfig.defaults());
+        assertThat(plan.sql()).contains("escape '\\'");
+        assertThat(plan.sources().get(0)).isInstanceOfSatisfying(Source.Sampled.class, s -> assertThat(s.likePrefix()).isEqualTo(3));
+        assertThat(plan.sources().subList(1, 3)).containsExactly(new Source.Fixed(0), new Source.Fixed(5));
+        assertThat(plan.descriptions().get(0)).contains("owners.last_name").contains("prefix of 3 characters");
+        assertThat(plan.descriptions().get(1)).contains("fixed value supplied by the caller");
+    }
+
+    @Test
+    void placeholderCountMustMatchShapes() {
+        // a masked inline literal ("o.city = 'x'" -> "o.city = ?") gives one placeholder more than shapes
+        FocusedStatement st = new FocusedStatement("select * from owners o where o.city = ? and o.id = ?", List.of(integer(1)));
+        assertThatThrownBy(() -> ParameterSynthesizer.plan(st, SynthesisConfig.defaults()))
+                .isInstanceOf(ReplayRefusedException.class)
+                .hasMessageContaining("2 placeholders but 1 parameter shapes");
+    }
+
+    @Test
+    void unresolvedParameterIsRefusedWithReason() {
+        FocusedStatement st = new FocusedStatement("select * from owners o where lower(o.last_name) = ?",
+                List.of(text(1, LengthBucket.UP_TO_8, false, false)));
+        assertThatThrownBy(() -> ParameterSynthesizer.plan(st, SynthesisConfig.defaults()))
+                .isInstanceOf(ReplayRefusedException.class)
+                .hasMessageContaining("$1 cannot be inferred").hasMessageContaining("lower(o.last_name)");
+    }
+
+    @Test
+    void leadingWildcardIsRefused() {
+        FocusedStatement st = new FocusedStatement("select * from owners o where o.last_name like ?",
+                List.of(text(1, LengthBucket.UP_TO_8, true, true)));
+        assertThatThrownBy(() -> ParameterSynthesizer.plan(st, SynthesisConfig.defaults()))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("leading wildcard");
+    }
+
+    @Test
+    void nullShapeIsBoundAsNullAndFixedValueOverridesUnresolved() {
+        FocusedStatement st = new FocusedStatement("select * from owners o where o.city = ? and lower(o.city) = ?",
+                List.of(new ParamShape(1, "VARCHAR", true, LengthBucket.NOT_APPLICABLE, false, false),
+                        text(2, LengthBucket.UP_TO_8, false, false)), Map.of(2, "x"));
+        ParameterSynthesizer.Plan plan = ParameterSynthesizer.plan(st, SynthesisConfig.defaults());
+        assertThat(plan.sources()).containsExactly(new Source.Null(Types.VARCHAR), new Source.Fixed("x"));
+    }
+
+    @Test
+    void shapeIndexesMustBeContiguous() {
+        FocusedStatement st = new FocusedStatement("select * from owners o where o.id = ?", List.of(integer(2)));
+        assertThatThrownBy(() -> ParameterSynthesizer.plan(st, SynthesisConfig.defaults()))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("indexes 1..1");
+    }
+
+    @Test
+    void digestDependsOnValuesAndOrder() {
+        String a = ParameterSynthesizer.digest(new Object[][] {{1, "x"}, {2, "y"}});
+        assertThat(ParameterSynthesizer.digest(new Object[][] {{1, "x"}, {2, "y"}})).isEqualTo(a);
+        assertThat(ParameterSynthesizer.digest(new Object[][] {{2, "y"}, {1, "x"}})).isNotEqualTo(a);
+        assertThat(a).hasSize(64);
+    }
+}
