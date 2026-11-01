@@ -6,9 +6,12 @@ import java.util.function.LongSupplier;
 /**
  * Counts statements (round trips) of a run and adds the configured client-side latency before each one (ADR 0005).
  * The latency is a model of network cost; it is spent by parking the thread until the deadline, so it is part of the
- * measured wall time. Both the configured total and the time actually spent waiting are kept.
+ * measured wall time; the last {@value #SPIN_NANOS} ns are spun instead of parked to limit the overshoot. Both the
+ * configured total and the time actually spent waiting are kept.
  */
 public final class RoundTripMeter {
+
+    static final long SPIN_NANOS = 50_000;
 
     private final long latencyNanos;
     private final LongSupplier clock;
@@ -36,8 +39,11 @@ public final class RoundTripMeter {
         long start = clock.getAsLong();
         long deadline = start + latencyNanos;
         long remaining;
-        while ((remaining = deadline - clock.getAsLong()) > 0) {
-            LockSupport.parkNanos(remaining);
+        while ((remaining = deadline - clock.getAsLong()) > SPIN_NANOS) {
+            LockSupport.parkNanos(remaining - SPIN_NANOS);
+        }
+        while (deadline - clock.getAsLong() > 0) {
+            Thread.onSpinWait();
         }
         waitedNanos += clock.getAsLong() - start;
     }

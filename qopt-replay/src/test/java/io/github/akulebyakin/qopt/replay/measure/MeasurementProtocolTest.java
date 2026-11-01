@@ -17,7 +17,7 @@ class MeasurementProtocolTest {
         assertThatThrownBy(() -> MeasurementConfig.defaults().withMeasuredRuns(9))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at least 10");
         assertThat(MeasurementConfig.defaults().withMeasuredRuns(10).measuredRuns()).isEqualTo(10);
-        assertThatThrownBy(() -> new MeasurementConfig(-1, 10, 1, 0, 0, 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new MeasurementConfig(0, 10, 1, 0, 0, 1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new MeasurementConfig(3, 10, 1, -1, 0, 1)).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -114,7 +114,7 @@ class MeasurementProtocolTest {
     }
 
     @Test
-    void runnerCalibratesOnceWarmsUpAndFollowsTheSeededOrder() throws Exception {
+    void runnerWarmsUpCalibratesFromTheWarmUpsAndFollowsTheSeededOrder() throws Exception {
         List<String> calls = new ArrayList<>();
         RunExecutor before = reps -> {
             calls.add("B" + reps);
@@ -127,19 +127,46 @@ class MeasurementProtocolTest {
         MeasurementConfig config = MeasurementConfig.defaults().withOrderSeed(7);
         Measurement m = MeasurementRunner.run(before, after, config);
 
-        assertThat(calls.subList(0, 8)).containsExactly("B1", "A1", "B10", "A10", "B10", "A10", "B10", "A10");
+        assertThat(calls.subList(0, 6)).containsExactly("B1", "A1", "B10", "A10", "B10", "A10");
         assertThat(m.calibrationNanos()).isEqualTo(5_000_000L);
         assertThat(m.repetitions()).isEqualTo(10); // ceil(50 ms / 5 ms)
         assertThat(m.order()).isEqualTo(RunOrder.interleaved(10, 7));
         List<String> measured = m.order().stream().map(v -> (v == Variant.BEFORE ? "B" : "A") + 10).toList();
-        assertThat(calls.subList(8, calls.size())).isEqualTo(measured);
-        assertThat(m.runs()).hasSize(28);
-        assertThat(m.runs().stream().filter(r -> r.phase() == RunRecord.Phase.CALIBRATION)).hasSize(2)
-                .allSatisfy(r -> assertThat(r.repetitions()).isEqualTo(1));
-        assertThat(m.runs().stream().filter(r -> r.phase() == RunRecord.Phase.WARMUP)).hasSize(6)
-                .allSatisfy(r -> assertThat(r.repetitions()).isEqualTo(10));
+        assertThat(calls.subList(6, calls.size())).isEqualTo(measured);
+        assertThat(m.runs()).hasSize(26);
+        assertThat(m.runs().stream().filter(RunRecord::warmup)).hasSize(6);
         assertThat(m.measured(Variant.BEFORE)).hasSize(10).allSatisfy(r -> assertThat(r.sample().statements()).isEqualTo(30));
         assertThat(m.millis(Variant.AFTER)).hasSize(10).containsOnly(50.0);
         assertThat(m.runs()).extracting(RunRecord::sequence).isSorted().doesNotHaveDuplicates();
+        assertThat(m.notes()).isEmpty();
+    }
+
+    @Test
+    void calibratesFromTheFastestWarmUpNotTheColdFirstExecution() throws Exception {
+        // first execution of each variant is cold (slow); later executions are 20 ms and 5 ms
+        int[] calls = new int[2];
+        RunExecutor before = reps -> new RunSample(calls[0]++ == 0 ? 100_000_000L : reps * 20_000_000L, reps, 0, 0);
+        RunExecutor after = reps -> new RunSample(calls[1]++ == 0 ? 40_000_000L : reps * 5_000_000L, reps, 0, 0);
+        Measurement m = MeasurementRunner.run(before, after, MeasurementConfig.defaults());
+        assertThat(m.runs().subList(0, 6)).extracting(RunRecord::repetitions).containsExactly(1, 1, 2, 2, 10, 10);
+        assertThat(m.calibrationNanos()).isEqualTo(5_000_000L);
+        assertThat(m.repetitions()).isEqualTo(10);
+    }
+
+    @Test
+    void notesCappedRepetitionsAndShortMedians() throws Exception {
+        RunExecutor fast = reps -> new RunSample(reps * 1_000_000L, reps, 0, 0);
+        MeasurementConfig config = new MeasurementConfig(3, 10, 1, 0, Duration.ofMillis(50).toNanos(), 4);
+        Measurement m = MeasurementRunner.run(fast, fast, config);
+        assertThat(m.repetitions()).isEqualTo(4);
+        assertThat(m.notes()).anyMatch(n -> n.contains("capped at maxRepetitions=4"))
+                .anyMatch(n -> n.startsWith("BEFORE median measured run 4.000 ms is below"))
+                .anyMatch(n -> n.startsWith("AFTER median"));
+    }
+
+    @Test
+    void effectiveLatencyPerStatement() {
+        assertThat(new RunSample(10, 4, 800, 1000).effectiveLatencyPerStatementNanos()).isEqualTo(250.0);
+        assertThat(new RunSample(10, 0, 0, 0).effectiveLatencyPerStatementNanos()).isZero();
     }
 }

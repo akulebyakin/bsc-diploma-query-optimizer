@@ -80,8 +80,22 @@ public final class ColumnInference {
         return new InferredStatement(executable, bindings, notes);
     }
 
+    /** Names of the tables in {@code FROM} and {@code JOIN} clauses (case-folded like PostgreSQL, without schema). */
+    public static Set<String> tables(String sql) {
+        Set<String> names = new HashSet<>();
+        for (TableName table : Scope.of(SqlLexer.tokenize(sql)).tables) {
+            names.add(table.table());
+        }
+        return names;
+    }
+
     private static ParameterBinding bind(List<SqlToken> t, int p, int index, Scope scope,
                                          Map<Integer, ParameterBinding> previous) throws Unresolvable {
+        SqlToken after = at(t, p + 1);
+        if (after != null && (after.is("::") || after.is("||")
+                || (after.kind() == SqlToken.Kind.PUNCTUATION && "+-*/%^".contains(after.text())))) {
+            throw new Unresolvable("placeholder is part of an expression");
+        }
         SqlToken prev = at(t, p - 1);
         if (prev == null) {
             throw new Unresolvable("placeholder at statement start");

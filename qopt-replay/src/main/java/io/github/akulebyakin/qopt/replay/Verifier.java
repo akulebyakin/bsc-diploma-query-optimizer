@@ -23,6 +23,8 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -65,9 +67,13 @@ public final class Verifier {
             analyze(before);
             analyze(after);
             Workload workload = new FocusedWorkload(statements);
+            List<StatementEvidence> statementEvidence = new ArrayList<>();
+            for (int i = 0; i < statements.size(); i++) {
+                statementEvidence.add(evidenceOf(statements.get(i), change.statements().get(i)));
+            }
             List<String> notes = new ArrayList<>();
             return measure(VerificationResult.Kind.INDEX, names, before, workload, after, workload, change.ddl(),
-                    statements, notes, started, (b, a) -> {
+                    statementEvidence, notes, started, (b, a) -> {
                         if (b.rows() != a.rows()) {
                             notes.add("row count differs between variants (" + b.rows() + " vs " + a.rows()
                                     + "); check for LIMIT without ORDER BY");
@@ -84,12 +90,14 @@ public final class Verifier {
         try (Connection before = snapshot.connect(names[0]); Connection after = snapshot.connect(names[1])) {
             SynthesizedStatement parent = ParameterSynthesizer.synthesize(before, change.parent(), synthesis);
             Workload w0 = new NPlusOneWorkload(parent, change.parentKeyColumn(), change.childSql(),
-                    change.batchSqlTemplate(), NPlusOneWorkload.Mode.BEFORE);
+                    change.batchSqlTemplate(), change.batchForm(), NPlusOneWorkload.Mode.BEFORE);
             Workload w1 = new NPlusOneWorkload(parent, change.parentKeyColumn(), change.childSql(),
-                    change.batchSqlTemplate(), NPlusOneWorkload.Mode.AFTER);
+                    change.batchSqlTemplate(), change.batchForm(), NPlusOneWorkload.Mode.AFTER);
             String description = "before: one child statement per parent row: " + change.childSql()
-                    + " | after: one statement per parent execution: " + change.batchSqlTemplate();
-            return measure(VerificationResult.Kind.N_PLUS_ONE, names, before, w0, after, w1, description, List.of(parent),
+                    + " | after (" + change.batchForm() + "): one statement per parent execution: "
+                    + change.batchSqlTemplate();
+            return measure(VerificationResult.Kind.N_PLUS_ONE, names, before, w0, after, w1, description,
+                    List.of(evidenceOf(parent, change.parent())),
                     new ArrayList<>(), started, (b, a) -> {
                         if (!b.keysDigest().equals(a.keysDigest()) || b.rows() != a.rows()) {
                             throw new IllegalStateException("N+1 variants read different ids or rows: " + b + " vs " + a);
@@ -104,16 +112,23 @@ public final class Verifier {
 
     private VerificationResult measure(VerificationResult.Kind kind, String[] names, Connection beforeConn, Workload beforeWorkload,
                                        Connection afterConn, Workload afterWorkload, String change,
-                                       List<SynthesizedStatement> statements, List<String> notes, Instant started,
+                                       List<StatementEvidence> statements, List<String> notes, Instant started,
                                        ProbeCheck check) throws SQLException {
         JdbcRunExecutor before = new JdbcRunExecutor(beforeConn, beforeWorkload, measurement.latencyPerStatementNanos());
         JdbcRunExecutor after = new JdbcRunExecutor(afterConn, afterWorkload, measurement.latencyPerStatementNanos());
         WorkloadStats beforeStats;
         WorkloadStats afterStats;
+        List<Workload.Plan> beforePlans;
+        List<Workload.Plan> afterPlans;
         try {
             beforeStats = before.probe();
             afterStats = after.probe();
+            beforePlans = before.explain();
+            afterPlans = after.explain();
         } catch (SQLException e) {
+            if (isConnectionFailure(e, beforeConn, afterConn)) {
+                throw e;
+            }
             throw new ReplayRefusedException("workload failed on the snapshot: " + e.getMessage(), e);
         }
         check.check(beforeStats, afterStats);
@@ -126,13 +141,32 @@ public final class Verifier {
             throw new IllegalStateException(e);
         }
         VerdictResult result = VerdictCalculator.evaluate(m.millis(Variant.BEFORE), m.millis(Variant.AFTER), verdict);
-        List<StatementEvidence> statementEvidence = statements.stream()
-                .map(s -> new StatementEvidence(s.sql(), s.parameterSets().size(), s.bindings(), s.notes(), s.valuesDigest()))
-                .toList();
+        List<String> allNotes = new ArrayList<>(snapshot.evidence().notes());
+        allNotes.addAll(m.notes());
+        allNotes.addAll(notes);
         Evidence evidence = new Evidence(snapshot.evidence(), measurement, synthesis, m.repetitions(),
-                m.calibrationNanos(), m.order(), names[0], names[1], change, statementEvidence, beforeStats, afterStats,
-                notes, started, Instant.now());
+                m.calibrationNanos(), m.order(), names[0], names[1], change, statements, beforeStats, afterStats,
+                beforePlans, afterPlans, allNotes, started, Instant.now());
         return new VerificationResult(kind, m.runs(), result, evidence);
+    }
+
+    private static StatementEvidence evidenceOf(SynthesizedStatement s, FocusedStatement source) {
+        Map<Integer, String> fixed = new TreeMap<>();
+        source.fixedValues().forEach((k, v) -> fixed.put(k, String.valueOf(v)));
+        return new StatementEvidence(s.sql(), s.parameterSets().size(), s.bindings(), s.notes(), s.valuesDigest(), fixed);
+    }
+
+    /** SQLSTATE class 08 or a closed connection: an infrastructure failure, not a property of the workload. */
+    private static boolean isConnectionFailure(SQLException e, Connection... connections) throws SQLException {
+        if (e.getSQLState() != null && e.getSQLState().startsWith("08")) {
+            return true;
+        }
+        for (Connection c : connections) {
+            if (c.isClosed()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void analyze(Connection c) throws SQLException {

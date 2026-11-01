@@ -4,6 +4,7 @@ import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
 import io.github.akulebyakin.qopt.replay.measure.Variant;
 import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
 import io.github.akulebyakin.qopt.replay.snapshot.SnapshotEvidence;
+import io.github.akulebyakin.qopt.replay.workload.Workload;
 import io.github.akulebyakin.qopt.replay.workload.WorkloadStats;
 
 import java.time.Instant;
@@ -24,17 +25,21 @@ import java.util.List;
  * @param statements       how each replayed statement was prepared
  * @param beforeWorkload   one execution of the before workload (statements, child statements, rows, child ids digest)
  * @param afterWorkload    the same for the after workload
- * @param notes            caveats found during the run
+ * @param beforePlans      {@code EXPLAIN (FORMAT JSON)} of each statement on the before-variant, first parameter set
+ * @param afterPlans       the same on the after-variant
+ * @param notes            caveats found during the run (container, calibration, row counts)
  */
 public record Evidence(SnapshotEvidence snapshot, MeasurementConfig measurement, SynthesisConfig synthesis,
                        int repetitions, long calibrationNanos, List<Variant> order, String beforeDatabase,
                        String afterDatabase, String change,
                        List<StatementEvidence> statements, WorkloadStats beforeWorkload, WorkloadStats afterWorkload,
-                       List<String> notes, Instant startedAt, Instant finishedAt) {
+                       List<Workload.Plan> beforePlans, List<Workload.Plan> afterPlans, List<String> notes, Instant startedAt, Instant finishedAt) {
 
     public Evidence {
         order = List.copyOf(order);
         statements = List.copyOf(statements);
+        beforePlans = List.copyOf(beforePlans);
+        afterPlans = List.copyOf(afterPlans);
         notes = List.copyOf(notes);
     }
 }

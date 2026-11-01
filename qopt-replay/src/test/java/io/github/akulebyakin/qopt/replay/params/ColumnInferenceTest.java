@@ -89,11 +89,20 @@ class ColumnInferenceTest {
             "select * from (select * from owners) d where d.id = ?",
             "select * from owners o where o.id = any(?)",
             "select * from owners o where o.last_name like '%' || ?",
+            "select * from owners o where o.last_name like ? || '%'",
+            "select * from owners o where o.id = ? + 1",
+            "select * from owners o where o.id = ?::int",
     })
     void refusesWhatItCannotRelateToAColumn(String sql) {
         List<ParameterBinding> bindings = ColumnInference.infer(sql).bindings();
         assertThat(bindings).isNotEmpty().allSatisfy(b -> assertThat(b).isInstanceOf(Unresolved.class));
         assertThat(((Unresolved) bindings.get(0)).reason()).contains("near '");
+    }
+
+    @Test
+    void tablesOfAStatement() {
+        assertThat(ColumnInference.tables("select * from public.owners o join pets p on p.owner_id = o.id join \"Visits\" v on v.pet_id = p.id"))
+                .containsExactlyInAnyOrder("owners", "pets", "Visits");
     }
 
     @Test

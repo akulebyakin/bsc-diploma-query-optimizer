@@ -1,6 +1,8 @@
 package io.github.akulebyakin.qopt.replay.snapshot;
 
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
+import org.postgresql.Driver;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.Container;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -19,33 +21,49 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * One isolated PostgreSQL container per verification job (ADR 0005, snapshot option B).
  *
- * <p>The registered {@code pg_dump -Fc} file is copied into a new container and restored once with {@code pg_restore}
- * into the template database, followed by {@code ANALYZE}. Variant databases are cloned with
- * {@code CREATE DATABASE ... TEMPLATE}, so they inherit data and statistics. A read-only analysis copy is created on
- * first use. Closing stops and removes the container, and with it every database. The module never connects to the
- * target database; its only input is the snapshot file.
+ * <p>The registered {@code pg_dump -Fc} file is copied into a new container, its SHA-256 is checked inside the
+ * container against the host value, and it is restored once with {@code pg_restore} into the template database,
+ * followed by {@code ANALYZE}. Afterwards the template accepts no connections; variant databases are cloned from it
+ * with {@code CREATE DATABASE ... TEMPLATE ... STRATEGY = FILE_COPY}, so they inherit data and statistics. Only the
+ * administrator may connect to the template and the variants; the read-only analysis role may connect only to its own
+ * copy. Closing stops and removes the container, and with it every database. The module never connects to the target
+ * database; its only input is the snapshot file.
+ *
+ * <p>Start-up fails unless the image's repository digests contain the pinned digest and the cgroup limits inside the
+ * container match the requested CPU and memory limits.
  */
 public final class SnapshotDatabase implements AutoCloseable {
 
     public static final String TEMPLATE = "qopt_template";
+    /** Set explicitly in every replay connection URL (pgjdbc default); recorded in the evidence. */
+    public static final int PREPARE_THRESHOLD = 5;
+    static final String ADMIN = "qopt_admin";
     static final String ANALYSIS = "qopt_analysis";
     static final String READER = "qopt_reader";
     private static final String DUMP_IN_CONTAINER = "/tmp/qopt-snapshot.dump";
     private static final Pattern DATABASE_NAME = Pattern.compile("[a-z][a-z0-9_]{0,62}");
+    private static final Pattern DUMPED_FROM = Pattern.compile("Dumped from database version: (\\S+.*)");
+    private static final Pattern DUMPED_BY = Pattern.compile("Dumped by pg_dump version: (\\S+.*)");
     private static final List<String> RECORDED_SETTINGS = List.of(
             "server_version", "jit", "autovacuum", "shared_buffers", "work_mem", "effective_cache_size",
             "random_page_cost", "max_parallel_workers_per_gather", "fsync", "synchronous_commit",
-            "default_statistics_target");
+            "default_statistics_target", "plan_cache_mode");
 
     private final PostgreSQLContainer container;
     private final SnapshotEvidence evidence;
@@ -56,7 +74,7 @@ public final class SnapshotDatabase implements AutoCloseable {
         this.evidence = evidence;
     }
 
-    /** Starts the container and restores the snapshot into the template database. */
+    /** Starts the container, checks image and limits, and restores the snapshot into the template database. */
     public static SnapshotDatabase start(Path snapshotFile, ContainerSettings settings) {
         if (!Files.isRegularFile(snapshotFile)) {
             throw new IllegalArgumentException("snapshot file not found: " + snapshotFile);
@@ -70,11 +88,11 @@ public final class SnapshotDatabase implements AutoCloseable {
         }
         PostgreSQLContainer container = new PostgreSQLContainer(
                 DockerImageName.parse(settings.image()).asCompatibleSubstituteFor("postgres"))
-                .withDatabaseName("qopt_admin")
+                .withDatabaseName(ADMIN)
                 .withUsername("qopt")
                 .withPassword(randomSecret())
                 .withSharedMemorySize(settings.shmBytes())
-                // fsync=off: the copy is disposable and runs are rolled back, so durability is never measured
+                // fsync=off: the copy is disposable and runs are rolled back (ADR 0005 amendment)
                 .withCommand("postgres", "-c", "jit=off", "-c", "autovacuum=off",
                         "-c", "shared_buffers=" + settings.sharedBuffers(), "-c", "fsync=off")
                 .withCreateContainerCmdModifier(cmd -> cmd.withHostConfig(cmd.getHostConfig()
@@ -83,25 +101,94 @@ public final class SnapshotDatabase implements AutoCloseable {
                         .withMemorySwap(settings.memoryBytes())));
         try {
             container.start();
-            restore(container, snapshotFile);
-            SnapshotEvidence evidence = inspect(container, settings, sha256, size);
+            List<String> notes = new ArrayList<>();
+            List<String> repoDigests = checkImage(container, settings);
+            String[] cgroup = checkLimits(container, settings, notes);
+            String[] dumpVersions = restore(container, snapshotFile, sha256, settings.restoreTimeout());
+            SnapshotEvidence evidence = inspect(container, settings, repoDigests, cgroup, sha256, size, dumpVersions, notes);
             return new SnapshotDatabase(container, evidence);
-        } catch (RuntimeException e) {
-            container.stop();
-            throw e;
-        } catch (Exception e) {
-            container.stop();
+        } catch (Throwable e) {
+            try {
+                container.stop();
+            } catch (RuntimeException stop) {
+                e.addSuppressed(stop);
+            }
+            if (e instanceof RuntimeException r) {
+                throw r;
+            }
+            if (e instanceof Error err) {
+                throw err;
+            }
             throw new IllegalStateException("snapshot restore failed: " + e.getMessage(), e);
         }
     }
 
-    private static void restore(PostgreSQLContainer container, Path snapshotFile) throws Exception {
-        container.copyFileToContainer(MountableFile.forHostPath(snapshotFile), DUMP_IN_CONTAINER);
-        try (Connection c = adminConnection(container, "qopt_admin"); Statement st = c.createStatement()) {
-            st.execute("create database " + TEMPLATE);
+    private static List<String> checkImage(PostgreSQLContainer container, ContainerSettings settings) {
+        String imageId = container.getContainerInfo().getImageId();
+        List<String> digests = DockerClientFactory.instance().client().inspectImageCmd(imageId).exec().getRepoDigests();
+        List<String> repoDigests = digests == null ? List.of() : List.copyOf(digests);
+        if (repoDigests.stream().noneMatch(d -> d.endsWith("@" + settings.digest()))) {
+            throw new IllegalStateException("image " + imageId + " does not carry the pinned digest " + settings.digest()
+                    + " (repository digests: " + repoDigests + ")");
         }
-        Container.ExecResult result = container.execInContainer("pg_restore", "--username=" + container.getUsername(),
-                "--dbname=" + TEMPLATE, "--no-owner", "--no-privileges", "--exit-on-error", DUMP_IN_CONTAINER);
+        return repoDigests;
+    }
+
+    /** Reads the cgroup v2 limits inside the container; fails if they differ from the request. */
+    private static String[] checkLimits(PostgreSQLContainer container, ContainerSettings settings, List<String> notes)
+            throws Exception {
+        Container.ExecResult cpu = container.execInContainer("cat", "/sys/fs/cgroup/cpu.max");
+        Container.ExecResult mem = container.execInContainer("cat", "/sys/fs/cgroup/memory.max");
+        if (cpu.getExitCode() != 0 || mem.getExitCode() != 0) {
+            notes.add("cgroup v2 limits not readable inside the container; only the Docker host configuration was checked");
+            return new String[] {null, null};
+        }
+        String cpuMax = cpu.getStdout().trim();
+        String memoryMax = mem.getStdout().trim();
+        String[] parts = cpuMax.split("\\s+");
+        double cpus = "max".equals(parts[0]) ? Double.POSITIVE_INFINITY : Double.parseDouble(parts[0]) / Double.parseDouble(parts[1]);
+        if (Math.abs(cpus - settings.cpus()) > 1e-6) {
+            throw new IllegalStateException("cgroup cpu.max '" + cpuMax + "' does not match the requested " + settings.cpus() + " CPUs");
+        }
+        if (!memoryMax.equals(Long.toString(settings.memoryBytes()))) {
+            throw new IllegalStateException("cgroup memory.max '" + memoryMax + "' does not match the requested "
+                    + settings.memoryBytes() + " bytes");
+        }
+        return new String[] {cpuMax, memoryMax};
+    }
+
+    /** Returns {dumpedFrom, dumpedBy}. */
+    private static String[] restore(PostgreSQLContainer container, Path snapshotFile, String sha256, Duration timeout)
+            throws Exception {
+        container.copyFileToContainer(MountableFile.forHostPath(snapshotFile), DUMP_IN_CONTAINER);
+        Container.ExecResult sum = container.execInContainer("sha256sum", DUMP_IN_CONTAINER);
+        if (sum.getExitCode() != 0 || !sum.getStdout().startsWith(sha256 + " ")) {
+            throw new IllegalStateException("snapshot changed between hashing and copying: host " + sha256
+                    + ", container " + sum.getStdout().trim());
+        }
+        Container.ExecResult list = container.execInContainer("pg_restore", "--list", DUMP_IN_CONTAINER);
+        if (list.getExitCode() != 0) {
+            throw new IllegalStateException("pg_restore cannot read the snapshot: " + list.getStderr());
+        }
+        String dumpedFrom = header(DUMPED_FROM, list.getStdout());
+        String dumpedBy = header(DUMPED_BY, list.getStdout());
+        try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+            int serverMajor;
+            try (ResultSet rs = st.executeQuery("select current_setting('server_version_num')::int / 10000")) {
+                rs.next();
+                serverMajor = rs.getInt(1);
+            }
+            if (dumpedFrom != null && major(dumpedFrom) > serverMajor) {
+                throw new ReplayRefusedException("snapshot was dumped from PostgreSQL " + dumpedFrom
+                        + ", newer than the replay server " + serverMajor);
+            }
+            st.execute("revoke connect on database " + ADMIN + " from public");
+            st.execute("create database " + TEMPLATE);
+            st.execute("revoke connect on database " + TEMPLATE + " from public");
+        }
+        Container.ExecResult result = execWithTimeout(container, timeout, "pg_restore",
+                "--username=" + container.getUsername(), "--dbname=" + TEMPLATE, "--no-owner", "--no-privileges",
+                "--exit-on-error", DUMP_IN_CONTAINER);
         if (result.getExitCode() != 0) {
             throw new IllegalStateException("pg_restore exited with " + result.getExitCode() + ": " + result.getStderr());
         }
@@ -109,27 +196,41 @@ public final class SnapshotDatabase implements AutoCloseable {
         try (Connection c = adminConnection(container, TEMPLATE); Statement st = c.createStatement()) {
             st.execute("analyze");
         }
-        try (Connection c = adminConnection(container, "qopt_admin"); Statement st = c.createStatement()) {
-            st.execute("alter database " + TEMPLATE + " with is_template true");
+        try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+            // an open session on the template would make CREATE DATABASE ... TEMPLATE fail
+            st.execute("alter database " + TEMPLATE + " with is_template true allow_connections false");
+        }
+        return new String[] {dumpedFrom, dumpedBy};
+    }
+
+    private static Container.ExecResult execWithTimeout(PostgreSQLContainer container, Duration timeout, String... command)
+            throws Exception {
+        CompletableFuture<Container.ExecResult> future = CompletableFuture.supplyAsync(() -> {
+            try {
+                return container.execInContainer(command);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        try {
+            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw new IllegalStateException(command[0] + " did not finish within " + timeout, e);
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof Exception cause ? cause : e;
         }
     }
 
-    private static SnapshotEvidence inspect(PostgreSQLContainer container, ContainerSettings settings, String sha256,
-                                            long size) throws SQLException {
+    private static SnapshotEvidence inspect(PostgreSQLContainer container, ContainerSettings settings,
+                                            List<String> repoDigests, String[] cgroup, String sha256, long size,
+                                            String[] dumpVersions, List<String> notes) throws SQLException {
         InspectContainerResponse info = container.getContainerInfo();
-        String imageId = info.getImageId();
-        List<String> repoDigests = new ArrayList<>();
-        try {
-            List<String> digests = DockerClientFactory.instance().client().inspectImageCmd(imageId).exec().getRepoDigests();
-            if (digests != null) {
-                repoDigests.addAll(digests);
-            }
-        } catch (RuntimeException e) {
-            repoDigests.add("unavailable: " + e.getClass().getSimpleName());
-        }
         Map<String, String> pg = new LinkedHashMap<>();
         String version;
-        try (Connection c = adminConnection(container, TEMPLATE); Statement st = c.createStatement()) {
+        String driver;
+        try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+            driver = c.getMetaData().getDriverVersion();
             try (ResultSet rs = st.executeQuery("select name, setting, unit from pg_settings where name = any(array['"
                     + String.join("','", RECORDED_SETTINGS) + "']) order by name")) {
                 while (rs.next()) {
@@ -137,7 +238,7 @@ public final class SnapshotDatabase implements AutoCloseable {
                     pg.put(rs.getString(1), rs.getString(2) + (unit == null ? "" : " (" + unit + ")"));
                 }
             }
-            try (ResultSet rs = st.executeQuery("select datcollate, datctype from pg_database where datname = current_database()")) {
+            try (ResultSet rs = st.executeQuery("select datcollate, datctype from pg_database where datname = '" + TEMPLATE + "'")) {
                 rs.next();
                 pg.put("datcollate", rs.getString(1));
                 pg.put("datctype", rs.getString(2));
@@ -147,16 +248,20 @@ public final class SnapshotDatabase implements AutoCloseable {
                 version = rs.getString(1);
             }
         }
-        return new SnapshotEvidence(settings.image(), imageId, repoDigests, container.getContainerId(), settings.cpus(),
-                settings.memoryBytes(), info.getHostConfig().getNanoCPUs(), info.getHostConfig().getMemory(),
-                settings.shmBytes(), sha256, size, version, pg);
+        String java = System.getProperty("java.vm.vendor") + " " + System.getProperty("java.runtime.version");
+        return new SnapshotEvidence(settings.image(), info.getImageId(), repoDigests, container.getContainerId(),
+                settings.cpus(), settings.memoryBytes(), info.getHostConfig().getNanoCPUs(),
+                info.getHostConfig().getMemory(), cgroup[0], cgroup[1], settings.shmBytes(), sha256, size,
+                dumpVersions[0], dumpVersions[1], version, pg, driver == null ? Driver.getVersion() : driver,
+                PREPARE_THRESHOLD, java, notes);
     }
 
-    /** Creates a new database cloned from the template (data and statistics). */
+    /** Creates a new database cloned from the template (data and statistics); only the administrator may connect. */
     public void createVariant(String name) throws SQLException {
         requireName(name);
-        try (Connection c = adminConnection(container, "qopt_admin"); Statement st = c.createStatement()) {
-            st.execute("create database " + name + " template " + TEMPLATE);
+        try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+            st.execute("create database " + name + " template " + TEMPLATE + " strategy = file_copy");
+            st.execute("revoke connect on database " + name + " from public");
         }
     }
 
@@ -170,15 +275,23 @@ public final class SnapshotDatabase implements AutoCloseable {
     public synchronized AnalysisDatabase analysisDatabase() throws SQLException {
         if (analysis == null) {
             String password = randomSecret();
-            try (Connection c = adminConnection(container, "qopt_admin"); Statement st = c.createStatement()) {
-                st.execute("create database " + ANALYSIS + " template " + TEMPLATE);
+            try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+                st.execute("create database " + ANALYSIS + " template " + TEMPLATE + " strategy = file_copy");
+                st.execute("revoke connect on database " + ANALYSIS + " from public");
                 st.execute("create role " + READER + " login nosuperuser nocreatedb nocreaterole password '" + password + "'");
                 st.execute("alter role " + READER + " set default_transaction_read_only = on");
                 st.execute("grant pg_read_all_data to " + READER);
+                st.execute("grant connect on database " + ANALYSIS + " to " + READER);
             }
             analysis = new AnalysisDatabase(jdbcUrl(container, ANALYSIS), READER, password);
         }
         return analysis;
+    }
+
+    /** JDBC URL of a database in the container (for tests that check which roles may connect where). */
+    public String jdbcUrl(String database) {
+        requireName(database);
+        return jdbcUrl(container, database);
     }
 
     public SnapshotEvidence evidence() {
@@ -194,12 +307,26 @@ public final class SnapshotDatabase implements AutoCloseable {
         container.stop();
     }
 
+    private static String header(Pattern pattern, String listing) {
+        Matcher m = pattern.matcher(listing);
+        return m.find() ? m.group(1).trim() : null;
+    }
+
+    static int major(String version) {
+        Matcher m = Pattern.compile("^(\\d+)").matcher(version);
+        if (!m.find()) {
+            throw new IllegalArgumentException("unparsable version: " + version);
+        }
+        return Integer.parseInt(m.group(1));
+    }
+
     private static Connection adminConnection(PostgreSQLContainer container, String database) throws SQLException {
         return DriverManager.getConnection(jdbcUrl(container, database), container.getUsername(), container.getPassword());
     }
 
     private static String jdbcUrl(PostgreSQLContainer container, String database) {
-        return "jdbc:postgresql://" + container.getHost() + ":" + container.getMappedPort(5432) + "/" + database;
+        return "jdbc:postgresql://" + container.getHost() + ":" + container.getMappedPort(5432) + "/" + database
+                + "?prepareThreshold=" + PREPARE_THRESHOLD;
     }
 
     private static void requireName(String name) {

@@ -13,6 +13,7 @@ import io.github.akulebyakin.qopt.replay.snapshot.ContainerSettings;
 import io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase;
 import io.github.akulebyakin.qopt.replay.snapshot.SnapshotEvidence;
 import io.github.akulebyakin.qopt.replay.workload.JdbcRunExecutor;
+import io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload;
 import io.github.akulebyakin.qopt.replay.workload.Workload;
 import io.github.akulebyakin.qopt.replay.workload.WorkloadStats;
 import io.github.akulebyakin.qopt.verdict.VerdictConfig;
@@ -28,6 +29,7 @@ import org.testcontainers.utility.MountableFile;
 
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -51,8 +53,8 @@ class ReplayIT {
     private static final String OWNER_COUNT = "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape ?";
     private static final String PETS_OF_OWNER = "select p1_0.id,p1_0.birth_date,p1_0.name,p1_0.type_id "
             + "from pets p1_0 where p1_0.owner_id=?";
-    private static final String VISITS_OF_PET = "select v1_0.pet_id,v1_0.id,v1_0.description,v1_0.visit_date "
-            + "from visits v1_0 where v1_0.pet_id=?";
+    private static final String VISITS_OF_PET = "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description "
+            + "from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date";
     private static final String PATTERN_INDEX = "create index owners_last_name_pattern on owners (last_name text_pattern_ops)";
 
     @TempDir
@@ -93,7 +95,7 @@ class ReplayIT {
             assertThat(v.ratio()).isLessThan(1.0);
             assertThat(r.measured(Variant.BEFORE)).hasSize(10);
             assertThat(r.measured(Variant.AFTER)).hasSize(10);
-            assertThat(r.runs().stream().filter(RunRecord::warmup)).hasSize(8);
+            assertThat(r.runs().stream().filter(RunRecord::warmup)).hasSize(6);
             int perExecution = 2 * SynthesisConfig.defaults().parameterSets();
             assertThat(r.statementCounts(Variant.BEFORE)).containsOnly(perExecution * r.evidence().repetitions());
             assertThat(r.statementCounts(Variant.AFTER)).containsOnly(perExecution * r.evidence().repetitions());
@@ -107,16 +109,29 @@ class ReplayIT {
             assertThat(s.repoDigests()).anyMatch(d -> d.endsWith("41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c"));
             assertThat(s.serverVersion()).startsWith("PostgreSQL 18.0");
             assertThat(s.settings()).containsEntry("jit", "off").containsEntry("autovacuum", "off")
-                    .containsEntry("shared_buffers", "65536 (8kB)").containsEntry("datcollate", "en_US.utf8");
+                    .containsEntry("shared_buffers", "65536 (8kB)").containsEntry("fsync", "off")
+                    .containsEntry("plan_cache_mode", "auto").containsEntry("datcollate", "en_US.utf8");
+            assertThat(s.cgroupCpuMax()).isEqualTo("200000 100000");
+            assertThat(s.cgroupMemoryMax()).isEqualTo(Long.toString(2048L * 1024 * 1024));
+            assertThat(s.snapshotSha256()).isEqualTo(sha256(dump));
+            assertThat(s.dumpedFrom()).startsWith("18.0");
+            assertThat(s.dumpedBy()).startsWith("18.0");
+            assertThat(s.prepareThreshold()).isEqualTo(5);
+            assertThat(s.jdbcDriverVersion()).startsWith("42.7");
+            assertThat(s.javaVersion()).contains("21");
+            assertThat(e.statements().get(0).fixedValues()).containsExactlyInAnyOrderEntriesOf(Map.of(2, "0", 3, "5"));
+            assertThat(e.beforePlans()).hasSize(2).allSatisfy(p -> assertThat(p.json()).contains("\"Plan\""));
+            assertThat(e.beforePlans().get(1).json()).contains("Seq Scan").doesNotContain("owners_last_name_pattern");
+            assertThat(e.afterPlans().get(1).json()).contains("owners_last_name_pattern");
             assertThat(e.order()).isEqualTo(io.github.akulebyakin.qopt.replay.measure.RunOrder.interleaved(10, e.measurement().orderSeed()));
             assertThat(e.statements()).hasSize(2);
             assertThat(e.statements().get(0).notes()).anyMatch(n -> n.contains("ESCAPE"));
             assertThat(e.statements().get(0).bindings()).anyMatch(b -> b.contains("owners.last_name"));
 
-            // the change lives only in the after-variant; the plan shows why
-            try (Connection c = snapshot.connect(r.evidence().afterDatabase()); Statement st = c.createStatement();
-                 ResultSet rs = st.executeQuery("explain select * from owners where last_name like 'Abc%'")) {
-                assertThat(planText(rs)).contains("owners_last_name_pattern");
+            // the change lives only in the after-variant
+            try (Connection before = snapshot.connect(e.beforeDatabase()); Connection after = snapshot.connect(e.afterDatabase())) {
+                assertThat(indexExists(before)).isFalse();
+                assertThat(indexExists(after)).isTrue();
             }
 
             AnalysisDatabase analysis = snapshot.analysisDatabase();
@@ -124,9 +139,25 @@ class ReplayIT {
                 try (ResultSet rs = st.executeQuery("explain (format json) select * from owners where last_name like 'Abc%'")) {
                     assertThat(planText(rs)).contains("Seq Scan");
                 }
-                assertThatThrownBy(() -> st.execute("create table x (id int)")).isInstanceOf(SQLException.class);
-                assertThatThrownBy(() -> st.execute("set transaction read write; delete from visits"))
-                        .isInstanceOf(SQLException.class);
+                // read-only mode: even a temporary table is refused (25006 read_only_sql_transaction)
+                try (ResultSet rs = st.executeQuery("show default_transaction_read_only")) {
+                    rs.next();
+                    assertThat(rs.getString(1)).isEqualTo("on");
+                }
+                assertThatThrownBy(() -> st.execute("create temp table t (id int)"))
+                        .isInstanceOfSatisfying(SQLException.class, x -> assertThat(x.getSQLState()).isEqualTo("25006"));
+                // read-only by privileges: with read-only mode switched off, writes still fail (42501)
+                st.execute("set default_transaction_read_only = off");
+                assertThatThrownBy(() -> st.execute("delete from visits"))
+                        .isInstanceOfSatisfying(SQLException.class, x -> assertThat(x.getSQLState()).isEqualTo("42501"));
+                assertThatThrownBy(() -> st.execute("create table x (id int)"))
+                        .isInstanceOfSatisfying(SQLException.class, x -> assertThat(x.getSQLState()).isEqualTo("42501"));
+                // the reader reaches neither the template nor the variants, and its open session does not block cloning
+                for (String db : List.of(SnapshotDatabase.TEMPLATE, e.beforeDatabase())) {
+                    assertThatThrownBy(() -> DriverManager.getConnection(snapshot.jdbcUrl(db), analysis.user(), analysis.password()).close())
+                            .isInstanceOf(SQLException.class);
+                }
+                snapshot.createVariant("while_reader_connected");
             }
         }
     }
@@ -159,6 +190,17 @@ class ReplayIT {
                 assertThat(run.sample().wallNanos()).isGreaterThan(run.sample().waitedLatencyNanos());
             }
             assertThat(r.evidence().measurement().latencyPerStatementNanos()).isEqualTo(200_000L);
+            assertThat(r.evidence().afterPlans()).extracting(Workload.Plan::label).containsExactly("parent", "batch");
+            assertThat(r.evidence().afterPlans().get(1).sql()).contains("= any (?)");
+            assertThat(r.evidence().beforePlans()).extracting(Workload.Plan::label).containsExactly("parent", "child");
+
+            // the IN (...) form reads the same ids with the same statement counts
+            VerificationResult in = new Verifier(snapshot, config, synthesis, VerdictConfig.defaults())
+                    .verifyNPlusOne(NPlusOneChange.batchFetch(change.parent(), "id", VISITS_OF_PET, NPlusOneWorkload.BatchForm.IN_LIST));
+            print("n+1 in-list", in);
+            assertThat(in.evidence().afterWorkload().keysDigest()).isEqualTo(after.keysDigest());
+            assertThat(in.evidence().afterWorkload().rows()).isEqualTo(after.rows());
+            assertThat(in.evidence().afterWorkload().childStatements()).isEqualTo(1);
         }
     }
 
@@ -183,7 +225,7 @@ class ReplayIT {
                 };
                 JdbcRunExecutor executor = new JdbcRunExecutor(runner, writer, 0);
                 Measurement m = MeasurementRunner.run(executor, executor, MeasurementConfig.defaults().withMinRun(Duration.ZERO));
-                assertThat(m.runs()).hasSize(28);
+                assertThat(m.runs()).hasSize(26);
                 assertThat(checksum(check)).isEqualTo(checksum);
             }
 
@@ -212,6 +254,11 @@ class ReplayIT {
                 assertThat(indexExists(c)).isFalse();
             }
         }
+    }
+
+    private static String sha256(Path file) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(java.nio.file.Files.readAllBytes(file)));
     }
 
     private static String checksum(Connection c) throws SQLException {
@@ -254,6 +301,10 @@ class ReplayIT {
         System.out.printf("[%s] statements before=%s after=%s; workload before=%s after=%s%n", label,
                 Arrays.toString(r.statementCounts(Variant.BEFORE)), Arrays.toString(r.statementCounts(Variant.AFTER)),
                 r.evidence().beforeWorkload(), r.evidence().afterWorkload());
+        System.out.printf("[%s] latency configured=%d ns effective per statement (mean over measured runs)=%.0f ns%n", label,
+                r.evidence().measurement().latencyPerStatementNanos(),
+                r.measured(Variant.BEFORE).stream().mapToDouble(x -> x.sample().effectiveLatencyPerStatementNanos()).average().orElse(0));
+        System.out.printf("[%s] notes=%s%n", label, r.evidence().notes());
         System.out.printf("[%s] snapshot=%s%n", label, r.evidence().snapshot());
     }
 

@@ -5,7 +5,7 @@ import java.time.Duration;
 /**
  * Measurement protocol of ADR 0005. All values are recorded with the result.
  *
- * @param warmupRuns               discarded warm-up runs per variant after the calibration (default 3)
+ * @param warmupRuns               discarded warm-up runs per variant (default 3, at least 1); calibration follows them
  * @param measuredRuns             measured runs per variant; at least 10 (US4.2), lower values are rejected
  * @param orderSeed                seed of the randomized interleaving of before and after runs
  * @param latencyPerStatementNanos fixed client-side latency added before every statement (default 0)
@@ -23,8 +23,8 @@ public record MeasurementConfig(int warmupRuns, int measuredRuns, long orderSeed
             throw new IllegalArgumentException("at least " + MIN_MEASURED_RUNS
                     + " measured runs per variant are required (ADR 0005, US4.2), got " + measuredRuns);
         }
-        if (warmupRuns < 0) {
-            throw new IllegalArgumentException("warmupRuns must not be negative");
+        if (warmupRuns < 1) {
+            throw new IllegalArgumentException("at least one warm-up run is required for calibration");
         }
         if (latencyPerStatementNanos < 0 || minRunNanos < 0) {
             throw new IllegalArgumentException("latency and minimum run time must not be negative");
