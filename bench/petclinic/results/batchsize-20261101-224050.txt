@@ -1,0 +1,54 @@
+== Environment ==
+date:              2026-11-01T21:40:50Z
+repository commit: 3bff7380c6f67aee62e84760dd89cacfc2df8582
+petclinic commit:  66747e344ec6d4ec5fce2c603c1b61eeeadda8ff + batchsize-visits.patch
+java:              OpenJDK Runtime Environment Temurin-21.0.5+11 (build 21.0.5+11-LTS)
+image:             postgres:18.0@sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c
+server:            18.0 (Debian 18.0-1.pgdg13+3)
+hibernate:         Hibernate ORM core version 6.6.29.Final
+
+== GET /owners?lastName=Abc (http 200) ==
+statements: 12
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[76702, 76699, 76700, 76701]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [21399]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[64171, 64170]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [14081]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[42272, 42270, 42271]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [13927]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[41791, 41789, 41790]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [4685]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[14064, 14063]]
+SQL  select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+BIND binding parameter (1:VARCHAR) <- [Abc%]
+
+== GET /owners?lastName=&page=3 (http 200) ==
+statements: 12
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[30, 29]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [14]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[28, 25, 26, 27]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [13]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[24, 21, 22, 23]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [12]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[20, 17, 18, 19]]
+SQL  select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name
+BIND binding parameter (1:INTEGER) <- [11]
+SQL  select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date
+BIND binding parameter (1:ARRAY) <- [[16, 14, 15]]
+SQL  select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\'
+BIND binding parameter (1:VARCHAR) <- [%]
