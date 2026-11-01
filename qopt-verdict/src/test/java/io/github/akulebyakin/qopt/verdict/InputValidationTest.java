@@ -67,4 +67,29 @@ class InputValidationTest {
         assertThatThrownBy(() -> new VerdictConfig(10, 0.95, 0.1, 0.95, 1.05, 0.99, 10_000, 1))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void ruleRejectsNonFiniteValues() {
+        VerdictConfig c = VerdictConfig.defaults();
+        assertThatThrownBy(() -> VerdictCalculator.decide(Double.NaN, 0.4, 0.5, c))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("baselineCv");
+        assertThatThrownBy(() -> VerdictCalculator.decide(0.02, Double.NaN, 0.5, c))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ciLower");
+        assertThatThrownBy(() -> VerdictCalculator.decide(0.02, 0.4, Double.POSITIVE_INFINITY, c))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ciUpper");
+        assertThatThrownBy(() -> VerdictCalculator.isHarmful(Double.NaN, c))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ciLower");
+    }
+
+    @Test
+    void rejectsRunTimesThatOverflow() {
+        double[] huge = TEN.clone();
+        Arrays.fill(huge, 0, 5, Double.MAX_VALUE / 2);
+        assertThatThrownBy(() -> VerdictCalculator.evaluate(huge, TEN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("before run times are too large");
+        assertThatThrownBy(() -> VerdictCalculator.evaluate(TEN, huge))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("after run times are too large");
+    }
 }

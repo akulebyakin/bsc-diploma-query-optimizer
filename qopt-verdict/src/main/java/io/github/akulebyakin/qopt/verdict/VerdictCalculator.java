@@ -38,6 +38,8 @@ public final class VerdictCalculator {
         validate("after", after, config.minRuns());
         double[] b = before.clone();
         double[] a = after.clone();
+        requireNoOverflow("before", b);
+        requireNoOverflow("after", a);
 
         double[] logB = Stats.log(b);
         double[] logA = Stats.log(a);
@@ -73,6 +75,9 @@ public final class VerdictCalculator {
 
     /** The ADR 0006 rule on already computed values; exposed for boundary tests and for re-deciding stored results. */
     public static Verdict decide(double baselineCv, double ciLower, double ciUpper, VerdictConfig config) {
+        requireFinite("baselineCv", baselineCv);
+        requireFinite("ciLower", ciLower);
+        requireFinite("ciUpper", ciUpper);
         if (baselineCv > config.cvLimit()) {
             return Verdict.INCONCLUSIVE;
         }
@@ -90,7 +95,21 @@ public final class VerdictCalculator {
 
     /** KPI3: harmful if the interval lower bound exceeds {@code harmfulThreshold}; the CV gate does not apply. */
     public static boolean isHarmful(double ciLower, VerdictConfig config) {
+        requireFinite("ciLower", ciLower);
         return ciLower > config.harmfulThreshold();
+    }
+
+    private static void requireFinite(String name, double value) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException(name + " must be finite, was " + value);
+        }
+    }
+
+    /** Finite run times close to {@code Double.MAX_VALUE} overflow the sum or the squared deviations. */
+    private static void requireNoOverflow(String name, double[] runs) {
+        if (!Double.isFinite(Stats.mean(runs)) || !Double.isFinite(Stats.sampleVariance(runs))) {
+            throw new IllegalArgumentException(name + " run times are too large: mean or variance overflows");
+        }
     }
 
     private static void validate(String name, double[] runs, int minRuns) {
