@@ -1,6 +1,6 @@
 # ADR 0004: Collection through a data source proxy packaged as a Spring Boot starter
 
-- Status: accepted
+- Status: accepted; amended by ADR 0008 (module layout, Boot 4 starter in MVP scope)
 - Date: 2026-10-28
 - Deciders: owner
 - Resolves the open question "agent technique" of ADR 0002 (alternative A stays valid; nothing is superseded).

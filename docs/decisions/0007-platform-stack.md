@@ -1,6 +1,6 @@
 # ADR 0007: Platform stack - Spring Boot monolith with server-rendered UI
 
-- Status: accepted
+- Status: accepted; amended by ADR 0008 (module list, platform on Spring Boot 4)
 - Date: 2026-10-28
 - Deciders: owner
 

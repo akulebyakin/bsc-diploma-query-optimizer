@@ -1,0 +1,40 @@
+package io.github.akulebyakin.qopt.protocol;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * One executed SQL statement. Contains no bind values and no inline literals (US1.4, NFR4).
+ *
+ * @param requestId            id of the HTTP request that executed the statement; null outside a request
+ * @param endpoint             HTTP method and route pattern, e.g. {@code GET /owners/{ownerId}}; null outside a request
+ * @param startedAtEpochMillis start time, epoch milliseconds
+ * @param durationNanos        execution time measured around the JDBC call
+ * @param sql                  statement text with inline literals replaced by {@code ?}
+ * @param params               shape of each bind parameter, in parameter order; values are never sent
+ * @param location             first application frame of the call stack (US1.2); null if none matched
+ * @param batchSize            number of parameter sets for a JDBC batch, 1 otherwise
+ * @param success              false if the JDBC call threw
+ */
+public record StatementEvent(
+        String requestId,
+        String endpoint,
+        long startedAtEpochMillis,
+        long durationNanos,
+        String sql,
+        List<ParamShape> params,
+        CodeLocation location,
+        int batchSize,
+        boolean success) {
+
+    public StatementEvent {
+        Objects.requireNonNull(sql, "sql");
+        if (durationNanos < 0) {
+            throw new IllegalArgumentException("durationNanos must not be negative");
+        }
+        if (batchSize < 1) {
+            throw new IllegalArgumentException("batchSize must be at least 1");
+        }
+        params = List.copyOf(params);
+    }
+}

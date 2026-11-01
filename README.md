@@ -20,8 +20,30 @@ docs/requirements/   backlog, KPI and NFR, risks
 docs/thesis/         thesis documents and notes
 docs/diagrams/       AS-IS, TO-BE, context, sequence, mockups (+ sources)
 docs/experiments/    experiment plans and results
-src/  tests/         implementation (not started)
+qopt-protocol/       event contract between collector and platform
+qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
+qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
+qopt-verdict/        pure statistics and verdict (ADR 0006)
+qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification, UI
+bench/petclinic/     PetClinic spike and end-to-end scripts
+```
+
+## Build and run
+Requirements: JDK 21, Docker (integration tests and the metadata database). Module layout and versions: ADR 0008.
+
+```bash
+./mvnw test                 # compile + unit tests (what CI runs)
+./mvnw verify               # + integration tests (*IT, Testcontainers, needs Docker)
+docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
+./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
+```
+Configuration comes from environment variables; see `.env.example`.
+
+With colima, Testcontainers needs the socket location:
+```bash
+export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
 ## Status
-Planning stage; BA block in preparation (due 2026-10-30). Architecture decided (ADR 0001-0007); implementation starts after 2026-10-30. A spike on Spring PetClinic is described in `bench/petclinic/README.md`. Installation and reproduction instructions will be added with the first code.
+MVP implementation started 2026-11-01 (PLAN.md Phase 2a): Maven skeleton, event contract, CI. Architecture: ADR 0001-0008. The PetClinic spike is described in `bench/petclinic/README.md`.

@@ -1,0 +1,21 @@
+# Metadata database of the platform. Start: docker compose up -d
+# The platform itself runs with ./mvnw -pl qopt-platform spring-boot:run (see README).
+services:
+  metadata-db:
+    image: postgres:18.0
+    environment:
+      POSTGRES_DB: qopt
+      POSTGRES_USER: ${QOPT_DB_USER:-qopt}
+      POSTGRES_PASSWORD: ${QOPT_DB_PASSWORD:-qopt}
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - qopt-metadata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d qopt"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  qopt-metadata:

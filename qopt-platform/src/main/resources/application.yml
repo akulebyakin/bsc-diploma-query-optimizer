@@ -1,0 +1,13 @@
+# All settings can be overridden by environment variables (see .env.example).
+spring:
+  application:
+    name: qopt-platform
+  datasource:
+    url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
+    username: ${QOPT_DB_USER:qopt}
+    password: ${QOPT_DB_PASSWORD:qopt}
+  flyway:
+    locations: classpath:db/migration
+
+server:
+  port: ${QOPT_PORT:8080}
