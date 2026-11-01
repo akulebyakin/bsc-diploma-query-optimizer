@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 class SimulationTest {
 
     private static final int REPS = 2_000;
+    // standard error of a 95% coverage estimate at 10,000 repetitions is 0.0022, so [0.94, 0.96] is about +-4.6 SE
+    // and an interval with a z quantile (expected coverage about 0.934 at df 18) fails
+    private static final int COVERAGE_REPS = 10_000;
     private static final int N = 10;
     private static final double MEDIAN_BEFORE = 50.0;
     // the bootstrap interval is not under test here; the minimum resamples keep the test fast
@@ -22,15 +25,15 @@ class SimulationTest {
     @Test
     void welchIntervalCoverageEqualVariances() {
         double coverage = coverage(101, 0.7, 0.05, 0.05);
-        System.out.printf("coverage, true ratio 0.7, CV 5%% / 5%%, n=10, %d reps: %.4f%n", REPS, coverage);
-        assertThat(coverage).isBetween(0.93, 0.97);
+        System.out.printf("coverage, true ratio 0.7, CV 5%% / 5%%, n=10, %d reps: %.4f%n", COVERAGE_REPS, coverage);
+        assertThat(coverage).isBetween(0.94, 0.96);
     }
 
     @Test
     void welchIntervalCoverageUnequalVariances() {
         double coverage = coverage(202, 1.0, 0.03, 0.12);
-        System.out.printf("coverage, true ratio 1.0, CV 3%% / 12%%, n=10, %d reps: %.4f%n", REPS, coverage);
-        assertThat(coverage).isBetween(0.93, 0.97);
+        System.out.printf("coverage, true ratio 1.0, CV 3%% / 12%%, n=10, %d reps: %.4f%n", COVERAGE_REPS, coverage);
+        assertThat(coverage).isBetween(0.94, 0.96);
     }
 
     /**
@@ -165,7 +168,7 @@ class SimulationTest {
     private static double coverage(long seed, double trueRatio, double cvBefore, double cvAfter) {
         LogNormalRuns runs = new LogNormalRuns(seed);
         int covered = 0;
-        for (int rep = 0; rep < REPS; rep++) {
+        for (int rep = 0; rep < COVERAGE_REPS; rep++) {
             double[] before = runs.draw(N, MEDIAN_BEFORE, cvBefore);
             double[] after = runs.draw(N, MEDIAN_BEFORE * trueRatio, cvAfter);
             VerdictResult r = VerdictCalculator.evaluate(before, after, CONFIG);
@@ -173,7 +176,7 @@ class SimulationTest {
                 covered++;
             }
         }
-        return (double) covered / REPS;
+        return (double) covered / COVERAGE_REPS;
     }
 
     private static Map<Verdict, Integer> verdicts(long seed, double trueRatio, double cvBefore, double cvAfter) {

@@ -20,7 +20,15 @@ final class BcaBootstrap {
     static BootstrapInterval ratioOfMeans(double[] before, double[] after, double confidence, int resamples,
             long seed) {
         double estimate = Stats.mean(after) / Stats.mean(before);
+        double[] replicates = sortedReplicates(before, after, resamples, seed);
+        double z0 = biasCorrection(replicates, estimate);
+        double a = acceleration(before, after);
+        double[] bounds = bounds(replicates, z0, a, confidence);
+        return new BootstrapInterval(estimate, bounds[0], bounds[1], z0, a, resamples, seed);
+    }
 
+    /** Bootstrap replicates of {@code mean(after) / mean(before)}, sorted ascending. */
+    static double[] sortedReplicates(double[] before, double[] after, int resamples, long seed) {
         // MersenneTwister from the pinned Commons Math: same sequence on every JVM for the same seed
         MersenneTwister random = new MersenneTwister(seed);
         double[] replicates = new double[resamples];
@@ -28,8 +36,14 @@ final class BcaBootstrap {
             replicates[b] = resampledMean(after, random) / resampledMean(before, random);
         }
         Arrays.sort(replicates);
+        return replicates;
+    }
 
-        // bias correction; ties count half, proportion kept away from 0 and 1 so that z0 stays finite
+    /**
+     * {@code z0 = inverse normal of (#{r < estimate} + #{r <= estimate}) / (2B)}: ties count half; the proportion is
+     * kept within {@code [0.5/B, 1 - 0.5/B]} so that {@code z0} stays finite.
+     */
+    static double biasCorrection(double[] replicates, double estimate) {
         int below = 0;
         int belowOrEqual = 0;
         for (double r : replicates) {
@@ -40,17 +54,39 @@ final class BcaBootstrap {
                 belowOrEqual++;
             }
         }
-        double proportion = (below + belowOrEqual) / (2.0 * resamples);
-        double edge = 0.5 / resamples;
+        double proportion = (below + belowOrEqual) / (2.0 * replicates.length);
+        double edge = 0.5 / replicates.length;
         proportion = Math.min(Math.max(proportion, edge), 1 - edge);
-        double z0 = STANDARD_NORMAL.inverseCumulativeProbability(proportion);
+        return STANDARD_NORMAL.inverseCumulativeProbability(proportion);
+    }
 
-        double a = acceleration(before, after);
-
+    /**
+     * BCa bounds: type 7 percentiles of the sorted replicates at the adjusted levels of {@code (1 - confidence) / 2}
+     * and {@code 1 - (1 - confidence) / 2}. A bound is NaN when its adjusted level is undefined.
+     */
+    static double[] bounds(double[] sortedReplicates, double z0, double a, double confidence) {
         double tail = (1 - confidence) / 2;
-        double lower = Stats.percentileSorted(replicates, adjustedLevel(z0, a, tail));
-        double upper = Stats.percentileSorted(replicates, adjustedLevel(z0, a, 1 - tail));
-        return new BootstrapInterval(estimate, lower, upper, z0, a, resamples, seed);
+        return new double[] {
+                percentileOrNaN(sortedReplicates, adjustedLevel(z0, a, tail)),
+                percentileOrNaN(sortedReplicates, adjustedLevel(z0, a, 1 - tail))};
+    }
+
+    /**
+     * {@code Phi(z0 + z / (1 - a z))} with {@code z = z0 + Phi^-1(level)}. Returns NaN when {@code 1 - a z <= 0}: the
+     * BCa transformation is then not monotone and no level is defined. This needs {@code |a z| >= 1}, far outside the
+     * range of the acceleration for run times ({@code |a|} is about 0.01 in the worked examples).
+     */
+    static double adjustedLevel(double z0, double a, double level) {
+        double z = z0 + STANDARD_NORMAL.inverseCumulativeProbability(level);
+        double denominator = 1 - a * z;
+        if (!(denominator > 0)) {
+            return Double.NaN;
+        }
+        return STANDARD_NORMAL.cumulativeProbability(z0 + z / denominator);
+    }
+
+    private static double percentileOrNaN(double[] sorted, double level) {
+        return Double.isNaN(level) ? Double.NaN : Stats.percentileSorted(sorted, level);
     }
 
     private static double resampledMean(double[] x, MersenneTwister random) {
@@ -59,11 +95,6 @@ final class BcaBootstrap {
             sum += x[random.nextInt(x.length)];
         }
         return sum / x.length;
-    }
-
-    private static double adjustedLevel(double z0, double a, double level) {
-        double z = z0 + STANDARD_NORMAL.inverseCumulativeProbability(level);
-        return STANDARD_NORMAL.cumulativeProbability(z0 + z / (1 - a * z));
     }
 
     /**

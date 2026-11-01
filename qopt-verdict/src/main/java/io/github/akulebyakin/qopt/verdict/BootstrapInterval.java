@@ -5,8 +5,8 @@ package io.github.akulebyakin.qopt.verdict;
  * changes the verdict (ADR 0006, option C).
  *
  * @param estimate  {@code mean(after) / mean(before)} on the original data
- * @param lower     lower bound
- * @param upper     upper bound
+ * @param lower     lower bound; NaN if the BCa adjusted level is undefined ({@code 1 - a z <= 0})
+ * @param upper     upper bound; NaN under the same condition
  * @param biasCorrection BCa bias correction {@code z0}
  * @param acceleration   BCa acceleration {@code a}
  * @param resamples number of resamples

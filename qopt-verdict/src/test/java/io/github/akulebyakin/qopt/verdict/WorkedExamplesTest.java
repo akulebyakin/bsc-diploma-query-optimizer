@@ -36,14 +36,37 @@ import org.junit.jupiter.api.Test;
  *   medB=8.149999999999999 p95B=8.455 medA=9.1 p95A=10.19
  *   ratioOfMeans=1.135339885339885 accel=0.014169919199792578 bcaCI=(1.0934312525499796, 1.1838296112489661)
  * </pre>
+ * Confidence 0.90 for the improvement case: {@code r.confidence_interval(0.90)} and {@code stats.t.ppf(0.95, r.df)}:
+ * <pre>
+ * conf90 0.49688053737424664 0.5188532912360834 17.31954807055629 1.7377620559194733
+ * </pre>
+ * Bias correction {@code z0} with one million resamples (NumPy generator, seed 1), so that its Monte Carlo error
+ * (about 0.0013) is small against the error at 10,000 resamples (about 0.0125):
+ * <pre>
+ * t = mean(resampled a) / mean(resampled b); p = ((t &lt; est).sum() + (t &lt;= est).sum()) / (2 B); ndtri(p)
+ * improvement z0 0.0077167317286914415
+ * neutral z0 0.003381447986486345
+ * unequal z0 0.01467432855434898
+ * skewed z0 0.10304280281771415
+ * </pre>
+ * Skewed case (one slow after run), {@code method='BCa'} and {@code method='percentile'}, 400,000 resamples:
+ * <pre>
+ * skewed BCa 0.4940476190476189 0.7161132789551501
+ * skewed percentile 0.4906403940886699 0.6345580933465741
+ * skewed accel 0.1381495256998086 ratio 0.5417495029821073 cv 0.014965659099584092
+ * </pre>
  * The Welch values, summaries and the acceleration are deterministic and compared tightly. The BCa interval
  * depends on the random resamples (different generators here and in SciPy), so it is compared with a tolerance of
- * 0.004 in ratio units, larger than the Monte Carlo error at 10,000 resamples.
+ * 0.004 in ratio units, larger than the Monte Carlo error at 10,000 resamples; {@code z0} is compared within 0.04
+ * (about 3 standard errors). For the three symmetric examples the true {@code z0} is close to 0, so its sign is not
+ * stable at 10,000 resamples and is not asserted; the skewed example asserts a positive {@code z0} and a BCa upper bound
+ * far from the percentile one, which a plain percentile interval or a wrong {@code z0} would not pass.
  */
 class WorkedExamplesTest {
 
     private static final double TIGHT = 1e-9;
     private static final double BOOTSTRAP = 0.004;
+    private static final double Z0 = 0.04;
 
     @Test
     void improvement() {
@@ -65,6 +88,7 @@ class WorkedExamplesTest {
         assertThat(r.after().p95()).isCloseTo(6.455, within(TIGHT));
         assertThat(r.bootstrap().estimate()).isCloseTo(0.5078189300411522, within(TIGHT));
         assertThat(r.bootstrap().acceleration()).isCloseTo(0.008535270537236513, within(TIGHT));
+        assertThat(r.bootstrap().biasCorrection()).isCloseTo(0.0077167317286914415, within(Z0));
         assertThat(r.bootstrap().lower()).isCloseTo(0.4967159277504105, within(BOOTSTRAP));
         assertThat(r.bootstrap().upper()).isCloseTo(0.5201314708299097, within(BOOTSTRAP));
         assertThat(r.verdict()).isEqualTo(Verdict.IMPROVES);
@@ -90,6 +114,7 @@ class WorkedExamplesTest {
         assertThat(r.after().p95()).isCloseTo(20.555, within(TIGHT));
         assertThat(r.bootstrap().estimate()).isCloseTo(1.0009925558312656, within(TIGHT));
         assertThat(r.bootstrap().acceleration()).isCloseTo(0.003032646541150098, within(TIGHT));
+        assertThat(r.bootstrap().biasCorrection()).isCloseTo(0.003381447986486345, within(Z0));
         assertThat(r.bootstrap().lower()).isCloseTo(0.9891732283464567, within(BOOTSTRAP));
         assertThat(r.bootstrap().upper()).isCloseTo(1.0130260521042083, within(BOOTSTRAP));
         assertThat(r.verdict()).isEqualTo(Verdict.NEUTRAL);
@@ -117,10 +142,45 @@ class WorkedExamplesTest {
         assertThat(r.after().p95()).isCloseTo(10.19, within(TIGHT));
         assertThat(r.bootstrap().estimate()).isCloseTo(1.135339885339885, within(TIGHT));
         assertThat(r.bootstrap().acceleration()).isCloseTo(0.014169919199792578, within(TIGHT));
+        assertThat(r.bootstrap().biasCorrection()).isCloseTo(0.01467432855434898, within(Z0));
         assertThat(r.bootstrap().lower()).isCloseTo(1.0934312525499796, within(BOOTSTRAP));
         assertThat(r.bootstrap().upper()).isCloseTo(1.1838296112489661, within(BOOTSTRAP));
         // lower bound 1.084 > 1.05: degrades and harmful
         assertThat(r.verdict()).isEqualTo(Verdict.DEGRADES);
         assertThat(r.harmful()).isTrue();
+    }
+
+    @Test
+    void improvementAtConfidence90() {
+        double[] before = {12.1, 11.8, 12.6, 12.3, 11.9, 12.0, 12.4, 12.2, 11.7, 12.5};
+        double[] after = {6.2, 6.0, 6.4, 6.1, 6.3, 5.9, 6.2, 6.0, 6.5, 6.1};
+        VerdictConfig config = new VerdictConfig(10, 0.90, 0.10, 0.95, 1.05, 1.05, 10_000, VerdictConfig.DEFAULT_SEED);
+        VerdictResult r = VerdictCalculator.evaluate(before, after, config);
+
+        assertThat(r.welchDf()).isCloseTo(17.31954807055629, within(TIGHT));
+        assertThat(r.ciLower()).isCloseTo(0.49688053737424664, within(TIGHT));
+        assertThat(r.ciUpper()).isCloseTo(0.5188532912360834, within(TIGHT));
+        // a z quantile (1.645) or the 95% quantile instead of t(0.95, 17.3195) = 1.73776 would miss by more than 1e-3
+        assertThat(r.verdict()).isEqualTo(Verdict.IMPROVES);
+    }
+
+    @Test
+    void skewedAfterRunsSeparateBcaFromPercentile() {
+        double[] before = {10.0, 10.2, 10.1, 9.9, 10.3, 10.0, 10.1, 9.8, 10.2, 10.0};
+        double[] after = {5.0, 5.1, 4.9, 5.0, 5.2, 4.8, 5.1, 5.0, 4.9, 9.5};
+        VerdictResult r = VerdictCalculator.evaluate(before, after);
+        BootstrapInterval bi = r.bootstrap();
+
+        assertThat(bi.estimate()).isCloseTo(0.5417495029821073, within(TIGHT));
+        assertThat(bi.acceleration()).isCloseTo(0.1381495256998086, within(TIGHT));
+        assertThat(bi.biasCorrection()).isPositive().isCloseTo(0.10304280281771415, within(Z0));
+        assertThat(bi.lower()).isCloseTo(0.4940476190476189, within(BOOTSTRAP));
+        assertThat(bi.upper()).isCloseTo(0.7161132789551501, within(BOOTSTRAP));
+        // the SciPy percentile upper bound is 0.6346, 0.08 away: a percentile interval cannot pass the line above
+        assertThat(bi.upper() - 0.6345580933465741).isGreaterThan(0.05);
+
+        double[] sameReplicates = BcaBootstrap.sortedReplicates(before, after, 10_000, VerdictConfig.DEFAULT_SEED);
+        double[] percentile = BcaBootstrap.bounds(sameReplicates, 0.0, 0.0, 0.95);
+        assertThat(percentile[1]).isCloseTo(0.6345580933465741, within(BOOTSTRAP));
     }
 }
