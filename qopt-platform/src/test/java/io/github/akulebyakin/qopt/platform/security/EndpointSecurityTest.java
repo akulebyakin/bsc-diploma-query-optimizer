@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
 
+import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
 import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
 import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
@@ -56,6 +58,12 @@ class EndpointSecurityTest {
     @MockitoBean
     IngestRepository ingestRepository;
 
+    @MockitoBean
+    AnalysisService analysisService;
+
+    @MockitoBean
+    AnalysisRepository analysisRepository;
+
     record Endpoint(HttpMethod method, String path) {
     }
 
@@ -87,6 +95,10 @@ class EndpointSecurityTest {
                 new Endpoint(HttpMethod.GET, "/projects"),
                 new Endpoint(HttpMethod.POST, "/projects"),
                 new Endpoint(HttpMethod.POST, "/api/v1/projects"),
+                new Endpoint(HttpMethod.POST, "/api/v1/projects/1/analysis"),
+                new Endpoint(HttpMethod.GET, "/api/v1/projects/1/analysis"),
+                new Endpoint(HttpMethod.GET, "/api/v1/projects/1/problems"),
+                new Endpoint(HttpMethod.GET, "/api/v1/projects/1/recommendations"),
                 new Endpoint(HttpMethod.POST, Protocol.INGEST_PATH));
     }
 
@@ -96,7 +108,7 @@ class EndpointSecurityTest {
             int status = mvc.perform(call(e).with(csrf())).andReturn().getResponse().getStatus();
             assertThat(status).as("%s %s without credentials", e.method(), e.path()).isEqualTo(401);
         }
-        verifyNoInteractions(projects, ingestRepository);
+        verifyNoInteractions(projects, ingestRepository, analysisService, analysisRepository);
     }
 
     @Test
