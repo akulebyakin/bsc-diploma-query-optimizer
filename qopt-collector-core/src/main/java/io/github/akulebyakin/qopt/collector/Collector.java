@@ -35,6 +35,10 @@ public final class Collector implements AutoCloseable {
 
     /** Creates a collector that posts batches over HTTP and starts its sender thread. */
     public static Collector start(CollectorConfig config) {
+        if (config.sendsTokenInClear()) {
+            CollectorDiagnostics.warn("qopt collector sends the project token over plain http to a non-local host;"
+                    + " use https (NFR5)");
+        }
         return start(config, new HttpBatchTransport(config));
     }
 

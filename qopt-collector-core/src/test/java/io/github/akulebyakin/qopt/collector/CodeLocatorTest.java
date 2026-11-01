@@ -34,6 +34,14 @@ class CodeLocatorTest {
     }
 
     @Test
+    void onlyRealJdkProxyClassesAreSkipped() {
+        assertThat(locator.isApplicationFrame(new Frame("com.acme.Foo$ProxyHelper", "bar", 1))).isTrue();
+        assertThat(locator.isApplicationFrame(new Frame("com.acme.ProxyFactory", "bar", 1))).isTrue();
+        assertThat(locator.isApplicationFrame(new Frame("com.acme.$Proxy12", "bar", 1))).isFalse();
+        assertThat(locator.isApplicationFrame(new Frame("com.acme.Foo$$SpringCGLIB$$0", "bar", 1))).isFalse();
+    }
+
+    @Test
     void unknownLineBecomesMinusOne() {
         CodeLocation location = locator.locate(Stream.of(new Frame("com.acme.Foo", "bar", 0)));
         assertThat(location.lineNumber()).isEqualTo(-1);

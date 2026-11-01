@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.collector;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -17,6 +18,9 @@ public final class CodeLocator {
     private static final String COLLECTOR_PACKAGE = CodeLocator.class.getPackageName() + ".";
 
     private static final StackWalker WALKER = StackWalker.getInstance();
+
+    /** JDK dynamic proxy classes are named {@code $Proxy<n>}; user classes such as {@code Foo$ProxyHelper} are not. */
+    private static final Pattern JDK_PROXY = Pattern.compile("(^|[.$])\\$Proxy\\d+$");
 
     private final List<String> prefixes;
 
@@ -59,7 +63,7 @@ public final class CodeLocator {
     }
 
     private static boolean isGenerated(String cls) {
-        return cls.contains("$$") || cls.contains("$Proxy") || cls.startsWith("jdk.proxy")
+        return cls.contains("$$") || JDK_PROXY.matcher(cls).find() || cls.startsWith("jdk.proxy")
                 || cls.contains("$HibernateProxy") || cls.contains("$ByteBuddy");
     }
 

@@ -13,7 +13,6 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -90,9 +89,9 @@ class FaultInjectionTest {
         })) {
             SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
             dao.findPerson();
-            waitUntil(() -> collector.stats().failedBatches() == 1);
+            Await.until("the first batch fails", () -> collector.stats().failedBatches() == 1);
             dao.findPerson();
-            waitUntil(() -> collector.stats().sentBatches() == 1);
+            Await.until("the second batch is sent", () -> collector.stats().sentBatches() == 1);
             assertThat(collector.stats().sentBatches()).isEqualTo(1);
         }
     }
@@ -125,6 +124,7 @@ class FaultInjectionTest {
     private void assertApplicationUnaffected(Collector collector) throws Exception {
         try (collector) {
             SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            dao.findPerson(); // warm-up: class loading and JIT stay out of the timing
             long start = System.nanoTime();
             assertThatCode(() -> {
                 for (int i = 0; i < 20; i++) {
@@ -133,9 +133,10 @@ class FaultInjectionTest {
                     dao.insertBatch();
                 }
             }).doesNotThrowAnyException();
-            // 60 statements on a stub: well below one request timeout, so no call waited for the network
-            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(TIMEOUT);
-            waitUntil(() -> collector.stats().failedBatches() > 0);
+            // 60 statements on a stub; if the application thread waited for the network once per batch (12 batches)
+            // or per statement, this would take at least 12 x 300 ms
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+            Await.until("a batch has failed", () -> collector.stats().failedBatches() > 0);
             assertThat(collector.stats().failedBatches()).isPositive();
             assertThat(collector.stats().sentBatches()).isZero();
         }
@@ -151,12 +152,5 @@ class FaultInjectionTest {
         }));
         server.start();
         return "http://127.0.0.1:" + server.getAddress().getPort();
-    }
-
-    private static void waitUntil(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
-            Thread.sleep(20);
-        }
     }
 }

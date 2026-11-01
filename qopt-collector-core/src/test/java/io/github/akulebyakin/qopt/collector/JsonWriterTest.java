@@ -67,7 +67,7 @@ class JsonWriterTest {
 
     @Test
     void escapesSpecialCharacters() throws Exception {
-        String tricky = "select \"a\\b\" from t\n\twhere x = ?\r\b\f\u0001\u001f  ünïcødé 😀 </script>";
+        String tricky = "select \"a\\b\" from t\n\twhere x = ?\r\b\f\u0001\u001f\u2028 ünïcødé 😀 </script>";
         StatementEvent event = new StatementEvent(null, "GET /a\"b", 0, 0, tricky, List.of(), null, 1, true);
         String json = JsonWriter.write(new EventBatch(Protocol.VERSION, "app\"name\\", "v", 0, 0, List.of(event)));
 
@@ -75,7 +75,7 @@ class JsonWriterTest {
         assertThat(root.get("appName").asText()).isEqualTo("app\"name\\");
         assertThat(root.get("statements").get(0).get("sql").asText()).isEqualTo(tricky);
         assertThat(root.get("statements").get(0).get("endpoint").asText()).isEqualTo("GET /a\"b");
-        assertThat(json).doesNotContain("\n").doesNotContain("\u0001").doesNotContain(" ")
+        assertThat(json).doesNotContain("\n").doesNotContain("\u0001").doesNotContain("\u2028")
                 .contains("\\u0001").contains("\\u2028");
     }
 }

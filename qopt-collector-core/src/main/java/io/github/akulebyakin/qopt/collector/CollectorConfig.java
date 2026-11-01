@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.collector;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -40,6 +41,13 @@ public record CollectorConfig(
         if (!"http".equalsIgnoreCase(collectorUrl.getScheme()) && !"https".equalsIgnoreCase(collectorUrl.getScheme())) {
             throw new IllegalArgumentException("collectorUrl must be an http or https URL");
         }
+        if (collectorUrl.getRawUserInfo() != null) {
+            // credentials belong in the token; a URL with user information would also end up in logs
+            throw new IllegalArgumentException("collectorUrl must not contain user information");
+        }
+        if (collectorUrl.getHost() == null) {
+            throw new IllegalArgumentException("collectorUrl must have a host");
+        }
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("token must be set");
         }
@@ -59,6 +67,16 @@ public record CollectorConfig(
     public static CollectorConfig of(URI collectorUrl, String token, String appName, List<String> appPackages) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
                 DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT);
+    }
+
+    /** True if the token would travel unencrypted to another machine (http to a non-loopback host, NFR5). */
+    public boolean sendsTokenInClear() {
+        if (!"http".equalsIgnoreCase(collectorUrl.getScheme())) {
+            return false;
+        }
+        String host = collectorUrl.getHost().toLowerCase(Locale.ROOT);
+        return !(host.equals("localhost") || host.endsWith(".localhost") || host.startsWith("127.")
+                || host.equals("[::1]") || host.equals("::1"));
     }
 
     /** The token is a secret and is left out. */

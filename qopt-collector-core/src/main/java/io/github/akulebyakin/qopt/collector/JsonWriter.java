@@ -114,7 +114,7 @@ public final class JsonWriter {
                 case '\f' -> sb.append("\\f");
                 default -> {
                     // control characters, and U+2028/U+2029 which break JavaScript consumers
-                    if (c < 0x20 || c == ' ' || c == ' ') {
+                    if (c < 0x20 || c == 0x2028 || c == 0x2029) {
                         sb.append("\\u").append(HEX[(c >> 12) & 0xF]).append(HEX[(c >> 8) & 0xF])
                                 .append(HEX[(c >> 4) & 0xF]).append(HEX[c & 0xF]);
                     } else {

@@ -38,6 +38,18 @@ class SqlNormalizerTest {
     }
 
     @Test
+    void backslashQuoteInPlainStringMasksToTheEndOfTheStatement() {
+        // standard_conforming_strings=off or MySQL: \' is an escape; PostgreSQL default: it closes the string
+        String a = n("select * from t where name = 'it\\'s secret' and x = 1");
+        assertThat(a).isEqualTo("select * from t where name = ?");
+        assertThat(a).doesNotContain("secret").doesNotContain("it").doesNotContain("'");
+        String b = n("select * from owners where last_name = 'O\\'Brien' and id = 7");
+        assertThat(b).isEqualTo("select * from owners where last_name = ?");
+        assertThat(b).doesNotContain("Brien").doesNotContain("7");
+        assertThat(n("where a = 'x\\\\' and b = 'secret'")).isEqualTo("where a = ?").doesNotContain("secret");
+    }
+
+    @Test
     void handlesPrefixedStringsAndCasts() {
         assertThat(n("select B'1010', X'1F', N'abc', U&'d\\0061t' from t")).isEqualTo("select ?, ?, ?, ? from t");
         assertThat(n("where created > '2026-01-01'::date")).isEqualTo("where created > ?::date");

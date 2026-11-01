@@ -9,6 +9,8 @@ package io.github.akulebyakin.qopt.collector;
  * an identifier, and comments. Comments are removed because they may carry values. Double-quoted identifiers, JDBC
  * placeholders {@code ?} and positional parameters {@code $1} are kept. This is a lexer, not a parser: it does not
  * validate SQL and never throws for malformed input (an unterminated literal is replaced up to the end of the text).
+ * Where the literal boundaries are ambiguous ({@code \'} inside a plain string), it fails closed and replaces
+ * everything from the opening quote to the end of the statement.
  */
 public final class SqlNormalizer {
 
@@ -99,6 +101,10 @@ public final class SqlNormalizer {
             char c = s.charAt(i);
             if (backslashEscapes && c == '\\') {
                 i += 2;
+            } else if (c == '\\' && next(s, i) == '\'') {
+                // \' in a plain string: an escape under standard_conforming_strings=off or MySQL, a closing quote
+                // otherwise. The quote structure is ambiguous, so the rest of the statement is masked (fail closed).
+                return n;
             } else if (c == '\'') {
                 if (next(s, i) == '\'') {
                     i += 2;

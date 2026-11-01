@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.collector;
 
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -15,6 +16,10 @@ public final class RequestContext {
     /** Endpoint suffix used until a route pattern is known (e.g. a statement in a filter or an unmapped URL). */
     public static final String UNMATCHED = "[unmatched]";
 
+    /** Methods reported as they are; anything else becomes {@code OTHER}, so the endpoint length stays bounded. */
+    private static final Set<String> KNOWN_METHODS =
+            Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT");
+
     private static final ThreadLocal<Info> CURRENT = new ThreadLocal<>();
 
     private RequestContext() {
@@ -28,7 +33,7 @@ public final class RequestContext {
      */
     public static void begin(String httpMethod, boolean sampled) {
         try {
-            String method = httpMethod == null ? "UNKNOWN" : httpMethod;
+            String method = httpMethod != null && KNOWN_METHODS.contains(httpMethod) ? httpMethod : "OTHER";
             CURRENT.set(new Info(newRequestId(), method, method + " " + UNMATCHED, sampled));
         } catch (RuntimeException e) {
             CollectorDiagnostics.internalError(e);

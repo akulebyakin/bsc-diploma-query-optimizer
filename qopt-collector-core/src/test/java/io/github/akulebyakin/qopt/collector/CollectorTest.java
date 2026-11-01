@@ -116,16 +116,28 @@ class CollectorTest {
     }
 
     @Test
+    void unknownHttpMethodsAreReportedAsOther() throws Exception {
+        try (Collector collector = Collector.withSink(TestConfigs.config(100, 50, Duration.ofSeconds(30)),
+                json -> { }, events::add)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            RequestContext.begin("X".repeat(10_000), true);
+            dao.findPerson();
+            RequestContext.end();
+            RequestContext.begin(null, true);
+            dao.findPerson();
+            RequestContext.end();
+        }
+        assertThat(events).extracting(StatementEvent::endpoint).containsExactly("OTHER [unmatched]", "OTHER [unmatched]");
+    }
+
+    @Test
     void sendsByBatchSizeAndByFlushInterval() throws Exception {
         try (Collector collector = Collector.start(TestConfigs.config(100, 2, Duration.ofMillis(200)), sent::add)) {
             SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
             for (int i = 0; i < 5; i++) {
                 dao.findPerson();
             }
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (collector.stats().sentEvents() < 5 && System.nanoTime() < deadline) {
-                Thread.sleep(20);
-            }
+            Await.until("5 events are sent", () -> collector.stats().sentEvents() == 5);
             assertThat(collector.stats().sentEvents()).isEqualTo(5);
             assertThat(collector.stats().sentBatches()).isEqualTo(3);
         }
@@ -153,18 +165,23 @@ class CollectorTest {
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
             assertThat(collector.stats().overflowDropped()).isGreaterThan(0);
             release.countDown();
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (collector.stats().queued() > 0 && System.nanoTime() < deadline) {
-                Thread.sleep(20);
-            }
+            Await.until("the queue is drained", () -> collector.stats().queued() == 0);
             dao.findPerson(); // one more batch carries the drop count
-            Thread.sleep(300);
             long overflow = collector.stats().overflowDropped();
-            long delivered = batches.stream().mapToLong(b -> b.get("statements").size()).sum();
-            long reported = batches.stream().mapToLong(b -> b.get("droppedEvents").asLong()).sum();
-            assertThat(delivered + overflow).isEqualTo(executed + 1);
-            assertThat(reported).isEqualTo(overflow);
+            Await.until("every executed statement is delivered or counted as dropped",
+                    () -> delivered(batches) + overflow == executed + 1);
+            Await.until("all drops are reported", () -> reported(batches) == overflow);
+            assertThat(delivered(batches) + overflow).isEqualTo(executed + 1);
+            assertThat(reported(batches)).isEqualTo(overflow);
         }
+    }
+
+    private static long delivered(List<JsonNode> batches) {
+        return batches.stream().mapToLong(b -> b.get("statements").size()).sum();
+    }
+
+    private static long reported(List<JsonNode> batches) {
+        return batches.stream().mapToLong(b -> b.get("droppedEvents").asLong()).sum();
     }
 
     @Test
