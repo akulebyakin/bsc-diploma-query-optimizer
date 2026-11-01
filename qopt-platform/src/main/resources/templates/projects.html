@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Projects - Query optimizer</title>
+</head>
+<body>
+<p><a th:href="@{/}">Query optimizer</a></p>
+<h1>Projects</h1>
+
+<section th:if="${registered != null}">
+  <h2>Project registered</h2>
+  <p>Project <strong th:text="${registered.project().name()}">name</strong> was registered.
+    Copy the token now: it is shown only once and cannot be recovered.</p>
+  <p><label for="token">Token</label>
+    <input id="token" type="text" readonly size="50" th:value="${registered.token()}"></p>
+  <p>Collector configuration: <code>qopt.token=&lt;token&gt;</code></p>
+</section>
+
+<p th:if="${error != null}" role="alert" th:text="${error}">error</p>
+
+<h2>Register a project</h2>
+<form method="post" th:action="@{/projects}">
+  <label for="name">Name</label>
+  <input id="name" name="name" type="text" required maxlength="100" th:value="${name}">
+  <button type="submit">Register</button>
+</form>
+
+<h2>Registered projects</h2>
+<p th:if="${projects.isEmpty()}">No projects yet.</p>
+<table th:unless="${projects.isEmpty()}">
+  <thead><tr><th>Id</th><th>Name</th><th>Registered</th></tr></thead>
+  <tbody>
+  <tr th:each="p : ${projects}">
+    <td th:text="${p.id()}">1</td>
+    <td th:text="${p.name()}">name</td>
+    <td th:text="${p.createdAt()}">time</td>
+  </tr>
+  </tbody>
+</table>
+</body>
+</html>
