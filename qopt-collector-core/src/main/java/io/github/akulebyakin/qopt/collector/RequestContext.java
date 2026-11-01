@@ -52,6 +52,11 @@ public final class RequestContext {
         CURRENT.remove();
     }
 
+    /** True if a request has begun on the current thread (used to ignore nested dispatches). */
+    public static boolean isActive() {
+        return CURRENT.get() != null;
+    }
+
     /** Current request, or null outside a request. */
     static Info current() {
         return CURRENT.get();

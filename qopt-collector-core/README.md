@@ -1,0 +1,32 @@
+# qopt-collector-core
+
+Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Java 17; the only runtime dependency is datasource-proxy (MIT). No Spring, no Jackson.
+
+## What it does
+| Part | Class | Notes |
+|---|---|---|
+| Listener | `StatementListener` | datasource-proxy listener; one `StatementEvent` per executed statement. A `PreparedStatement` batch is one event with `batchSize` = parameter sets; a `Statement` batch is one event per SQL string with the time split evenly. |
+| SQL normalization | `SqlNormalizer` | Inline string and numeric literals become `?`. Handles doubled quotes, `E'..'` backslash escapes, `B/X/N/U&` prefixes, dollar quoting, quoted identifiers, `$1` parameters. Comments are removed (they may carry values). |
+| Parameter shapes | `ParamShapes` | JDBC type (from the setter, `setNull` type or `setObject` target type; otherwise the Java class name), null flag, `LengthBucket`, leading/trailing `%`. The value is read only to compute the shape and is never stored (US1.4, NFR4). |
+| Code location | `CodeLocator` | First stack frame in `appPackages`; skips the collector itself, CGLIB (`$$`), JDK proxies, Hibernate and ByteBuddy proxies. |
+| Request context | `RequestContext` | Thread-local request id (128-bit random hex), endpoint `METHOD /route/{pattern}`, sampling decision. Before a route is matched the endpoint is `METHOD [unmatched]`. Outside a request both are null. |
+| Sampling | `Sampler` | Decides per request. Default `Sampler.ALWAYS`. Statements outside a request are always collected. |
+| Queue | `EventQueue` | Bounded, non-blocking; overflow drops and counts. |
+| Sender | `BatchSender`, `HttpBatchTransport` | Daemon thread; a batch is sent at `batchSize` or when its first event has waited `flushInterval`. `java.net.http`, connect and request timeouts, `Authorization: Bearer <token>`, no retries. |
+| JSON | `JsonWriter` | Hand-written, RFC 8259 escaping, format of `qopt-protocol/README.md`. |
+| Facade | `Collector` | `start(config)`, `wrap(dataSource)` (never twice), `stats()`, `close()` (one final flush, at most 2 s). |
+
+## `droppedEvents`
+Each batch reports the events dropped since the previous successful batch: queue overflow plus events of batches that failed to send (connection error, timeout, non-2xx). Requests skipped by the `Sampler` are not counted. `Collector.stats()` keeps the totals separately.
+
+## Fail-open (NFR6)
+Listener, request context and sender catch every exception except `VirtualMachineError`, count it and log only the exception class (never messages or values). `wrap` returns the original data source on failure. The application thread never waits for the network: it only offers to the bounded queue.
+
+## Known limitations
+- Statements on threads other than the request thread (async, thread pools) are collected as outside a request.
+- Only statements issued through a wrapped `DataSource` are visible (ADR 0004).
+- The normalizer is a lexer, not a parser; `IN (?, ?, ?)` lists are not collapsed.
+- Overhead (NFR1) is not measured yet.
+
+## Tests
+`./mvnw -pl qopt-collector-core test` runs the unit tests without Docker: normalization, shapes, masking (marker values never in the produced JSON), code location, JSON escaping, queue overflow, and fault injection (URL unreachable, HTTP 500, server that never answers, exceptions in listener and sender).
