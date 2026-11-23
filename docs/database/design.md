@@ -1,16 +1,14 @@
 # Database design
 
-Design decisions of the platform database: type of database, normalization, integrity, transactions, indexes,
-database-side logic, views and versioning. Tables and columns are listed in `data-dictionary.md`; roles,
-passwords and masking are in `security.md`; test data in `test-data.md`.
+Design decisions of the platform database. Tables and columns: `data-dictionary.md`; roles, passwords and masking:
+`security.md`; test data: `test-data.md`.
 
 ## 1. Purpose and choice of database
 
-**What the database stores.** The platform (ADR 0002, ADR 0007) is a web application. Its database is the system
-of record for everything the platform does: users and roles, connected projects, registered database snapshots,
-collected SQL statements, analysis runs, detected problems, recommendations, verification jobs with their raw
-measurements and verdicts, and the audit trail. It is not a log or settings store (rubric note 1): every user
-story of epics E1-E5 and E7 (`docs/requirements/backlog.md`) reads or writes these tables.
+**What the database stores.** It is the system of record of the platform (ADR 0002, ADR 0007): users and roles,
+projects, snapshots, collected SQL statements, analysis runs, problems, recommendations, verification jobs with raw
+measurements and verdicts, and the audit trail. It is not a log or settings store (rubric note 1): every user story
+of epics E1-E5 and E7 (`docs/requirements/backlog.md`) reads or writes these tables.
 
 **Why a relational transactional database (OLTP).**
 - The data are strongly related: a verdict belongs to a verification, which belongs to a recommendation, which belongs
@@ -20,25 +18,21 @@ story of epics E1-E5 and E7 (`docs/requirements/backlog.md`) reads or writes the
   step. Several of them must succeed or fail together (section 4).
 - The access pattern is "rows of one project, endpoint or recommendation", served by B-tree indexes.
 
-**Why PostgreSQL.** Open source with a permissive license (ADR 0007 requires permissive licenses); the platform
-analyzes PostgreSQL applications, so the same server type is already needed for snapshots and replay (ADR 0005);
-it supports everything used here: composite and partial unique indexes, `CHECK` constraints, triggers, procedures,
-column-level privileges, default privileges, materialized views, `jsonb` and BRIN indexes. Version: the project
-pins `postgres:18.0` (`docker-compose.yml`); the scripts need PostgreSQL 15 or later (ownership of the `public`
-schema). They were validated on PostgreSQL 17.12 and on the pinned 18.0 (see `README.md`, "Validation").
+**Why PostgreSQL.** Permissive open-source license (ADR 0007); the platform analyzes PostgreSQL applications, so the
+same server is already needed for snapshots and replay (ADR 0005); it supports everything used here (partial and
+expression indexes, `CHECK`, triggers, procedures, column and default privileges, materialized views, `jsonb`, BRIN).
+The project pins `postgres:18.0`; the scripts need PostgreSQL 15 or later (`README.md`, "Validation").
 
-**Why no analytical (OLAP) or non-relational (NoSQL) database.** The rubric asks for another database type only
-when the topic justifies it.
-- The reports of the platform are small aggregations over one project (problem list, before/after comparison,
-  daily load per endpoint). Views and one materialized view cover them (section 6). There is no history-wide
-  analytics across many projects, so a separate warehouse such as ClickHouse would add a second store, a load
-  process and a consistency problem without a user story that needs it.
-- The data have a fixed structure known in advance; a document store would lose the integrity guarantees of
-  section 3 that the verification gate depends on.
-- Therefore there are no data layers (raw, staging, data mart). The closest thing to a raw layer is
-  `ingest_batch` plus `statement_event`, which keep what the collector sent. Future work: if one installation
-  collects statements of many applications over months, `statement_event` is the table to partition by time or
-  to move to a column store; the BRIN index on `started_at` already prepares retention by time ranges.
+**Why no analytical (OLAP) or non-relational (NoSQL) database.** The rubric asks for one only when the topic
+justifies it.
+- Reports are small aggregations over one project (problem list, before/after comparison, daily load per endpoint),
+  covered by views and one materialized view (section 6). A warehouse such as ClickHouse would add a second store
+  and a load process without a user story that needs it.
+- The structure is fixed and known; a document store would lose the integrity guarantees of section 3 that the
+  verification gate depends on.
+- Hence no data layers (raw, staging, mart); `ingest_batch` plus `statement_event` keep what the collector sent.
+  Future work: at many applications over months, `statement_event` is the table to partition by time or move to a
+  column store; its BRIN index on `started_at` already supports time-range retention.
 
 ## 2. Structure and normalization (third normal form)
 
@@ -137,7 +131,7 @@ use `jsonb`, each with a fixed, documented structure and a `CHECK` on the top-le
 |---|---|---|
 | `statement_event.params` | Array of parameter shapes defined by the collector contract (`qopt-protocol`, `ParamShape`): type, length bucket, prefix flag. Never values (US1.4). | Read only as a whole by parameter synthesis (ADR 0005); one row per parameter would multiply the largest table by the parameter count with no query that filters by a single parameter. |
 | `orm_fix_recommendation.orm_changes` | Array of objects `{type, target, snippet}`, e.g. `{"type":"BATCH_SIZE","target":"Pet.visits","snippet":"@BatchSize(size = 20)"}`. | Displayed as a list; never filtered or joined. |
-| `verification_run.evidence` | Object written by `VerificationRepository` from `qopt-replay`'s `Evidence` and `VerificationResult`, with the keys `kind`, `change`, `serverSettings`, `snapshot` (image, container limits applied, dump origin, server version, driver and JVM versions, notes), `measurement` (`minRunNanos`, `maxRepetitions`, `latencyPerStatementNanos`), `synthesis` (`parameterSets`, `likePrefixLength`), `repetitionsPerRun`, `calibrationNanos`, `order`, `beforeDatabase`, `afterDatabase`, `statements` (sql, parameterSets, bindings, notes, valuesDigest), `beforeWorkload` / `afterWorkload` (statements, childStatements, rows, keysDigest), `beforePlans` / `afterPlans`, `notes`, `startedAt`, `finishedAt`, `verdictConfig`, `bootstrap`. | Archived evidence of a finished job (ADR 0005 "stored evidence"), shown as a whole. Every value that is queried (seeds, latency, limits, image digest, raw times, verdict) has its own column or table. |
+| `verification_run.evidence` | Object built by `VerificationRepository` from the `Evidence` and `VerificationResult` of `qopt-replay`: the change, server settings, snapshot and container details, measurement and synthesis settings, the statements and workload of both variants, execution plans and timestamps. | Archived evidence of a finished job (ADR 0005), shown as a whole. Every queried value (seeds, latency, limits, image digest, raw times, verdict) has its own column or table. |
 
 ## 4. Transactions
 
@@ -152,12 +146,10 @@ COMMITTED. Rules:
 | Running a verification | Short transactions: QUEUED → RUNNING; measurements in batches; verdict insert | The container work takes minutes and is NOT inside a database transaction. Storing the verdict, finishing the job and setting the recommendation to VERIFIED happen in one transaction (trigger, section 5). On error the job is set to FAILED with a reason. |
 | Decision of a tech lead (US5.2) | `UPDATE recommendation SET status = ...` | The trigger checks the transition and writes the history row in the same transaction. |
 
-Every transaction made for a signed-in user starts with `SET LOCAL qopt.current_user_id = '<id>'` (and optionally
-`qopt.status_reason`). `SET LOCAL` lasts only until the end of the transaction, so a pooled connection never keeps
-the user of a previous request. Triggers read the value for `audit_log` and `recommendation_status_history`.
-
-Measured replay runs execute inside `BEGIN ... ROLLBACK` on the isolated snapshot copy (ADR 0005), never in this
-database.
+Every transaction for a signed-in user starts with `SET LOCAL qopt.current_user_id = '<id>'` (optionally
+`qopt.status_reason`), read by the triggers of `audit_log` and `recommendation_status_history`. `SET LOCAL` ends with
+the transaction, so a pooled connection never keeps the previous user. Measured replay runs execute on the isolated
+snapshot copy inside `BEGIN ... ROLLBACK` (ADR 0005), never in this database.
 
 ## 5. Logic in the database: functions, procedures, triggers
 
@@ -217,35 +209,26 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 
 ## 8. Versioning of the structure
 
-- The structure is created only by scripts, never by hand. In the application the scripts are Flyway migrations in
-  `qopt-platform/src/main/resources/db/migration/`, applied automatically at start-up; Flyway records every
-  applied version with a checksum in its history table `flyway_schema_history`, and refuses to start if an applied
-  migration was changed.
-- All scripts are in Git; every change goes through a pull request, so the history of the schema is the Git
-  history of the migration folder.
-- Naming: `V<n>__<description>.sql` for versioned changes (applied once, never edited after merge);
-  `R__reference_data.sql` for reference data (repeatable, applied again whenever its content changes; written
-  idempotently with `ON CONFLICT DO UPDATE`).
-- Test data are a separate Flyway location (`db/testdata`) that only the demo and test configurations enable, so
-  production never receives them.
-- Migrations run as `app_admin` (owner of the objects); the application runs as `qopt_app`
-  (`security.md`). Every migration that adds an object follows the checklist in `security.md`, section 3.
-- The scripts in `docs/database/sql/` are the reference DDL of the structure. An integration test compares
-  the structure produced by the migrations with the structure produced by these scripts (GitHub issue #51).
-
-**Migrations.** `V1`-`V4` (project, ingest, analysis; PLAN.md Phase 2a) created an earlier form of 6 of the 32
-tables. Applied migrations are never edited, so the structure above was reached by later migrations that also
-move existing rows (`V4_1` holds interim grants for the application account until `V12`):
+- The structure is created only by Flyway migrations in `qopt-platform/src/main/resources/db/migration/`, applied at
+  start-up as `app_admin`. Flyway records each version with a checksum in `flyway_schema_history` and refuses to
+  start if an applied migration was changed; changes go through pull requests, so the schema history is the Git
+  history of that folder.
+- `V<n>__<description>` migrations are applied once and never edited; `R__reference_data.sql` is repeatable
+  (re-applied when its content changes, idempotent with `ON CONFLICT DO UPDATE`).
+- Test data are in a separate location (`db/testdata`) enabled only by the `demo` profile.
+- New objects follow the checklist in `security.md` section 3.
+- The scripts in `docs/database/sql/` are the reference DDL; `SchemaMatchesDocumentationIT` checks that the
+  migrations produce the same structure and rights.
 
 | Migration | Content |
 |---|---|
-| `V5__reference_tables.sql` + `R__reference_data.sql` | Block 1; existing `CHECK (... IN (...))` lists replaced by foreign keys |
+| `V1`-`V4` | Earlier form of 6 tables (PLAN.md Phase 2a) |
+| `V4_1__app_grants.sql` | Interim grants for `qopt_app`, replaced by `V12` |
+| `V5__reference_tables.sql` + `R__reference_data.sql` | Block 1; `CHECK (... IN (...))` lists replaced by foreign keys |
 | `V6__users_and_roles.sql` | Block 2, `project.created_by_user_id`, `updated_at` |
-| `V7__normalize_workload.sql`, `V7_1__normalize_workload_data.java`, `V7_2__normalize_workload_contract.sql` | `endpoint`, `code_location`, `query_fingerprint`, `statement_text`; `statement_event` rewritten to reference them; data moved in Java, old columns dropped in `V7_2` |
-| `V8__normalize_analysis.sql` | `problem_detection`, evidence tables, recommendation subtypes; data moved from the wide `problem` and `recommendation` tables |
+| `V7`, `V7_1` (Java), `V7_2` | Block 4 normalized: new shared tables, rows moved in Java, old columns dropped |
+| `V8__normalize_analysis.sql` | `problem_detection`, evidence and recommendation subtype tables; rows moved from the wide tables |
 | `V9__snapshots_and_verification.sql` | `database_snapshot`, Block 7, `recommendation_status_history`, `audit_log` |
 | `V10__functions_and_triggers.sql` | Section 5 |
 | `V11__views_and_masking.sql` | Section 6 |
 | `V12__grants.sql` | `sql/05_grants.sql` |
-
-The work was done in GitHub issues #41-#51 (label `database`, all closed): #43 V5, #44 V6, #45 V7, #46 V8, #47 V9, #48 V10-V11, #49 V12; #41 secrets, #42 database accounts, #50 test data, #51 schema and constraint tests.

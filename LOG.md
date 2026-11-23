@@ -280,3 +280,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/ux-specification.md` (section 8), `docs/ux/figma.md`, `docs/ux/figma/{scenarios,navigation}.png`, `LOG.md`.
 - Next: #58 (PDF of the UX Design Specification), then the UI build (#59).
 - Open questions: (1) sharing "anyone with the link can view" only if the owner confirms on #57; (2) GitHub Actions jobs do not start since at least #69 ("recent account payments have failed or your spending limit needs to be increased"); CI checks on PRs fail until billing is fixed.
+
+## 2026-11-23 - coding role (concise database documentation)
+- Done: shortened the prose of `docs/database/`. README: one bulleted "Validation" list and a three-line "Status" replace the long run-on status paragraph; design.md: shorter sections 1 and 4, the `verification_run.evidence` row summarized, section 8 as a short rule list plus one migration table (duplicate issue list removed); security.md: shorter role, refresh, superuser, default privilege and secret paragraphs, gitleaks version corrected to 8.30.1 (the version CI pins); test-data.md: shorter loading paragraph. Headings and section anchors unchanged; data dictionary (generated) and SQL untouched.
+- Checked: all section anchors referenced from other files still exist; no SQL or code changed, so the build was not rerun.
+- Files: `docs/database/{README,design,security,test-data}.md`, `LOG.md`.
+- Next: none.
