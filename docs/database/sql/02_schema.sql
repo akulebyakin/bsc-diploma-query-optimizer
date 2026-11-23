@@ -105,11 +105,17 @@ CREATE TABLE project (
     created_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL,
     created_at         timestamptz  NOT NULL DEFAULT now(),
     updated_at         timestamptz  NOT NULL DEFAULT now(),
-    CONSTRAINT project_name_uq UNIQUE (name),
+    -- last 4 characters of the current key, shown masked (SCR-04); NULL for keys created before V13
+    token_hint         char(4)      CHECK (token_hint ~ '^[A-Za-z0-9_-]{4}$'),
+    token_created_at   timestamptz  NOT NULL DEFAULT now(),
     CONSTRAINT project_token_sha256_uq UNIQUE (token_sha256),
     CHECK (updated_at >= created_at)
 );
+-- names are unique without regard to letter case (ERR-03)
+CREATE UNIQUE INDEX project_name_lower_uq ON project (lower(name));
 COMMENT ON TABLE project IS 'A connected application whose SQL is collected';
+COMMENT ON COLUMN project.token_hint IS 'Last 4 characters of the current access key, shown masked; NULL for keys created before V13';
+COMMENT ON COLUMN project.token_created_at IS 'When the current access key was created';
 
 CREATE TABLE database_snapshot (
     id                    bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
