@@ -88,6 +88,17 @@
   --shadow-overlay: 0 4px 16px color-mix(in srgb, var(--color-overlay-scrim) 8%, transparent),
     0 1px 2px color-mix(in srgb, var(--color-overlay-scrim) 6%, transparent);
   --overlay-scrim-opacity: 0.4;
+
+  /* Motion (section 6.7, D22): short and functional, the same values as the Figma prototype; never on charts or
+     numbers. Ease out and ease in and out are the Figma curves of the same names. */
+  --motion-duration-fast: 120ms;    /* buttons: hover and press */
+  --motion-duration-dialog: 180ms;  /* dialogs and the overlay behind them */
+  --motion-duration-base: 200ms;    /* detail pane, messages, verdict, SCR-08 steps, expand and collapse */
+  --motion-ease-out: cubic-bezier(0, 0, 0.58, 1);
+  --motion-ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+  --motion-distance: 16px;          /* slide of the detail pane */
+  --motion-distance-small: 8px;     /* slide of messages */
+  --motion-scale-from: 0.96;        /* dialogs grow from 96 % */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -162,4 +173,16 @@
   --color-type-fullscan-text: #7FD3F4;
   --color-type-fullscan-bg: #0F2832;
   --overlay-scrim-opacity: 0.6;
+}
+
+/* "Reduce motion" turns every transition and animation off: durations 0, no slide, no scale. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0ms;
+    --motion-duration-dialog: 0ms;
+    --motion-duration-base: 0ms;
+    --motion-distance: 0px;
+    --motion-distance-small: 0px;
+    --motion-scale-from: 1;
+  }
 }

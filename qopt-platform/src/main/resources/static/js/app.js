@@ -210,12 +210,17 @@
   // focus survives a swap: the element named by pendingFocus, else the element that had focus before the swap
   // replaced it (a fast Escape right after Enter would otherwise leave focus on the page body)
   var focusBeforeSwap = null;
+  var hadPane = false;
   document.addEventListener("htmx:beforeSwap", function (event) {
+    hadPane = Boolean(document.querySelector("[data-pane]"));
     var active = document.activeElement;
     var target = event.detail.target;
     focusBeforeSwap = active && active.id && target && target.contains(active) ? active.id : null;
   });
   document.addEventListener("htmx:afterSwap", function () {
+    // the pane slides in only when it opens, not when a filter or the next problem replaces it (section 6.7)
+    var pane = document.querySelector("[data-pane]");
+    if (pane && !hadPane) { pane.classList.add("motion-enter"); }
     var id = pendingFocus || (document.activeElement === document.body ? focusBeforeSwap : null);
     pendingFocus = null;
     focusBeforeSwap = null;

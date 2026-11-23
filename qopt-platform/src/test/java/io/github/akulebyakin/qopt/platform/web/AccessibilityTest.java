@@ -277,7 +277,15 @@ class AccessibilityTest {
             page.fill("#reject-reason", "too slow");
             page.waitForSelector("#reject-dialog[open]");
         }
+        settle(page);
         return page;
+    }
+
+    /** Waits until the entrance motion (section 6.7) has finished, so checks see the resting state. */
+    private static void settle(Page page) {
+        page.waitForFunction("""
+                () => document.getAnimations().every(a => a.playState !== 'running'
+                  || a.effect.getComputedTiming().iterations === Infinity)""");
     }
 
     @SuppressWarnings("unchecked")
@@ -461,19 +469,50 @@ class AccessibilityTest {
         }
     }
 
-    /** Row 23: with "reduce motion" the spinner and skeleton do not animate. */
+    /**
+     * Row 23 and section 6.7: motion uses the tokens (120, 180 and 200 ms), no animation is longer than 200 ms, charts
+     * and numbers never move, and with "reduce motion" every duration is 0 and the spinner stops.
+     */
     @Test
-    void reducedMotionStopsAnimation() {
-        BrowserContext context = browser.newContext(new Browser.NewContextOptions()
-                .setReducedMotion(com.microsoft.playwright.options.ReducedMotion.REDUCE).setBaseURL(HOST));
-        context.route(HOST + "/**", route -> serve(route, "DEVELOPER"));
-        Page page = context.newPage();
-        page.navigate(HOST + SCREENS.get("SCR-05 problems").path());
-        Object duration = page.evaluate("""
-                () => { const s = document.createElement('span'); s.className = 'icon spin'; document.body.append(s);
-                  return getComputedStyle(s).animationDuration; }""");
-        assertThat((String) duration).isIn("0.01ms", "1e-05s", "0s");
-        context.close();
+    void motionIsShortAndStopsWithReduceMotion() {
+        for (var reduce : List.of(com.microsoft.playwright.options.ReducedMotion.NO_PREFERENCE,
+                com.microsoft.playwright.options.ReducedMotion.REDUCE)) {
+            boolean off = reduce == com.microsoft.playwright.options.ReducedMotion.REDUCE;
+            BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+                    .setViewportSize(1440, 900).setReducedMotion(reduce).setBaseURL(HOST));
+            context.route(HOST + "/**", route -> serve(route, "TECH_LEAD"));
+            Page page = context.newPage();
+            page.navigate(HOST + SCREENS.get("SCR-09 result, tech lead").path());
+            Object tokens = page.evaluate("""
+                    () => { const s = getComputedStyle(document.documentElement);
+                      return ['fast', 'dialog', 'base'].map(t => s.getPropertyValue('--motion-duration-' + t).trim()).join(' '); }""");
+            assertThat(tokens).as("motion tokens").isEqualTo(off ? "0ms 0ms 0ms" : "120ms 180ms 200ms");
+            // what runs while the result loads and the reject dialog opens
+            page.click("button[data-dialog-open=reject-dialog]");
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> running = (List<Map<String, Object>>) page.evaluate("""
+                    () => document.getAnimations().filter(a => a.effect.getComputedTiming().iterations !== Infinity)
+                      .map(a => { const t = a.effect.target; const el = t && (t.nodeType === 1 ? t : null);
+                        return { duration: a.effect.getComputedTiming().duration,
+                                 where: el ? el.tagName + '.' + el.className : String(t),
+                                 chart: !!(el && el.closest('svg.chart, .metrics, .key-numbers, .share')) }; })""");
+            for (Map<String, Object> a : running) {
+                assertThat(((Number) a.get("duration")).doubleValue()).as("duration of " + a.get("where"))
+                        .isLessThanOrEqualTo(off ? 0.01 : 200);
+                assertThat(a.get("chart")).as("chart or number animated: " + a.get("where")).isEqualTo(false);
+            }
+            Object button = page.evaluate("getComputedStyle(document.querySelector('.btn')).transitionDuration");
+            assertThat((String) button).as("button feedback").startsWith(off ? "1e-05s" : "0.12s");
+            Object dialog = page.evaluate("getComputedStyle(document.querySelector('#reject-dialog')).transitionDuration");
+            assertThat((String) dialog).as("dialog").startsWith(off ? "1e-05s" : "0.18s");
+            Object spinner = page.evaluate("""
+                    () => { const s = document.createElement('span'); s.className = 'icon spin'; document.body.append(s);
+                      return getComputedStyle(s).animationDuration; }""");
+            if (off) {
+                assertThat((String) spinner).isIn("0.01ms", "1e-05s", "0s");
+            }
+            context.close();
+        }
     }
 
     /**

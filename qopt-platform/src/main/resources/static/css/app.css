@@ -262,6 +262,8 @@ img, svg { display: block; }
 .problems-table .problem-row { cursor: pointer; }
 .problems-table .problem-row.is-selected td { background: var(--color-nav-active-bg); }
 .problems-table .problem-row.is-selected td:first-child { box-shadow: inset 3px 0 0 var(--color-indicator); }
+/* muted text on the selected background would be 4.47:1 in Light; secondary keeps 6.6:1 in both modes */
+.is-selected, [aria-current="page"] { --color-text-muted: var(--color-text-secondary); }
 .problem-cell { display: flex; flex-direction: column; gap: var(--spacing-4); min-width: 0; }
 .row-link { color: var(--color-text-primary); font: var(--type-body-strong); text-decoration: none; }
 .row-link:hover { text-decoration: underline; }
@@ -428,6 +430,65 @@ th[aria-sort] .sort { color: var(--color-text-primary); }
 .table td.actions { white-space: nowrap; text-align: right; }
 .is-inactive td { color: var(--color-text-muted); }
 
+/* ---- Motion (section 6.7, D22): only where it shows what changed after an action; durations and curves are tokens,
+   so "reduce motion" (tokens.css) turns everything off. Charts and numbers never move. ---- */
+.btn, .icon-btn {
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+.btn:active:not(:disabled):not([aria-disabled="true"]), .icon-btn:active:not(:disabled) { transform: translateY(1px); }
+
+/* detail pane on Problems: slides in and fades in when it opens (app.js adds .motion-enter only on opening) */
+@keyframes pane-in { from { opacity: 0; transform: translateX(var(--motion-distance)); } }
+.detail-pane.motion-enter { animation: pane-in var(--motion-duration-base) var(--motion-ease-out); }
+
+/* dialogs and the overlay: fade and grow from 96 % on open, the reverse on close */
+.dialog {
+  transition: opacity var(--motion-duration-dialog) var(--motion-ease-out),
+    transform var(--motion-duration-dialog) var(--motion-ease-out),
+    overlay var(--motion-duration-dialog) allow-discrete, display var(--motion-duration-dialog) allow-discrete;
+}
+.dialog:not([open]) { opacity: 0; transform: scale(var(--motion-scale-from)); }
+.dialog::backdrop {
+  transition: opacity var(--motion-duration-dialog) var(--motion-ease-out),
+    overlay var(--motion-duration-dialog) allow-discrete, display var(--motion-duration-dialog) allow-discrete;
+}
+.dialog:not([open])::backdrop { opacity: 0; }
+@starting-style {
+  .dialog[open] { opacity: 0; transform: scale(var(--motion-scale-from)); }
+  .dialog[open]::backdrop { opacity: 0; }
+}
+
+/* success and error messages: toasts rise from below, banners and field errors drop from above */
+@keyframes message-in-up { from { opacity: 0; transform: translateY(var(--motion-distance-small)); } }
+@keyframes message-in-down { from { opacity: 0; transform: translateY(calc(-1 * var(--motion-distance-small))); } }
+.toast { animation: message-in-up var(--motion-duration-base) var(--motion-ease-out); }
+.banner[role="alert"], .banner[role="status"], .field-error { animation: message-in-down var(--motion-duration-base) var(--motion-ease-out); }
+
+/* verdict on the result: fades in when the result loads; the numbers and charts next to it do not move */
+@keyframes fade-in { from { opacity: 0; } }
+.verdict-block { display: flex; flex-direction: column; gap: var(--spacing-12);
+  animation: fade-in var(--motion-duration-base) var(--motion-ease-out); }
+
+/* SCR-08: the polled progress card cross-fades to the next step (htmx swap with a view transition) */
+.progress-card { view-transition-name: progress; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(progress), ::view-transition-old(progress), ::view-transition-new(progress) {
+  animation-duration: var(--motion-duration-base); animation-timing-function: var(--motion-ease-in-out); }
+
+/* "Measured runs", "Execution plans", "Conditions" and other details: smooth expand and collapse where the browser
+   supports ::details-content; elsewhere they open at once */
+.details-card details, .result-main details, .scan-block details { interpolate-size: allow-keywords; }
+.details-card details::details-content, .result-main details::details-content, .scan-block details::details-content {
+  block-size: 0; overflow: clip; overflow-clip-margin: 4px;
+  transition: block-size var(--motion-duration-base) var(--motion-ease-in-out),
+    content-visibility var(--motion-duration-base) allow-discrete;
+}
+.details-card details[open]::details-content, .result-main details[open]::details-content,
+.scan-block details[open]::details-content { block-size: auto; }
+
 /* ---- Small screens and zoom (WCAG 1.4.10) ---- */
 @media (max-width: 1279px) {
   .shell { grid-template-columns: 64px minmax(0, 1fr); }
@@ -448,6 +509,8 @@ th[aria-sort] .sort { color: var(--color-text-primary); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after, ::backdrop, ::details-content { animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .skeleton-delayed { opacity: 1; }
 }
