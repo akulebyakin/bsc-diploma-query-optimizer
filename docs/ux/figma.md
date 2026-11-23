@@ -33,7 +33,7 @@ Every component set has a description (purpose, screens, reason) and a Figma ann
 
 ## How it was checked
 - Each component group was screenshotted in Figma after it was built and fixed until nothing was clipped, overlapping or misaligned.
-- No colour on page 02 is outside the variables, except the white gap of the focus ring and the translucent hatching in the query strip, which use the same variables with opacity.
+- A script over page 02 checked 1,726 solid fills and strokes: every one is bound to a colour variable (after binding 63 leftover default fills in the icon board). Effects are not colour tokens in 6.2: the pressed inner shadow and `shadow/overlay` use a fixed neutral shadow colour; the focus ring's colours are bound to `color/bg/surface` and `color/action/primary`.
 - Contrast values on the board are copied from the script output; the script passes (exit code 0).
 
 ## Exports
