@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!--/* Shared components of the UX specification 6.5. Each fragment uses only the classes of css/app.css. */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* Lucide icon from icons/sprite.svg; always next to a text label or inside a control with an accessible name. */-->
+<svg th:fragment="icon(name)" class="icon" aria-hidden="true" focusable="false"><use th:attr="href=@{/icons/sprite.svg} + '#' + ${name}"></use></svg>
+
+<!--/* Banner: icon + title + optional text; errors are announced as alerts, others politely (5.11). */-->
+<div th:fragment="banner(tone, title, text)" th:class="'banner banner-' + ${tone}"
+     th:attr="role=${tone == 'error'} ? 'alert' : 'status'" tabindex="-1" data-focus-on-load>
+  <svg th:replace="~{:: icon(${tone == 'error'} ? 'circle-alert' : (${tone == 'warning'} ? 'triangle-alert' : (${tone == 'success'} ? 'circle-check' : 'info')))}"></svg>
+  <div class="banner-body">
+    <p class="banner-title" th:text="${title}">Title</p>
+    <p class="banner-text" th:if="${text != null and !#strings.isEmpty(text)}" th:text="${text}">Text</p>
+  </div>
+</div>
+
+<!--/* Page header: one h1 per page, optional subtitle (5.1). */-->
+<header th:fragment="pageHeader(title, subtitle)" class="page-header">
+  <div class="page-header-text">
+    <h1 th:text="${title}">Title</h1>
+    <p th:if="${subtitle != null}" th:text="${subtitle}">Subtitle</p>
+  </div>
+</header>
+
+<!--/* Empty state: a reason and at most one next action (section 7). */-->
+<section th:fragment="emptyState(message, actionLabel, actionHref)" class="card empty-state">
+  <svg th:replace="~{:: icon('inbox')}"></svg>
+  <p th:text="${message}">Nothing here yet.</p>
+  <a th:if="${actionLabel != null}" class="btn btn-primary" th:href="@{${actionHref}}" th:text="${actionLabel}">Action</a>
+</section>
+
+<!--/* Chip: status with icon and word, never colour alone (6.1). */-->
+<span th:fragment="chip(tone, iconName, label)" th:class="'chip chip-' + ${tone}">
+  <th:block th:if="${iconName != null}"><svg th:replace="~{:: icon(${iconName})}"></svg></th:block><span th:text="${label}">Label</span>
+</span>
+
+<!--/* Skeleton rows, shown only after 300 ms (section 7); place inside an element with hx-indicator. */-->
+<div th:fragment="skeletonRows(count)" class="htmx-indicator skeleton-delayed" aria-hidden="true">
+  <div th:each="i : ${#numbers.sequence(1, count)}" class="card-pad" style="display:flex;gap:24px">
+    <span class="skeleton" style="width:72px"></span><span class="skeleton" style="flex:1"></span><span class="skeleton" style="width:96px"></span>
+  </div>
+</div>
+
+<!--/* Button with a loading spinner; pair with hx-disabled-elt="this" or plain form submit. */-->
+<button th:fragment="submitButton(variant, label)" type="submit" th:class="'btn btn-' + ${variant}">
+  <svg class="icon spinner" aria-hidden="true" focusable="false"><use th:attr="href=@{/icons/sprite.svg} + '#loader-circle'"></use></svg>
+  <span th:text="${label}">Label</span>
+</button>
+
+<!--/* Dialog: native modal dialog; focus moves in, Esc cancels, focus returns to the trigger (js/app.js). */-->
+<dialog th:fragment="modalDialog(id, title, body)" th:id="${id}" class="dialog" th:attr="aria-labelledby=${id} + '-title'">
+  <div class="dialog-header">
+    <h2 th:id="${id} + '-title'" th:text="${title}">Title</h2>
+    <button type="button" class="icon-btn" aria-label="Close" data-dialog-close>
+      <svg th:replace="~{:: icon('x')}"></svg>
+    </button>
+  </div>
+  <th:block th:insert="${body}"></th:block>
+</dialog>
+
+</body>
+</html>

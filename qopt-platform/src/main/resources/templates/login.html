@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!--/* SCR-01 Sign in (UX specification 5.2): messages V-01..V-03 under the fields, ERR-01/ERR-02 in an error banner,
+       I-01/I-02 in an info banner; after an error the banner gets the focus, then the first invalid field. */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - Query Optimizer</title>
+  <link rel="stylesheet" th:href="@{/css/tokens.css}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body>
+<main id="main" class="signin">
+  <div class="signin-column">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Query Optimizer</span></div>
+    <div class="signin-intro">
+      <h1>Sign in</h1>
+      <p>Find slow database queries and test fixes before you apply them.</p>
+    </div>
+
+    <form class="card signin-form" method="post" th:action="@{/login}" novalidate>
+      <th:block th:if="${banner != null}">
+        <div th:replace="~{fragments/components :: banner(${banner.tone()}, ${banner.title()}, ${banner.text()})}"
+             data-focus-on-load></div>
+      </th:block>
+
+      <div class="field" th:classappend="${emailError != null} ? 'is-invalid'">
+        <label class="field-label" for="email">E-mail address</label>
+        <div class="control control-lg">
+          <input id="email" name="email" type="email" autocomplete="username" required maxlength="254"
+                 th:value="${email}" data-validate
+                 th:attr="data-msg-required=#{msg.V-01}, data-msg-format=#{msg.V-02},
+                          aria-invalid=${emailError != null}" aria-describedby="email-error">
+        </div>
+        <p id="email-error" class="field-error" th:attr="hidden=${emailError == null} ? 'hidden' : null">
+          <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg>
+          <span th:text="${emailError}"></span>
+        </p>
+      </div>
+
+      <div class="field" th:classappend="${passwordError != null} ? 'is-invalid'">
+        <label class="field-label" for="password">Password</label>
+        <div class="control control-lg">
+          <input id="password" name="password" type="password" autocomplete="current-password" required
+                 data-validate th:attr="data-msg-required=#{msg.V-03}, aria-invalid=${passwordError != null}"
+                 aria-describedby="password-error">
+          <button type="button" class="toggle" data-password-toggle="password" aria-pressed="false"
+                  aria-controls="password">Show</button>
+        </div>
+        <p id="password-error" class="field-error" th:attr="hidden=${passwordError == null} ? 'hidden' : null">
+          <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg>
+          <span th:text="${passwordError}"></span>
+        </p>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg btn-block">
+        <svg class="icon spinner" aria-hidden="true" focusable="false"><use th:attr="href=@{/icons/sprite.svg} + '#loader-circle'"></use></svg>
+        <span>Sign in</span>
+      </button>
+      <p class="signin-help">Forgot your password? Ask your administrator.</p>
+    </form>
+  </div>
+</main>
+</body>
+</html>

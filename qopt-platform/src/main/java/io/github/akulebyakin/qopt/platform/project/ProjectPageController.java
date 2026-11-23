@@ -1,10 +1,14 @@
 package io.github.akulebyakin.qopt.platform.project;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import io.github.akulebyakin.qopt.platform.web.ShellFactory;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -22,6 +26,15 @@ class ProjectPageController {
     String list(Model model) {
         model.addAttribute("projects", projects.list());
         return "projects";
+    }
+
+    /** Project switcher: remembers the chosen project for this session and opens the project's home. */
+    @GetMapping("/projects/{id}/select")
+    String select(@PathVariable long id, HttpSession session) {
+        if (projects.list().stream().anyMatch(p -> p.id() == id)) {
+            session.setAttribute(ShellFactory.CURRENT_PROJECT, id);
+        }
+        return "redirect:/";
     }
 
     @PostMapping("/projects")

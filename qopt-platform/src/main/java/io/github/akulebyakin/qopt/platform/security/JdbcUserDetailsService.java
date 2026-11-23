@@ -28,6 +28,6 @@ public class JdbcUserDetailsService implements UserDetailsService {
                 .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name()))
                 .toList();
         return new PlatformUser(user.id(), user.email().toLowerCase(java.util.Locale.ROOT), user.passwordHash(),
-                user.active(), authorities);
+                user.active(), authorities, user.fullName());
     }
 }

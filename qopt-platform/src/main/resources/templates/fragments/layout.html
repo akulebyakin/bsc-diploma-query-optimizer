@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!--/* App shell (UX specification 3.2, 5.1, 6.5): skip link, sidebar with project switcher, five sections and the
+       account menu, the page content, the toast region and the connection banner (ERR-13).
+       Usage: <html th:replace="~{fragments/layout :: page(title='Projects', nav='projects', content=~{::content})}"> */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:fragment="page(title, nav, content)">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${shell != null and shell.currentProject() != null and nav != 'projects'}
+                  ? ${title} + ' - ' + ${shell.currentProject().name()} + ' - Query Optimizer'
+                  : ${title} + ' - Query Optimizer'">Query Optimizer</title>
+  <link rel="stylesheet" th:href="@{/css/tokens.css}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  <meta name="csrf-header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+  <meta name="csrf-token" th:if="${_csrf != null}" th:content="${_csrf.token}">
+  <script defer th:src="@{/webjars/htmx.org/2.0.6/dist/htmx.min.js}"></script>
+  <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<div id="connection-banner" class="banner banner-error connection-banner" role="alert" hidden>
+  <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg>
+  <div class="banner-body"><p class="banner-title" th:text="#{msg.ERR-13}">Connection to the platform lost.</p></div>
+</div>
+
+<div class="shell" th:if="${shell != null}">
+  <aside class="sidebar" aria-label="Main">
+    <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span><span>Query Optimizer</span></a>
+
+    <details class="switcher">
+      <summary>
+        <span class="switcher-label">
+          <small>Project</small>
+          <span th:text="${shell.currentProject() != null} ? ${shell.currentProject().name()} : 'No project'">Spring PetClinic</span>
+        </span>
+        <svg th:replace="~{fragments/components :: icon('chevron-down')}"></svg>
+      </summary>
+      <div class="switcher-menu">
+        <a th:each="p : ${shell.projects()}" class="menu-item" th:href="@{/projects/{id}/select(id=${p.id()})}"
+           th:attr="aria-current=${shell.currentProject() != null and shell.currentProject().id() == p.id()} ? 'true' : null"
+           th:text="${p.name()}">Spring PetClinic</a>
+        <a class="menu-item" th:href="@{/projects}"><strong>All projects</strong></a>
+      </div>
+    </details>
+
+    <nav class="nav" aria-label="Sections">
+      <a class="nav-item" th:href="@{${shell.sectionUrl('problems')}}" th:attr="aria-current=${nav == 'problems'} ? 'page' : null">
+        <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg><span>Problems</span></a>
+      <a class="nav-item" th:href="@{${shell.sectionUrl('suggestions')}}" th:attr="aria-current=${nav == 'suggestions'} ? 'page' : null">
+        <svg th:replace="~{fragments/components :: icon('lightbulb')}"></svg><span>Suggestions</span></a>
+      <a class="nav-item" th:href="@{${shell.sectionUrl('verifications')}}" th:attr="aria-current=${nav == 'verifications'} ? 'page' : null">
+        <svg th:replace="~{fragments/components :: icon('flask-conical')}"></svg><span>Verifications</span></a>
+      <a class="nav-item" th:href="@{${shell.sectionUrl('settings')}}" th:attr="aria-current=${nav == 'settings'} ? 'page' : null">
+        <svg th:replace="~{fragments/components :: icon('sliders-horizontal')}"></svg><span>Project settings</span></a>
+      <a class="nav-item" sec:authorize="hasRole('ADMINISTRATOR')" th:href="@{${shell.sectionUrl('administration')}}"
+         th:attr="aria-current=${nav == 'administration'} ? 'page' : null">
+        <svg th:replace="~{fragments/components :: icon('users')}"></svg><span>Administration</span></a>
+    </nav>
+
+    <div class="account">
+      <span class="avatar" aria-hidden="true" th:text="${shell.initials()}">AP</span>
+      <span class="account-who">
+        <strong th:text="${shell.maskedName()}">A. P.</strong>
+        <small th:text="${shell.roles()}">Tech lead</small>
+      </span>
+      <form method="post" th:action="@{/logout}">
+        <button type="submit" class="icon-btn" aria-label="Sign out" title="Sign out">
+          <svg th:replace="~{fragments/components :: icon('log-out')}"></svg>
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <main id="main" class="main" tabindex="-1">
+    <div id="page-alerts" aria-live="polite"></div>
+    <th:block th:insert="${content}"></th:block>
+  </main>
+</div>
+
+<main id="main" class="main" tabindex="-1" th:if="${shell == null}">
+  <div id="page-alerts" aria-live="polite"></div>
+  <th:block th:insert="${content}"></th:block>
+</main>
+
+<div id="toast-region" class="toast-region" aria-live="polite"></div>
+</body>
+</html>
