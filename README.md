@@ -8,6 +8,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `CONTEXT.md` - one-page summary of the project and current state
 - `AGENTS.md` - rules for any agent or contributor
 - `PLAN.md` - roadmap; GitHub Project: https://github.com/users/akulebyakin/projects/5
+- **`docs/ux/` - UX Design Specification (research and personas, scenarios, navigation scheme, screens with validation and error texts, visual style and components, usability test plan, accessibility checklist); start at [`docs/ux/README.md`](docs/ux/README.md)**
 - `LOG.md` - session journal
 - `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
@@ -16,6 +17,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 ```
 docs/university/     university requirements, deadlines, topic application
 docs/decisions/      architecture and scope decisions (ADR)
+docs/ux/             UX design specification, user flows, sitemap (+ sources)
 docs/requirements/   backlog, KPI and NFR, risks
 docs/thesis/         thesis documents and notes
 docs/diagrams/       AS-IS, TO-BE, context, sequence, mockups (+ sources)

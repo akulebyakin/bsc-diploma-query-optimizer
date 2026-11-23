@@ -1,0 +1,69 @@
+%% Navigation scheme: sections, transitions, roles and states
+flowchart TB
+    classDef guest fill:#F3F4F6,stroke:#374151,color:#111827
+    classDef main fill:#EFF6FF,stroke:#1D4ED8,color:#111827
+    classDef detail fill:#FFFFFF,stroke:#1D4ED8,color:#111827
+    classDef modal fill:#FFFFFF,stroke:#6B7280,stroke-dasharray:4 3,color:#111827
+    classDef admin fill:#FAF5FF,stroke:#6B21A8,color:#111827
+    classDef sys fill:#FEF2F2,stroke:#991B1B,color:#111827
+    classDef later fill:#FFFFFF,stroke:#9CA3AF,stroke-dasharray:2 2,color:#4B5563
+
+    subgraph G["Not signed in (guest)"]
+        SCR01["SCR-01 Sign in"]:::guest
+    end
+
+    subgraph APP["Signed in: sidebar on every page + project switcher"]
+        SB(["Sidebar on every page: project switcher, Problems, Suggestions,<br/>Verifications, Project settings, Administration (admin only)"]):::main
+        SCR02["SCR-02 Projects<br/>(all projects)"]:::main
+        SCR03["SCR-03 Register project<br/>dialog, admin only"]:::modal
+        SCR05["SCR-05 Problems<br/>(home of a project)"]:::main
+        SCR06["SCR-06 Problem details"]:::detail
+        SCR07["SCR-07 Verify suggestion"]:::detail
+        SCR08["SCR-08 Verification progress"]:::detail
+        SCR09["SCR-09 Verification result<br/>+ decision panel"]:::detail
+        DLG1["Accept / Reject dialog<br/>tech lead only"]:::modal
+        DLG2["Cancel verification<br/>confirm dialog"]:::modal
+        SCR10["SCR-10 Suggestions"]:::main
+        SCR11["SCR-11 Verifications"]:::main
+        subgraph PS["Project settings (tabs)"]
+            SCR04["SCR-04 Connection<br/>access key, setup steps"]:::main
+            SCR12["SCR-12 Database copies<br/>add: DBA only"]:::main
+        end
+        SCR15["SCR-15 Live view<br/>(US6.1, Should, later)"]:::later
+    end
+
+    subgraph ADM["Administration (Administrator only)"]
+        SCR13["SCR-13 Users and roles"]:::admin
+        DLG3["Add or edit user dialog"]:::modal
+    end
+
+    subgraph SYS["System pages (any state)"]
+        SCR14["SCR-14 Access denied / Not found /<br/>Something went wrong / Session expired"]:::sys
+    end
+
+    SCR01 -- "sign in" --> SCR05
+    SCR01 -- "first sign-in, no project" --> SCR02
+    SB -- "All projects" --> SCR02
+    SB --> SCR05
+    SB --> SCR10
+    SB --> SCR11
+    SB --> SCR04
+    SB -- "admin only" --> SCR13
+    SCR02 -- "Register project" --> SCR03 -- "key copied" --> SCR04
+    SCR02 -- "open project" --> SCR05
+    SCR05 -- "row" --> SCR06
+    SCR06 -- "Verify" --> SCR07 -- "Start" --> SCR08
+    SCR08 -- "Cancel" --> DLG2 --> SCR06
+    SCR08 -- "done" --> SCR09
+    SCR09 -- "Accept / Reject" --> DLG1 --> SCR09
+    SCR09 -- "Verify again" --> SCR07
+    SCR09 -- "Open problem" --> SCR06
+    SCR10 -- "row" --> SCR09
+    SCR10 -- "untested row: Verify" --> SCR07
+    SCR11 -- "running row" --> SCR08
+    SCR11 -- "finished row" --> SCR09
+    SCR04 -- "first queries received" --> SCR05
+    SCR07 -- "no database copy: link" --> SCR12
+    SCR13 --> DLG3
+    APP -. "session ends" .-> SCR01
+    APP -. "403 / 404 / 500" .-> SCR14

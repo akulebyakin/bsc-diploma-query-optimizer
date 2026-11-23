@@ -1,0 +1,915 @@
+# UX Design Specification
+
+**Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient Database Queries in Java Applications**
+
+Author: Andrei Kulebiakin. Stage 3 (Build and Get Assessed), UX part. Language: English.
+
+This document describes who the users are, what they need, how they move through the platform, what every key
+screen contains, which errors it prevents and reports, and how it looks. The screens are drawn in Figma from this
+specification (Figma file "Query Optimizer UX", see section 8). Every diagram and screen carries an ID, and the IDs
+link the parts: **scenario step (SC1.3) -> navigation node (SCR-03) -> screen (SCR-03) -> message (V-04)**.
+
+All values on screens are examples from the Spring PetClinic test application (`bench/petclinic/README.md`), not
+measurements. Research findings are reported only from real sources (section 2.2); usability test results do not
+exist yet and are marked as such (section 9).
+
+## Contents
+1. [Product context](#1-product-context)
+2. [User research and personas](#2-user-research-and-personas)
+3. [Navigation scheme (information architecture)](#3-navigation-scheme-information-architecture)
+4. [Key scenarios](#4-key-scenarios)
+5. [Screens](#5-screens)
+6. [Visual style and component library](#6-visual-style-and-component-library)
+7. [Exception handling: loading, empty, errors](#7-exception-handling-loading-empty-errors)
+8. [Figma file and interactive prototype](#8-figma-file-and-interactive-prototype)
+9. [Usability testing](#9-usability-testing)
+10. [Decision log](#10-decision-log)
+11. [Traceability](#11-traceability)
+12. [Accessibility checklist (WCAG 2.2 AA)](#12-accessibility-checklist-wcag-22-aa)
+
+**Where each assessment criterion is answered**
+
+| Criterion | Section |
+|---|---|
+| 2-3 key scenarios with alternative flows, errors and successful ending | 4 (diagrams `diagrams/sc1..sc3`) |
+| Visual style: palette, typography, grid, components and states | 6 |
+| At least 3 key screens with error messages and validation | 5.3-5.9, message catalogue 5.10 |
+| User research and personas | 2 |
+| Usability testing (plan, metrics, results template) | 9 |
+| Navigation scheme with sections, transitions, roles and states | 3 |
+| Interactive prototype | 8 |
+| Accessibility; empty states, network errors, loading | 12, 7 |
+| Short justification of every UX decision | "Why" lines in each section, decision log 10 |
+
+## 1. Product context
+
+The platform finds inefficient SQL in Spring Boot and Hibernate applications (repeated "N+1" queries, full table
+scans), proposes a fix (an index or an ORM change) and **tests each fix on a separate copy of the database** with
+repeated runs before anyone trusts it (ADR 0001, ADR 0005, ADR 0006). The user interface is a server-rendered web
+application (Spring Boot, Thymeleaf, htmx; ADR 0007), used on a desktop or laptop screen.
+
+Scope that shapes the interface:
+- Verification in the first release covers **read queries** (`SELECT`). Suggestions that change data are shown,
+  but cannot be verified yet (screen SCR-06, message I-06).
+- The platform never connects to and never changes the production database; changes are applied by the team
+  outside the platform (US5.5 is Won't). The interface repeats this where users could worry (SCR-07, SCR-08).
+- The AI assistant (US3.4) is **optional and off by default**. When it is off, the interface shows nothing about
+  it (no disabled buttons). When an administrator turns it on, its text is labelled "Generated, not tested".
+- Values inside queries are hidden before they leave the application (US1.4). The interface shows `?` in their
+  place and says so when the first data arrive (SCR-04).
+
+**Words used in the interface.** The interface uses plain words and explains every abbreviation once.
+
+| Interface word | Meaning | Code in the database (`docs/database`) |
+|---|---|---|
+| Project | One connected application | `project` |
+| Access key | Secret the application uses to send queries | `project.token_sha256` (only its hash is stored) |
+| Problem | A detected inefficiency: "Repeated queries (N+1)" or "Full table scan" | `problem`, `N_PLUS_ONE`, `FULL_SCAN` |
+| Suggestion | A proposed fix: "Add index", "Fix repeated queries", "Rewrite query" | `recommendation`, `CREATE_INDEX`, `N_PLUS_ONE_FIX`, `QUERY_REWRITE` |
+| Database copy | A registered `pg_dump` file restored into a fresh container for testing | `database_snapshot` |
+| Verification | Testing a suggestion on a database copy: runs before and after the change | `verification_run` |
+| Verdict | Result of a verification: Improves, No meaningful effect, Makes it worse, Inconclusive | `IMPROVES`, `NEUTRAL`, `DEGRADES`, `INCONCLUSIVE` |
+| Suggestion status | Not tested, Tested, Accepted, Rejected | `UNVERIFIED`, `VERIFIED`, `ACCEPTED`, `REJECTED` |
+| Run | One replay of the recorded workload | `verification_measurement` |
+
+Why "Tested" and not "Verified" for `VERIFIED`: in the database `VERIFIED` means "a verification finished",
+whatever the verdict. Showing "Verified" next to "Makes it worse" would read as approval and could raise the share
+of harmful suggestions (KPI3). The interface therefore shows "Tested" plus the verdict chip (decision D4).
+
+## 2. User research and personas
+
+### 2.1 Research goals and questions
+**Goal:** understand how backend teams find and fix slow database queries today, what they lack, and what they
+need to trust a suggested fix, so that the screens support these steps in the right order.
+
+| ID | Research question | Used for |
+|---|---|---|
+| RQ-U1 | How do developers get from a slow endpoint to the code that runs the slow query, and how long does it take? | SCR-05, SCR-06 (place in code first) |
+| RQ-U2 | Which inefficiencies do they meet, and why are they missed before production? | Problem types and their explanation (SCR-06) |
+| RQ-U3 | Do they trust suggestions from tools, and what would make them trust one? | Verification and result screens (SCR-07 to SCR-09) |
+| RQ-U4 | Who decides whether a change is applied, and on what evidence? | Scenario SC3, decision panel |
+| RQ-U5 | Which constraints (privacy, safety of production) must the tool respect? | Hidden values, "production database is not touched" |
+
+### 2.2 Methods, sample and context
+The research reuses the elicitation of the BA block (Introduction, Methods; Section 1.1). No new data were
+collected for this document.
+
+| Method | Sample and context | What was recorded | Limitations |
+|---|---|---|---|
+| Informal conversations | 5 developers: backend developers, a tech lead and a principal software engineer, 5 to 20 years of experience; June-October 2026, in person and by video call | Role and experience only (no names, no recordings); notes on real cases | Small, convenience sample from the author's network; no fixed interview guide |
+| Online survey (Jotform, 8 questions) | Java developers; open; **n = 2** at the time of writing | Answers only; no names or e-mail addresses | Too small for any quantitative claim; reported qualitatively |
+| Published studies | Practitioner surveys and interviews [22] (19 database practitioners), [23] (industrial report), [24] (26 practitioners); studies of real ORM issues [3], [25] | - | Other organizations and partly other stacks |
+| Benchmarking of analogs | 5 tools on 6 criteria (BA Section 1.3, Appendix B.6) | Screenshots of the interfaces | Trials on a test application only |
+
+Reference numbers follow the BA document.
+
+**Why these methods:** conversations explain how the work is done and why; the survey checks the same questions
+in a fixed form; published studies give a wider base than one person's network; analogs show which interface
+patterns users already know. Each one alone is weak; together they point the same way (section 2.3).
+
+### 2.3 Analysis: insights, needs and problems
+Findings were grouped by research question (affinity grouping of notes); each insight has at least two sources.
+
+| ID | Insight | Sources | User need | Design response |
+|---|---|---|---|---|
+| IN1 | Finding the class and method behind a slow query is manual and slow: 15-60 minutes for one survey respondent, more than 4 hours for the other; in one conversation a monthly slowdown took hours to trace in a large code base. | Survey; conversation example 3; [3] | See the place in code next to the query | "Place in code" column in SCR-05 and call path in SCR-06 (D7) |
+| IN2 | Repeated queries and missing indexes look cheap on small data and appear only under load or in production. | Conversations 1 and 2; [3], [23] | See why something is a problem, not only that it is | Problem details show repeat count, share of time and a strip of the queries of one request (SCR-06) |
+| IN3 | Suggestions from index advisors, rule-based checks and AI tools are trusted "moderately" or "mostly", never fully. | Survey (both respondents); [25] | Evidence of the real effect before applying | Every suggestion starts as "Not tested"; only a measured verdict changes that (D4, D9) |
+| IN4 | Before-and-after checks are informal; few teams evaluate performance regularly and load tests take long to become reliable. | [24]; conversation 1 (fix found by hand, checked in production) | A repeatable check that states how certain it is | Result screen shows runs, spread and the 95% range in plain words (SCR-09) |
+| IN5 | Fixes are approved by a tech lead and indexes by a DBA; changes are applied through the normal code process. | BA Section 1.1 (AS-IS), stakeholder table 2.2, conversations | A clear decision step with a reason that others can read later | Decision panel with required reason for rejection (SC3, SCR-09) |
+| IN6 | Queries can contain personal data; production must not be touched. | BA Section 2.8; [17] | Confidence that the tool is safe to connect | Values hidden by default; "production database is not touched" note on SCR-07 and SCR-08 |
+| IN7 | Known tools show either detection without measured effect or advice based on planner estimates. | Benchmarking of 5 analogs (BA 1.3) | Familiar list-and-detail layout, plus what the analogs lack | Sidebar + list + detail layout; the measured result is the main screen, not an extra (D2) |
+
+### 2.4 Personas
+Two personas, built from the sources above. Only roles and experience were recorded, so the personas carry a role
+label instead of an invented name and photo. They are **illustrative**: the survey has two answers, and the
+personas must be checked again when more answers or the usability sessions (section 9) are available.
+
+**Persona 1. Backend developer who investigates** (from the survey, Table 2.3 of the BA document, and the
+conversations with backend developers)
+
+| Attribute | Description |
+|---|---|
+| Role and experience | Backend developer, 4 to more than 8 years of Java; Spring Boot and Hibernate on PostgreSQL |
+| Goal | Get from a slow endpoint to the query and the code behind it quickly; apply only fixes whose effect was measured |
+| Typical trigger | A report or an alert that an endpoint is slow |
+| Current tools | Hibernate query logging, monitoring and tracing, database statistics, execution plans read by hand, a profiler, code search |
+| Pains | Tracing a query to code takes from 15-60 minutes to more than 4 hours (IN1); repeated queries are missed in review (IN2); does not fully trust tool suggestions (IN3) |
+| Behaviour | Works from a list sorted by cost; opens details; wants the exact class and method; reads code blocks rather than prose |
+| What success looks like | Names the class and method behind the most expensive query and gets a fix with a measured effect |
+| Main scenario | SC2 |
+
+**Persona 2. Tech lead who decides** (from the conversations with a tech lead and a principal software engineer,
+the stakeholder analysis and [22], [24])
+
+| Attribute | Description |
+|---|---|
+| Role and experience | Tech lead or principal software engineer (the conversation sample had 5 to 20 years of experience); responsible for quality and regression risk |
+| Goal | Approve a fix only with evidence that it helps and does not harm; keep a record of why |
+| Typical trigger | A developer asks for a review of a fix |
+| Pains | Changes are applied without evidence of their effect (IN4); side effects such as slower writes are noticed late (BA P5); time of the team |
+| Behaviour | Looks for the verdict and how certain it is first, then the details; reads numbers, not colours; wants the reason for a decision saved |
+| What success looks like | Accepts or rejects a fix in a few minutes with a reason the team can read later |
+| Main scenario | SC3 |
+
+**Other roles (not personas).** DevOps engineer (connects the application, SC1; signs in with the Administrator
+role, as UC2 requires an administrator account), DBA (adds database copies; checks index suggestions), Administrator
+(users, roles, projects). Roles and rights: section 3.3.
+
+## 3. Navigation scheme (information architecture)
+
+### 3.1 Sitemap
+![Navigation scheme](diagrams/sitemap.png)
+
+*Figure 3.1. Navigation scheme: sections, main and secondary transitions, dialogs, roles. Source:
+`diagrams/sitemap.mmd`.*
+
+### 3.2 Navigation patterns
+| Pattern | Where | Why |
+|---|---|---|
+| **Left sidebar** (main menu) with 5 items: Problems, Suggestions, Verifications, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
+| **Project switcher** at the top of the sidebar | Every signed-in page | All data belong to one project; switching keeps the same section, so a user comparing projects does not lose their place |
+| **List -> detail** by clicking a table row (the whole row is a link) | Problems, Suggestions, Verifications | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
+| **Breadcrumbs** above the page title | Detail pages | Shows where the user is and gives one-click return (e.g. Problems / Visits loaded one pet at a time / Verify) |
+| **Tabs** | Project settings (Connection, Database copies); Administration (Users, Projects) | Related settings without extra sidebar items |
+| **Dialogs** (modal) | Register project, Accept or Reject, Cancel verification, Create new key, Add user | Short tasks that must be finished or cancelled; focus is kept inside the dialog |
+| **Filters in the URL** | Problems, Suggestions, Verifications | A filtered list can be shared and the browser Back button works |
+| No swipes, no hidden hover-only menus | Everywhere | Desktop use, keyboard and screen reader users |
+
+Section names are nouns in the plural for lists (Problems, Suggestions, Verifications), the same word is used in
+the sidebar, the page title and the breadcrumbs.
+
+### 3.3 Roles and what each one sees
+Roles come from `docs/database` (`role` table). A user can have several roles; rights add up.
+
+| Element | Guest | Developer | Tech lead | DBA | Administrator |
+|---|---|---|---|---|---|
+| Sign in (SCR-01) | yes | - | - | - | - |
+| Problems, Suggestions, Verifications (view) | no, redirected to SCR-01 | yes | yes | yes | yes |
+| "Verify" and "Verify again" buttons | - | yes | yes | yes | hidden unless also Developer |
+| "Cancel verification" | - | own verifications | any | own | - |
+| Decision panel: "Accept", "Reject", "Reopen decision" | - | hidden; status shown | yes | hidden | hidden |
+| Project settings > Connection (setup steps) | - | view, key hidden | view, key hidden | view, key hidden | yes, "Create new key" |
+| Project settings > Database copies | - | view | view | yes, "Add database copy" | view |
+| "Register project" on SCR-02 | - | hidden | hidden | hidden | yes |
+| Administration (sidebar item and pages) | - | hidden | hidden | hidden | yes |
+
+Why hide instead of disable: an action a role can never do is hidden, so the screen stays short; an action that the
+role can do but that is blocked right now (e.g. "Accept" when the verdict is not "Improves") is shown disabled
+with the reason next to it, so the user learns the rule (D10). The server checks every action again; a direct
+request without the role gets SCR-14 "Access denied" (US7.2).
+
+### 3.4 Screen states
+![Page states](diagrams/page-states.png)
+
+*Figure 3.2. States of every data page. Source: `diagrams/page-states.mmd`.*
+
+| State | How it looks | Applies to |
+|---|---|---|
+| Guest (not signed in) | Only SCR-01; any other address redirects to SCR-01 and returns to it after sign-in | All |
+| Signed in | Sidebar, project switcher, account menu (masked name, roles, "Sign out") | All except SCR-01 |
+| No project yet | SCR-02 with an empty state: Administrator sees "Register project", others see "Ask an administrator to add you to a project" (E-02) | SCR-02 |
+| Loading | Skeleton rows that keep the layout, shown after 300 ms; buttons that started the action show a spinner and are disabled | Lists, details |
+| Empty | Short reason and one next action (section 7) | Lists |
+| Filled | Data | All |
+| Error | Plain reason, "Try again", entered data and filters kept | All |
+| Long-running | Progress with steps and time left; page can be left (SCR-08) | Verification |
+| Session expired | Message I-02 on SCR-01, then back to the same page | All |
+
+### 3.5 Click depth of key tasks
+| Task | Path | Clicks from the Problems page |
+|---|---|---|
+| Find the code behind the most expensive query (KPI4) | Problems (sorted by share of time) -> place in code is in the first row; details one click | 0-1 |
+| Start verification of a suggestion | Problem row -> "Verify" -> "Start verification" | 3 |
+| See a verification result | Verifications -> row | 2 |
+| Decide on a tested suggestion | Suggestions (filter Tested) -> row -> "Accept" -> confirm | 4 |
+| Connect an application | Project switcher -> All projects -> "Register project" -> name -> "Register" -> "Copy" | 5 (once per project) |
+
+### 3.6 Status lifecycle
+![Status lifecycle](diagrams/status-lifecycle.png)
+
+*Figure 3.3. Suggestion and verification statuses as shown in the interface, with database codes. Source:
+`diagrams/status-lifecycle.mmd`.*
+
+## 4. Key scenarios
+
+Three scenarios cover the path from connection to decision. Each diagram uses the same legend: blue = screen,
+white = action outside the platform, grey diamond = decision, amber = alternative flow, red = error, green =
+successful ending. Every screen in the diagrams appears in the navigation scheme (Figure 3.1).
+
+### 4.1 SC1. Connect an application and see the first collected queries
+**Actor:** DevOps engineer with the Administrator role. **Goal:** the application sends queries to the platform
+without personal values. **Trigger:** the team wants its service checked. **Precondition:** the platform runs; the
+application is a Spring Boot 3 or 4 application with Hibernate and PostgreSQL. **Stories:** US7.1, US1.1, US1.4 (UC2).
+
+![SC1](diagrams/sc1-connect-project.png)
+
+*Figure 4.1. SC1 user flow. Source: `diagrams/sc1-connect-project.mmd`.*
+
+| Step | User action | System response | Screen | Why this step |
+|---|---|---|---|---|
+| SC1.1 | Signs in | Opens SCR-02 (no project yet) | SCR-01 | Projects and keys are protected (NFR5) |
+| SC1.2 | Opens the project switcher > All projects | List of projects, "Register project" | SCR-02 | Registration is rare, so it lives on the projects page, not in the sidebar |
+| SC1.3 | Selects "Register project", types a name, "Register" | Checks the name; creates the project | SCR-03 | A name is the only required input, so the dialog is short |
+| SC1.4 | Copies the access key | Shows the key once, with "Copy" and the 4 settings to paste | SCR-03 (key state) | The key is stored only as a hash and cannot be shown again (ADR 0007) |
+| SC1.5 | Adds the starter dependency and settings, restarts the application | - (outside the platform) | SCR-04 shows the steps | Setup without code changes (US1.1) |
+| SC1.6 | Waits | "Waiting for the first queries" with time elapsed | SCR-04 | The user knows the platform is listening and when to worry |
+| SC1.7 | Selects "Open problems" | First data: number of queries and endpoints; values hidden | SCR-04 -> SCR-05 | Confirms success and privacy (IN6) at the moment the user cares |
+
+Alternative and error flows:
+- **SC1-E1** wrong e-mail or password: ERR-01, stays on SCR-01.
+- **SC1-E2** name empty, too long or already used: V-04, V-05, ERR-03 under the field; the dialog stays open with the typed name.
+- **SC1-A1** dialog closed without copying the key: confirmation C-01; if closed anyway, SCR-04 offers "Create new key" (C-02).
+- **SC1-A2** no queries after 60 seconds: the checklist on SCR-04 opens (I-04).
+- **SC1-E3** wrong key: the platform rejects the data and stores nothing; the application keeps working and the collector writes a warning to the application log (NFR6). The checklist names this case; the user creates a new key.
+- **Successful ending:** SCR-04 shows "First queries received" and links to SCR-05.
+
+### 4.2 SC2. Investigate a slow endpoint and verify a suggestion
+**Actor:** Persona 1 (Developer). **Goal:** know which code causes the slowness and whether a fix really helps.
+**Trigger:** report that `GET /owners` is slow. **Preconditions:** project connected (SC1); queries collected; a
+database copy registered by a DBA. **Stories:** US5.1, US1.2, US2.1, US2.2, US3.1, US3.2, US4.1, US4.2 (UC1).
+
+![SC2](diagrams/sc2-verify-suggestion.png)
+
+*Figure 4.2. SC2 user flow. Source: `diagrams/sc2-verify-suggestion.mmd`.*
+
+| Step | User action | System response | Screen | Why this step |
+|---|---|---|---|---|
+| SC2.1 | Opens Problems, sets Endpoint = `GET /owners` | Problems of the endpoint sorted by share of time, with type, calls and place in code | SCR-05 | Starts from the user's trigger (an endpoint) and puts the most expensive problem first (US2.4) |
+| SC2.2 | Opens the top problem | Query, repeat strip, call path to `OwnerController.processFindForm()`, suggestions marked "Not tested" | SCR-06 | Shows cause and code together (IN1, IN2); suggestions next to the cause |
+| SC2.3 | Selects "Verify" on "Load visits in batches" | Form with workload, database copy and runs, prefilled | SCR-07 | Defaults let most users start with one click; the change is shown as a diff |
+| SC2.4 | Selects "Start verification" | Queued, then running: 4 steps, time left, "Cancel" | SCR-08 | Verification takes minutes (NFR2); progress keeps trust; the page can be left |
+| SC2.5 | Reads the result | Verdict, before and after, speedup, how certain, runs | SCR-09 | The evidence that was missing (IN3, IN4) |
+
+Alternative and error flows:
+- **SC2-A1** no problems for the filter: empty state E-04 with "Clear filters".
+- **SC2-A2** no suggestion could be generated: I-05 with the reason; the developer continues manually (UC1 4a).
+- **SC2-E1** invalid form: V-07 to V-09; no database copy: ERR-05 with a link for a DBA.
+- **SC2-E2** already running for this suggestion: ERR-06 with a link to the running verification.
+- **SC2-A3** user cancels: confirmation C-03; status Cancelled; nothing changed.
+- **SC2-E3** verification failed: ERR-10 with the reason in plain words and "Try again"; the production database is untouched.
+- **SC2-A4** verdict "No meaningful effect", "Makes it worse" or "Inconclusive": the explanation of the verdict (section 5.8) and what to do next; the suggestion is not shown as an improvement (UC1 7a).
+- **Successful ending:** verdict "Improves" with speedup and certainty; the tech lead can decide (SC3).
+
+### 4.3 SC3. Tech lead decides on a tested suggestion
+**Actor:** Persona 2 (Tech lead). **Goal:** accept or reject a fix with evidence and a recorded reason.
+**Trigger:** a developer asks for a review. **Precondition:** the suggestion has a finished verification.
+**Stories:** US4.2, US5.2, US5.3; statuses and transitions of `docs/database`.
+
+![SC3](diagrams/sc3-decide.png)
+
+*Figure 4.3. SC3 user flow. Source: `diagrams/sc3-decide.mmd`.*
+
+| Step | User action | System response | Screen | Why this step |
+|---|---|---|---|---|
+| SC3.1 | Opens Suggestions, filter Status = Tested | Tested suggestions with verdict and speedup | SCR-10 | The tech lead's queue: what waits for a decision |
+| SC3.2 | Opens the latest result | Verdict first, then numbers and runs | SCR-09 | Persona 2 looks for the verdict and its certainty first |
+| SC3.3 | Opens "Details": runs, execution plans before and after, conditions of the run | Expanded sections on the same page | SCR-09 | Evidence on demand without leaving the page (US5.3) |
+| SC3.4a | "Accept", optional note, confirm | Status Accepted; history entry with name and time | SCR-09 + dialog | Records who decided and why (IN5) |
+| SC3.4b | "Reject", required reason, confirm | Status Rejected; history entry | SCR-09 + dialog | A rejected fix without a reason would be proposed again |
+
+Alternative and error flows:
+- **SC3-A1** not enough evidence (Inconclusive, or the tech lead wants more runs): "Verify again" opens SCR-07 with more runs.
+- **SC3-E1** "Accept" is disabled when the verdict is not "Improves": text I-08 next to the button (prevention).
+- **SC3-E2** someone else decided meanwhile: ERR-09; nothing is overwritten.
+- **SC3-E3** user without the Tech lead role: the panel shows the status only; a direct request gets SCR-14 (403).
+- **SC3-A2** change of mind: "Reopen decision" with confirmation C-04 (Accepted -> Tested, Rejected -> Not tested).
+- **Successful ending:** decision and reason stored in the status history; the developer applies the change in code or a migration outside the platform.
+
+### 4.4 Journey before and after (SC2)
+| Stage | Today (BA AS-IS, pain point) | With the platform | Screen |
+|---|---|---|---|
+| Notice | Alert or complaint; no link to queries | Same trigger | - |
+| Find the query | Logs, statistics, copy and paste (P1) | Problems filtered by endpoint, sorted by cost | SCR-05 |
+| Find the code | Manual code search, 15 min to 4+ h (P1) | Place in code and call path in the row and details | SCR-05, SCR-06 |
+| Choose a fix | Own idea, advisor or AI, unchecked (P3, P4) | Suggestions marked "Not tested" | SCR-06 |
+| Check the fix | Ad hoc on staging, single runs (P6) | Repeated runs on a database copy | SCR-07, SCR-08 |
+| Decide | Informal | Verdict, certainty, recorded decision | SCR-09 |
+| Release | Side effects found later (P5) | Out of scope of the interface; DBA sees index details (US4.4, Could) | - |
+
+## 5. Screens
+
+### 5.1 Screen inventory
+Desktop frame 1440 x 900; the layout works from 1280 px wide (section 6.4). "Key" screens are drawn in Figma with
+all states; the others are drawn in their filled and empty states.
+
+| ID | Screen | Section | Roles | Scenario steps | Stories | Key |
+|---|---|---|---|---|---|---|
+| SCR-01 | Sign in | - | Guest | SC1.1 | US7.2, NFR5 | yes |
+| SCR-02 | Projects | Project switcher > All projects | All; register: Administrator | SC1.2 | US7.1 | - |
+| SCR-03 | Register project (dialog, two states: form, access key) | SCR-02 | Administrator | SC1.3, SC1.4 | US7.1 | yes |
+| SCR-04 | Project settings > Connection | Project settings | All; new key: Administrator | SC1.5-SC1.7 | US1.1, US1.4 | yes |
+| SCR-05 | Problems | Problems | Signed in | SC2.1 | US5.1, US2.4 | yes |
+| SCR-06 | Problem details | Problems | Signed in | SC2.2 | US1.2, US2.1, US2.2, US3.1, US3.2 | yes |
+| SCR-07 | Verify suggestion | Problems / Suggestions | Developer, Tech lead, DBA | SC2.3 | US4.1 | yes |
+| SCR-08 | Verification progress | Verifications | Signed in; cancel: see 3.3 | SC2.4 | US4.1, NFR2 | yes |
+| SCR-09 | Verification result with decision panel | Verifications | Signed in; decide: Tech lead | SC2.5, SC3.2-SC3.4 | US4.2, US5.2, US5.3 | yes |
+| SCR-10 | Suggestions | Suggestions | Signed in | SC3.1 | US5.2 | - |
+| SCR-11 | Verifications | Verifications | Signed in | SC2.4, SC2.5 | US4.1 | - |
+| SCR-12 | Project settings > Database copies | Project settings | All; add: DBA | SC2-E1 | ADR 0005 | - |
+| SCR-13 | Administration > Users | Administration | Administrator | - | US7.2 | - |
+| SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
+| SCR-15 | Live view (planned, US6.1 Should) | Problems (tab) | Signed in | - | US6.1 | - |
+
+Common to every signed-in screen: sidebar (232 px) with the project switcher, the 5 sections and the account menu
+at the bottom; page header with breadcrumbs, title (one `h1`) and the main action on the right.
+
+### 5.2 SCR-01 Sign in
+**Purpose:** let a known user in; nothing else is visible to guests.
+
+| Element | Content (example) | Result of interaction |
+|---|---|---|
+| Product name and one line | "Query Optimizer. Find slow database queries and test fixes before you apply them." | - |
+| E-mail field | label "E-mail address", `autocomplete="username"` | Checked when leaving the field and on submit |
+| Password field | label "Password", "Show" toggle, `autocomplete="current-password"` | Toggle shows or hides the text; label changes to "Hide" |
+| "Sign in" button (primary) | - | Valid: opens the last project's Problems, or the page the user wanted; invalid: errors below |
+
+Validation and messages: V-01, V-02, V-03 under the fields; ERR-01 and ERR-02 in an error banner above the form;
+I-01, I-02 in an info banner. After an error, focus moves to the banner (screen readers read it), then to the
+first invalid field. Why no "Forgot password": accounts are created by an administrator inside the organization;
+the page says "Forgot your password? Ask your administrator." (D12).
+
+### 5.3 SCR-03 Register project (dialog)
+**State "form":** title "Register project"; field "Project name" with hint "Shown to everyone in the team. Up to
+100 characters." and live counter "12 / 100"; buttons "Cancel" and "Register" (primary).
+- Validation: V-04 (empty or spaces only), V-05 (more than 100 characters: typing is not blocked, the counter turns red and the message appears, so pasted text is not cut silently), ERR-03 (name already used, checked by the server, without regard to letter case).
+- "Register": button shows a spinner and is disabled until the response, so a double click cannot create two projects.
+
+**State "access key":** title "Project registered"; warning banner (amber) "Copy the access key now. It is shown
+only once and cannot be recovered."; read-only key field with "Copy" button; code block with the 4 settings:
+
+```properties
+qopt.enabled=true
+qopt.token=<access key>
+qopt.collector-url=https://<platform address>
+qopt.app-packages=org.springframework.samples.petclinic
+```
+
+- "Copy": copies the key; toast S-01 "Access key copied."; button text changes to "Copied" for 2 seconds. If the browser blocks the clipboard: ERR-04.
+- "Continue to connection steps" (primary): opens SCR-04. Closing before "Copy" was used: confirmation C-01.
+- Why a dialog and not a page: one field and a result; the user stays on the project list they came from (D11).
+
+### 5.4 SCR-04 Project settings > Connection
+**Purpose:** guide setup and confirm that data arrive (SC1.5-SC1.7).
+
+| Block | Content | Result of interaction |
+|---|---|---|
+| Steps 1-3 (numbered) | 1 Add the dependency (Maven and Gradle tabs, `qopt-spring-boot3-starter` or `-boot4-starter`); 2 Set the 4 settings (as above, key masked `qopt_••••3f9a`); 3 Restart the application | "Copy" on each code block (S-02) |
+| Status card | Waiting: spinner + "Waiting for the first queries from Spring PetClinic... 0:42"; after 60 s: I-04 with checklist; success: S-03 "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." | Checked every 5 seconds (htmx polling); "Open problems" appears on success |
+| Access key (Administrator) | Last 4 characters, created date, "Create new key" (secondary, danger text) | Confirmation C-02, then SCR-03 key state |
+| Privacy note | "Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application." | - |
+
+### 5.5 SCR-05 Problems
+**Purpose:** answer "what is slow and where in the code" in one view (SC2.1, KPI4).
+
+| Element | Content (example) | Result of interaction |
+|---|---|---|
+| Title and subtitle | "Problems", "Found in queries collected in the last 24 hours" | - |
+| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status: Open / Not found in the latest analysis / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table (htmx) and the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
+| Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
+| Row | "Visits loaded one pet at a time - 14 repeated queries per request" | Whole row opens SCR-06; the title is the link for keyboard users |
+| Banner (only without a database copy) | I-03 | Link to SCR-12 |
+
+Example rows: N+1 "Visits loaded one pet at a time", `OwnerController.processFindForm()`, 1,840 calls, 62%; Full table
+scan "Owners searched without an index", `OwnerRepository.findByLastNameStartingWith()`, 1,840 calls, 31%.
+
+States: loading (5 skeleton rows), empty E-03 (no data yet), E-04 (filters match nothing), E-05 (no problems
+found), error ERR-11. Why the share of time is a bar plus a number: the bar gives order at a glance, the number is
+the exact value and does not rely on colour (D6).
+
+### 5.6 SCR-06 Problem details
+**Purpose:** show the cause, the code and the possible fixes together (SC2.2).
+
+| Block | Content (example) | Result of interaction |
+|---|---|---|
+| Header | Chip "N+1", title "Visits loaded one pet at a time", endpoint `GET /owners?lastName=?` | Breadcrumb "Problems" returns with filters kept |
+| Key numbers | 14 repeated queries; 21 queries in the request; detection threshold 10 | - |
+| Queries of one request | Strip of 21 squares in order, 14 marked as repeated (filled + pattern), legend "Repeated query (14)", "Other (7)" | Squares have a text alternative: "21 queries; queries 4-6, 8-10, 12-13, 15-17, 19-21 are the same repeated query" |
+| Repeated query | `select v.id, v.visit_date, v.description from visits v where v.pet_id = ?` | "Copy" |
+| Place in code | Call path: `OwnerController.processFindForm()` > `OwnerRepository.findByLastNameStartingWith()` > `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
+| Full table scan problems only | Table, approximate rows ("about 100,000 rows"), execution plan (collapsed) | "Show execution plan" expands the plan |
+| Suggestions panel | Cards: "Load visits in batches" (ORM change, `@BatchSize(size = 20)` on `Pet.visits`, chip "Not tested", button "Verify"); "Fetch visits with a join" (Query change, button "Verify", secondary) | "Verify" opens SCR-07; on a tested card the chip shows the verdict and "Open result" opens SCR-09 |
+| AI assistant (only if turned on) | "Explain with AI assistant", text labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
+
+Prevention: a suggestion that changes data shows "Verify" disabled with I-06; no suggestion: I-05.
+
+### 5.7 SCR-07 Verify suggestion
+**Purpose:** start a fair test with as little input as possible (SC2.3).
+
+| Element | Content (example) | Rule | Message |
+|---|---|---|---|
+| Change | Diff of `Pet.java` with `+ @BatchSize(size = 20)`; chips "ORM change", "Not tested" | - | - |
+| Expected effect | "21 -> 8 queries per request (estimate, not a measurement)" | Shown only when an estimate exists | - |
+| Workload (select) | "Recorded requests of GET /owners, last 24 hours - 1,840 requests, values hidden" | Required; must contain at least 1 request of the query | ERR-07 |
+| Database copy (select) | "petclinic-copy, 2026-10-29 - 0.8 GB" | Required; options only from this project | V-09; none registered: ERR-05 |
+| Runs per variant (number with - and + buttons) | 10 | Whole number from 10 to 50; default 10 | V-07, V-08; hint "More runs give a more certain result but take longer." |
+| What happens (side panel) | 1 Start a fresh database copy; 2 Run the workload 10 times without the change; 3 Apply the change and run 10 times again; 4 Compare and compute the verdict | Numbers update with "Runs per variant" | - |
+| Safety note | Shield icon + "The production database is not touched." | Always shown | - |
+| Buttons | "Cancel" (back to SCR-06), "Start verification" (primary) | Disabled with spinner while sending | ERR-06, ERR-08 |
+
+Why only three inputs: other settings (warm-up runs, CPU and memory limits, added network delay) are fixed by
+ADR 0005 and shown read-only on the result under "Conditions of the run", so two results stay comparable (D8).
+
+### 5.8 SCR-08 Verification progress
+| State (database code) | Content | Actions |
+|---|---|---|
+| Queued (`QUEUED`) | "Waiting for a free worker. 1 verification ahead." | "Cancel verification" |
+| Running (`RUNNING`) | Step list with the current step marked (icon + "In progress" text), progress bar "Step 3 of 4: Running with the change, run 6 of 10", "About 2 min left" | "Cancel verification" -> C-03 |
+| Finished (`DONE`) | Opens SCR-09 automatically; screen readers hear "Verification finished. Verdict: Improves." | - |
+| Failed (`FAILED`) | ERR-10 with the stored reason | "Try again" (SCR-07 prefilled), "Back to problem" |
+| Not started (`REFUSED`) | ERR-12 with the stored reason | "Back to problem" |
+| Cancelled (proposed `CANCELLED`, open decision O1) | I-07 | "Verify again" |
+
+Always visible: "You can leave this page. The verification continues and its result appears under
+Verifications." and "The production database is not touched." Progress updates every 5 seconds; if the platform
+cannot be reached, banner ERR-13 is shown and polling continues. Progress changes are announced politely
+(`aria-live="polite"`), only when the step changes, not on every run.
+
+### 5.9 SCR-09 Verification result and decision
+**Purpose:** answer "does the fix help, how much, how sure" first, then show the evidence (SC2.5, SC3).
+
+| Block | Content (example) | Result of interaction |
+|---|---|---|
+| Header | Breadcrumb "Verifications / Load visits in batches"; title "Verification result"; verdict chip "Improves" (icon + text); line "Fix: @BatchSize on Pet.visits. Workload: GET /owners on database copy petclinic-copy." | - |
+| Verdict explanation (one sentence) | Improves: "The change makes the query faster, and the measurements are consistent enough to be sure." | See verdict texts below |
+| Metric cards | Typical duration (median) 14.2 ms -> 3.1 ms; Worst case (95th percentile) 15.1 ms -> 3.4 ms; Speedup 4.6x faster; Queries per request 21 -> 8 | - |
+| Duration of each run (chart) | Dots per run, before and after, median line; text alternative = the runs table | - |
+| How certain the result is (chart) | Ratio after/before 0.22, "95% range 0.21 to 0.23", band "No meaningful effect" 0.95-1.05 shaded; checks "10 + 10 runs", "Baseline variation 3% (limit 10%)" | "What does this mean?" expands a 3-line explanation |
+| Details (collapsed sections) | Measured runs (table, ms); Execution plans before and after side by side (US5.3); Conditions of the run (copy, seeds, CPU, memory, image) | Each section expands in place; state kept in the URL |
+| Decision panel (right) | Status chip; Tech lead: "Accept" (primary), "Reject" (secondary); history list "Tested by D. K., 23 Nov 2026, 10:12" | Dialogs below; other roles see status and history only |
+
+Verdict texts (chip + sentence + next step):
+
+| Verdict | Chip (colour + icon) | Sentence | Next step offered |
+|---|---|---|---|
+| Improves | green, check | "The change makes the query faster, and the measurements are consistent enough to be sure." | Tech lead: Accept |
+| No meaningful effect | grey, equals sign | "The change does not make a noticeable difference: less than 5% faster or slower." | "Try another suggestion" |
+| Makes it worse | red, arrow up | "The change makes the query slower. Do not apply it." | "Try another suggestion"; Tech lead: Reject |
+| Inconclusive | amber, question mark | "The measurements varied too much to decide." or "The result is not certain enough to decide." | "Verify again with more runs" |
+
+Dialogs:
+- **Accept:** "Accept this suggestion?"; field "Note (optional)", up to 500 characters (V-11); buttons "Accept" / "Cancel"; success S-04. When the verdict is not "Improves", "Accept" is disabled and I-08 is shown under it.
+- **Reject:** "Reject this suggestion?"; field "Reason" (required, 10-500 characters; V-10, V-11); buttons "Reject" (danger) / "Cancel"; success S-05.
+- **Reopen decision:** confirmation C-04.
+- Conflict: ERR-09; nothing is overwritten.
+
+### 5.10 Other screens (short)
+- **SCR-02 Projects:** table Name, Queries in the last 24 hours, Open problems, Registered; row opens SCR-05 of that project. Empty E-01 (Administrator) or E-02 (others).
+- **SCR-10 Suggestions:** filters Status (Not tested, Tested, Accepted, Rejected), Kind, Verdict; columns Suggestion, Problem, Kind, Status, Verdict, Speedup, Last tested. Row opens SCR-09 (tested) or SCR-06 (not tested). Empty E-06.
+- **SCR-11 Verifications:** columns Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration. Running rows open SCR-08, finished rows SCR-09. Empty E-07.
+- **SCR-12 Database copies:** table File, PostgreSQL version, Size, Registered, Registered by; DBA: "Add database copy" (file name, file check value SHA-256 filled by the platform). Validation V-12, ERR-14, ERR-15. Empty E-08. How the file reaches the platform is open decision O3.
+- **SCR-13 Users:** table Name, E-mail, Roles, Active, Last sign-in; "Add user" dialog: E-mail (V-01, V-02, ERR-16), Full name (V-13), Roles (checkboxes, V-14), Temporary password (V-15). "Deactivate" with confirmation C-05; own account: I-09.
+- **SCR-14 System pages:** ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500), each with one button back to Problems.
+
+### 5.11 Message catalogue
+Rules for every message: says what happened and what to do next; no codes or stack traces except a reference
+number on SCR-14; no blame ("you entered..."); placed next to its cause; announced to screen readers (errors with
+`role="alert"`, others with `aria-live="polite"`).
+
+**Validation (V)**, shown under the field, field border red, icon before the text:
+
+| ID | Screen and field | Rule | Text |
+|---|---|---|---|
+| V-01 | SCR-01, SCR-13 E-mail | Required | "Enter your e-mail address." (SCR-13: "Enter the user's e-mail address.") |
+| V-02 | SCR-01, SCR-13 E-mail | Form name@domain.tld, at most 254 characters | "Enter the e-mail address in the format name@example.com." |
+| V-03 | SCR-01 Password | Required | "Enter your password." |
+| V-04 | SCR-03 Project name | Required, not only spaces | "Enter a project name." |
+| V-05 | SCR-03 Project name | At most 100 characters | "Use at most 100 characters. Now: 112." |
+| V-07 | SCR-07 Runs per variant | Required | "Enter the number of runs." |
+| V-08 | SCR-07 Runs per variant | Whole number 10-50 | "Enter a whole number from 10 to 50. At least 10 runs are needed for a reliable verdict." |
+| V-09 | SCR-07 Database copy | Required | "Select a database copy." |
+| V-10 | SCR-09 Reject reason | Required, at least 10 characters | "Write why you reject this suggestion (at least 10 characters). The team will see it." |
+| V-11 | SCR-09 Note or reason | At most 500 characters | "Use at most 500 characters. Now: 534." |
+| V-12 | SCR-12 File | `pg_dump` custom format | "This file is not a pg_dump custom-format file. Create it with pg_dump -Fc and try again." |
+| V-13 | SCR-13 Full name | Required, not only spaces, at most 200 characters | "Enter the user's full name." |
+| V-14 | SCR-13 Roles | At least one | "Select at least one role." |
+| V-15 | SCR-13 Temporary password | At least 12 characters | "Use at least 12 characters." |
+
+**Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
+
+| ID | Where | Cause | Text |
+|---|---|---|---|
+| ERR-01 | SCR-01 | Wrong e-mail or password | "The e-mail address or password is incorrect. Check them and try again." |
+| ERR-02 | SCR-01 | Deactivated account (after a correct password) | "Your account is deactivated. Ask an administrator to activate it." |
+| ERR-03 | SCR-03, under the field | Name used (any letter case) | "A project named "Spring PetClinic" already exists. Choose another name." |
+| ERR-04 | SCR-03 | Clipboard blocked | "Could not copy automatically. Select the key and press Ctrl+C (Cmd+C on Mac)." |
+| ERR-05 | SCR-07 | No database copy in the project | "This project has no database copy, so the suggestion cannot be tested. Ask a DBA to add one in Project settings > Database copies." (DBA sees the button "Add database copy") |
+| ERR-06 | SCR-07 | Verification of this suggestion already queued or running | "This suggestion is already being verified." + link "Open the running verification" |
+| ERR-07 | SCR-07, under Workload | No recorded requests in the period | "No recorded requests contain this query in the selected period. Choose a longer period." |
+| ERR-08 | SCR-07 | Role missing | "You do not have permission to start a verification. Ask an administrator for the Developer role." |
+| ERR-09 | SCR-09 | Decision made by someone else | "This suggestion was already accepted by A. P. at 10:41. Reload the page to see the current decision." (or "rejected") |
+| ERR-10 | SCR-08 | Failed | "The verification stopped: {reason}. The production database was not touched." Example reason: "the database copy could not be started because the platform has less than 2,048 MB of free memory." |
+| ERR-11 | Lists | Server or network error on load | "Could not load the problems. Check your connection and try again." + "Try again" (the noun follows the page) |
+| ERR-12 | SCR-08 | Refused before start | "The verification did not start: {reason}." Example: "the database copy is no longer available." |
+| ERR-13 | Any page, top banner | Platform unreachable during polling or an action | "Connection to the platform lost. We will keep trying; your input is kept." |
+| ERR-14 | SCR-12 | Same file already registered | "This file is already registered as petclinic-copy on 29 Oct 2026." |
+| ERR-15 | SCR-12 | PostgreSQL version the platform cannot restore | "This copy was made with PostgreSQL {version}, which the platform cannot restore. Supported versions: {list}." |
+| ERR-16 | SCR-13, under E-mail | E-mail used (any letter case) | "A user with this e-mail address already exists." |
+| ERR-17 | SCR-14 | 403 | "You do not have permission to open this page. Ask an administrator if you need access." |
+| ERR-18 | SCR-14 | 404 | "This page does not exist or was removed." |
+| ERR-19 | SCR-14 | 500 | "Something went wrong on our side. Try again in a minute. If it happens again, give your administrator this reference: 7F3A-21C9." |
+
+**Information (I), success (S), empty (E), confirmation (C):**
+
+| ID | Where | Text |
+|---|---|---|
+| I-01 | SCR-01 | "You have signed out." |
+| I-02 | SCR-01 | "Your session has ended. Sign in again to continue where you left off." |
+| I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies." |
+| I-04 | SCR-04 after 60 s | "No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector." |
+| I-05 | SCR-06 | "No suggestion could be generated for this problem: {reason}. The query and its execution plan are shown above." |
+| I-06 | SCR-06 | "Verification covers read queries in this release." (next to a disabled "Verify") |
+| I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
+| I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
+| I-09 | SCR-13 | "You cannot deactivate your own account." |
+| S-01 | SCR-03 toast | "Access key copied." |
+| S-02 | Code blocks | "Copied." |
+| S-03 | SCR-04 | "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." |
+| S-04 | SCR-09 toast | "Suggestion accepted. Apply the change in your code or a migration." |
+| S-05 | SCR-09 toast | "Suggestion rejected. The reason is saved in the history." |
+| E-01 | SCR-02 (Administrator) | "No projects yet. Register a project to connect your first application." + "Register project" |
+| E-02 | SCR-02 (others) | "You are not in any project yet. Ask an administrator to add you." |
+| E-03 | SCR-05 | "No queries collected yet. Connect your application to start." + "Open connection steps" |
+| E-04 | SCR-05 | "No problems match these filters." + "Clear filters" |
+| E-05 | SCR-05 | "No problems found in the queries of the selected period." |
+| E-06 | SCR-10 | "No suggestions yet. Suggestions appear when problems are found." |
+| E-07 | SCR-11 | "No verifications yet. Start one from a suggestion." + "Go to suggestions" |
+| E-08 | SCR-12 | "No database copies. Without a copy, full table scans are not checked and suggestions cannot be tested." + DBA: "Add database copy" |
+| C-01 | SCR-03 | "Close without copying the key? You will need to create a new key, and the application will need the new one." "Go back" / "Close anyway" |
+| C-02 | SCR-04 | "Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings." "Create new key" (danger) / "Cancel" |
+| C-03 | SCR-08 | "Cancel this verification? Measurements made so far are discarded." "Cancel verification" (danger) / "Keep running" |
+| C-04 | SCR-09 | "Reopen the decision? The suggestion returns to Tested (or Not tested) and can be decided again. The history keeps the old decision." "Reopen" / "Cancel" |
+| C-05 | SCR-13 | "Deactivate this user? They cannot sign in, and their history is kept." "Deactivate" (danger) / "Cancel" |
+
+## 6. Visual style and component library
+
+### 6.1 Principles
+1. **Evidence first.** The verdict and the numbers that support it are the largest elements on result screens; decoration is absent.
+2. **Calm by default, colour for meaning.** Neutral greys for structure; colour only for status (verdict, type, error) and the one primary action per screen.
+3. **Never colour alone.** Every status has text and an icon or pattern as well as colour (WCAG 1.4.1).
+4. **Code looks like code.** Class names, SQL and settings are in a monospace font in code blocks with "Copy".
+5. **One component per job.** One chip component with variants, one banner with four tones, one table; no look-alike duplicates (6.6).
+
+### 6.2 Colour palette
+Light theme only in the first release (D13). Tokens are named by role, not by hue, so a value can change without
+renaming.
+
+| Token | Hex | Use |
+|---|---|---|
+| `color.bg.page` | `#F9FAFB` | Page background |
+| `color.bg.surface` | `#FFFFFF` | Cards, tables, dialogs |
+| `color.bg.subtle` | `#F3F4F6` | Code blocks, neutral chips, table header |
+| `color.border.default` | `#E5E7EB` | Dividers and card edges (decorative) |
+| `color.border.control` | `#6B7280` | Input, select and checkbox borders (must be visible) |
+| `color.text.primary` | `#111827` | Body text, titles |
+| `color.text.secondary` | `#4B5563` | Secondary text, table headers |
+| `color.text.muted` | `#6B7280` | Hints, captions, "before" values |
+| `color.action.primary` | `#2563EB` | Primary button, focus ring, selected state |
+| `color.action.primary.hover` | `#1D4ED8` | Hover and pressed; links |
+| `color.nav.active.bg` | `#EFF6FF` | Active sidebar item background |
+| `color.success.text` / `.bg` / `.strong` | `#166534` / `#F0FDF4` / `#15803D` | Improves, success messages, "after" bars |
+| `color.danger.text` / `.bg` / `.strong` | `#991B1B` / `#FEF2F2` / `#B91C1C` | Errors, Makes it worse, danger buttons |
+| `color.warning.text` / `.bg` | `#92400E` / `#FFFBEB` | Inconclusive, warnings (access key shown once) |
+| `color.info.text` / `.bg` | `#1E40AF` / `#EFF6FF` | Info banners |
+| `color.neutral.text` / `.bg` | `#374151` / `#F3F4F6` | No meaningful effect, Not tested, Open |
+| `color.type.nplusone.text` / `.bg` | `#6B21A8` / `#FAF5FF` | Chip "N+1" |
+| `color.type.fullscan.text` / `.bg` | `#075985` / `#F0F9FF` | Chip "Full table scan" |
+
+**Contrast ratios** (WCAG 2.2: 4.5:1 for normal text, 3:1 for large text and for borders, focus rings and chart
+marks). Computed with `tools/contrast.py` (relative luminance formula of WCAG); all pairs pass:
+
+| Use | Foreground | Background | Ratio | Required | Result |
+|---|---|---|---|---|---|
+| Body text on surface | `#111827` | `#FFFFFF` | 17.74:1 | 4.5:1 | pass |
+| Body text on page background | `#111827` | `#F9FAFB` | 16.98:1 | 4.5:1 | pass |
+| Secondary text on surface | `#4B5563` | `#FFFFFF` | 7.56:1 | 4.5:1 | pass |
+| Muted text (captions, hints) on surface | `#6B7280` | `#FFFFFF` | 4.83:1 | 4.5:1 | pass |
+| Muted text on page background | `#6B7280` | `#F9FAFB` | 4.63:1 | 4.5:1 | pass |
+| Link and primary text on surface | `#1D4ED8` | `#FFFFFF` | 6.70:1 | 4.5:1 | pass |
+| Text on primary button | `#FFFFFF` | `#2563EB` | 5.17:1 | 4.5:1 | pass |
+| Text on primary button, hover | `#FFFFFF` | `#1D4ED8` | 6.70:1 | 4.5:1 | pass |
+| Text on danger button | `#FFFFFF` | `#B91C1C` | 6.47:1 | 4.5:1 | pass |
+| Active navigation item text | `#1D4ED8` | `#EFF6FF` | 6.16:1 | 4.5:1 | pass |
+| Success text on success background | `#166534` | `#F0FDF4` | 6.81:1 | 4.5:1 | pass |
+| Danger text on danger background | `#991B1B` | `#FEF2F2` | 7.60:1 | 4.5:1 | pass |
+| Warning text on warning background | `#92400E` | `#FFFBEB` | 6.84:1 | 4.5:1 | pass |
+| Info text on info background | `#1E40AF` | `#EFF6FF` | 8.01:1 | 4.5:1 | pass |
+| Neutral chip text on neutral background | `#374151` | `#F3F4F6` | 9.37:1 | 4.5:1 | pass |
+| N+1 chip text | `#6B21A8` | `#FAF5FF` | 8.13:1 | 4.5:1 | pass |
+| Full table scan chip text | `#075985` | `#F0F9FF` | 7.09:1 | 4.5:1 | pass |
+| Error text under a field | `#B91C1C` | `#FFFFFF` | 6.47:1 | 4.5:1 | pass |
+| Code text on code background | `#111827` | `#F3F4F6` | 16.12:1 | 4.5:1 | pass |
+| Input border on surface (non-text) | `#6B7280` | `#FFFFFF` | 4.83:1 | 3.0:1 | pass |
+| Input border, error (non-text) | `#B91C1C` | `#FFFFFF` | 6.47:1 | 3.0:1 | pass |
+| Focus ring on surface (non-text) | `#2563EB` | `#FFFFFF` | 5.17:1 | 3.0:1 | pass |
+| Focus ring on page background (non-text) | `#2563EB` | `#F9FAFB` | 4.95:1 | 3.0:1 | pass |
+| Chart bar, before (non-text) | `#6B7280` | `#FFFFFF` | 4.83:1 | 3.0:1 | pass |
+| Chart bar, after (non-text) | `#15803D` | `#FFFFFF` | 5.02:1 | 3.0:1 | pass |
+
+Pairs that are **not allowed**: `color.text.muted` on `color.bg.subtle` for small text is still 4.39:1 and
+fails, so hints on grey use `color.text.secondary` (6.87:1); `color.border.default` (#E5E7EB, 1.24:1 on white) is never the only edge of a control.
+
+### 6.3 Typography
+Fonts: **Inter** for the interface and **JetBrains Mono** for code, both under the SIL Open Font License
+(permissive, ADR 0007), self-hosted (no requests to external font services). Fallbacks: `system-ui, sans-serif`
+and `ui-monospace, monospace`.
+
+| Token | Size / line height | Weight | Use |
+|---|---|---|---|
+| `type.display` | 28 / 36 px | 600 | Page title (one per page, `h1`) |
+| `type.title` | 20 / 28 px | 600 | Card and section titles (`h2`) |
+| `type.subtitle` | 16 / 24 px | 600 | Sub-sections, dialog titles (`h3`) |
+| `type.metric` | 24 / 32 px | 600 | Numbers in metric cards (tabular figures) |
+| `type.body` | 14 / 20 px | 400 | Body text, table cells, inputs |
+| `type.body.strong` | 14 / 20 px | 500 | Labels, row titles, buttons |
+| `type.caption` | 12 / 16 px | 400 | Hints, chart axes, chips (minimum size) |
+| `type.code` | 13 / 20 px | 400 | Code blocks, place in code, SQL |
+
+Why 14 px body: data-dense tables for developers, the same size as common developer tools; nothing smaller than
+12 px; text can be zoomed to 200% without loss (section 12). Numbers use tabular figures so columns align.
+
+### 6.4 Grid, spacing, shape
+- Frame 1440 x 900 (design), supported from 1280 px; below 1280 px the sidebar collapses to icons with labels on focus; at 400% zoom (320 CSS px) content reflows to one column (WCAG 1.4.10).
+- Sidebar 232 px; content area 12 columns, 24 px gutters, 32 px side padding, maximum width 1144 px.
+- Spacing scale (8 px base): 4, 8, 12, 16, 24, 32, 48. Elements in a group 8 px apart, groups 24 px, sections 32 px.
+- Radius: 6 px controls, 8 px cards and dialogs, 999 px chips. Shadows only on dialogs, toasts and menus.
+- Icons: Lucide (ISC license), 16 px in text, 20 px in buttons, stroke 1.5 px; always with a text label or an accessible name.
+- Interactive size: buttons 40 px high (32 px for compact table actions), icon buttons at least 32 x 32 px, checkbox hit area 24 x 24 px (WCAG 2.5.8 minimum 24 x 24 px).
+
+### 6.5 Components and states
+Every interactive component has the states **default, hover, focus-visible, pressed, disabled**; where relevant
+also **loading, error, selected**. Focus-visible is always a 2 px `color.action.primary` ring with a 2 px gap,
+never removed.
+
+| Component | Variants | States and rules | Used on |
+|---|---|---|---|
+| App shell: Sidebar | active item = each of 5 sections; collapsed | Active: bar + background + bold, `aria-current="page"` | All signed-in |
+| Project switcher | - | Opens a list with search; Esc closes; shows current project name | All signed-in |
+| Page header | with or without breadcrumbs and main action | One `h1` | All |
+| Button | primary, secondary, danger, ghost (text) | + loading (spinner, label kept, disabled); one primary per area | All |
+| Icon button | - | Accessible name required; tooltip repeats the name | Copy, close |
+| Text field | text, e-mail, password (show/hide) | + error (red border + icon + message), read-only | SCR-01, 03, 13 |
+| Number field with steppers | - | Steppers are buttons with names "Fewer runs", "More runs"; min and max announced | SCR-07 |
+| Select | single | + error; options from data only | SCR-07, filters |
+| Text area with counter | - | Counter turns red above the limit; message V-11 | SCR-09 dialogs |
+| Checkbox group | - | Group label; error V-14 | SCR-13 |
+| Filter bar | dropdown filters + "Clear filters" | Value shown in the control ("Type: All") | Lists |
+| Tabs | - | Arrow keys move between tabs; URL changes | Project settings, Administration |
+| Table | sortable header, clickable rows | Row hover and focus; sort state announced; skeleton rows | Lists |
+| Chip | problem type (N+1, Full table scan), suggestion status (Not tested, Tested, Accepted, Rejected), verdict (Improves, No meaningful effect, Makes it worse, Inconclusive), verification status (Queued, Running, Finished, Failed, Not started, Cancelled) | Text + icon/colour; never colour only | Lists, details |
+| Code block | plain, diff (+ / - lines with sign and colour) | "Copy" button; horizontal scroll, no wrapping of code | SCR-03, 04, 06, 07 |
+| Metric card | before -> after; single value | "Before" muted, "after" primary; units always written | SCR-09 |
+| Charts | run dots; certainty range | Text alternative or table; marks 3:1 contrast; no information by colour only (before = grey circles, after = green diamonds) | SCR-09 |
+| Progress | step list; progress bar | Current step has icon + "In progress" text; `aria-live="polite"` on step change | SCR-08 |
+| Banner | info, success, warning, error | Icon + title + text + optional action; errors use `role="alert"` | All |
+| Toast | success, error | 6 s, pauses on hover and focus, can be closed, never the only place of an error | Copy, decisions |
+| Dialog | confirm, form | Focus moves in and returns to the trigger; Esc = Cancel; danger action on the right, never focused by default | SCR-03, 08, 09, 13 |
+| Empty state | with and without action | Reason + one action | Lists |
+| Skeleton | row, card | Shown after 300 ms | Lists, details |
+| Example-data tag | - | "Example values, not measurements" (Figma and PDF only, never in the product) | Figma screens |
+
+### 6.6 No duplication
+- One **Chip** component with a `kind` property (type, status, verdict, verification) instead of four components.
+- One **Banner** with a `tone` property; toasts reuse the same icons and colours.
+- Buttons: four variants only; there is no separate "link button" style.
+- Names in the interface are the same everywhere (glossary in section 1); "Suggestion" is never called "Recommendation" on screen.
+
+## 7. Exception handling: loading, empty, errors
+| Situation | Behaviour | Why |
+|---|---|---|
+| Page or table loading | Skeleton after 300 ms (no flash for fast responses); layout does not jump | Perceived speed; no layout shift for screen magnifier users |
+| Action in progress | Button spinner, button disabled, label kept | Prevents double submit (two projects, two verifications) |
+| Empty list | Reason + one next action (E-01 to E-08) | An empty table without explanation looks like an error |
+| Validation error | Under the field, on leaving the field and on submit; summary banner on submit with links to fields | Errors are found where they are fixed (WCAG 3.3.1, 3.3.3) |
+| Server error on load | ERR-11 in place of the table + "Try again"; filters kept | The user does not lose context |
+| Server error on submit | Error banner; all input kept | Nothing typed is lost (WCAG 3.3.7 redundant entry) |
+| Network lost | ERR-13 banner; polling continues; buttons that need the server show the banner again on click | Long verifications must survive short outages |
+| Session expired | Redirect to SCR-01 with I-02, then back to the same page and filters | Users do not need to find their place again |
+| No permission | Hidden or disabled with reason (3.3); direct request -> SCR-14 ERR-17 | Prevention first, clear message second |
+| Long operation | SCR-08: steps, time left, leave and return, cancel | NFR2 |
+
+## 8. Figma file and interactive prototype
+The screens are produced from this specification in a **new** Figma file named **"Query Optimizer UX"** (the file
+`Vimh7iafmGz68qtNv89SKx` keeps the BA-block mockups of Appendix B.5 unchanged).
+
+| Page | Content |
+|---|---|
+| 00 Cover and index | Title, how to read, links to every page and to this document; legend of IDs |
+| 01 Foundations | Colour tokens (as variables) with contrast notes, typography styles, grid, spacing, radius, icons |
+| 02 Components | Every component of 6.5 with all variants and states, as Figma components with properties |
+| 03 Scenarios | SC1-SC3 flows (from `diagrams/`), each step linked to its screen frame |
+| 04 Navigation | Sitemap with roles and states, linked to frames |
+| 05 Screens | SCR-01 to SCR-14 frames named "SCR-05 Problems / Filled", "SCR-05 Problems / Empty filters", ... |
+| 06 Prototype | Clickable flows "SC1 Connect", "SC2 Verify", "SC3 Decide", including error and alternative branches |
+| 07 Accessibility | Focus order annotations, landmarks, headings, target sizes, the checklist of section 12 |
+
+Comments: every screen frame carries a Figma comment (or an annotation) with the scenario step, the stories and
+the "why" of its main decision, using the wording of this document. Frame names start with the screen ID so that
+the PDF, the diagrams and Figma use the same names.
+
+## 9. Usability testing
+
+> **Status: plan ready, sessions not run yet.** The results tables below are an empty template. They must be filled
+> only with data from real sessions run by the author. No result in this section may be estimated or invented.
+
+### 9.1 Goals
+1. Check that developers find the code behind the most expensive query without help (NFR7, KPI4).
+2. Check that users read the verdict and its certainty correctly and do not mistake "Tested" for "Improves" (KPI3).
+3. Find problems in starting a verification and in the decision step, and fix them in the prototype before implementation of the remaining screens.
+4. Measure overall usability with the System Usability Scale (SUS) [19] (NFR7 target: at least 68).
+
+### 9.2 Hypotheses
+| ID | Hypothesis | Success criterion |
+|---|---|---|
+| H1 | Developers find the class and method behind the most expensive problem of an endpoint without help | At least 4 of 5 participants complete T2 without help |
+| H2 | Users interpret the verdict and its certainty correctly | At least 4 of 5 give the correct answer to both T4 questions |
+| H3 | Starting a verification needs no help | At least 4 of 5 complete T3 without a validation error left unresolved; median time under 2 minutes |
+| H4 | Tech leads understand why "Accept" is disabled for a non-improving result | Participant explains the reason in their own words (T5) |
+| H5 | Overall usability is acceptable | Mean SUS at least 68 |
+
+### 9.3 Participants
+- At least 5 participants (NFR7): backend developers with Java and Spring experience of 2 years or more; at least 1 tech lead or senior engineer for T5. People who designed the platform are excluded.
+- Recruitment: colleagues and the developers from the requirements conversations, with their agreement; the survey invitation may be reused.
+- Recorded: role, years of experience, and the measures below. No names; screen recordings only with permission and kept outside the repository (`private/`, AGENTS.md, BA Section 2.8).
+
+### 9.4 Method and setup
+Moderated sessions of about 40 minutes, in person or by video call, think-aloud, on the Figma prototype (page 06)
+or, when available, on the running platform with the PetClinic demo data. One moderator (the author) who does not
+help unless the participant is stuck for 2 minutes or asks (this counts as "with help"). Order: consent,
+background questions, T1-T5, SUS questionnaire, short interview ("What was hardest? What would you change?").
+
+### 9.5 Tasks
+| ID | Scenario | Task given to the participant | Success when | Measures |
+|---|---|---|---|---|
+| T1 | SC1 | "Your team wants to connect the service Spring PetClinic. Register it and find the settings you would give to the application." | Key copied and the 4 settings located | Success, time, errors, help |
+| T2 | SC2.1-2.2 | "Users say the owners search page is slow. Find the code that causes most of the database time." | Names `OwnerController.processFindForm()` and the `Pet.visits` mapping | Success, time, errors, help (H1) |
+| T3 | SC2.3-2.4 | "Test whether loading visits in batches helps. Use 20 runs." | Verification started with 20 runs | Success, time, validation errors (H3) |
+| T4 | SC2.5 | "Does the change help? How sure is the result?" (on an "Improves" result, then on an "Inconclusive" result) | Correct reading of verdict and certainty for both | Correct answers (H2) |
+| T5 | SC3 | "As tech lead, decide on the two tested suggestions." (one Improves, one Makes it worse) | Accepts the first; rejects the second with a reason; explains why Accept is disabled | Success, time, errors (H4) |
+
+### 9.6 Metrics and how they are recorded
+- **Success rate** per task: full (no help), partial (with help or wrong detail), fail.
+- **Time on task** from the end of reading the task to the declared end, in seconds; reported as median and range.
+- **Errors:** wrong navigation (click outside the shortest path that the participant had to undo), validation messages shown, wrong answers.
+- **Help count:** number of moderator hints.
+- **SUS** score per participant (0-100) and mean.
+- **Problems:** each observed problem with the task, screen ID, number of participants affected and severity: 4 = blocks the task, 3 = major delay or wrong result, 2 = minor delay, 1 = cosmetic. Priority = severity x number of participants affected; problems with severity 4 or affecting 3 or more participants are fixed first.
+
+### 9.7 Results template (to be filled after the sessions)
+Participants:
+
+| P | Role | Years of experience | Date | Format | Prototype or platform |
+|---|---|---|---|---|---|
+| P1 | _to be filled_ | | | | |
+| P2 | | | | | |
+| P3 | | | | | |
+| P4 | | | | | |
+| P5 | | | | | |
+
+Task results (S = full / P = partial / F = fail; time in seconds; E = errors; H = hints):
+
+| Task | P1 | P2 | P3 | P4 | P5 | Success rate | Median time | Total errors |
+|---|---|---|---|---|---|---|---|---|
+| T1 | | | | | | | | |
+| T2 | | | | | | | | |
+| T3 | | | | | | | | |
+| T4 | | | | | | | | |
+| T5 | | | | | | | | |
+
+SUS: P1 __, P2 __, P3 __, P4 __, P5 __; mean __.
+
+Hypotheses: H1 __ (supported / not supported), H2 __, H3 __, H4 __, H5 __.
+
+Problems found and changes made:
+
+| ID | Problem | Task, screen | Participants affected | Severity | Priority | Change to the prototype | Re-checked |
+|---|---|---|---|---|---|---|---|
+| UP-1 | _to be filled_ | | | | | | |
+
+## 10. Decision log
+| ID | Decision | Why | Alternatives considered |
+|---|---|---|---|
+| D1 | Server-rendered pages with small partial updates (Thymeleaf + htmx) | Accepted architecture (ADR 0007); one developer; the interface is not the research contribution | Single-page application (rejected in ADR 0007) |
+| D2 | Layout: sidebar + list + detail | Pattern known from analogs and developer tools (IN7); every section one click away | Top menu (less room for 5 sections and a project switcher); dashboard home (adds a step before the problems) |
+| D3 | Home of a project is the Problems list sorted by share of time | The main trigger is "something is slow" (SC2); the most expensive problem is first (US2.4) | Overview dashboard with charts (one more click, no task starts there) |
+| D4 | Status `VERIFIED` is shown as "Tested" + verdict chip; only "Improves" looks positive | A "Verified" label next to "Makes it worse" would read as approval (KPI3, IN3) | Show "Verified" (misleading) |
+| D5 | Verdict names in plain words: Improves, No meaningful effect, Makes it worse, Inconclusive | Same as the BA document; no statistics terms on the first level; details on demand | Technical names (Neutral, Degrades) |
+| D6 | Share of time as bar + number; statuses as text + icon + colour | Order at a glance and exact value; information never by colour alone (WCAG 1.4.1) | Colour-only heat map |
+| D7 | Place in code shown in the list, call path in details | Answers the most time-consuming step directly (IN1, KPI4) | Code only in details (one more click for every problem) |
+| D8 | Verify form has three inputs; other conditions fixed and shown on the result | Comparable results; fewer mistakes; ADR 0005 defines the conditions | Full settings form (more errors, results not comparable) |
+| D9 | Accept allowed only for the verdict "Improves" (disabled with reason otherwise) | Prevents accepting harmful or uncertain changes (KPI3); teaches the rule | Allow any accept (database allows it; open decision O2 whether the database should also enforce it) |
+| D10 | Hide actions a role can never do; disable with reason actions blocked by state | Short screens; users learn rules that can change | Disable everything (cluttered) or hide everything (confusing) |
+| D11 | Short tasks in dialogs (register project, decisions, cancel) | User stays in context; one field or one confirmation | Separate pages (more navigation) |
+| D12 | No self-service password reset; "Ask your administrator" | Users are created by an administrator inside the organization; no e-mail service in scope | Reset by e-mail (needs e-mail delivery, out of scope) |
+| D13 | Light theme only, desktop first (from 1280 px, reflow at zoom) | Developer tool used at a desk; effort goes to accessibility of one theme | Dark theme (later), mobile layout (out of scope, BA 2.3) |
+| D14 | Rejection needs a reason, acceptance note is optional | A rejected suggestion without a reason will be raised again; acceptance is explained by the evidence | Reason for both (slower, low value) |
+| D15 | Verification progress can be left, cancelled and is polled every 5 s | Verification takes minutes (NFR2); 5 s is the same refresh as live metrics (US6.1) | Blocking page (users wait), push updates (more infrastructure) |
+| D16 | AI assistant invisible when off; output labelled "Generated, not tested" | Off by default (US3.4, BA 2.8); generated text must not look like evidence | Disabled teaser button (noise) |
+| D17 | WCAG 2.2 AA as the checklist basis | NFR7 names WCAG 2.1 AA; 2.2 includes 2.1 and adds focus and target-size rules relevant to tables and dialogs | WCAG 2.1 only |
+| D18 | Values shown as `?` and the privacy line on the connection screen | Users trust the tool more if privacy is visible when data first arrive (IN6) | Mention only in documentation |
+
+### Open decisions (owner)
+| ID | Question | Proposal |
+|---|---|---|
+| O1 | Cancelling a verification needs a status; `verification_status` has no `CANCELLED` | Add `CANCELLED` (inactive, with reason) in a new migration; until then hide "Cancel" |
+| O2 | Should the database also forbid `ACCEPTED` when the latest verdict is not `IMPROVES`? | Yes, by extending the status trigger; the interface already prevents it |
+| O3 | How does a `pg_dump` file reach the platform: browser upload or a path on the platform server? | Path in a configured folder on the platform server (large files, no upload limits); upload later |
+| O4 | Sign-in page with a session instead of HTTP Basic (ADR 0007 MVP) | Form sign-in with users of `docs/database` (#44); record as an ADR amendment |
+| O5 | Upper limit of runs per variant | 50 (keeps a verification within the NFR2 time budget on the reference machine; to be checked) |
+| O6 | DevOps engineer has no own role in the database | Use Administrator for project registration (as UC2); add a role only if the pilot needs it |
+
+## 11. Traceability
+| Story | Scenario steps | Screens | Messages |
+|---|---|---|---|
+| US1.1 | SC1.5-SC1.7 | SCR-04 | I-04, S-03 |
+| US1.2 | SC2.1, SC2.2 | SCR-05, SCR-06 | - |
+| US1.4 | SC1.7 | SCR-04, SCR-06 | S-03 |
+| US2.1 | SC2.2 | SCR-06 | - |
+| US2.2 | SC2.1 | SCR-05, SCR-06 | I-03 |
+| US2.4 | SC2.1 | SCR-05 | - |
+| US3.1, US3.2 | SC2.2 | SCR-06 | I-05, I-06 |
+| US3.4 | - | SCR-06 (only if turned on) | - |
+| US4.1 | SC2.3, SC2.4 | SCR-07, SCR-08 | V-07 to V-09, ERR-05 to ERR-08, ERR-10, ERR-12, C-03, I-07 |
+| US4.2 | SC2.5, SC3.2 | SCR-09 | verdict texts |
+| US5.1 | SC2.1 | SCR-05 | E-03 to E-05, ERR-11 |
+| US5.2 | SC3.1-SC3.4 | SCR-09, SCR-10 | V-10, V-11, ERR-09, I-08, S-04, S-05, C-04 |
+| US5.3 | SC3.3 | SCR-09 (details) | - |
+| US6.1 | - | SCR-15 (planned) | - |
+| US7.1 | SC1.2-SC1.4 | SCR-02, SCR-03, SCR-04 | V-04, V-05, ERR-03, ERR-04, C-01, C-02, S-01 |
+| US7.2 | SC3-E3 | SCR-01, SCR-13, SCR-14 | V-01 to V-03, V-13 to V-15, ERR-01, ERR-02, ERR-16, ERR-17, C-05, I-09 |
+
+## 12. Accessibility checklist (WCAG 2.2 AA)
+Basis: WCAG 2.2 level AA, success criteria relevant to this interface; numbers in brackets. "Design" items are
+checked in Figma, "Build" items in the implementation (automated check plus manual keyboard and screen reader
+pass on SCR-05, SCR-07, SCR-09 and SCR-01).
+
+| # | Check | WCAG | Where it is handled | Design | Build |
+|---|---|---|---|---|---|
+| 1 | Text contrast at least 4.5:1 (3:1 for 18.66 px bold or 24 px and larger) | 1.4.3 | Section 6.2, `tools/contrast.py` | [x] | [ ] |
+| 2 | Borders of controls, focus ring, chart marks at least 3:1 | 1.4.11 | Section 6.2 | [x] | [ ] |
+| 3 | Information is not given by colour alone (verdicts, types, errors, chart series) | 1.4.1 | 6.1, 6.5 chips, charts | [x] | [ ] |
+| 4 | Readable fonts, body 14 px, nothing under 12 px; text spacing can be increased without loss | 1.4.4, 1.4.12 | 6.3 | [x] | [ ] |
+| 5 | Content reflows at 320 CSS px width (400% zoom) without two-way scrolling, except code blocks and data tables | 1.4.10 | 6.4 | [ ] | [ ] |
+| 6 | Every function works with the keyboard; no keyboard trap; dialogs trap focus intentionally and Esc closes them | 2.1.1, 2.1.2 | 6.5 dialogs, tabs, table rows | [ ] | [ ] |
+| 7 | Visible focus on every interactive element; focused element is not hidden by sticky headers or toasts | 2.4.7, 2.4.11 | 6.5 focus ring | [x] | [ ] |
+| 8 | Logical focus order (sidebar, header, filters, table, side panel) | 2.4.3 | Figma page 07 annotations | [ ] | [ ] |
+| 9 | "Skip to main content" link; landmarks (navigation, main, complementary) | 2.4.1 | App shell | [ ] | [ ] |
+| 10 | One `h1` per page and headings in order; page titles "Problems - Spring PetClinic - Query Optimizer" | 1.3.1, 2.4.2, 2.4.6 | 5.1 | [ ] | [ ] |
+| 11 | Target size at least 24 x 24 px; main buttons 40 px high | 2.5.8 | 6.4 | [x] | [ ] |
+| 12 | Every field has a visible label; hints and errors are linked to the field (`aria-describedby`) | 1.3.1, 3.3.2 | 5.11, 6.5 | [x] | [ ] |
+| 13 | Errors identified in text and with suggestions for correction | 3.3.1, 3.3.3 | 5.11 message catalogue | [x] | [ ] |
+| 14 | Prevention for important actions: confirmation for new key, cancel, reject, reopen, deactivate | 3.3.4 | C-01 to C-05 | [x] | [ ] |
+| 15 | Input is not asked twice; data kept after errors | 3.3.7 | Section 7 | [x] | [ ] |
+| 16 | Sign-in allows password managers and paste; no cognitive test | 3.3.8 | SCR-01 (`autocomplete`) | [x] | [ ] |
+| 17 | Status messages announced without moving focus (toasts, progress, filter results count) | 4.1.3 | 5.8, 5.11 | [x] | [ ] |
+| 18 | Charts and the request strip have text alternatives or a data table | 1.1.1 | 5.6, 5.9 | [x] | [ ] |
+| 19 | Same navigation and same names on every page | 3.2.3, 3.2.4 | 3.2, glossary | [x] | [ ] |
+| 20 | Changing a filter does not move focus or open a new page unexpectedly | 3.2.2 | 5.5 | [x] | [ ] |
+| 21 | No time limit on reading; toasts pause on hover and focus; session expiry returns the user to the same place | 2.2.1 | Section 7 | [x] | [ ] |
+| 22 | Language of the page set (`lang="en"`) | 3.1.1 | Templates | - | [ ] |
+| 23 | No content flashes; animations respect "reduce motion" | 2.3.1, 2.3.3 (AAA, adopted) | Spinners, skeletons | [x] | [ ] |
+| 24 | Name, role and value of custom controls exposed (steppers, tabs, sortable headers, switcher) | 4.1.2 | 6.5 | [x] | [ ] |
+| 25 | No critical violations reported by the automated check on the 3 main screens (NFR7) | - | Build check | - | [ ] |
+
+"Design" ticks mean the rule is specified in this document; they are confirmed in Figma by the accessibility
+review (Figma page 07). "Build" ticks are set only after the check on the running platform.

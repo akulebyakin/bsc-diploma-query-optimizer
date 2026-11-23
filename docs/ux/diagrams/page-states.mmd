@@ -1,0 +1,23 @@
+%% States every data page goes through (applies to SCR-02, SCR-05, SCR-06, SCR-09, SCR-10, SCR-11, SCR-12, SCR-13)
+stateDiagram-v2
+    [*] --> Loading: open page
+    Loading --> Filled: data returned
+    Loading --> Empty: no rows
+    Loading --> Error: network or server error
+    Empty --> Loading: change filter / new data
+    Filled --> Loading: change filter, page or refresh
+    Error --> Loading: Try again
+    Filled --> SessionExpired: 401 from server
+    SessionExpired --> [*]: back to SCR-01, then to the same page
+    note right of Loading
+        Skeleton rows after 300 ms,
+        no layout shift
+    end note
+    note right of Empty
+        Says why it is empty and
+        what to do next (one button)
+    end note
+    note right of Error
+        Plain reason + Try again;
+        filters and input are kept
+    end note

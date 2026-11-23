@@ -1,0 +1,27 @@
+# UX design (Stage 3)
+
+UX Design Specification of the platform and its sources. Start with `ux-specification.md`.
+
+| File | Content |
+|---|---|
+| `ux-specification.md` | The specification: research and personas, navigation scheme, 3 key scenarios, screens with validation and message texts, visual style and component library, exception handling, Figma structure, usability test plan and results template, decision log, traceability, accessibility checklist (WCAG 2.2 AA) |
+| `diagrams/*.mmd` | Mermaid sources: `sc1-connect-project`, `sc2-verify-suggestion`, `sc3-decide`, `sitemap`, `page-states`, `status-lifecycle` |
+| `diagrams/*.png`, `diagrams/*.svg` | Rendered diagrams; regenerate with `diagrams/render.sh` (needs `@mermaid-js/mermaid-cli`) |
+| `tools/contrast.py` | Computes the WCAG contrast ratios of the palette (`python3 docs/ux/tools/contrast.py`; exit code 1 if a pair fails) |
+
+How the parts link: scenario step (for example SC2.3) -> navigation node and screen ID (SCR-07) -> message ID (V-08).
+The same IDs name the frames of the Figma file "Query Optimizer UX" (section 8 of the specification).
+
+| Assessment item | Where |
+|---|---|
+| Scenarios with alternative flows and errors | Section 4, `diagrams/sc1..sc3` |
+| Visual style and component library | Section 6; Figma pages 01-02 |
+| Key screens with errors and validation | Sections 5.2-5.11; Figma page 05 |
+| User research and personas | Section 2 |
+| Usability testing | Section 9 (plan; results to be filled after the sessions) |
+| Navigation scheme | Section 3, `diagrams/sitemap` |
+| Interactive prototype | Section 8; Figma page 06 |
+| Accessibility checklist | Section 12 |
+
+Status: specification ready. Figma file, PDF export and implementation are tracked in GitHub issues with the label `ux`.
+Usability sessions have not been run yet; section 9.7 is an empty template.

@@ -1,0 +1,42 @@
+%% SC2 Investigate a slow endpoint and verify a suggestion (UC1; US1.2, US2.1, US2.2, US3.1, US3.2, US4.1, US4.2, US5.1)
+flowchart TD
+    classDef screen fill:#EFF6FF,stroke:#1D4ED8,color:#111827
+    classDef user fill:#FFFFFF,stroke:#6B7280,color:#111827
+    classDef alt fill:#FFFBEB,stroke:#92400E,color:#111827
+    classDef err fill:#FEF2F2,stroke:#991B1B,color:#111827
+    classDef ok fill:#F0FDF4,stroke:#166534,color:#111827
+    classDef dec fill:#F3F4F6,stroke:#374151,color:#111827
+
+    S([Start: report that endpoint GET /owners is slow]):::user
+    B1["1 Open Problems, filter Endpoint = GET /owners<br/>SCR-05 Problems"]:::screen
+    D1{"Problems found?"}:::dec
+    L1["A1 Empty state: 'No problems for this endpoint<br/>in the selected period' + 'Show all endpoints'"]:::alt
+    B2["2 Open the problem with the largest share of time<br/>SCR-06 Problem details: query, place in code, suggestions"]:::screen
+    D2{"Any suggestion?"}:::dec
+    L2["A2 'No suggestion could be generated' + reason and plan;<br/>developer continues manually (scenario ends)"]:::alt
+    B3["3 Select 'Verify' on a suggestion<br/>SCR-07 Verify suggestion"]:::screen
+    D3{"Form valid and<br/>database copy available?"}:::dec
+    E1["E1 Inline errors: runs 10-50, copy required.<br/>No copy: 'Ask a DBA to add a database copy'"]:::err
+    E2["E2 Already running for this suggestion:<br/>link 'Open running verification'"]:::err
+    B4["4 'Start verification' -> SCR-08 Verification progress<br/>queued, running, step 2 of 4, time left"]:::screen
+    D4{"Finished?"}:::dec
+    L3["A3 'Cancel verification' (confirm dialog):<br/>status Cancelled, nothing changed, back to SCR-06"]:::alt
+    E3["E3 Failed: reason in plain words + 'Try again';<br/>target database untouched"]:::err
+    B5["5 SCR-09 Verification result:<br/>before/after, speedup, how certain, verdict"]:::screen
+    D5{"Verdict"}:::dec
+    L4["A4 No meaningful effect / Makes it worse / Inconclusive:<br/>reason shown, not marked as improvement.<br/>Back to step 2 (other suggestion) or re-run with more runs"]:::alt
+    F([Success: suggestion tested, verdict 'Improves';<br/>tech lead can decide - SC3]):::ok
+
+    S --> B1 --> D1
+    D1 -- no --> L1 --> B1
+    D1 -- yes --> B2 --> D2
+    D2 -- no --> L2
+    D2 -- yes --> B3 --> D3
+    D3 -- invalid --> E1 --> B3
+    D3 -- duplicate --> E2 --> B4
+    D3 -- yes --> B4 --> D4
+    D4 -- user cancels --> L3 --> B2
+    D4 -- error --> E3 --> B3
+    D4 -- done --> B5 --> D5
+    D5 -- Improves --> F
+    D5 -- other --> L4 --> B2

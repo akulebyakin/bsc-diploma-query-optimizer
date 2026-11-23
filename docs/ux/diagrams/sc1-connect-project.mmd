@@ -1,0 +1,40 @@
+%% SC1 Connect an application and see the first collected queries (UC2; US7.1, US1.1, US1.4)
+flowchart TD
+    classDef screen fill:#EFF6FF,stroke:#1D4ED8,color:#111827
+    classDef user fill:#FFFFFF,stroke:#6B7280,color:#111827
+    classDef alt fill:#FFFBEB,stroke:#92400E,color:#111827
+    classDef err fill:#FEF2F2,stroke:#991B1B,color:#111827
+    classDef ok fill:#F0FDF4,stroke:#166534,color:#111827
+    classDef dec fill:#F3F4F6,stroke:#374151,color:#111827
+
+    S([Start: a team wants its Spring Boot service checked]):::user
+    A1["1 Sign in<br/>SCR-01 Sign in"]:::screen
+    D0{"Signed in?"}:::dec
+    E0["E1 'The e-mail address or password is incorrect.'<br/>stay on SCR-01"]:::err
+    A2["2 Open the project switcher > All projects<br/>SCR-02 Projects"]:::screen
+    A3["3 Select 'Register project', enter a name<br/>SCR-03 Register project dialog"]:::screen
+    D1{"Name valid<br/>and unique?"}:::dec
+    E1["E2 inline error under Name<br/>(empty, too long, already used)"]:::err
+    A4["4 Copy the access key (shown once)<br/>SCR-03 Access key state"]:::screen
+    D2{"Key copied?"}:::dec
+    L1["A1 Dialog closed without copying:<br/>'Create new key' on SCR-04<br/>(old key stops working)"]:::alt
+    A5["5 Add the starter dependency and 4 settings,<br/>restart the application (outside the platform)<br/>guided by SCR-04 Connection"]:::user
+    A6["6 Wait for first data<br/>SCR-04 'Waiting for the first queries' + checklist"]:::screen
+    D3{"Queries arrive<br/>within 60 s?"}:::dec
+    L2["A2 No data after 60 s: checklist expands<br/>(key, collector address, qopt.enabled, network)"]:::alt
+    E3["E3 Wrong key: platform rejects data, stores nothing;<br/>the application keeps working and logs a warning.<br/>User creates a new key (back to step 4)"]:::err
+    A7["7 'First queries received': count, endpoints,<br/>values hidden. Button 'Open problems'"]:::screen
+    F([Success: the project collects queries<br/>without personal values; SCR-05 Problems]):::ok
+
+    S --> A1 --> D0
+    D0 -- no --> E0 --> A1
+    D0 -- yes --> A2 --> A3 --> D1
+    D1 -- no --> E1 --> A3
+    D1 -- yes --> A4 --> D2
+    D2 -- yes --> A5
+    D2 -- no --> L1 --> A4
+    A5 --> A6 --> D3
+    D3 -- yes --> A7 --> F
+    D3 -- no --> L2
+    L2 -- key was wrong --> E3 --> A4
+    L2 -- settings fixed --> A6
