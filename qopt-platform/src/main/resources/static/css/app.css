@@ -162,8 +162,8 @@ img, svg { display: block; }
 .control-lg input { height: 38px; }
 .field.is-invalid .control { border: 2px solid var(--color-danger-strong); padding: 0 11px; }
 .field.is-invalid .control-lg input { height: 36px; }
-.control .toggle { border: 0; background: transparent; padding: 0; font: var(--type-body-strong); cursor: pointer;
-  color: var(--color-text-primary); }
+.control .toggle { border: 0; background: transparent; padding: 0 var(--spacing-4); min-height: var(--size-target-min);
+  border-radius: var(--radius-control); font: var(--type-body-strong); cursor: pointer; color: var(--color-text-primary); }
 
 /* ---- Chips ---- */
 .chip { display: inline-flex; align-items: center; gap: var(--spacing-4); padding: var(--spacing-4) var(--spacing-8);
@@ -370,7 +370,11 @@ th[aria-sort] .sort { color: var(--color-text-primary); }
 .details-card { padding: 0; }
 .details-card details { border-bottom: 1px solid var(--color-border-default); padding: var(--spacing-12) var(--spacing-16); }
 .details-card details:last-child { border-bottom: 0; }
-.details-card summary, .result-main details summary { cursor: pointer; font: var(--type-body-strong); }
+.details-card summary, .result-main details summary, .scan-block summary { cursor: pointer; font: var(--type-body-strong);
+  min-height: var(--size-target-min); display: flex; align-items: center; gap: var(--spacing-4); }
+.details-card summary::before, .result-main details summary::before, .scan-block summary::before { content: "\25B8"; }
+.details-card details[open] > summary::before, .result-main details[open] > summary::before,
+.scan-block details[open] > summary::before { content: "\25BE"; }
 .details-card details[open] > summary { margin-bottom: var(--spacing-8); }
 .plans { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-16); }
 .plans > div { display: flex; flex-direction: column; gap: var(--spacing-8); min-width: 0; }

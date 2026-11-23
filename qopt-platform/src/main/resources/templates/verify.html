@@ -31,7 +31,7 @@
   </th:block>
 
   <div class="verify-layout">
-    <form class="card card-pad verify-form" method="post" novalidate
+    <form class="card card-pad verify-form" method="post" novalidate aria-label="Verify suggestion"
           th:action="@{/projects/{p}/suggestions/{r}/verify(p=${projectId},r=${s.id()})}">
       <section class="verify-change" aria-labelledby="change-label">
         <div class="code-head">

@@ -43,7 +43,9 @@ class CollectorTest {
         String all = String.join("\n", sent);
         assertThat(sent).isNotEmpty();
         assertThat(all).doesNotContain(SampleDao.EMAIL, SampleDao.CARD, SampleDao.LONG_TEXT, "secret", "confidential",
-                "example.org", "4111");
+                "example.org");
+        // start of the card number; not inside another number, so timestamps such as ...84111 do not match
+        assertThat(all).doesNotContainPattern("(?<![0-9])4111");
         JsonNode statements = MAPPER.readTree(sent.get(0)).get("statements");
         assertThat(statements).hasSize(4);
         assertThat(statements.get(0).get("sql").asText())

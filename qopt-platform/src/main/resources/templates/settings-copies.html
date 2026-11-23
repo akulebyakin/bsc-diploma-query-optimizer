@@ -39,7 +39,7 @@
 
   <dialog th:if="${dba and configured}" id="add-copy-dialog" class="dialog" aria-labelledby="add-copy-title"
           th:attr="data-open-on-load=${fileError != null} ? 'true' : null">
-    <form method="post" th:action="@{/projects/{p}/settings/database-copies(p=${projectId})}" novalidate>
+    <form method="post" th:action="@{/projects/{p}/settings/database-copies(p=${projectId})}" novalidate aria-label="Add database copy">
       <div class="dialog-header"><h2 id="add-copy-title">Add database copy</h2>
         <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
       <div class="field" th:classappend="${fileError != null} ? 'is-invalid'">

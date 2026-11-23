@@ -28,7 +28,7 @@
       <div class="field" th:classappend="${emailError != null} ? 'is-invalid'">
         <label class="field-label" for="email">E-mail address</label>
         <div class="control control-lg">
-          <input id="email" name="email" type="email" autocomplete="username" required maxlength="254"
+          <input id="email" name="email" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254"
                  th:value="${email}" data-validate
                  th:attr="data-msg-required=#{msg.V-01}, data-msg-format=#{msg.V-02},
                           aria-invalid=${emailError != null}" aria-describedby="email-error">

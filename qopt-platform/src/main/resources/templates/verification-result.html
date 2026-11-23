@@ -80,8 +80,8 @@
         <details data-detail="meaning" th:attr="open=${opened.contains('meaning')} ? 'open' : null">
           <summary>What does this mean?</summary>
           <p>The ratio compares the typical duration with the change to the duration without it: 0.50 means twice as fast, 1.00 means no change.</p>
-          <p>The 95% range is where the true ratio lies with high confidence. If the whole range is below the band, the change helps; above it, the change hurts.</p>
-          <p>If the range crosses the band or the runs without the change varied more than the limit, the verdict is "Inconclusive".</p>
+          <p>The 95% range is where the true ratio lies with high confidence. If the whole range is lower than 0.95, the change helps; if it is higher than 1.05, the change hurts.</p>
+          <p>If the range includes values from 0.95 to 1.05 or the runs without the change varied more than the limit, the verdict is "Inconclusive".</p>
         </details>
       </section>
       </th:block>
@@ -181,7 +181,7 @@
 
   <th:block th:if="${techLead}">
     <dialog id="accept-dialog" class="dialog" aria-labelledby="accept-title" th:attr="data-open-on-load=${dialog == 'accept'} ? 'true' : null">
-      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}">
+      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}" aria-label="Accept suggestion">
         <div class="dialog-header"><h2 id="accept-title">Accept this suggestion?</h2>
           <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
         <input type="hidden" name="action" value="accept">
@@ -201,7 +201,7 @@
       </form>
     </dialog>
     <dialog id="reject-dialog" class="dialog" aria-labelledby="reject-title" th:attr="data-open-on-load=${dialog == 'reject'} ? 'true' : null">
-      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}">
+      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}" aria-label="Reject suggestion">
         <div class="dialog-header"><h2 id="reject-title">Reject this suggestion?</h2>
           <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
         <input type="hidden" name="action" value="reject">
@@ -222,7 +222,7 @@
       </form>
     </dialog>
     <dialog id="reopen-dialog" class="dialog" aria-labelledby="reopen-title">
-      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}">
+      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}" aria-label="Reopen decision">
         <div class="dialog-header"><h2 id="reopen-title" th:text="#{msg.C-04.title}">Reopen the decision?</h2>
           <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
         <p th:text="#{msg.C-04.text}">The suggestion returns to Tested (or Not tested).</p>

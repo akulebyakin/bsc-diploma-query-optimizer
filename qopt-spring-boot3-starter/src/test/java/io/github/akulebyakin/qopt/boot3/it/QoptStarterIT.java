@@ -159,6 +159,8 @@ class QoptStarterIT {
         String everything = collector.batches.stream().map(StubCollectorServer.Received::body)
                 .collect(Collectors.joining("\n")) + "\n" + output.getAll();
         assertThat(everything).doesNotContain(QoptTestApplication.EMAIL, QoptTestApplication.CARD,
-                QoptTestApplication.LONG_TEXT, "secret", "example.org", "confidential", "4111");
+                QoptTestApplication.LONG_TEXT, "secret", "example.org", "confidential");
+        // start of the card number; not inside another number, so timestamps such as ...84111 do not match
+        assertThat(everything).doesNotContainPattern("(?<![0-9])4111");
     }
 }

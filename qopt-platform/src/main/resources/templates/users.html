@@ -51,11 +51,13 @@
         <td class="actions">
           <button th:if="${u.active()}" type="button" class="btn btn-secondary btn-danger-text"
                   th:attr="data-dialog-open='deactivate-' + ${u.id()}">Deactivate</button>
-          <form th:unless="${u.active()}" method="post" th:action="@{/admin/users/{id}/activate(id=${u.id()})}">
+          <form th:unless="${u.active()}" method="post" th:action="@{/admin/users/{id}/activate(id=${u.id()})}"
+                th:attr="aria-label='Activate ' + ${u.fullName()}">
             <button type="submit" class="btn btn-secondary">Activate</button></form>
           <dialog th:if="${u.active()}" th:id="'deactivate-' + ${u.id()}" class="dialog"
                   th:attr="aria-labelledby='deactivate-title-' + ${u.id()}">
-            <form method="post" th:action="@{/admin/users/{id}/deactivate(id=${u.id()})}">
+            <form method="post" th:action="@{/admin/users/{id}/deactivate(id=${u.id()})}"
+                  th:attr="aria-label='Deactivate ' + ${u.fullName()}">
               <div class="dialog-header"><h2 th:id="'deactivate-title-' + ${u.id()}">Deactivate this user?</h2>
                 <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
               <p th:text="#{msg.C-05}">They cannot sign in, and their history is kept.</p>
@@ -73,7 +75,7 @@
 
   <dialog id="add-user-dialog" class="dialog" aria-labelledby="add-user-title"
           th:attr="data-open-on-load=${dialog == 'add'} ? 'true' : null">
-    <form method="post" th:action="@{/admin/users}" novalidate th:with="err=${errors != null} ? ${errors} : ${ {:} }">
+    <form method="post" th:action="@{/admin/users}" novalidate aria-label="Add user" th:with="err=${errors != null} ? ${errors} : ${ {:} }">
       <div class="dialog-header"><h2 id="add-user-title">Add user</h2>
         <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
       <div class="dialog-body">

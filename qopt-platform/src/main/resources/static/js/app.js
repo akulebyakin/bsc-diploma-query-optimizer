@@ -82,7 +82,7 @@
     var value = input.value.trim();
     if (input.required && value === "") {
       message = input.getAttribute("data-msg-required");
-    } else if (input.type === "email" && value !== "" &&
+    } else if ((input.type === "email" || input.getAttribute("inputmode") === "email") && value !== "" &&
         !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
       message = input.getAttribute("data-msg-format");
     }
@@ -187,6 +187,8 @@
       var close = pane && pane.querySelector("[data-pane-close]");
       if (close) {
         pendingFocus = "row-" + pane.getAttribute("data-selected");
+        // htmx binds new content after a short settle delay; bind now, or an early Escape follows the plain link
+        if (window.htmx) { window.htmx.process(close); }
         close.click();
       }
     }
@@ -205,12 +207,20 @@
       }
     }
   });
+  // focus survives a swap: the element named by pendingFocus, else the element that had focus before the swap
+  // replaced it (a fast Escape right after Enter would otherwise leave focus on the page body)
+  var focusBeforeSwap = null;
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var active = document.activeElement;
+    var target = event.detail.target;
+    focusBeforeSwap = active && active.id && target && target.contains(active) ? active.id : null;
+  });
   document.addEventListener("htmx:afterSwap", function () {
-    if (pendingFocus) {
-      var target = document.getElementById(pendingFocus);
-      pendingFocus = null;
-      if (target) { target.focus(); }
-    }
+    var id = pendingFocus || (document.activeElement === document.body ? focusBeforeSwap : null);
+    pendingFocus = null;
+    focusBeforeSwap = null;
+    var element = id && document.getElementById(id);
+    if (element) { element.focus(); }
   });
 
 

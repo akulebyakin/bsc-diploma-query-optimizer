@@ -1,4 +1,6 @@
 # Compile and unit tests only (owner decision 2026-11-01). Integration tests (*IT, Docker) run locally with ./mvnw verify.
+# The unit tests include the accessibility check of issue #63 (AccessibilityTest: Playwright Chromium, no Docker);
+# Playwright downloads its browser on the first run, the cache keeps it between runs.
 # secret-scan: gitleaks over the full Git history; fails the build when a key, token or password is found.
 # database-scripts: builds the documented database (docs/database/run_all.sh) on a throwaway postgres:18.0 and runs
 # its checks; not a Java integration test (those stay local).
@@ -19,7 +21,18 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('qopt-platform/pom.xml') }}
       - run: ./mvnw -B -ntp test
+      - name: Keep the accessibility findings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accessibility-findings
+          path: qopt-platform/target/a11y/
+          if-no-files-found: ignore
   secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
