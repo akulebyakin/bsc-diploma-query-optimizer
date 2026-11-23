@@ -12,6 +12,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `LOG.md` - session journal
 - `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
+- **`docs/database/` - database design (data dictionary, logical schema, DDL, roles, test data, indexes, views, triggers, masking); start at [`docs/database/README.md`](docs/database/README.md)**
 
 ## Layout
 ```
@@ -22,6 +23,7 @@ docs/requirements/   backlog, KPI and NFR, risks
 docs/thesis/         thesis documents and notes
 docs/diagrams/       AS-IS, TO-BE, context, sequence, mockups (+ sources)
 docs/experiments/    experiment plans and results
+docs/database/       database design: dictionary, schema, DDL, roles, test data, checks
 qopt-protocol/       event contract between collector and platform
 qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
 qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
@@ -39,7 +41,16 @@ Requirements: JDK 21, Docker (integration tests and the metadata database). Modu
 docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```
-Configuration comes from environment variables; see `.env.example`.
+Configuration comes from environment variables; see `.env.example`. Copy it to `.env` (git-ignored) and set every
+password there before `docker compose up` (for example `openssl rand -hex 16`): there are no default passwords, and
+the platform and the database container refuse to start without them. CI scans the full Git history for secrets
+(gitleaks, `secret-scan` job in `.github/workflows/ci.yml`).
+
+Database accounts (`docs/database/security.md`): on an empty volume the container runs
+`docs/database/sql/01_roles.sql` once as the superuser (`docker/db-init/01_roles.sh`). Flyway migrations then run as
+`app_admin`, the owner of the objects, and the platform connects as `qopt_app`, which is never a superuser and cannot
+change structure. A volume created before this change has no such roles; recreate it with `docker compose down -v`
+(it holds only local development data).
 
 With colima, Testcontainers needs the socket location:
 ```bash

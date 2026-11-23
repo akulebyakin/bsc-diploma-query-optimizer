@@ -8,10 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HexFormat;
 
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
@@ -22,16 +25,24 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.Container;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
 
 /**
  * Full platform on a real PostgreSQL 18.0 (Testcontainers). One container is shared by all integration tests
  * of the JVM so that cached Spring contexts keep a running database; tables are emptied before each test.
+ * <p>
+ * The database is set up exactly as in production (docs/database/security.md): the container superuser runs
+ * {@code docs/database/sql/01_roles.sql} once, Flyway migrates as {@code app_admin} and the platform connects as
+ * {@code qopt_app}. The superuser is used afterwards only by {@link #createDatabase}, which stands in for a snapshot
+ * restore on another server.
  */
 @SpringBootTest(properties = {
         "qopt.admin.user=" + AbstractPostgresIT.ADMIN_USER,
@@ -42,20 +53,77 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 public abstract class AbstractPostgresIT {
 
     public static final String ADMIN_USER = "it-admin";
+    // test-only value for throwaway Testcontainers databases, not a real credential
     public static final String ADMIN_PASSWORD = "it-admin-password";
 
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");
+    public static final String DB_ADMIN_USER = "app_admin";
+    public static final String DB_APP_USER = "qopt_app";
+    public static final String DB_REPORT_USER = "qopt_report";
+    // passwords of the platform roles: random per test JVM, like the values from .env in production
+    public static final String DB_ADMIN_PASSWORD = randomPassword();
+    public static final String DB_APP_PASSWORD = randomPassword();
+    public static final String DB_REPORT_PASSWORD = randomPassword();
+
+    /** The single reference script that creates roles and database, also used by docker-compose.yml. */
+    static final Path ROLES_SCRIPT = Path.of("..", "docs", "database", "sql", "01_roles.sql");
+
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0")
+            .withCopyFileToContainer(MountableFile.forHostPath(ROLES_SCRIPT), "/qopt-sql/01_roles.sql");
 
     static {
         POSTGRES.start();
+        createRolesAndDatabase();
+    }
+
+    private static String randomPassword() {
+        byte[] bytes = new byte[16];
+        new SecureRandom().nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
+    private static void createRolesAndDatabase() {
+        try {
+            Container.ExecResult result = POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1",
+                    "-U", POSTGRES.getUsername(), "-d", "postgres",
+                    "-v", "admin_password=" + DB_ADMIN_PASSWORD,
+                    "-v", "app_password=" + DB_APP_PASSWORD,
+                    "-v", "report_password=" + DB_REPORT_PASSWORD,
+                    "-f", "/qopt-sql/01_roles.sql");
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("01_roles.sql failed: " + result.getStderr());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** JDBC URL of the platform database {@code qopt} created by {@code 01_roles.sql}. */
+    public static String platformJdbcUrl() {
+        return jdbcUrlOf("qopt");
+    }
+
+    private static String jdbcUrlOf(String database) {
+        return POSTGRES.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/" + database + "$1");
     }
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.url", AbstractPostgresIT::platformJdbcUrl);
+        registry.add("spring.datasource.username", () -> DB_APP_USER);
+        registry.add("spring.datasource.password", () -> DB_APP_PASSWORD);
+        registry.add("spring.flyway.user", () -> DB_ADMIN_USER);
+        registry.add("spring.flyway.password", () -> DB_ADMIN_PASSWORD);
     }
+
+    /**
+     * Connection as {@code app_admin}, the owner of all objects: cleanup between tests ({@code TRUNCATE}) and test
+     * fixtures that change structure. The platform itself never uses it.
+     */
+    protected static final JdbcTemplate adminJdbc = new JdbcTemplate(
+            new SimpleDriverDataSource(new org.postgresql.Driver(), platformJdbcUrl(), DB_ADMIN_USER, DB_ADMIN_PASSWORD));
 
     /**
      * Creates a database in the shared container, runs the given classpath scripts in it and returns its JDBC URL.
@@ -69,7 +137,7 @@ public abstract class AbstractPostgresIT {
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
-        String url = POSTGRES.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/" + name + "$1");
+        String url = jdbcUrlOf(name);
         try (Connection db = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
              Statement s = db.createStatement()) {
             for (String script : classpathScripts) {
@@ -83,6 +151,34 @@ public abstract class AbstractPostgresIT {
         return url;
     }
 
+    /**
+     * Creates another empty platform database owned by {@code app_admin}, set up like {@code qopt} by
+     * {@code 01_roles.sql}, and returns its JDBC URL. Used by migration tests that start from an older version.
+     */
+    protected static String createPlatformDatabase(String name) {
+        try (Connection admin = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
+                POSTGRES.getPassword()); Statement s = admin.createStatement()) {
+            s.execute("DROP DATABASE IF EXISTS " + name);
+            s.execute("CREATE DATABASE " + name + " OWNER app_admin ENCODING 'UTF8' TEMPLATE template0");
+            s.execute("REVOKE ALL ON DATABASE " + name + " FROM PUBLIC");
+            s.execute("GRANT CONNECT ON DATABASE " + name + " TO app_read");
+            s.execute("GRANT TEMPORARY ON DATABASE " + name + " TO app_write");
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        String url = jdbcUrlOf(name);
+        try (Connection db = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement s = db.createStatement()) {
+            s.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC");
+            s.execute("GRANT USAGE ON SCHEMA public TO app_read");
+            s.execute("ALTER DEFAULT PRIVILEGES FOR ROLE app_admin REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        return url;
+    }
+
+    /** Container superuser; only for databases created by {@link #createDatabase}. */
     protected static String databaseUser() {
         return POSTGRES.getUsername();
     }
@@ -102,7 +198,8 @@ public abstract class AbstractPostgresIT {
 
     @BeforeEach
     void emptyTables() {
-        jdbc.execute("TRUNCATE statement_event, ingest_batch, project RESTART IDENTITY CASCADE");
+        // as the owner: qopt_app has no TRUNCATE right
+        adminJdbc.execute("TRUNCATE statement_event, ingest_batch, project RESTART IDENTITY CASCADE");
     }
 
     protected int count(String table) {

@@ -1,0 +1,40 @@
+---
+title: Platform database - main blocks and data flow
+---
+flowchart LR
+    REF["1. Reference tables<br/>role, problem_type, problem_status,<br/>recommendation_kind, recommendation_status,<br/>recommendation_status_transition,<br/>verification_status, verdict"]
+    USR["2. Users and access<br/>user_account, user_role"]
+    PRJ["3. Projects and snapshots<br/>project, database_snapshot"]
+    ING["4. Collected workload<br/>ingest_batch, statement_event,<br/>statement_text, query_fingerprint,<br/>endpoint, code_location"]
+    ANA["5. Analysis and problems<br/>analysis_run, problem, problem_detection,<br/>n_plus_one_evidence, full_scan_evidence"]
+    REC["6. Recommendations<br/>recommendation, index_recommendation,<br/>orm_fix_recommendation, rewrite_recommendation,<br/>recommendation_status_history"]
+    VER["7. Verification by replay<br/>verification_run, verification_measurement,<br/>verification_verdict"]
+    AUD["8. Audit<br/>audit_log"]
+    USR -- "create, start, decide" --> PRJ
+    PRJ -- "collector sends batches" --> ING
+    ING -- "analysis reads" --> ANA
+    PRJ -- "snapshot for plans" --> ANA
+    ANA -- "one problem, many proposals" --> REC
+    REC -- "replay on snapshot copy" --> VER
+    PRJ -- "snapshot restored" --> VER
+    VER -- "verdict sets VERIFIED" --> REC
+    USR -. "triggers record changes" .-> AUD
+    REF -. "codes used by" .-> ANA
+    REF -. "codes used by" .-> REC
+    REF -. "codes used by" .-> VER
+    classDef ref fill:#e5e7eb,stroke:#6b7280,color:#111827
+    classDef users fill:#dbeafe,stroke:#2563eb,color:#111827
+    classDef proj fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef ingest fill:#fef9c3,stroke:#ca8a04,color:#111827
+    classDef analysis fill:#ffedd5,stroke:#ea580c,color:#111827
+    classDef rec fill:#f3e8ff,stroke:#9333ea,color:#111827
+    classDef verif fill:#fee2e2,stroke:#dc2626,color:#111827
+    classDef audit fill:#d1d5db,stroke:#374151,color:#111827
+    class REF ref
+    class USR users
+    class PRJ proj
+    class ING ingest
+    class ANA analysis
+    class REC rec
+    class VER verif
+    class AUD audit

@@ -72,7 +72,9 @@ log "jar: $(basename "$JAR") (PetClinic tests skipped)"
 SQL_DIR="$WORK/spring-petclinic/src/main/resources/db/postgres"
 
 section "PostgreSQL"
-docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=petclinic -e POSTGRES_USER=petclinic \
+# throwaway container: random password per run, passed to PetClinic as POSTGRES_PASS
+PG_PASSWORD="$(openssl rand -hex 16)"
+docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_USER=petclinic \
   -e POSTGRES_DB=petclinic -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
 wait_for_postgres() {
   for _ in $(seq 1 "$1"); do
@@ -112,7 +114,7 @@ OWNER_INDEXES_SQL="select count(*) || ' (' || string_agg(indexname, ', ' order b
 log "indexes on owners before app start: $(psql_db scale_a -Atc "$OWNER_INDEXES_SQL")"
 
 section "N+1 check: SQL statements per request (Hibernate SQL log)"
-POSTGRES_URL="jdbc:postgresql://localhost:$PG_PORT/scale_a" java -jar "$JAR" --spring.profiles.active=postgres \
+POSTGRES_PASS="$PG_PASSWORD" POSTGRES_URL="jdbc:postgresql://localhost:$PG_PORT/scale_a" java -jar "$JAR" --spring.profiles.active=postgres \
   --server.port="$APP_PORT" --logging.level.org.hibernate.SQL=debug > "$APP_LOG" 2>&1 &
 APP_PID=$!
 for _ in $(seq 1 120); do

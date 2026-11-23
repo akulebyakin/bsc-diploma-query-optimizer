@@ -1,5 +1,8 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
+import io.github.akulebyakin.qopt.platform.reference.RecommendationKind;
+import io.github.akulebyakin.qopt.platform.reference.RecommendationStatus;
+
 import java.util.List;
 
 /**
@@ -32,9 +35,9 @@ public record Recommendation(
         Integer batchSize,
         List<NPlusOneAdvisor.OrmChange> ormChanges) {
 
-    public static final String CREATE_INDEX = "CREATE_INDEX";
-    public static final String N_PLUS_ONE_FIX = "N_PLUS_ONE_FIX";
-    public static final String UNVERIFIED = "UNVERIFIED";
+    public static final String CREATE_INDEX = RecommendationKind.CREATE_INDEX.name();
+    public static final String N_PLUS_ONE_FIX = RecommendationKind.N_PLUS_ONE_FIX.name();
+    public static final String UNVERIFIED = RecommendationStatus.UNVERIFIED.name();
 
     /**
      * Identity across runs: SHA-256 of the problem key, kind and, for {@code CREATE_INDEX}, the index DDL (the

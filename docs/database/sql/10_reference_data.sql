@@ -1,0 +1,64 @@
+-- 10_reference_data.sql - fixed values of the reference tables. Idempotent: can be run again after a change
+-- (in the application it is the Flyway repeatable migration R__reference_data.sql). Run as app_admin.
+\set ON_ERROR_STOP on
+SET search_path = public;
+BEGIN;
+
+INSERT INTO role (code, name, description) VALUES
+    ('DEVELOPER',     'Developer',     'Views problems and recommendations of the projects, starts verification'),
+    ('TECH_LEAD',     'Tech lead',     'Developer rights plus accepting or rejecting verified recommendations'),
+    ('DBA',           'DBA',           'Developer rights plus registering database snapshots'),
+    ('ADMINISTRATOR', 'Administrator', 'Manages users, roles, projects and project tokens')
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
+
+INSERT INTO problem_type (code, name, description) VALUES
+    ('N_PLUS_ONE', 'N+1 queries',
+     'One statement followed by many statements of the same form inside one request (US2.1)'),
+    ('FULL_SCAN',  'Full table scan',
+     'Execution plan on the snapshot copy reads a large table by sequential scan (US2.2)')
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
+
+INSERT INTO problem_status (code, name, description) VALUES
+    ('OPEN',         'Open',         'Found by the latest analysis run'),
+    ('NOT_DETECTED', 'Not detected', 'Not found by the latest analysis run; becomes open again when found')
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
+
+INSERT INTO recommendation_kind (code, name, description) VALUES
+    ('CREATE_INDEX',   'Create index',  'CREATE INDEX statement for a flagged query (US3.1)'),
+    ('N_PLUS_ONE_FIX', 'Fix N+1',       'ORM change: batch fetching, fetch join or entity graph (US3.2)'),
+    ('QUERY_REWRITE',  'Rewrite query', 'Rewritten SQL statement with the same result (US3.3, US3.4)')
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
+
+INSERT INTO recommendation_status (code, name, description, is_final) VALUES
+    ('UNVERIFIED', 'Unverified', 'Proposed, not yet verified by replay', false),
+    ('VERIFIED',   'Verified',   'At least one finished verification with a verdict', false),
+    ('ACCEPTED',   'Accepted',   'A tech lead decided to apply it, based on the evidence (US5.2)', true),
+    ('REJECTED',   'Rejected',   'A tech lead decided not to apply it', true)
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, is_final = EXCLUDED.is_final;
+
+-- a decision needs evidence: ACCEPTED only after VERIFIED; rejection is possible at any time; a decision can be reopened
+DELETE FROM recommendation_status_transition;
+INSERT INTO recommendation_status_transition (from_status, to_status) VALUES
+    ('UNVERIFIED', 'VERIFIED'),
+    ('UNVERIFIED', 'REJECTED'),
+    ('VERIFIED',   'ACCEPTED'),
+    ('VERIFIED',   'REJECTED'),
+    ('ACCEPTED',   'VERIFIED'),
+    ('REJECTED',   'UNVERIFIED');
+
+INSERT INTO verification_status (code, name, description, is_active) VALUES
+    ('QUEUED',  'Queued',  'Waiting for a free worker', true),
+    ('RUNNING', 'Running', 'Snapshot container started, replay in progress', true),
+    ('DONE',    'Done',    'Finished, verdict stored', false),
+    ('FAILED',  'Failed',  'Stopped by an error; see failure_reason', false),
+    ('REFUSED', 'Refused', 'Not started because a precondition failed, e.g. no snapshot; see failure_reason', false)
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, is_active = EXCLUDED.is_active;
+
+INSERT INTO verdict (code, name, description) VALUES
+    ('IMPROVES',     'Improves',     'The 95% confidence interval of the time ratio lies entirely below 1'),
+    ('NEUTRAL',      'Neutral',      'The interval lies entirely within [0.95, 1.05]'),
+    ('DEGRADES',     'Degrades',     'The interval lies entirely above 1'),
+    ('INCONCLUSIVE', 'Inconclusive', 'Baseline too noisy or the interval crosses a boundary (ADR 0006)')
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
+
+COMMIT;

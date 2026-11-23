@@ -1,18 +1,27 @@
-# Metadata database of the platform. Start: docker compose up -d
+# Metadata database of the platform. Start: docker compose up -d (fill in .env first, see .env.example)
 # The platform itself runs with ./mvnw -pl qopt-platform spring-boot:run (see README).
+#
+# Accounts (docs/database/security.md): the container superuser is used only once, by docker/db-init/01_roles.sh on
+# an empty volume, to create the roles and the database qopt. Flyway migrations then run as app_admin (owner of the
+# objects) and the platform connects as qopt_app (no superuser, no DDL rights).
 services:
   metadata-db:
     image: postgres:18.0
     environment:
-      POSTGRES_DB: qopt
-      POSTGRES_USER: ${QOPT_DB_USER:-qopt}
-      POSTGRES_PASSWORD: ${QOPT_DB_PASSWORD:-qopt}
+      POSTGRES_USER: postgres
+      # required, no default; set them in .env (see .env.example)
+      POSTGRES_PASSWORD: ${QOPT_DB_SUPERUSER_PASSWORD:?set QOPT_DB_SUPERUSER_PASSWORD in .env}
+      QOPT_DB_ADMIN_PASSWORD: ${QOPT_DB_ADMIN_PASSWORD:?set QOPT_DB_ADMIN_PASSWORD in .env}
+      QOPT_DB_APP_PASSWORD: ${QOPT_DB_APP_PASSWORD:?set QOPT_DB_APP_PASSWORD in .env}
+      QOPT_DB_REPORT_PASSWORD: ${QOPT_DB_REPORT_PASSWORD:?set QOPT_DB_REPORT_PASSWORD in .env}
     ports:
       - "127.0.0.1:55433:5432"
     volumes:
       - qopt-metadata:/var/lib/postgresql
+      - ./docker/db-init/01_roles.sh:/docker-entrypoint-initdb.d/01_roles.sh:ro
+      - ./docs/database/sql/01_roles.sql:/qopt-sql/01_roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d qopt"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d qopt"]
       interval: 2s
       timeout: 3s
       retries: 30

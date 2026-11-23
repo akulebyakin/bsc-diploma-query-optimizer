@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Generates ../data-dictionary.md from a database built by ../run_all.sh plus the descriptions below.
+Types, nullability, defaults, keys and constraints are read from the PostgreSQL catalog, so the dictionary cannot
+drift from the DDL. Usage: PGHOST=... PGPORT=... PGUSER=app_admin PGPASSWORD=... python3 gen_data_dictionary.py"""
+import json, os, subprocess, sys
+
+BLOCKS = [
+    ("1. Reference tables", "Fixed lists of codes. Filled by `sql/10_reference_data.sql`, changed only by migrations; the application can only read them.",
+     ["role", "problem_type", "problem_status", "recommendation_kind", "recommendation_status",
+      "recommendation_status_transition", "verification_status", "verdict"]),
+    ("2. Users and access", "Platform users and their roles (US7.2). Holds personal data.", ["user_account", "user_role"]),
+    ("3. Projects and snapshots", "Connected applications and the database snapshots registered for them (US7.1, ADR 0005).",
+     ["project", "database_snapshot"]),
+    ("4. Collected workload", "SQL statements reported by the collector (US1.1, US1.2, US1.4). No bind values are ever stored.",
+     ["ingest_batch", "endpoint", "code_location", "query_fingerprint", "statement_text", "statement_event"]),
+    ("5. Analysis and problems", "Analysis runs and the problems they detect (US2.1-US2.4, US5.1).",
+     ["analysis_run", "problem", "problem_detection", "n_plus_one_evidence", "full_scan_evidence"]),
+    ("6. Recommendations", "Proposed changes for a problem and their life cycle (US3.1-US3.4, US5.2).",
+     ["recommendation", "index_recommendation", "orm_fix_recommendation", "rewrite_recommendation",
+      "recommendation_status_history"]),
+    ("7. Verification by replay", "Replay jobs, raw run times and the statistical verdict (US4.1, US4.2, US5.2, ADR 0005, ADR 0006).",
+     ["verification_run", "verification_measurement", "verification_verdict"]),
+    ("8. Audit", "Who changed what (no values, no personal data).", ["audit_log"]),
+]
+
+TABLES = {
+ "role": ("User role. Codes: DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR.", "Exactly the 4 codes of the backlog (US7.2); code in upper case."),
+ "problem_type": ("Kind of detected problem; one row per detector.", "Every detector of the platform has a row before it stores problems."),
+ "problem_status": ("State of a problem: OPEN or NOT_DETECTED.", "Fixed list."),
+ "recommendation_kind": ("Kind of recommendation: CREATE_INDEX, N_PLUS_ONE_FIX, QUERY_REWRITE.", "Each kind has exactly one detail table."),
+ "recommendation_status": ("State of a recommendation: UNVERIFIED, VERIFIED, ACCEPTED, REJECTED.", "is_final is true only for decisions of a tech lead."),
+ "recommendation_status_transition": ("Allowed status changes; read by the trigger on recommendation.", "No transition to the same status; ACCEPTED is reachable only from VERIFIED."),
+ "verification_status": ("State of a verification job: QUEUED, RUNNING, DONE, FAILED, REFUSED.", "is_active is true exactly for QUEUED and RUNNING."),
+ "verdict": ("Outcome of a verification: IMPROVES, NEUTRAL, DEGRADES, INCONCLUSIVE (ADR 0006).", "Fixed list."),
+ "user_account": ("A person who signs in to the platform.", "E-mail unique without regard to letter case and in a valid form; full name not blank; password only as a bcrypt or Argon2id hash; updated_at and last_login_at not before created_at. Inactive users are kept (is_active = false), not deleted, so that history keeps its references."),
+ "user_role": ("Many-to-many link: which roles a user has.", "No duplicates (primary key); deleted together with the user."),
+ "project": ("A connected application whose SQL is collected; owns all collected and derived data.", "Name unique and not blank; token digest exactly 32 bytes and unique; the plain token is never stored."),
+ "database_snapshot": ("A pg_dump file of the target database, registered for execution plans and replay.", "The same file (by SHA-256) is registered once per project; size positive; server version like 18 or 18.1."),
+ "ingest_batch": ("One request of the collector with a batch of statements.", "statement_count equals the number of statement_event rows of the batch; dropped_events not negative; sent_at is the collector clock, received_at the platform clock."),
+ "endpoint": ("HTTP method and route of the application, e.g. GET /owners/{id}.", "Unique per project; route templates, not concrete URLs (no ids or personal data in the name)."),
+ "code_location": ("First application frame in the call stack (class, method, line).", "Unique per project; line -1 when the class has no line information."),
+ "query_fingerprint": ("Group of statements that differ only in literals and IN-list length.", "fingerprint = SHA-256 (hex, lower case) of fingerprint_sql; unique per project."),
+ "statement_text": ("A distinct normalized SQL text, stored once.", "sql_sha256 = SHA-256 of normalized_sql; unique per project; bind values are always '?'."),
+ "statement_event": ("One executed SQL statement.", "Belongs to the same project as its batch, text, endpoint and code location (composite foreign keys); duration not negative; params is a JSON array of parameter shapes and never contains values (US1.4); batch_size at least 1."),
+ "analysis_run": ("One run of the detectors over the collected statements of a project.", "finished_at not before started_at; SKIPPED full-scan step has no explained plans; the snapshot belongs to the same project."),
+ "problem": ("A detected inefficiency; keeps its id across runs so that recommendations and verifications keep their reference.", "problem_key unique per project; type never changes; fingerprint, endpoint and code location of the same project; last_detected_at not before first_detected_at."),
+ "problem_detection": ("Many-to-many link between problems and the runs that found them, with the measured load in that run.", "One row per problem and run; calls at least 1; share of endpoint time between 0 and 1, and the shares of one endpoint in one run do not add up to more than 1 (checked by the analysis, see design.md)."),
+ "n_plus_one_evidence": ("Details of an N+1 detection; one-to-one with problem_detection.", "Only for problems of type N_PLUS_ONE (trigger); repeat_max at least 2 and not below the median."),
+ "full_scan_evidence": ("Details of a full table scan detection; one-to-one with problem_detection.", "Only for problems of type FULL_SCAN (trigger); row estimates not negative."),
+ "recommendation": ("A proposed change for one problem.", "recommendation_key unique per project; same project as the problem; kind never changes; status changes only along recommendation_status_transition; VERIFIED only with a finished verification (trigger). ASSISTANT proposals are labeled generated and unverified (US3.4)."),
+ "index_recommendation": ("CREATE INDEX proposal; one-to-one with recommendation.", "Only for kind CREATE_INDEX (trigger); the DDL starts with CREATE INDEX or CREATE UNIQUE INDEX."),
+ "orm_fix_recommendation": ("Fix for an N+1 problem; one-to-one with recommendation.", "Only for kind N_PLUS_ONE_FIX (trigger); either an after-variant or a note why none exists; orm_changes is a JSON array of objects with type, target and snippet."),
+ "rewrite_recommendation": ("Query rewrite proposal; one-to-one with recommendation.", "Only for kind QUERY_REWRITE (trigger); rewritten SQL not blank."),
+ "recommendation_status_history": ("Append-only history of status changes.", "Written only by the trigger; the application cannot change or delete rows; old and new status differ."),
+ "verification_run": ("One replay job for one recommendation on one snapshot.", "At most one QUEUED or RUNNING job per recommendation (partial unique index); at least 10 measured repetitions (US4.2); the times are in order; FAILED and REFUSED have a reason; DONE and FAILED have finished_at; recommendation and snapshot of the same project."),
+ "verification_measurement": ("Raw time of one replay run (warm-up or measured).", "Position unique per job; duration positive; added only while the job is RUNNING; never updated."),
+ "verification_verdict": ("Statistical result of a finished job; one-to-one with verification_run.", "Stored only for a RUNNING job, which it then finishes (trigger); the ratio lies inside its confidence interval; bootstrap bounds both present or both absent; never updated."),
+ "audit_log": ("Append-only log of changes to users, roles, projects, snapshots, recommendations and verifications.", "Written only by the trigger; holds column names, never values, so it contains no personal data."),
+}
+
+COLS = {
+ "code": "Code (natural primary key), upper case", "name": "Display name", "description": "Explanation shown in the user interface",
+ "is_final": "True if no further automatic change is expected", "is_active": "True if active",
+ "from_status": "Status before the change", "to_status": "Status after the change",
+ "id": "Surrogate primary key (identity)", "project_id": "Owning project",
+ "email": "E-mail address, used as login name (personal data, masked for app_read)",
+ "full_name": "Full name (personal data, masked for app_read)",
+ "password_hash": "bcrypt or Argon2id hash with salt; optional Spring Security prefix {bcrypt} or {argon2}",
+ "created_at": "When the row was created", "updated_at": "When the row was last changed (set by trigger)",
+ "last_login_at": "Last successful sign-in", "user_id": "User", "role_code": "Role",
+ "granted_at": "When the role was granted", "granted_by_user_id": "Administrator who granted the role",
+ "token_sha256": "SHA-256 digest of the ingest token (the token itself is shown once and not stored)",
+ "created_by_user_id": "User who registered the project", "file_name": "File name of the dump",
+ "file_sha256": "SHA-256 of the dump file (evidence of which data were used)", "size_bytes": "Size of the dump file",
+ "server_version": "PostgreSQL major or major.minor version of the dump", "registered_at": "When it was registered",
+ "registered_by_user_id": "User (usually DBA) who registered it", "received_at": "When the platform received the batch",
+ "sent_at": "When the collector sent the batch (application clock)", "protocol_version": "Version of the collector contract (qopt-protocol)",
+ "app_name": "Application name reported by the collector", "collector_version": "Collector version",
+ "dropped_events": "Statements dropped by the collector because its queue was full", "statement_count": "Number of statements in the batch",
+ "class_name": "Fully qualified Java class", "method_name": "Java method", "line_number": "Source line, -1 if unknown",
+ "fingerprint": "SHA-256 (hex) of fingerprint_sql", "fingerprint_sql": "Normalized text of the group: literals removed, IN lists collapsed",
+ "first_seen_at": "When the fingerprint was first seen", "sql_sha256": "SHA-256 (hex) of normalized_sql",
+ "normalized_sql": "SQL text with every bind value replaced by ?", "fingerprint_id": "Fingerprint group",
+ "batch_id": "Batch that delivered the statement", "statement_text_id": "Normalized SQL text",
+ "endpoint_id": "HTTP endpoint; NULL outside an HTTP request", "code_location_id": "Code location; NULL if no application frame",
+ "request_id": "Identifier of the HTTP request (groups statements for N+1 detection); NULL outside a request",
+ "started_at": "Start time", "duration_ns": "Execution time in nanoseconds",
+ "params": "JSON array of parameter shapes (type, length bucket, prefix pattern), never values",
+ "batch_size": "Rows in a JDBC batch (1 = single statement); for N+1 fixes: proposed batch fetch size",
+ "success": "False if the statement raised an error", "snapshot_id": "Snapshot whose copy was used",
+ "started_by_user_id": "User who started the run; NULL = scheduled", "finished_at": "End time",
+ "statements": "Statements analyzed", "requests": "Requests analyzed",
+ "n_plus_one_threshold": "Repeats per request that count as N+1 (default 10, US2.1)",
+ "full_scan_row_threshold": "Estimated table rows above which a sequential scan is flagged (US2.2)",
+ "full_scan_status": "DONE, PARTIAL (stopped at a time or count limit) or SKIPPED (no snapshot copy)",
+ "full_scan_note": "Why the full-scan step was partial or skipped", "plans_explained": "Execution plans obtained",
+ "plans_failed": "Statements whose plan could not be obtained",
+ "problem_key": "SHA-256 of type, fingerprint, endpoint and scanned table: identity across runs",
+ "type": "Problem type (reference)", "status": "Current status (reference)",
+ "first_detected_at": "First detection", "last_detected_at": "Latest detection", "problem_id": "Problem",
+ "analysis_run_id": "Analysis run", "calls": "Executions in the analyzed window",
+ "total_duration_ns": "Sum of execution times in nanoseconds", "share_of_endpoint_time": "Share of the endpoint's database time, 0..1 (US2.4)",
+ "parent_fingerprint_id": "Statement that precedes the repeated statements; NULL if not found",
+ "repeat_max": "Largest number of repeats in one request", "repeat_median": "Median number of repeats per affected request",
+ "affected_requests": "Requests that showed the pattern", "table_schema": "Schema of the table", "table_name": "Table",
+ "table_rows": "Planner estimate of table rows", "plan_rows": "Planner estimate of rows returned",
+ "scan_filter": "Filter condition of the sequential scan from the plan",
+ "recommendation_key": "SHA-256 of problem key, kind and proposed change: identity across runs",
+ "kind": "Recommendation kind (reference)", "origin": "DETECTOR (rule-based) or ASSISTANT (generated, US3.4)",
+ "summary": "One-line description", "before_sql": "Statement replayed on the before side",
+ "recommendation_id": "Recommendation", "index_ddl": "CREATE INDEX statement to apply on the snapshot copy",
+ "association": "Entity association, e.g. Pet.visits; NULL if not resolved", "parent_table": "Table of the parent entity",
+ "child_table": "Table of the repeated statement", "fk_column": "Foreign key column of the child table",
+ "after_sql_template": "SQL the proposed ORM change would emit (after side of the replay)",
+ "after_sql_note": "Why no after-variant was generated", "supporting_index_ddl": "Index on the foreign key if none exists",
+ "orm_changes": "JSON array of proposed ORM changes: objects {type, target, snippet}",
+ "rewritten_sql": "Proposed SQL", "explanation": "Why the rewrite helps",
+ "old_status": "Status before; NULL for the first row", "new_status": "Status after", "changed_at": "When",
+ "changed_by_user_id": "User from the session setting qopt.current_user_id; NULL = system", "reason": "Optional reason (session setting qopt.status_reason)",
+ "requested_by_user_id": "User who started the verification", "requested_at": "When the job was requested",
+ "repetitions": "Measured runs per variant (at least 10)", "warmup_runs": "Discarded runs per variant",
+ "order_seed": "Seed of the randomized interleaved order", "synthesis_seed": "Seed of parameter synthesis",
+ "latency_ms": "Added per-statement latency in milliseconds (model of network cost)",
+ "cpu_limit": "CPU limit of the snapshot container", "memory_limit_mb": "Memory limit of the snapshot container in MB",
+ "image_digest": "Digest of the pinned PostgreSQL image", "batch_form": "Form of the N+1 after-variant: ANY_ARRAY or IN_LIST",
+ "failure_reason": "Error or precondition that stopped the job",
+ "evidence": "JSON object with the rest of the replay evidence: serverSettings, statements (sql, bindings, notes, valuesDigest), workload statistics",
+ "verification_run_id": "Verification job", "sequence_no": "Position in the interleaved order", "variant": "BEFORE or AFTER",
+ "is_warmup": "True for discarded warm-up runs", "statement_count": "Statements (round trips) in the run",
+ "verdict": "Verdict (reference)", "ratio": "Geometric mean time after / before", "ci_lower": "Lower bound of the 95% confidence interval of the ratio",
+ "ci_upper": "Upper bound of the 95% confidence interval of the ratio", "welch_df": "Degrees of freedom of the Welch interval",
+ "baseline_cv": "Coefficient of variation of the before runs", "harmful": "True if the change makes the workload slower beyond the margin",
+ "bootstrap_lower": "Lower bound of the bootstrap check interval", "bootstrap_upper": "Upper bound of the bootstrap check interval",
+ "computed_at": "When the verdict was computed", "occurred_at": "When the change happened",
+ "actor_user_id": "Platform user from the session setting; NULL = system job", "db_role": "Database role that made the change",
+ "transaction_id": "Database transaction id (groups changes of one transaction)", "action": "INSERT, UPDATE or DELETE",
+ "row_pk": "Primary key of the changed row as text", "changed_columns": "Names of changed columns (UPDATE only)",
+}
+# table-specific overrides
+COLS_T = {
+ ("statement_event", "batch_size"): "Rows in a JDBC batch (1 = single statement)",
+ ("orm_fix_recommendation", "batch_size"): "Proposed batch fetch size (@BatchSize); NULL for a fetch join",
+ ("ingest_batch", "statement_count"): "Number of statements in the batch",
+ ("verification_measurement", "statement_count"): "Statements (round trips) in this run",
+ ("verification_status", "is_active"): "True if the job is waiting or running",
+ ("user_account", "is_active"): "False = user cannot sign in; row kept for history",
+ ("endpoint", "name"): "HTTP method and route template, e.g. GET /owners/{ownerId}",
+ ("analysis_run", "started_at"): "Start of the run", ("verification_run", "started_at"): "When the snapshot container started",
+ ("statement_event", "started_at"): "When the statement started (application clock)",
+ ("verification_run", "status"): "Job status (reference verification_status)",
+ ("recommendation", "status"): "Life-cycle status (reference recommendation_status)",
+ ("problem", "status"): "OPEN or NOT_DETECTED (reference problem_status)",
+ ("problem", "type"): "Detector that found it (reference problem_type)",
+}
+
+SQL = r"""
+SELECT json_agg(t ORDER BY t.table_name) FROM (
+ SELECT c.relname AS table_name,
+  (SELECT json_agg(json_build_object('name', a.attname, 'type', format_type(a.atttypid, a.atttypmod),
+        'notnull', a.attnotnull, 'default', pg_get_expr(d.adbin, d.adrelid),
+        'identity', a.attidentity <> '') ORDER BY a.attnum)
+     FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+    WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) AS columns,
+  (SELECT json_agg(json_build_object('name', k.conname, 'type', k.contype, 'def', pg_get_constraintdef(k.oid),
+        'cols', (SELECT array_agg(a.attname ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum = ANY (k.conkey)))
+        ORDER BY k.contype, k.conname)
+     FROM pg_constraint k WHERE k.conrelid = c.oid) AS constraints,
+  (SELECT json_agg(json_build_object('name', i.relname, 'def', pg_get_indexdef(i.oid)) ORDER BY i.relname)
+     FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid
+    WHERE x.indrelid = c.oid AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.oid)) AS indexes,
+  (SELECT json_agg(tg.tgname ORDER BY tg.tgname) FROM pg_trigger tg WHERE tg.tgrelid = c.oid AND NOT tg.tgisinternal) AS triggers
+ FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public' AND c.relkind = 'r') t
+"""
+
+def main():
+    out = subprocess.run(["psql", "-X", "-At", "-d", os.environ.get("PGDATABASE", "qopt"), "-c", SQL],
+                         check=True, capture_output=True, text=True).stdout
+    tables = {t["table_name"]: t for t in json.loads(out)}
+    listed = [t for _, _, ts in BLOCKS for t in ts]
+    missing = set(tables) - set(listed)
+    if missing:
+        sys.exit(f"tables without a block: {missing}")
+    L = ["# Data dictionary", "",
+         "Generated by `tools/gen_data_dictionary.py` from a database built with `run_all.sh` (types, keys, constraints "
+         "and indexes come from the PostgreSQL catalog) plus the descriptions in the script. Do not edit by hand; "
+         "change the DDL or the descriptions and run the script again.", "",
+         f"**{len(tables)} tables in {len(BLOCKS)} blocks.** One schema (`public`), one layer: this is a transactional "
+         "(OLTP) database, there are no staging or data-mart layers (see `design.md`, section 1). Abbreviations: "
+         "PK = primary key, FK = foreign key, UQ = unique, NN = NOT NULL (column must have a value).", "",
+         "Common data types: `bigint` identity for surrogate keys; `timestamptz` (timestamp with time zone) for all "
+         "points in time; `bigint` nanoseconds for durations (exact integers, no rounding); `double precision` for "
+         "planner estimates and statistical values (the statistics module computes in double precision); `numeric` for "
+         "configured decimal settings; `char(64)` for SHA-256 hex digests; `varchar(20)` codes referencing "
+         "reference tables; `jsonb` only in the three documented places (see `design.md`, section 3.4).", ""]
+    L.append("## Contents")
+    for title, _, ts in BLOCKS:
+        L.append(f"- {title}: " + ", ".join(f"[{t}](#{t})" for t in ts))
+    L.append("")
+    for title, intro, ts in BLOCKS:
+        L += [f"## {title}", "", intro, ""]
+        for tn in ts:
+            t = tables[tn]
+            purpose, quality = TABLES[tn]
+            cons = t["constraints"] or []
+            pk = next((k for k in cons if k["type"] == "p"), None)
+            pkcols = set(pk["cols"]) if pk else set()
+            fk_by_col, uq_by_col, chk_by_col = {}, {}, {}
+            for k in cons:
+                for col in (k["cols"] or []):
+                    if k["type"] == "f":
+                        ref = k["def"].split("REFERENCES ")[1].split(")")[0] + ")"
+                        fk_by_col.setdefault(col, []).append(ref)
+                    elif k["type"] == "u":
+                        uq_by_col.setdefault(col, []).append(k["name"])
+                    elif k["type"] == "c" and len(k["cols"]) == 1:
+                        chk_by_col.setdefault(col, []).append(k["def"].replace("CHECK ", "", 1))
+            L += [f"### {tn}", "", f"**Purpose.** {purpose}", "", f"**Data quality.** {quality}", "",
+                  "| Column | Type | NN | Keys | Default | Checks | Description |", "|---|---|---|---|---|---|---|"]
+            for c in t["columns"]:
+                n = c["name"]
+                keys = []
+                if n in pkcols: keys.append("PK")
+                for r in fk_by_col.get(n, []): keys.append("FK → " + r)
+                if n in uq_by_col: keys.append("UQ")
+                default = "identity" if c["identity"] else (c["default"] or "")
+                checks = "; ".join(chk_by_col.get(n, []))
+                desc = COLS_T.get((tn, n)) or COLS.get(n)
+                if desc is None:
+                    sys.exit(f"no description for {tn}.{n}")
+                esc = lambda s: s.replace("|", "\\|")
+                L.append(f"| `{n}` | {c['type']} | {'yes' if c['notnull'] else ''} | {esc(', '.join(keys))} | "
+                         f"{esc('`'+default+'`' if default else '')} | {esc('`'+checks+'`' if checks else '')} | {esc(desc)} |")
+            multi = [k for k in cons if k["type"] in ("u", "f", "c") and len(k["cols"] or []) != 1
+                     or (k["type"] == "f" and len(k["cols"]) > 1) or (k["type"] == "u" and len(k["cols"]) > 1)]
+            if multi:
+                L += ["", "Table constraints:"]
+                seen = set()
+                for k in multi:
+                    if k["name"] in seen: continue
+                    seen.add(k["name"])
+                    L.append(f"- `{k['name']}`: `{k['def']}`")
+            if t["indexes"]:
+                L += ["", "Indexes (besides primary key and unique constraints):"]
+                for i in t["indexes"]:
+                    L.append(f"- `{i['def'].replace(' public.', ' ').replace('CREATE ', '', 1)}`")
+            if t["triggers"]:
+                L += ["", "Triggers: " + ", ".join(f"`{x}`" for x in t["triggers"])]
+            L.append("")
+    sys.stdout.write("\n".join(L) + "\n")
+
+if __name__ == "__main__":
+    main()
