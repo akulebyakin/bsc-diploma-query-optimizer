@@ -1,6 +1,6 @@
 # ADR 0009: Form sign-in for the web interface
 
-- Status: proposed (waits for the owner's OK in the pull request of issue #59)
+- Status: accepted (owner, 2026-11-23, pull request #86)
 - Date: 2026-11-23
 - Deciders: owner
 - Amends ADR 0007 (authentication of the UI). Resolves open decision O4 of the UX specification (section 10).

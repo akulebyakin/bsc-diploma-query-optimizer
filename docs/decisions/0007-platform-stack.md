@@ -1,6 +1,6 @@
 # ADR 0007: Platform stack - Spring Boot monolith with server-rendered UI
 
-- Status: accepted; amended by ADR 0008 (module list, platform on Spring Boot 4); ADR 0009 (proposed) replaces HTTP Basic with form sign-in for the web interface
+- Status: accepted; amended by ADR 0008 (module list, platform on Spring Boot 4); ADR 0009 replaces HTTP Basic with form sign-in for the web interface
 - Date: 2026-10-28
 - Deciders: owner
 
