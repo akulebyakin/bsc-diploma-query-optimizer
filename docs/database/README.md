@@ -78,10 +78,11 @@ The scripts above are the reference structure. The running application currently
 8 reference tables, which replace the `CHECK` lists of V4 by foreign keys) and the repeatable `R__reference_data.sql`
 (a copy of `sql/10_reference_data.sql` without psql commands, kept in step by a unit test), `V6` (users, roles,
 `project.created_by_user_id` and `updated_at`), `V7`/`V7_1`/`V7_2` (normalized workload: expand in SQL, data move in Java,
-contract in SQL), `V8` (detections per run, evidence and recommendation detail tables). Done:
+contract in SQL), `V8` (detections per run, evidence and recommendation detail tables), `V9` (snapshots, verification jobs with raw run
+times and verdicts, status history, audit log). Done:
 no default passwords and a secret scan in CI (#41); two database accounts, so Flyway migrates as `app_admin` and the
 application connects as `qopt_app`, created by `01_roles.sql` in the database container and in the integration
 tests (#42); reference tables and data (#43); users and roles with bcrypt hashes (`V6`, #44); normalized workload tables (#45); normalized analysis results
-(#46). The migrations that reach the documented structure, the repository code and the remaining integration
-tests are tracked as GitHub issues #47-#51 with the label `database` (plan in
+(#46); snapshot and verification storage (#47). The migrations that reach the documented structure, the
+repository code and the remaining integration tests are tracked as GitHub issues #48-#51 with the label `database` (plan in
 [`design.md` section 8](design.md#8-versioning-of-the-structure)).
