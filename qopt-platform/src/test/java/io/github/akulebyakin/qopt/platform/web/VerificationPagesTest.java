@@ -20,6 +20,8 @@ import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
 import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
+import io.github.akulebyakin.qopt.platform.security.UserAdminService;
+import io.github.akulebyakin.qopt.platform.verification.SnapshotService;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.security.WebSliceSupport;
 import io.github.akulebyakin.qopt.platform.verification.VerificationService;
@@ -70,6 +72,12 @@ class VerificationPagesTest {
 
     @MockitoBean
     IngestRepository ingestRepository;
+
+    @MockitoBean
+    SnapshotService snapshotService;
+
+    @MockitoBean
+    UserAdminService userAdminService;
 
     @MockitoBean
     AnalysisService analysisService;
