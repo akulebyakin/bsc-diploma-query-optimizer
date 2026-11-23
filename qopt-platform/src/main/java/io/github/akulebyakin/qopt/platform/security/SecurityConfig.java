@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import jakarta.servlet.DispatcherType;
 
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
+import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +25,8 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
  * Two filter chains (ADR 0007, NFR5):
  * <ul>
  *   <li>ingest API ({@code /api/v1/ingest/**}): project bearer token only, stateless, no CSRF (non-browser client);</li>
- *   <li>everything else (UI, project registration): the single administrator over HTTP Basic, CSRF on.</li>
+ *   <li>everything else (UI, project registration, analysis): platform users from the database with the role
+ *   {@code ADMINISTRATOR}, over HTTP Basic, CSRF on. Access for the other roles (US7.2) comes with the UI.</li>
  * </ul>
  */
 @Configuration
@@ -57,7 +59,7 @@ public class SecurityConfig {
         // the original request has already passed this chain
         http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .anyRequest().hasRole("ADMIN"))
+                        .anyRequest().hasRole(PlatformRole.ADMINISTRATOR.name()))
                 .httpBasic(Customizer.withDefaults());
         return http.build();
     }

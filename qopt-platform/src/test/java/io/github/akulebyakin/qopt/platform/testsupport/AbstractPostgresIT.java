@@ -52,7 +52,7 @@ import org.testcontainers.utility.MountableFile;
 @AutoConfigureMockMvc
 public abstract class AbstractPostgresIT {
 
-    public static final String ADMIN_USER = "it-admin";
+    public static final String ADMIN_USER = "it-admin@example.org";
     // test-only value for throwaway Testcontainers databases, not a real credential
     public static final String ADMIN_PASSWORD = "it-admin-password";
 
@@ -200,6 +200,8 @@ public abstract class AbstractPostgresIT {
     void emptyTables() {
         // as the owner: qopt_app has no TRUNCATE right
         adminJdbc.execute("TRUNCATE statement_event, ingest_batch, project RESTART IDENTITY CASCADE");
+        // users created by a test; the administrator from QOPT_ADMIN_USER (created at start-up) stays
+        adminJdbc.update("DELETE FROM user_account WHERE lower(email) <> lower(?)", ADMIN_USER);
     }
 
     protected int count(String table) {

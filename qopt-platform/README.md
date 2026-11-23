@@ -17,7 +17,9 @@ Flyway as `app_admin` (`QOPT_DB_ADMIN_USER`); see `docs/database/security.md`. O
 | Path | Authentication | CSRF |
 |---|---|---|
 | `POST /api/v1/ingest/batches` | `Authorization: Bearer <project token>` only; admin credentials are not accepted | off (non-browser client) |
-| everything else (`/`, `/projects`, `POST /api/v1/projects`, `/api/v1/projects/{id}/analysis`, `/problems`, `/recommendations`) | administrator, HTTP Basic (`QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD`) | on |
+| everything else (`/`, `/projects`, `POST /api/v1/projects`, `/api/v1/projects/{id}/analysis`, `/problems`, `/recommendations`) | platform user with the role `ADMINISTRATOR`, HTTP Basic with e-mail and password | on |
+
+**Users (US7.2).** Users and roles are stored in `user_account` and `user_role`; sign-in is by e-mail regardless of letter case, inactive users are refused, roles become authorities `ROLE_DEVELOPER`, `ROLE_TECH_LEAD`, `ROLE_DBA`, `ROLE_ADMINISTRATOR`. Passwords are stored only as bcrypt hashes (`{bcrypt}$2a$10$...`); a `CHECK` constraint in the database rejects anything that is not bcrypt or Argon2id. At start-up, if no active administrator exists, one is created from `QOPT_ADMIN_USER` (an e-mail address) and `QOPT_ADMIN_PASSWORD`; an existing user's password is never overwritten. Every transaction made for a signed-in user starts with `SET LOCAL qopt.current_user_id` (`CurrentUserTransactionManager`), which the audit and history triggers read. `last_login_at` is written at most once a minute, because HTTP Basic authenticates every request. Only `ADMINISTRATOR` has access for now; access rules for the other roles come with the UI.
 
 ## Register a project
 UI: open `/projects`, enter a name. The token is shown once on the result page and cannot be recovered; only its SHA-256 digest is stored.

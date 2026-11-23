@@ -18,9 +18,10 @@ server:
   port: ${QOPT_PORT:8080}
 
 qopt:
-  # single administrator for the UI and project registration (ADR 0007); no default password
+  # first administrator (e-mail address and password), created at start-up when no active administrator exists;
+  # users are stored in user_account (US7.2); no default password
   admin:
-    user: ${QOPT_ADMIN_USER:admin}
+    user: ${QOPT_ADMIN_USER:}
     password: ${QOPT_ADMIN_PASSWORD:}
   ingest:
     max-body-size: ${QOPT_INGEST_MAX_BODY_SIZE:8MB}
