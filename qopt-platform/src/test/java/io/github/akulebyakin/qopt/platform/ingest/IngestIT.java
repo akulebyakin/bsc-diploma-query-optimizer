@@ -212,7 +212,7 @@ class IngestIT extends AbstractPostgresIT {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andReturn().getResponse().getContentAsString();
-        Matcher m = Pattern.compile("id=\"token\"[^>]*value=\"([A-Za-z0-9_-]{43})\"").matcher(page);
+        Matcher m = Pattern.compile("id=\"access-key\"[^>]*value=\"([A-Za-z0-9_-]{43})\"").matcher(page);
         assertThat(m.find()).as("token field on the result page").isTrue();
         String token = m.group(1);
 
@@ -233,9 +233,13 @@ class IngestIT extends AbstractPostgresIT {
         mvc.perform(post("/api/v1/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"  \"}"))
                 .andExpect(status().isBadRequest());
+        // the page answers 409 with ERR-03, also for another letter case (issue #62)
         mvc.perform(post("/projects").session(FormSignIn.session(mvc, ADMIN_USER, ADMIN_PASSWORD)).with(csrf())
-                        .param("name", "petclinic"))
-                .andExpect(status().isBadRequest());
+                        .param("name", "PetClinic"))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"PETCLINIC\"}"))
+                .andExpect(status().isConflict());
         assertThat(count("project")).isEqualTo(1);
     }
 

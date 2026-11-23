@@ -232,3 +232,4 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 | `V10__functions_and_triggers.sql` | Section 5 |
 | `V11__views_and_masking.sql` | Section 6 |
 | `V12__grants.sql` | `sql/05_grants.sql` |
+| `V13__project_key_hint_and_name_case.sql` | Project names unique without regard to letter case; `project.token_hint`, `token_created_at` (issue #62) |

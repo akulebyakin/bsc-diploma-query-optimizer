@@ -22,6 +22,8 @@ import io.github.akulebyakin.qopt.platform.analysis.StatementRow;
 import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
 import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
+import io.github.akulebyakin.qopt.platform.security.UserAdminService;
+import io.github.akulebyakin.qopt.platform.verification.SnapshotService;
 import io.github.akulebyakin.qopt.platform.verification.VerificationService;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.security.WebSliceSupport;
@@ -61,6 +63,12 @@ class ProblemsPageTest {
 
     @MockitoBean
     IngestRepository ingestRepository;
+
+    @MockitoBean
+    SnapshotService snapshotService;
+
+    @MockitoBean
+    UserAdminService userAdminService;
 
     @MockitoBean
     VerificationService verificationService;

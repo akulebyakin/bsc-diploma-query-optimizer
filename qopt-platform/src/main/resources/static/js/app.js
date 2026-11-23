@@ -125,16 +125,25 @@
     var label = button.getAttribute("aria-label");
     function done(ok) {
       if (ok) {
+        button.setAttribute("data-copied", "");
+        var text = button.getAttribute("data-copy-label") && button.querySelector("span");
+        var before = text ? text.textContent : null;
+        if (text) { text.textContent = button.getAttribute("data-copy-label"); }
         button.setAttribute("aria-label", "Copied");
         button.setAttribute("title", "Copied");
-        setTimeout(function () { button.setAttribute("aria-label", label); button.setAttribute("title", "Copy"); }, 2000);
-        showToast("success", document.body.getAttribute("data-msg-s02") || "Copied.");
+        setTimeout(function () {
+          if (text) { text.textContent = before; }
+          if (label) { button.setAttribute("aria-label", label); } else { button.removeAttribute("aria-label"); }
+          button.setAttribute("title", "Copy");
+        }, 2000);
+        showToast("success", button.getAttribute("data-copy-message") || document.body.getAttribute("data-msg-s02") || "Copied.");
       } else {
         var range = document.createRange();
         range.selectNodeContents(source);
         window.getSelection().removeAllRanges();
         window.getSelection().addRange(range);
-        showToast("error", document.body.getAttribute("data-msg-err04") || "Could not copy automatically.");
+        showToast("error", button.getAttribute("data-copy-error") || document.body.getAttribute("data-msg-err04")
+          || "Could not copy automatically.");
       }
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -287,6 +296,131 @@
       if (link) { link.click(); }
     }
   });
+
+
+  /* ---- SCR-03: closing the key dialog before "Copy" asks C-01 inside the dialog ---- */
+  function keyCopied(dialog) { return Boolean(dialog.querySelector("[data-key-copy][data-copied]")); }
+  // a manual copy (Ctrl+C after ERR-04 selected the key) counts as copied
+  document.addEventListener("copy", function (event) {
+    var dialog = event.target.closest && event.target.closest("dialog[data-require-copy]");
+    var button = dialog && dialog.querySelector("[data-key-copy]");
+    if (button) { button.setAttribute("data-copied", ""); }
+  });
+  function askBeforeClose(dialog) {
+    var panel = dialog.querySelector("[data-confirm-close]");
+    panel.hidden = false;
+    var back = panel.querySelector("[data-confirm-back]");
+    if (back) { back.focus(); }
+  }
+  document.addEventListener("click", function (event) {
+    var dialog = event.target.closest("dialog[data-require-copy]");
+    if (!dialog) { return; }
+    if (event.target.closest("[data-dialog-close]") && !keyCopied(dialog)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      askBeforeClose(dialog);
+    } else if (event.target.closest("[data-key-continue]") && !keyCopied(dialog)) {
+      event.preventDefault();
+      dialog.setAttribute("data-continue", event.target.closest("[data-key-continue]").href);
+      askBeforeClose(dialog);
+    } else if (event.target.closest("[data-confirm-back]")) {
+      dialog.querySelector("[data-confirm-close]").hidden = true;
+      var copy = dialog.querySelector("[data-key-copy]");
+      if (copy) { copy.focus(); }
+    } else if (event.target.closest("[data-confirm-close-anyway]")) {
+      var next = dialog.getAttribute("data-continue");
+      dialog.close();
+      if (next) { window.location.href = next; }
+    }
+  }, true);
+  document.addEventListener("cancel", function (event) {
+    var dialog = event.target;
+    if (dialog.matches && dialog.matches("dialog[data-require-copy]") && !keyCopied(dialog)) {
+      event.preventDefault();
+      askBeforeClose(dialog);
+    }
+  }, true);
+
+  /* ---- SCR-03: live counter "12 / 100"; V-04 and V-05 without cutting pasted text ---- */
+  function checkName(input) {
+    var field = input.closest(".field");
+    var error = field.querySelector(".field-error");
+    var max = Number(input.getAttribute("data-max"));
+    var length = input.value.length;
+    var counter = field.querySelector("[data-count]");
+    if (counter) { counter.textContent = String(length); }
+    field.querySelector(".counter").classList.toggle("is-over", length > max);
+    var message = input.value.trim() === "" ? input.getAttribute("data-msg-required")
+      : input.value.trim().length > max ? input.getAttribute("data-msg-long").replace("{n}", String(input.value.trim().length)) : "";
+    error.querySelector("span").textContent = message;
+    error.hidden = !message;
+    field.classList.toggle("is-invalid", Boolean(message));
+    input.setAttribute("aria-invalid", message ? "true" : "false");
+    return !message;
+  }
+  document.addEventListener("input", function (event) {
+    if (event.target.matches && event.target.matches("[data-counter]")) {
+      var input = event.target;
+      var field = input.closest(".field");
+      field.querySelector("[data-count]").textContent = String(input.value.length);
+      field.querySelector(".counter").classList.toggle("is-over", input.value.length > Number(input.getAttribute("data-max")));
+      if (field.classList.contains("is-invalid") || input.value.trim().length > Number(input.getAttribute("data-max"))) {
+        checkName(input);
+      }
+    }
+  });
+  document.addEventListener("submit", function (event) {
+    var input = event.target.querySelector("[data-counter]");
+    if (input && !checkName(input)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      input.focus();
+      return;
+    }
+    if (input) {
+      event.target.querySelectorAll("button[type=submit]").forEach(function (b) {
+        b.setAttribute("data-loading", "");
+        // disabled after this event, so the form is still sent: a double click cannot create two projects
+        setTimeout(function () { b.disabled = true; }, 0);
+      });
+    }
+  }, true);
+
+  /* ---- Tabs (SCR-04 Maven / Gradle): arrow keys move between tabs; without JavaScript both panels show ---- */
+  document.querySelectorAll("[data-tabs]").forEach(function (list) {
+    var tabs = Array.prototype.slice.call(list.querySelectorAll("[role=tab]"));
+    function select(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+      });
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener("click", function () { select(t); });
+      t.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+          select(next);
+          next.focus();
+        }
+      });
+    });
+    select(tabs[0]);
+  });
+
+  /* ---- SCR-04: time waited for the first data, "0:42" ---- */
+  function showElapsed() {
+    var card = document.getElementById("status-card");
+    var elapsed = card && card.querySelector("[data-elapsed]");
+    if (!elapsed) { return; }
+    var seconds = Math.max(0, Math.floor((Date.now() - Number(card.getAttribute("data-since"))) / 1000));
+    elapsed.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  }
+  showElapsed();
+  setInterval(showElapsed, 1000);
+  document.addEventListener("htmx:afterSwap", showElapsed);
 
   /* ---- htmx conventions ---- */
   document.addEventListener("htmx:configRequest", function (event) {

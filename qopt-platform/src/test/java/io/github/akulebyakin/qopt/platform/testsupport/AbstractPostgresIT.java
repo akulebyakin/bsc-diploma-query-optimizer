@@ -202,6 +202,23 @@ public abstract class AbstractPostgresIT {
         }
     }
 
+    /** Writes a {@code pg_dump -Fc} archive of a database of the shared container (PostgreSQL 18) to a local file. */
+    public static void customFormatDump(String database, java.nio.file.Path target) {
+        try {
+            Container.ExecResult result = POSTGRES.execInContainer("pg_dump", "-Fc", "-U", POSTGRES.getUsername(),
+                    "-d", database, "-f", "/tmp/qopt-it.dump");
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("pg_dump failed: " + result.getStderr());
+            }
+            POSTGRES.copyFileFromContainer("/tmp/qopt-it.dump", target.toString());
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Container superuser; only for databases created by {@link #createDatabase}. */
     protected static String databaseUser() {
         return POSTGRES.getUsername();

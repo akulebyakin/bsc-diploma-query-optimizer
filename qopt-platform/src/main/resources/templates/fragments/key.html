@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!--/* SCR-03 state "access key" (UX specification 5.3): shown once after registration or "Create new key". Closing
+       before "Copy" asks C-01 inside the dialog. The key is in this response only (Cache-Control: no-store). */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<dialog th:fragment="keyDialog(token, title, continueUrl, collectorUrl)" id="key-dialog" class="dialog dialog-wide"
+        aria-labelledby="key-title" data-open-on-load="true" data-require-copy>
+  <div class="dialog-header">
+    <h2 id="key-title" th:text="${title}">Project registered</h2>
+    <button type="button" class="icon-btn" aria-label="Close" data-dialog-close>
+      <svg th:replace="~{fragments/components :: icon('x')}"></svg></button>
+  </div>
+  <div class="dialog-body">
+    <div class="banner banner-warning" role="status">
+      <svg th:replace="~{fragments/components :: icon('triangle-alert')}"></svg>
+      <div class="banner-body"><p class="banner-title">Copy the access key now. It is shown only once and cannot be recovered.</p></div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="access-key">Access key</label>
+      <div class="key-row">
+        <div class="control"><input id="access-key" type="text" readonly th:value="${token}" class="mono"></div>
+        <button type="button" class="btn btn-secondary" data-copy="#access-key" data-copy-label="Copied"
+                th:attr="data-copy-message=#{msg.S-01}, data-copy-error=#{msg.ERR-04}" data-key-copy>
+          <svg th:replace="~{fragments/components :: icon('copy')}"></svg><span>Copy</span></button>
+      </div>
+    </div>
+    <div class="code-block">
+      <div class="code-head"><span class="block-label">Settings for the application</span>
+        <button type="button" class="icon-btn" data-copy="#key-settings" aria-label="Copy settings" title="Copy">
+          <svg th:replace="~{fragments/components :: icon('copy')}"></svg></button></div>
+      <pre id="key-settings" th:text="'qopt.enabled=true&#10;qopt.token=' + ${token} + '&#10;qopt.collector-url=' + ${collectorUrl} + '&#10;qopt.app-packages=com.example.yourapp'">qopt.enabled=true</pre>
+    </div>
+    <p class="hint">Replace <code>com.example.yourapp</code> with the base package of your application.</p>
+    <div class="confirm-close banner banner-warning" role="alert" hidden data-confirm-close>
+      <svg th:replace="~{fragments/components :: icon('triangle-alert')}"></svg>
+      <div class="banner-body">
+        <p class="banner-title" th:text="#{msg.C-01}">Close without copying the key?</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" data-confirm-back>Go back</button>
+          <button type="button" class="btn btn-danger" data-confirm-close-anyway>Close without copying</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <a class="btn btn-primary" th:href="${continueUrl}" data-key-continue>Continue to connection steps</a>
+  </div>
+</dialog>
+</body>
+</html>

@@ -176,19 +176,24 @@ Connected applications and the database snapshots registered for them (US7.1, AD
 
 **Purpose.** A connected application whose SQL is collected; owns all collected and derived data.
 
-**Data quality.** Name unique and not blank; token digest exactly 32 bytes and unique; the plain token is never stored.
+**Data quality.** Name unique without regard to letter case and not blank; token digest exactly 32 bytes and unique; the plain token is never stored, only its last 4 characters for recognition.
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
 | `id` | bigint | yes | PK | `identity` |  | Surrogate primary key (identity) |
-| `name` | character varying(100) | yes | UQ |  | `((btrim((name)::text) <> ''::text))` | Display name |
+| `name` | character varying(100) | yes |  |  | `((btrim((name)::text) <> ''::text))` | Display name |
 | `token_sha256` | bytea | yes | UQ |  | `((octet_length(token_sha256) = 32))` | SHA-256 digest of the ingest token (the token itself is shown once and not stored) |
 | `created_by_user_id` | bigint |  | FK → user_account(id) |  |  | User who registered the project |
 | `created_at` | timestamp with time zone | yes |  | `now()` |  | When the row was created |
 | `updated_at` | timestamp with time zone | yes |  | `now()` |  | When the row was last changed (set by trigger) |
+| `token_hint` | character(4) |  |  |  | `((token_hint ~ '^[A-Za-z0-9_-]{4}$'::text))` | Last 4 characters of the current access key, shown masked; NULL for keys created before V13 |
+| `token_created_at` | timestamp with time zone | yes |  | `now()` |  | When the current access key was created |
 
 Table constraints:
 - `project_check`: `CHECK ((updated_at >= created_at))`
+
+Indexes (besides primary key and unique constraints):
+- `UNIQUE INDEX project_name_lower_uq ON project USING btree (lower((name)::text))`
 
 Triggers: `project_audit`, `project_updated_at`
 
