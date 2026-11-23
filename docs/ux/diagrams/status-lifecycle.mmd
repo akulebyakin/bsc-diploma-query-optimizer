@@ -1,0 +1,31 @@
+%% Suggestion status and verification status as the user sees them (codes of docs/database in brackets)
+stateDiagram-v2
+    direction LR
+    state "Suggestion" as SUG {
+        NotTested: Not tested (UNVERIFIED)
+        Tested: Tested + verdict (VERIFIED)
+        Accepted: Accepted (ACCEPTED)
+        Rejected: Rejected (REJECTED)
+        [*] --> NotTested
+        NotTested --> Tested: verification finished
+        NotTested --> Rejected: tech lead rejects
+        Tested --> Accepted: tech lead accepts, verdict Improves
+        Tested --> Rejected: tech lead rejects
+        Accepted --> Tested: reopen decision
+        Rejected --> NotTested: reopen decision
+    }
+    state "Verification" as VER {
+        Queued: Queued (QUEUED)
+        Running: Running (RUNNING)
+        Done: Finished (DONE)
+        Failed: Failed (FAILED)
+        Refused: Not started (REFUSED)
+        Cancelled: Cancelled (CANCELLED, proposed)
+        [*] --> Queued
+        [*] --> Refused: precondition fails
+        Queued --> Running
+        Running --> Done
+        Running --> Failed
+        Queued --> Cancelled: user cancels
+        Running --> Cancelled: user cancels
+    }

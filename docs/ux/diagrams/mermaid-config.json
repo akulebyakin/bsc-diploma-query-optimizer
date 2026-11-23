@@ -1,0 +1,2 @@
+{ "theme": "base", "themeVariables": { "fontFamily": "Inter, Arial, sans-serif", "fontSize": "15px" },
+  "flowchart": { "wrappingWidth": 280, "nodeSpacing": 30, "rankSpacing": 40, "curve": "basis" } }

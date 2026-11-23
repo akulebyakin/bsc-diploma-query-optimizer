@@ -1,0 +1,37 @@
+%% SC3 Tech lead decides on a tested suggestion (US4.2, US5.2, US5.3; statuses of docs/database)
+flowchart TD
+    classDef screen fill:#EFF6FF,stroke:#1D4ED8,color:#111827
+    classDef user fill:#FFFFFF,stroke:#6B7280,color:#111827
+    classDef alt fill:#FFFBEB,stroke:#92400E,color:#111827
+    classDef err fill:#FEF2F2,stroke:#991B1B,color:#111827
+    classDef ok fill:#F0FDF4,stroke:#166534,color:#111827
+    classDef dec fill:#F3F4F6,stroke:#374151,color:#111827
+
+    S([Start: a developer asks the tech lead to review a tested suggestion]):::user
+    C1["1 Open Suggestions, filter Status = Tested<br/>SCR-10 Suggestions"]:::screen
+    C2["2 Open the suggestion's latest result<br/>SCR-09 Verification result"]:::screen
+    D1{"Enough evidence?"}:::dec
+    C3["3 Check details: runs table, execution plans<br/>before and after (US5.3), conditions of the run"]:::screen
+    L1["A1 Inconclusive or too few runs: 'Verify again'<br/>with more runs (SC2 step 3)"]:::alt
+    D2{"Decision"}:::dec
+    C4["4a 'Accept' (only if verdict = Improves),<br/>optional note -> status Accepted"]:::screen
+    C5["4b 'Reject' with a required reason<br/>-> status Rejected"]:::screen
+    E1["E1 Accept is disabled when verdict is not 'Improves':<br/>'Only suggestions that improve the speed can be accepted.'"]:::err
+    E2["E2 Someone else decided meanwhile:<br/>'This suggestion was already accepted by A. P. Reload to see it.'"]:::err
+    E3["E3 Role missing (not a tech lead): buttons hidden;<br/>direct request -> 'You do not have permission...'"]:::err
+    L2["A2 Change of mind: 'Reopen decision'<br/>(Accepted -> Tested, Rejected -> Not verified)"]:::alt
+    F([Success: decision with reason stored in the history;<br/>developer applies the change outside the platform]):::ok
+
+    S --> C1 --> C2 --> D1
+    D1 -- not sure --> C3 --> D1
+    D1 -- no --> L1
+    D1 -- yes --> D2
+    D2 -- accept --> C4
+    D2 -- reject --> C5
+    C4 -. verdict not Improves .-> E1
+    C4 --> F
+    C5 --> F
+    C4 -. conflict .-> E2 --> C2
+    C5 -. conflict .-> E2
+    C2 -. no tech lead role .-> E3
+    F -.-> L2 --> C2
