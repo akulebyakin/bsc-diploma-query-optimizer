@@ -36,11 +36,15 @@ bench/petclinic/     PetClinic spike and end-to-end scripts
 Requirements: JDK 21, Docker (integration tests and the metadata database). Module layout and versions: ADR 0008.
 
 ```bash
-./mvnw test                 # compile + unit tests (what CI runs)
+./mvnw test                 # compile + unit tests (what CI runs), incl. the accessibility check (issue #63)
 ./mvnw verify               # + integration tests (*IT, Testcontainers, needs Docker)
 docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```
+The accessibility check (`AccessibilityTest`) runs the pages in Playwright's Chromium; the first run downloads it
+(about 150 MB) into the Playwright cache. Findings are written to `qopt-platform/target/a11y/`, results in
+`docs/ux/accessibility-report.md`.
+
 Configuration comes from environment variables; see `.env.example`. Copy it to `.env` (git-ignored) and set every
 password there before `docker compose up` (for example `openssl rand -hex 16`): there are no default passwords, and
 the platform and the database container refuse to start without them. Database copies (SCR-12) are registered from the

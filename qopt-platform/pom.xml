@@ -83,6 +83,13 @@
       <scope>runtime</scope>
     </dependency>
 
+    <!-- browser for the accessibility check of issue #63 (Apache-2.0); test scope only -->
+    <dependency>
+      <groupId>com.microsoft.playwright</groupId>
+      <artifactId>playwright</artifactId>
+      <version>1.64.0</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
