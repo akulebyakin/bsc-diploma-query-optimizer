@@ -48,3 +48,4 @@ BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the
 - Sources and their verification status: `docs/literature.md`
 - Thesis text: `docs/thesis/`
 - Diagrams and mockups: `docs/diagrams/`
+- Platform database (design, data dictionary, roles, reference DDL): `docs/database/`
