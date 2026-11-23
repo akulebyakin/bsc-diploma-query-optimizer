@@ -1,42 +1,53 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-  <meta charset="UTF-8">
-  <title>Projects - Query optimizer</title>
-</head>
+<!--/* Projects (registration of US7.1) inside the app shell. The full SCR-02 and SCR-03 screens come with issue #62. */-->
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page(title='Projects', nav='projects', content=~{::content})}">
 <body>
-<p><a th:href="@{/}">Query optimizer</a></p>
-<h1>Projects</h1>
+<th:block th:fragment="content">
+  <header th:replace="~{fragments/components :: pageHeader('Projects', 'Connected applications')}"></header>
 
-<section th:if="${registered != null}">
-  <h2>Project registered</h2>
-  <p>Project <strong th:text="${registered.project().name()}">name</strong> was registered.
-    Copy the token now: it is shown only once and cannot be recovered.</p>
-  <p><label for="token">Token</label>
-    <input id="token" type="text" readonly size="50" th:value="${registered.token()}"></p>
-  <p>Collector configuration: <code>qopt.token=&lt;token&gt;</code></p>
-</section>
+  <th:block th:if="${registered != null}">
+    <div th:replace="~{fragments/components :: banner('warning', 'Copy the access key now', 'Copy the access key now. It is shown only once and cannot be recovered.')}"></div>
+    <section class="card card-pad" style="display:flex;flex-direction:column;gap:8px">
+      <h2 th:text="'Project registered: ' + ${registered.project().name()}">Project registered</h2>
+      <div class="field">
+        <label class="field-label" for="token">Access key</label>
+        <div class="control"><input id="token" type="text" readonly th:value="${registered.token()}"></div>
+      </div>
+      <div class="code-block"><pre th:text="'qopt.enabled=true&#10;qopt.token=' + ${registered.token()}">qopt.token=</pre></div>
+    </section>
+  </th:block>
 
-<p th:if="${error != null}" role="alert" th:text="${error}">error</p>
+  <th:block th:if="${error != null}">
+    <div th:replace="~{fragments/components :: banner('error', ${error}, null)}"></div>
+  </th:block>
 
-<h2>Register a project</h2>
-<form method="post" th:action="@{/projects}">
-  <label for="name">Name</label>
-  <input id="name" name="name" type="text" required maxlength="100" th:value="${name}">
-  <button type="submit">Register</button>
-</form>
+  <section class="card card-pad" sec:authorize="hasRole('ADMINISTRATOR')">
+    <form method="post" th:action="@{/projects}" style="display:flex;gap:8px;align-items:flex-start">
+      <div class="field" style="flex:1;max-width:400px">
+        <label class="field-label" for="name">Project name</label>
+        <div class="control"><input id="name" name="name" type="text" required maxlength="100" th:value="${name}"
+                                    aria-describedby="name-hint"></div>
+        <p id="name-hint" class="field-hint">Shown to everyone in the team. Up to 100 characters.</p>
+      </div>
+      <div style="padding-top:24px"><button th:replace="~{fragments/components :: submitButton('primary', 'Register project')}"></button></div>
+    </form>
+  </section>
 
-<h2>Registered projects</h2>
-<p th:if="${projects.isEmpty()}">No projects yet.</p>
-<table th:unless="${projects.isEmpty()}">
-  <thead><tr><th>Id</th><th>Name</th><th>Registered</th></tr></thead>
-  <tbody>
-  <tr th:each="p : ${projects}">
-    <td th:text="${p.id()}">1</td>
-    <td th:text="${p.name()}">name</td>
-    <td th:text="${p.createdAt()}">time</td>
-  </tr>
-  </tbody>
-</table>
+  <th:block th:if="${projects.isEmpty()}">
+    <section th:replace="~{fragments/components :: emptyState(#{msg.E-02}, null, null)}"></section>
+  </th:block>
+  <div class="card table-wrap" th:unless="${projects.isEmpty()}">
+    <table class="table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Registered</th></tr></thead>
+      <tbody>
+      <tr th:each="p : ${projects}">
+        <td><a th:href="@{/projects/{id}/select(id=${p.id()})}" th:text="${p.name()}">Spring PetClinic</a></td>
+        <td th:text="${#temporals.format(p.createdAt(), 'dd MMM yyyy')}">29 Oct 2026</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</th:block>
 </body>
 </html>

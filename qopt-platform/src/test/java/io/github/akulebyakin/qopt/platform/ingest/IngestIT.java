@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.akulebyakin.qopt.platform.testsupport.FormSignIn;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectTokens;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
@@ -205,7 +206,8 @@ class IngestIT extends AbstractPostgresIT {
 
     @Test
     void registrationPageShowsTokenOnceAndItWorks() throws Exception {
-        String page = mvc.perform(post("/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)).with(csrf())
+        var session = FormSignIn.session(mvc, ADMIN_USER, ADMIN_PASSWORD);
+        String page = mvc.perform(post("/projects").session(session).with(csrf())
                         .param("name", "ui-project"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
@@ -214,7 +216,7 @@ class IngestIT extends AbstractPostgresIT {
         assertThat(m.find()).as("token field on the result page").isTrue();
         String token = m.group(1);
 
-        String list = mvc.perform(get("/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)))
+        String list = mvc.perform(get("/projects").session(session))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(list).contains("ui-project").doesNotContain(token);
@@ -231,7 +233,8 @@ class IngestIT extends AbstractPostgresIT {
         mvc.perform(post("/api/v1/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"  \"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)).with(csrf()).param("name", "petclinic"))
+        mvc.perform(post("/projects").session(FormSignIn.session(mvc, ADMIN_USER, ADMIN_PASSWORD)).with(csrf())
+                        .param("name", "petclinic"))
                 .andExpect(status().isBadRequest());
         assertThat(count("project")).isEqualTo(1);
     }

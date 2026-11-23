@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import io.github.akulebyakin.qopt.platform.testsupport.FormSignIn;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -82,7 +83,7 @@ class DemoDataIT {
 
     @Test
     void projectsProblemsAndRecommendationsAreShownToTheSignedInAdministrator() throws Exception {
-        String page = mvc.perform(get("/projects").with(httpBasic(ADMIN_USER, ADMIN_PASSWORD)))
+        String page = mvc.perform(get("/projects").session(FormSignIn.session(mvc, ADMIN_USER, ADMIN_PASSWORD)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(page).contains("petclinic-demo", "orders-service", "empty-project");
         int problems = 0;

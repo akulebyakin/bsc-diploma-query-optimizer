@@ -1,0 +1,6 @@
+<!--/* Error banner for htmx requests (header X-Qo-Error-Fragment): the page and the user's input stay (section 7). */-->
+<th:block xmlns:th="http://www.thymeleaf.org">
+  <div th:replace="~{fragments/components :: banner('error',
+       ${status == 403} ? #{msg.ERR-17.title} : (${status == 404} ? #{msg.ERR-18} : #{msg.ERR-19.title}),
+       ${status == 403} ? #{msg.ERR-17.text} : (${status == 404} ? '' : #{msg.ERR-19.text(${reference})}))}"></div>
+</th:block>

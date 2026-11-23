@@ -59,7 +59,8 @@ SPRING_PROFILES_ACTIVE=demo ./mvnw -pl qopt-platform -am spring-boot:run
 The profile `demo` loads `docs/database/sql/20_test_data.sql` (3 projects, 5 problems, 5 recommendations, 5
 verifications, 1406 statements) into an empty database after the schema migrations. The data are synthetic: names
 are fictional, e-mail addresses use the reserved domain `example.org`, and every number is made up; they are not
-experiment results. Sign in with `QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD` (the seed users' passwords are unknown).
+experiment results. Sign in on http://localhost:8080/login with `QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD` (the seed users'
+passwords are unknown). The web interface uses form sign-in, the `/api/**` endpoints HTTP Basic (ADR 0009).
 Without the profile the database holds only reference data. Use a separate database or volume for the demo.
 
 With colima, Testcontainers needs the socket location:
@@ -67,6 +68,16 @@ With colima, Testcontainers needs the socket location:
 export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
+
+### Third-party assets in the web interface
+Served from the platform itself (no CDN, no Node build; ADR 0007):
+
+| Asset | Where | Licence |
+|---|---|---|
+| htmx 2.0.6 | WebJar `org.webjars.npm:htmx.org` | 0BSD |
+| Geist, Geist Mono (variable fonts) | `qopt-platform/src/main/resources/static/fonts/` | SIL Open Font License 1.1 (`OFL-Geist.txt`) |
+| Lucide icons (subset) | `qopt-platform/src/main/resources/static/icons/sprite.svg` | ISC |
+| Thymeleaf Extras Spring Security | Maven dependency | Apache-2.0 |
 
 ## Status
 MVP implementation started 2026-11-01 (PLAN.md Phase 2a): Maven skeleton, event contract, CI. Architecture: ADR 0001-0008. The PetClinic spike is described in `bench/petclinic/README.md`.

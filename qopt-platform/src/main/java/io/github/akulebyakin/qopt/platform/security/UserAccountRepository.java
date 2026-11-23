@@ -15,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserAccountRepository {
 
     /** A user row with its roles. The password hash never leaves the security package. */
-    public record UserAccount(long id, String email, String passwordHash, boolean active, List<PlatformRole> roles) {
+    public record UserAccount(long id, String email, String passwordHash, boolean active, List<PlatformRole> roles,
+                              String fullName) {
 
         @Override
         public String toString() {
@@ -32,7 +33,7 @@ public class UserAccountRepository {
     /** Looks a user up by e-mail regardless of letter case (served by the unique index on {@code lower(email)}). */
     public Optional<UserAccount> findByEmail(String email) {
         List<UserAccount> users = jdbc.query("""
-                SELECT u.id, u.email, u.password_hash, u.is_active,
+                SELECT u.id, u.email, u.full_name, u.password_hash, u.is_active,
                        coalesce(array_agg(r.role_code ORDER BY r.role_code) FILTER (WHERE r.role_code IS NOT NULL),
                                 '{}') AS roles
                 FROM user_account u
@@ -42,7 +43,8 @@ public class UserAccountRepository {
                 (rs, n) -> new UserAccount(rs.getLong("id"), rs.getString("email"), rs.getString("password_hash"),
                         rs.getBoolean("is_active"),
                         java.util.Arrays.stream((String[]) rs.getArray("roles").getArray())
-                                .map(PlatformRole::valueOf).toList()),
+                                .map(PlatformRole::valueOf).toList(),
+                        rs.getString("full_name")),
                 email);
         return users.stream().findFirst();
     }
@@ -72,8 +74,8 @@ public class UserAccountRepository {
     }
 
     /**
-     * Records a successful sign-in. HTTP Basic authenticates every request, so the time is written at most once a
-     * minute per user, not on every request.
+     * Records a successful sign-in. HTTP Basic (API) authenticates every request, so the time is written at most once
+     * a minute per user, not on every request.
      */
     public void recordSignIn(long userId) {
         jdbc.update("""

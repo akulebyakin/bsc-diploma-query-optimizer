@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!--/* SCR-14 Not found (404, ERR-18): one way back to Problems (UX specification 5.10). */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='Not found', nav='none', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <header th:replace="~{fragments/components :: pageHeader('Not found', null)}"></header>
+  <section th:replace="~{fragments/components :: emptyState(#{msg.ERR-18}, 'Back to Problems', '/')}"></section>
+</th:block>
+</body>
+</html>

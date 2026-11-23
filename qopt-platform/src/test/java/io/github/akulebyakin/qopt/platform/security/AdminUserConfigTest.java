@@ -84,7 +84,7 @@ class AdminUserConfigTest {
     void bootstrapNeverOverwritesAnExistingUsersPassword() throws Exception {
         when(users.activeAdministratorExists()).thenReturn(false);
         when(users.findByEmail("admin@example.org")).thenReturn(Optional.of(
-                new UserAccountRepository.UserAccount(7, "Admin@Example.org", "{bcrypt}old", true, List.of())));
+                new UserAccountRepository.UserAccount(7, "Admin@Example.org", "{bcrypt}old", true, List.of(), "Admin")));
         new AdminBootstrap(new AdminProperties("admin@example.org", "secret", false), users,
                 PasswordEncoderFactories.createDelegatingPasswordEncoder()).run(null);
         verify(users).grant(7, PlatformRole.ADMINISTRATOR);
