@@ -16,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.platform.testsupport.FormSignIn;
 import tools.jackson.databind.JsonNode;
 
 import org.junit.jupiter.api.Test;
@@ -159,6 +160,41 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
         assertThat(output.getAll()).contains("Analysis done: project=" + projectId);
         assertThat(output.getAll().lines().filter(line -> line.contains(".analysis."))).isNotEmpty()
                 .allSatisfy(line -> assertThat(line).doesNotContain("from visits").doesNotContain("from owners"));
+    }
+
+    /**
+     * US5.1 acceptance on the Problems page (SCR-05, issue #60): the filter "GET /owners" shows only that endpoint's
+     * problems with type, calls, share of time and place in code; another endpoint shows E-04.
+     */
+    @Test
+    void problemsPageFiltersByEndpoint() throws Exception {
+        long projectId = ingestSpike();
+        admin(post("/api/v1/projects/" + projectId + "/analysis")).andExpect(status().isOk());
+        var session = FormSignIn.session(mvc, ADMIN_USER, ADMIN_PASSWORD);
+        String base = "/projects/" + projectId + "/problems";
+
+        String page = mvc.perform(get(base).param("endpoint", "GET /owners").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page.split("class=\"problem-row", -1)).hasSize(4);
+        assertThat(page).contains("Repeated queries on visits", "17 repeated queries per request", "Full scan of owners",
+                "about 20,000 rows read", "OwnerController.processFindForm()", "<span>N+1</span>",
+                "<span>Full table scan</span>", ">31<", ">36%<");
+        assertThat(page).doesNotContain("GET /owners/{ownerId}</option>\n");
+
+        mvc.perform(get(base).param("endpoint", "GET /owners/{ownerId}").session(session))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("No problems match these filters.")));
+
+        // SCR-06 of the N+1 problem: the request with 17 repeats, its statements in order, and the suggestion
+        long visits = jdbc.queryForObject("SELECT id FROM problem WHERE project_id = ? AND type = 'N_PLUS_ONE'",
+                Long.class, projectId);
+        String details = mvc.perform(get(base + "/" + visits).session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(details).contains("<h1>Repeated queries on visits</h1>", "queries in the request",
+                "are the same repeated query", "Repeated query (<span>17</span>)", Rows.VISITS_SQL, "Not tested");
+        // an administrator without the developer role does not see "Verify" (UX specification 3.3)
+        assertThat(details).doesNotContain("/verify\"");
     }
 
     @Test

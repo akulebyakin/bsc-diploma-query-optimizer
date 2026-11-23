@@ -15,6 +15,7 @@ import java.util.Set;
 
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
+import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
 import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
@@ -65,6 +66,9 @@ class EndpointSecurityTest {
 
     @MockitoBean
     AnalysisRepository analysisRepository;
+
+    @MockitoBean
+    ProblemBrowser problemBrowser;
 
     record Endpoint(HttpMethod method, String path) {
     }
@@ -129,7 +133,7 @@ class EndpointSecurityTest {
                         .startsWith("/login");
             }
         }
-        verifyNoInteractions(projects, ingestRepository, analysisService, analysisRepository);
+        verifyNoInteractions(projects, ingestRepository, analysisService, analysisRepository, problemBrowser);
     }
 
     @Test
