@@ -38,6 +38,11 @@
       <artifactId>qopt-verdict</artifactId>
     </dependency>
     <dependency>
+      <!-- replay results (VerificationResult, Evidence) are stored by the verification repository (US4.1) -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-replay</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc</artifactId>
     </dependency>
