@@ -597,81 +597,133 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 
 ### 6.1 Principles
 1. **Evidence first.** The verdict and the numbers that support it are the largest elements on result screens; decoration is absent.
-2. **Calm by default, colour for meaning.** Neutral greys for structure; colour only for status (verdict, type, error) and the one primary action per screen.
+2. **Calm by default, colour for meaning.** Neutral greys for structure; colour only for status (verdict, type, error). The one accent colour is used only for the primary action and the focus ring; selection and progress marks are neutral (D20).
 3. **Never colour alone.** Every status has text and an icon or pattern as well as colour (WCAG 1.4.1).
 4. **Code looks like code.** Class names, SQL and settings are in a monospace font in code blocks with "Copy".
 5. **One component per job.** One chip component with variants, one banner with four tones, one table; no look-alike duplicates (6.6).
 
 ### 6.2 Colour palette
-Light theme only in the first release (D13). Tokens are named by role, not by hue, so a value can change without
-renaming.
+Two modes, **Light** (default) and **Dark**, as modes of one set of variables (Figma collection "Color"; CSS custom
+properties in the product) (D20). Tokens are named by role, not by hue, so a value can change without renaming, and
+every component uses the tokens, so a screen changes mode without being redrawn. Light follows direction A (cool
+neutral greys, blue accent `#3554F0`), Dark follows direction B (near-black blue-grey, sky-blue accent `#5CC8FF`
+with dark text on primary buttons) of issue #79.
 
-| Token | Hex | Use |
-|---|---|---|
-| `color.bg.page` | `#F9FAFB` | Page background |
-| `color.bg.surface` | `#FFFFFF` | Cards, tables, dialogs |
-| `color.bg.subtle` | `#F3F4F6` | Code blocks, neutral chips, table header |
-| `color.bg.sidebar` | `#F3F4F6` | Sidebar background (same value as `bg.subtle`, separate role) |
-| `color.border.default` | `#E5E7EB` | Dividers and card edges (decorative) |
-| `color.border.control` | `#6B7280` | Input, select and checkbox borders (must be visible) |
-| `color.text.primary` | `#111827` | Body text, titles |
-| `color.text.secondary` | `#4B5563` | Secondary text, table headers |
-| `color.text.muted` | `#6B7280` | Hints, captions, "before" values |
-| `color.action.primary` | `#0F766E` | Primary button, focus ring, selected state, share-of-time bar |
-| `color.action.primary.hover` | `#115E59` | Hover and pressed; links; active navigation text |
-| `color.nav.active.bg` | `#E6F4F2` | Active sidebar item and selected table row background |
-| `color.success.text` / `.bg` / `.strong` | `#166534` / `#F0FDF4` / `#15803D` | Improves, success messages, "after" bars |
-| `color.danger.text` / `.bg` / `.strong` | `#991B1B` / `#FEF2F2` / `#B91C1C` | Errors, Makes it worse, danger buttons |
-| `color.warning.text` / `.bg` | `#92400E` / `#FFFBEB` | Inconclusive, warnings (access key shown once) |
-| `color.info.text` / `.bg` | `#1E40AF` / `#EFF6FF` | Info banners |
-| `color.neutral.text` / `.bg` | `#374151` / `#F3F4F6` | No meaningful effect, Not tested, Open |
-| `color.type.nplusone.text` / `.bg` | `#6B21A8` / `#FAF5FF` | Chip "N+1" |
-| `color.type.fullscan.text` / `.bg` | `#075985` / `#F0F9FF` | Chip "Full table scan" |
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `color.bg.page` | `#F7F8FA` | `#0E1014` | Page background |
+| `color.bg.surface` | `#FFFFFF` | `#15181E` | Cards, tables, panes, dialogs |
+| `color.bg.subtle` | `#F1F3F6` | `#1C2028` | Code blocks, neutral chips, table header |
+| `color.bg.sidebar` | `#F3F4F7` | `#111318` | Sidebar background |
+| `color.border.default` | `#E4E7EC` | `#272C35` | Dividers, card and dialog edges (1 px, decorative) |
+| `color.border.control` | `#7D8592` | `#6E7787` | Input, select and checkbox borders (must be visible) |
+| `color.text.primary` | `#14171C` | `#ECEEF2` | Body text, titles, links (underlined), active navigation text |
+| `color.text.secondary` | `#4A5260` | `#A6AEBB` | Secondary text, table headers, share-of-time bar |
+| `color.text.muted` | `#646C79` | `#8D95A3` | Hints, captions, "before" values |
+| `color.text.on-action` | `#FFFFFF` | `#0B0D10` | Text and icons on primary and danger buttons |
+| `color.action.primary` | `#3554F0` | `#5CC8FF` | Primary button and focus ring only |
+| `color.action.primary.hover` | `#2742CC` | `#8FD9FF` | Hover and pressed state of the primary button |
+| `color.nav.active.bg` | `#E9ECF1` | `#232831` | Active sidebar item, selected table row, ghost button hover |
+| `color.indicator` | `#14171C` | `#ECEEF2` | Selection and progress marks: active navigation bar, selected row edge, selected tab, checked box, progress fill |
+| `color.overlay.scrim` | `#14171C` | `#000000` | Scrim behind dialogs (40% layer opacity) |
+| `color.success.text` | `#0E6E3D` | `#5ED69C` | Improves, success messages |
+| `color.success.bg` | `#EDF8F2` | `#10281D` | Success background |
+| `color.success.strong` | `#15803D` | `#3CC983` | "After" marks in charts, success icons |
+| `color.danger.text` | `#A8231A` | `#FF8F86` | Errors, Makes it worse |
+| `color.danger.bg` | `#FEF1F0` | `#331718` | Danger background |
+| `color.danger.strong` | `#C4291D` | `#FF6F64` | Danger button, error border and field error text |
+| `color.warning.text` | `#844600` | `#F3C46D` | Inconclusive, warnings |
+| `color.warning.bg` | `#FFF5E3` | `#2C2312` | Warning background |
+| `color.info.text` | `#1849A9` | `#8FB6FF` | Info banners |
+| `color.info.bg` | `#EEF4FF` | `#162139` | Info background |
+| `color.neutral.text` | `#3F4652` | `#C5CBD5` | No meaningful effect, Not tested, Open |
+| `color.neutral.bg` | `#F1F3F6` | `#232831` | Neutral chip background |
+| `color.type.nplusone.text` | `#6526B8` | `#C9AEFF` | Chip "N+1" |
+| `color.type.nplusone.bg` | `#F5EFFF` | `#251C3B` | Chip "N+1" background |
+| `color.type.fullscan.text` | `#0B5A80` | `#7FD3F4` | Chip "Full table scan" |
+| `color.type.fullscan.bg` | `#EAF5FB` | `#0F2832` | Chip "Full table scan" background |
 
-**Contrast ratios** (WCAG 2.2: 4.5:1 for normal text, 3:1 for large text and for borders, focus rings and chart
-marks). Computed with `tools/contrast.py` (relative luminance formula of WCAG); all pairs pass:
+**Contrast ratios** (WCAG 2.2: 4.5:1 for normal text, 3:1 for large text and for borders, focus rings, selection
+marks and chart marks). Computed with `tools/contrast.py` (relative luminance formula of WCAG); all pairs pass in
+both modes:
+
+**Light mode**
 
 | Use | Foreground | Background | Ratio | Required | Result |
 |---|---|---|---|---|---|
-| Body text on surface | `#111827` | `#FFFFFF` | 17.74:1 | 4.5:1 | pass |
-| Body text on page background | `#111827` | `#F9FAFB` | 16.98:1 | 4.5:1 | pass |
-| Secondary text on surface | `#4B5563` | `#FFFFFF` | 7.56:1 | 4.5:1 | pass |
-| Muted text (captions, hints) on surface | `#6B7280` | `#FFFFFF` | 4.83:1 | 4.5:1 | pass |
-| Muted text on page background | `#6B7280` | `#F9FAFB` | 4.63:1 | 4.5:1 | pass |
-| Secondary text on sidebar | `#4B5563` | `#F3F4F6` | 6.87:1 | 4.5:1 | pass |
-| Link and primary text on surface | `#115E59` | `#FFFFFF` | 7.58:1 | 4.5:1 | pass |
-| Text on primary button | `#FFFFFF` | `#0F766E` | 5.47:1 | 4.5:1 | pass |
-| Text on primary button, hover | `#FFFFFF` | `#115E59` | 7.58:1 | 4.5:1 | pass |
-| Text on danger button | `#FFFFFF` | `#B91C1C` | 6.47:1 | 4.5:1 | pass |
-| Active navigation item text | `#115E59` | `#E6F4F2` | 6.71:1 | 4.5:1 | pass |
-| Success text on success background | `#166534` | `#F0FDF4` | 6.81:1 | 4.5:1 | pass |
-| Danger text on danger background | `#991B1B` | `#FEF2F2` | 7.60:1 | 4.5:1 | pass |
-| Warning text on warning background | `#92400E` | `#FFFBEB` | 6.84:1 | 4.5:1 | pass |
-| Info text on info background | `#1E40AF` | `#EFF6FF` | 8.01:1 | 4.5:1 | pass |
-| Neutral chip text on neutral background | `#374151` | `#F3F4F6` | 9.37:1 | 4.5:1 | pass |
-| N+1 chip text | `#6B21A8` | `#FAF5FF` | 8.13:1 | 4.5:1 | pass |
-| Full table scan chip text | `#075985` | `#F0F9FF` | 7.09:1 | 4.5:1 | pass |
-| Error text under a field | `#B91C1C` | `#FFFFFF` | 6.47:1 | 4.5:1 | pass |
-| Code text on code background | `#111827` | `#F3F4F6` | 16.12:1 | 4.5:1 | pass |
-| Input border on surface (non-text) | `#6B7280` | `#FFFFFF` | 4.83:1 | 3.0:1 | pass |
-| Input border, error (non-text) | `#B91C1C` | `#FFFFFF` | 6.47:1 | 3.0:1 | pass |
-| Focus ring on surface (non-text) | `#0F766E` | `#FFFFFF` | 5.47:1 | 3.0:1 | pass |
-| Focus ring on page background (non-text) | `#0F766E` | `#F9FAFB` | 5.24:1 | 3.0:1 | pass |
-| Focus ring on sidebar (non-text) | `#0F766E` | `#F3F4F6` | 4.97:1 | 3.0:1 | pass |
-| Chart bar, before (non-text) | `#6B7280` | `#FFFFFF` | 4.83:1 | 3.0:1 | pass |
-| Chart bar, after (non-text) | `#15803D` | `#FFFFFF` | 5.02:1 | 3.0:1 | pass |
+| Body text on surface | `#14171C` | `#FFFFFF` | 17.96:1 | 4.5:1 | pass |
+| Body text on page background | `#14171C` | `#F7F8FA` | 16.90:1 | 4.5:1 | pass |
+| Secondary text on surface | `#4A5260` | `#FFFFFF` | 7.87:1 | 4.5:1 | pass |
+| Muted text (captions, hints) on surface | `#646C79` | `#FFFFFF` | 5.30:1 | 4.5:1 | pass |
+| Muted text on page background | `#646C79` | `#F7F8FA` | 4.99:1 | 4.5:1 | pass |
+| Secondary text on sidebar | `#4A5260` | `#F3F4F7` | 7.16:1 | 4.5:1 | pass |
+| Active navigation item text | `#14171C` | `#E9ECF1` | 15.17:1 | 4.5:1 | pass |
+| Text on primary button | `#FFFFFF` | `#3554F0` | 5.71:1 | 4.5:1 | pass |
+| Text on primary button, hover | `#FFFFFF` | `#2742CC` | 7.67:1 | 4.5:1 | pass |
+| Text on danger button | `#FFFFFF` | `#C4291D` | 5.70:1 | 4.5:1 | pass |
+| Success text on success background | `#0E6E3D` | `#EDF8F2` | 5.82:1 | 4.5:1 | pass |
+| Danger text on danger background | `#A8231A` | `#FEF1F0` | 6.52:1 | 4.5:1 | pass |
+| Warning text on warning background | `#844600` | `#FFF5E3` | 6.80:1 | 4.5:1 | pass |
+| Info text on info background | `#1849A9` | `#EEF4FF` | 7.42:1 | 4.5:1 | pass |
+| Neutral chip text on neutral background | `#3F4652` | `#F1F3F6` | 8.55:1 | 4.5:1 | pass |
+| N+1 chip text | `#6526B8` | `#F5EFFF` | 7.40:1 | 4.5:1 | pass |
+| Full table scan chip text | `#0B5A80` | `#EAF5FB` | 6.80:1 | 4.5:1 | pass |
+| Error text under a field | `#C4291D` | `#FFFFFF` | 5.70:1 | 4.5:1 | pass |
+| Code text on code background | `#14171C` | `#F1F3F6` | 16.16:1 | 4.5:1 | pass |
+| Input border on surface (non-text) | `#7D8592` | `#FFFFFF` | 3.72:1 | 3.0:1 | pass |
+| Input border, error (non-text) | `#C4291D` | `#FFFFFF` | 5.70:1 | 3.0:1 | pass |
+| Focus ring on surface (non-text) | `#3554F0` | `#FFFFFF` | 5.71:1 | 3.0:1 | pass |
+| Focus ring on page background (non-text) | `#3554F0` | `#F7F8FA` | 5.37:1 | 3.0:1 | pass |
+| Focus ring on sidebar (non-text) | `#3554F0` | `#F3F4F7` | 5.19:1 | 3.0:1 | pass |
+| Selection mark on surface (non-text) | `#14171C` | `#FFFFFF` | 17.96:1 | 3.0:1 | pass |
+| Chart mark, before (non-text) | `#7D8592` | `#FFFFFF` | 3.72:1 | 3.0:1 | pass |
+| Chart mark, after (non-text) | `#15803D` | `#FFFFFF` | 5.02:1 | 3.0:1 | pass |
 
-Pairs that are **not allowed**: `color.text.muted` on `color.bg.subtle` for small text is 4.39:1 and
-fails, so hints on grey use `color.text.secondary` (6.87:1); `color.border.default` (#E5E7EB, 1.24:1 on white) is never the only edge of a control.
+**Dark mode**
 
-Teal accent and green verdict: the primary action (`#0F766E`) and "Improves" (`#15803D`, `#166534`) are both
-greenish. They are kept apart by form, not only by hue: actions are filled buttons with a verb, verdicts are chips
-and banners with an icon and a word, and a primary button never sits on a success background.
+| Use | Foreground | Background | Ratio | Required | Result |
+|---|---|---|---|---|---|
+| Body text on surface | `#ECEEF2` | `#15181E` | 15.30:1 | 4.5:1 | pass |
+| Body text on page background | `#ECEEF2` | `#0E1014` | 16.39:1 | 4.5:1 | pass |
+| Secondary text on surface | `#A6AEBB` | `#15181E` | 7.95:1 | 4.5:1 | pass |
+| Muted text (captions, hints) on surface | `#8D95A3` | `#15181E` | 5.89:1 | 4.5:1 | pass |
+| Muted text on page background | `#8D95A3` | `#0E1014` | 6.31:1 | 4.5:1 | pass |
+| Secondary text on sidebar | `#A6AEBB` | `#111318` | 8.31:1 | 4.5:1 | pass |
+| Active navigation item text | `#ECEEF2` | `#232831` | 12.74:1 | 4.5:1 | pass |
+| Text on primary button | `#0B0D10` | `#5CC8FF` | 10.34:1 | 4.5:1 | pass |
+| Text on primary button, hover | `#0B0D10` | `#8FD9FF` | 12.54:1 | 4.5:1 | pass |
+| Text on danger button | `#0B0D10` | `#FF6F64` | 7.14:1 | 4.5:1 | pass |
+| Success text on success background | `#5ED69C` | `#10281D` | 8.62:1 | 4.5:1 | pass |
+| Danger text on danger background | `#FF8F86` | `#331718` | 7.46:1 | 4.5:1 | pass |
+| Warning text on warning background | `#F3C46D` | `#2C2312` | 9.53:1 | 4.5:1 | pass |
+| Info text on info background | `#8FB6FF` | `#162139` | 7.86:1 | 4.5:1 | pass |
+| Neutral chip text on neutral background | `#C5CBD5` | `#232831` | 9.07:1 | 4.5:1 | pass |
+| N+1 chip text | `#C9AEFF` | `#251C3B` | 8.40:1 | 4.5:1 | pass |
+| Full table scan chip text | `#7FD3F4` | `#0F2832` | 9.14:1 | 4.5:1 | pass |
+| Error text under a field | `#FF6F64` | `#15181E` | 6.53:1 | 4.5:1 | pass |
+| Code text on code background | `#ECEEF2` | `#1C2028` | 14.05:1 | 4.5:1 | pass |
+| Input border on surface (non-text) | `#6E7787` | `#15181E` | 3.94:1 | 3.0:1 | pass |
+| Input border, error (non-text) | `#FF6F64` | `#15181E` | 6.53:1 | 3.0:1 | pass |
+| Focus ring on surface (non-text) | `#5CC8FF` | `#15181E` | 9.45:1 | 3.0:1 | pass |
+| Focus ring on page background (non-text) | `#5CC8FF` | `#0E1014` | 10.12:1 | 3.0:1 | pass |
+| Focus ring on sidebar (non-text) | `#5CC8FF` | `#111318` | 9.88:1 | 3.0:1 | pass |
+| Selection mark on surface (non-text) | `#ECEEF2` | `#15181E` | 15.30:1 | 3.0:1 | pass |
+| Chart mark, before (non-text) | `#6E7787` | `#15181E` | 3.94:1 | 3.0:1 | pass |
+| Chart mark, after (non-text) | `#3CC983` | `#15181E` | 8.36:1 | 3.0:1 | pass |
+
+Pairs that are **not allowed**: `color.border.default` (1.24:1 on white in Light) is never the only edge of a
+control. Muted text on `color.bg.subtle` now passes (4.77:1 Light, 5.41:1 Dark), so hints may sit on grey.
+
+Blue accent and status colours: the accent is reserved for the primary action and focus, so it does not compete
+with the status colours; info banners use their own darker blue text on a tinted background and always carry the
+info icon and a title.
 
 ### 6.3 Typography
 Fonts: **Geist** for the interface and **Geist Mono** for code, both under the SIL Open Font License
 (permissive, ADR 0007), self-hosted (no requests to external font services). Fallbacks: `system-ui, sans-serif`
-and `ui-monospace, monospace`.
+and `ui-monospace, monospace`. The same fonts and sizes are used in both modes (D20). Font family and style are
+variables (Figma collection "Typography": `font.sans`, `font.mono`, `font.style.*`) that the text styles use, so the
+family can change in one place.
 
 | Token | Size / line height | Weight | Use |
 |---|---|---|---|
@@ -692,7 +744,7 @@ hosting, database clients) use 12-13 px for dense data; nothing is smaller than 
 - Frame 1440 x 900 (design), supported from 1280 px; below 1280 px the sidebar collapses to icons with labels on focus and the Problems detail pane opens as a full page; at 400% zoom (320 CSS px) content reflows to one column (WCAG 1.4.10).
 - Sidebar 200 px; content area fills the width, 12 columns, 16 px gutters, 24 px side padding. Problems: table plus a 368 px detail pane. Verification result: content plus a 340 px summary column.
 - Spacing scale (8 px base): 4, 8, 12, 16, 24, 32, 48. Elements in a group 8 px apart, groups 16 px, sections 24 px.
-- Radius: 4 px controls, 6 px cards, panes and dialogs, 999 px chips. Shadows only on dialogs, toasts and menus.
+- Radius: 6 px controls and badges (chips), 8 px cards, panes and dialogs. Edges are 1 px borders (`color.border.default`); a soft shadow is used only on dialogs, toasts and menus and always together with a border.
 - Icons: Lucide (ISC license), 16 px in text, 20 px in buttons, stroke 1.5 px; always with a text label or an accessible name.
 - Interactive size: buttons 32 px high by default, 40 px on the sign-in page and as dialog actions; icon buttons at least 32 x 32 px, checkbox hit area 24 x 24 px (WCAG 2.5.8 minimum 24 x 24 px).
 
@@ -862,13 +914,14 @@ Problems found and changes made:
 | D10 | Hide actions a role can never do; disable with reason actions blocked by state | Short screens; users learn rules that can change | Disable everything (cluttered) or hide everything (confusing) |
 | D11 | Short tasks in dialogs (register project, decisions, cancel) | User stays in context; one field or one confirmation | Separate pages (more navigation) |
 | D12 | No self-service password reset; "Ask your administrator" | Users are created by an administrator inside the organization; no e-mail service in scope | Reset by e-mail (needs e-mail delivery, out of scope) |
-| D13 | Light theme only, desktop first (from 1280 px, reflow at zoom) | Developer tool used at a desk; effort goes to accessibility of one theme | Dark theme (later), mobile layout (out of scope, BA 2.3) |
+| D13 | Desktop first (from 1280 px, reflow at zoom); light theme only (theme part superseded by D20) | Developer tool used at a desk; effort goes to accessibility of one theme | Dark theme (later), mobile layout (out of scope, BA 2.3) |
 | D14 | Rejection needs a reason, acceptance note is optional | A rejected suggestion without a reason will be raised again; acceptance is explained by the evidence | Reason for both (slower, low value) |
 | D15 | Verification progress can be left, cancelled and is polled every 5 s | Verification takes minutes (NFR2); 5 s is the same refresh as live metrics (US6.1) | Blocking page (users wait), push updates (more infrastructure) |
 | D16 | AI assistant invisible when off; output labelled "Generated, not tested" | Off by default (US3.4, BA 2.8); generated text must not look like evidence | Disabled teaser button (noise) |
 | D17 | WCAG 2.2 AA as the checklist basis | NFR7 names WCAG 2.1 AA; 2.2 includes 2.1 and adds focus and target-size rules relevant to tables and dialogs | WCAG 2.1 only |
 | D18 | Values shown as `?` and the privacy line on the connection screen | Users trust the tool more if privacy is visible when data first arrive (IN6) | Mention only in documentation |
-| D19 | Visual direction "Workbench" (owner's choice, 23 Nov 2026): dense layout, Geist 13 px, teal accent, 200 px sidebar, detail pane on Problems, summary and decision column on the verification result | Developer tools are dense and the main persona works on a desktop screen; the pane removes the page change between a problem and its fixes; the summary column keeps the verdict, the numbers and the decision visible together (principle "Evidence first") | Four other directions drawn on SCR-05 and SCR-09: the specification as first written (Inter, blue, cards), a ruled "measurement record" without cards, a full-width verdict banner, and a top navigation bar (rejected by D2) |
+| D19 | Visual direction "Workbench" (owner's choice, 23 Nov 2026): dense layout, Geist 13 px, teal accent, 200 px sidebar, detail pane on Problems, summary and decision column on the verification result (accent colour and theme superseded by D20) | Developer tools are dense and the main persona works on a desktop screen; the pane removes the page change between a problem and its fixes; the summary column keeps the verdict, the numbers and the decision visible together (principle "Evidence first") | Four other directions drawn on SCR-05 and SCR-09: the specification as first written (Inter, blue, cards), a ruled "measurement record" without cards, a full-width verdict banner, and a top navigation bar (rejected by D2) |
+| D20 | Modern developer-tool style with Light and Dark modes (owner's choice, 23 Nov 2026, issue #79): direction A as Light, direction B as Dark; one blue accent only for the primary action and focus; neutral selection marks (`color.indicator`); 1 px borders instead of shadows; radius 6/8 px; same fonts (Geist, Geist Mono) and sizes in both modes | The Workbench style looked dated next to current developer tools; the teal accent was used for many non-action elements and sat close to the green verdict; developers often work in dark editors, so a dark mode lowers glare without changing the screens; keeping the accent for actions only makes the verdict and status colours the only colour on result screens (principle 2) | Direction C "Ink" (monochrome, IBM Plex), direction B with Inter in both modes, and keeping the teal Workbench palette; fonts per mode rejected because the two modes would read as two products |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |
