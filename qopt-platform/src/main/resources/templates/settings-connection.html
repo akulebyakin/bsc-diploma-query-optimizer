@@ -86,7 +86,7 @@
   </div>
 
   <dialog th:if="${admin}" id="new-key-dialog" class="dialog" aria-labelledby="new-key-title">
-    <form method="post" th:action="@{/projects/{p}/settings/connection/key(p=${projectId})}">
+    <form method="post" th:action="@{/projects/{p}/settings/connection/key(p=${projectId})}" aria-label="Create new key">
       <div class="dialog-header"><h2 id="new-key-title">Create new key</h2>
         <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
       <p th:text="#{msg.C-02}">Create a new access key? The current key stops working at once.</p>

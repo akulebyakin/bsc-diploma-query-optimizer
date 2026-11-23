@@ -36,7 +36,7 @@
 
   <dialog th:if="${admin and registered == null}" id="register-dialog" class="dialog" aria-labelledby="register-title"
           th:attr="data-open-on-load=${nameError != null} ? 'true' : null">
-    <form method="post" th:action="@{/projects}" novalidate data-register>
+    <form method="post" th:action="@{/projects}" novalidate data-register aria-label="Register project">
       <div class="dialog-header">
         <h2 id="register-title">Register project</h2>
         <button type="button" class="icon-btn" aria-label="Close" data-dialog-close>
