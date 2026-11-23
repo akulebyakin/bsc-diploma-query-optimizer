@@ -36,3 +36,7 @@ qopt:
     full-scan-row-threshold: ${QOPT_ANALYSIS_FULL_SCAN_ROW_THRESHOLD:10000}
     max-planning-time: ${QOPT_ANALYSIS_MAX_PLANNING_TIME:60s}
     max-fingerprints: ${QOPT_ANALYSIS_MAX_FINGERPRINTS:1000}
+  # refresh of the materialized view mv_endpoint_daily_stats, as the owner app_admin (docs/database/security.md)
+  maintenance:
+    endpoint-stats-refresh-enabled: ${QOPT_ENDPOINT_STATS_REFRESH_ENABLED:true}
+    endpoint-stats-refresh-interval: ${QOPT_ENDPOINT_STATS_REFRESH_INTERVAL:15m}

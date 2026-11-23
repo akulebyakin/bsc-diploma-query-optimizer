@@ -71,6 +71,18 @@ On 2026-11-23 `run_all.sh` was run on PostgreSQL 17.12 (fresh cluster): all scri
 the test data loaded as the application role, 28 of 28 constraint cases and 9 of 9 read-only role cases were
 rejected as expected, no platform role is a superuser, and a newly created table received the default rights.
 
+The scripts and the application are checked against each other by integration tests of `qopt-platform`
+(`./mvnw verify`, Testcontainers, `postgres:18.0`; GitHub issue #51):
+- `SchemaMatchesDocumentationIT`: a container built like `run_all.sh` and a database migrated by Flyway give the
+  same normalized `pg_dump --schema-only` (column order inside a table aside) and the same table, column, default
+  and routine privileges; a difference fails with a diff that names the statement and the line.
+- `ConstraintsIT`: the 28 cases of `sql/90_check_constraints.sql`, read from that file, as `qopt_app` on a migrated
+  database with the test data, each with the expected SQLSTATE.
+- `DatabasePrivilegesIT` (cases of `sql/91` and `sql/92`, an access decision for every table), `DatabaseLogicIT`
+  (triggers, procedure, views, masking), `TransactionsIT` (a failed ingest batch or analysis run stores nothing).
+- CI job `database-scripts` (`.github/workflows/ci.yml`) runs `run_all.sh` on a throwaway `postgres:18.0` with
+  generated passwords.
+
 ## Status of the implementation
 
 The scripts above are the reference structure. The running application currently has migrations `V1`-`V4`
@@ -78,10 +90,15 @@ The scripts above are the reference structure. The running application currently
 8 reference tables, which replace the `CHECK` lists of V4 by foreign keys) and the repeatable `R__reference_data.sql`
 (a copy of `sql/10_reference_data.sql` without psql commands, kept in step by a unit test), `V6` (users, roles,
 `project.created_by_user_id` and `updated_at`), `V7`/`V7_1`/`V7_2` (normalized workload: expand in SQL, data move in Java,
-contract in SQL), `V8` (detections per run, evidence and recommendation detail tables). Done:
+contract in SQL), `V8` (detections per run, evidence and recommendation detail tables), `V9` (snapshots, verification jobs with raw run
+times and verdicts, status history, audit log), `V10` and `V11` (functions, triggers, procedure, views, masking;
+copies of `sql/03` and `sql/04` plus the grants the application needs before `V12`, kept in step by a unit test),
+`V12` (the rights of `sql/05_grants.sql`, replacing the interim grants); the test data are
+`db/testdata/R__test_data.sql`, loaded only with the Spring profile `demo`. Done:
 no default passwords and a secret scan in CI (#41); two database accounts, so Flyway migrates as `app_admin` and the
 application connects as `qopt_app`, created by `01_roles.sql` in the database container and in the integration
 tests (#42); reference tables and data (#43); users and roles with bcrypt hashes (`V6`, #44); normalized workload tables (#45); normalized analysis results
-(#46). The migrations that reach the documented structure, the repository code and the remaining integration
-tests are tracked as GitHub issues #47-#51 with the label `database` (plan in
+(#46); snapshot and verification storage (#47); database logic, views and masking (#48); grants and
+privilege tests (#49); demo test data (#50); tests that compare migrations and reference scripts and check constraints and
+transactions (#51). All issues #41-#51 are done with the label `database` (plan in
 [`design.md` section 8](design.md#8-versioning-of-the-structure)).
