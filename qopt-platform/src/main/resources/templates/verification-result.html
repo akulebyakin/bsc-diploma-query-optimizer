@@ -133,11 +133,13 @@
 
     <aside class="card card-pad summary-column" aria-labelledby="summary-title">
       <h2 id="summary-title" class="visually-hidden">Summary and decision</h2>
+      <div class="verdict-block">
       <div class="chips">
         <th:block th:if="${v.verdict() != null}" th:with="c=${@labels.verdict(v.verdict().code())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
         <th:block th:with="c=${@labels.recommendationStatus(v.suggestion().status())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
       </div>
       <p class="verdict-sentence" th:if="${sentence != null}" th:text="${sentence}">The change makes the query faster.</p>
+      </div>
 
       <dl class="metrics" th:if="${v.metrics() != null}" th:with="m=${v.metrics()}">
         <div><dt>Typical duration (median)</dt><dd th:text="${@labels.ms(m.beforeMedianNanos())} + ' → ' + ${@labels.ms(m.afterMedianNanos())}">14.2 ms → 3.1 ms</dd></div>

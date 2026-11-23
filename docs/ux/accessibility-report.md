@@ -23,6 +23,9 @@ The browser asks for every page, style sheet, script, font and htmx request; the
 real templates, CSS, JavaScript and htmx run, without a database. Each run writes its findings to
 `qopt-platform/target/a11y/` (kept as the CI artifact `accessibility-findings`).
 
+Since the motion of section 6.7 (24 Nov 2026), every screen check first waits until the entrance transitions have
+finished, so contrast, focus and geometry are checked in the resting state.
+
 A negative control (`engineFindsKnownFaults`) checks a page with an image without alternative text, a field without a
 label and text with low contrast; the engine reports all three. Every screen check also asserts that more than 50
 rule results came back, so "no violations" means the rules ran.
@@ -62,7 +65,7 @@ The engine also lists "potential violations" that need a person to decide. Each 
 | `focusIsVisibleOnEveryTabStop` | 60 Tab presses on SCR-01, SCR-05 with pane, SCR-07, SCR-09: focus indicator visible and element not covered | pass | - |
 | `targetsAreAtLeast24Pixels` | buttons, inputs, selects, summaries, tabs at least 24 x 24 px | pass after fixes | password "Show" toggle was 34 x 20 px; the `summary` of the details sections was 20 px high: both now at least 24 px |
 | `keyboardOnlyUse` | SCR-01 Tab order email, password, Show, Sign in, with `autocomplete` username and current-password; SCR-05 filter change keeps focus on the filter; Enter on a problem opens the pane, Escape closes it and focus returns to the row; SCR-09 reject dialog opens with Enter, focus never reaches the page behind it, Escape closes it and focus returns to the "Reject" button | pass after fix | pressing Escape within about 20 ms of the pane opening followed the close link as a plain link (full page load, focus lost); the close link is now bound by htmx first, and focus is restored after any swap that removed the focused element |
-| `reducedMotionStopsAnimation` | with "reduce motion" the spinner does not animate | pass | - |
+| `motionIsShortAndStopsWithReduceMotion` (24 Nov 2026, replaces `reducedMotionStopsAnimation`) | on SCR-09 while the result loads and the reject dialog opens: the motion tokens are 120, 180 and 200 ms, no animation is longer than 200 ms, no chart or number is animated, buttons and the dialog use the tokens; with "reduce motion" every token is 0 ms, every running transition is at most 0.01 ms and the spinner stops | pass | - |
 | `relationshipsAndTextAlternatives` | every `aria-describedby` target exists; toast region and connection banner present; request strip has `role="img"` with the text of 5.6; both SCR-09 charts have `role="img"` with a description; runs table has 20 rows | pass | - |
 
 Earlier recorded checks used below: `ProblemsPageTest`, `VerificationPagesTest`, `AdminPagesTest`, `WebInterfaceTest`
@@ -80,6 +83,13 @@ rules. Images: `docs/ux/figma/accessibility/`.
   77 text layers each) was measured in Figma against the nearest filled background, with the `Color` variables
   resolved in the frame's mode. Lowest ratio 5.30:1 (Light) and 5.89:1 (Dark); no layer under 4.5:1, so no token had
   to change.
+- **Muted text on the selected background (24 Nov 2026):** the token pair `color.text.muted` on `color.nav.active-bg`
+  would be 4.47:1 in Light (4.90:1 in Dark). A script over page 05 found no muted text layer on that background (81
+  muted layers checked); the selected problem row uses `color.text.secondary` (6.65:1 Light, 6.62:1 Dark). The build
+  also maps muted text to secondary inside `.is-selected` and `[aria-current="page"]`, so the pair cannot appear.
+- **Boards updated (24 Nov 2026):** the SCR-05, SCR-07 and SCR-09 boards show a Tech lead, so the Administration
+  link is no longer drawn in their sidebars (section 3.3) and their focus stops after Project settings move up by one;
+  page 07 also holds the whole checklist of section 12 as a board.
 - **Found while annotating, fixed in the build:** the sidebar was a complementary landmark named "Main", easy to
   confuse with the `main` landmark for screen reader users; it is now named "Sidebar" (`structureOfEveryScreen`
   checks it).
@@ -113,7 +123,7 @@ rules. Images: `docs/ux/figma/accessibility/`.
 | 20 | Filter change does not move focus | pass | `keyboardOnlyUse` |
 | 21 | No time limit; toasts pause; session expiry returns | not checked in this pass | behaviour implemented in `app.js` and the sign-in flow (#59), no recorded check here |
 | 22 | Page language | pass | `structureOfEveryScreen` |
-| 23 | No flashing; reduce motion | pass | `reducedMotionStopsAnimation`; no flashing content |
+| 23 | No flashing; short motion; reduce motion | pass | `motionIsShortAndStopsWithReduceMotion` (section 6.7 of the specification); no flashing content |
 | 24 | Name, role, value of custom controls | pass | engine ARIA rules, 0 violations; `aria-sort` and tabs asserted in `ProblemsPageTest`, `AdminPagesTest` |
 | 25 | No critical violations (NFR7) | pass | section 2 |
 

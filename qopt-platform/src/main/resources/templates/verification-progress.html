@@ -19,7 +19,7 @@
 <section th:fragment="progress" id="progress" class="card card-pad progress-card"
          th:attr="hx-get=${(v.status() == 'QUEUED' or v.status() == 'RUNNING')} ? ${url} : null,
                   hx-trigger=${(v.status() == 'QUEUED' or v.status() == 'RUNNING')} ? 'every 5s' : null"
-         hx-target="this" hx-swap="outerHTML" aria-labelledby="progress-title">
+         hx-target="this" hx-swap="outerHTML transition:true" aria-labelledby="progress-title">
   <div class="progress-head">
     <h2 id="progress-title">Progress</h2>
     <th:block th:with="c=${@labels.verificationStatus(v.status())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
