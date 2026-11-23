@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!--/* Project settings header with the two sections Connection and Database copies (UX specification 3.2). */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="header(project, tab)" class="settings-header">
+  <header class="page-header">
+    <div class="page-header-text">
+      <h1>Project settings</h1>
+      <p th:text="${project.name()}">Spring PetClinic</p>
+    </div>
+  </header>
+  <nav class="tabs" aria-label="Project settings">
+    <a class="tab" th:href="@{/projects/{p}/settings/connection(p=${project.id()})}"
+       th:attr="aria-current=${tab == 'connection'} ? 'page' : null">Connection</a>
+    <a class="tab" th:href="@{/projects/{p}/settings/database-copies(p=${project.id()})}"
+       th:attr="aria-current=${tab == 'copies'} ? 'page' : null">Database copies</a>
+  </nav>
+</div>
+</body>
+</html>

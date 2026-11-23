@@ -1,53 +1,70 @@
 <!DOCTYPE html>
-<!--/* Projects (registration of US7.1) inside the app shell. The full SCR-02 and SCR-03 screens come with issue #62. */-->
-<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+<!--/* SCR-02 Projects and SCR-03 Register project (UX specification 5.3, 5.10). The register dialog opens again with
+       the error after a failed POST, and in its "access key" state after a successful one. */-->
+<html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: page(title='Projects', nav='projects', content=~{::content})}">
 <body>
 <th:block th:fragment="content">
-  <header th:replace="~{fragments/components :: pageHeader('Projects', 'Connected applications')}"></header>
+  <header class="page-header">
+    <div class="page-header-text">
+      <h1>Projects</h1>
+      <p>Connected applications</p>
+    </div>
+    <button th:if="${admin}" type="button" class="btn btn-primary" data-dialog-open="register-dialog">Register project</button>
+  </header>
 
-  <th:block th:if="${registered != null}">
-    <div th:replace="~{fragments/components :: banner('warning', 'Copy the access key now', 'Copy the access key now. It is shown only once and cannot be recovered.')}"></div>
-    <section class="card card-pad" style="display:flex;flex-direction:column;gap:8px">
-      <h2 th:text="'Project registered: ' + ${registered.project().name()}">Project registered</h2>
-      <div class="field">
-        <label class="field-label" for="token">Access key</label>
-        <div class="control"><input id="token" type="text" readonly th:value="${registered.token()}"></div>
-      </div>
-      <div class="code-block"><pre th:text="'qopt.enabled=true&#10;qopt.token=' + ${registered.token()}">qopt.token=</pre></div>
-    </section>
-  </th:block>
-
-  <th:block th:if="${error != null}">
-    <div th:replace="~{fragments/components :: banner('error', ${error}, null)}"></div>
-  </th:block>
-
-  <section class="card card-pad" sec:authorize="hasRole('ADMINISTRATOR')">
-    <form method="post" th:action="@{/projects}" style="display:flex;gap:8px;align-items:flex-start">
-      <div class="field" style="flex:1;max-width:400px">
-        <label class="field-label" for="name">Project name</label>
-        <div class="control"><input id="name" name="name" type="text" required maxlength="100" th:value="${name}"
-                                    aria-describedby="name-hint"></div>
-        <p id="name-hint" class="field-hint">Shown to everyone in the team. Up to 100 characters.</p>
-      </div>
-      <div style="padding-top:24px"><button th:replace="~{fragments/components :: submitButton('primary', 'Register project')}"></button></div>
-    </form>
+  <section class="card empty-state" th:if="${rows.isEmpty()}">
+    <svg th:replace="~{fragments/components :: icon('inbox')}"></svg>
+    <p th:text="${admin} ? #{msg.E-01} : #{msg.E-02}">No projects yet.</p>
+    <button th:if="${admin}" type="button" class="btn btn-primary" data-dialog-open="register-dialog">Register project</button>
   </section>
 
-  <th:block th:if="${projects.isEmpty()}">
-    <section th:replace="~{fragments/components :: emptyState(#{msg.E-02}, null, null)}"></section>
-  </th:block>
-  <div class="card table-wrap" th:unless="${projects.isEmpty()}">
+  <div class="card table-wrap" th:unless="${rows.isEmpty()}">
     <table class="table">
-      <thead><tr><th scope="col">Name</th><th scope="col">Registered</th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col" class="num">Queries in the last 24 hours</th>
+        <th scope="col" class="num">Open problems</th><th scope="col">Registered</th></tr></thead>
       <tbody>
-      <tr th:each="p : ${projects}">
-        <td><a th:href="@{/projects/{id}/select(id=${p.id()})}" th:text="${p.name()}">Spring PetClinic</a></td>
-        <td th:text="${#temporals.format(p.createdAt(), 'dd MMM yyyy')}">29 Oct 2026</td>
+      <tr th:each="r : ${rows}" class="link-row">
+        <td><a class="row-link" th:href="@{/projects/{id}/select(id=${r.project().id()})}" th:text="${r.project().name()}">Spring PetClinic</a></td>
+        <td class="num" th:text="${@labels.count(r.queriesLast24Hours())}">1,840</td>
+        <td class="num" th:text="${r.openProblems()}">2</td>
+        <td th:text="${@labels.date(r.project().createdAt())}">29 Oct 2026</td>
       </tr>
       </tbody>
     </table>
   </div>
+
+  <dialog th:if="${admin and registered == null}" id="register-dialog" class="dialog" aria-labelledby="register-title"
+          th:attr="data-open-on-load=${nameError != null} ? 'true' : null">
+    <form method="post" th:action="@{/projects}" novalidate data-register>
+      <div class="dialog-header">
+        <h2 id="register-title">Register project</h2>
+        <button type="button" class="icon-btn" aria-label="Close" data-dialog-close>
+          <svg th:replace="~{fragments/components :: icon('x')}"></svg></button>
+      </div>
+      <div class="field" th:classappend="${nameError != null} ? 'is-invalid'">
+        <label class="field-label" for="project-name">Project name</label>
+        <div class="control"><input id="project-name" name="name" type="text" required autofocus th:value="${name}"
+               data-counter th:attr="data-max=${maxName}, data-msg-required=#{msg.V-04}, data-msg-long=#{msg.V-05('{n}')},
+               aria-invalid=${nameError != null}" aria-describedby="name-hint name-count name-error"></div>
+        <div class="field-meta">
+          <p id="name-hint" class="field-hint">Shown to everyone in the team. Up to 100 characters.</p>
+          <p id="name-count" class="field-hint counter" aria-live="polite"><span data-count th:text="${name != null} ? ${#strings.length(name)} : 0">0</span> / <span th:text="${maxName}">100</span></p>
+        </div>
+        <p id="name-error" class="field-error" th:attr="hidden=${nameError == null} ? 'hidden' : null">
+          <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg><span th:text="${nameError}"></span></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+        <button th:replace="~{fragments/components :: submitButton('primary', 'Register')}"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <th:block th:if="${registered != null}">
+    <dialog th:replace="~{fragments/key :: keyDialog(${registered.token()}, 'Project registered',
+            '/projects/' + ${registered.project().id()} + '/settings/connection', ${collectorUrl})}"></dialog>
+  </th:block>
 </th:block>
 </body>
 </html>

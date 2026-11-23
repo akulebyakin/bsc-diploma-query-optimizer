@@ -380,6 +380,50 @@ th[aria-sort] .sort { color: var(--color-text-primary); }
 .conditions dd { margin: 0; overflow-wrap: anywhere; }
 .link-row { cursor: pointer; }
 
+/* ---- Projects, project settings, users (SCR-02 to SCR-04, SCR-12, SCR-13) ---- */
+.dialog-wide { width: min(640px, calc(100vw - 32px)); }
+.dialog-body { display: flex; flex-direction: column; gap: var(--spacing-16); }
+.mono, .mono input { font: var(--type-code); }
+.key-row { display: flex; gap: var(--spacing-8); }
+.key-row .control { flex: 1; }
+.field-meta { display: flex; justify-content: space-between; gap: var(--spacing-8); }
+.counter { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.counter.is-over { color: var(--color-danger-text); font-weight: 600; }
+.btn-sm { height: 24px; padding: 0 var(--spacing-8); font: var(--type-caption-strong); }
+.btn-danger-text { color: var(--color-danger-text); }
+.tabs, .tablist { display: flex; gap: var(--spacing-4); border-bottom: 1px solid var(--color-border-default); }
+.tab { display: inline-flex; align-items: center; height: 32px; padding: 0 var(--spacing-12); border: 0;
+  border-bottom: 2px solid transparent; background: transparent; color: var(--color-text-secondary);
+  font: var(--type-body-strong); text-decoration: none; cursor: pointer; margin-bottom: -1px; }
+.tab:hover { color: var(--color-text-primary); }
+.tab[aria-current="page"], .tab[aria-selected="true"] { color: var(--color-text-primary); border-bottom-color: var(--color-indicator); }
+.settings-header { display: flex; flex-direction: column; gap: var(--spacing-16); }
+.tabpanel { display: flex; flex-direction: column; gap: var(--spacing-8); padding-top: var(--spacing-8); }
+.connection-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--size-summary-column);
+  gap: var(--spacing-16); align-items: start; }
+.setup-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--spacing-16); }
+.setup-step { display: flex; flex-direction: column; gap: var(--spacing-8); }
+.setup-step h2 { display: flex; align-items: center; gap: var(--spacing-8); }
+.step-number { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--color-bg-subtle); font: var(--type-caption-strong); }
+.connection-side { display: flex; flex-direction: column; gap: var(--spacing-16); position: sticky; top: var(--spacing-16); }
+.status-card, .key-card { display: flex; flex-direction: column; gap: var(--spacing-12); }
+.waiting { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--spacing-8);
+  font: var(--type-body-strong); }
+.waiting .icon { margin-top: 2px; }
+.elapsed { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.icon.spin { animation: spin 0.8s linear infinite; }
+.privacy { display: flex; gap: var(--spacing-8); align-items: flex-start; color: var(--color-text-secondary); font: var(--type-caption); }
+.privacy .icon { flex: none; color: var(--color-success-text); }
+.section-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-16); }
+.role-set { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--spacing-4) var(--spacing-12); }
+.role-set legend { padding: 0; margin-bottom: var(--spacing-4); }
+.check { display: inline-flex; align-items: center; gap: var(--spacing-4); min-height: var(--size-target-min); }
+.check input { width: 16px; height: 16px; accent-color: var(--color-action-primary); }
+.roles-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-8); }
+.table td.actions { white-space: nowrap; text-align: right; }
+.is-inactive td { color: var(--color-text-muted); }
+
 /* ---- Small screens and zoom (WCAG 1.4.10) ---- */
 @media (max-width: 1279px) {
   .shell { grid-template-columns: 64px minmax(0, 1fr); }
@@ -387,7 +431,8 @@ th[aria-sort] .sort { color: var(--color-text-primary); }
   .sidebar .nav-item:focus-visible span { display: inline; }
   /* below 1280 px the details open as a full page (5.6); a pane that is already open stacks under the table */
   .workspace.has-pane, .detail-page, .verify-layout, .result-layout, .plans { grid-template-columns: minmax(0, 1fr); }
-  .summary-column { position: static; }
+  .summary-column, .connection-side { position: static; }
+  .connection-layout { grid-template-columns: minmax(0, 1fr); }
   .detail-pane { position: static; max-height: none; }
 }
 @media (max-width: 640px) {

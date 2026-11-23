@@ -121,6 +121,11 @@ public class Labels {
         };
     }
 
+    /** Role names of section 3.3. */
+    public String role(String code) {
+        return ShellFactory.label(code);
+    }
+
     public String ms(double nanos) {
         return Charts.ms(nanos);
     }
