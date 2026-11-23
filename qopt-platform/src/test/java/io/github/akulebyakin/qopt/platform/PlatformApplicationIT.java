@@ -18,6 +18,16 @@ class PlatformApplicationIT extends AbstractPostgresIT {
     }
 
     @Test
+    void defaultProfileLoadsNoTestData() {
+        // only the demo profile adds the location db/testdata (GitHub issue #50)
+        assertThat(adminJdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE script LIKE '%test_data%'",
+                Integer.class)).isZero();
+        assertThat(adminJdbc.queryForObject("SELECT count(*) FROM user_account WHERE email LIKE '%@example.org'"
+                + " AND lower(email) <> lower(?)", Integer.class, ADMIN_USER)).isZero();
+        assertThat(adminJdbc.queryForObject("SELECT count(*) FROM role", Integer.class)).isEqualTo(4);
+    }
+
+    @Test
     void lookupIndexesExist() {
         Integer indexes = jdbc.queryForObject("""
                 select count(*) from pg_indexes where tablename = 'statement_event'

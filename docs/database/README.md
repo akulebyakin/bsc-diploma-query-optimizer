@@ -81,10 +81,11 @@ The scripts above are the reference structure. The running application currently
 contract in SQL), `V8` (detections per run, evidence and recommendation detail tables), `V9` (snapshots, verification jobs with raw run
 times and verdicts, status history, audit log), `V10` and `V11` (functions, triggers, procedure, views, masking;
 copies of `sql/03` and `sql/04` plus the grants the application needs before `V12`, kept in step by a unit test),
-`V12` (the rights of `sql/05_grants.sql`, replacing the interim grants). Done:
+`V12` (the rights of `sql/05_grants.sql`, replacing the interim grants); the test data are
+`db/testdata/R__test_data.sql`, loaded only with the Spring profile `demo`. Done:
 no default passwords and a secret scan in CI (#41); two database accounts, so Flyway migrates as `app_admin` and the
 application connects as `qopt_app`, created by `01_roles.sql` in the database container and in the integration
 tests (#42); reference tables and data (#43); users and roles with bcrypt hashes (`V6`, #44); normalized workload tables (#45); normalized analysis results
 (#46); snapshot and verification storage (#47); database logic, views and masking (#48); grants and
-privilege tests (#49). Test data and the remaining integration tests are tracked as GitHub issues #50-#51 with the label `database` (plan in
+privilege tests (#49); demo test data (#50). The remaining integration tests are tracked as GitHub issue #51 with the label `database` (plan in
 [`design.md` section 8](design.md#8-versioning-of-the-structure)).

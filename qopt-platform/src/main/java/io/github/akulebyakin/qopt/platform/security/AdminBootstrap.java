@@ -13,8 +13,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * Creates the first administrator from {@code QOPT_ADMIN_USER} (an e-mail address) and {@code QOPT_ADMIN_PASSWORD}
- * when no active user with the role {@code ADMINISTRATOR} exists. An existing user's password is never overwritten;
- * an existing user with that e-mail only receives the role.
+ * when no active user with the role {@code ADMINISTRATOR} exists, or, with {@code qopt.admin.create-if-missing}
+ * (profile "demo"), when no user with that e-mail exists. An existing user's password is never overwritten; an
+ * existing user with that e-mail only receives the role.
  */
 public class AdminBootstrap implements ApplicationRunner {
 
@@ -32,10 +33,10 @@ public class AdminBootstrap implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (users.activeAdministratorExists()) {
+        Optional<UserAccountRepository.UserAccount> existing = users.findByEmail(admin.user());
+        if (users.activeAdministratorExists() && !(admin.createIfMissing() && existing.isEmpty())) {
             return;
         }
-        Optional<UserAccountRepository.UserAccount> existing = users.findByEmail(admin.user());
         if (existing.isPresent()) {
             users.grant(existing.get().id(), PlatformRole.ADMINISTRATOR);
             log.info("No active administrator found; granted ADMINISTRATOR to the existing user id={}",

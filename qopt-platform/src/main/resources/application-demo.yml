@@ -1,0 +1,10 @@
+# Profile "demo": loads the synthetic test data of docs/database/sql/20_test_data.sql (db/testdata/R__test_data.sql)
+# after the schema migrations. Never use it for a real installation. Start: SPRING_PROFILES_ACTIVE=demo
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/testdata
+qopt:
+  admin:
+    # the test data contain an active administrator whose password nobody knows; create QOPT_ADMIN_USER anyway,
+    # so that the demo can be signed in to
+    create-if-missing: true
