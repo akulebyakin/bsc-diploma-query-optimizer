@@ -164,8 +164,8 @@ public class VerificationRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 verificationId, v.verdict().name(), v.ratio(), v.ciLower(), v.ciUpper(), v.welchDf(), v.baselineCv(),
                 v.harmful(), bootstrap == null ? null : bootstrap.lower(), bootstrap == null ? null : bootstrap.upper());
-        // until the trigger of V10 finishes the job when its verdict is stored (GitHub issue #48)
-        jdbc.update("UPDATE verification_run SET status = 'DONE', finished_at = now() WHERE id = ?", verificationId);
+        // the trigger verification_verdict_complete (V10) sets the job to DONE and an UNVERIFIED recommendation to
+        // VERIFIED in this transaction, with a history row
     }
 
     /** Stops a RUNNING job with an error. */
@@ -187,6 +187,24 @@ public class VerificationRepository {
         if (updated != 1) {
             throw new IllegalStateException("verification " + verificationId + " is not queued or running");
         }
+    }
+
+    /** Before / after comparison of a verification (v_verification_summary, V11, US5.2). */
+    public record Summary(long verificationId, String status, Long beforeRuns, Double beforeMedianNanos,
+                          Double beforeP95Nanos, Long afterRuns, Double afterMedianNanos, Double afterP95Nanos,
+                          String verdict, Double ratio, Double speedup, Double speedupCiLower, Double speedupCiUpper) {
+    }
+
+    public Optional<Summary> summary(long verificationId) {
+        return jdbc.query("""
+                SELECT verification_run_id, status, before_runs, before_median_ns, before_p95_ns, after_runs,
+                       after_median_ns, after_p95_ns, verdict, ratio, speedup, speedup_ci_lower, speedup_ci_upper
+                FROM v_verification_summary WHERE verification_run_id = ?""",
+                (rs, n) -> new Summary(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class),
+                        rs.getObject(4, Double.class), rs.getObject(5, Double.class), rs.getObject(6, Long.class),
+                        rs.getObject(7, Double.class), rs.getObject(8, Double.class), rs.getString(9),
+                        rs.getObject(10, Double.class), rs.getObject(11, Double.class), rs.getObject(12, Double.class),
+                        rs.getObject(13, Double.class)), verificationId).stream().findFirst();
     }
 
     public Optional<StoredVerification> find(long verificationId) {

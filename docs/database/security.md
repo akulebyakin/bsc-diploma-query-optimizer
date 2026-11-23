@@ -27,6 +27,13 @@ login roles only receive membership, so adding a second application instance or 
   `app_read` may call the masking functions.
 - `TEMPORARY` on the database for `app_write` (temporary tables in batch loads); `app_read` has none.
 
+**Refresh of the materialized view** (`mv_endpoint_daily_stats`). Only the owner of a materialized view may refresh
+it. Of the two options (a `SECURITY DEFINER` function granted to `app_write`, or a job that connects as the owner),
+the platform uses the second: `EndpointStatsRefresher` runs every 15 minutes (`QOPT_ENDPOINT_STATS_REFRESH_INTERVAL`,
+off with `QOPT_ENDPOINT_STATS_REFRESH_ENABLED=false`) and opens one short connection as `app_admin` with the
+migration credentials that the platform already holds for Flyway. `qopt_app` keeps no right to refresh or change
+the view, and the database needs no extra function that `app_write` could call (GitHub issue #48).
+
 ## 2. The application never runs as a superuser
 
 - `qopt_app` is created with `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION` and owns no objects, so it cannot

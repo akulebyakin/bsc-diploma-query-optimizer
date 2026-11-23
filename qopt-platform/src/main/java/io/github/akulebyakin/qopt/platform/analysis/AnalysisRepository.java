@@ -164,7 +164,8 @@ public class AnalysisRepository {
      * status kept across runs), one {@code problem_detection} row with its evidence per detected problem, and
      * recommendation upserts by key with their detail row. Open problems that this run did not detect become
      * {@code NOT_DETECTED} and keep their earlier detections; a detected {@code NOT_DETECTED} problem is
-     * {@code OPEN} again. Returns the stored run.
+     * {@code OPEN} again (procedure {@code complete_analysis_run}, called last in the same transaction). Returns the
+     * stored run.
      */
     @Transactional
     public AnalysisRun saveRun(AnalysisRun run, List<ProblemDraft> drafts) {
@@ -178,9 +179,6 @@ public class AnalysisRepository {
                 projectId, Timestamp.from(run.startedAt()), Timestamp.from(run.finishedAt()), run.statements(),
                 run.requests(), run.nPlusOneThreshold(), run.fullScanRowThreshold(), run.fullScanStatus(),
                 run.fullScanNote(), run.plansExplained(), run.plansFailed());
-        jdbc.update("""
-                UPDATE problem SET status = 'NOT_DETECTED', updated_at = now()
-                WHERE project_id = ? AND status = 'OPEN'""", projectId);
         for (ProblemDraft draft : drafts) {
             Problem p = draft.problem();
             String problemKey = p.key();
@@ -188,10 +186,7 @@ public class AnalysisRepository {
                     INSERT INTO problem (project_id, problem_key, type, status, fingerprint_id, endpoint_id,
                                          code_location_id)
                     VALUES (?, ?, ?, 'OPEN', ?, ?, ?)
-                    ON CONFLICT (project_id, problem_key) DO UPDATE SET
-                        status = CASE WHEN problem.status = 'NOT_DETECTED' THEN 'OPEN' ELSE problem.status END,
-                        code_location_id = EXCLUDED.code_location_id,
-                        last_detected_at = now(), updated_at = now()
+                    ON CONFLICT (project_id, problem_key) DO UPDATE SET code_location_id = EXCLUDED.code_location_id
                     RETURNING id""",
                     Long.class, projectId, problemKey, p.type(), fingerprintId(projectId, p.fingerprint()),
                     p.endpoint() == null ? null : endpointId(projectId, p.endpoint()),
@@ -223,7 +218,22 @@ public class AnalysisRepository {
                 saveRecommendation(projectId, problemId, problemKey, p, r);
             }
         }
+        // problems found by this run become OPEN, earlier ones it did not find NOT_DETECTED (V10 procedure)
+        jdbc.update("CALL complete_analysis_run(?)", runId);
         return latestRun(projectId).orElseThrow();
+    }
+
+    /**
+     * Changes the status of a recommendation (a tech lead's decision, US5.2). The database checks the transition and
+     * writes the history row with the signed-in user ({@code qopt.current_user_id}) and the reason
+     * ({@code qopt.status_reason}, {@code SET LOCAL}); a forbidden transition fails with SQLSTATE 23514.
+     */
+    @Transactional
+    public void changeRecommendationStatus(long recommendationId, String status, String reason) {
+        if (reason != null && !reason.isBlank()) {
+            jdbc.queryForObject("SELECT set_config('qopt.status_reason', ?, true)", String.class, reason);
+        }
+        jdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", status, recommendationId);
     }
 
     private void saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
@@ -232,7 +242,7 @@ public class AnalysisRepository {
                                             before_sql)
                 VALUES (?, ?, ?, ?, 'UNVERIFIED', ?, ?)
                 ON CONFLICT (project_id, recommendation_key) DO UPDATE SET
-                    summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql, updated_at = now()
+                    summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql
                 RETURNING id""", Long.class,
                 projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql());
         if (Recommendation.CREATE_INDEX.equals(r.kind())) {
@@ -318,41 +328,42 @@ public class AnalysisRepository {
      * null. Ordered by endpoint, then share of time.
      */
     public List<Problem> problems(long projectId, String endpoint, String type, String status) {
+        // v_problem_list (V11): latest detection, endpoint, fingerprint text, location; evidence of that detection
         return jdbc.query("""
-                SELECT p.id, p.type, p.status, e.name AS endpoint, f.fingerprint, f.fingerprint_sql AS statement_sql,
-                       d.calls, d.total_duration_ns, d.share_of_endpoint_time,
-                       l.class_name AS location_class, l.method_name AS location_method, l.line_number AS location_line,
+                SELECT v.problem_id AS id, v.type, v.status, v.endpoint, f.fingerprint, v.statement_sql,
+                       v.calls, v.total_duration_ns, v.share_of_endpoint_time,
+                       v.class_name AS location_class, v.method_name AS location_method,
+                       v.line_number AS location_line,
                        pf.fingerprint_sql AS parent_sql, n.repeat_max, n.repeat_median, n.affected_requests,
                        s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter
-                FROM problem p
+                FROM v_problem_list v
+                JOIN problem p ON p.id = v.problem_id
                 JOIN query_fingerprint f ON f.id = p.fingerprint_id
-                JOIN LATERAL (SELECT * FROM problem_detection x WHERE x.problem_id = p.id
-                              ORDER BY x.analysis_run_id DESC LIMIT 1) d ON true
-                LEFT JOIN endpoint e ON e.id = p.endpoint_id
-                LEFT JOIN code_location l ON l.id = p.code_location_id
-                LEFT JOIN n_plus_one_evidence n
-                       ON n.problem_id = d.problem_id AND n.analysis_run_id = d.analysis_run_id
+                LEFT JOIN n_plus_one_evidence n ON n.problem_id = v.problem_id AND n.analysis_run_id = v.last_run_id
                 LEFT JOIN query_fingerprint pf ON pf.id = n.parent_fingerprint_id
-                LEFT JOIN full_scan_evidence s
-                       ON s.problem_id = d.problem_id AND s.analysis_run_id = d.analysis_run_id
-                WHERE p.project_id = ?
-                  AND (?::text IS NULL OR e.name = ?)
-                  AND (?::text IS NULL OR p.type = ?)
-                  AND (?::text IS NULL OR p.status = ?)
-                ORDER BY e.name NULLS LAST, d.share_of_endpoint_time DESC, p.id""",
+                LEFT JOIN full_scan_evidence s ON s.problem_id = v.problem_id AND s.analysis_run_id = v.last_run_id
+                WHERE v.project_id = ?
+                  AND (?::text IS NULL OR v.endpoint = ?)
+                  AND (?::text IS NULL OR v.type = ?)
+                  AND (?::text IS NULL OR v.status = ?)
+                ORDER BY v.endpoint NULLS LAST, v.share_of_endpoint_time DESC, v.problem_id""",
                 (rs, n) -> problem(rs), projectId, endpoint, endpoint, type, type, status, status);
     }
 
-    /** Recommendations of the project with their detail row; each filter is ignored when null. */
+    /**
+     * Recommendations of the project (v_recommendation_overview, V11) with their detail row; each filter is ignored
+     * when null.
+     */
     public List<Recommendation> recommendations(long projectId, Long problemId, String kind, String status) {
         return jdbc.query("""
-                SELECT c.id, c.problem_id, c.kind, c.status, c.summary,
-                       coalesce(i.index_ddl, o.supporting_index_ddl) AS index_ddl, c.before_sql,
+                SELECT c.recommendation_id AS id, c.problem_id, c.kind, c.status, c.summary,
+                       coalesce(i.index_ddl, o.supporting_index_ddl) AS index_ddl, r.before_sql,
                        o.after_sql_template, o.after_sql_note, pf.fingerprint_sql AS parent_sql, o.child_table,
                        o.fk_column, o.parent_table, o.association, o.batch_size, o.orm_changes
-                FROM recommendation c
-                LEFT JOIN index_recommendation i ON i.recommendation_id = c.id
-                LEFT JOIN orm_fix_recommendation o ON o.recommendation_id = c.id
+                FROM v_recommendation_overview c
+                JOIN recommendation r ON r.id = c.recommendation_id
+                LEFT JOIN index_recommendation i ON i.recommendation_id = c.recommendation_id
+                LEFT JOIN orm_fix_recommendation o ON o.recommendation_id = c.recommendation_id
                 LEFT JOIN LATERAL (SELECT n.parent_fingerprint_id
                                    FROM problem_detection d
                                    JOIN n_plus_one_evidence n
@@ -364,7 +375,7 @@ public class AnalysisRepository {
                   AND (?::bigint IS NULL OR c.problem_id = ?)
                   AND (?::text IS NULL OR c.kind = ?)
                   AND (?::text IS NULL OR c.status = ?)
-                ORDER BY c.problem_id, c.id""",
+                ORDER BY c.problem_id, c.recommendation_id""",
                 (rs, n) -> recommendation(rs), projectId, problemId, problemId, kind, kind, status, status);
     }
 
