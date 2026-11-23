@@ -78,11 +78,86 @@ public class Labels {
 
     public Chip verdict(String verdict) {
         return switch (verdict) {
-            case "IMPROVES" -> new Chip("Improves", "success", "circle-check");
-            case "NEUTRAL" -> new Chip("No meaningful effect", "neutral", "circle-minus");
-            case "DEGRADES" -> new Chip("Makes it worse", "danger", "circle-x");
-            default -> new Chip("Inconclusive", "warning", "triangle-alert");
+            case "IMPROVES" -> new Chip("Improves", "success", "check");
+            case "NEUTRAL" -> new Chip("No meaningful effect", "neutral", "equal");
+            case "DEGRADES" -> new Chip("Makes it worse", "danger", "arrow-up");
+            default -> new Chip("Inconclusive", "warning", "circle-help");
         };
+    }
+
+    /**
+     * Verdict sentence of UX specification 5.9. Inconclusive has two: the baseline varied more than the limit, or
+     * the interval is too wide.
+     */
+    public String verdictSentence(String verdict, double baselineCv, double cvLimit) {
+        return switch (verdict) {
+            case "IMPROVES" -> "The change makes the query faster, and the measurements are consistent enough to be sure.";
+            case "NEUTRAL" -> "The change does not make a noticeable difference: less than 5% faster or slower.";
+            case "DEGRADES" -> "The change makes the query slower. Do not apply it.";
+            default -> baselineCv > cvLimit ? "The measurements varied too much to decide."
+                    : "The result is not certain enough to decide.";
+        };
+    }
+
+    /** Suggestion status words of the glossary (section 1). */
+    public Chip recommendationStatus(String status) {
+        return switch (status) {
+            case "VERIFIED" -> new Chip("Tested", "info", "flask-conical");
+            case "ACCEPTED" -> new Chip("Accepted", "success", "circle-check");
+            case "REJECTED" -> new Chip("Rejected", "neutral", "circle-x");
+            default -> new Chip("Not tested", "neutral", "circle");
+        };
+    }
+
+    /** Verification status words (SCR-08, SCR-11). */
+    public Chip verificationStatus(String status) {
+        return switch (status) {
+            case "QUEUED" -> new Chip("Queued", "neutral", "circle");
+            case "RUNNING" -> new Chip("Running", "info", "loader-circle");
+            case "DONE" -> new Chip("Finished", "success", "circle-check");
+            case "FAILED" -> new Chip("Failed", "danger", "circle-x");
+            case "REFUSED" -> new Chip("Not started", "warning", "triangle-alert");
+            default -> new Chip(status, "neutral", null);
+        };
+    }
+
+    public String ms(double nanos) {
+        return Charts.ms(nanos);
+    }
+
+    public String ratio(double value) {
+        return String.format(Locale.ENGLISH, "%.2f", value);
+    }
+
+    public String speedup(double value) {
+        return value >= 1 ? String.format(Locale.ENGLISH, "%.1fx faster", value)
+                : String.format(Locale.ENGLISH, "%.1fx slower", 1 / value);
+    }
+
+    public String decimal(double value) {
+        return String.format(Locale.ENGLISH, value == Math.rint(value) ? "%.0f" : "%.1f", value);
+    }
+
+    public String percentOf(double fraction) {
+        return String.format(Locale.ENGLISH, "%.0f%%", fraction * 100);
+    }
+
+    public String date(java.time.Instant at) {
+        return at == null ? "" : java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
+                .withZone(java.time.ZoneId.systemDefault()).format(at);
+    }
+
+    public String duration(Long seconds) {
+        if (seconds == null) {
+            return "";
+        }
+        return seconds < 60 ? seconds + " s" : (seconds / 60) + " min " + (seconds % 60) + " s";
+    }
+
+    public String bytes(long size) {
+        double gb = size / 1_073_741_824d;
+        return gb >= 1 ? String.format(Locale.ENGLISH, "%.1f GB", gb)
+                : String.format(Locale.ENGLISH, "%.0f MB", size / 1_048_576d);
     }
 
     public String count(long value) {

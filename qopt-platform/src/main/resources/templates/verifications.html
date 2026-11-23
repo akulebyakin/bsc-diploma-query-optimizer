@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!--/* SCR-11 Verifications (UX specification 5.10): running rows open SCR-08, finished rows SCR-09 (same address). */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='Verifications', nav='verifications', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <header th:replace="~{fragments/components :: pageHeader('Verifications', 'Tests of suggestions on database copies')}"></header>
+  <section class="card empty-state" th:if="${rows.isEmpty()}">
+    <svg th:replace="~{fragments/components :: icon('inbox')}"></svg>
+    <p th:text="#{msg.E-07}">No verifications yet.</p>
+    <a class="btn btn-secondary" th:href="@{/projects/{p}/problems(p=${projectId})}">Open Problems</a>
+  </section>
+  <div class="card table-wrap" th:unless="${rows.isEmpty()}">
+    <table class="table">
+      <thead><tr><th scope="col">Suggestion</th><th scope="col">Status</th><th scope="col">Verdict</th>
+        <th scope="col">Requested by</th><th scope="col">Requested</th><th scope="col" class="num">Duration</th></tr></thead>
+      <tbody>
+      <tr th:each="r : ${rows}" class="link-row">
+        <td><a class="row-link" th:href="@{/projects/{p}/verifications/{v}(p=${projectId},v=${r.id()})}" th:text="${r.summary()}">Load visits in batches</a></td>
+        <td><th:block th:with="c=${@labels.verificationStatus(r.status())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block></td>
+        <td><th:block th:if="${r.verdict() != null}" th:with="c=${@labels.verdict(r.verdict())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block></td>
+        <td th:text="${r.requestedBy() != null} ? ${r.requestedBy()} : ''">D. K.</td>
+        <td th:text="${@labels.date(r.requestedAt())}">23 Nov 2026, 10:12</td>
+        <td class="num" th:text="${@labels.duration(r.durationSeconds())}">2 min 10 s</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</th:block>
+</body>
+</html>
