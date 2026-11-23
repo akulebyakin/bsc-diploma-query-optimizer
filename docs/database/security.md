@@ -60,7 +60,11 @@ Checklist for every migration that adds an object:
 2. Does it contain personal data or secrets? Then revoke `SELECT` from `app_read` and grant only safe columns or a
    masked view.
 3. Is it a function? Grant `EXECUTE` explicitly to the role that needs it.
-4. Extend the privilege test (GitHub issues #42 and #49) with the new object.
+4. Extend the privilege test with the new object: add it to `DatabasePrivilegesIT.DECISIONS` (read-write, read-only,
+   personal, evidence or migrations only). The test fails for any table that has no decision there.
+
+The same checklist is in `AGENTS.md` (section "Database"). Flyway's own table `flyway_schema_history` is used only
+by migrations: `V12__grants.sql` revokes every right of `app_read` and `app_write` on it.
 
 ## 4. Passwords and secrets
 
