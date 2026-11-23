@@ -613,7 +613,7 @@ Dialogs:
 - **SCR-02 Projects:** table Name, Queries in the last 24 hours, Open problems, Registered; row opens SCR-05 of that project. Empty E-01 (Administrator) or E-02 (others).
 - **SCR-10 Suggestions:** filters Status (Not tested, Tested, Accepted, Rejected), Kind, Verdict; columns Suggestion, Problem, Kind, Status, Verdict, Speedup, Last tested. Row opens SCR-09 (tested) or SCR-06 (not tested). Empty E-06.
 - **SCR-11 Verifications:** columns Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration. Running rows open SCR-08, finished rows SCR-09. Empty E-07.
-- **SCR-12 Database copies:** table File, PostgreSQL version, Size, Registered, Registered by; DBA: "Add database copy" (file name, file check value SHA-256 filled by the platform). Validation V-12, ERR-14, ERR-15. Empty E-08. How the file reaches the platform is open decision O3.
+- **SCR-12 Database copies:** table File, PostgreSQL version, Size, Registered, Registered by; DBA: "Add database copy" (name of a file in the folder for database copies on the platform server; PostgreSQL version, size and file check value SHA-256 filled by the platform; decision O3, ADR 0010). Validation V-12, V-16, ERR-14, ERR-15; without a configured folder I-10 and no "Add database copy". Empty E-08.
 - **SCR-13 Users:** table Name, E-mail, Roles, Active, Last sign-in; "Add user" dialog: E-mail (V-01, V-02, ERR-16), Full name (V-13), Roles (checkboxes, V-14), Temporary password (V-15). "Deactivate" with confirmation C-05; own account: I-09.
 - **SCR-14 System pages:** ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500), each with one button back to Problems.
 
@@ -646,6 +646,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-13 | SCR-13 Full name | Required, not only spaces, at most 200 characters | "Enter the user's full name." |
 | V-14 | SCR-13 Roles | At least one | "Select at least one role." |
 | V-15 | SCR-13 Temporary password | At least 12 characters | "Use at least 12 characters." |
+| V-16 | SCR-12 File name | File exists in the folder for database copies | "There is no file named {name} in the folder for database copies. Copy the file there first." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
 
@@ -684,6 +685,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
 | I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
+| I-10 | SCR-12 | "Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR." |
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |
 | S-03 | SCR-04 | "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." |
@@ -1061,7 +1063,7 @@ Problems found and changes made:
 |---|---|---|
 | O1 | Cancelling a verification needs a status; `verification_status` has no `CANCELLED` | Add `CANCELLED` (inactive, with reason) in a new migration; until then hide "Cancel" |
 | O2 | Should the database also forbid `ACCEPTED` when the latest verdict is not `IMPROVES`? | Yes, by extending the status trigger; the interface already prevents it |
-| O3 | How does a `pg_dump` file reach the platform: browser upload or a path on the platform server? | Path in a configured folder on the platform server (large files, no upload limits); upload later |
+| O3 | How does a `pg_dump` file reach the platform: browser upload or a path on the platform server? | Decided (owner, 23 Nov 2026, issue #62): path in a configured folder on the platform server (ADR 0010); upload later |
 | O4 | Sign-in page with a session instead of HTTP Basic (ADR 0007 MVP) | Form sign-in with users of `docs/database` (#44); decided: ADR 0009 (accepted 2026-11-23) |
 | O5 | Upper limit of runs per variant | 50 (keeps a verification within the NFR2 time budget on the reference machine; to be checked) |
 | O6 | DevOps engineer has no own role in the database | Use Administrator for project registration (as UC2); add a role only if the pilot needs it |

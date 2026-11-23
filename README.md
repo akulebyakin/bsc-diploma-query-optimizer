@@ -43,7 +43,9 @@ docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ```
 Configuration comes from environment variables; see `.env.example`. Copy it to `.env` (git-ignored) and set every
 password there before `docker compose up` (for example `openssl rand -hex 16`): there are no default passwords, and
-the platform and the database container refuse to start without them. CI scans the full Git history for secrets
+the platform and the database container refuse to start without them. Database copies (SCR-12) are registered from the
+folder `QOPT_SNAPSHOT_DIR` on the platform server: copy a `pg_dump -Fc` file there, then a DBA adds it by name
+(ADR 0010). CI scans the full Git history for secrets
 (gitleaks, `secret-scan` job in `.github/workflows/ci.yml`).
 
 Database accounts (`docs/database/security.md`): on an empty volume the container runs
