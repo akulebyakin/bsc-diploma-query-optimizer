@@ -25,7 +25,7 @@ analyzes PostgreSQL applications, so the same server type is already needed for 
 it supports everything used here: composite and partial unique indexes, `CHECK` constraints, triggers, procedures,
 column-level privileges, default privileges, materialized views, `jsonb` and BRIN indexes. Version: the project
 pins `postgres:18.0` (`docker-compose.yml`); the scripts need PostgreSQL 15 or later (ownership of the `public`
-schema). They were validated on PostgreSQL 17; the integration tests of the application run them on the pinned 18.0 (see `README.md`, "Validation").
+schema). They were validated on PostgreSQL 17.12 and on the pinned 18.0 (see `README.md`, "Validation").
 
 **Why no analytical (OLAP) or non-relational (NoSQL) database.** The rubric asks for another database type only
 when the topic justifies it.
@@ -230,22 +230,22 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
   production never receives them.
 - Migrations run as `app_admin` (owner of the objects); the application runs as `qopt_app`
   (`security.md`). Every migration that adds an object follows the checklist in `security.md`, section 3.
-- The scripts in `docs/database/sql/` are the reference DDL of the TARGET structure. An integration test compares
+- The scripts in `docs/database/sql/` are the reference DDL of the structure. An integration test compares
   the structure produced by the migrations with the structure produced by these scripts (GitHub issue #51).
 
-**Current state and plan.** Migrations `V1`-`V4` already exist in the repository (project, ingest, analysis;
-PLAN.md Phase 2a). They created an earlier form of 6 of the 32 tables. Applied migrations are never edited, so the
-target structure is reached by new migrations that also move existing rows:
+**Migrations.** `V1`-`V4` (project, ingest, analysis; PLAN.md Phase 2a) created an earlier form of 6 of the 32
+tables. Applied migrations are never edited, so the structure above was reached by later migrations that also
+move existing rows (`V4_1` holds interim grants for the application account until `V12`):
 
-| Migration (planned) | Content |
+| Migration | Content |
 |---|---|
 | `V5__reference_tables.sql` + `R__reference_data.sql` | Block 1; existing `CHECK (... IN (...))` lists replaced by foreign keys |
 | `V6__users_and_roles.sql` | Block 2, `project.created_by_user_id`, `updated_at` |
-| `V7__normalize_workload.sql` | `endpoint`, `code_location`, `query_fingerprint`, `statement_text`; `statement_event` rewritten to reference them; data moved |
+| `V7__normalize_workload.sql`, `V7_1__normalize_workload_data.java`, `V7_2__normalize_workload_contract.sql` | `endpoint`, `code_location`, `query_fingerprint`, `statement_text`; `statement_event` rewritten to reference them; data moved in Java, old columns dropped in `V7_2` |
 | `V8__normalize_analysis.sql` | `problem_detection`, evidence tables, recommendation subtypes; data moved from the wide `problem` and `recommendation` tables |
 | `V9__snapshots_and_verification.sql` | `database_snapshot`, Block 7, `recommendation_status_history`, `audit_log` |
 | `V10__functions_and_triggers.sql` | Section 5 |
 | `V11__views_and_masking.sql` | Section 6 |
 | `V12__grants.sql` | `sql/05_grants.sql` |
 
-The implementation is split into GitHub issues #41-#51 (label `database`): #43 V5, #44 V6, #45 V7, #46 V8, #47 V9, #48 V10-V11, #49 V12; #41 secrets, #42 database accounts, #50 test data, #51 schema and constraint tests.
+The work was done in GitHub issues #41-#51 (label `database`, all closed): #43 V5, #44 V6, #45 V7, #46 V8, #47 V9, #48 V10-V11, #49 V12; #41 secrets, #42 database accounts, #50 test data, #51 schema and constraint tests.
