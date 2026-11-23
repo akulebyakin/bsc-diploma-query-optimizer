@@ -34,6 +34,7 @@ import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
 import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.Project;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
+import io.github.akulebyakin.qopt.platform.verification.VerificationService;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.security.TestPlatformUsers;
 import io.github.akulebyakin.qopt.platform.security.WebSliceSupport;
@@ -55,6 +56,9 @@ class WebInterfaceTest {
 
     @MockitoBean
     IngestRepository ingestRepository;
+
+    @MockitoBean
+    VerificationService verificationService;
 
     @MockitoBean
     AnalysisService analysisService;

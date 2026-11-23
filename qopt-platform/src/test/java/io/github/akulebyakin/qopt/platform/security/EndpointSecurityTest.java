@@ -19,6 +19,7 @@ import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
 import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
+import io.github.akulebyakin.qopt.platform.verification.VerificationService;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,9 @@ class EndpointSecurityTest {
 
     @MockitoBean
     IngestRepository ingestRepository;
+
+    @MockitoBean
+    VerificationService verificationService;
 
     @MockitoBean
     AnalysisService analysisService;
@@ -133,7 +137,8 @@ class EndpointSecurityTest {
                         .startsWith("/login");
             }
         }
-        verifyNoInteractions(projects, ingestRepository, analysisService, analysisRepository, problemBrowser);
+        verifyNoInteractions(projects, ingestRepository, analysisService, analysisRepository, problemBrowser,
+                verificationService);
     }
 
     @Test
