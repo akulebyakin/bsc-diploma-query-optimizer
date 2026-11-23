@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
+import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
 import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.Project;
@@ -60,6 +61,9 @@ class WebInterfaceTest {
 
     @MockitoBean
     AnalysisRepository analysisRepository;
+
+    @MockitoBean
+    ProblemBrowser problemBrowser;
 
     /** Throws an unexpected exception, to check that SCR-14 (500) shows a reference and no internals. */
     @Controller

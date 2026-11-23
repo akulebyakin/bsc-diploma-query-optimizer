@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.platform.security;
 
 import io.github.akulebyakin.qopt.platform.web.ErrorPageRenderer;
+import io.github.akulebyakin.qopt.platform.web.Labels;
 import io.github.akulebyakin.qopt.platform.web.ShellFactory;
 import io.github.akulebyakin.qopt.platform.web.WebErrorResolver;
 import io.github.akulebyakin.qopt.platform.web.WebErrorViewResolver;
@@ -13,7 +14,7 @@ import org.springframework.context.annotation.Import;
  * system error pages (SCR-14) and the test users. The slice does not pick up plain components on its own.
  */
 @TestConfiguration
-@Import({SecurityConfig.class, ShellFactory.class, ErrorPageRenderer.class, WebErrorResolver.class,
+@Import({SecurityConfig.class, ShellFactory.class, Labels.class, ErrorPageRenderer.class, WebErrorResolver.class,
         WebErrorViewResolver.class, TestPlatformUsers.class})
 public class WebSliceSupport {
 }

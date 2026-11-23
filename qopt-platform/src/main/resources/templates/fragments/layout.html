@@ -18,7 +18,7 @@
   <script defer th:src="@{/webjars/htmx.org/2.0.6/dist/htmx.min.js}"></script>
   <script defer th:src="@{/js/app.js}"></script>
 </head>
-<body>
+<body th:attr="data-msg-s02=#{msg.S-02}, data-msg-err04=#{msg.ERR-04.title}">
 <a class="skip-link" href="#main">Skip to main content</a>
 <div id="connection-banner" class="banner banner-error connection-banner" role="alert" hidden>
   <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg>

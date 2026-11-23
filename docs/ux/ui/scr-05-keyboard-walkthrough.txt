@@ -1,0 +1,15 @@
+btn btn-ghost:Clear filters
+sort:Calls
+sort:Share of time
+row-link:Repeated queries on visits
+Enter -> pane open, focus row-3
+ArrowDown -> selected 1
+row-link:Full scan of owners
+row-link:Repeated queries on visits
+icon-btn:
+icon-btn:
+icon-btn:
+icon-btn:
+btn btn-ghost:Open result
+btn btn-primary:Verify again
+Escape -> pane closed, focus row-3

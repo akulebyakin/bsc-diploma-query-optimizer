@@ -22,6 +22,7 @@ public class ShellFactory {
 
     /** Session attribute with the id of the project the user worked on last (the switcher keeps it). */
     public static final String CURRENT_PROJECT = "qopt.currentProjectId";
+    private static final java.util.regex.Pattern PROJECT_PATH = java.util.regex.Pattern.compile("^/projects/(\\d{1,18})/");
 
     private final ProjectService projects;
 
@@ -36,7 +37,10 @@ public class ShellFactory {
         }
         List<Project> all = projects.list();
         HttpSession session = request.getSession(false);
-        Object currentId = session == null ? null : session.getAttribute(CURRENT_PROJECT);
+        // a project page (/projects/{id}/...) shows its own project in the switcher, even on the first visit
+        java.util.regex.Matcher path = PROJECT_PATH.matcher(request.getRequestURI());
+        Object currentId = path.find() ? (Object) Long.parseLong(path.group(1))
+                : session == null ? null : session.getAttribute(CURRENT_PROJECT);
         Project current = all.stream()
                 .filter(p -> currentId != null && currentId.equals(p.id()))
                 .findFirst()
