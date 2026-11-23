@@ -74,9 +74,11 @@ rejected as expected, no platform role is a superuser, and a newly created table
 ## Status of the implementation
 
 The scripts above are the reference structure. The running application currently has migrations `V1`-`V4`
-(an earlier form of 6 tables, PLAN.md Phase 2a) and `V4_1` (interim grants for the application account). Done:
+(an earlier form of 6 tables, PLAN.md Phase 2a), `V4_1` (interim grants for the application account), `V5` (the
+8 reference tables, which replace the `CHECK` lists of V4 by foreign keys) and the repeatable `R__reference_data.sql`
+(a copy of `sql/10_reference_data.sql` without psql commands, kept in step by a unit test). Done:
 no default passwords and a secret scan in CI (#41); two database accounts, so Flyway migrates as `app_admin` and the
 application connects as `qopt_app`, created by `01_roles.sql` in the database container and in the integration
-tests (#42). The migrations that reach the documented structure, the repository code and the remaining integration
-tests are tracked as GitHub issues #43-#51 with the label `database` (plan in
+tests (#42); reference tables and data (#43). The migrations that reach the documented structure, the repository
+code and the remaining integration tests are tracked as GitHub issues #44-#51 with the label `database` (plan in
 [`design.md` section 8](design.md#8-versioning-of-the-structure)).

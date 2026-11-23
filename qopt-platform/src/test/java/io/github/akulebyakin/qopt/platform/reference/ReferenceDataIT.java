@@ -1,0 +1,127 @@
+package io.github.akulebyakin.qopt.platform.reference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+
+/** Reference tables of V5 and their rows from {@code R__reference_data.sql} (GitHub issue #43). Needs Docker. */
+class ReferenceDataIT extends AbstractPostgresIT {
+
+    static Stream<Arguments> enumsAndTables() {
+        return Stream.of(
+                Arguments.of(PlatformRole.class, "role"),
+                Arguments.of(ProblemType.class, "problem_type"),
+                Arguments.of(ProblemStatus.class, "problem_status"),
+                Arguments.of(RecommendationKind.class, "recommendation_kind"),
+                Arguments.of(RecommendationStatus.class, "recommendation_status"),
+                Arguments.of(VerificationStatus.class, "verification_status"),
+                Arguments.of(VerdictCode.class, "verdict"));
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @MethodSource("enumsAndTables")
+    void javaEnumAndReferenceTableHaveTheSameCodes(Class<? extends Enum<?>> codes, String table) {
+        List<String> rows = jdbc.queryForList("SELECT code FROM " + table, String.class);
+        List<String> constants = Arrays.stream(codes.getEnumConstants()).map(Enum::name).toList();
+        assertThat(rows).containsExactlyInAnyOrderElementsOf(constants);
+    }
+
+    @Test
+    void referenceTablesHoldExactlyTheDocumentedRows() {
+        assertThat(count("role")).isEqualTo(4);
+        assertThat(count("problem_type")).isEqualTo(2);
+        assertThat(count("problem_status")).isEqualTo(2);
+        assertThat(count("recommendation_kind")).isEqualTo(3);
+        assertThat(count("recommendation_status")).isEqualTo(4);
+        assertThat(count("recommendation_status_transition")).isEqualTo(6);
+        assertThat(count("verification_status")).isEqualTo(5);
+        assertThat(count("verdict")).isEqualTo(4);
+        assertThat(jdbc.queryForMap("SELECT name, is_final FROM recommendation_status WHERE code = 'ACCEPTED'"))
+                .containsEntry("name", "Accepted").containsEntry("is_final", true);
+        assertThat(jdbc.queryForList("SELECT from_status || '>' || to_status FROM recommendation_status_transition",
+                String.class)).containsExactlyInAnyOrder("UNVERIFIED>VERIFIED", "UNVERIFIED>REJECTED",
+                "VERIFIED>ACCEPTED", "VERIFIED>REJECTED", "ACCEPTED>VERIFIED", "REJECTED>UNVERIFIED");
+    }
+
+    @Test
+    void unknownProblemTypeIsRejectedByTheForeignKey() throws Exception {
+        String token = registerProject("petclinic");
+        long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
+        long runId = insertRun(jdbc, projectId);
+        assertThatThrownBy(() -> insertProblem(jdbc, projectId, runId, "UNKNOWN", "a"))
+                .rootCause().isInstanceOf(SQLException.class)
+                .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("23503");
+        assertThat(token).isNotBlank();
+    }
+
+    @Test
+    void applicationAccountCannotChangeReferenceData() {
+        assertThatThrownBy(() -> jdbc.update("UPDATE verdict SET name = 'x' WHERE code = 'NEUTRAL'"))
+                .rootCause().isInstanceOf(SQLException.class)
+                .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("42501");
+    }
+
+    @Test
+    void databaseAtV4WithDataMigratesAndKeepsAllRows() {
+        String url = createPlatformDatabase("qopt_from_v4");
+        // the database as it was before V5: versioned migrations up to 4.1 only (Flyway would otherwise also apply
+        // the repeatable migration, which did not exist then)
+        Flyway.configure().dataSource(url, DB_ADMIN_USER, DB_ADMIN_PASSWORD).locations("classpath:db/migration")
+                .target("4.1").repeatableSqlMigrationPrefix("NONE_").load().migrate();
+        JdbcTemplate db = new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), url,
+                DB_ADMIN_USER, DB_ADMIN_PASSWORD));
+        db.update("INSERT INTO project (name, token_sha256) VALUES ('old', decode(repeat('ab', 32), 'hex'))");
+        long projectId = db.queryForObject("SELECT id FROM project", Long.class);
+        long runId = insertRun(db, projectId);
+        long n1 = insertProblem(db, projectId, runId, "N_PLUS_ONE", "a");
+        long fs = insertProblem(db, projectId, runId, "FULL_SCAN", "b");
+        db.update("UPDATE problem SET status = 'NOT_DETECTED' WHERE id = ?", fs);
+        db.update("""
+                INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, summary, before_sql)
+                VALUES (?, ?, repeat('c', 64), 'N_PLUS_ONE_FIX', 'batch fetch', 'select 1')""", projectId, n1);
+
+        Flyway.configure().dataSource(url, DB_ADMIN_USER, DB_ADMIN_PASSWORD).locations("classpath:db/migration")
+                .load().migrate();
+
+        assertThat(db.queryForList("SELECT type || ':' || status FROM problem ORDER BY id", String.class))
+                .containsExactly("N_PLUS_ONE:OPEN", "FULL_SCAN:NOT_DETECTED");
+        assertThat(db.queryForObject("SELECT kind || ':' || status FROM recommendation", String.class))
+                .isEqualTo("N_PLUS_ONE_FIX:UNVERIFIED");
+        // placeholders of V5 replaced by the real texts of R__reference_data.sql
+        Map<String, Object> type = db.queryForMap("SELECT name, description FROM problem_type WHERE code = 'N_PLUS_ONE'");
+        assertThat(type).containsEntry("name", "N+1 queries");
+        assertThat(db.queryForObject("SELECT count(*) FROM problem_status WHERE description LIKE 'placeholder%'",
+                Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT count(*) FROM recommendation_kind", Integer.class)).isEqualTo(3);
+    }
+
+    private static long insertRun(JdbcTemplate db, long projectId) {
+        return db.queryForObject("""
+                INSERT INTO analysis_run (project_id, started_at, finished_at, statements, requests,
+                    n_plus_one_threshold, full_scan_row_threshold, full_scan_status, plans_explained, plans_failed)
+                VALUES (?, now(), now(), 0, 0, 10, 10000, 'SKIPPED', 0, 0) RETURNING id""", Long.class, projectId);
+    }
+
+    private static long insertProblem(JdbcTemplate db, long projectId, long runId, String type, String keyChar) {
+        return db.queryForObject("""
+                INSERT INTO problem (project_id, problem_key, analysis_run_id, type, fingerprint, statement_sql,
+                    calls, total_duration_ns, share_of_endpoint_time)
+                VALUES (?, repeat(?, 64), ?, ?, repeat('f', 64), 'select 1', 1, 1, 0.5) RETURNING id""",
+                Long.class, projectId, keyChar, runId, type);
+    }
+}
