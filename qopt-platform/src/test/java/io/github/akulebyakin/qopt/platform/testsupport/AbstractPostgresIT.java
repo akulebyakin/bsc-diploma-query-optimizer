@@ -156,7 +156,7 @@ public abstract class AbstractPostgresIT {
      * Creates another empty platform database owned by {@code app_admin}, set up like {@code qopt} by
      * {@code 01_roles.sql}, and returns its JDBC URL. Used by migration tests that start from an older version.
      */
-    protected static String createPlatformDatabase(String name) {
+    public static String createPlatformDatabase(String name) {
         try (Connection admin = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
                 POSTGRES.getPassword()); Statement s = admin.createStatement()) {
             s.execute("DROP DATABASE IF EXISTS " + name);
@@ -177,6 +177,12 @@ public abstract class AbstractPostgresIT {
             throw new IllegalStateException(e);
         }
         return url;
+    }
+
+    /** Owner connection ({@code app_admin}) to another platform database created by {@link #createPlatformDatabase}. */
+    public static JdbcTemplate adminJdbcFor(String url) {
+        return new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), url, DB_ADMIN_USER,
+                DB_ADMIN_PASSWORD));
     }
 
     /** Container superuser; only for databases created by {@link #createDatabase}. */

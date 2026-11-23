@@ -52,6 +52,16 @@ Database accounts (`docs/database/security.md`): on an empty volume the containe
 change structure. A volume created before this change has no such roles; recreate it with `docker compose down -v`
 (it holds only local development data).
 
+### Run with demo data
+```bash
+SPRING_PROFILES_ACTIVE=demo ./mvnw -pl qopt-platform -am spring-boot:run
+```
+The profile `demo` loads `docs/database/sql/20_test_data.sql` (3 projects, 5 problems, 5 recommendations, 5
+verifications, 1406 statements) into an empty database after the schema migrations. The data are synthetic: names
+are fictional, e-mail addresses use the reserved domain `example.org`, and every number is made up; they are not
+experiment results. Sign in with `QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD` (the seed users' passwords are unknown).
+Without the profile the database holds only reference data. Use a separate database or volume for the demo.
+
 With colima, Testcontainers needs the socket location:
 ```bash
 export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"

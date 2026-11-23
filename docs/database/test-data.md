@@ -12,7 +12,10 @@ It is idempotent (`INSERT ... ON CONFLICT DO UPDATE`) and becomes the Flyway rep
 `sql/20_test_data.sql` is synthetic data for development, demonstration and tests. It is NOT production data and
 NOT experiment results: every number is made up. Names are fictional and e-mail addresses use the reserved domain
 `example.org`. It runs as the application account `qopt_app`, which also shows that the application role has all
-rights it needs. In the application it becomes the Flyway location `db/testdata`, enabled only for demo and test.
+rights it needs. In the application it is the repeatable migration `db/testdata/R__test_data.sql` (same statements, kept in step by
+`TestDataScriptTest`), in a Flyway location that only the Spring profile `demo` enables (`application-demo.yml`); the
+default profile never loads it. It runs after all schema migrations and after `R__reference_data.sql`, as the
+migration user `app_admin`, through the normal tables, so every trigger fires.
 
 Volume after loading: 1406 statements in 4 batches, 10 SQL texts in 9 fingerprint groups, 6 endpoints, 6 code
 locations, 3 projects, 3 snapshots, 4 analysis runs, 5 problems with 7 detections, 5 recommendations, 5

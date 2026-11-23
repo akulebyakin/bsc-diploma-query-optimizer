@@ -61,7 +61,7 @@ class AdminUserConfigTest {
     void bootstrapCreatesAdministratorWithBcryptHash() throws Exception {
         when(users.activeAdministratorExists()).thenReturn(false);
         when(users.findByEmail(anyString())).thenReturn(Optional.empty());
-        new AdminBootstrap(new AdminProperties("admin@example.org", "secret"), users,
+        new AdminBootstrap(new AdminProperties("admin@example.org", "secret", false), users,
                 PasswordEncoderFactories.createDelegatingPasswordEncoder()).run(null);
         ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
         verify(users).create(eq("admin@example.org"), eq("Administrator"), hash.capture(),
@@ -74,7 +74,7 @@ class AdminUserConfigTest {
     @Test
     void bootstrapDoesNothingWhenAnActiveAdministratorExists() throws Exception {
         when(users.activeAdministratorExists()).thenReturn(true);
-        new AdminBootstrap(new AdminProperties("admin@example.org", "secret"), users,
+        new AdminBootstrap(new AdminProperties("admin@example.org", "secret", false), users,
                 PasswordEncoderFactories.createDelegatingPasswordEncoder()).run(null);
         verify(users, never()).create(anyString(), anyString(), anyString(), any());
         verify(users, never()).grant(org.mockito.ArgumentMatchers.anyLong(), any());
@@ -85,9 +85,19 @@ class AdminUserConfigTest {
         when(users.activeAdministratorExists()).thenReturn(false);
         when(users.findByEmail("admin@example.org")).thenReturn(Optional.of(
                 new UserAccountRepository.UserAccount(7, "Admin@Example.org", "{bcrypt}old", true, List.of())));
-        new AdminBootstrap(new AdminProperties("admin@example.org", "secret"), users,
+        new AdminBootstrap(new AdminProperties("admin@example.org", "secret", false), users,
                 PasswordEncoderFactories.createDelegatingPasswordEncoder()).run(null);
         verify(users).grant(7, PlatformRole.ADMINISTRATOR);
         verify(users, never()).create(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void demoProfileCreatesTheConfiguredAdministratorBesideOtherAdministrators() throws Exception {
+        when(users.activeAdministratorExists()).thenReturn(true);
+        when(users.findByEmail("admin@example.org")).thenReturn(Optional.empty());
+        new AdminBootstrap(new AdminProperties("admin@example.org", "secret", true), users,
+                PasswordEncoderFactories.createDelegatingPasswordEncoder()).run(null);
+        verify(users).create(eq("admin@example.org"), eq("Administrator"), anyString(),
+                eq(List.of(PlatformRole.ADMINISTRATOR)));
     }
 }
