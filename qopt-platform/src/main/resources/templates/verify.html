@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!--/* SCR-07 Verify suggestion (UX specification 5.7): three inputs, the steps that will run, the safety note.
+       Server-side checks repeat every rule (V-07, V-08, V-09, ERR-05, ERR-06, ERR-07, ERR-08, I-06). */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='Verify suggestion', nav='problems', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a th:href="@{/projects/{p}/problems(p=${projectId})}">Problems</a></li>
+      <li><a th:href="${problemUrl}">Problem</a></li>
+      <li aria-current="page">Verify suggestion</li>
+    </ol>
+  </nav>
+  <header th:replace="~{fragments/components :: pageHeader('Verify suggestion', ${s.summary()})}"></header>
+
+  <th:block th:if="${banner != null}">
+    <div class="banner banner-error" role="alert" tabindex="-1" data-focus-on-load>
+      <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg>
+      <div class="banner-body">
+        <p class="banner-title" th:text="${banner}">This suggestion is already being verified.</p>
+        <p th:if="${activeId != null}"><a th:href="@{/projects/{p}/verifications/{v}(p=${projectId},v=${activeId})}">Open the running verification</a></p>
+      </div>
+    </div>
+  </th:block>
+  <th:block th:if="${banner == null and blocked != null}">
+    <div th:class="'banner banner-' + ${blockedTone}" th:attr="role=${blockedTone == 'error'} ? 'alert' : 'status'">
+      <svg th:replace="~{fragments/components :: icon(${blockedTone == 'error'} ? 'circle-alert' : 'info')}"></svg>
+      <div class="banner-body"><p class="banner-title" th:text="${blocked}">This project has no database copy.</p></div>
+    </div>
+  </th:block>
+
+  <div class="verify-layout">
+    <form class="card card-pad verify-form" method="post" novalidate
+          th:action="@{/projects/{p}/suggestions/{r}/verify(p=${projectId},r=${s.id()})}">
+      <section class="verify-change" aria-labelledby="change-label">
+        <div class="code-head">
+          <span id="change-label" class="block-label">Change</span>
+          <span class="chips">
+            <th:block th:with="k=${@labels.kind(s.kind())}"><span th:replace="~{fragments/components :: chip('neutral', null, ${k})}"></span></th:block>
+            <th:block th:with="c=${@labels.recommendationStatus(s.status())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
+          </span>
+        </div>
+        <div class="code-block"><pre th:text="${s.change() != null} ? ${s.change()} : ${s.summary()}">@BatchSize(size = 20) on Pet.visits</pre></div>
+      </section>
+
+      <div class="field" th:classappend="${errors['workload'] != null} ? 'is-invalid'">
+        <label class="field-label" for="workload">Workload</label>
+        <select id="workload" class="select" name="workload" aria-describedby="workload-error"
+                th:attr="aria-invalid=${errors['workload'] != null}">
+          <option value="recorded" th:text="'Recorded requests of ' + (${s.endpoint() != null} ? ${s.endpoint()} : 'all endpoints') + ' - ' + ${@labels.count(requests)} + ' requests, values hidden'">Recorded requests</option>
+        </select>
+        <p id="workload-error" class="field-error" th:attr="hidden=${errors['workload'] == null} ? 'hidden' : null">
+          <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg><span th:text="${errors['workload']}"></span>
+        </p>
+      </div>
+
+      <div class="field" th:classappend="${errors['snapshot'] != null} ? 'is-invalid'">
+        <label class="field-label" for="snapshotId">Database copy</label>
+        <select id="snapshotId" class="select" name="snapshotId" required aria-describedby="snapshot-error"
+                th:attr="aria-invalid=${errors['snapshot'] != null}" th:disabled="${snapshots.isEmpty()}">
+          <option value="" th:if="${snapshots.isEmpty()}">No database copy registered</option>
+          <option th:each="c : ${snapshots}" th:value="${c.id()}" th:selected="${c.id() == snapshotId}"
+                  th:text="${c.fileName()} + ', ' + ${@labels.date(c.registeredAt())} + ' - ' + ${@labels.bytes(c.sizeBytes())}">petclinic-copy</option>
+        </select>
+        <p id="snapshot-error" class="field-error" th:attr="hidden=${errors['snapshot'] == null} ? 'hidden' : null">
+          <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg><span th:text="${errors['snapshot']}"></span>
+        </p>
+      </div>
+
+      <div class="field" th:classappend="${errors['runs'] != null} ? 'is-invalid'">
+        <label class="field-label" for="runs">Runs per variant</label>
+        <div class="stepper">
+          <button type="button" class="btn btn-secondary stepper-btn" data-step="-1" aria-controls="runs" aria-label="Fewer runs">
+            <svg th:replace="~{fragments/components :: icon('minus')}"></svg></button>
+          <div class="control stepper-input">
+            <input id="runs" name="runs" type="text" inputmode="numeric" th:value="${runs}" required data-runs
+                   th:attr="data-min=${minRuns}, data-max=${maxRuns}, data-msg-required=#{msg.V-07},
+                            data-msg-range=#{msg.V-08}, aria-invalid=${errors['runs'] != null}"
+                   aria-describedby="runs-hint runs-error">
+          </div>
+          <button type="button" class="btn btn-secondary stepper-btn" data-step="1" aria-controls="runs" aria-label="More runs">
+            <svg th:replace="~{fragments/components :: icon('plus')}"></svg></button>
+        </div>
+        <p id="runs-hint" class="field-hint">More runs give a more certain result but take longer.</p>
+        <p id="runs-error" class="field-error" th:attr="hidden=${errors['runs'] == null} ? 'hidden' : null">
+          <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg><span th:text="${errors['runs']}"></span>
+        </p>
+      </div>
+
+      <div class="form-actions">
+        <a class="btn btn-secondary" th:href="${problemUrl}">Cancel</a>
+        <button type="submit" class="btn btn-primary" th:disabled="${blocked != null}">
+          <svg class="icon spinner" aria-hidden="true" focusable="false"><use th:attr="href=@{/icons/sprite.svg} + '#loader-circle'"></use></svg>
+          <span>Start verification</span>
+        </button>
+      </div>
+    </form>
+
+    <aside class="card card-pad what-happens" aria-labelledby="what-happens-title">
+      <h2 id="what-happens-title">What happens</h2>
+      <ol class="steps">
+        <li>Start a fresh database copy</li>
+        <li>Run the workload <span data-runs-echo th:text="${runs}">10</span> times without the change</li>
+        <li>Apply the change and run <span data-runs-echo th:text="${runs}">10</span> times again</li>
+        <li>Compare and compute the verdict</li>
+      </ol>
+      <p class="safety"><svg th:replace="~{fragments/components :: icon('shield-check')}"></svg>
+        <span>The production database is not touched.</span></p>
+    </aside>
+  </div>
+</th:block>
+</body>
+</html>

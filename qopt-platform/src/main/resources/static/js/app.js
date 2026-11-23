@@ -204,6 +204,90 @@
     }
   });
 
+
+  /* ---- SCR-07: runs per variant stepper; V-07 / V-08 on leaving the field and on submit; steps echo the number ---- */
+  function runsInput() { return document.querySelector("[data-runs]"); }
+  function checkRuns(input) {
+    var field = input.closest(".field");
+    var error = field.querySelector(".field-error");
+    var raw = input.value.trim();
+    var n = Number(raw);
+    var min = Number(input.getAttribute("data-min")), max = Number(input.getAttribute("data-max"));
+    var message = raw === "" ? input.getAttribute("data-msg-required")
+      : (!/^\d+$/.test(raw) || n < min || n > max) ? input.getAttribute("data-msg-range") : "";
+    error.querySelector("span").textContent = message;
+    error.hidden = !message;
+    field.classList.toggle("is-invalid", Boolean(message));
+    input.setAttribute("aria-invalid", message ? "true" : "false");
+    if (!message) {
+      document.querySelectorAll("[data-runs-echo]").forEach(function (e) { e.textContent = String(n); });
+    }
+    return !message;
+  }
+  document.addEventListener("click", function (event) {
+    var step = event.target.closest("[data-step]");
+    var input = runsInput();
+    if (!step || !input) { return; }
+    var n = parseInt(input.value, 10);
+    var min = Number(input.getAttribute("data-min")), max = Number(input.getAttribute("data-max"));
+    n = isNaN(n) ? min : n + Number(step.getAttribute("data-step"));
+    input.value = String(Math.max(min, Math.min(max, n)));
+    checkRuns(input);
+  });
+  document.addEventListener("focusout", function (event) {
+    if (event.target.matches && event.target.matches("[data-runs]")) { checkRuns(event.target); }
+  });
+  document.addEventListener("input", function (event) {
+    if (event.target.matches && event.target.matches("[data-runs]") && /^\d+$/.test(event.target.value.trim())) {
+      var n = Number(event.target.value.trim());
+      if (n >= Number(event.target.getAttribute("data-min")) && n <= Number(event.target.getAttribute("data-max"))) {
+        // clear an error while typing: removing it on focusout would move the button under the pointer mid-click
+        checkRuns(event.target);
+      }
+    }
+  });
+  document.addEventListener("submit", function (event) {
+    var input = event.target.querySelector("[data-runs]");
+    if (input && !checkRuns(input)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      input.focus();
+    }
+  }, true);
+
+  /* ---- SCR-09: a dialog that came back with an error opens again; details keep their state in ?open= ---- */
+  document.addEventListener("DOMContentLoaded", function () {
+    var dialog = document.querySelector("dialog[data-open-on-load]");
+    if (dialog && typeof dialog.showModal === "function") {
+      dialog.showModal();
+      var invalid = dialog.querySelector(".is-invalid textarea, .is-invalid input");
+      if (invalid) { invalid.focus(); }
+    }
+  });
+  document.addEventListener("toggle", function (event) {
+    var details = event.target;
+    if (!details.matches || !details.matches("details[data-detail]")) { return; }
+    var open = Array.prototype.map.call(document.querySelectorAll("details[data-detail][open]"),
+      function (d) { return d.getAttribute("data-detail"); });
+    var url = new URL(window.location.href);
+    url.searchParams.delete("finished");
+    if (open.length) { url.searchParams.set("open", open.join(",")); } else { url.searchParams.delete("open"); }
+    history.replaceState(null, "", url.toString());
+  }, true);
+
+  /* ---- Lists: filters apply on change; a click anywhere in a row follows its link ---- */
+  document.addEventListener("change", function (event) {
+    var form = event.target.closest && event.target.closest("form[data-autosubmit]");
+    if (form) { form.submit(); }
+  });
+  document.addEventListener("click", function (event) {
+    var row = event.target.closest(".link-row");
+    if (row && !event.target.closest("a, button")) {
+      var link = row.querySelector("a.row-link");
+      if (link) { link.click(); }
+    }
+  });
+
   /* ---- htmx conventions ---- */
   document.addEventListener("htmx:configRequest", function (event) {
     var header = document.querySelector("meta[name=csrf-header]");

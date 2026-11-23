@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<!--/* SCR-09 Verification result and decision (UX specification 5.9): summary and decision in the right column,
+       charts with text alternatives and collapsed details on the left. Details state is kept in ?open=. */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=${pageTitle}, nav='verifications', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a th:href="@{/projects/{p}/verifications(p=${projectId})}">Verifications</a></li>
+      <li aria-current="page" th:text="${v.suggestion().summary()}">Load visits in batches</li>
+    </ol>
+  </nav>
+  <p class="visually-hidden" role="status" th:if="${finished and v.verdict() != null}"
+     th:text="'Verification finished. Verdict: ' + ${@labels.verdict(v.verdict().code()).label()} + '.'"></p>
+  <header class="page-header">
+    <div class="page-header-text">
+      <h1>Verification result</h1>
+      <p th:text="'Fix: ' + ${v.suggestion().change() != null ? v.suggestion().change() : v.suggestion().summary()} + '. Workload: ' + (${v.suggestion().endpoint() != null} ? ${v.suggestion().endpoint()} : 'recorded requests') + ' on database copy ' + ${v.snapshotFile()} + '.'">Fix ...</p>
+    </div>
+  </header>
+
+  <div th:if="${decisionError != null}" class="banner banner-error" role="alert" tabindex="-1" data-focus-on-load>
+    <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg>
+    <div class="banner-body"><p class="banner-title" th:text="${decisionError}">Conflict</p></div>
+  </div>
+  <div th:if="${toast != null}" hidden th:attr="data-toast=${toast}" data-toast-tone="success"></div>
+
+  <div class="result-layout">
+    <div class="result-main">
+      <th:block th:if="${v.verdict() != null}">
+      <section class="card card-pad" aria-labelledby="runs-chart-title">
+        <h2 id="runs-chart-title">Duration of each run</h2>
+        <p class="hint">Measured runs in the order they ran; warm-up runs are not shown. The table under "Measured runs" lists the same values.</p>
+        <svg class="chart" role="img" aria-labelledby="runs-chart-title runs-chart-desc"
+             th:attr="viewBox='0 0 ' + ${runChart.width()} + ' ' + ${runChart.height()}">
+          <desc id="runs-chart-desc" th:text="'Median without the change ' + ${@labels.ms(v.metrics().beforeMedianNanos())} + ', with the change ' + ${@labels.ms(v.metrics().afterMedianNanos())} + '.'"></desc>
+          <g class="chart-grid">
+            <th:block th:each="t : ${runChart.yTicks()}">
+              <line th:attr="x1=${runChart.left()}, x2=${runChart.width() - runChart.right()}, y1=${t.pos()}, y2=${t.pos()}"/>
+              <text class="chart-label" text-anchor="end" th:attr="x=${runChart.left() - 6}, y=${t.pos() + 4}" th:text="${t.label()}">10 ms</text>
+            </th:block>
+          </g>
+          <line th:each="m : ${runChart.medians()}" th:class="'median median-' + ${#strings.toLowerCase(m.variant())}"
+                th:attr="x1=${runChart.left()}, x2=${runChart.width() - runChart.right()}, y1=${m.y()}, y2=${m.y()}"><title th:text="${m.label()}"></title></line>
+          <th:block th:each="d : ${runChart.dots()}">
+            <circle th:if="${d.variant() == 'BEFORE'}" class="dot dot-before" r="4" th:attr="cx=${d.x()}, cy=${d.y()}"><title th:text="${d.label()}"></title></circle>
+            <rect th:if="${d.variant() == 'AFTER'}" class="dot dot-after" width="7" height="7" th:attr="x=${d.x() - 3.5}, y=${d.y() - 3.5}"><title th:text="${d.label()}"></title></rect>
+          </th:block>
+        </svg>
+        <p class="chart-legend"><span><svg width="10" height="10" aria-hidden="true"><circle class="dot dot-before" cx="5" cy="5" r="4"/></svg> Without the change</span>
+          <span><svg width="10" height="10" aria-hidden="true"><rect class="dot dot-after" x="1.5" y="1.5" width="7" height="7"/></svg> With the change</span>
+          <span><span class="legend-line" aria-hidden="true"></span> Median</span></p>
+      </section>
+
+      <section class="card card-pad" aria-labelledby="certainty-title">
+        <h2 id="certainty-title">How certain the result is</h2>
+        <p class="certainty-numbers">
+          Ratio after / before <strong th:text="${@labels.ratio(v.verdict().ratio())}">0.22</strong>,
+          95% range <strong th:text="${@labels.ratio(v.verdict().ciLower())} + ' to ' + ${@labels.ratio(v.verdict().ciUpper())}">0.21 to 0.23</strong>
+        </p>
+        <svg class="chart" role="img" aria-labelledby="certainty-title certainty-desc"
+             th:attr="viewBox='0 0 ' + ${certainty.width()} + ' ' + ${certainty.height()}">
+          <desc id="certainty-desc" th:text="'Ratio ' + ${@labels.ratio(v.verdict().ratio())} + ' with 95% range ' + ${@labels.ratio(v.verdict().ciLower())} + ' to ' + ${@labels.ratio(v.verdict().ciUpper())} + '; the band from ' + ${neutralLower} + ' to ' + ${neutralUpper} + ' means no meaningful effect.'"></desc>
+          <rect class="band" y="8" height="56" th:attr="x=${certainty.bandX()}, width=${certainty.bandWidth()}"/>
+          <text class="chart-label" text-anchor="middle" y="20" th:attr="x=${certainty.bandX() + certainty.bandWidth() / 2}">No meaningful effect</text>
+          <line class="axis" th:attr="x1=16, x2=${certainty.width() - 16}, y1=${certainty.axisY() + 8}, y2=${certainty.axisY() + 8}"/>
+          <th:block th:each="t : ${certainty.ticks()}">
+            <text class="chart-label" text-anchor="middle" th:attr="x=${t.pos()}, y=${certainty.height() - 4}" th:text="${t.label()}">1.00</text>
+          </th:block>
+          <line class="ci" th:attr="x1=${certainty.ciX1()}, x2=${certainty.ciX2()}, y1=40, y2=40"/>
+          <line class="ci" th:attr="x1=${certainty.ciX1()}, x2=${certainty.ciX1()}, y1=35, y2=45"/>
+          <line class="ci" th:attr="x1=${certainty.ciX2()}, x2=${certainty.ciX2()}, y1=35, y2=45"/>
+          <circle class="ratio" r="4" cy="40" th:attr="cx=${certainty.ratioX()}"/>
+        </svg>
+        <ul class="checks">
+          <li th:text="${v.metrics().beforeRuns()} + ' + ' + ${v.metrics().afterRuns()} + ' runs'">10 + 10 runs</li>
+          <li th:text="'Baseline variation ' + ${@labels.percentOf(v.verdict().baselineCv())} + ' (limit ' + ${@labels.percentOf(cvLimit)} + ')'">Baseline variation 3% (limit 10%)</li>
+        </ul>
+        <details data-detail="meaning" th:attr="open=${opened.contains('meaning')} ? 'open' : null">
+          <summary>What does this mean?</summary>
+          <p>The ratio compares the typical duration with the change to the duration without it: 0.50 means twice as fast, 1.00 means no change.</p>
+          <p>The 95% range is where the true ratio lies with high confidence. If the whole range is below the band, the change helps; above it, the change hurts.</p>
+          <p>If the range crosses the band or the runs without the change varied more than the limit, the verdict is "Inconclusive".</p>
+        </details>
+      </section>
+      </th:block>
+
+      <section class="card details-card" aria-label="Details">
+        <details data-detail="runs" th:attr="open=${opened.contains('runs')} ? 'open' : null">
+          <summary>Measured runs</summary>
+          <div class="table-wrap">
+            <table class="table">
+              <caption class="visually-hidden">Every run in the order it ran, in milliseconds</caption>
+              <thead><tr><th scope="col" class="num">Run</th><th scope="col">Variant</th><th scope="col">Kind</th><th scope="col" class="num">Duration</th><th scope="col" class="num">Queries</th></tr></thead>
+              <tbody>
+              <tr th:each="r : ${v.runs()}">
+                <td class="num" th:text="${r.sequenceNo()}">1</td>
+                <td th:text="${r.variant() == 'BEFORE'} ? 'Without the change' : 'With the change'">Without the change</td>
+                <td th:text="${r.warmup()} ? 'Warm-up' : 'Measured'">Measured</td>
+                <td class="num" th:text="${@labels.ms(r.durationNanos())}">14.2 ms</td>
+                <td class="num" th:text="${r.statementCount()}">21</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details data-detail="plans" th:attr="open=${opened.contains('plans')} ? 'open' : null">
+          <summary>Execution plans before and after</summary>
+          <p class="hint" th:if="${v.beforePlans().isEmpty() and v.afterPlans().isEmpty()}">No execution plans were stored for this verification.</p>
+          <div class="plans" th:unless="${v.beforePlans().isEmpty() and v.afterPlans().isEmpty()}">
+            <div><h3>Without the change</h3>
+              <div class="code-block" th:each="p : ${v.beforePlans()}"><span class="block-label" th:text="${p.label()}">statement 1</span><pre th:text="${p.json()}">{}</pre></div></div>
+            <div><h3>With the change</h3>
+              <div class="code-block" th:each="p : ${v.afterPlans()}"><span class="block-label" th:text="${p.label()}">statement 1</span><pre th:text="${p.json()}">{}</pre></div></div>
+          </div>
+        </details>
+        <details data-detail="conditions" th:attr="open=${opened.contains('conditions')} ? 'open' : null">
+          <summary>Conditions of the run</summary>
+          <dl class="conditions">
+            <div><dt>Database copy</dt><dd th:text="${v.snapshotFile()}">petclinic-copy</dd></div>
+            <div><dt>Runs per variant</dt><dd th:text="${v.repetitions()} + ' measured, ' + ${v.warmupRuns()} + ' warm-up'">10</dd></div>
+            <div><dt>Order seed</dt><dd><code th:text="${v.orderSeed()}">1</code></dd></div>
+            <div><dt>Parameter seed</dt><dd><code th:text="${v.synthesisSeed()}">1</code></dd></div>
+            <div><dt>CPU limit</dt><dd th:text="${v.cpuLimit()} + ' CPUs'">2</dd></div>
+            <div><dt>Memory limit</dt><dd th:text="${v.memoryLimitMb()} + ' MB'">2048</dd></div>
+            <div><dt>Added network delay</dt><dd th:text="${v.latencyMs()} + ' ms per query'">0</dd></div>
+            <div><dt>Database image</dt><dd><code th:text="${v.imageDigest() != null} ? ${v.imageDigest()} : 'not recorded'">sha256:...</code></dd></div>
+          </dl>
+        </details>
+      </section>
+    </div>
+
+    <aside class="card card-pad summary-column" aria-labelledby="summary-title">
+      <h2 id="summary-title" class="visually-hidden">Summary and decision</h2>
+      <div class="chips">
+        <th:block th:if="${v.verdict() != null}" th:with="c=${@labels.verdict(v.verdict().code())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
+        <th:block th:with="c=${@labels.recommendationStatus(v.suggestion().status())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
+      </div>
+      <p class="verdict-sentence" th:if="${sentence != null}" th:text="${sentence}">The change makes the query faster.</p>
+
+      <dl class="metrics" th:if="${v.metrics() != null}" th:with="m=${v.metrics()}">
+        <div><dt>Typical duration (median)</dt><dd th:text="${@labels.ms(m.beforeMedianNanos())} + ' → ' + ${@labels.ms(m.afterMedianNanos())}">14.2 ms → 3.1 ms</dd></div>
+        <div><dt>Worst case (95th percentile)</dt><dd th:text="${@labels.ms(m.beforeP95Nanos())} + ' → ' + ${@labels.ms(m.afterP95Nanos())}">15.1 ms → 3.4 ms</dd></div>
+        <div><dt>Speedup</dt><dd th:text="${@labels.speedup(m.speedup())}">4.6x faster</dd></div>
+        <div><dt>Queries per request</dt><dd th:text="${@labels.decimal(m.beforeStatements())} + ' → ' + ${@labels.decimal(m.afterStatements())}">21 → 8</dd></div>
+      </dl>
+
+      <div class="decision" th:with="st=${v.suggestion().status()}, improves=${v.verdict() != null and v.verdict().code() == 'IMPROVES'}">
+        <th:block th:if="${techLead}">
+          <div class="decision-actions" th:if="${st == 'VERIFIED' or st == 'UNVERIFIED'}">
+            <button th:if="${st == 'VERIFIED'}" type="button" class="btn btn-primary" data-dialog-open="accept-dialog"
+                    th:disabled="${!improves}" th:attr="aria-describedby=${!improves} ? 'i08' : null">Accept</button>
+            <button type="button" class="btn btn-secondary" data-dialog-open="reject-dialog">Reject</button>
+          </div>
+          <p id="i08" class="hint" th:if="${st == 'VERIFIED' and !improves}" th:text="#{msg.I-08}">Only suggestions with the verdict "Improves" can be accepted.</p>
+          <div class="decision-actions" th:if="${st == 'ACCEPTED' or st == 'REJECTED'}">
+            <button type="button" class="btn btn-secondary" data-dialog-open="reopen-dialog">Reopen decision</button>
+          </div>
+        </th:block>
+        <th:block th:if="${v.verdict() != null and v.verdict().code() != 'IMPROVES'}">
+          <a th:if="${v.verdict().code() == 'INCONCLUSIVE' and canVerify}" class="btn btn-secondary"
+             th:href="@{${verifyUrl}(runs=${v.repetitions() * 2 > 50 ? 50 : v.repetitions() * 2})}">Verify again with more runs</a>
+          <a th:if="${v.verdict().code() != 'INCONCLUSIVE'}" class="btn btn-ghost" th:href="${problemUrl}">Try another suggestion</a>
+        </th:block>
+      </div>
+
+      <section class="history" aria-labelledby="history-title">
+        <h3 id="history-title">History</h3>
+        <ol>
+          <li th:each="h : ${history}">
+            <span th:text="${@labels.recommendationStatus(h.newStatus()).label()} + ' by ' + (${h.changedBy() != null} ? ${h.changedBy()} : 'the platform') + ', ' + ${@labels.date(h.changedAt())}">Tested by D. K., 23 Nov 2026, 10:12</span>
+            <q th:if="${h.reason() != null}" th:text="${h.reason()}">reason</q>
+          </li>
+        </ol>
+      </section>
+      <p class="safety"><svg th:replace="~{fragments/components :: icon('shield-check')}"></svg>
+        <span>The production database is not touched.</span></p>
+    </aside>
+  </div>
+
+  <th:block th:if="${techLead}">
+    <dialog id="accept-dialog" class="dialog" aria-labelledby="accept-title" th:attr="data-open-on-load=${dialog == 'accept'} ? 'true' : null">
+      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}">
+        <div class="dialog-header"><h2 id="accept-title">Accept this suggestion?</h2>
+          <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
+        <input type="hidden" name="action" value="accept">
+        <input type="hidden" name="expectedStatus" th:value="${v.suggestion().status()}">
+        <input type="hidden" name="verificationId" th:value="${v.id()}">
+        <div class="field" th:classappend="${dialog == 'accept' and dialogError != null} ? 'is-invalid'">
+          <label class="field-label" for="accept-note">Note (optional)</label>
+          <textarea id="accept-note" name="reason" class="textarea" rows="3" maxlength="600" aria-describedby="accept-error"
+                    th:text="${dialog == 'accept'} ? ${reason} : ''"></textarea>
+          <p id="accept-error" class="field-error" th:attr="hidden=${dialog == 'accept' and dialogError != null} ? null : 'hidden'">
+            <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg><span th:text="${dialogError}"></span></p>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+          <button th:replace="~{fragments/components :: submitButton('primary', 'Accept')}"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="reject-dialog" class="dialog" aria-labelledby="reject-title" th:attr="data-open-on-load=${dialog == 'reject'} ? 'true' : null">
+      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}">
+        <div class="dialog-header"><h2 id="reject-title">Reject this suggestion?</h2>
+          <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
+        <input type="hidden" name="action" value="reject">
+        <input type="hidden" name="expectedStatus" th:value="${v.suggestion().status()}">
+        <input type="hidden" name="verificationId" th:value="${v.id()}">
+        <div class="field" th:classappend="${dialog == 'reject' and dialogError != null} ? 'is-invalid'">
+          <label class="field-label" for="reject-reason">Reason</label>
+          <textarea id="reject-reason" name="reason" class="textarea" rows="3" required aria-describedby="reject-hint reject-error"
+                    th:text="${dialog == 'reject'} ? ${reason} : ''"></textarea>
+          <p id="reject-hint" class="field-hint">10 to 500 characters. The team will see it.</p>
+          <p id="reject-error" class="field-error" th:attr="hidden=${dialog == 'reject' and dialogError != null} ? null : 'hidden'">
+            <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg><span th:text="${dialogError}"></span></p>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+          <button th:replace="~{fragments/components :: submitButton('danger', 'Reject')}"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="reopen-dialog" class="dialog" aria-labelledby="reopen-title">
+      <form method="post" th:action="@{/projects/{p}/suggestions/{r}/decision(p=${projectId},r=${v.suggestion().id()})}">
+        <div class="dialog-header"><h2 id="reopen-title" th:text="#{msg.C-04.title}">Reopen the decision?</h2>
+          <button type="button" class="icon-btn" aria-label="Close" data-dialog-close><svg th:replace="~{fragments/components :: icon('x')}"></svg></button></div>
+        <p th:text="#{msg.C-04.text}">The suggestion returns to Tested (or Not tested).</p>
+        <input type="hidden" name="action" value="reopen">
+        <input type="hidden" name="expectedStatus" th:value="${v.suggestion().status()}">
+        <input type="hidden" name="verificationId" th:value="${v.id()}">
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" data-dialog-close>Cancel</button>
+          <button th:replace="~{fragments/components :: submitButton('primary', 'Reopen')}"></button>
+        </div>
+      </form>
+    </dialog>
+  </th:block>
+</th:block>
+</body>
+</html>
