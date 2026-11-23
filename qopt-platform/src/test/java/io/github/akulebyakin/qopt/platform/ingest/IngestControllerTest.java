@@ -36,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** Ingest API without a database: authentication, limits, parsing. Storage is mocked. */
+// "test-admin-password" and the token below are test-only values, not real credentials
 @WebMvcTest(controllers = IngestController.class, properties = {
         "qopt.admin.password=test-admin-password",
         "qopt.ingest.max-statements=10",

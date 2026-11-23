@@ -6,7 +6,8 @@ services:
     environment:
       POSTGRES_DB: qopt
       POSTGRES_USER: ${QOPT_DB_USER:-qopt}
-      POSTGRES_PASSWORD: ${QOPT_DB_PASSWORD:-qopt}
+      # required, no default; set it in .env (see .env.example)
+      POSTGRES_PASSWORD: ${QOPT_DB_SUPERUSER_PASSWORD:?set QOPT_DB_SUPERUSER_PASSWORD in .env}
     ports:
       - "127.0.0.1:55433:5432"
     volumes:

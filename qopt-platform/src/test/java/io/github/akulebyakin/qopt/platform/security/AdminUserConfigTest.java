@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+// "secret" below is a test-only value, not a real credential
 class AdminUserConfigTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

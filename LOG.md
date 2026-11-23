@@ -154,3 +154,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/database/**`, `README.md`, `LOG.md`.
 - Next: migrations V5-V12 and code (GitHub issues, label `database`); remove local default passwords from `application.yml`, `docker-compose.yml`, `.env.example`.
 - Open questions: (1) roles are global (as in US7.2), not per project; (2) ACCEPTED / REJECTED decision statuses read US5.2 ("decide whether to apply") as a recorded decision; (3) the refactoring of the existing V2-V4 tables (normalized workload, problem details) is needed for 3NF and changes existing code paths.
+
+## 2026-11-23 - coding role (issue #41, no default passwords, secret scan)
+- Done: removed the local default password `qopt` from `application.yml`, `docker-compose.yml` (now requires `QOPT_DB_SUPERUSER_PASSWORD`) and `.env.example` (all passwords empty, with `openssl rand -hex 16`). New `DatabaseCredentialsCheck` stops start-up with "QOPT_DB_PASSWORD must be set ..." before the data source or Flyway connect (Spring left the unresolved placeholder in place and failed later with a driver error). PetClinic bench scripts use a random password per run (`POSTGRES_PASS`) instead of `petclinic`. Test-only passwords in tests are marked as such. CI job `secret-scan`: gitleaks 8.30.1 (checksum-verified binary) over the full history on pull requests and pushes to main. README: passwords in `.env`, CI secret scan.
+- Checked: `./mvnw verify` passes. The issue's `git grep` finds nothing. Jar started without `QOPT_DB_PASSWORD` exits with the message above. Local gitleaks 8.30.1: full history clean; a throwaway clone with one commit adding a generated AWS-style key and secret reports 2 leaks and exit code 1.
+- Files: `application.yml`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `README.md`, `qopt-platform/README.md`, `qopt-platform/src/main/java/.../security/DatabaseCredentialsCheck.java`, tests under `qopt-platform/src/test/`, `bench/petclinic/{spike.sh,batchsize-check.sh,README.md}`, `LOG.md`.
+- Next: issue #42 (two database accounts).
+- Open questions: none.
