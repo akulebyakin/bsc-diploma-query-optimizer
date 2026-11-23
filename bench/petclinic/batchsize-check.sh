@@ -51,7 +51,9 @@ JARS=("$WORK"/spring-petclinic/target/spring-petclinic-*.jar)
 JAR="${JARS[0]}"
 SQL_DIR="$WORK/spring-petclinic/src/main/resources/db/postgres"
 
-docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=petclinic -e POSTGRES_USER=petclinic \
+# throwaway container: random password per run, passed to PetClinic as POSTGRES_PASS
+PG_PASSWORD="$(openssl rand -hex 16)"
+docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_USER=petclinic \
   -e POSTGRES_DB=petclinic -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
 for _ in $(seq 1 60); do docker exec "$CONTAINER" pg_isready -U petclinic -d petclinic -h 127.0.0.1 >/dev/null 2>&1 && break; sleep 1; done
 sleep 2
@@ -61,7 +63,7 @@ psql_db petclinic -q < "$HERE/scale-data.sql" >/dev/null
 log "image:             $PG_IMAGE"
 log "server:            $(psql_db petclinic -Atc 'show server_version')"
 
-POSTGRES_URL="jdbc:postgresql://localhost:$PG_PORT/petclinic" java -jar "$JAR" --spring.profiles.active=postgres \
+POSTGRES_PASS="$PG_PASSWORD" POSTGRES_URL="jdbc:postgresql://localhost:$PG_PORT/petclinic" java -jar "$JAR" --spring.profiles.active=postgres \
   --spring.sql.init.mode=never --server.port="$APP_PORT" --logging.level.org.hibernate.SQL=debug \
   --logging.level.org.hibernate.orm.jdbc.bind=trace > "$APP_LOG" 2>&1 &
 APP_PID=$!

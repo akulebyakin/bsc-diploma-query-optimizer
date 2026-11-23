@@ -27,7 +27,8 @@ Limits of the method: statement counts come from the Hibernate log, not from the
 ```bash
 git clone https://github.com/spring-projects/spring-petclinic.git
 cd spring-petclinic && git checkout 66747e344ec6d4ec5fce2c603c1b61eeeadda8ff
-docker run -d --name qopt-spike-pg -e POSTGRES_PASSWORD=petclinic -e POSTGRES_USER=petclinic \
+export PG_PASSWORD="$(openssl rand -hex 16)"   # throwaway local container
+docker run -d --name qopt-spike-pg -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_USER=petclinic \
   -e POSTGRES_DB=petclinic -p 55432:5432 postgres:18.0
 ./mvnw -q -B package -DskipTests -Dcheckstyle.skip
 # fresh database: PetClinic schema + data, then the seeded scaler from this directory
@@ -35,7 +36,7 @@ docker exec qopt-spike-pg psql -U petclinic -d postgres -c "create database scal
 cat src/main/resources/db/postgres/schema.sql src/main/resources/db/postgres/data.sql \
   | docker exec -i qopt-spike-pg psql -U petclinic -d scale_test -v ON_ERROR_STOP=1
 docker exec -i qopt-spike-pg psql -U petclinic -d scale_test -v ON_ERROR_STOP=1 < scale-data.sql
-POSTGRES_URL=jdbc:postgresql://localhost:55432/scale_test java -jar target/spring-petclinic-3.5.0-SNAPSHOT.jar \
+POSTGRES_PASS="$PG_PASSWORD" POSTGRES_URL=jdbc:postgresql://localhost:55432/scale_test java -jar target/spring-petclinic-3.5.0-SNAPSHOT.jar \
   --spring.profiles.active=postgres --server.port=18080 --logging.level.org.hibernate.SQL=debug
 ```
 Statements per request were counted from the `org.hibernate.SQL` log lines between two requests.

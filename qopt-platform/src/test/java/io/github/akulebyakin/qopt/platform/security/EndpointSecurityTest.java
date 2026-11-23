@@ -39,6 +39,7 @@ import org.springframework.web.util.pattern.PathPattern;
  * called without credentials; admin endpoints must answer 401, the ingest endpoint 401 without a project token.
  * Requests carry a valid CSRF token so that the check reaches authentication instead of stopping at CSRF (403).
  */
+// "test-admin-password" is a test-only value, not a real credential
 @WebMvcTest(properties = "qopt.admin.password=test-admin-password")
 @Import({SecurityConfig.class, IngestConfig.class})
 class EndpointSecurityTest {
