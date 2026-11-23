@@ -11,6 +11,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `LOG.md` - session journal
 - `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
+- **`docs/database/` - database design (data dictionary, logical schema, DDL, roles, test data, indexes, views, triggers, masking); start at [`docs/database/README.md`](docs/database/README.md)**
 
 ## Layout
 ```
@@ -20,6 +21,7 @@ docs/requirements/   backlog, KPI and NFR, risks
 docs/thesis/         thesis documents and notes
 docs/diagrams/       AS-IS, TO-BE, context, sequence, mockups (+ sources)
 docs/experiments/    experiment plans and results
+docs/database/       database design: dictionary, schema, DDL, roles, test data, checks
 qopt-protocol/       event contract between collector and platform
 qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
 qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
@@ -37,7 +39,7 @@ Requirements: JDK 21, Docker (integration tests and the metadata database). Modu
 docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```
-Configuration comes from environment variables; see `.env.example`.
+Configuration comes from environment variables; see `.env.example`. Real keys and passwords are never committed; `.env` is git-ignored. The remaining local-development defaults are being removed (see `docs/database/security.md`, section 4).
 
 With colima, Testcontainers needs the socket location:
 ```bash
