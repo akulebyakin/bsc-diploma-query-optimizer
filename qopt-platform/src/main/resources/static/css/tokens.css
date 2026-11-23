@@ -1,0 +1,165 @@
+/*
+ * Design tokens of the UX specification, sections 6.2-6.4 (decisions D19, D20).
+ * Names follow the Figma variables: color.text.primary -> --color-text-primary.
+ * Colour values are the two palettes of docs/ux/tools/contrast.py; change them only there and here together.
+ * Light is the default; Dark follows the system setting (prefers-color-scheme) or data-theme="dark" on <html>.
+ */
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --color-bg-page: #F7F8FA;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-subtle: #F1F3F6;
+  --color-bg-sidebar: #F3F4F7;
+  --color-border-default: #E4E7EC;
+  --color-border-control: #7D8592;
+  --color-text-primary: #14171C;
+  --color-text-secondary: #4A5260;
+  --color-text-muted: #646C79;
+  --color-text-on-action: #FFFFFF;
+  --color-action-primary: #3554F0;
+  --color-action-primary-hover: #2742CC;
+  --color-nav-active-bg: #E9ECF1;
+  --color-indicator: #14171C;
+  --color-overlay-scrim: #14171C;
+  --color-success-text: #0E6E3D;
+  --color-success-bg: #EDF8F2;
+  --color-success-strong: #15803D;
+  --color-danger-text: #A8231A;
+  --color-danger-bg: #FEF1F0;
+  --color-danger-strong: #C4291D;
+  --color-warning-text: #844600;
+  --color-warning-bg: #FFF5E3;
+  --color-info-text: #1849A9;
+  --color-info-bg: #EEF4FF;
+  --color-neutral-text: #3F4652;
+  --color-neutral-bg: #F1F3F6;
+  --color-type-nplusone-text: #6526B8;
+  --color-type-nplusone-bg: #F5EFFF;
+  --color-type-fullscan-text: #0B5A80;
+  --color-type-fullscan-bg: #EAF5FB;
+
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --type-display: 600 22px/28px var(--font-sans);
+  --type-title: 600 16px/24px var(--font-sans);
+  --type-subtitle: 600 14px/20px var(--font-sans);
+  --type-metric: 600 18px/24px var(--font-sans);
+  --type-body: 400 13px/20px var(--font-sans);
+  --type-body-strong: 500 13px/20px var(--font-sans);
+  --type-caption: 400 12px/16px var(--font-sans);
+  --type-caption-strong: 500 12px/16px var(--font-sans);
+  --type-code: 400 12px/18px var(--font-mono);
+
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-48: 48px;
+
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-chip: 6px;
+
+  --size-button-default: 32px;
+  --size-button-large: 40px;
+  --size-sidebar: 200px;
+  --size-detail-pane: 368px;
+  --size-summary-column: 340px;
+  --size-target-min: 24px;
+
+  --shadow-overlay: 0 4px 16px color-mix(in srgb, var(--color-overlay-scrim) 8%, transparent),
+    0 1px 2px color-mix(in srgb, var(--color-overlay-scrim) 6%, transparent);
+  --overlay-scrim-opacity: 0.4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg-page: #0E1014;
+    --color-bg-surface: #15181E;
+    --color-bg-subtle: #1C2028;
+    --color-bg-sidebar: #111318;
+    --color-border-default: #272C35;
+    --color-border-control: #6E7787;
+    --color-text-primary: #ECEEF2;
+    --color-text-secondary: #A6AEBB;
+    --color-text-muted: #8D95A3;
+    --color-text-on-action: #0B0D10;
+    --color-action-primary: #5CC8FF;
+    --color-action-primary-hover: #8FD9FF;
+    --color-nav-active-bg: #232831;
+    --color-indicator: #ECEEF2;
+    --color-overlay-scrim: #000000;
+    --color-success-text: #5ED69C;
+    --color-success-bg: #10281D;
+    --color-success-strong: #3CC983;
+    --color-danger-text: #FF8F86;
+    --color-danger-bg: #331718;
+    --color-danger-strong: #FF6F64;
+    --color-warning-text: #F3C46D;
+    --color-warning-bg: #2C2312;
+    --color-info-text: #8FB6FF;
+    --color-info-bg: #162139;
+    --color-neutral-text: #C5CBD5;
+    --color-neutral-bg: #232831;
+    --color-type-nplusone-text: #C9AEFF;
+    --color-type-nplusone-bg: #251C3B;
+    --color-type-fullscan-text: #7FD3F4;
+    --color-type-fullscan-bg: #0F2832;
+    --overlay-scrim-opacity: 0.6;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg-page: #0E1014;
+  --color-bg-surface: #15181E;
+  --color-bg-subtle: #1C2028;
+  --color-bg-sidebar: #111318;
+  --color-border-default: #272C35;
+  --color-border-control: #6E7787;
+  --color-text-primary: #ECEEF2;
+  --color-text-secondary: #A6AEBB;
+  --color-text-muted: #8D95A3;
+  --color-text-on-action: #0B0D10;
+  --color-action-primary: #5CC8FF;
+  --color-action-primary-hover: #8FD9FF;
+  --color-nav-active-bg: #232831;
+  --color-indicator: #ECEEF2;
+  --color-overlay-scrim: #000000;
+  --color-success-text: #5ED69C;
+  --color-success-bg: #10281D;
+  --color-success-strong: #3CC983;
+  --color-danger-text: #FF8F86;
+  --color-danger-bg: #331718;
+  --color-danger-strong: #FF6F64;
+  --color-warning-text: #F3C46D;
+  --color-warning-bg: #2C2312;
+  --color-info-text: #8FB6FF;
+  --color-info-bg: #162139;
+  --color-neutral-text: #C5CBD5;
+  --color-neutral-bg: #232831;
+  --color-type-nplusone-text: #C9AEFF;
+  --color-type-nplusone-bg: #251C3B;
+  --color-type-fullscan-text: #7FD3F4;
+  --color-type-fullscan-bg: #0F2832;
+  --overlay-scrim-opacity: 0.6;
+}
