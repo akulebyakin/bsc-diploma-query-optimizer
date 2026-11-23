@@ -553,7 +553,7 @@ Triggers: `index_recommendation_kind`
 |---|---|---|---|---|---|---|
 | `recommendation_id` | bigint | yes | PK, FK → recommendation(id) |  |  | Recommendation |
 | `association` | character varying(300) |  |  |  |  | Entity association, e.g. Pet.visits; NULL if not resolved |
-| `parent_table` | character varying(63) | yes |  |  |  | Table of the parent entity |
+| `parent_table` | character varying(63) |  |  |  |  | Table of the parent entity; NULL if not resolved (no catalog foreign key on the analysis copy and no parent statement) |
 | `child_table` | character varying(63) | yes |  |  |  | Table of the repeated statement |
 | `fk_column` | character varying(63) | yes |  |  |  | Foreign key column of the child table |
 | `batch_size` | integer |  |  |  | `((batch_size >= 2))` | Proposed batch fetch size (@BatchSize); NULL for a fetch join |

@@ -21,7 +21,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Reads stored statements for the analysis and stores its results (V4). */
+/** Reads stored statements for the analysis and stores its results (V8 structure, docs/database/design.md). */
 @Repository
 public class AnalysisRepository {
 
@@ -160,104 +160,149 @@ public class AnalysisRepository {
     }
 
     /**
-     * Stores the results of a new run in one transaction. Problems and recommendations are upserted by key, so their
-     * ids stay the same across runs and their status is kept; open problems that this run did not detect become
-     * {@code NOT_DETECTED}, and a detected {@code NOT_DETECTED} problem is {@code OPEN} again. Returns the stored run.
+     * Stores the results of a new run in one transaction (V8 structure): the run row, problem upserts by key (ids and
+     * status kept across runs), one {@code problem_detection} row with its evidence per detected problem, and
+     * recommendation upserts by key with their detail row. Open problems that this run did not detect become
+     * {@code NOT_DETECTED} and keep their earlier detections; a detected {@code NOT_DETECTED} problem is
+     * {@code OPEN} again. Returns the stored run.
      */
     @Transactional
     public AnalysisRun saveRun(AnalysisRun run, List<ProblemDraft> drafts) {
-        jdbc.queryForObject("SELECT id FROM project WHERE id = ? FOR UPDATE", Long.class, run.projectId());
+        long projectId = run.projectId();
+        jdbc.queryForObject("SELECT id FROM project WHERE id = ? FOR UPDATE", Long.class, projectId);
         Long runId = jdbc.queryForObject("""
                 INSERT INTO analysis_run (project_id, started_at, finished_at, statements, requests,
                                           n_plus_one_threshold, full_scan_row_threshold, full_scan_status,
                                           full_scan_note, plans_explained, plans_failed)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
-                run.projectId(), Timestamp.from(run.startedAt()), Timestamp.from(run.finishedAt()), run.statements(),
+                projectId, Timestamp.from(run.startedAt()), Timestamp.from(run.finishedAt()), run.statements(),
                 run.requests(), run.nPlusOneThreshold(), run.fullScanRowThreshold(), run.fullScanStatus(),
                 run.fullScanNote(), run.plansExplained(), run.plansFailed());
-        jdbc.update("UPDATE problem SET status = 'NOT_DETECTED' WHERE project_id = ? AND status = 'OPEN'",
-                run.projectId());
+        jdbc.update("""
+                UPDATE problem SET status = 'NOT_DETECTED', updated_at = now()
+                WHERE project_id = ? AND status = 'OPEN'""", projectId);
         for (ProblemDraft draft : drafts) {
             Problem p = draft.problem();
-            Problem.NPlusOne n = p.nPlusOne();
-            Problem.FullScan f = p.fullScan();
             String problemKey = p.key();
             Long problemId = jdbc.queryForObject("""
-                    INSERT INTO problem (project_id, problem_key, analysis_run_id, type, status, endpoint, fingerprint,
-                                         statement_sql, calls, total_duration_ns, share_of_endpoint_time,
-                                         location_class, location_method, location_line, parent_sql, repeat_max,
-                                         repeat_median, affected_requests, table_schema, table_name, table_rows,
-                                         plan_rows, scan_filter)
-                    VALUES (?, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO problem (project_id, problem_key, type, status, fingerprint_id, endpoint_id,
+                                         code_location_id)
+                    VALUES (?, ?, ?, 'OPEN', ?, ?, ?)
                     ON CONFLICT (project_id, problem_key) DO UPDATE SET
-                        analysis_run_id = EXCLUDED.analysis_run_id,
                         status = CASE WHEN problem.status = 'NOT_DETECTED' THEN 'OPEN' ELSE problem.status END,
-                        statement_sql = EXCLUDED.statement_sql, calls = EXCLUDED.calls,
-                        total_duration_ns = EXCLUDED.total_duration_ns,
-                        share_of_endpoint_time = EXCLUDED.share_of_endpoint_time,
-                        location_class = EXCLUDED.location_class, location_method = EXCLUDED.location_method,
-                        location_line = EXCLUDED.location_line, parent_sql = EXCLUDED.parent_sql,
-                        repeat_max = EXCLUDED.repeat_max, repeat_median = EXCLUDED.repeat_median,
-                        affected_requests = EXCLUDED.affected_requests, table_rows = EXCLUDED.table_rows,
-                        plan_rows = EXCLUDED.plan_rows, scan_filter = EXCLUDED.scan_filter
+                        code_location_id = EXCLUDED.code_location_id,
+                        last_detected_at = now(), updated_at = now()
                     RETURNING id""",
-                    Long.class,
-                    run.projectId(), problemKey, runId, p.type(), p.endpoint(), p.fingerprint(), p.statementSql(),
-                    p.calls(), p.totalDurationNanos(), p.shareOfEndpointTime(),
-                    p.location().className(), p.location().methodName(), p.location().lineNumber(),
-                    n == null ? null : n.parentSql(), n == null ? null : n.repeatMax(),
-                    n == null ? null : n.repeatMedian(), n == null ? null : n.affectedRequests(),
-                    f == null ? null : f.schema(), f == null ? null : f.table(), f == null ? null : f.tableRows(),
-                    f == null ? null : f.planRows(), f == null ? null : f.filter());
-            for (Recommendation r : draft.recommendations()) {
+                    Long.class, projectId, problemKey, p.type(), fingerprintId(projectId, p.fingerprint()),
+                    p.endpoint() == null ? null : endpointId(projectId, p.endpoint()),
+                    locationId(projectId, p.location()));
+            jdbc.update("""
+                    INSERT INTO problem_detection (problem_id, analysis_run_id, project_id, calls, total_duration_ns,
+                                                   share_of_endpoint_time)
+                    VALUES (?, ?, ?, ?, ?, ?)""",
+                    problemId, runId, projectId, p.calls(), p.totalDurationNanos(), p.shareOfEndpointTime());
+            if (p.nPlusOne() != null) {
+                Problem.NPlusOne n = p.nPlusOne();
                 jdbc.update("""
-                        INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, status, summary,
-                                                    index_ddl, before_sql, after_sql_template, after_sql_note,
-                                                    parent_sql, child_table, fk_column, parent_table, association,
-                                                    batch_size, orm_changes)
-                        VALUES (?, ?, ?, ?, 'UNVERIFIED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
-                        ON CONFLICT (project_id, recommendation_key) DO UPDATE SET
-                            summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql,
-                            after_sql_template = EXCLUDED.after_sql_template,
-                            after_sql_note = EXCLUDED.after_sql_note, parent_sql = EXCLUDED.parent_sql,
-                            child_table = EXCLUDED.child_table, fk_column = EXCLUDED.fk_column,
-                            parent_table = EXCLUDED.parent_table, association = EXCLUDED.association,
-                            batch_size = EXCLUDED.batch_size, orm_changes = EXCLUDED.orm_changes""", ps -> {
-                    ps.setLong(1, run.projectId());
-                    ps.setLong(2, problemId);
-                    ps.setString(3, r.key(problemKey));
-                    ps.setString(4, r.kind());
-                    ps.setString(5, r.summary());
-                    ps.setString(6, r.indexDdl());
-                    ps.setString(7, r.beforeSql());
-                    ps.setString(8, r.afterSqlTemplate());
-                    ps.setString(9, r.afterSqlNote());
-                    ps.setString(10, r.parentSql());
-                    ps.setString(11, r.childTable());
-                    ps.setString(12, r.fkColumn());
-                    ps.setString(13, r.parentTable());
-                    ps.setString(14, r.association());
-                    if (r.batchSize() == null) {
-                        ps.setNull(15, Types.INTEGER);
-                    } else {
-                        ps.setInt(15, r.batchSize());
-                    }
-                    ps.setString(16, r.ormChanges() == null ? null : json.writeValueAsString(r.ormChanges()));
-                });
+                        INSERT INTO n_plus_one_evidence (problem_id, analysis_run_id, parent_fingerprint_id,
+                                                         repeat_max, repeat_median, affected_requests)
+                        VALUES (?, ?, ?, ?, ?, ?)""",
+                        problemId, runId, n.parentSql() == null ? null
+                                : fingerprintId(projectId, Fingerprints.of(n.parentSql())),
+                        n.repeatMax(), n.repeatMedian(), n.affectedRequests());
+            }
+            if (p.fullScan() != null) {
+                Problem.FullScan f = p.fullScan();
+                jdbc.update("""
+                        INSERT INTO full_scan_evidence (problem_id, analysis_run_id, table_schema, table_name,
+                                                        table_rows, plan_rows, scan_filter)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter());
+            }
+            for (Recommendation r : draft.recommendations()) {
+                saveRecommendation(projectId, problemId, problemKey, p, r);
             }
         }
-        return latestRun(run.projectId()).orElseThrow();
+        return latestRun(projectId).orElseThrow();
+    }
+
+    private void saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
+        Long id = jdbc.queryForObject("""
+                INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, status, summary,
+                                            before_sql)
+                VALUES (?, ?, ?, ?, 'UNVERIFIED', ?, ?)
+                ON CONFLICT (project_id, recommendation_key) DO UPDATE SET
+                    summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql, updated_at = now()
+                RETURNING id""", Long.class,
+                projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql());
+        if (Recommendation.CREATE_INDEX.equals(r.kind())) {
+            jdbc.update("""
+                    INSERT INTO index_recommendation (recommendation_id, table_schema, table_name, index_ddl)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT (recommendation_id) DO UPDATE SET table_schema = EXCLUDED.table_schema,
+                        table_name = EXCLUDED.table_name, index_ddl = EXCLUDED.index_ddl""",
+                    id, p.fullScan().schema(), p.fullScan().table(), r.indexDdl());
+        } else if (Recommendation.N_PLUS_ONE_FIX.equals(r.kind())) {
+            jdbc.update("""
+                    INSERT INTO orm_fix_recommendation (recommendation_id, association, parent_table, child_table,
+                        fk_column, batch_size, after_sql_template, after_sql_note, supporting_index_ddl, orm_changes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+                    ON CONFLICT (recommendation_id) DO UPDATE SET association = EXCLUDED.association,
+                        parent_table = EXCLUDED.parent_table, child_table = EXCLUDED.child_table,
+                        fk_column = EXCLUDED.fk_column, batch_size = EXCLUDED.batch_size,
+                        after_sql_template = EXCLUDED.after_sql_template, after_sql_note = EXCLUDED.after_sql_note,
+                        supporting_index_ddl = EXCLUDED.supporting_index_ddl, orm_changes = EXCLUDED.orm_changes""",
+                    ps -> {
+                        ps.setLong(1, id);
+                        ps.setString(2, r.association());
+                        ps.setString(3, r.parentTable());
+                        ps.setString(4, r.childTable());
+                        ps.setString(5, r.fkColumn());
+                        if (r.batchSize() == null) {
+                            ps.setNull(6, Types.INTEGER);
+                        } else {
+                            ps.setInt(6, r.batchSize());
+                        }
+                        ps.setString(7, r.afterSqlTemplate());
+                        ps.setString(8, r.afterSqlNote());
+                        ps.setString(9, r.indexDdl());
+                        ps.setString(10, json.writeValueAsString(r.ormChanges() == null ? List.of() : r.ormChanges()));
+                    });
+        }
+    }
+
+    /** Id of a stored fingerprint; every fingerprint the analysis sees comes from stored statements. */
+    private long fingerprintId(long projectId, String fingerprint) {
+        return jdbc.queryForObject("SELECT id FROM query_fingerprint WHERE project_id = ? AND fingerprint = ?",
+                Long.class, projectId, fingerprint);
+    }
+
+    private Long endpointId(long projectId, String name) {
+        return jdbc.queryForObject("SELECT id FROM endpoint WHERE project_id = ? AND name = ?", Long.class,
+                projectId, name);
+    }
+
+    private Long locationId(long projectId, StatementRow.Location location) {
+        if (location == null || !location.known() || location.methodName() == null) {
+            return null;
+        }
+        return jdbc.query("""
+                SELECT id FROM code_location
+                WHERE project_id = ? AND class_name = ? AND method_name = ? AND line_number = ?""",
+                (rs, n) -> rs.getLong(1), projectId, location.className(), location.methodName(),
+                location.lineNumber() == null ? -1 : location.lineNumber()).stream().findFirst().orElse(null);
     }
 
     public Optional<AnalysisRun> latestRun(long projectId) {
         return jdbc.query("""
                 SELECT r.*,
-                       (SELECT count(*) FROM problem p
-                        WHERE p.analysis_run_id = r.id AND p.type = 'N_PLUS_ONE' AND p.status <> 'NOT_DETECTED') AS np,
-                       (SELECT count(*) FROM problem p
-                        WHERE p.analysis_run_id = r.id AND p.type = 'FULL_SCAN' AND p.status <> 'NOT_DETECTED') AS fs,
+                       (SELECT count(*) FROM problem_detection d JOIN problem p ON p.id = d.problem_id
+                        WHERE d.analysis_run_id = r.id AND p.type = 'N_PLUS_ONE' AND p.status <> 'NOT_DETECTED') AS np,
+                       (SELECT count(*) FROM problem_detection d JOIN problem p ON p.id = d.problem_id
+                        WHERE d.analysis_run_id = r.id AND p.type = 'FULL_SCAN' AND p.status <> 'NOT_DETECTED') AS fs,
                        (SELECT count(*) FROM recommendation c JOIN problem p ON p.id = c.problem_id
-                        WHERE p.analysis_run_id = r.id AND p.status <> 'NOT_DETECTED') AS recs
+                        JOIN problem_detection d ON d.problem_id = p.id AND d.analysis_run_id = r.id
+                        WHERE p.status <> 'NOT_DETECTED') AS recs
                 FROM analysis_run r WHERE r.project_id = ? ORDER BY r.id DESC LIMIT 1""",
                 (rs, n) -> new AnalysisRun(rs.getLong("id"), rs.getLong("project_id"),
                         rs.getTimestamp("started_at").toInstant(), rs.getTimestamp("finished_at").toInstant(),
@@ -268,27 +313,58 @@ public class AnalysisRepository {
                 projectId).stream().findFirst();
     }
 
-    /** Problems of the project; each filter is ignored when null. Ordered by endpoint, then share of time. */
+    /**
+     * Problems of the project with the metrics and details of their latest detection; each filter is ignored when
+     * null. Ordered by endpoint, then share of time.
+     */
     public List<Problem> problems(long projectId, String endpoint, String type, String status) {
         return jdbc.query("""
-                SELECT * FROM problem
-                WHERE project_id = ?
-                  AND (?::text IS NULL OR endpoint = ?)
-                  AND (?::text IS NULL OR type = ?)
-                  AND (?::text IS NULL OR status = ?)
-                ORDER BY endpoint NULLS LAST, share_of_endpoint_time DESC, id""",
+                SELECT p.id, p.type, p.status, e.name AS endpoint, f.fingerprint, f.fingerprint_sql AS statement_sql,
+                       d.calls, d.total_duration_ns, d.share_of_endpoint_time,
+                       l.class_name AS location_class, l.method_name AS location_method, l.line_number AS location_line,
+                       pf.fingerprint_sql AS parent_sql, n.repeat_max, n.repeat_median, n.affected_requests,
+                       s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter
+                FROM problem p
+                JOIN query_fingerprint f ON f.id = p.fingerprint_id
+                JOIN LATERAL (SELECT * FROM problem_detection x WHERE x.problem_id = p.id
+                              ORDER BY x.analysis_run_id DESC LIMIT 1) d ON true
+                LEFT JOIN endpoint e ON e.id = p.endpoint_id
+                LEFT JOIN code_location l ON l.id = p.code_location_id
+                LEFT JOIN n_plus_one_evidence n
+                       ON n.problem_id = d.problem_id AND n.analysis_run_id = d.analysis_run_id
+                LEFT JOIN query_fingerprint pf ON pf.id = n.parent_fingerprint_id
+                LEFT JOIN full_scan_evidence s
+                       ON s.problem_id = d.problem_id AND s.analysis_run_id = d.analysis_run_id
+                WHERE p.project_id = ?
+                  AND (?::text IS NULL OR e.name = ?)
+                  AND (?::text IS NULL OR p.type = ?)
+                  AND (?::text IS NULL OR p.status = ?)
+                ORDER BY e.name NULLS LAST, d.share_of_endpoint_time DESC, p.id""",
                 (rs, n) -> problem(rs), projectId, endpoint, endpoint, type, type, status, status);
     }
 
-    /** Recommendations of the project; each filter is ignored when null. */
+    /** Recommendations of the project with their detail row; each filter is ignored when null. */
     public List<Recommendation> recommendations(long projectId, Long problemId, String kind, String status) {
         return jdbc.query("""
-                SELECT * FROM recommendation
-                WHERE project_id = ?
-                  AND (?::bigint IS NULL OR problem_id = ?)
-                  AND (?::text IS NULL OR kind = ?)
-                  AND (?::text IS NULL OR status = ?)
-                ORDER BY problem_id, id""",
+                SELECT c.id, c.problem_id, c.kind, c.status, c.summary,
+                       coalesce(i.index_ddl, o.supporting_index_ddl) AS index_ddl, c.before_sql,
+                       o.after_sql_template, o.after_sql_note, pf.fingerprint_sql AS parent_sql, o.child_table,
+                       o.fk_column, o.parent_table, o.association, o.batch_size, o.orm_changes
+                FROM recommendation c
+                LEFT JOIN index_recommendation i ON i.recommendation_id = c.id
+                LEFT JOIN orm_fix_recommendation o ON o.recommendation_id = c.id
+                LEFT JOIN LATERAL (SELECT n.parent_fingerprint_id
+                                   FROM problem_detection d
+                                   JOIN n_plus_one_evidence n
+                                     ON n.problem_id = d.problem_id AND n.analysis_run_id = d.analysis_run_id
+                                   WHERE d.problem_id = c.problem_id
+                                   ORDER BY d.analysis_run_id DESC LIMIT 1) ne ON true
+                LEFT JOIN query_fingerprint pf ON pf.id = ne.parent_fingerprint_id
+                WHERE c.project_id = ?
+                  AND (?::bigint IS NULL OR c.problem_id = ?)
+                  AND (?::text IS NULL OR c.kind = ?)
+                  AND (?::text IS NULL OR c.status = ?)
+                ORDER BY c.problem_id, c.id""",
                 (rs, n) -> recommendation(rs), projectId, problemId, problemId, kind, kind, status, status);
     }
 

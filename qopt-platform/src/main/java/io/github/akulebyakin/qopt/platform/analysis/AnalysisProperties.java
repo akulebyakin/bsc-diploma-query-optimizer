@@ -28,11 +28,13 @@ public record AnalysisProperties(
         @DefaultValue("1000") int maxFingerprints) {
 
     public AnalysisProperties {
-        if (nPlusOneThreshold < 1) {
-            throw new IllegalArgumentException("qopt.analysis.n-plus-one-threshold must be at least 1");
+        // same bounds as the CHECK constraints of analysis_run (V8): a wrong value stops start-up instead of
+        // failing when a run is stored; one repeat is not an N+1 pattern
+        if (nPlusOneThreshold < 2) {
+            throw new IllegalArgumentException("qopt.analysis.n-plus-one-threshold must be at least 2");
         }
-        if (fullScanRowThreshold < 0) {
-            throw new IllegalArgumentException("qopt.analysis.full-scan-row-threshold must not be negative");
+        if (fullScanRowThreshold < 1) {
+            throw new IllegalArgumentException("qopt.analysis.full-scan-row-threshold must be at least 1");
         }
         if (maxFingerprints < 1) {
             throw new IllegalArgumentException("qopt.analysis.max-fingerprints must be at least 1");
