@@ -13,9 +13,9 @@ Built from `ux-specification.md` section 6: Workbench layout (decision D19, PR #
 | 02 Components | Every component of 6.5 with variants, states, description and a rule annotation; Lucide icon set | done (#55) |
 | 03 Scenarios | SC1-SC3 step cards with alternative and error branches; every screen name links to its frame | done (#57) |
 | 04 Navigation | Sitemap linked to frames, page states (3.4), role matrix (3.3) | done (#57) |
-| 05 Screens | SCR-01 to SCR-14 with all states (88 frames in 14 sections) and a "Dark mode (preview)" section with 6 frames | done (#56, #79) |
-| 06 Prototype | 33 frames, start points SC1 Connect, SC2 Verify, SC3 Decide | done (#57) |
-| 07 Accessibility | Focus order, landmarks, headings, target sizes, checklist | #63 |
+| 05 Screens | SCR-01 to SCR-14 with all states (90 frames in 14 sections) and a "Dark mode (preview)" section with 6 frames | done (#56, #79); ERR-09 rejected and S-02 added |
+| 06 Prototype | 34 frames, start points SC1 Connect, SC2 Verify, SC3 Decide; Smart Animate transitions (6.7) | done (#57); motion added |
+| 07 Accessibility | Four annotated boards (focus order, landmarks, headings, target sizes) and the checklist of section 12 as a board | done (#63) |
 
 ## Foundations
 - **Variables.** Collection `Color` (modes **Light** and **Dark**, 31 variables; new roles `color/indicator` for selection and progress marks and `color/overlay/scrim` for dialog scrims), collection `Typography` (font family and style variables used by every text style), `Spacing` (4, 8, 12, 16, 24, 32, 48), `Radius` (control 4, card 6, chip 999), `Size` (button heights 32 and 40, icon 16 and 20, sidebar 200, detail pane 368, summary column 340, minimum target 24). Every variable has an explicit scope and the web code syntax `var(--color-text-primary)`.
@@ -37,7 +37,7 @@ Every component set has a description (purpose, screens, reason) and a Figma ann
 - Contrast values on the board are copied from the script output; the script passes (exit code 0).
 
 ## Screens (page 05)
-Every frame is 1440 x 900, built only from page 02 components and the variables of page 01 (a script found no unbound colour on page 05), carries the tag "Example values, not measurements" and an annotation `step | stories | why (decision) | interactions`. Frame names follow `SCR-xx Name / State`, with the message ID in the state.
+Every frame is 1440 x 900, built only from page 02 components and the variables of page 01 (a script found no unbound colour on page 05), carries the tag "Example values, not measurements" and an annotation `Step: ... | Story: ... | Why: ...` followed by the message ID, the interactions and the example values; every one of the 96 annotations on page 05 (and their copies on page 06) has all three parts. The sidebar shows "Administration" only for the Administrator role (Sidebar property `Show Administration`, section 3.3), and the avatar initials match the signed-in user of the frame (A. P., D. K., M. S.). Frame names follow `SCR-xx Name / State`, with the message ID in the state.
 
 | Screen | Frames (states) |
 |---|---|
@@ -45,11 +45,11 @@ Every frame is 1440 x 900, built only from page 02 components and the variables 
 | SCR-02 Projects | Filled (Administrator); Filled (Developer); E-01; E-02 |
 | SCR-03 Register project | Form; V-04; V-05; ERR-03; Submitting; Access key and S-01; Access key and ERR-04; C-01 |
 | SCR-04 Connection | Waiting (Developer); I-04; S-03; Administrator view; C-02 |
-| SCR-05 Problems | Filled; Problem selected (detail pane); Loading; E-03; E-04; E-05; ERR-11; I-03 |
+| SCR-05 Problems | Filled; Problem selected (detail pane); Loading; E-03; E-04; E-05; ERR-11; I-03; S-02 Copied |
 | SCR-06 Problem details | N+1 with suggestions; Full table scan with plan expanded; I-05; I-06; AI assistant turned on |
 | SCR-07 Verify suggestion | Prefilled; V-07; V-08; V-09; ERR-05 (Developer); ERR-05 (DBA); ERR-06; ERR-07; ERR-08; Submitting |
 | SCR-08 Verification progress | Queued; Running step 3 of 4; C-03; ERR-10; ERR-12; I-07; ERR-13 |
-| SCR-09 Verification result | Improves (Developer); Improves (Tech lead); No meaningful effect; Makes it worse; Inconclusive (I-08); Accept dialog; Reject V-10; Reject V-11; ERR-09; S-04; S-05; Details expanded; C-04 |
+| SCR-09 Verification result | Improves (Developer); Improves (Tech lead); No meaningful effect; Makes it worse; Inconclusive (I-08); Accept dialog; Reject V-10; Reject V-11; ERR-09 (accepted); ERR-09 (rejected); S-04; S-05; Details expanded; C-04 |
 | SCR-10 Suggestions | Filled; E-06 |
 | SCR-11 Verifications | Filled; E-07 |
 | SCR-12 Database copies | Filled (DBA); Filled (Developer); E-08; Add database copy; V-12; ERR-14; ERR-15 |
@@ -71,11 +71,27 @@ Start points (open in the Figma prototype viewer; signing in with access to the 
 - [SC2 Verify](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-240&starting-point-node-id=64%3A240): SCR-05 -> detail pane -> SCR-06 -> SCR-07 -> SCR-08 -> SCR-09 Improves. Branches: E-04, V-08, ERR-05, C-03, ERR-10, Inconclusive (back to SCR-06).
 - [SC3 Decide](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-570&starting-point-node-id=64%3A570): SCR-10 -> SCR-09 tech lead -> details -> Accept -> S-04, or Reject (V-10) -> S-05. Branches: ERR-09; Inconclusive with I-08 is reachable from SC2.
 
-**How to view:** open a start point, click buttons and rows as a user would. Timed steps advance by themselves (SCR-04 waiting 4 s, SCR-08 running 6 s). Error branches use hotspots named in the frame's annotation (Dev Mode or the annotation layer), for example "click the Password label to see ERR-01". The sidebar and breadcrumbs work on every frame. Frames on page 06 are copies of page 05 frames with the same names and annotations, plus a "Prototype:" annotation.
+**How to view:** open a start point, click buttons and rows as a user would. Timed steps advance by themselves (SCR-04 waiting 4 s; SCR-08 step 3 for 3 s, then step 4 for 3 s). Error branches use hotspots named in the frame's annotation (Dev Mode or the annotation layer), for example "click the Password label to see ERR-01". The sidebar and breadcrumbs work on every frame. Frames on page 06 are copies of page 05 frames with the same names and annotations, plus a "Prototype:" annotation.
 
 Interactive components: Button (hover, press), Icon button, Tab, Filter and Checkbox change variant on hover. Dialogs are full frames with a scrim, so the click path stays a simple navigation.
 
-Checked with a script: 351 links on 33 frames, no frame without an outgoing link, every frame except the SC1 start is reachable.
+**Transitions (section 6.7, D22).** The values are the CSS motion tokens of the build:
+| Where | Transition |
+|---|---|
+| SCR-05 row -> detail pane, Close details -> list | Smart Animate 200 ms, ease out: the pane slides in by 16 px and fades in, the table narrows (the list frame holds the pane at opacity 0, 16 px to the right, under the table) |
+| Accept and Reject -> dialog; dialog -> back | Smart Animate 180 ms, ease out: the scrim fades, the dialog fades and grows from 96 % (the tech lead frame holds the dialog at opacity 0 and 96 %) |
+| Dialog -> S-04 / S-05 | Smart Animate 200 ms, ease out: dialog and scrim fade out, the toast rises by 16 px and fades in |
+| Banners ERR-09, ERR-10 | Smart Animate 200 ms, ease out: the banner fades in, the content below moves down |
+| SCR-08 step 3 -> step 4 -> result | Smart Animate 200 ms, ease in and out between the steps; ease out into the result, where the verdict fades in |
+| Measured runs: expand and collapse | Smart Animate 200 ms, ease in and out |
+| Button and icon button | Hover and press: Smart Animate 120 ms, ease out (component variants on page 02) |
+| Other page changes | Dissolve 200 ms, ease out |
+
+Charts and numbers are not animated. Figma has no "reduce motion" setting for prototypes; the rule is in the build.
+A frame export of the prototype was not possible: the export of the Figma connection renders keyframe animation only,
+not prototype transitions, so the recording in the pull request shows the same transitions in the build.
+
+Checked with a script: 238 navigation links on 34 frames, no frame without an outgoing link, every frame except the SC1 start is reachable.
 
 ## Exports
 - `figma/foundations.png`: page 01 at 1x (1440 x 3527 px).
@@ -83,8 +99,9 @@ Checked with a script: 351 links on 33 frames, no frame without an outgoing link
 - Three more key frames for the PDF: `SCR-05 Problems - Loading`, `SCR-05 Problems - E-04 Filters match nothing`, `SCR-02 Projects - E-01 No projects (Administrator)`.
 - `figma/scenarios.png`, `figma/navigation.png`: pages 03 and 04 at 1x.
 - `figma/screens/dark/*.png`: the 6 Dark preview frames at 1x.
+- `figma/accessibility/checklist.png`: the checklist of section 12 as a board on page 07 (Design and Build status and evidence per row).
 - `figma/accessibility/*.png`: the four boards of page 07 (issue #63): SCR-01, SCR-05 with the detail pane, SCR-07 and SCR-09 (tech lead), each a copy of the page 05 frame with an annotation layer (numbered focus order in document order, landmarks, heading levels, text alternatives) and a notes panel (accessible names, target sizes, other checks, measured text contrast). Contrast of every text layer on these frames and on their Dark previews was computed in Figma from the resolved `Color` variables: 9 frames, lowest 5.30:1 (Light) and 5.89:1 (Dark), no text under 4.5:1. Where the build differs from the frame (breadcrumb links, details summaries of SCR-09, no Copy on the SCR-07 change block), the notes say so.
-- `figma/screens/*.png`: 20 key frames of page 05 at 1x (1440 x 900), file names = frame names with " / " written as " - " (SCR-01 Default, V-01 and V-03, ERR-01; SCR-03 V-05, access key; SCR-04 waiting, S-03; SCR-05 filled, problem selected, ERR-11; SCR-06 N+1; SCR-07 prefilled, V-08, ERR-05 DBA; SCR-08 running, ERR-10; SCR-09 Improves tech lead, Inconclusive, Reject V-10, details expanded). The export interface of the Figma connection returns at most the node's own size, so 2x was not possible; all 88 frames are in the file.
+- `figma/screens/*.png`: 20 key frames of page 05 at 1x (1440 x 900), file names = frame names with " / " written as " - " (SCR-01 Default, V-01 and V-03, ERR-01; SCR-03 V-05, access key; SCR-04 waiting, S-03; SCR-05 filled, problem selected, ERR-11; SCR-06 N+1; SCR-07 prefilled, V-08, ERR-05 DBA; SCR-08 running, ERR-10; SCR-09 Improves tech lead, Inconclusive, Reject V-10, details expanded). The export interface of the Figma connection returns at most the node's own size, so 2x was not possible; all 90 frames are in the file.
 
 ## Known limitations
 - Icons are drawn from the Lucide outlines at 16 px; the product uses the SVG files of the Lucide package directly (#59).

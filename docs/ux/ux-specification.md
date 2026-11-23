@@ -911,6 +911,41 @@ never removed.
 - Buttons: four variants only; there is no separate "link button" style.
 - Names in the interface are the same everywhere (glossary in section 1); "Suggestion" is never called "Recommendation" on screen.
 
+### 6.7 Motion
+Motion is used only to show what changed after a user action or a status change; nothing moves for decoration and
+nothing moves by itself except the spinner of a running action (D22). The same durations and curves are used in the
+Figma prototype (page 06, Smart Animate) and in the application (CSS variables in `tokens.css`).
+
+| Token | Value | Figma prototype |
+|---|---|---|
+| `--motion-duration-fast` | 120 ms | Button and icon button: hover and press (variant change) |
+| `--motion-duration-dialog` | 180 ms | Dialogs and the overlay behind them |
+| `--motion-duration-base` | 200 ms | Detail pane, messages, verdict, SCR-08 steps, expand and collapse |
+| `--motion-ease-out` | `cubic-bezier(0, 0, 0.58, 1)` | Ease out |
+| `--motion-ease-in-out` | `cubic-bezier(0.42, 0, 0.58, 1)` | Ease in and out |
+| `--motion-distance` | 16 px | Slide of the detail pane |
+| `--motion-distance-small` | 8 px | Slide of messages |
+| `--motion-scale-from` | 0.96 | Start size of a dialog |
+
+| Where | Motion | Duration and curve |
+|---|---|---|
+| Detail pane on SCR-05 | Slides in from the right by 16 px and fades in when it opens; no motion when a filter or the next problem replaces it | base, ease out |
+| Dialogs (C-01 to C-05, accept, reject, add) | Dialog fades in and grows from 96 %; the overlay fades in; the reverse on close | dialog, ease out |
+| Toasts (S-01 to S-05, ERR-04) | Fade in and rise by 8 px | base, ease out |
+| Banners with `role="alert"` or `"status"`, field errors | Fade in and drop by 8 px | base, ease out |
+| SCR-08 progress card | Cross-fade to the next state at each 5 s refresh (view transition of the htmx swap) | base, ease in and out |
+| Verdict block on SCR-09 (verdict chips and sentence) | Fades in when the result loads | base, ease out |
+| "Measured runs", "Execution plans before and after", "Conditions of the run", "What does this mean?", "Show execution plan" | Smooth expand and collapse where the browser supports `::details-content`; elsewhere they open at once | base, ease in and out |
+| Buttons and icon buttons | Colour change on hover; press moves the button down by 1 px | fast, ease out |
+
+**Not animated:** charts, numbers (metrics, key numbers, counters, share of time), table rows, page changes, the
+progress bar and the skeleton (it appears after 300 ms without a fade, section 7).
+
+**Reduce motion.** When the operating system asks for reduced motion (`prefers-reduced-motion: reduce`), every
+duration token is 0 ms, distances are 0 and the scale is 1, so content appears at once; a global rule also stops
+animations that do not use the tokens (the spinner stops turning, its icon stays). The check is in
+`AccessibilityTest.motionIsShortAndStopsWithReduceMotion` (checklist row 23). Nothing flashes in any mode (WCAG 2.3.1).
+
 ## 7. Exception handling: loading, empty, errors
 | Situation | Behaviour | Why |
 |---|---|---|
@@ -941,6 +976,9 @@ The screens are produced from this specification in a **new** Figma file named *
 | 07 Accessibility | Focus order annotations, landmarks, headings, target sizes, the checklist of section 12 |
 
 **Links.** File: https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=0-1. Prototype start points (page 06): [SC1 Connect](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-3&starting-point-node-id=64%3A3), [SC2 Verify](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-240&starting-point-node-id=64%3A240), [SC3 Decide](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-570&starting-point-node-id=64%3A570). Pages: [03 Scenarios](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-25), [04 Navigation](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-26), [06 Prototype](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-28).
+
+Transitions in the prototype use Smart Animate with the motion tokens of 6.7 (detail pane, dialogs, toasts, banners,
+SCR-08 steps, details, button hover and press); page changes dissolve in 200 ms.
 
 Comments: every screen frame carries a Figma comment (or an annotation) with the scenario step, the stories and
 the "why" of its main decision, using the wording of this document. Frame names start with the screen ID so that
@@ -1058,6 +1096,7 @@ Problems found and changes made:
 | D19 | Visual direction "Workbench" (owner's choice, 23 Nov 2026): dense layout, Geist 13 px, teal accent, 200 px sidebar, detail pane on Problems, summary and decision column on the verification result (accent colour and theme superseded by D20) | Developer tools are dense and the main persona works on a desktop screen; the pane removes the page change between a problem and its fixes; the summary column keeps the verdict, the numbers and the decision visible together (principle "Evidence first") | Four other directions drawn on SCR-05 and SCR-09: the specification as first written (Inter, blue, cards), a ruled "measurement record" without cards, a full-width verdict banner, and a top navigation bar (rejected by D2) |
 | D20 | Modern developer-tool style with Light and Dark modes (owner's choice, 23 Nov 2026, issue #79): direction A as Light, direction B as Dark; one blue accent only for the primary action and focus; neutral selection marks (`color.indicator`); 1 px borders instead of shadows; radius 6/8 px; same fonts (Geist, Geist Mono) and sizes in both modes | The Workbench style looked dated next to current developer tools; the teal accent was used for many non-action elements and sat close to the green verdict; developers often work in dark editors, so a dark mode lowers glare without changing the screens; keeping the accent for actions only makes the verdict and status colours the only colour on result screens (principle 2) | Direction C "Ink" (monochrome, IBM Plex), direction B with Inter in both modes, and keeping the teal Workbench palette; fonts per mode rejected because the two modes would read as two products |
 | D21 | Suggestion kinds are named as in the glossary everywhere: "Add index", "Fix repeated queries", "Rewrite query" (owner's choice, 23 Nov 2026, issue #55) | The names say what the fix does and read as actions; "Fix repeated queries" points back to the problem type "Repeated queries (N+1)"; the built pages, filters and the glossary already used them | Chip labels by where the change is made ("ORM change", "Query change"), which left "Add index" without a matching name |
+| D22 | Minimal, functional motion (owner's request, 24 Nov 2026): 100-200 ms transitions only where something changes after an action or a status change (detail pane, dialogs, messages, SCR-08 steps, verdict, expand and collapse, button feedback); one set of tokens for Figma and CSS; all motion off with "reduce motion" (6.7) | The product is a tool for reading measurements: motion must not delay reading, suggest a trend in numbers or draw attention away from the verdict (principle "Evidence first"); short entrances show where new content appeared, which helps screen magnifier users find it; fixed tokens keep the prototype and the build alike; vestibular disorders make "reduce motion" a hard requirement (WCAG 2.3.3, adopted in row 23) | No motion at all (state changes such as a pane opening or a toast appearing are easy to miss); richer motion with animated charts, counting numbers and page transitions (slower to read, numbers in motion look like live data, more to test) |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |
@@ -1118,11 +1157,12 @@ pass on SCR-05, SCR-07, SCR-09 and SCR-01).
 | 20 | Changing a filter does not move focus or open a new page unexpectedly | 3.2.2 | 5.5 | [x] | [x] |
 | 21 | No time limit on reading; toasts pause on hover and focus; session expiry returns the user to the same place | 2.2.1 | Section 7 | [x] | [ ] |
 | 22 | Language of the page set (`lang="en"`) | 3.1.1 | Templates | - | [x] |
-| 23 | No content flashes; animations respect "reduce motion" | 2.3.1, 2.3.3 (AAA, adopted) | Spinners, skeletons | [x] | [x] |
+| 23 | No content flashes; motion is short (at most 200 ms), uses the motion tokens, never moves charts or numbers, and is turned off by "reduce motion" | 2.3.1, 2.3.3 (AAA, adopted) | 6.7 Motion, D22; spinners, skeletons | [x] | [x] |
 | 24 | Name, role and value of custom controls exposed (steppers, tabs, sortable headers, switcher) | 4.1.2 | 6.5 | [x] | [x] |
 | 25 | No critical violations reported by the automated check on the 3 main screens (NFR7) | - | Build check | - | [x] |
 
-"Design" ticks mean the rule is specified in this document; rows 6, 8, 9 and 10 are confirmed on Figma page 07
+"Design" ticks mean the rule is specified in this document; the whole checklist is also a board on Figma page 07,
+and rows 6, 8, 9 and 10 are confirmed there
 (focus order, landmarks, headings and dialog behaviour annotated on SCR-01, SCR-05, SCR-07, SCR-09; images in
 `figma/accessibility/`), and the text contrast of rows 1 and 2 was measured on those frames in both modes. Row 5
 (reflow) has no narrow frames in Figma and stays unticked in "Design". "Build" ticks are set only after the check on the running platform; the checks, their date
