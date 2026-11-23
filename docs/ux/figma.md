@@ -11,9 +11,9 @@ Built from `ux-specification.md` section 6 in the Workbench direction (decision 
 | 00 Cover and index | Title, how to read, legend of IDs, links to every page and to the specification | done (#55) |
 | 01 Foundations | Colour variables with descriptions, contrast board (27 pairs), text styles, grid style and the three layouts, spacing, radius, shadow | done (#55) |
 | 02 Components | Every component of 6.5 with variants, states, description and a rule annotation; Lucide icon set | done (#55) |
-| 03 Scenarios | SC1-SC3 flows linked to screen frames | #56 |
-| 04 Navigation | Sitemap with roles and states | #56 |
-| 05 Screens | SCR-01 to SCR-14 with all states | #56 |
+| 03 Scenarios | SC1-SC3 flows linked to screen frames | #57 |
+| 04 Navigation | Sitemap with roles and states | #57 |
+| 05 Screens | SCR-01 to SCR-14 with all states (88 frames in 14 sections) | done (#56) |
 | 06 Prototype | Clickable flows SC1 Connect, SC2 Verify, SC3 Decide | #57 |
 | 07 Accessibility | Focus order, landmarks, headings, target sizes, checklist | #63 |
 
@@ -36,11 +36,38 @@ Every component set has a description (purpose, screens, reason) and a Figma ann
 - A script over page 02 checked 1,726 solid fills and strokes: every one is bound to a colour variable (after binding 63 leftover default fills in the icon board). Effects are not colour tokens in 6.2: the pressed inner shadow and `shadow/overlay` use a fixed neutral shadow colour; the focus ring's colours are bound to `color/bg/surface` and `color/action/primary`.
 - Contrast values on the board are copied from the script output; the script passes (exit code 0).
 
+## Screens (page 05)
+Every frame is 1440 x 900, built only from page 02 components and the variables of page 01 (a script found no unbound colour on page 05), carries the tag "Example values, not measurements" and an annotation `step | stories | why (decision) | interactions`. Frame names follow `SCR-xx Name / State`, with the message ID in the state.
+
+| Screen | Frames (states) |
+|---|---|
+| SCR-01 Sign in | Default; V-01 and V-03; V-02; ERR-01; ERR-02; I-01; I-02 |
+| SCR-02 Projects | Filled (Administrator); Filled (Developer); E-01; E-02 |
+| SCR-03 Register project | Form; V-04; V-05; ERR-03; Submitting; Access key and S-01; Access key and ERR-04; C-01 |
+| SCR-04 Connection | Waiting (Developer); I-04; S-03; Administrator view; C-02 |
+| SCR-05 Problems | Filled; Problem selected (detail pane); Loading; E-03; E-04; E-05; ERR-11; I-03 |
+| SCR-06 Problem details | N+1 with suggestions; Full table scan with plan expanded; I-05; I-06; AI assistant turned on |
+| SCR-07 Verify suggestion | Prefilled; V-07; V-08; V-09; ERR-05 (Developer); ERR-05 (DBA); ERR-06; ERR-07; ERR-08; Submitting |
+| SCR-08 Verification progress | Queued; Running step 3 of 4; C-03; ERR-10; ERR-12; I-07; ERR-13 |
+| SCR-09 Verification result | Improves (Developer); Improves (Tech lead); No meaningful effect; Makes it worse; Inconclusive (I-08); Accept dialog; Reject V-10; Reject V-11; ERR-09; S-04; S-05; Details expanded; C-04 |
+| SCR-10 Suggestions | Filled; E-06 |
+| SCR-11 Verifications | Filled; E-07 |
+| SCR-12 Database copies | Filled (DBA); Filled (Developer); E-08; Add database copy; V-12; ERR-14; ERR-15 |
+| SCR-13 Users | Filled; Add user; V-01, V-13, V-14, V-15; V-02; ERR-16; C-05; I-09 |
+| SCR-14 System pages | ERR-17; ERR-18; ERR-19 |
+
+Library additions made for the screens: Dialog variants access key, add user and add database copy; Code block variants settings and call path; Verdict summary (4 verdicts); one chart variant per verdict; Text field counter (`Show counter`); Page header properties `Third level` and `Show action`; Sidebar `Active=None` (SCR-02, SCR-14); Chip `Generated, not tested` (AI assistant).
+
+**Example values that are not in the specification** (shown only as examples, marked on the frames): the second Problems row summary, the full-scan query, plan, and index suggestion, the I-05 reason, the write-query suggestion of I-06, the AI assistant text, the metric values and run data of the No meaningful effect, Makes it worse and Inconclusive results (chosen to follow the ADR 0006 rules: neutral range inside 0.95-1.05, worse range above 1.05, inconclusive baseline variation above 10%), the run-order seed and added latency in Conditions of the run, list rows on SCR-10, SCR-11, SCR-12, SCR-13 (masked names, example.org e-mail addresses), and the version numbers in ERR-15. The access key is always masked. Run conditions follow ADR 0005 (3 warm-up runs, 2 CPUs, 2 GB, postgres:18.0 pinned by digest).
+
 ## Exports
 - `figma/foundations.png`: page 01 at 1x (1440 x 3527 px).
 - `figma/components.png`: page 02 at 1x (6396 x 5465 px). The issue asks for 2x; 2x of page 02 would be about 12,600 px wide, so 1x is committed. Open the Figma file for detail.
+- `figma/screens/*.png`: 20 key frames of page 05 at 1x (1440 x 900), file names = frame names with " / " written as " - " (SCR-01 Default, V-01 and V-03, ERR-01; SCR-03 V-05, access key; SCR-04 waiting, S-03; SCR-05 filled, problem selected, ERR-11; SCR-06 N+1; SCR-07 prefilled, V-08, ERR-05 DBA; SCR-08 running, ERR-10; SCR-09 Improves tech lead, Inconclusive, Reject V-10, details expanded). The export interface of the Figma connection returns at most the node's own size, so 2x was not possible; all 88 frames are in the file.
 
 ## Known limitations
 - Icons are drawn from the Lucide outlines at 16 px; the product uses the SVG files of the Lucide package directly (#59).
 - Tabular figures: Figma text styles cannot switch on OpenType features through the plugin interface; the product sets `font-variant-numeric: tabular-nums` in CSS.
-- Spec inconsistency: the suggestion kinds are "Add index", "Fix repeated queries", "Rewrite query" in the glossary (section 1) but "ORM change" and "Query change" on SCR-06 and SCR-07. The Chip uses the screen labels plus "Add index"; to be settled with the owner (comment on #55).
+- Open question on #55, still unanswered: the suggestion kinds are "Add index", "Fix repeated queries", "Rewrite query" in the glossary (section 1) but "ORM change" and "Query change" on SCR-06 and SCR-07. The Chip uses the screen labels plus "Add index"; to be settled with the owner (comment on #55).
+- Screens use the chip labels of SCR-06 and SCR-07 ("ORM change", "Query change") and "Add index" until #55 is answered; changing them is one edit of the Chip set.
+- Frames with the Cancel verification action (SCR-08) depend on open decision O1; the C-04/C-03 dialogs follow the specification texts.
