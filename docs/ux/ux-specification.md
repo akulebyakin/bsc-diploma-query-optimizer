@@ -370,6 +370,20 @@ I-01, I-02 in an info banner. After an error, focus moves to the banner (screen 
 first invalid field. Why no "Forgot password": accounts are created by an administrator inside the organization;
 the page says "Forgot your password? Ask your administrator." (D12).
 
+**Figma frames**
+
+![SCR-01 Sign in, default state](figma/screens/SCR-01%20Sign%20in%20-%20Default.png)
+
+*Figure 5.1. SCR-01 Sign in, default state. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=33-8184).*
+
+![SCR-01 Sign in, validation errors V-01 and V-03](figma/screens/SCR-01%20Sign%20in%20-%20V-01%20and%20V-03%20Fields%20empty.png)
+
+*Figure 5.2. SCR-01 Sign in, validation errors V-01 and V-03. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=33-8212).*
+
+![SCR-01 Sign in, error ERR-01](figma/screens/SCR-01%20Sign%20in%20-%20ERR-01%20Wrong%20e-mail%20or%20password.png)
+
+*Figure 5.3. SCR-01 Sign in, error ERR-01. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=33-8290).*
+
 ### 5.3 SCR-03 Register project (dialog)
 **State "form":** title "Register project"; field "Project name" with hint "Shown to everyone in the team. Up to
 100 characters." and live counter "12 / 100"; buttons "Cancel" and "Register" (primary).
@@ -390,6 +404,16 @@ qopt.app-packages=org.springframework.samples.petclinic
 - "Continue to connection steps" (primary): opens SCR-04. Closing before "Copy" was used: confirmation C-01.
 - Why a dialog and not a page: one field and a result; the user stays on the project list they came from (D11).
 
+**Figma frames**
+
+![SCR-03 Register project, validation error V-05 with the red counter](figma/screens/SCR-03%20Register%20project%20-%20V-05%20Name%20too%20long.png)
+
+*Figure 5.4. SCR-03 Register project, validation error V-05 with the red counter. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=32-7654).*
+
+![SCR-03 Register project, access key state with toast S-01](figma/screens/SCR-03%20Register%20project%20-%20Access%20key%20and%20S-01%20Copied.png)
+
+*Figure 5.5. SCR-03 Register project, access key state with toast S-01. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=32-8044).*
+
 ### 5.4 SCR-04 Project settings > Connection
 **Purpose:** guide setup and confirm that data arrive (SC1.5-SC1.7).
 
@@ -399,6 +423,16 @@ qopt.app-packages=org.springframework.samples.petclinic
 | Status card | Waiting: spinner + "Waiting for the first queries from Spring PetClinic... 0:42"; after 60 s: I-04 with checklist; success: S-03 "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." | Checked every 5 seconds (htmx polling); "Open problems" appears on success |
 | Access key (Administrator) | Last 4 characters, created date, "Create new key" (secondary, danger text) | Confirmation C-02, then SCR-03 key state |
 | Privacy note | "Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application." | - |
+
+**Figma frames**
+
+![SCR-04 Project settings > Connection, waiting for the first queries](figma/screens/SCR-04%20Connection%20-%20Waiting%20%28Developer%29.png)
+
+*Figure 5.6. SCR-04 Project settings > Connection, waiting for the first queries. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=34-8529).*
+
+![SCR-04 Project settings > Connection, success S-03](figma/screens/SCR-04%20Connection%20-%20S-03%20First%20queries%20received.png)
+
+*Figure 5.7. SCR-04 Project settings > Connection, success S-03. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=34-8863).*
 
 ### 5.5 SCR-05 Problems
 **Purpose:** answer "what is slow and where in the code" in one view (SC2.1, KPI4).
@@ -422,6 +456,28 @@ States: loading (5 skeleton rows), empty E-03 (no data yet), E-04 (filters match
 found), error ERR-11. Why the share of time is a bar plus a number: the bar gives order at a glance, the number is
 the exact value and does not rely on colour (D6).
 
+**Figma frames**
+
+![SCR-05 Problems, filled](figma/screens/SCR-05%20Problems%20-%20Filled.png)
+
+*Figure 5.8. SCR-05 Problems, filled. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=22-17).*
+
+![SCR-05 Problems with a problem selected and the detail pane open](figma/screens/SCR-05%20Problems%20-%20Problem%20selected.png)
+
+*Figure 5.9. SCR-05 Problems with a problem selected and the detail pane open. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=22-262).*
+
+![SCR-05 Problems, loading skeleton](figma/screens/SCR-05%20Problems%20-%20Loading.png)
+
+*Figure 5.10. SCR-05 Problems, loading skeleton. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=22-702).*
+
+![SCR-05 Problems, empty state E-04](figma/screens/SCR-05%20Problems%20-%20E-04%20Filters%20match%20nothing.png)
+
+*Figure 5.11. SCR-05 Problems, empty state E-04. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=22-955).*
+
+![SCR-05 Problems, error ERR-11](figma/screens/SCR-05%20Problems%20-%20ERR-11%20Could%20not%20load.png)
+
+*Figure 5.12. SCR-05 Problems, error ERR-11. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=22-1163).*
+
 ### 5.6 SCR-06 Problem details
 **Purpose:** show the cause, the code and the possible fixes together (SC2.2).
 
@@ -441,6 +497,12 @@ zoom 200% and more). Content and order are the same in both; the full page adds 
 
 Prevention: a suggestion that changes data shows "Verify" disabled with I-06; no suggestion: I-05.
 
+**Figma frames**
+
+![SCR-06 Problem details, N+1 problem with suggestions](figma/screens/SCR-06%20Problem%20details%20-%20N%2B1%20with%20suggestions.png)
+
+*Figure 5.13. SCR-06 Problem details, N+1 problem with suggestions. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=23-1285).*
+
 ### 5.7 SCR-07 Verify suggestion
 **Purpose:** start a fair test with as little input as possible (SC2.3).
 
@@ -458,6 +520,20 @@ Prevention: a suggestion that changes data shows "Verify" disabled with I-06; no
 Why only three inputs: other settings (warm-up runs, CPU and memory limits, added network delay) are fixed by
 ADR 0005 and shown read-only on the result under "Conditions of the run", so two results stay comparable (D8).
 
+**Figma frames**
+
+![SCR-07 Verify suggestion, prefilled](figma/screens/SCR-07%20Verify%20suggestion%20-%20Prefilled.png)
+
+*Figure 5.14. SCR-07 Verify suggestion, prefilled. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=26-2127).*
+
+![SCR-07 Verify suggestion, validation error V-08](figma/screens/SCR-07%20Verify%20suggestion%20-%20V-08%20Runs%20out%20of%20range.png)
+
+*Figure 5.15. SCR-07 Verify suggestion, validation error V-08. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=26-2491).*
+
+![SCR-07 Verify suggestion, error ERR-05 (DBA view)](figma/screens/SCR-07%20Verify%20suggestion%20-%20ERR-05%20No%20database%20copy%20%28DBA%29.png)
+
+*Figure 5.16. SCR-07 Verify suggestion, error ERR-05 (DBA view). [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=26-3028).*
+
 ### 5.8 SCR-08 Verification progress
 | State (database code) | Content | Actions |
 |---|---|---|
@@ -472,6 +548,16 @@ Always visible: "You can leave this page. The verification continues and its res
 Verifications." and "The production database is not touched." Progress updates every 5 seconds; if the platform
 cannot be reached, banner ERR-13 is shown and polling continues. Progress changes are announced politely
 (`aria-live="polite"`), only when the step changes, not on every run.
+
+**Figma frames**
+
+![SCR-08 Verification progress, running step 3 of 4](figma/screens/SCR-08%20Verification%20progress%20-%20Running%20step%203%20of%204.png)
+
+*Figure 5.17. SCR-08 Verification progress, running step 3 of 4. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=27-3574).*
+
+![SCR-08 Verification progress, error ERR-10](figma/screens/SCR-08%20Verification%20progress%20-%20ERR-10%20Failed.png)
+
+*Figure 5.18. SCR-08 Verification progress, error ERR-10. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=27-3854).*
 
 ### 5.9 SCR-09 Verification result and decision
 **Purpose:** answer "does the fix help, how much, how sure" first, then show the evidence (SC2.5, SC3).
@@ -505,6 +591,24 @@ Dialogs:
 - **Reopen decision:** confirmation C-04.
 - Conflict: ERR-09; nothing is overwritten.
 
+**Figma frames**
+
+![SCR-09 Verification result, Improves, tech lead view with the decision panel](figma/screens/SCR-09%20Verification%20result%20-%20Improves%20%28Tech%20lead%20view%29.png)
+
+*Figure 5.19. SCR-09 Verification result, Improves, tech lead view with the decision panel. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-4442).*
+
+![SCR-09 Verification result, Inconclusive with Accept disabled (I-08)](figma/screens/SCR-09%20Verification%20result%20-%20Inconclusive%20%28I-08%29.png)
+
+*Figure 5.20. SCR-09 Verification result, Inconclusive with Accept disabled (I-08). [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-5238).*
+
+![SCR-09 Verification result, Reject dialog with validation error V-10](figma/screens/SCR-09%20Verification%20result%20-%20Reject%20dialog%20V-10.png)
+
+*Figure 5.21. SCR-09 Verification result, Reject dialog with validation error V-10. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-5805).*
+
+![SCR-09 Verification result, details expanded: runs, plans, conditions](figma/screens/SCR-09%20Verification%20result%20-%20Details%20expanded.png)
+
+*Figure 5.22. SCR-09 Verification result, details expanded: runs, plans, conditions. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-7158).*
+
 ### 5.10 Other screens (short)
 - **SCR-02 Projects:** table Name, Queries in the last 24 hours, Open problems, Registered; row opens SCR-05 of that project. Empty E-01 (Administrator) or E-02 (others).
 - **SCR-10 Suggestions:** filters Status (Not tested, Tested, Accepted, Rejected), Kind, Verdict; columns Suggestion, Problem, Kind, Status, Verdict, Speedup, Last tested. Row opens SCR-09 (tested) or SCR-06 (not tested). Empty E-06.
@@ -512,6 +616,12 @@ Dialogs:
 - **SCR-12 Database copies:** table File, PostgreSQL version, Size, Registered, Registered by; DBA: "Add database copy" (file name, file check value SHA-256 filled by the platform). Validation V-12, ERR-14, ERR-15. Empty E-08. How the file reaches the platform is open decision O3.
 - **SCR-13 Users:** table Name, E-mail, Roles, Active, Last sign-in; "Add user" dialog: E-mail (V-01, V-02, ERR-16), Full name (V-13), Roles (checkboxes, V-14), Temporary password (V-15). "Deactivate" with confirmation C-05; own account: I-09.
 - **SCR-14 System pages:** ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500), each with one button back to Problems.
+
+**Figma frames**
+
+![SCR-02 Projects, empty state E-01 (Administrator)](figma/screens/SCR-02%20Projects%20-%20E-01%20No%20projects%20%28Administrator%29.png)
+
+*Figure 5.23. SCR-02 Projects, empty state E-01 (Administrator). [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=32-7227).*
 
 ### 5.11 Message catalogue
 Rules for every message: says what happened and what to do next; no codes or stack traces except a reference
@@ -718,6 +828,14 @@ Blue accent and status colours: the accent is reserved for the primary action an
 with the status colours; info banners use their own darker blue text on a tinted background and always carry the
 info icon and a title.
 
+![Foundations in Figma](figma/foundations.png)
+
+*Figure 6.1. Figma page 01 Foundations: colour variables in Light and Dark mode with contrast pairs, type scale, grid, spacing, radius. [Figma page](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-23).*
+
+![Dark mode](figma/screens/dark/SCR-05%20Problems%20-%20Dark%20-%20Problem%20selected.png)
+
+*Figure 6.2. SCR-05 Problems in Dark mode: the same frame with the Color variables set to Dark. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=54-11932).*
+
 ### 6.3 Typography
 Fonts: **Geist** for the interface and **Geist Mono** for code, both under the SIL Open Font License
 (permissive, ADR 0007), self-hosted (no requests to external font services). Fallbacks: `system-ui, sans-serif`
@@ -781,6 +899,10 @@ never removed.
 | Skeleton | row, card | Shown after 300 ms | Lists, details |
 | Example-data tag | - | "Example values, not measurements" (Figma and PDF only, never in the product) | Figma screens |
 
+![Component library](figma/components.png)
+
+*Figure 6.3. Figma page 02 Components: every component of 6.5 with its variants and states. [Figma page](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-24).*
+
 ### 6.6 No duplication
 - One **Chip** component with a `kind` property (type, status, verdict, verification) instead of four components.
 - One **Banner** with a `tone` property; toasts reuse the same icons and colours.
@@ -822,6 +944,14 @@ Comments: every screen frame carries a Figma comment (or an annotation) with the
 the "why" of its main decision, using the wording of this document. Frame names start with the screen ID so that
 the PDF, the diagrams and Figma use the same names. Error and alternative branches in the prototype are reached through
 hotspots named in each frame's annotation (for example "click the Password label to see ERR-01").
+
+![Scenarios page](figma/scenarios.png)
+
+*Figure 8.1. Figma page 03 Scenarios: SC1-SC3 with branches, each step linked to its frame. [Figma page](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-25).*
+
+![Navigation page](figma/navigation.png)
+
+*Figure 8.2. Figma page 04 Navigation: sitemap linked to frames, page states and role matrix. [Figma page](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-26).*
 
 ## 9. Usability testing
 
