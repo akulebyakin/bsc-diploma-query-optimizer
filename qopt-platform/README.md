@@ -9,8 +9,9 @@ docker compose up -d                                   # metadata database on 12
 set -a; . ./.env; set +a                               # export the variables for the platform
 ./mvnw -pl qopt-platform -am spring-boot:run
 ```
-`QOPT_ADMIN_PASSWORD` and `QOPT_DB_PASSWORD` are required; there are no default passwords and the platform does not
-start without them. Other settings: `.env.example`.
+`QOPT_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD` and `QOPT_DB_ADMIN_PASSWORD` are required; there are no default
+passwords and the platform does not start without them. The data source connects as `qopt_app` (`QOPT_DB_APP_USER`),
+Flyway as `app_admin` (`QOPT_DB_ADMIN_USER`); see `docs/database/security.md`. Other settings: `.env.example`.
 
 ## Access (NFR5)
 | Path | Authentication | CSRF |

@@ -21,7 +21,8 @@ public class DatabaseCredentialsCheck implements BeanFactoryPostProcessor, Envir
     static final Map<String, String> REQUIRED = new LinkedHashMap<>();
 
     static {
-        REQUIRED.put("spring.datasource.password", "QOPT_DB_PASSWORD");
+        REQUIRED.put("spring.datasource.password", "QOPT_DB_APP_PASSWORD");
+        REQUIRED.put("spring.flyway.password", "QOPT_DB_ADMIN_PASSWORD");
     }
 
     private Environment environment;

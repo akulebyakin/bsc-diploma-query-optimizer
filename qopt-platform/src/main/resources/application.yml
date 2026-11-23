@@ -2,13 +2,17 @@
 spring:
   application:
     name: qopt-platform
+  # Two accounts (docs/database/security.md): the application connects as qopt_app (member of app_write, never a
+  # superuser); Flyway migrations run as app_admin (owner of the objects). No default passwords: the platform
+  # refuses to start when QOPT_DB_APP_PASSWORD or QOPT_DB_ADMIN_PASSWORD is not set.
   datasource:
     url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
-    username: ${QOPT_DB_USER:qopt}
-    # no default: the platform refuses to start when QOPT_DB_PASSWORD is not set
-    password: ${QOPT_DB_PASSWORD:}
+    username: ${QOPT_DB_APP_USER:qopt_app}
+    password: ${QOPT_DB_APP_PASSWORD:}
   flyway:
     locations: classpath:db/migration
+    user: ${QOPT_DB_ADMIN_USER:app_admin}
+    password: ${QOPT_DB_ADMIN_PASSWORD:}
 
 server:
   port: ${QOPT_PORT:8080}
