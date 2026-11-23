@@ -492,7 +492,7 @@ zoom 200% and more). Content and order are the same in both; the full page adds 
 | Repeated query | `select v.id, v.visit_date, v.description from visits v where v.pet_id = ?` | "Copy" |
 | Place in code | Call path: `OwnerController.processFindForm()` > `OwnerRepository.findByLastNameStartingWith()` > `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
 | Full table scan problems only | Table, approximate rows ("about 100,000 rows"), execution plan (collapsed) | "Show execution plan" expands the plan |
-| Suggestions panel | Cards: "Load visits in batches" (ORM change, `@BatchSize(size = 20)` on `Pet.visits`, chip "Not tested", button "Verify"); "Fetch visits with a join" (Query change, button "Verify", secondary) | "Verify" opens SCR-07; on a tested card the chip shows the verdict and "Open result" opens SCR-09 |
+| Suggestions panel | Cards: "Load visits in batches" (kind chip "Fix repeated queries", `@BatchSize(size = 20)` on `Pet.visits`, chip "Not tested", button "Verify"); "Fetch visits with a join" (kind chip "Rewrite query", button "Verify", secondary) | "Verify" opens SCR-07; on a tested card the chip shows the verdict and "Open result" opens SCR-09 |
 | AI assistant (only if turned on) | "Explain with AI assistant", text labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
 
 Prevention: a suggestion that changes data shows "Verify" disabled with I-06; no suggestion: I-05.
@@ -508,7 +508,7 @@ Prevention: a suggestion that changes data shows "Verify" disabled with I-06; no
 
 | Element | Content (example) | Rule | Message |
 |---|---|---|---|
-| Change | Diff of `Pet.java` with `+ @BatchSize(size = 20)`; chips "ORM change", "Not tested" | - | - |
+| Change | Diff of `Pet.java` with `+ @BatchSize(size = 20)`; chips "Fix repeated queries", "Not tested" | - | - |
 | Expected effect | "21 -> 8 queries per request (estimate, not a measurement)" | Shown only when an estimate exists | - |
 | Workload (select) | "Recorded requests of GET /owners, last 24 hours - 1,840 requests, values hidden" | Required; must contain at least 1 request of the query | ERR-07 |
 | Database copy (select) | "petclinic-copy, 2026-10-29 - 0.8 GB" | Required; options only from this project | V-09; none registered: ERR-05 |
@@ -1057,6 +1057,7 @@ Problems found and changes made:
 | D18 | Values shown as `?` and the privacy line on the connection screen | Users trust the tool more if privacy is visible when data first arrive (IN6) | Mention only in documentation |
 | D19 | Visual direction "Workbench" (owner's choice, 23 Nov 2026): dense layout, Geist 13 px, teal accent, 200 px sidebar, detail pane on Problems, summary and decision column on the verification result (accent colour and theme superseded by D20) | Developer tools are dense and the main persona works on a desktop screen; the pane removes the page change between a problem and its fixes; the summary column keeps the verdict, the numbers and the decision visible together (principle "Evidence first") | Four other directions drawn on SCR-05 and SCR-09: the specification as first written (Inter, blue, cards), a ruled "measurement record" without cards, a full-width verdict banner, and a top navigation bar (rejected by D2) |
 | D20 | Modern developer-tool style with Light and Dark modes (owner's choice, 23 Nov 2026, issue #79): direction A as Light, direction B as Dark; one blue accent only for the primary action and focus; neutral selection marks (`color.indicator`); 1 px borders instead of shadows; radius 6/8 px; same fonts (Geist, Geist Mono) and sizes in both modes | The Workbench style looked dated next to current developer tools; the teal accent was used for many non-action elements and sat close to the green verdict; developers often work in dark editors, so a dark mode lowers glare without changing the screens; keeping the accent for actions only makes the verdict and status colours the only colour on result screens (principle 2) | Direction C "Ink" (monochrome, IBM Plex), direction B with Inter in both modes, and keeping the teal Workbench palette; fonts per mode rejected because the two modes would read as two products |
+| D21 | Suggestion kinds are named as in the glossary everywhere: "Add index", "Fix repeated queries", "Rewrite query" (owner's choice, 23 Nov 2026, issue #55) | The names say what the fix does and read as actions; "Fix repeated queries" points back to the problem type "Repeated queries (N+1)"; the built pages, filters and the glossary already used them | Chip labels by where the change is made ("ORM change", "Query change"), which left "Add index" without a matching name |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |

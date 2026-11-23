@@ -79,7 +79,7 @@ Checked with a script: 351 links on 33 frames, no frame without an outgoing link
 
 ## Exports
 - `figma/foundations.png`: page 01 at 1x (1440 x 3527 px).
-- `figma/components.png`: page 02 at 1x (6396 x 5465 px). The issue asks for 2x; 2x of page 02 would be about 12,600 px wide, so 1x is committed. Open the Figma file for detail.
+- `figma/components.png`: page 02 at 1x (7337 x 6368 px). The issue asks for 2x; 2x of page 02 would be about 14,700 px wide, so 1x is committed. Open the Figma file for detail.
 - Three more key frames for the PDF: `SCR-05 Problems - Loading`, `SCR-05 Problems - E-04 Filters match nothing`, `SCR-02 Projects - E-01 No projects (Administrator)`.
 - `figma/scenarios.png`, `figma/navigation.png`: pages 03 and 04 at 1x.
 - `figma/screens/dark/*.png`: the 6 Dark preview frames at 1x.
@@ -89,6 +89,5 @@ Checked with a script: 351 links on 33 frames, no frame without an outgoing link
 ## Known limitations
 - Icons are drawn from the Lucide outlines at 16 px; the product uses the SVG files of the Lucide package directly (#59).
 - Tabular figures: Figma text styles cannot switch on OpenType features through the plugin interface; the product sets `font-variant-numeric: tabular-nums` in CSS.
-- Open question on #55, still unanswered: the suggestion kinds are "Add index", "Fix repeated queries", "Rewrite query" in the glossary (section 1) but "ORM change" and "Query change" on SCR-06 and SCR-07. The Chip uses the screen labels plus "Add index"; to be settled with the owner (comment on #55).
-- Screens use the chip labels of SCR-06 and SCR-07 ("ORM change", "Query change") and "Add index" until #55 is answered; changing them is one edit of the Chip set.
+- Suggestion kinds use the glossary names "Add index", "Fix repeated queries" and "Rewrite query" (decision D21, issue #55): the Chip set variants `Kind=Suggestion kind` carry these values, so every card on pages 02 and 05-07 shows them.
 - Frames with the Cancel verification action (SCR-08) depend on open decision O1; the C-04/C-03 dialogs follow the specification texts.
