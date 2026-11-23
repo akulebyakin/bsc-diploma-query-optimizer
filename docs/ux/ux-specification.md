@@ -816,9 +816,12 @@ The screens are produced from this specification in a **new** Figma file named *
 | 06 Prototype | Clickable flows "SC1 Connect", "SC2 Verify", "SC3 Decide", including error and alternative branches |
 | 07 Accessibility | Focus order annotations, landmarks, headings, target sizes, the checklist of section 12 |
 
+**Links.** File: https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=0-1. Prototype start points (page 06): [SC1 Connect](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-3&starting-point-node-id=64%3A3), [SC2 Verify](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-240&starting-point-node-id=64%3A240), [SC3 Decide](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-570&starting-point-node-id=64%3A570). Pages: [03 Scenarios](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-25), [04 Navigation](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-26), [06 Prototype](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-28).
+
 Comments: every screen frame carries a Figma comment (or an annotation) with the scenario step, the stories and
 the "why" of its main decision, using the wording of this document. Frame names start with the screen ID so that
-the PDF, the diagrams and Figma use the same names.
+the PDF, the diagrams and Figma use the same names. Error and alternative branches in the prototype are reached through
+hotspots named in each frame's annotation (for example "click the Password label to see ERR-01").
 
 ## 9. Usability testing
 
