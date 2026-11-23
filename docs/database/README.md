@@ -1,0 +1,79 @@
+# Platform database (Stage 3: database design, OLTP)
+
+Database of the platform "Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient
+Database Queries in Java Applications". Type: relational, transactional (OLTP), PostgreSQL. 32 tables in 8 blocks:
+reference data, users and roles, projects and snapshots, collected workload, analysis and problems,
+recommendations, verification by replay, audit.
+
+![Main blocks](schema/blocks-overview.png)
+
+## Where to find each requirement
+
+| Requirement (OLTP rubric and expert e-mail) | Where |
+|---|---|
+| Data dictionary: tables, columns, types, keys, data quality | [`data-dictionary.md`](data-dictionary.md) |
+| Logical schema, main blocks, relationships, colour coding | [`schema/logical-schema.png`](schema/logical-schema.png) ([SVG](schema/logical-schema.svg), Mermaid source [`logical-schema.mmd`](schema/logical-schema.mmd)); blocks: [`schema/blocks-overview.png`](schema/blocks-overview.png) |
+| DDL script | [`sql/02_schema.sql`](sql/02_schema.sql) (tables, keys, constraints, indexes), [`sql/03_functions_triggers.sql`](sql/03_functions_triggers.sql), [`sql/04_views.sql`](sql/04_views.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
+| Migrations in Git, versioning of the structure | [`design.md` section 8](design.md#8-versioning-of-the-structure); migrations in [`qopt-platform/src/main/resources/db/migration/`](../../qopt-platform/src/main/resources/db/migration/) |
+| Choice of DBMS, why OLTP and no OLAP or NoSQL part | [`design.md` section 1](design.md#1-purpose-and-choice-of-database) |
+| Normalization to third normal form, relationship types | [`design.md` section 2](design.md#2-structure-and-normalization-third-normal-form) |
+| Keys, constraints, data integrity | [`design.md` section 3](design.md#3-data-integrity), constraints listed per table in the data dictionary |
+| Transactions | [`design.md` section 4](design.md#4-transactions) |
+| Roles `app_read`, `app_write`, admin; application not a superuser; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
+| Passwords only as modern hashes (bcrypt or Argon2id), no secrets in the repository | [`security.md` section 4](security.md#4-passwords-and-secrets) |
+| Test data and edge cases | [`test-data.md`](test-data.md), [`sql/20_test_data.sql`](sql/20_test_data.sql) |
+| Reference table scripts | [`sql/10_reference_data.sql`](sql/10_reference_data.sql) |
+| Indexes with reasons | [`design.md` section 7](design.md#7-indexes) |
+| Triggers, stored procedure, functions | [`design.md` section 5](design.md#5-logic-in-the-database-functions-procedures-triggers), [`sql/03_functions_triggers.sql`](sql/03_functions_triggers.sql) |
+| Views and a materialized view | [`design.md` section 6](design.md#6-views), [`sql/04_views.sql`](sql/04_views.sql) |
+| Masking of personal data | [`security.md` section 5](security.md#5-personal-data-masking) |
+
+## Files
+
+```
+docs/database/
+  README.md               this page
+  data-dictionary.md      all tables and columns (generated from the database catalog)
+  design.md               DBMS choice, 3NF, integrity, transactions, triggers, views, indexes, versioning
+  security.md             roles, rights, superuser rule, passwords, secrets, masking
+  test-data.md            reference data, test data, edge cases, negative tests
+  schema/                 logical schema and block overview (Mermaid source, PNG, SVG)
+  sql/
+    01_roles.sql          roles and database; run once by the superuser, passwords from environment variables
+    02_schema.sql         tables, keys, constraints, indexes
+    03_functions_triggers.sql
+    04_views.sql
+    05_grants.sql         rights and default privileges
+    10_reference_data.sql fixed values (idempotent)
+    20_test_data.sql      synthetic test data (run as the application role)
+    90_check_constraints.sql      28 negative tests (must be rejected)
+    91_check_read_role.sql        read-only role: masking and denied writes
+    92_check_admin_and_superuser.sql  no superuser, default privileges for new tables
+  run_all.sh              builds everything on a fresh server and runs all checks
+  tools/gen_data_dictionary.py
+```
+
+## How to run
+
+On any fresh PostgreSQL 15 or later (the project pins 18.0). No password is stored in the repository; choose local
+values:
+
+```bash
+docker run --rm -d --name qopt-db-check -p 127.0.0.1:55499:5432 -e POSTGRES_PASSWORD="$(openssl rand -hex 16)" postgres:18.0
+export PGHOST=127.0.0.1 PGPORT=55499 PGUSER=postgres PGPASSWORD=<the superuser password chosen above>
+export QOPT_DB_ADMIN_PASSWORD=$(openssl rand -hex 16) QOPT_DB_APP_PASSWORD=$(openssl rand -hex 16) QOPT_DB_REPORT_PASSWORD=$(openssl rand -hex 16)
+docs/database/run_all.sh            # prints one "ok" line per check and "ALL CHECKS PASSED"
+```
+
+## Validation
+
+On 2026-11-23 `run_all.sh` was run on PostgreSQL 17.12 (fresh cluster): all scripts applied without errors,
+the test data loaded as the application role, 28 of 28 constraint cases and 9 of 9 read-only role cases were
+rejected as expected, no platform role is a superuser, and a newly created table received the default rights.
+
+## Status of the implementation
+
+The scripts above are the reference structure. The running application currently has migrations `V1`-`V4`
+(an earlier form of 6 tables, PLAN.md Phase 2a); the migrations that reach the documented structure, the entity
+and repository code, the two database accounts and the integration tests are tracked as GitHub issues #41-#51 with the
+label `database` (plan in [`design.md` section 8](design.md#8-versioning-of-the-structure)).

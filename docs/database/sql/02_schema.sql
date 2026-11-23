@@ -1,0 +1,486 @@
+-- 02_schema.sql - target structure of the platform database (tables, keys, constraints, indexes).
+-- Run as app_admin in database qopt. This is the reference DDL; the application creates the same structure with
+-- Flyway migrations (qopt-platform/src/main/resources/db/migration; see docs/database/design.md, section 8).
+\set ON_ERROR_STOP on
+SET search_path = public;
+
+-- =====================================================================================================
+-- Block 1. Reference tables (fixed values, filled by 10_reference_data.sql; changed only by migrations)
+-- =====================================================================================================
+CREATE TABLE role (
+    code        varchar(20)  PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z_]*$'),
+    name        varchar(100) NOT NULL UNIQUE,
+    description text         NOT NULL
+);
+COMMENT ON TABLE role IS 'User roles of the platform (US7.2): developer, tech lead, DBA, administrator';
+
+CREATE TABLE problem_type (
+    code        varchar(20)  PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z_]*$'),
+    name        varchar(100) NOT NULL UNIQUE,
+    description text         NOT NULL
+);
+COMMENT ON TABLE problem_type IS 'Kinds of detected problems (detectors), for example N+1 and full table scan';
+
+CREATE TABLE problem_status (
+    code        varchar(20)  PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z_]*$'),
+    name        varchar(100) NOT NULL UNIQUE,
+    description text         NOT NULL
+);
+
+CREATE TABLE recommendation_kind (
+    code        varchar(20)  PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z_]*$'),
+    name        varchar(100) NOT NULL UNIQUE,
+    description text         NOT NULL
+);
+
+CREATE TABLE recommendation_status (
+    code        varchar(20)  PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z_]*$'),
+    name        varchar(100) NOT NULL UNIQUE,
+    description text         NOT NULL,
+    is_final    boolean      NOT NULL DEFAULT false
+);
+
+CREATE TABLE recommendation_status_transition (
+    from_status varchar(20) NOT NULL REFERENCES recommendation_status (code),
+    to_status   varchar(20) NOT NULL REFERENCES recommendation_status (code),
+    PRIMARY KEY (from_status, to_status),
+    CHECK (from_status <> to_status)
+);
+COMMENT ON TABLE recommendation_status_transition IS 'Allowed status changes of a recommendation; checked by a trigger';
+
+CREATE TABLE verification_status (
+    code        varchar(20)  PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z_]*$'),
+    name        varchar(100) NOT NULL UNIQUE,
+    description text         NOT NULL,
+    is_active   boolean      NOT NULL   -- true = the job is waiting or running
+);
+
+CREATE TABLE verdict (
+    code        varchar(20)  PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z_]*$'),
+    name        varchar(100) NOT NULL UNIQUE,
+    description text         NOT NULL
+);
+COMMENT ON TABLE verdict IS 'Outcome of a verification (US4.2, ADR 0006)';
+
+-- =====================================================================================================
+-- Block 2. Users and access (US7.1, US7.2)
+-- =====================================================================================================
+CREATE TABLE user_account (
+    id            bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email         varchar(254) NOT NULL CHECK (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+    full_name     varchar(200) NOT NULL CHECK (btrim(full_name) <> ''),
+    -- only a bcrypt or Argon2id hash, optionally with the Spring Security prefix; plain text cannot match the pattern
+    password_hash varchar(255) NOT NULL CHECK (
+        password_hash ~ '^(\{bcrypt\})?\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$'
+        OR password_hash ~ '^(\{argon2\})?\$argon2id\$v=19\$m=[0-9]+,t=[0-9]+,p=[0-9]+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$'),
+    is_active     boolean      NOT NULL DEFAULT true,
+    created_at    timestamptz  NOT NULL DEFAULT now(),
+    updated_at    timestamptz  NOT NULL DEFAULT now(),
+    last_login_at timestamptz,
+    CHECK (updated_at >= created_at),
+    CHECK (last_login_at IS NULL OR last_login_at >= created_at)
+);
+-- e-mail is the login name: unique regardless of letter case
+CREATE UNIQUE INDEX user_account_email_lower_uq ON user_account (lower(email));
+COMMENT ON TABLE user_account IS 'Platform users. Personal data: email, full_name (masked for app_read)';
+
+CREATE TABLE user_role (
+    user_id            bigint      NOT NULL REFERENCES user_account (id) ON DELETE CASCADE,
+    role_code          varchar(20) NOT NULL REFERENCES role (code),
+    granted_at         timestamptz NOT NULL DEFAULT now(),
+    granted_by_user_id bigint      REFERENCES user_account (id) ON DELETE SET NULL,
+    PRIMARY KEY (user_id, role_code)
+);
+CREATE INDEX user_role_role_idx ON user_role (role_code);
+COMMENT ON TABLE user_role IS 'Many-to-many link between users and roles';
+
+-- =====================================================================================================
+-- Block 3. Projects and database snapshots (US7.1, ADR 0005)
+-- =====================================================================================================
+CREATE TABLE project (
+    id                 bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name               varchar(100) NOT NULL CHECK (btrim(name) <> ''),
+    -- the ingest token is a random 32-byte value; only its SHA-256 digest is stored (ADR 0007)
+    token_sha256       bytea        NOT NULL CHECK (octet_length(token_sha256) = 32),
+    created_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL,
+    created_at         timestamptz  NOT NULL DEFAULT now(),
+    updated_at         timestamptz  NOT NULL DEFAULT now(),
+    CONSTRAINT project_name_uq UNIQUE (name),
+    CONSTRAINT project_token_sha256_uq UNIQUE (token_sha256),
+    CHECK (updated_at >= created_at)
+);
+COMMENT ON TABLE project IS 'A connected application whose SQL is collected';
+
+CREATE TABLE database_snapshot (
+    id                    bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id            bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    file_name             varchar(255) NOT NULL CHECK (btrim(file_name) <> ''),
+    file_sha256           char(64)     NOT NULL CHECK (file_sha256 ~ '^[0-9a-f]{64}$'),
+    size_bytes            bigint       NOT NULL CHECK (size_bytes > 0),
+    server_version        varchar(20)  NOT NULL CHECK (server_version ~ '^[0-9]+(\.[0-9]+)?$'),
+    registered_at         timestamptz  NOT NULL DEFAULT now(),
+    registered_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL,
+    CONSTRAINT database_snapshot_file_uq UNIQUE (project_id, file_sha256),
+    CONSTRAINT database_snapshot_id_project_uq UNIQUE (id, project_id)
+);
+COMMENT ON TABLE database_snapshot IS 'A pg_dump file of the target database registered for analysis and replay (ADR 0005)';
+
+-- =====================================================================================================
+-- Block 4. Collected workload (US1.1, US1.2, US1.4)
+-- =====================================================================================================
+CREATE TABLE ingest_batch (
+    id                bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id        bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    received_at       timestamptz  NOT NULL DEFAULT now(),
+    sent_at           timestamptz  NOT NULL,
+    protocol_version  integer      NOT NULL CHECK (protocol_version >= 1),
+    app_name          varchar(200) NOT NULL,
+    collector_version varchar(50)  NOT NULL,
+    dropped_events    bigint       NOT NULL CHECK (dropped_events >= 0),
+    statement_count   integer      NOT NULL CHECK (statement_count >= 0),
+    CONSTRAINT ingest_batch_id_project_uq UNIQUE (id, project_id)
+);
+CREATE INDEX ingest_batch_project_received_idx ON ingest_batch (project_id, received_at);
+COMMENT ON TABLE ingest_batch IS 'One HTTP request of the collector with a batch of statements';
+
+CREATE TABLE endpoint (
+    id         bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    name       varchar(500) NOT NULL CHECK (btrim(name) <> ''),  -- HTTP method and route, e.g. 'GET /owners/{id}'
+    CONSTRAINT endpoint_name_uq UNIQUE (project_id, name),
+    CONSTRAINT endpoint_id_project_uq UNIQUE (id, project_id)
+);
+
+CREATE TABLE code_location (
+    id          bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id  bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    class_name  varchar(500) NOT NULL CHECK (btrim(class_name) <> ''),
+    method_name varchar(200) NOT NULL CHECK (btrim(method_name) <> ''),
+    line_number integer      NOT NULL CHECK (line_number >= -1),  -- -1 = line unknown (no debug information)
+    CONSTRAINT code_location_uq UNIQUE (project_id, class_name, method_name, line_number),
+    CONSTRAINT code_location_id_project_uq UNIQUE (id, project_id)
+);
+COMMENT ON TABLE code_location IS 'First application frame in the call stack of a statement (US1.2)';
+
+CREATE TABLE query_fingerprint (
+    id              bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id      bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    fingerprint     char(64)    NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),  -- SHA-256 of fingerprint_sql
+    fingerprint_sql text        NOT NULL CHECK (fingerprint_sql <> ''),
+    first_seen_at   timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT query_fingerprint_uq UNIQUE (project_id, fingerprint),
+    CONSTRAINT query_fingerprint_id_project_uq UNIQUE (id, project_id)
+);
+COMMENT ON TABLE query_fingerprint IS 'Group of statements that differ only in literals and IN-list length';
+
+CREATE TABLE statement_text (
+    id             bigint   GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id     bigint   NOT NULL,
+    sql_sha256     char(64) NOT NULL CHECK (sql_sha256 ~ '^[0-9a-f]{64}$'),  -- SHA-256 of normalized_sql
+    normalized_sql text     NOT NULL CHECK (normalized_sql <> ''),           -- bind values replaced by ?
+    fingerprint_id bigint   NOT NULL,
+    CONSTRAINT statement_text_uq UNIQUE (project_id, sql_sha256),
+    CONSTRAINT statement_text_id_project_uq UNIQUE (id, project_id),
+    CONSTRAINT statement_text_fingerprint_fk FOREIGN KEY (fingerprint_id, project_id)
+        REFERENCES query_fingerprint (id, project_id) ON DELETE CASCADE
+);
+CREATE INDEX statement_text_fingerprint_idx ON statement_text (fingerprint_id);
+COMMENT ON TABLE statement_text IS 'Distinct normalized SQL text, stored once and referenced by every execution';
+
+CREATE TABLE statement_event (
+    id                bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id        bigint       NOT NULL,
+    batch_id          bigint       NOT NULL,
+    statement_text_id bigint       NOT NULL,
+    endpoint_id       bigint,      -- NULL = not inside an HTTP request (scheduled job, start-up)
+    code_location_id  bigint,      -- NULL = no application frame found
+    request_id        varchar(100),
+    started_at        timestamptz  NOT NULL,
+    duration_ns       bigint       NOT NULL CHECK (duration_ns >= 0),
+    -- parameter SHAPES only, never values (US1.4); JSON array defined by qopt-protocol ParamShape
+    params            jsonb        NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(params) = 'array'),
+    batch_size        integer      NOT NULL DEFAULT 1 CHECK (batch_size >= 1),
+    success           boolean      NOT NULL,
+    CONSTRAINT statement_event_batch_fk FOREIGN KEY (batch_id, project_id)
+        REFERENCES ingest_batch (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT statement_event_text_fk FOREIGN KEY (statement_text_id, project_id)
+        REFERENCES statement_text (id, project_id),
+    CONSTRAINT statement_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
+        REFERENCES endpoint (id, project_id),
+    CONSTRAINT statement_event_location_fk FOREIGN KEY (code_location_id, project_id)
+        REFERENCES code_location (id, project_id),
+    CHECK (request_id IS NULL OR btrim(request_id) <> '')
+);
+-- N+1 detection groups the statements of one request
+CREATE INDEX statement_event_project_request_idx ON statement_event (project_id, request_id) WHERE request_id IS NOT NULL;
+-- problem list and live metrics per endpoint and time window
+CREATE INDEX statement_event_endpoint_started_idx ON statement_event (endpoint_id, started_at) INCLUDE (duration_ns);
+CREATE INDEX statement_event_text_idx ON statement_event (statement_text_id);
+CREATE INDEX statement_event_batch_idx ON statement_event (batch_id);
+CREATE INDEX statement_event_location_idx ON statement_event (code_location_id);
+-- append-only table, rows arrive in time order: a small BRIN index serves time-range scans and retention
+CREATE INDEX statement_event_started_brin ON statement_event USING brin (started_at);
+COMMENT ON TABLE statement_event IS 'One executed SQL statement reported by the collector';
+
+-- =====================================================================================================
+-- Block 5. Analysis and problems (US2.1-US2.4, US5.1)
+-- =====================================================================================================
+CREATE TABLE analysis_run (
+    id                      bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id              bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    snapshot_id             bigint,     -- copy used for execution plans; NULL = full-scan step skipped
+    started_by_user_id      bigint      REFERENCES user_account (id) ON DELETE SET NULL,
+    started_at              timestamptz NOT NULL,
+    finished_at             timestamptz NOT NULL,
+    statements              bigint      NOT NULL CHECK (statements >= 0),
+    requests                bigint      NOT NULL CHECK (requests >= 0),
+    n_plus_one_threshold    integer     NOT NULL CHECK (n_plus_one_threshold >= 2),
+    full_scan_row_threshold bigint      NOT NULL CHECK (full_scan_row_threshold >= 1),
+    full_scan_status        varchar(20) NOT NULL CHECK (full_scan_status IN ('DONE', 'PARTIAL', 'SKIPPED')),
+    full_scan_note          text,
+    plans_explained         integer     NOT NULL DEFAULT 0 CHECK (plans_explained >= 0),
+    plans_failed            integer     NOT NULL DEFAULT 0 CHECK (plans_failed >= 0),
+    CONSTRAINT analysis_run_id_project_uq UNIQUE (id, project_id),
+    CONSTRAINT analysis_run_snapshot_fk FOREIGN KEY (snapshot_id, project_id)
+        REFERENCES database_snapshot (id, project_id),
+    CHECK (finished_at >= started_at),
+    CHECK (full_scan_status <> 'SKIPPED' OR (plans_explained = 0 AND plans_failed = 0))
+);
+CREATE INDEX analysis_run_project_started_idx ON analysis_run (project_id, started_at DESC);
+CREATE INDEX analysis_run_snapshot_idx ON analysis_run (snapshot_id);
+
+CREATE TABLE problem (
+    id                bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id        bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    -- SHA-256 of type, fingerprint, endpoint and scanned table: identity of a problem across runs
+    problem_key       char(64)    NOT NULL CHECK (problem_key ~ '^[0-9a-f]{64}$'),
+    type              varchar(20) NOT NULL REFERENCES problem_type (code),
+    status            varchar(20) NOT NULL DEFAULT 'OPEN' REFERENCES problem_status (code),
+    fingerprint_id    bigint      NOT NULL,
+    endpoint_id       bigint,
+    code_location_id  bigint,
+    first_detected_at timestamptz NOT NULL DEFAULT now(),
+    last_detected_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT problem_key_uq UNIQUE (project_id, problem_key),
+    CONSTRAINT problem_id_project_uq UNIQUE (id, project_id),
+    CONSTRAINT problem_fingerprint_fk FOREIGN KEY (fingerprint_id, project_id)
+        REFERENCES query_fingerprint (id, project_id),
+    CONSTRAINT problem_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
+        REFERENCES endpoint (id, project_id),
+    CONSTRAINT problem_location_fk FOREIGN KEY (code_location_id, project_id)
+        REFERENCES code_location (id, project_id),
+    CHECK (last_detected_at >= first_detected_at)
+);
+-- the problem list shows open problems of one project and endpoint (US5.1): partial index on the common filter
+CREATE INDEX problem_open_endpoint_idx ON problem (project_id, endpoint_id) WHERE status = 'OPEN';
+CREATE INDEX problem_fingerprint_idx ON problem (fingerprint_id);
+CREATE INDEX problem_location_idx ON problem (code_location_id);
+CREATE INDEX problem_endpoint_idx ON problem (endpoint_id);
+COMMENT ON TABLE problem IS 'A detected inefficiency, stable across analysis runs';
+
+CREATE TABLE problem_detection (
+    problem_id             bigint           NOT NULL,
+    analysis_run_id        bigint           NOT NULL,
+    project_id             bigint           NOT NULL,
+    calls                  bigint           NOT NULL CHECK (calls >= 1),
+    total_duration_ns      bigint           NOT NULL CHECK (total_duration_ns >= 0),
+    share_of_endpoint_time double precision NOT NULL CHECK (share_of_endpoint_time BETWEEN 0 AND 1),
+    PRIMARY KEY (problem_id, analysis_run_id),
+    CONSTRAINT problem_detection_problem_fk FOREIGN KEY (problem_id, project_id)
+        REFERENCES problem (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT problem_detection_run_fk FOREIGN KEY (analysis_run_id, project_id)
+        REFERENCES analysis_run (id, project_id) ON DELETE CASCADE
+);
+CREATE INDEX problem_detection_run_idx ON problem_detection (analysis_run_id);
+COMMENT ON TABLE problem_detection IS 'Many-to-many link between problems and the analysis runs that found them, with measured load';
+
+CREATE TABLE n_plus_one_evidence (
+    problem_id            bigint           NOT NULL,
+    analysis_run_id       bigint           NOT NULL,
+    parent_fingerprint_id bigint           REFERENCES query_fingerprint (id),  -- NULL = no parent statement found
+    repeat_max            integer          NOT NULL CHECK (repeat_max >= 2),
+    repeat_median         double precision NOT NULL CHECK (repeat_median >= 1),
+    affected_requests     integer          NOT NULL CHECK (affected_requests >= 1),
+    PRIMARY KEY (problem_id, analysis_run_id),
+    FOREIGN KEY (problem_id, analysis_run_id) REFERENCES problem_detection (problem_id, analysis_run_id) ON DELETE CASCADE,
+    CHECK (repeat_median <= repeat_max)
+);
+CREATE INDEX n_plus_one_evidence_parent_idx ON n_plus_one_evidence (parent_fingerprint_id);
+COMMENT ON TABLE n_plus_one_evidence IS 'Details of an N+1 detection (one-to-one with problem_detection)';
+
+CREATE TABLE full_scan_evidence (
+    problem_id      bigint           NOT NULL,
+    analysis_run_id bigint           NOT NULL,
+    table_schema    varchar(63)      NOT NULL,
+    table_name      varchar(63)      NOT NULL,
+    table_rows      double precision NOT NULL CHECK (table_rows >= 0),  -- planner estimate
+    plan_rows       double precision NOT NULL CHECK (plan_rows >= 0),
+    scan_filter     text,
+    PRIMARY KEY (problem_id, analysis_run_id),
+    FOREIGN KEY (problem_id, analysis_run_id) REFERENCES problem_detection (problem_id, analysis_run_id) ON DELETE CASCADE
+);
+COMMENT ON TABLE full_scan_evidence IS 'Details of a full table scan detection (one-to-one with problem_detection)';
+
+-- =====================================================================================================
+-- Block 6. Recommendations (US3.1-US3.4)
+-- =====================================================================================================
+CREATE TABLE recommendation (
+    id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id         bigint      NOT NULL,
+    problem_id         bigint      NOT NULL,
+    -- SHA-256 of problem key, kind and proposed change: identity of a recommendation across runs
+    recommendation_key char(64)    NOT NULL CHECK (recommendation_key ~ '^[0-9a-f]{64}$'),
+    kind               varchar(20) NOT NULL REFERENCES recommendation_kind (code),
+    status             varchar(20) NOT NULL DEFAULT 'UNVERIFIED' REFERENCES recommendation_status (code),
+    origin             varchar(20) NOT NULL DEFAULT 'DETECTOR' CHECK (origin IN ('DETECTOR', 'ASSISTANT')),
+    summary            text        NOT NULL CHECK (btrim(summary) <> ''),
+    before_sql         text        NOT NULL,  -- statement that verification replays on the "before" side
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    updated_at         timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT recommendation_key_uq UNIQUE (project_id, recommendation_key),
+    CONSTRAINT recommendation_id_project_uq UNIQUE (id, project_id),
+    CONSTRAINT recommendation_problem_fk FOREIGN KEY (problem_id, project_id)
+        REFERENCES problem (id, project_id) ON DELETE CASCADE,
+    CHECK (updated_at >= created_at)
+);
+CREATE INDEX recommendation_problem_idx ON recommendation (problem_id);
+CREATE INDEX recommendation_project_status_idx ON recommendation (project_id, status);
+
+CREATE TABLE index_recommendation (
+    recommendation_id bigint      PRIMARY KEY REFERENCES recommendation (id) ON DELETE CASCADE,
+    table_schema      varchar(63) NOT NULL,
+    table_name        varchar(63) NOT NULL,
+    index_ddl         text        NOT NULL CHECK (index_ddl ~* '^CREATE (UNIQUE )?INDEX ')
+);
+COMMENT ON TABLE index_recommendation IS 'CREATE INDEX proposal (US3.1); one-to-one with recommendation';
+
+CREATE TABLE orm_fix_recommendation (
+    recommendation_id    bigint      PRIMARY KEY REFERENCES recommendation (id) ON DELETE CASCADE,
+    association          varchar(300),  -- entity association, e.g. Pet.visits; NULL if not resolved
+    parent_table         varchar(63) NOT NULL,
+    child_table          varchar(63) NOT NULL,
+    fk_column            varchar(63) NOT NULL,
+    batch_size           integer     CHECK (batch_size >= 2),
+    after_sql_template   text,          -- SQL the proposed ORM change would emit (ADR 0005)
+    after_sql_note       text,          -- why no after-variant was generated
+    supporting_index_ddl text        CHECK (supporting_index_ddl ~* '^CREATE (UNIQUE )?INDEX '),
+    -- list of proposed ORM changes; JSON array of objects {"type", "target", "snippet"} (structure in data dictionary)
+    orm_changes          jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(orm_changes) = 'array'),
+    CHECK (after_sql_template IS NOT NULL OR after_sql_note IS NOT NULL)
+);
+COMMENT ON TABLE orm_fix_recommendation IS 'Fix for an N+1 problem (US3.2); one-to-one with recommendation';
+
+CREATE TABLE rewrite_recommendation (
+    recommendation_id bigint PRIMARY KEY REFERENCES recommendation (id) ON DELETE CASCADE,
+    rewritten_sql     text   NOT NULL CHECK (btrim(rewritten_sql) <> ''),
+    explanation       text
+);
+COMMENT ON TABLE rewrite_recommendation IS 'Query rewrite proposal (US3.3, US3.4); one-to-one with recommendation';
+
+CREATE TABLE recommendation_status_history (
+    id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    recommendation_id  bigint      NOT NULL REFERENCES recommendation (id) ON DELETE CASCADE,
+    old_status         varchar(20) REFERENCES recommendation_status (code),  -- NULL for the first row
+    new_status         varchar(20) NOT NULL REFERENCES recommendation_status (code),
+    changed_at         timestamptz NOT NULL DEFAULT now(),
+    changed_by_user_id bigint      REFERENCES user_account (id) ON DELETE SET NULL,
+    reason             text,
+    CHECK (old_status IS DISTINCT FROM new_status)
+);
+CREATE INDEX recommendation_status_history_rec_idx ON recommendation_status_history (recommendation_id, changed_at);
+COMMENT ON TABLE recommendation_status_history IS 'Append-only history of status changes, written by a trigger';
+
+-- =====================================================================================================
+-- Block 7. Verification by replay (US4.1, US4.2, US5.2, ADR 0005, ADR 0006)
+-- =====================================================================================================
+CREATE TABLE verification_run (
+    id                   bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id           bigint       NOT NULL,
+    recommendation_id    bigint       NOT NULL,
+    snapshot_id          bigint       NOT NULL,
+    requested_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL,
+    status               varchar(20)  NOT NULL DEFAULT 'QUEUED' REFERENCES verification_status (code),
+    requested_at         timestamptz  NOT NULL DEFAULT now(),
+    started_at           timestamptz,
+    finished_at          timestamptz,
+    repetitions          integer      NOT NULL DEFAULT 10 CHECK (repetitions >= 10),
+    warmup_runs          integer      NOT NULL DEFAULT 3 CHECK (warmup_runs >= 0),
+    order_seed           bigint       NOT NULL,
+    synthesis_seed       bigint       NOT NULL,
+    latency_ms           numeric(8,3) NOT NULL DEFAULT 0 CHECK (latency_ms >= 0),
+    cpu_limit            numeric(5,2) NOT NULL DEFAULT 2 CHECK (cpu_limit > 0),
+    memory_limit_mb      integer      NOT NULL DEFAULT 2048 CHECK (memory_limit_mb >= 256),
+    image_digest         varchar(100) CHECK (image_digest ~ '^sha256:[0-9a-f]{64}$'),
+    batch_form           varchar(20)  CHECK (batch_form IN ('ANY_ARRAY', 'IN_LIST')),
+    failure_reason       text,
+    -- remaining replay evidence (bindings, notes, server settings); JSON object, structure in data dictionary
+    evidence             jsonb        NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(evidence) = 'object'),
+    CONSTRAINT verification_run_id_project_uq UNIQUE (id, project_id),
+    CONSTRAINT verification_run_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
+        REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT verification_run_snapshot_fk FOREIGN KEY (snapshot_id, project_id)
+        REFERENCES database_snapshot (id, project_id),
+    CHECK (started_at IS NULL OR started_at >= requested_at),
+    CHECK (finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)),
+    CHECK (status NOT IN ('FAILED', 'REFUSED') OR failure_reason IS NOT NULL),
+    CHECK (status NOT IN ('DONE', 'FAILED') OR finished_at IS NOT NULL),
+    CHECK (status <> 'RUNNING' OR started_at IS NOT NULL)
+);
+-- business rule: at most one waiting or running verification per recommendation
+CREATE UNIQUE INDEX verification_run_one_active_uq ON verification_run (recommendation_id)
+    WHERE status IN ('QUEUED', 'RUNNING');
+CREATE INDEX verification_run_recommendation_idx ON verification_run (recommendation_id, requested_at DESC);
+CREATE INDEX verification_run_snapshot_idx ON verification_run (snapshot_id);
+-- the job worker picks the oldest waiting job
+CREATE INDEX verification_run_queue_idx ON verification_run (requested_at) WHERE status = 'QUEUED';
+
+CREATE TABLE verification_measurement (
+    id                  bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    verification_run_id bigint      NOT NULL REFERENCES verification_run (id) ON DELETE CASCADE,
+    sequence_no         integer     NOT NULL CHECK (sequence_no >= 1),  -- position in the interleaved order
+    variant             varchar(10) NOT NULL CHECK (variant IN ('BEFORE', 'AFTER')),
+    is_warmup           boolean     NOT NULL,
+    duration_ns         bigint      NOT NULL CHECK (duration_ns > 0),
+    statement_count     integer     NOT NULL CHECK (statement_count >= 1),  -- round trips in this run
+    CONSTRAINT verification_measurement_seq_uq UNIQUE (verification_run_id, sequence_no)
+);
+CREATE INDEX verification_measurement_variant_idx ON verification_measurement (verification_run_id, variant)
+    WHERE NOT is_warmup;
+COMMENT ON TABLE verification_measurement IS 'Raw time of every replay run (kept as evidence, ADR 0005)';
+
+CREATE TABLE verification_verdict (
+    verification_run_id bigint           PRIMARY KEY REFERENCES verification_run (id) ON DELETE CASCADE,
+    verdict             varchar(20)      NOT NULL REFERENCES verdict (code),
+    ratio               double precision NOT NULL CHECK (ratio > 0),  -- geometric mean after / before
+    ci_lower            double precision NOT NULL CHECK (ci_lower > 0),
+    ci_upper            double precision NOT NULL,
+    welch_df            double precision NOT NULL CHECK (welch_df > 0),
+    baseline_cv         double precision NOT NULL CHECK (baseline_cv >= 0),
+    harmful             boolean          NOT NULL,
+    bootstrap_lower     double precision,
+    bootstrap_upper     double precision,
+    computed_at         timestamptz      NOT NULL DEFAULT now(),
+    CHECK (ci_lower <= ratio AND ratio <= ci_upper),
+    CHECK ((bootstrap_lower IS NULL) = (bootstrap_upper IS NULL)),
+    CHECK (bootstrap_lower IS NULL OR bootstrap_lower <= bootstrap_upper)
+);
+COMMENT ON TABLE verification_verdict IS 'Statistical result of a finished verification (one-to-one with verification_run)';
+
+-- =====================================================================================================
+-- Block 8. Audit
+-- =====================================================================================================
+CREATE TABLE audit_log (
+    id              bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    occurred_at     timestamptz NOT NULL DEFAULT now(),
+    actor_user_id   bigint      REFERENCES user_account (id) ON DELETE SET NULL,  -- from the session setting
+    db_role         name        NOT NULL DEFAULT current_user,
+    transaction_id  bigint      NOT NULL DEFAULT txid_current(),
+    action          varchar(10) NOT NULL CHECK (action IN ('INSERT', 'UPDATE', 'DELETE')),
+    table_name      varchar(63) NOT NULL,
+    row_pk          text        NOT NULL,
+    changed_columns text[]      -- names only, never values: the log holds no personal data
+);
+CREATE INDEX audit_log_table_row_idx ON audit_log (table_name, row_pk);
+CREATE INDEX audit_log_occurred_brin ON audit_log USING brin (occurred_at);
+COMMENT ON TABLE audit_log IS 'Append-only record of changes to users, roles, projects, snapshots, recommendations and verifications';

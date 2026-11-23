@@ -1,0 +1,112 @@
+---
+title: Platform database - logical schema (32 tables in 8 blocks)
+config:
+  er:
+    layoutDirection: LR
+---
+erDiagram
+    %% Block 1 reference tables (grey)
+    role { varchar code PK }
+    problem_type { varchar code PK }
+    problem_status { varchar code PK }
+    recommendation_kind { varchar code PK }
+    recommendation_status { varchar code PK }
+    recommendation_status_transition { varchar from_status PK,FK  varchar to_status PK,FK }
+    verification_status { varchar code PK }
+    verdict { varchar code PK }
+
+    %% Block 2 users and access (blue)
+    user_account { bigint id PK  varchar email UK "masked"  varchar full_name "masked"  varchar password_hash "bcrypt or Argon2id" }
+    user_role { bigint user_id PK,FK  varchar role_code PK,FK }
+
+    %% Block 3 projects and snapshots (green)
+    project { bigint id PK  varchar name UK  bytea token_sha256 UK  bigint created_by_user_id FK }
+    database_snapshot { bigint id PK  bigint project_id FK  char file_sha256 UK }
+
+    %% Block 4 collected workload (yellow)
+    ingest_batch { bigint id PK  bigint project_id FK }
+    endpoint { bigint id PK  bigint project_id FK  varchar name UK }
+    code_location { bigint id PK  bigint project_id FK  varchar class_name  varchar method_name  int line_number }
+    query_fingerprint { bigint id PK  bigint project_id FK  char fingerprint UK }
+    statement_text { bigint id PK  bigint fingerprint_id FK  char sql_sha256 UK }
+    statement_event { bigint id PK  bigint batch_id FK  bigint statement_text_id FK  bigint endpoint_id FK  bigint code_location_id FK }
+
+    %% Block 5 analysis and problems (orange)
+    analysis_run { bigint id PK  bigint project_id FK  bigint snapshot_id FK }
+    problem { bigint id PK  char problem_key UK  varchar type FK  varchar status FK  bigint fingerprint_id FK  bigint endpoint_id FK  bigint code_location_id FK }
+    problem_detection { bigint problem_id PK,FK  bigint analysis_run_id PK,FK }
+    n_plus_one_evidence { bigint problem_id PK,FK  bigint analysis_run_id PK,FK  bigint parent_fingerprint_id FK }
+    full_scan_evidence { bigint problem_id PK,FK  bigint analysis_run_id PK,FK }
+
+    %% Block 6 recommendations (purple)
+    recommendation { bigint id PK  bigint problem_id FK  varchar kind FK  varchar status FK }
+    index_recommendation { bigint recommendation_id PK,FK }
+    orm_fix_recommendation { bigint recommendation_id PK,FK }
+    rewrite_recommendation { bigint recommendation_id PK,FK }
+    recommendation_status_history { bigint id PK  bigint recommendation_id FK  bigint changed_by_user_id FK }
+
+    %% Block 7 verification (red)
+    verification_run { bigint id PK  bigint recommendation_id FK  bigint snapshot_id FK  varchar status FK  bigint requested_by_user_id FK }
+    verification_measurement { bigint id PK  bigint verification_run_id FK }
+    verification_verdict { bigint verification_run_id PK,FK  varchar verdict FK }
+
+    %% Block 8 audit (dark grey)
+    audit_log { bigint id PK  bigint actor_user_id FK }
+
+    user_account ||--o{ user_role : "has"
+    role ||--o{ user_role : "granted as"
+    user_account |o--o{ project : "created"
+    user_account |o--o{ audit_log : "acted"
+    project ||--o{ database_snapshot : "has"
+    project ||--o{ ingest_batch : "receives"
+    project ||--o{ endpoint : "has"
+    project ||--o{ code_location : "has"
+    project ||--o{ query_fingerprint : "has"
+    query_fingerprint ||--o{ statement_text : "groups"
+    ingest_batch ||--o{ statement_event : "contains"
+    statement_text ||--o{ statement_event : "executed as"
+    endpoint |o--o{ statement_event : "issued by"
+    code_location |o--o{ statement_event : "called from"
+    project ||--o{ analysis_run : "analyzed by"
+    database_snapshot |o--o{ analysis_run : "planned on"
+    problem_type ||--o{ problem : "classifies"
+    problem_status ||--o{ problem : "state of"
+    query_fingerprint ||--o{ problem : "concerns"
+    endpoint |o--o{ problem : "in"
+    code_location |o--o{ problem : "at"
+    problem ||--|{ problem_detection : "found in"
+    analysis_run ||--o{ problem_detection : "finds"
+    problem_detection ||--o| n_plus_one_evidence : "details"
+    problem_detection ||--o| full_scan_evidence : "details"
+    problem ||--o{ recommendation : "fixed by"
+    recommendation_kind ||--o{ recommendation : "classifies"
+    recommendation_status ||--o{ recommendation : "state of"
+    recommendation_status ||--o{ recommendation_status_transition : "allowed from or to"
+    recommendation ||--o| index_recommendation : "is a"
+    recommendation ||--o| orm_fix_recommendation : "is a"
+    recommendation ||--o| rewrite_recommendation : "is a"
+    recommendation ||--o{ recommendation_status_history : "history"
+    recommendation ||--o{ verification_run : "verified by"
+    database_snapshot ||--o{ verification_run : "restored for"
+    verification_status ||--o{ verification_run : "state of"
+    user_account |o--o{ verification_run : "requested"
+    verification_run ||--o{ verification_measurement : "measures"
+    verification_run ||--o| verification_verdict : "results in"
+    verdict ||--o{ verification_verdict : "classifies"
+
+    classDef ref fill:#e5e7eb,stroke:#6b7280,color:#111827
+    classDef users fill:#dbeafe,stroke:#2563eb,color:#111827
+    classDef proj fill:#dcfce7,stroke:#16a34a,color:#111827
+    classDef ingest fill:#fef9c3,stroke:#ca8a04,color:#111827
+    classDef analysis fill:#ffedd5,stroke:#ea580c,color:#111827
+    classDef rec fill:#f3e8ff,stroke:#9333ea,color:#111827
+    classDef verif fill:#fee2e2,stroke:#dc2626,color:#111827
+    classDef audit fill:#d1d5db,stroke:#374151,color:#111827
+    class role,problem_type,problem_status,recommendation_kind,recommendation_status,recommendation_status_transition,verification_status,verdict ref
+    class user_account,user_role users
+    class project,database_snapshot proj
+    class ingest_batch,endpoint,code_location,query_fingerprint,statement_text,statement_event ingest
+    class analysis_run,problem,problem_detection,n_plus_one_evidence,full_scan_evidence analysis
+    class recommendation,index_recommendation,orm_fix_recommendation,rewrite_recommendation,recommendation_status_history rec
+    class verification_run,verification_measurement,verification_verdict verif
+    class audit_log audit
