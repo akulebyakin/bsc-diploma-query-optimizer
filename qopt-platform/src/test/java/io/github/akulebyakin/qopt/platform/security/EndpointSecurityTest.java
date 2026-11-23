@@ -40,8 +40,8 @@ import org.springframework.web.util.pattern.PathPattern;
  * Requests carry a valid CSRF token so that the check reaches authentication instead of stopping at CSRF (403).
  */
 // "test-admin-password" is a test-only value, not a real credential
-@WebMvcTest(properties = "qopt.admin.password=test-admin-password")
-@Import({SecurityConfig.class, IngestConfig.class})
+@WebMvcTest(properties = {"qopt.admin.user=admin@example.org", "qopt.admin.password=test-admin-password"})
+@Import({SecurityConfig.class, IngestConfig.class, TestPlatformUsers.class})
 class EndpointSecurityTest {
 
     private static final String PROJECT_TOKEN = "A".repeat(43);
@@ -119,7 +119,7 @@ class EndpointSecurityTest {
             if (e.path().equals(Protocol.INGEST_PATH)) {
                 continue;
             }
-            int wrongPassword = mvc.perform(call(e).with(csrf()).with(httpBasic("admin", "wrong")))
+            int wrongPassword = mvc.perform(call(e).with(csrf()).with(httpBasic("admin@example.org", "wrong")))
                     .andReturn().getResponse().getStatus();
             assertThat(wrongPassword).as("%s %s with a wrong password", e.method(), e.path()).isEqualTo(401);
             int bearer = mvc.perform(call(e).with(csrf()).header("Authorization", "Bearer " + PROJECT_TOKEN))
@@ -132,7 +132,7 @@ class EndpointSecurityTest {
     void ingestIs401WithoutTokenEvenWithAdminCredentials() throws Exception {
         Endpoint ingest = new Endpoint(HttpMethod.POST, Protocol.INGEST_PATH);
         assertThat(mvc.perform(call(ingest)).andReturn().getResponse().getStatus()).isEqualTo(401);
-        assertThat(mvc.perform(call(ingest).with(httpBasic("admin", "test-admin-password")))
+        assertThat(mvc.perform(call(ingest).with(httpBasic("admin@example.org", "test-admin-password")))
                 .andReturn().getResponse().getStatus()).isEqualTo(401);
         verifyNoInteractions(ingestRepository);
     }
