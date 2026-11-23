@@ -70,6 +70,12 @@ docs/database/run_all.sh            # prints one "ok" line per check and "ALL CH
 On 2026-11-23 `run_all.sh` was run on PostgreSQL 17.12 (fresh cluster): all scripts applied without errors,
 the test data loaded as the application role, 28 of 28 constraint cases and 9 of 9 read-only role cases were
 rejected as expected, no platform role is a superuser, and a newly created table received the default rights.
+The same run passed on PostgreSQL 18.0.
+
+On 2026-11-23 the application was also started with the profile `demo` against an empty `postgres:18.0` container
+whose roles were created by `docker/db-init/01_roles.sh`: Flyway applied all 17 migrations as `app_admin`, the
+application connected as `qopt_app` (not a superuser), the reference and demo data loaded, and `sql/90`
+(as `qopt_app`), `sql/91` (as `qopt_report`) and `sql/92` (as `app_admin`) passed on the migrated database.
 
 The scripts and the application are checked against each other by integration tests of `qopt-platform`
 (`./mvnw verify`, Testcontainers, `postgres:18.0`; GitHub issue #51):
@@ -85,7 +91,8 @@ The scripts and the application are checked against each other by integration te
 
 ## Status of the implementation
 
-The scripts above are the reference structure. The running application currently has migrations `V1`-`V4`
+Implemented. Flyway migrations `V1`-`V12` in `qopt-platform/src/main/resources/db/migration` produce exactly the
+structure of the scripts above (checked by `SchemaMatchesDocumentationIT`): `V1`-`V4`
 (an earlier form of 6 tables, PLAN.md Phase 2a), `V4_1` (interim grants for the application account), `V5` (the
 8 reference tables, which replace the `CHECK` lists of V4 by foreign keys) and the repeatable `R__reference_data.sql`
 (a copy of `sql/10_reference_data.sql` without psql commands, kept in step by a unit test), `V6` (users, roles,
@@ -100,5 +107,5 @@ application connects as `qopt_app`, created by `01_roles.sql` in the database co
 tests (#42); reference tables and data (#43); users and roles with bcrypt hashes (`V6`, #44); normalized workload tables (#45); normalized analysis results
 (#46); snapshot and verification storage (#47); database logic, views and masking (#48); grants and
 privilege tests (#49); demo test data (#50); tests that compare migrations and reference scripts and check constraints and
-transactions (#51). All issues #41-#51 are done with the label `database` (plan in
+transactions (#51). All issues #41-#51 are done with the label `database` (migration list in
 [`design.md` section 8](design.md#8-versioning-of-the-structure)).
