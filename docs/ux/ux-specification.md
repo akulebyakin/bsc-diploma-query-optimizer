@@ -1062,7 +1062,7 @@ Problems found and changes made:
 | O1 | Cancelling a verification needs a status; `verification_status` has no `CANCELLED` | Add `CANCELLED` (inactive, with reason) in a new migration; until then hide "Cancel" |
 | O2 | Should the database also forbid `ACCEPTED` when the latest verdict is not `IMPROVES`? | Yes, by extending the status trigger; the interface already prevents it |
 | O3 | How does a `pg_dump` file reach the platform: browser upload or a path on the platform server? | Path in a configured folder on the platform server (large files, no upload limits); upload later |
-| O4 | Sign-in page with a session instead of HTTP Basic (ADR 0007 MVP) | Form sign-in with users of `docs/database` (#44); record as an ADR amendment |
+| O4 | Sign-in page with a session instead of HTTP Basic (ADR 0007 MVP) | Form sign-in with users of `docs/database` (#44); proposed as ADR 0009 (issue #59), waits for the owner's OK |
 | O5 | Upper limit of runs per variant | 50 (keeps a verification within the NFR2 time budget on the reference machine; to be checked) |
 | O6 | DevOps engineer has no own role in the database | Use Administrator for project registration (as UC2); add a role only if the pilot needs it |
 
