@@ -55,7 +55,6 @@ public class AnalysisService {
             return Optional.empty();
         }
         Instant started = clock.instant();
-        repository.backfillFingerprints(projectId);
         long[] counts = repository.counts(projectId);
         Map<String, Long> endpointTotals = repository.endpointTotals(projectId);
         NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());

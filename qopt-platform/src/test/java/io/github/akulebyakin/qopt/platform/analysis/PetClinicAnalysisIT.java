@@ -162,18 +162,18 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
     }
 
     @Test
-    void fingerprintsAreStoredAtIngestAndOldRowsAreBackFilled() throws Exception {
-        long projectId = ingestSpike();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_event WHERE fingerprint IS NULL",
-                Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT DISTINCT fingerprint FROM statement_event WHERE normalized_sql = ?",
-                String.class, Rows.VISITS_SQL)).isEqualTo(Fingerprints.of(Rows.VISITS_SQL));
-        // rows stored before ingest computed fingerprints
-        jdbc.update("UPDATE statement_event SET fingerprint = NULL");
-        admin(post("/api/v1/projects/" + projectId + "/analysis")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.nPlusOneProblems").value(1));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_event WHERE fingerprint IS NULL",
-                Integer.class)).isZero();
+    void fingerprintsAndSqlTextsAreStoredOnceAtIngest() throws Exception {
+        ingestSpike();
+        assertThat(jdbc.queryForObject("SELECT DISTINCT fingerprint FROM " + AnalysisRepository.STATEMENTS
+                + " s WHERE normalized_sql = ?", String.class, Rows.VISITS_SQL)).isEqualTo(Fingerprints.of(Rows.VISITS_SQL));
+        assertThat(jdbc.queryForObject("SELECT fingerprint_sql FROM query_fingerprint WHERE fingerprint = ?",
+                String.class, Fingerprints.of(Rows.VISITS_SQL))).isEqualTo(Fingerprints.normalize(Rows.VISITS_SQL));
+        // 3NF: each distinct SQL text once, however often it was executed
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_text WHERE normalized_sql = ?",
+                Integer.class, Rows.VISITS_SQL)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM statement_event e JOIN statement_text t ON t.id = e.statement_text_id
+                WHERE t.normalized_sql = ?""", Integer.class, Rows.VISITS_SQL)).isGreaterThan(1);
     }
 
     @Test

@@ -21,7 +21,7 @@ class PlatformApplicationIT extends AbstractPostgresIT {
     void lookupIndexesExist() {
         Integer indexes = jdbc.queryForObject("""
                 select count(*) from pg_indexes where tablename = 'statement_event'
-                  and indexname in ('statement_event_project_request_idx', 'statement_event_project_endpoint_idx')""",
+                  and indexname in ('statement_event_project_request_idx', 'statement_event_endpoint_started_idx')""",
                 Integer.class);
         assertThat(indexes).isEqualTo(2);
     }

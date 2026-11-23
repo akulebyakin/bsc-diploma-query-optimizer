@@ -34,9 +34,9 @@ class MetadataDbScannerIT extends AbstractPostgresIT {
     void scansTextVarcharAndJsonbColumnsOfAllTables() {
         List<MetadataDbScanner.Column> columns = new MetadataDbScanner(adminJdbc).scannedColumns();
         assertThat(columns).extracting(c -> c.table() + "." + c.column()).contains(
-                "project.name", "ingest_batch.app_name", "statement_event.normalized_sql",
-                "statement_event.params", "statement_event.endpoint", "statement_event.location_class",
-                "flyway_schema_history.script");
+                "project.name", "ingest_batch.app_name", "statement_text.normalized_sql",
+                "query_fingerprint.fingerprint_sql", "statement_event.params", "endpoint.name",
+                "code_location.class_name", "flyway_schema_history.script");
         assertThat(columns).extracting(MetadataDbScanner.Column::dataType)
                 .contains("text", "character varying", "jsonb");
     }
@@ -48,25 +48,29 @@ class MetadataDbScannerIT extends AbstractPostgresIT {
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
         long batchId = jdbc.queryForObject("SELECT id FROM ingest_batch", Long.class);
 
-        // as if a broken collector had sent a raw value inline and inside the parameter list
+        // as if a broken collector had sent a raw value inline, inside the parameter list and in the endpoint
+        long fingerprintId = jdbc.queryForObject("""
+                INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql)
+                VALUES (?, repeat('e', 64), 'select * from owners where last_name = ?') RETURNING id""",
+                Long.class, projectId);
+        long textId = jdbc.queryForObject("""
+                INSERT INTO statement_text (project_id, sql_sha256, normalized_sql, fingerprint_id)
+                VALUES (?, repeat('d', 64), ?, ?) RETURNING id""", Long.class,
+                projectId, "select * from owners where last_name = 'Franklin-qopt-7c1e'", fingerprintId);
+        long endpointId = jdbc.queryForObject("INSERT INTO endpoint (project_id, name) VALUES (?, ?) RETURNING id",
+                Long.class, projectId, "GET /owners/6085551023");
         jdbc.update("""
-                INSERT INTO statement_event (project_id, batch_id, started_at, duration_ns, normalized_sql, params,
-                                             batch_size, success)
-                VALUES (?, ?, now(), 1, ?, ?::jsonb, 1, true)""",
-                projectId, batchId, "select * from owners where last_name = 'Franklin-qopt-7c1e'",
-                "[{\"index\": 1, \"value\": \"qopt-marker-4711\"}]");
-        jdbc.update("""
-                INSERT INTO statement_event (project_id, batch_id, endpoint, started_at, duration_ns, normalized_sql,
-                                             params, batch_size, success)
-                VALUES (?, ?, ?, now(), 1, 'select 1', '[]'::jsonb, 1, true)""",
-                projectId, batchId, "GET /owners/6085551023");
+                INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, started_at,
+                                             duration_ns, params, batch_size, success)
+                VALUES (?, ?, ?, ?, now(), 1, ?::jsonb, 1, true)""",
+                projectId, batchId, textId, endpointId, "[{\"index\": 1, \"value\": \"qopt-marker-4711\"}]");
 
         List<MetadataDbScanner.Hit> hits = new MetadataDbScanner(adminJdbc).scan(RAW_VALUES);
         assertThat(hits).extracting(h -> h.column().table() + "." + h.column().column() + "=" + h.marker())
                 .containsExactlyInAnyOrder(
-                        "statement_event.normalized_sql=Franklin-qopt-7c1e",
+                        "statement_text.normalized_sql=Franklin-qopt-7c1e",
                         "statement_event.params=qopt-marker-4711",
-                        "statement_event.endpoint=6085551023");
+                        "endpoint.name=6085551023");
     }
 
     @Test

@@ -1,18 +1,38 @@
 package io.github.akulebyakin.qopt.platform.ingest;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import io.github.akulebyakin.qopt.platform.analysis.Fingerprints;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import tools.jackson.databind.json.JsonMapper;
 
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Stores collector batches (US1.1) in the normalized workload tables (V7, docs/database/design.md section 2): the
+ * values that statements share (endpoint, code location, fingerprint, SQL text) are stored once per project and
+ * referenced. One batch is one transaction: stored completely or not at all.
+ */
 @Repository
 public class IngestRepository {
 
@@ -26,9 +46,15 @@ public class IngestRepository {
         this.json = json;
     }
 
+    private record Location(String className, String methodName, int lineNumber) {
+    }
+
     /**
-     * Stores the batch and all its statements in one transaction; returns the batch id. The statement fingerprint
-     * (US2.1) is computed here, so an analysis running concurrently never sees a statement without one.
+     * Stores the batch and all its statements in one transaction; returns the batch id. Shared rows are created with
+     * {@code INSERT ... ON CONFLICT DO NOTHING} on their unique keys and then read back, so two parallel batches
+     * with the same SQL never create duplicates; keys are inserted in sorted order, so two such transactions take
+     * their row locks in the same order. The fingerprint (US2.1) is computed here, so an analysis running
+     * concurrently never sees a statement without one.
      */
     @Transactional
     public long store(long projectId, EventBatch batch, Instant receivedAt) {
@@ -39,32 +65,144 @@ public class IngestRepository {
                 projectId, Timestamp.from(receivedAt), new Timestamp(batch.sentAtEpochMillis()),
                 batch.protocolVersion(), batch.appName(), batch.collectorVersion(), batch.droppedEvents(),
                 batch.statements().size());
+        List<StatementEvent> statements = batch.statements();
+        if (statements.isEmpty()) {
+            return batchId;
+        }
+        Map<String, Long> endpoints = endpointIds(projectId, statements);
+        Map<Location, Long> locations = locationIds(projectId, statements);
+        Map<String, Long> texts = textIds(projectId, statements);
         jdbc.batchUpdate("""
-                INSERT INTO statement_event (project_id, batch_id, request_id, endpoint, started_at, duration_ns,
-                                             normalized_sql, params, location_class, location_method,
-                                             location_line, batch_size, success, fingerprint)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)""",
-                batch.statements(), JDBC_BATCH, (ps, s) -> {
-                    CodeLocation location = s.location();
+                INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, code_location_id,
+                                             request_id, started_at, duration_ns, params, batch_size, success)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)""",
+                statements, JDBC_BATCH, (ps, s) -> {
                     ps.setLong(1, projectId);
                     ps.setLong(2, batchId);
-                    ps.setString(3, s.requestId());
-                    ps.setString(4, s.endpoint());
-                    ps.setTimestamp(5, new Timestamp(s.startedAtEpochMillis()));
-                    ps.setLong(6, s.durationNanos());
-                    ps.setString(7, s.sql());
-                    ps.setString(8, json.writeValueAsString(s.params()));
-                    ps.setString(9, location == null ? null : location.className());
-                    ps.setString(10, location == null ? null : location.methodName());
-                    if (location == null) {
-                        ps.setNull(11, Types.INTEGER);
-                    } else {
-                        ps.setInt(11, location.lineNumber());
-                    }
-                    ps.setInt(12, s.batchSize());
-                    ps.setBoolean(13, s.success());
-                    ps.setString(14, Fingerprints.of(s.sql()));
+                    ps.setLong(3, texts.get(s.sql()));
+                    setNullableLong(ps, 4, s.endpoint() == null ? null : endpoints.get(s.endpoint()));
+                    Location location = location(s);
+                    setNullableLong(ps, 5, location == null ? null : locations.get(location));
+                    ps.setString(6, s.requestId());
+                    ps.setTimestamp(7, new Timestamp(s.startedAtEpochMillis()));
+                    ps.setLong(8, s.durationNanos());
+                    ps.setString(9, json.writeValueAsString(s.params()));
+                    ps.setInt(10, s.batchSize());
+                    ps.setBoolean(11, s.success());
                 });
         return batchId;
+    }
+
+    private Map<String, Long> endpointIds(long projectId, List<StatementEvent> statements) {
+        TreeSet<String> names = new TreeSet<>();
+        statements.stream().map(StatementEvent::endpoint).filter(Objects::nonNull).forEach(names::add);
+        Map<String, Long> ids = new HashMap<>();
+        if (names.isEmpty()) {
+            return ids;
+        }
+        Object array = array("varchar", names.toArray());
+        jdbc.update("""
+                INSERT INTO endpoint (project_id, name)
+                SELECT ?, n FROM unnest(?::varchar[]) AS n ORDER BY n
+                ON CONFLICT (project_id, name) DO NOTHING""", projectId, array);
+        jdbc.query("SELECT id, name FROM endpoint WHERE project_id = ? AND name = ANY (?::varchar[])",
+                (RowCallbackHandler) rs -> ids.put(rs.getString(2), rs.getLong(1)), projectId, array);
+        return ids;
+    }
+
+    private Map<Location, Long> locationIds(long projectId, List<StatementEvent> statements) {
+        TreeSet<Location> keys = new TreeSet<>((a, b) -> {
+            int c = a.className().compareTo(b.className());
+            c = c != 0 ? c : a.methodName().compareTo(b.methodName());
+            return c != 0 ? c : Integer.compare(a.lineNumber(), b.lineNumber());
+        });
+        statements.stream().map(IngestRepository::location).filter(Objects::nonNull).forEach(keys::add);
+        Map<Location, Long> ids = new HashMap<>();
+        if (keys.isEmpty()) {
+            return ids;
+        }
+        Object classes = array("varchar", keys.stream().map(Location::className).toArray());
+        Object methods = array("varchar", keys.stream().map(Location::methodName).toArray());
+        Object lines = array("int4", keys.stream().map(Location::lineNumber).toArray());
+        jdbc.update("""
+                INSERT INTO code_location (project_id, class_name, method_name, line_number)
+                SELECT ?, c, m, l FROM unnest(?::varchar[], ?::varchar[], ?::int[]) WITH ORDINALITY AS k (c, m, l, o)
+                ORDER BY o
+                ON CONFLICT (project_id, class_name, method_name, line_number) DO NOTHING""",
+                projectId, classes, methods, lines);
+        jdbc.query("""
+                SELECT l.id, l.class_name, l.method_name, l.line_number
+                FROM code_location l
+                JOIN unnest(?::varchar[], ?::varchar[], ?::int[]) AS k (c, m, n)
+                  ON l.class_name = k.c AND l.method_name = k.m AND l.line_number = k.n
+                WHERE l.project_id = ?""",
+                (RowCallbackHandler) rs -> ids.put(new Location(rs.getString(2), rs.getString(3), rs.getInt(4)),
+                        rs.getLong(1)), classes, methods, lines, projectId);
+        return ids;
+    }
+
+    /** Fingerprints first (the SQL text references its fingerprint), then the SQL texts; returns id per SQL text. */
+    private Map<String, Long> textIds(long projectId, List<StatementEvent> statements) {
+        TreeMap<String, String> textBySha = new TreeMap<>();
+        TreeMap<String, String> fingerprintSqlByHash = new TreeMap<>();
+        for (StatementEvent s : statements) {
+            textBySha.putIfAbsent(sha256(s.sql()), s.sql());
+            String fingerprintSql = Fingerprints.normalize(s.sql());
+            fingerprintSqlByHash.putIfAbsent(sha256(fingerprintSql), fingerprintSql);
+        }
+        Object hashes = array("varchar", fingerprintSqlByHash.keySet().toArray());
+        jdbc.update("""
+                INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql)
+                SELECT ?, h, t FROM unnest(?::varchar[], ?::text[]) WITH ORDINALITY AS k (h, t, o) ORDER BY o
+                ON CONFLICT (project_id, fingerprint) DO NOTHING""",
+                projectId, hashes, array("text", fingerprintSqlByHash.values().toArray()));
+        List<String> shas = new ArrayList<>(textBySha.keySet());
+        List<String> textFingerprints = new ArrayList<>();
+        for (String sql : textBySha.values()) {
+            textFingerprints.add(Fingerprints.of(sql));
+        }
+        Object shaArray = array("varchar", shas.toArray());
+        jdbc.update("""
+                INSERT INTO statement_text (project_id, sql_sha256, normalized_sql, fingerprint_id)
+                SELECT ?, k.s, k.t, f.id
+                FROM unnest(?::varchar[], ?::text[], ?::varchar[]) WITH ORDINALITY AS k (s, t, h, o)
+                JOIN query_fingerprint f ON f.project_id = ? AND f.fingerprint = k.h
+                ORDER BY k.o
+                ON CONFLICT (project_id, sql_sha256) DO NOTHING""",
+                projectId, shaArray, array("text", textBySha.values().toArray()),
+                array("varchar", textFingerprints.toArray()), projectId);
+        Map<String, Long> idBySha = new HashMap<>();
+        jdbc.query("SELECT id, sql_sha256 FROM statement_text WHERE project_id = ? AND sql_sha256 = ANY (?::varchar[])",
+                (RowCallbackHandler) rs -> idBySha.put(rs.getString(2), rs.getLong(1)), projectId, shaArray);
+        Map<String, Long> idBySql = new HashMap<>();
+        textBySha.forEach((sha, sql) -> idBySql.put(sql, idBySha.get(sha)));
+        return idBySql;
+    }
+
+    private static Location location(StatementEvent s) {
+        CodeLocation l = s.location();
+        return l == null || l.className() == null || l.methodName() == null
+                ? null : new Location(l.className(), l.methodName(), l.lineNumber());
+    }
+
+    private Object array(String type, Object[] values) {
+        return jdbc.execute((ConnectionCallback<java.sql.Array>) c -> c.createArrayOf(type, values));
+    }
+
+    private static void setNullableLong(java.sql.PreparedStatement ps, int index, Long value) throws SQLException {
+        if (value == null) {
+            ps.setNull(index, Types.BIGINT);
+        } else {
+            ps.setLong(index, value);
+        }
+    }
+
+    static String sha256(String text) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
     }
 }
