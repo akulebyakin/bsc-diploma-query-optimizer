@@ -7,6 +7,7 @@ UX Design Specification of the platform and its sources. Start with `ux-specific
 | `ux-specification.md` | The specification: research and personas, navigation scheme, 3 key scenarios, screens with validation and message texts, visual style and component library, exception handling, Figma structure, usability test plan and results template, decision log, traceability, accessibility checklist (WCAG 2.2 AA) |
 | `diagrams/*.mmd` | Mermaid sources: `sc1-connect-project`, `sc2-verify-suggestion`, `sc3-decide`, `sitemap`, `page-states`, `status-lifecycle` |
 | `diagrams/*.png`, `diagrams/*.svg` | Rendered diagrams; regenerate with `diagrams/render.sh` (needs `@mermaid-js/mermaid-cli`) |
+| `figma.md` | Link to the Figma file "Query Optimizer UX", pages, foundations, components, exports (`figma/*.png`) |
 | `tools/contrast.py` | Computes the WCAG contrast ratios of the palette (`python3 docs/ux/tools/contrast.py`; exit code 1 if a pair fails) |
 
 How the parts link: scenario step (for example SC2.3) -> navigation node and screen ID (SCR-07) -> message ID (V-08).

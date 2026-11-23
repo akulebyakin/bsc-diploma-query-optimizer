@@ -211,3 +211,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/ux-specification.md`, `docs/ux/tools/contrast.py`, `LOG.md`.
 - Next: issue #55 (Figma foundations and components) built on the amended section 6.
 - Open questions: the teal accent and the green "Improves" verdict are close in hue; the specification keeps them apart by form (filled verb buttons versus chips with icon and word). To be checked with real users in the usability sessions (section 9).
+
+## 2026-11-23 - design role (issue #55, Figma foundations and components)
+- Done: created the Figma file "Query Optimizer UX" (https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV) with pages 00-07. Page 00: cover, how to read, legend of IDs, page links. Page 01: 29 colour variables (collection Color, mode Light) plus Spacing, Radius and Size collections with scopes and web code syntax; 9 text styles (Geist, Geist Mono); effect style `shadow/overlay`; grid style `grid/desktop-1440`; contrast board with the 27 pairs of `contrast.py`; layouts of the app shell, Problems with detail pane and the verification result. Page 02: all components of spec 6.5 (Workbench direction, D19) as component sets with variants, descriptions and rule annotations; Lucide icon set. `docs/ux/figma.md` describes the file; exports in `docs/ux/figma/`.
+- Checked: every component group screenshotted in Figma and fixed (clipping, hug sizing, focus ring rendering, text wrapping); a script confirms all 1,726 solid fills and strokes on page 02 are bound to variables; contrast values copied from the script output.
+- Files: `docs/ux/figma.md`, `docs/ux/figma/foundations.png`, `docs/ux/figma/components.png`, `docs/ux/README.md`, `LOG.md`.
+- Next: #56 (key screens with all states) on pages 03-05.
+- Open questions: (1) suggestion kind labels differ between the glossary (Add index, Fix repeated queries, Rewrite query) and SCR-06/SCR-07 (ORM change, Query change); asked on #55. (2) Figma comments cannot be created through the plugin interface, so rules and "why" lines are Figma annotations. (3) Exports are at 1x; page 02 at 2x would be about 12,600 px wide.
