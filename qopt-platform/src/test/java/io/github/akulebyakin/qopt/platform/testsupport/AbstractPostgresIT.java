@@ -48,7 +48,8 @@ import org.testcontainers.utility.MountableFile;
         "qopt.admin.user=" + AbstractPostgresIT.ADMIN_USER,
         "qopt.admin.password=" + AbstractPostgresIT.ADMIN_PASSWORD,
         "qopt.ingest.max-statements=50",
-        "qopt.ingest.max-body-size=64KB"})
+        "qopt.ingest.max-body-size=64KB",
+        "qopt.maintenance.endpoint-stats-refresh-enabled=false"})
 @AutoConfigureMockMvc
 public abstract class AbstractPostgresIT {
 
