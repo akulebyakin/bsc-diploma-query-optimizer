@@ -260,3 +260,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/figma.md`, `docs/ux/figma/screens/*.png` (20 key frames), `LOG.md`.
 - Next: #57 (scenarios, navigation and the clickable prototype on pages 03, 04, 06).
 - Open questions: (1) suggestion kind labels (asked on #55, unanswered); (2) O1 (CANCELLED status) affects the Cancel verification frames; (3) O3 (how a pg_dump file reaches the platform) affects the add-database-copy dialog; (4) the screens' metric and run values for the non-Improves verdicts are examples chosen to follow ADR 0006, not measurements.
+## 2026-11-23 - design role (visual style redesign, step 1: directions)
+- Done: Figma page `00 Directions`: SCR-06 (N+1 with suggestions) and SCR-09 (Improves, tech lead) in three directions (A Cool light, B Night, C Ink), each with palette, contrast pairs, type scale and sample components. Implemented as extra modes "Direction A/B/C" on the `Color` and `Radius` collections and a new `Typography` collection (font family and style as variables, text styles bound to them); default modes unchanged, so pages 01-05 look as before. Exports and token data in `docs/ux/figma/directions/`.
+- Checked: all 27 contrast pairs pass AA in every direction (same formula as `contrast.py`); rows screenshotted in Figma.
+- Files: `docs/ux/figma/directions/*`, `LOG.md`.
+- Next: wait for the owner's choice; then step 2 on this branch.
+- Open questions: which direction (A, B, C or a mix); whether dark mode is required for the product build (#59) or only in Figma.
