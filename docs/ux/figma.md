@@ -3,7 +3,7 @@
 Link: https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV (in the owner's Figma team; sharing settings unchanged).
 The file `Vimh7iafmGz68qtNv89SKx` (BA-block mockups, Appendix B.5) is not changed.
 
-Built from `ux-specification.md` section 6 in the Workbench direction (decision D19, PR #69).
+Built from `ux-specification.md` section 6: Workbench layout (decision D19, PR #69) in the modern developer-tool style with Light and Dark modes (decision D20, issue #79).
 
 ## Pages
 | Page | Content | Status |
@@ -13,12 +13,12 @@ Built from `ux-specification.md` section 6 in the Workbench direction (decision 
 | 02 Components | Every component of 6.5 with variants, states, description and a rule annotation; Lucide icon set | done (#55) |
 | 03 Scenarios | SC1-SC3 flows linked to screen frames | #57 |
 | 04 Navigation | Sitemap with roles and states | #57 |
-| 05 Screens | SCR-01 to SCR-14 with all states (88 frames in 14 sections) | done (#56) |
+| 05 Screens | SCR-01 to SCR-14 with all states (88 frames in 14 sections) and a "Dark mode (preview)" section with 6 frames | done (#56, #79) |
 | 06 Prototype | Clickable flows SC1 Connect, SC2 Verify, SC3 Decide | #57 |
 | 07 Accessibility | Focus order, landmarks, headings, target sizes, checklist | #63 |
 
 ## Foundations
-- **Variables.** Collection `Color` (mode Light, 29 variables), `Spacing` (4, 8, 12, 16, 24, 32, 48), `Radius` (control 4, card 6, chip 999), `Size` (button heights 32 and 40, icon 16 and 20, sidebar 200, detail pane 368, summary column 340, minimum target 24). Every variable has an explicit scope and the web code syntax `var(--color-text-primary)`.
+- **Variables.** Collection `Color` (modes **Light** and **Dark**, 31 variables; new roles `color/indicator` for selection and progress marks and `color/overlay/scrim` for dialog scrims), collection `Typography` (font family and style variables used by every text style), `Spacing` (4, 8, 12, 16, 24, 32, 48), `Radius` (control 4, card 6, chip 999), `Size` (button heights 32 and 40, icon 16 and 20, sidebar 200, detail pane 368, summary column 340, minimum target 24). Every variable has an explicit scope and the web code syntax `var(--color-text-primary)`.
 - **Names.** Token `color.text.primary` is the variable `color/text/primary`; the hover token `color.action.primary.hover` is `color/action/primary-hover`, because a Figma group and a variable cannot share a name. `color/text/on-action` (#FFFFFF) is the white text and icons on primary and danger buttons; the specification lists it only in the contrast table.
 - **Text styles.** `type/display`, `type/title`, `type/subtitle`, `type/metric`, `type/body`, `type/body-strong`, `type/caption`, `type/caption-strong`, `type/code` (Geist and Geist Mono). `type/caption-strong` (12/16, Medium) is used for chip labels and table header labels; it is a weight variant of `type/caption`.
 - **Effect style.** `shadow/overlay` for dialogs, toasts and menus only. **Grid style.** `grid/desktop-1440`: 12 columns, 16 px gutters, 24 px offset.
@@ -60,9 +60,15 @@ Library additions made for the screens: Dialog variants access key, add user and
 
 **Example values that are not in the specification** (shown only as examples, marked on the frames): the second Problems row summary, the full-scan query, plan, and index suggestion, the I-05 reason, the write-query suggestion of I-06, the AI assistant text, the metric values and run data of the No meaningful effect, Makes it worse and Inconclusive results (chosen to follow the ADR 0006 rules: neutral range inside 0.95-1.05, worse range above 1.05, inconclusive baseline variation above 10%), the run-order seed and added latency in Conditions of the run, list rows on SCR-10, SCR-11, SCR-12, SCR-13 (masked names, example.org e-mail addresses), and the version numbers in ERR-15. The access key is always masked. Run conditions follow ADR 0005 (3 warm-up runs, 2 CPUs, 2 GB, postgres:18.0 pinned by digest).
 
+## Light and Dark modes (D20)
+Every colour on pages 01, 02 and 05 is a `Color` variable, so a frame switches mode by setting the `Color` collection mode on the frame (Figma: frame > Variable modes > Color > Dark). The default is Light. Section "Dark mode (preview)" on page 05 holds six page 05 frames in Dark (SCR-01, SCR-05 with the detail pane, SCR-07 V-08, SCR-08 running, SCR-09 tech lead and its Accept dialog). The accent (`color/action/primary`) is used only for primary buttons and the focus ring; navigation, selected rows and tabs, checkboxes, progress and the share-of-time bar use neutral tokens. Borders are 1 px; the soft `shadow/overlay` remains only on dialogs, toasts and menus, always with a border. Radius: 6 px controls and badges, 8 px cards and dialogs. Fonts are the same in both modes.
+
+The three directions shown for the choice are kept as images in `figma/directions/`; the direction page and its extra variable modes were removed from the file after the choice.
+
 ## Exports
 - `figma/foundations.png`: page 01 at 1x (1440 x 3527 px).
 - `figma/components.png`: page 02 at 1x (6396 x 5465 px). The issue asks for 2x; 2x of page 02 would be about 12,600 px wide, so 1x is committed. Open the Figma file for detail.
+- `figma/screens/dark/*.png`: the 6 Dark preview frames at 1x.
 - `figma/screens/*.png`: 20 key frames of page 05 at 1x (1440 x 900), file names = frame names with " / " written as " - " (SCR-01 Default, V-01 and V-03, ERR-01; SCR-03 V-05, access key; SCR-04 waiting, S-03; SCR-05 filled, problem selected, ERR-11; SCR-06 N+1; SCR-07 prefilled, V-08, ERR-05 DBA; SCR-08 running, ERR-10; SCR-09 Improves tech lead, Inconclusive, Reject V-10, details expanded). The export interface of the Figma connection returns at most the node's own size, so 2x was not possible; all 88 frames are in the file.
 
 ## Known limitations
