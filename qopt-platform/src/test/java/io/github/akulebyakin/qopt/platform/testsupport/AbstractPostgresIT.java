@@ -42,6 +42,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 public abstract class AbstractPostgresIT {
 
     public static final String ADMIN_USER = "it-admin";
+    // test-only value for throwaway Testcontainers databases, not a real credential
     public static final String ADMIN_PASSWORD = "it-admin-password";
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0");

@@ -37,7 +37,10 @@ Requirements: JDK 21, Docker (integration tests and the metadata database). Modu
 docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```
-Configuration comes from environment variables; see `.env.example`.
+Configuration comes from environment variables; see `.env.example`. Copy it to `.env` (git-ignored) and set every
+password there before `docker compose up` (for example `openssl rand -hex 16`): there are no default passwords, and
+the platform and the database container refuse to start without them. CI scans the full Git history for secrets
+(gitleaks, `secret-scan` job in `.github/workflows/ci.yml`).
 
 With colima, Testcontainers needs the socket location:
 ```bash

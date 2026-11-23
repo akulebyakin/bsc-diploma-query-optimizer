@@ -4,10 +4,13 @@ Spring Boot 4 platform (ADR 0007, ADR 0008). Implemented so far: project registr
 
 ## Run
 ```bash
+cp .env.example .env                                   # then set every password in .env
 docker compose up -d                                   # metadata database on 127.0.0.1:55433
-QOPT_ADMIN_PASSWORD=<choose one> ./mvnw -pl qopt-platform -am spring-boot:run
+set -a; . ./.env; set +a                               # export the variables for the platform
+./mvnw -pl qopt-platform -am spring-boot:run
 ```
-`QOPT_ADMIN_PASSWORD` is required; the platform does not start without it. Other settings: `.env.example`.
+`QOPT_ADMIN_PASSWORD` and `QOPT_DB_PASSWORD` are required; there are no default passwords and the platform does not
+start without them. Other settings: `.env.example`.
 
 ## Access (NFR5)
 | Path | Authentication | CSRF |

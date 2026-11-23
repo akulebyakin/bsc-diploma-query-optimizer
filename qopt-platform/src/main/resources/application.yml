@@ -5,7 +5,8 @@ spring:
   datasource:
     url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
     username: ${QOPT_DB_USER:qopt}
-    password: ${QOPT_DB_PASSWORD:qopt}
+    # no default: the platform refuses to start when QOPT_DB_PASSWORD is not set
+    password: ${QOPT_DB_PASSWORD:}
   flyway:
     locations: classpath:db/migration
 
