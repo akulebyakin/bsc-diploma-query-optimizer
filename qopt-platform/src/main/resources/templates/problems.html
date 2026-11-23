@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<!--/* SCR-05 Problems (UX specification 5.5): filters as GET parameters, htmx swaps only #problem-workspace (table and
+       detail pane), so focus stays on the filter that changed. Without JavaScript the "Apply filters" button and plain
+       links do the same with full page loads. */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='Problems', nav='problems', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <header th:replace="~{fragments/components :: pageHeader('Problems', ${subtitle})}"></header>
+
+  <div class="banner banner-info" role="status" th:if="${noDatabaseCopy}">
+    <svg th:replace="~{fragments/components :: icon('info')}"></svg>
+    <div class="banner-body">
+      <p class="banner-text" th:text="#{msg.I-03}">Full table scans are not checked ...</p>
+      <p><a th:href="@{/projects/{p}/settings/database-copies(p=${projectId})}">Open Database copies</a></p>
+    </div>
+  </div>
+
+  <form id="problem-filters" class="filters" method="get" th:action="@{/projects/{p}/problems(p=${projectId})}"
+        th:attr="hx-get=@{/projects/{p}/problems(p=${projectId})}" hx-target="#problem-workspace" hx-swap="outerHTML"
+        hx-push-url="true" hx-trigger="change" hx-indicator="#problem-workspace" aria-label="Filters">
+    <label class="filter">
+      <span>Endpoint</span>
+      <select name="endpoint">
+        <option value="" th:selected="${params.endpoint() == null}">All</option>
+        <option th:each="e : ${endpoints}" th:value="${e}" th:text="${e}" th:selected="${e == params.endpoint()}">GET /owners</option>
+      </select>
+    </label>
+    <label class="filter">
+      <span>Type</span>
+      <select name="type">
+        <option value="" th:selected="${params.type() == null}">All</option>
+        <option value="N_PLUS_ONE" th:selected="${params.type() == 'N_PLUS_ONE'}">Repeated queries (N+1)</option>
+        <option value="FULL_SCAN" th:selected="${params.type() == 'FULL_SCAN'}">Full table scan</option>
+      </select>
+    </label>
+    <label class="filter">
+      <span>Status</span>
+      <select name="status">
+        <option value="OPEN" th:selected="${params.status() == null or params.status() == 'OPEN'}">Open</option>
+        <option value="NOT_DETECTED" th:selected="${params.status() == 'NOT_DETECTED'}">Not found in the latest analysis</option>
+        <option value="all" th:selected="${params.status() == 'all'}">All</option>
+      </select>
+    </label>
+    <label class="filter">
+      <span>Period</span>
+      <select name="period">
+        <option value="24h" th:selected="${params.period() == '24h'}">24 hours</option>
+        <option value="7d" th:selected="${params.period() == '7d'}">7 days</option>
+        <option value="30d" th:selected="${params.period() == '30d'}">30 days</option>
+      </select>
+    </label>
+    <input type="hidden" name="sort" th:value="${params.sort()}" th:disabled="${params.sort() == 'share'}">
+    <noscript><button type="submit" class="btn btn-secondary">Apply filters</button></noscript>
+    <span id="clear-filters" th:fragment="clearFilters">
+      <a th:if="${params.anyFilter()}" class="btn btn-ghost" th:href="@{/projects/{p}/problems(p=${projectId})}"
+         th:attr="hx-get=@{/projects/{p}/problems(p=${projectId})}" hx-target="#problem-workspace" hx-swap="outerHTML"
+         hx-push-url="true" data-reset-filters>Clear filters</a>
+    </span>
+  </form>
+
+  <div th:replace="~{problems :: workspace}"></div>
+</th:block>
+
+<!--/* Table and detail pane; also the htmx response for filter, sort and selection changes. */-->
+<div th:fragment="workspace" id="problem-workspace" class="workspace" th:classappend="${detail != null} ? 'has-pane'"
+     aria-live="polite">
+  <th:block th:if="${htmx}">
+    <span id="clear-filters" hx-swap-oob="true">
+      <a th:if="${params.anyFilter()}" class="btn btn-ghost" th:href="@{/projects/{p}/problems(p=${projectId})}"
+         th:attr="hx-get=@{/projects/{p}/problems(p=${projectId})}" hx-target="#problem-workspace" hx-swap="outerHTML"
+         hx-push-url="true" data-reset-filters>Clear filters</a>
+    </span>
+  </th:block>
+
+  <div class="workspace-main">
+    <div th:replace="~{fragments/components :: skeletonRows(5)}"></div>
+
+    <section class="card empty-state" th:if="${loadError != null}" role="alert">
+      <svg th:replace="~{fragments/components :: icon('circle-alert')}"></svg>
+      <p th:text="${loadError}">Could not load the problems.</p>
+      <a class="btn btn-secondary" th:href="${params.url(projectId)}"
+         th:attr="hx-get=${params.url(projectId)}" hx-target="#problem-workspace" hx-swap="outerHTML">Try again</a>
+    </section>
+
+    <section class="card empty-state" th:if="${loadError == null and emptyId != null}" th:attr="data-empty=${emptyId}">
+      <svg th:replace="~{fragments/components :: icon('inbox')}"></svg>
+      <p th:text="${emptyMessage}">No problems match these filters.</p>
+      <a th:if="${emptyId == 'E-04'}" class="btn btn-secondary" th:href="@{/projects/{p}/problems(p=${projectId})}"
+         th:attr="hx-get=@{/projects/{p}/problems(p=${projectId})}" hx-target="#problem-workspace" hx-swap="outerHTML"
+         hx-push-url="true" data-reset-filters>Clear filters</a>
+      <a th:if="${emptyId == 'E-03'}" class="btn btn-primary"
+         th:href="@{/projects/{p}/settings/connection(p=${projectId})}">Connect your application</a>
+    </section>
+
+    <div class="card table-wrap" th:if="${loadError == null and emptyId == null}">
+      <table class="table problems-table">
+        <caption class="visually-hidden">Problems, sorted by <span th:text="${params.sort() == 'calls'} ? 'calls' : 'share of time'"></span>, highest first</caption>
+        <thead>
+        <tr>
+          <th scope="col">Type</th>
+          <th scope="col">Problem</th>
+          <th scope="col" th:if="${detail == null}">Place in code</th>
+          <th scope="col" class="num" th:attr="aria-sort=${params.sort() == 'calls'} ? 'descending' : null">
+            <a class="sort" th:href="${params.url(projectId, 'sort', 'calls')}"
+               th:attr="hx-get=${params.url(projectId, 'sort', 'calls')}" hx-target="#problem-workspace"
+               hx-swap="outerHTML" hx-push-url="true">Calls
+              <svg th:replace="~{fragments/components :: icon(${params.sort() == 'calls'} ? 'arrow-down' : 'arrow-up-down')}"></svg></a>
+          </th>
+          <th scope="col" th:attr="aria-sort=${params.sort() == 'share'} ? 'descending' : null">
+            <a class="sort" th:href="${params.url(projectId, 'sort', null)}"
+               th:attr="hx-get=${params.url(projectId, 'sort', null)}" hx-target="#problem-workspace"
+               hx-swap="outerHTML" hx-push-url="true">Share of time
+              <svg th:replace="~{fragments/components :: icon(${params.sort() == 'share'} ? 'arrow-down' : 'arrow-up-down')}"></svg></a>
+          </th>
+          <th scope="col" th:if="${detail == null}">Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${rows}" class="problem-row"
+            th:classappend="${detail != null and detail.row().id() == r.id()} ? 'is-selected'">
+          <td><th:block th:with="c=${@labels.problemType(r.type())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block></td>
+          <td><div class="problem-cell">
+            <a class="row-link" th:id="'row-' + ${r.id()}" th:href="${params.url(projectId, 'selected', r.id())}"
+               th:attr="hx-get=${params.url(projectId, 'selected', r.id())},
+                        data-full=@{/projects/{p}/problems/{id}(p=${projectId},id=${r.id()})},
+                        aria-current=${detail != null and detail.row().id() == r.id()} ? 'true' : null"
+               hx-target="#problem-workspace" hx-swap="outerHTML" hx-push-url="true"
+               th:text="${@labels.title(r)}">Repeated queries on visits</a>
+            <span class="problem-summary" th:if="${detail == null}" th:text="${@labels.summary(r)}">14 repeated queries per request</span>
+            <code class="place" th:if="${detail != null and r.place() != null}" th:text="${r.place()}">OwnerController.processFindForm()</code>
+          </div></td>
+          <td th:if="${detail == null}"><code class="place" th:text="${r.place() != null} ? ${r.place()} : 'Not recorded'">OwnerController.processFindForm()</code></td>
+          <td class="num" th:text="${@labels.count(r.calls())}">1,840</td>
+          <td>
+            <span class="share">
+              <span class="share-bar" aria-hidden="true"><span th:style="'width:' + ${@labels.percentWidth(r.share())} + '%'"></span></span>
+              <span class="share-num" th:text="${@labels.percent(r.share())}">62%</span>
+            </span>
+          </td>
+          <td th:if="${detail == null}"><th:block th:with="c=${@labels.problemStatus(r.status())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <aside class="detail-pane card" th:if="${detail != null}" aria-labelledby="pane-title" data-pane
+         th:attr="data-selected=${detail.row().id()}">
+    <div class="pane-header">
+      <div class="chips">
+        <th:block th:with="c=${@labels.problemType(detail.row().type())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
+        <th:block th:with="c=${@labels.problemStatus(detail.row().status())}"><span th:replace="~{fragments/components :: chip(${c.tone()}, ${c.icon()}, ${c.label()})}"></span></th:block>
+      </div>
+      <div class="pane-actions">
+        <a class="icon-btn" th:href="@{/projects/{p}/problems/{id}(p=${projectId},id=${detail.row().id()},back=${params.url(projectId)})}"
+           aria-label="Open full page" title="Open full page">
+          <svg th:replace="~{fragments/components :: icon('external-link')}"></svg></a>
+        <a class="icon-btn" th:href="${params.url(projectId, 'selected', null)}"
+           th:attr="hx-get=${params.url(projectId, 'selected', null)}" hx-target="#problem-workspace" hx-swap="outerHTML"
+           hx-push-url="true" aria-label="Close details" title="Close details" data-pane-close>
+          <svg th:replace="~{fragments/components :: icon('x')}"></svg></a>
+      </div>
+    </div>
+    <h2 id="pane-title" class="pane-title" th:text="${@labels.title(detail.row())}">Repeated queries on visits</h2>
+    <p class="endpoint" th:if="${detail.row().endpoint() != null}"><code th:text="${detail.row().endpoint()}">GET /owners</code></p>
+    <div th:replace="~{fragments/problem :: evidence(${detail})}"></div>
+    <div th:replace="~{fragments/problem :: suggestions(${detail}, ${projectId}, ${canVerify})}"></div>
+  </aside>
+</div>
+</body>
+</html>

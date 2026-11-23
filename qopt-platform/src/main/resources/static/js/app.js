@@ -115,6 +115,95 @@
     if (alert) { alert.focus(); }
   });
 
+
+  /* ---- Copy buttons: data-copy="#id" copies that element's text; "Copied" for 2 s, ERR-04 if blocked ---- */
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-copy]");
+    if (!button) { return; }
+    var source = document.querySelector(button.getAttribute("data-copy"));
+    if (!source) { return; }
+    var label = button.getAttribute("aria-label");
+    function done(ok) {
+      if (ok) {
+        button.setAttribute("aria-label", "Copied");
+        button.setAttribute("title", "Copied");
+        setTimeout(function () { button.setAttribute("aria-label", label); button.setAttribute("title", "Copy"); }, 2000);
+        showToast("success", document.body.getAttribute("data-msg-s02") || "Copied.");
+      } else {
+        var range = document.createRange();
+        range.selectNodeContents(source);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        showToast("error", document.body.getAttribute("data-msg-err04") || "Could not copy automatically.");
+      }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(source.textContent).then(function () { done(true); }, function () { done(false); });
+    } else {
+      done(false);
+    }
+  });
+
+  /* ---- Problems (SCR-05): whole row opens the details; narrow windows get the full page; arrows; Esc ---- */
+  var pendingFocus = null;
+  function narrow() { return window.innerWidth < 1280; }
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest(".row-link");
+    if (link && narrow() && link.getAttribute("data-full")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.location.href = link.getAttribute("data-full");
+      return;
+    }
+    if (link) { pendingFocus = link.id; return; }
+    var row = event.target.closest(".problem-row");
+    if (row && !event.target.closest("a, button")) {
+      var rowLink = row.querySelector(".row-link");
+      if (rowLink) { rowLink.click(); }
+    }
+  }, true);
+  document.addEventListener("keydown", function (event) {
+    var link = event.target.closest && event.target.closest(".row-link");
+    if (link && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      var row = link.closest("tr");
+      var next = event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
+      var nextLink = next && next.querySelector(".row-link");
+      if (nextLink) {
+        event.preventDefault();
+        nextLink.focus();
+        if (document.querySelector("[data-pane]")) { nextLink.click(); }
+      }
+    } else if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+      var pane = document.querySelector("[data-pane]");
+      var close = pane && pane.querySelector("[data-pane-close]");
+      if (close) {
+        pendingFocus = "row-" + pane.getAttribute("data-selected");
+        close.click();
+      }
+    }
+  });
+  document.addEventListener("click", function (event) {
+    var close = event.target.closest("[data-pane-close]");
+    if (close && !pendingFocus) {
+      var pane = close.closest("[data-pane]");
+      pendingFocus = pane ? "row-" + pane.getAttribute("data-selected") : null;
+    }
+    if (event.target.closest("[data-reset-filters]")) {
+      var form = document.getElementById("problem-filters");
+      if (form) {
+        form.reset();
+        form.querySelectorAll("select").forEach(function (s) { s.selectedIndex = 0; });
+      }
+    }
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    if (pendingFocus) {
+      var target = document.getElementById(pendingFocus);
+      pendingFocus = null;
+      if (target) { target.focus(); }
+    }
+  });
+
   /* ---- htmx conventions ---- */
   document.addEventListener("htmx:configRequest", function (event) {
     var header = document.querySelector("meta[name=csrf-header]");

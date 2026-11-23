@@ -20,6 +20,11 @@ class ShellAdvice {
         if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
             return null;
         }
+        // htmx requests for a part of the page (HX-Target) render no sidebar, so they do not need the shell; a
+        // database failure then reaches the page's own error state (ERR-11) instead of the 500 page
+        if (request.getHeader("HX-Request") != null && request.getHeader("HX-Target") != null) {
+            return null;
+        }
         return shells.build(request);
     }
 }
