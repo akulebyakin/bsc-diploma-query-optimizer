@@ -16,8 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.OptionalLong;
 
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
-import io.github.akulebyakin.qopt.platform.security.SecurityConfig;
-import io.github.akulebyakin.qopt.platform.security.TestPlatformUsers;
+import io.github.akulebyakin.qopt.platform.security.WebSliceSupport;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import tools.jackson.databind.json.JsonMapper;
@@ -42,7 +41,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
         "qopt.admin.user=admin@example.org", "qopt.admin.password=test-admin-password",
         "qopt.ingest.max-statements=10",
         "qopt.ingest.max-body-size=16KB"})
-@Import({SecurityConfig.class, IngestConfig.class, TestPlatformUsers.class})
+@Import({WebSliceSupport.class, IngestConfig.class})
 @ExtendWith(OutputCaptureExtension.class)
 class IngestControllerTest {
 

@@ -2,8 +2,10 @@ package io.github.akulebyakin.qopt.platform.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.sql.SQLException;
@@ -11,6 +13,7 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.platform.testsupport.FormSignIn;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -53,15 +56,19 @@ class UserAccountIT extends AbstractPostgresIT {
         long id = createAnna(PlatformRole.ADMINISTRATOR);
         assertThat(jdbc.queryForObject("SELECT password_hash FROM user_account WHERE id = ?", String.class, id))
                 .startsWith("{bcrypt}$2a$10$");
-        mvc.perform(get("/projects").with(httpBasic("anna@example.org", PASSWORD))).andExpect(status().isOk());
-        mvc.perform(get("/projects").with(httpBasic("anna@example.org", "wrong"))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/projects").session(FormSignIn.session(mvc, "anna@example.org", PASSWORD)))
+                .andExpect(status().isOk());
+        assertThat(FormSignIn.post(mvc, "anna@example.org", "wrong").getResponse().getRedirectedUrl())
+                .isEqualTo("/login?error=ERR-01");
     }
 
     @Test
     void inactiveUserCannotSignIn() throws Exception {
         long id = createAnna(PlatformRole.ADMINISTRATOR);
         jdbc.update("UPDATE user_account SET is_active = false WHERE id = ?", id);
-        mvc.perform(get("/projects").with(httpBasic("anna@example.org", PASSWORD)))
+        assertThat(FormSignIn.post(mvc, "anna@example.org", PASSWORD).getResponse().getRedirectedUrl())
+                .isEqualTo("/login?error=ERR-02");
+        mvc.perform(get("/api/v1/projects/1/problems").with(httpBasic("anna@example.org", PASSWORD)))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -70,7 +77,7 @@ class UserAccountIT extends AbstractPostgresIT {
         long id = createAnna(PlatformRole.ADMINISTRATOR);
         assertThat(jdbc.queryForObject("SELECT last_login_at FROM user_account WHERE id = ?", Object.class, id))
                 .isNull();
-        mvc.perform(get("/projects").with(httpBasic("ANNA@EXAMPLE.ORG", PASSWORD))).andExpect(status().isOk());
+        FormSignIn.session(mvc, "ANNA@EXAMPLE.ORG", PASSWORD);
         assertThat(jdbc.queryForObject("SELECT last_login_at FROM user_account WHERE id = ?", Object.class, id))
                 .isNotNull();
     }
@@ -78,8 +85,13 @@ class UserAccountIT extends AbstractPostgresIT {
     @Test
     void rolesBecomeAuthorities() throws Exception {
         createAnna(PlatformRole.DEVELOPER);
-        // signed in, but the project pages need ADMINISTRATOR for now
-        mvc.perform(get("/projects").with(httpBasic("anna@example.org", PASSWORD))).andExpect(status().isForbidden());
+        // signed in: a developer sees the project list but cannot register projects or use the API
+        var session = FormSignIn.session(mvc, "anna@example.org", PASSWORD);
+        mvc.perform(get("/projects").session(session)).andExpect(status().isOk());
+        mvc.perform(post("/projects").session(session).with(csrf()).param("name", "x"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/projects/1/problems").with(httpBasic("anna@example.org", PASSWORD)))
+                .andExpect(status().isForbidden());
         assertThat(new JdbcUserDetailsService(users).loadUserByUsername("Anna@Example.org").getAuthorities())
                 .extracting(Object::toString).containsExactly("ROLE_DEVELOPER");
     }

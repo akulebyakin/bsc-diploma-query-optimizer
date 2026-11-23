@@ -36,12 +36,13 @@ import org.springframework.web.util.pattern.PathPattern;
 
 /**
  * NFR5: every mapped endpoint requires credentials. All controllers are loaded and every request mapping is
- * called without credentials; admin endpoints must answer 401, the ingest endpoint 401 without a project token.
- * Requests carry a valid CSRF token so that the check reaches authentication instead of stopping at CSRF (403).
+ * called without credentials: API endpoints must answer 401 (the ingest endpoint without a project token), web pages
+ * must send the guest to the sign-in page SCR-01 (ADR 0009). Requests carry a valid CSRF token so that the check
+ * reaches authentication instead of stopping at CSRF (403).
  */
 // "test-admin-password" is a test-only value, not a real credential
 @WebMvcTest(properties = {"qopt.admin.user=admin@example.org", "qopt.admin.password=test-admin-password"})
-@Import({SecurityConfig.class, IngestConfig.class, TestPlatformUsers.class})
+@Import({WebSliceSupport.class, IngestConfig.class})
 class EndpointSecurityTest {
 
     private static final String PROJECT_TOKEN = "A".repeat(43);
@@ -85,6 +86,14 @@ class EndpointSecurityTest {
         return endpoints;
     }
 
+    private static boolean isApi(Endpoint e) {
+        return e.path().startsWith("/api/");
+    }
+
+    private static boolean isPublic(Endpoint e) {
+        return e.path().equals("/login");
+    }
+
     private MockHttpServletRequestBuilder call(Endpoint e) {
         return request(e.method(), e.path()).contentType("application/json").content("{}");
     }
@@ -93,7 +102,9 @@ class EndpointSecurityTest {
     void mappingsCoverTheKnownEndpoints() {
         assertThat(mappedEndpoints()).contains(
                 new Endpoint(HttpMethod.GET, "/"),
+                new Endpoint(HttpMethod.GET, "/login"),
                 new Endpoint(HttpMethod.GET, "/projects"),
+                new Endpoint(HttpMethod.GET, "/projects/1/select"),
                 new Endpoint(HttpMethod.POST, "/projects"),
                 new Endpoint(HttpMethod.POST, "/api/v1/projects"),
                 new Endpoint(HttpMethod.POST, "/api/v1/projects/1/analysis"),
@@ -104,10 +115,19 @@ class EndpointSecurityTest {
     }
 
     @Test
-    void everyEndpointIs401WithoutCredentials() throws Exception {
+    void everyEndpointRequiresSignInWithoutCredentials() throws Exception {
         for (Endpoint e : mappedEndpoints()) {
-            int status = mvc.perform(call(e).with(csrf())).andReturn().getResponse().getStatus();
-            assertThat(status).as("%s %s without credentials", e.method(), e.path()).isEqualTo(401);
+            if (isPublic(e)) {
+                continue;
+            }
+            var response = mvc.perform(call(e).with(csrf())).andReturn().getResponse();
+            if (isApi(e)) {
+                assertThat(response.getStatus()).as("%s %s without credentials", e.method(), e.path()).isEqualTo(401);
+            } else {
+                assertThat(response.getStatus()).as("%s %s without credentials", e.method(), e.path()).isEqualTo(302);
+                assertThat(response.getRedirectedUrl()).as("%s %s redirect", e.method(), e.path())
+                        .startsWith("/login");
+            }
         }
         verifyNoInteractions(projects, ingestRepository, analysisService, analysisRepository);
     }
@@ -116,15 +136,17 @@ class EndpointSecurityTest {
     void adminEndpointsRejectWrongPasswordAndProjectTokens() throws Exception {
         when(projects.authenticate(any())).thenReturn(OptionalLong.of(1));
         for (Endpoint e : mappedEndpoints()) {
-            if (e.path().equals(Protocol.INGEST_PATH)) {
+            if (e.path().equals(Protocol.INGEST_PATH) || isPublic(e)) {
                 continue;
             }
+            // web pages ignore HTTP Basic and bearer headers altogether: the guest is sent to SCR-01
+            int expected = isApi(e) ? 401 : 302;
             int wrongPassword = mvc.perform(call(e).with(csrf()).with(httpBasic("admin@example.org", "wrong")))
                     .andReturn().getResponse().getStatus();
-            assertThat(wrongPassword).as("%s %s with a wrong password", e.method(), e.path()).isEqualTo(401);
+            assertThat(wrongPassword).as("%s %s with a wrong password", e.method(), e.path()).isEqualTo(expected);
             int bearer = mvc.perform(call(e).with(csrf()).header("Authorization", "Bearer " + PROJECT_TOKEN))
                     .andReturn().getResponse().getStatus();
-            assertThat(bearer).as("%s %s with a project token", e.method(), e.path()).isEqualTo(401);
+            assertThat(bearer).as("%s %s with a project token", e.method(), e.path()).isEqualTo(expected);
         }
     }
 
