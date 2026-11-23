@@ -358,7 +358,7 @@ COMMENT ON TABLE index_recommendation IS 'CREATE INDEX proposal (US3.1); one-to-
 CREATE TABLE orm_fix_recommendation (
     recommendation_id    bigint      PRIMARY KEY REFERENCES recommendation (id) ON DELETE CASCADE,
     association          varchar(300),  -- entity association, e.g. Pet.visits; NULL if not resolved
-    parent_table         varchar(63) NOT NULL,
+    parent_table         varchar(63),   -- NULL = parent table not resolved (no catalog foreign key, no parent statement)
     child_table          varchar(63) NOT NULL,
     fk_column            varchar(63) NOT NULL,
     batch_size           integer     CHECK (batch_size >= 2),

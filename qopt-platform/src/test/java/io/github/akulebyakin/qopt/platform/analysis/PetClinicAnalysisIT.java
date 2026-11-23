@@ -181,7 +181,7 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
         long projectId = ingestSpike();
         String base = "/api/v1/projects/" + projectId;
         admin(post(base + "/analysis")).andExpect(status().isOk()).andExpect(jsonPath("$.fullScanProblems").value(2));
-        String ddl = jdbc.queryForObject("SELECT DISTINCT index_ddl FROM recommendation WHERE kind = 'CREATE_INDEX'",
+        String ddl = jdbc.queryForObject("SELECT DISTINCT index_ddl FROM index_recommendation",
                 String.class);
         String explain = "EXPLAIN (FORMAT JSON) select count(o1_0.id) from owners o1_0"
                 + " where o1_0.last_name like 'Abc%' escape '\\'";
@@ -200,6 +200,17 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
                 // kept, with their recommendations, for the verification results that refer to them
                 admin(get(base + "/problems").param("type", "FULL_SCAN").param("status", "NOT_DETECTED"))
                         .andExpect(jsonPath("$", hasSize(2)));
+                // a problem found in run 1 and not in run 2 keeps its detection of run 1 (with evidence); the N+1
+                // problem found by both runs has two detections
+                assertThat(jdbc.queryForList("""
+                        SELECT p.type || ':' || p.status || ':' || count(d.*) || ':' || count(e.*)
+                        FROM problem p
+                        JOIN problem_detection d ON d.problem_id = p.id
+                        LEFT JOIN full_scan_evidence e
+                               ON e.problem_id = d.problem_id AND e.analysis_run_id = d.analysis_run_id
+                        GROUP BY p.id ORDER BY p.id""", String.class))
+                        .containsExactlyInAnyOrder("N_PLUS_ONE:OPEN:2:0", "FULL_SCAN:NOT_DETECTED:1:1",
+                                "FULL_SCAN:NOT_DETECTED:1:1");
             } finally {
                 s.execute("DROP INDEX qopt_owners_last_name_pattern_idx");
             }
@@ -221,8 +232,10 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
         assertThat(jdbc.queryForList("SELECT id FROM problem ORDER BY id", Long.class)).isEqualTo(problemIds);
         assertThat(jdbc.queryForList("SELECT id FROM recommendation ORDER BY id", Long.class))
                 .isEqualTo(recommendationIds);
-        assertThat(jdbc.queryForObject("SELECT count(DISTINCT analysis_run_id) FROM problem", Integer.class))
-                .isEqualTo(1);
+        // every problem was detected by both runs: one detection row per problem and run
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM problem_detection", Integer.class)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT problem_id) FROM problem_detection"
+                + " WHERE analysis_run_id = (SELECT max(id) FROM analysis_run)", Integer.class)).isEqualTo(3);
         assertThat(count("problem")).isEqualTo(3);
         assertThat(count("recommendation")).isEqualTo(3);
         assertThat(count("analysis_run")).isEqualTo(2);

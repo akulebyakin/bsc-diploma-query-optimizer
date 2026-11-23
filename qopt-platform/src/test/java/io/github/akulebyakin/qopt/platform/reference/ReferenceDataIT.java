@@ -62,8 +62,12 @@ class ReferenceDataIT extends AbstractPostgresIT {
     void unknownProblemTypeIsRejectedByTheForeignKey() throws Exception {
         String token = registerProject("petclinic");
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
-        long runId = insertRun(jdbc, projectId);
-        assertThatThrownBy(() -> insertProblem(jdbc, projectId, runId, "UNKNOWN", "a"))
+        long fingerprintId = jdbc.queryForObject("""
+                INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql)
+                VALUES (?, repeat('f', 64), 'select 1') RETURNING id""", Long.class, projectId);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO problem (project_id, problem_key, type, fingerprint_id)
+                VALUES (?, repeat('a', 64), 'UNKNOWN', ?)""", projectId, fingerprintId))
                 .rootCause().isInstanceOf(SQLException.class)
                 .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("23503");
         assertThat(token).isNotBlank();
@@ -92,8 +96,10 @@ class ReferenceDataIT extends AbstractPostgresIT {
         long fs = insertProblem(db, projectId, runId, "FULL_SCAN", "b");
         db.update("UPDATE problem SET status = 'NOT_DETECTED' WHERE id = ?", fs);
         db.update("""
-                INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, summary, before_sql)
-                VALUES (?, ?, repeat('c', 64), 'N_PLUS_ONE_FIX', 'batch fetch', 'select 1')""", projectId, n1);
+                INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, summary, before_sql,
+                                            child_table, fk_column, after_sql_note)
+                VALUES (?, ?, repeat('c', 64), 'N_PLUS_ONE_FIX', 'batch fetch', 'select 1', 'visits', 'pet_id',
+                        'no IN after-variant')""", projectId, n1);
 
         Flyway.configure().dataSource(url, DB_ADMIN_USER, DB_ADMIN_PASSWORD).locations("classpath:db/migration")
                 .load().migrate();
@@ -117,6 +123,7 @@ class ReferenceDataIT extends AbstractPostgresIT {
                 VALUES (?, now(), now(), 0, 0, 10, 10000, 'SKIPPED', 0, 0) RETURNING id""", Long.class, projectId);
     }
 
+    /** Problem in the V4 form (before V8 moved its metrics to problem_detection). */
     private static long insertProblem(JdbcTemplate db, long projectId, long runId, String type, String keyChar) {
         return db.queryForObject("""
                 INSERT INTO problem (project_id, problem_key, analysis_run_id, type, fingerprint, statement_sql,
