@@ -1095,31 +1095,34 @@ pass on SCR-05, SCR-07, SCR-09 and SCR-01).
 
 | # | Check | WCAG | Where it is handled | Design | Build |
 |---|---|---|---|---|---|
-| 1 | Text contrast at least 4.5:1 (3:1 for 18.66 px bold or 24 px and larger) | 1.4.3 | Section 6.2, `tools/contrast.py` | [x] | [ ] |
+| 1 | Text contrast at least 4.5:1 (3:1 for 18.66 px bold or 24 px and larger) | 1.4.3 | Section 6.2, `tools/contrast.py` | [x] | [x] |
 | 2 | Borders of controls, focus ring, chart marks at least 3:1 | 1.4.11 | Section 6.2 | [x] | [ ] |
-| 3 | Information is not given by colour alone (verdicts, types, errors, chart series) | 1.4.1 | 6.1, 6.5 chips, charts | [x] | [ ] |
-| 4 | Readable fonts, body 13 px with 20 px line height, nothing under 12 px; text spacing can be increased without loss | 1.4.4, 1.4.12 | 6.3 | [x] | [ ] |
-| 5 | Content reflows at 320 CSS px width (400% zoom) without two-way scrolling, except code blocks and data tables | 1.4.10 | 6.4 | [ ] | [ ] |
-| 6 | Every function works with the keyboard; no keyboard trap; dialogs trap focus intentionally and Esc closes them | 2.1.1, 2.1.2 | 6.5 dialogs, tabs, table rows | [ ] | [ ] |
-| 7 | Visible focus on every interactive element; focused element is not hidden by sticky headers or toasts | 2.4.7, 2.4.11 | 6.5 focus ring | [x] | [ ] |
-| 8 | Logical focus order (sidebar, header, filters, table, side panel) | 2.4.3 | Figma page 07 annotations | [ ] | [ ] |
-| 9 | "Skip to main content" link; landmarks (navigation, main, complementary) | 2.4.1 | App shell | [ ] | [ ] |
-| 10 | One `h1` per page and headings in order; page titles "Problems - Spring PetClinic - Query Optimizer" | 1.3.1, 2.4.2, 2.4.6 | 5.1 | [ ] | [ ] |
-| 11 | Target size at least 24 x 24 px; buttons 32 px high, 40 px on sign-in and in dialogs | 2.5.8 | 6.4 | [x] | [ ] |
-| 12 | Every field has a visible label; hints and errors are linked to the field (`aria-describedby`) | 1.3.1, 3.3.2 | 5.11, 6.5 | [x] | [ ] |
-| 13 | Errors identified in text and with suggestions for correction | 3.3.1, 3.3.3 | 5.11 message catalogue | [x] | [ ] |
+| 3 | Information is not given by colour alone (verdicts, types, errors, chart series) | 1.4.1 | 6.1, 6.5 chips, charts | [x] | [x] |
+| 4 | Readable fonts, body 13 px with 20 px line height, nothing under 12 px; text spacing can be increased without loss | 1.4.4, 1.4.12 | 6.3 | [x] | [x] |
+| 5 | Content reflows at 320 CSS px width (400% zoom) without two-way scrolling, except code blocks and data tables | 1.4.10 | 6.4 | [ ] | [x] |
+| 6 | Every function works with the keyboard; no keyboard trap; dialogs trap focus intentionally and Esc closes them | 2.1.1, 2.1.2 | 6.5 dialogs, tabs, table rows | [x] | [x] |
+| 7 | Visible focus on every interactive element; focused element is not hidden by sticky headers or toasts | 2.4.7, 2.4.11 | 6.5 focus ring | [x] | [x] |
+| 8 | Logical focus order (sidebar, header, filters, table, side panel) | 2.4.3 | Figma page 07 annotations | [x] | [ ] |
+| 9 | "Skip to main content" link; landmarks (navigation, main, complementary) | 2.4.1 | App shell | [x] | [x] |
+| 10 | One `h1` per page and headings in order; page titles "Problems - Spring PetClinic - Query Optimizer" | 1.3.1, 2.4.2, 2.4.6 | 5.1 | [x] | [x] |
+| 11 | Target size at least 24 x 24 px; buttons 32 px high, 40 px on sign-in and in dialogs | 2.5.8 | 6.4 | [x] | [x] |
+| 12 | Every field has a visible label; hints and errors are linked to the field (`aria-describedby`) | 1.3.1, 3.3.2 | 5.11, 6.5 | [x] | [x] |
+| 13 | Errors identified in text and with suggestions for correction | 3.3.1, 3.3.3 | 5.11 message catalogue | [x] | [x] |
 | 14 | Prevention for important actions: confirmation for new key, cancel, reject, reopen, deactivate | 3.3.4 | C-01 to C-05 | [x] | [ ] |
-| 15 | Input is not asked twice; data kept after errors | 3.3.7 | Section 7 | [x] | [ ] |
-| 16 | Sign-in allows password managers and paste; no cognitive test | 3.3.8 | SCR-01 (`autocomplete`) | [x] | [ ] |
+| 15 | Input is not asked twice; data kept after errors | 3.3.7 | Section 7 | [x] | [x] |
+| 16 | Sign-in allows password managers and paste; no cognitive test | 3.3.8 | SCR-01 (`autocomplete`) | [x] | [x] |
 | 17 | Status messages announced without moving focus (toasts, progress, filter results count) | 4.1.3 | 5.8, 5.11 | [x] | [ ] |
-| 18 | Charts and the request strip have text alternatives or a data table | 1.1.1 | 5.6, 5.9 | [x] | [ ] |
-| 19 | Same navigation and same names on every page | 3.2.3, 3.2.4 | 3.2, glossary | [x] | [ ] |
-| 20 | Changing a filter does not move focus or open a new page unexpectedly | 3.2.2 | 5.5 | [x] | [ ] |
+| 18 | Charts and the request strip have text alternatives or a data table | 1.1.1 | 5.6, 5.9 | [x] | [x] |
+| 19 | Same navigation and same names on every page | 3.2.3, 3.2.4 | 3.2, glossary | [x] | [x] |
+| 20 | Changing a filter does not move focus or open a new page unexpectedly | 3.2.2 | 5.5 | [x] | [x] |
 | 21 | No time limit on reading; toasts pause on hover and focus; session expiry returns the user to the same place | 2.2.1 | Section 7 | [x] | [ ] |
-| 22 | Language of the page set (`lang="en"`) | 3.1.1 | Templates | - | [ ] |
-| 23 | No content flashes; animations respect "reduce motion" | 2.3.1, 2.3.3 (AAA, adopted) | Spinners, skeletons | [x] | [ ] |
-| 24 | Name, role and value of custom controls exposed (steppers, tabs, sortable headers, switcher) | 4.1.2 | 6.5 | [x] | [ ] |
-| 25 | No critical violations reported by the automated check on the 3 main screens (NFR7) | - | Build check | - | [ ] |
+| 22 | Language of the page set (`lang="en"`) | 3.1.1 | Templates | - | [x] |
+| 23 | No content flashes; animations respect "reduce motion" | 2.3.1, 2.3.3 (AAA, adopted) | Spinners, skeletons | [x] | [x] |
+| 24 | Name, role and value of custom controls exposed (steppers, tabs, sortable headers, switcher) | 4.1.2 | 6.5 | [x] | [x] |
+| 25 | No critical violations reported by the automated check on the 3 main screens (NFR7) | - | Build check | - | [x] |
 
-"Design" ticks mean the rule is specified in this document; they are confirmed in Figma by the accessibility
-review (Figma page 07). "Build" ticks are set only after the check on the running platform.
+"Design" ticks mean the rule is specified in this document; rows 6, 8, 9 and 10 are confirmed on Figma page 07
+(focus order, landmarks, headings and dialog behaviour annotated on SCR-01, SCR-05, SCR-07, SCR-09; images in
+`figma/accessibility/`), and the text contrast of rows 1 and 2 was measured on those frames in both modes. Row 5
+(reflow) has no narrow frames in Figma and stays unticked in "Design". "Build" ticks are set only after the check on the running platform; the checks, their date
+and the rows that are not yet checked (2, 8, 14, 17, 21) are in [`accessibility-report.md`](accessibility-report.md).
