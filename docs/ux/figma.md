@@ -80,6 +80,7 @@ Checked with a script: 351 links on 33 frames, no frame without an outgoing link
 ## Exports
 - `figma/foundations.png`: page 01 at 1x (1440 x 3527 px).
 - `figma/components.png`: page 02 at 1x (6396 x 5465 px). The issue asks for 2x; 2x of page 02 would be about 12,600 px wide, so 1x is committed. Open the Figma file for detail.
+- Three more key frames for the PDF: `SCR-05 Problems - Loading`, `SCR-05 Problems - E-04 Filters match nothing`, `SCR-02 Projects - E-01 No projects (Administrator)`.
 - `figma/scenarios.png`, `figma/navigation.png`: pages 03 and 04 at 1x.
 - `figma/screens/dark/*.png`: the 6 Dark preview frames at 1x.
 - `figma/screens/*.png`: 20 key frames of page 05 at 1x (1440 x 900), file names = frame names with " / " written as " - " (SCR-01 Default, V-01 and V-03, ERR-01; SCR-03 V-05, access key; SCR-04 waiting, S-03; SCR-05 filled, problem selected, ERR-11; SCR-06 N+1; SCR-07 prefilled, V-08, ERR-05 DBA; SCR-08 running, ERR-10; SCR-09 Improves tech lead, Inconclusive, Reject V-10, details expanded). The export interface of the Figma connection returns at most the node's own size, so 2x was not possible; all 88 frames are in the file.
