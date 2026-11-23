@@ -253,3 +253,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the database epic #41-#51 is complete; wave 3 (verification job wiring, UI) can use the repositories. Owner: fix GitHub Actions billing so that CI runs again.
 - Open questions: the intermittent `QoptStarterIT` failure noted for #49 did not recur in this session.
 
+
+## 2026-11-23 - design role (issue #56, Figma key screens with all states)
+- Done: page 05 Screens in "Query Optimizer UX": 88 frames of 1440 x 900 in 14 sections (SCR-01 to SCR-14), every state of the issue table, role variants (SCR-02, SCR-04, SCR-07, SCR-09, SCR-12), dialogs as overlays, toasts, annotations with step, stories, reason and interactions on every frame, the example-values tag on every frame. Message texts copied from 5.11; banner messages split into title (first sentence) and text (rest) so nothing is repeated. Library additions for the screens are listed in `docs/ux/figma.md`. Cover status updated.
+- Checked: each screen group screenshotted and fixed (clipped values in dialog fields, details spacing, label overlap in the worse chart, tag position); a script over page 05 found no unbound colour (10,351 fills and strokes checked) and every frame has an annotation and the example tag.
+- Files: `docs/ux/figma.md`, `docs/ux/figma/screens/*.png` (20 key frames), `LOG.md`.
+- Next: #57 (scenarios, navigation and the clickable prototype on pages 03, 04, 06).
+- Open questions: (1) suggestion kind labels (asked on #55, unanswered); (2) O1 (CANCELLED status) affects the Cancel verification frames; (3) O3 (how a pg_dump file reaches the platform) affects the add-database-copy dialog; (4) the screens' metric and run values for the non-Improves verdicts are examples chosen to follow ADR 0006, not measurements.
