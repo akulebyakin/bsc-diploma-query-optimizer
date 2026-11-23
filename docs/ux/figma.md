@@ -11,10 +11,10 @@ Built from `ux-specification.md` section 6: Workbench layout (decision D19, PR #
 | 00 Cover and index | Title, how to read, legend of IDs, links to every page and to the specification | done (#55) |
 | 01 Foundations | Colour variables with descriptions, contrast board (27 pairs), text styles, grid style and the three layouts, spacing, radius, shadow | done (#55) |
 | 02 Components | Every component of 6.5 with variants, states, description and a rule annotation; Lucide icon set | done (#55) |
-| 03 Scenarios | SC1-SC3 flows linked to screen frames | #57 |
-| 04 Navigation | Sitemap with roles and states | #57 |
+| 03 Scenarios | SC1-SC3 step cards with alternative and error branches; every screen name links to its frame | done (#57) |
+| 04 Navigation | Sitemap linked to frames, page states (3.4), role matrix (3.3) | done (#57) |
 | 05 Screens | SCR-01 to SCR-14 with all states (88 frames in 14 sections) and a "Dark mode (preview)" section with 6 frames | done (#56, #79) |
-| 06 Prototype | Clickable flows SC1 Connect, SC2 Verify, SC3 Decide | #57 |
+| 06 Prototype | 33 frames, start points SC1 Connect, SC2 Verify, SC3 Decide | done (#57) |
 | 07 Accessibility | Focus order, landmarks, headings, target sizes, checklist | #63 |
 
 ## Foundations
@@ -65,9 +65,22 @@ Every colour on pages 01, 02 and 05 is a `Color` variable, so a frame switches m
 
 The three directions shown for the choice are kept as images in `figma/directions/`; the direction page and its extra variable modes were removed from the file after the choice.
 
+## Prototype (page 06)
+Start points (open in the Figma prototype viewer; signing in with access to the file is needed while sharing is unchanged):
+- [SC1 Connect](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-3&starting-point-node-id=64%3A3): SCR-01 -> SCR-02 (E-01) -> SCR-03 form -> access key -> SCR-04 waiting -> I-04 -> S-03 -> SCR-05. Branches: ERR-01, ERR-03, C-01.
+- [SC2 Verify](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-240&starting-point-node-id=64%3A240): SCR-05 -> detail pane -> SCR-06 -> SCR-07 -> SCR-08 -> SCR-09 Improves. Branches: E-04, V-08, ERR-05, C-03, ERR-10, Inconclusive (back to SCR-06).
+- [SC3 Decide](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-570&starting-point-node-id=64%3A570): SCR-10 -> SCR-09 tech lead -> details -> Accept -> S-04, or Reject (V-10) -> S-05. Branches: ERR-09; Inconclusive with I-08 is reachable from SC2.
+
+**How to view:** open a start point, click buttons and rows as a user would. Timed steps advance by themselves (SCR-04 waiting 4 s, SCR-08 running 6 s). Error branches use hotspots named in the frame's annotation (Dev Mode or the annotation layer), for example "click the Password label to see ERR-01". The sidebar and breadcrumbs work on every frame. Frames on page 06 are copies of page 05 frames with the same names and annotations, plus a "Prototype:" annotation.
+
+Interactive components: Button (hover, press), Icon button, Tab, Filter and Checkbox change variant on hover. Dialogs are full frames with a scrim, so the click path stays a simple navigation.
+
+Checked with a script: 351 links on 33 frames, no frame without an outgoing link, every frame except the SC1 start is reachable.
+
 ## Exports
 - `figma/foundations.png`: page 01 at 1x (1440 x 3527 px).
 - `figma/components.png`: page 02 at 1x (6396 x 5465 px). The issue asks for 2x; 2x of page 02 would be about 12,600 px wide, so 1x is committed. Open the Figma file for detail.
+- `figma/scenarios.png`, `figma/navigation.png`: pages 03 and 04 at 1x.
 - `figma/screens/dark/*.png`: the 6 Dark preview frames at 1x.
 - `figma/screens/*.png`: 20 key frames of page 05 at 1x (1440 x 900), file names = frame names with " / " written as " - " (SCR-01 Default, V-01 and V-03, ERR-01; SCR-03 V-05, access key; SCR-04 waiting, S-03; SCR-05 filled, problem selected, ERR-11; SCR-06 N+1; SCR-07 prefilled, V-08, ERR-05 DBA; SCR-08 running, ERR-10; SCR-09 Improves tech lead, Inconclusive, Reject V-10, details expanded). The export interface of the Figma connection returns at most the node's own size, so 2x was not possible; all 88 frames are in the file.
 

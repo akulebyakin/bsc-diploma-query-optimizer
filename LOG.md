@@ -273,3 +273,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/ux-specification.md`, `docs/ux/tools/contrast.py`, `docs/ux/figma.md`, `docs/ux/figma/{foundations,components}.png`, `docs/ux/figma/screens/*.png`, `docs/ux/figma/screens/dark/*.png`, `docs/ux/figma/directions/README.md`, `LOG.md`.
 - Next: #57 (prototype) on the new style; #59 implements the tokens as CSS custom properties with both modes.
 - Open questions: whether the product offers a theme switch or follows the system setting (`prefers-color-scheme`); proposal: follow the system setting with a manual override in the account menu (#59).
+
+## 2026-11-23 - design role (issue #57, scenarios, navigation and interactive prototype)
+- Done: Figma page 03 Scenarios (SC1-SC3 step cards with every alternative and error branch of section 4; each screen name links to its page 05 frame), page 04 Navigation (sitemap linked to frames, page states, role matrix of 3.3), page 06 Prototype (33 copies of page 05 frames, start points SC1 Connect, SC2 Verify, SC3 Decide; click and timer interactions, sidebar and breadcrumbs on every frame; branch hotspots named in a "Prototype:" annotation on each frame). Button, Icon button, Tab, Filter and Checkbox change variant on hover (Button also on press). Spec section 8 gets the links; `figma.md` lists start points and how to view.
+- Checked: a script over page 06 counts 351 links, no dead end, all frames reachable except the SC1 start frame; pages 03 and 04 screenshotted and fixed (arrow heads, label overlap).
+- Files: `docs/ux/ux-specification.md` (section 8), `docs/ux/figma.md`, `docs/ux/figma/{scenarios,navigation}.png`, `LOG.md`.
+- Next: #58 (PDF of the UX Design Specification), then the UI build (#59).
+- Open questions: (1) sharing "anyone with the link can view" only if the owner confirms on #57; (2) GitHub Actions jobs do not start since at least #69 ("recent account payments have failed or your spending limit needs to be increased"); CI checks on PRs fail until billing is fixed.
