@@ -646,7 +646,7 @@ marks). Computed with `tools/contrast.py` (relative luminance formula of WCAG); 
 | Chart bar, before (non-text) | `#6B7280` | `#FFFFFF` | 4.83:1 | 3.0:1 | pass |
 | Chart bar, after (non-text) | `#15803D` | `#FFFFFF` | 5.02:1 | 3.0:1 | pass |
 
-Pairs that are **not allowed**: `color.text.muted` on `color.bg.subtle` for small text is still 4.39:1 and
+Pairs that are **not allowed**: `color.text.muted` on `color.bg.subtle` for small text is 4.39:1 and
 fails, so hints on grey use `color.text.secondary` (6.87:1); `color.border.default` (#E5E7EB, 1.24:1 on white) is never the only edge of a control.
 
 ### 6.3 Typography
