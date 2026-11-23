@@ -185,6 +185,23 @@ public abstract class AbstractPostgresIT {
                 DB_ADMIN_PASSWORD));
     }
 
+    /** {@code pg_dump --schema-only --no-owner --no-privileges} of a database in the shared container. */
+    public static String schemaDump(String database) {
+        try {
+            Container.ExecResult result = POSTGRES.execInContainer("pg_dump", "--schema-only", "--no-owner",
+                    "--no-privileges", "-U", POSTGRES.getUsername(), "-d", database);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("pg_dump failed: " + result.getStderr());
+            }
+            return result.getStdout();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Container superuser; only for databases created by {@link #createDatabase}. */
     protected static String databaseUser() {
         return POSTGRES.getUsername();
