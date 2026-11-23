@@ -12,9 +12,8 @@ Scripts: `sql/01_roles.sql` (created once by the PostgreSQL superuser) and `sql/
 | `qopt_app` | yes | `app_write` | The platform application at run time | Rights of `app_write` only |
 | `qopt_report` | yes | `app_read` | Support, reports, read-only tools | Rights of `app_read` only |
 
-These cover the rubric's minimum (`app_read`, `app_write`, admin). Privileges are always granted to the group roles;
-login roles only receive membership, so adding a second application instance or a second analyst means one
-`GRANT app_write TO ...` or `GRANT app_read TO ...`.
+Privileges go only to the group roles; login roles receive membership, so a new application instance or analyst
+needs one `GRANT app_write TO ...` or `GRANT app_read TO ...`.
 
 **Exceptions inside `app_write`** (least privilege):
 - Reference tables (block 1): read only. They change only through migrations.
@@ -27,44 +26,37 @@ login roles only receive membership, so adding a second application instance or 
   `app_read` may call the masking functions.
 - `TEMPORARY` on the database for `app_write` (temporary tables in batch loads); `app_read` has none.
 
-**Refresh of the materialized view** (`mv_endpoint_daily_stats`). Only the owner of a materialized view may refresh
-it. Of the two options (a `SECURITY DEFINER` function granted to `app_write`, or a job that connects as the owner),
-the platform uses the second: `EndpointStatsRefresher` runs every 15 minutes (`QOPT_ENDPOINT_STATS_REFRESH_INTERVAL`,
-off with `QOPT_ENDPOINT_STATS_REFRESH_ENABLED=false`) and opens one short connection as `app_admin` with the
-migration credentials that the platform already holds for Flyway. `qopt_app` keeps no right to refresh or change
-the view, and the database needs no extra function that `app_write` could call (GitHub issue #48).
+**Refresh of `mv_endpoint_daily_stats`.** Only the owner may refresh a materialized view. `EndpointStatsRefresher`
+connects briefly as `app_admin` with the Flyway credentials every 15 minutes (`QOPT_ENDPOINT_STATS_REFRESH_INTERVAL`,
+off with `QOPT_ENDPOINT_STATS_REFRESH_ENABLED=false`), so `qopt_app` needs no refresh right and no extra
+`SECURITY DEFINER` function.
 
 ## 2. The application never runs as a superuser
 
 - `qopt_app` is created with `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION` and owns no objects, so it cannot
   change structure or rights.
-- The superuser is used once, by `01_roles.sql` at database creation (the init script
-  `docker/db-init/01_roles.sh` of the database container in `docker-compose.yml` runs this same file), and never
-  by the application. The integration tests set up their container the same way.
-- The application connects with two accounts: Flyway with `app_admin` (`spring.flyway.user`), the data source with
-  `qopt_app` (`spring.datasource.username`). Credentials come from environment variables (`.env.example`); there
-  are no default passwords.
-- Checked by `sql/92_check_admin_and_superuser.sql` (no platform role has superuser-like attributes) and, in the
-  application, by an integration test that asserts `current_user = 'qopt_app'` and
-  `rolsuper = false` for the running data source (GitHub issues #42 and #49).
+- The superuser is used once, to run `01_roles.sql` at database creation (`docker/db-init/01_roles.sh` in the
+  database container; the integration tests do the same), never by the application.
+- Flyway connects as `app_admin`, the data source as `qopt_app`; passwords come from environment variables, with no
+  defaults.
+- Checked by `sql/92_check_admin_and_superuser.sql` and by `DatabaseAccountIT` (`current_user = 'qopt_app'`,
+  `rolsuper = false`).
 
 ## 3. New objects: how rights stay correct
 
-Default privileges (`ALTER DEFAULT PRIVILEGES FOR ROLE app_admin ...` in `05_grants.sql`) give every NEW table
-created by `app_admin` the standard rights automatically: `SELECT` to `app_read`; `INSERT`, `UPDATE`, `DELETE` to
-`app_write`; sequences usable by `app_write`; new functions not executable by `PUBLIC`.
-`sql/92_check_admin_and_superuser.sql` creates a table and checks this.
+Default privileges for `app_admin` (`05_grants.sql`) give every new table `SELECT` to `app_read` and `INSERT`,
+`UPDATE`, `DELETE` to `app_write`, sequences to `app_write`, and make new functions not executable by `PUBLIC`
+(checked by `sql/92_check_admin_and_superuser.sql`).
 
 Checklist for every migration that adds an object:
 1. Is it reference data, append-only or evidence? Then revoke the write rights of `app_write` in the same migration.
 2. Does it contain personal data or secrets? Then revoke `SELECT` from `app_read` and grant only safe columns or a
    masked view.
 3. Is it a function? Grant `EXECUTE` explicitly to the role that needs it.
-4. Extend the privilege test with the new object: add it to `DatabasePrivilegesIT.DECISIONS` (read-write, read-only,
-   personal, evidence or migrations only). The test fails for any table that has no decision there.
+4. Add the table to `DatabasePrivilegesIT.DECISIONS`; the test fails for a table without a decision.
 
-The same checklist is in `AGENTS.md` (section "Database"). Flyway's own table `flyway_schema_history` is used only
-by migrations: `V12__grants.sql` revokes every right of `app_read` and `app_write` on it.
+The checklist is repeated in `AGENTS.md`. `V12__grants.sql` revokes all rights of `app_read` and `app_write` on
+`flyway_schema_history`.
 
 ## 4. Passwords and secrets
 
@@ -75,12 +67,10 @@ by migrations: `V12__grants.sql` revokes every right of `app_read` and `app_writ
 | Database role passwords | PostgreSQL SCRAM-SHA-256 verifiers (`password_encryption = scram-sha-256`), not MD5 | Environment variables `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, passed to `01_roles.sql` as psql variables |
 | Platform administrator, analysis database, LLM key | Not stored in the database | Environment variables (`.env.example`); `.env` is git-ignored |
 
-**No secrets in the repository.** The repository contains only `.env.example` with empty or local-only values.
-The test data contain bcrypt hashes of random values that were thrown away (nobody knows the passwords). The
-whole Git history was scanned with gitleaks (version 8.21.2) on 2026-11-23: no leaks found. There are no default
-passwords in `application.yml`, `docker-compose.yml` or `.env.example`; the platform and the database container
-refuse to start without them. The CI job `secret-scan` runs gitleaks over the full history on every pull request
-and push to main (GitHub issue #41).
+**No secrets in the repository.** `.env.example` leaves every password empty; `application.yml` and `docker-compose.yml` have
+no default passwords, and the platform and the database container refuse to start without them. The test data hold
+bcrypt hashes of discarded random values. The CI job `secret-scan` runs gitleaks 8.30.1 over the full Git history on
+every pull request and push to `main`; no leaks were found on 2026-11-23.
 
 ## 5. Personal data: masking
 

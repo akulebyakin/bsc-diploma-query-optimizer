@@ -4,18 +4,15 @@
 
 `sql/10_reference_data.sql` fills the 8 reference tables: 4 roles, 2 problem types, 2 problem statuses, 3
 recommendation kinds, 4 recommendation statuses with 6 allowed transitions, 5 verification statuses, 4 verdicts.
-It is idempotent (`INSERT ... ON CONFLICT DO UPDATE`) and becomes the Flyway repeatable migration
-`R__reference_data.sql`, which runs again whenever its content changes.
+It is idempotent (`ON CONFLICT DO UPDATE`); in the application it is the repeatable migration `R__reference_data.sql`.
 
 ## Test data
 
-`sql/20_test_data.sql` is synthetic data for development, demonstration and tests. It is NOT production data and
-NOT experiment results: every number is made up. Names are fictional and e-mail addresses use the reserved domain
-`example.org`. It runs as the application account `qopt_app`, which also shows that the application role has all
-rights it needs. In the application it is the repeatable migration `db/testdata/R__test_data.sql` (same statements, kept in step by
-`TestDataScriptTest`), in a Flyway location that only the Spring profile `demo` enables (`application-demo.yml`); the
-default profile never loads it. It runs after all schema migrations and after `R__reference_data.sql`, as the
-migration user `app_admin`, through the normal tables, so every trigger fires.
+`sql/20_test_data.sql` is synthetic data for development, demonstration and tests, not production data or
+experiment results: every number is made up, names are fictional, e-mail addresses use `example.org`. `run_all.sh`
+loads it as `qopt_app`, which shows the application role has the rights it needs. In the application the same
+statements are `db/testdata/R__test_data.sql` (kept in step by `TestDataScriptTest`), loaded only with the Spring
+profile `demo`, after all migrations and through the normal tables, so every trigger fires.
 
 Volume after loading: 1406 statements in 4 batches, 10 SQL texts in 9 fingerprint groups, 6 endpoints, 6 code
 locations, 3 projects, 3 snapshots, 4 analysis runs, 5 problems with 7 detections, 5 recommendations, 5
