@@ -52,13 +52,13 @@ public class BatchValidator {
 
     private static void validate(String prefix, StatementEvent s) {
         requireText(prefix + "sql", s.sql(), Integer.MAX_VALUE);
-        text(prefix + "requestId", s.requestId(), MAX_REQUEST_ID);
-        text(prefix + "endpoint", s.endpoint(), MAX_ENDPOINT);
+        optionalText(prefix + "requestId", s.requestId(), MAX_REQUEST_ID);
+        optionalText(prefix + "endpoint", s.endpoint(), MAX_ENDPOINT);
         epochMillis(prefix + "startedAtEpochMillis", s.startedAtEpochMillis());
         CodeLocation location = s.location();
         if (location != null) {
-            text(prefix + "location.className", location.className(), MAX_LOCATION_CLASS);
-            text(prefix + "location.methodName", location.methodName(), MAX_LOCATION_METHOD);
+            optionalText(prefix + "location.className", location.className(), MAX_LOCATION_CLASS);
+            optionalText(prefix + "location.methodName", location.methodName(), MAX_LOCATION_METHOD);
             if (location.lineNumber() < -1) {
                 throw new InvalidBatchException(prefix + "location.lineNumber is below -1");
             }
@@ -71,6 +71,17 @@ public class BatchValidator {
 
     private static void requireText(String field, String value, int max) {
         if (value.isBlank()) {
+            throw new InvalidBatchException(field + " is blank");
+        }
+        text(field, value, max);
+    }
+
+    /**
+     * Null or a non-blank value: the database stores a missing value as NULL and rejects blank strings
+     * ({@code CHECK (btrim(...) <> '')} on endpoint, code location and request id).
+     */
+    private static void optionalText(String field, String value, int max) {
+        if (value != null && value.isBlank()) {
             throw new InvalidBatchException(field + " is blank");
         }
         text(field, value, max);

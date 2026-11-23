@@ -39,6 +39,24 @@ class BatchValidatorTest {
     }
 
     @Test
+    void rejectsBlankOptionalValuesThatTheDatabaseWouldReject() {
+        StatementEvent ok = new StatementEvent("r1", "GET /owners", 0, 1, "select 1", List.of(),
+                new CodeLocation("a.B", "m", 1), 1, true);
+        assertThatCode(() -> validator.validate(TestBatches.batch(List.of(ok)))).doesNotThrowAnyException();
+        List<StatementEvent> blanks = List.of(
+                new StatementEvent(" ", ok.endpoint(), 0, 1, ok.sql(), List.of(), ok.location(), 1, true),
+                new StatementEvent(ok.requestId(), "", 0, 1, ok.sql(), List.of(), ok.location(), 1, true),
+                new StatementEvent(ok.requestId(), ok.endpoint(), 0, 1, ok.sql(), List.of(),
+                        new CodeLocation(" ", "m", 1), 1, true),
+                new StatementEvent(ok.requestId(), ok.endpoint(), 0, 1, ok.sql(), List.of(),
+                        new CodeLocation("a.B", "", 1), 1, true));
+        for (StatementEvent blank : blanks) {
+            assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(blank))))
+                    .isInstanceOf(InvalidBatchException.class).hasMessageContaining("is blank");
+        }
+    }
+
+    @Test
     void rejectsBlankAppName() {
         EventBatch b = new EventBatch(1, " ", "0.1.0", 0, 0, List.of());
         assertThatThrownBy(() -> validator.validate(b)).hasMessageContaining("appName");

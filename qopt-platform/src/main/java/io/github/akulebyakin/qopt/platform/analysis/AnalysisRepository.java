@@ -25,6 +25,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Repository
 public class AnalysisRepository {
 
+    /**
+     * The collected statements with their shared values joined back (V7 stores SQL text, fingerprint, endpoint and
+     * code location once and references them). Column names are those of the analysis model; PostgreSQL inlines
+     * the subquery, so filters on project and request still use the statement_event indexes.
+     */
+    public static final String STATEMENTS = """
+            (SELECT e.id, e.project_id, e.batch_id, e.request_id, e.started_at, e.duration_ns, e.params,
+                    e.batch_size, e.success,
+                    t.normalized_sql, f.fingerprint, p.name AS endpoint,
+                    l.class_name AS location_class, l.method_name AS location_method, l.line_number AS location_line
+             FROM statement_event e
+             JOIN statement_text t ON t.id = e.statement_text_id
+             JOIN query_fingerprint f ON f.id = t.fingerprint_id
+             LEFT JOIN endpoint p ON p.id = e.endpoint_id
+             LEFT JOIN code_location l ON l.id = e.code_location_id)""";
+
     private static final int CHUNK = 1000;
     private static final TypeReference<List<NPlusOneAdvisor.OrmChange>> ORM_CHANGES = new TypeReference<>() {
     };
@@ -53,43 +69,17 @@ public class AnalysisRepository {
                 Boolean.class, projectId));
     }
 
-    /**
-     * Computes the fingerprint of statements stored before ingest computed it (keyset pagination by id); returns the
-     * number of rows updated. New rows get their fingerprint at ingest.
-     */
-    public int backfillFingerprints(long projectId) {
-        int updated = 0;
-        long after = 0;
-        while (true) {
-            List<Object[]> chunk = new ArrayList<>();
-            jdbc.query("""
-                    SELECT id, normalized_sql FROM statement_event
-                    WHERE project_id = ? AND fingerprint IS NULL AND id > ? ORDER BY id LIMIT ?""",
-                    (RowCallbackHandler) rs -> chunk.add(
-                            new Object[] {Fingerprints.of(rs.getString(2)), rs.getLong(1)}),
-                    projectId, after, CHUNK);
-            if (chunk.isEmpty()) {
-                return updated;
-            }
-            jdbc.batchUpdate("UPDATE statement_event SET fingerprint = ? WHERE id = ?", chunk);
-            updated += chunk.size();
-            after = (Long) chunk.get(chunk.size() - 1)[1];
-        }
-    }
-
     /** Statement count and number of distinct requests. */
     public long[] counts(long projectId) {
         return jdbc.queryForObject(
-                "SELECT count(*), count(DISTINCT request_id) FROM statement_event"
-                        + " WHERE project_id = ? AND fingerprint IS NOT NULL",
+                "SELECT count(*), count(DISTINCT request_id) FROM statement_event WHERE project_id = ?",
                 (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}, projectId);
     }
 
     /** Total statement time per endpoint (null key: statements without an endpoint). */
     public Map<String, Long> endpointTotals(long projectId) {
         Map<String, Long> totals = new HashMap<>();
-        jdbc.query("SELECT endpoint, sum(duration_ns) FROM statement_event"
-                        + " WHERE project_id = ? AND fingerprint IS NOT NULL GROUP BY endpoint",
+        jdbc.query("SELECT endpoint, sum(duration_ns) FROM " + STATEMENTS + " s WHERE project_id = ? GROUP BY endpoint",
                 (RowCallbackHandler) rs -> totals.put(rs.getString(1), rs.getLong(2)), projectId);
         return totals;
     }
@@ -101,8 +91,9 @@ public class AnalysisRepository {
             streaming.query("""
                     SELECT id, request_id, endpoint, duration_ns, normalized_sql, fingerprint,
                            location_class, location_method, location_line
-                    FROM statement_event
-                    WHERE project_id = ? AND request_id IS NOT NULL AND fingerprint IS NOT NULL
+                    FROM """ + STATEMENTS + """
+                     s
+                    WHERE project_id = ? AND request_id IS NOT NULL
                     ORDER BY request_id, started_at, id""", (RowCallbackHandler) rs -> {
                 StatementRow row = new StatementRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getString(5), rs.getString(6), location(rs, 7));
@@ -125,8 +116,9 @@ public class AnalysisRepository {
                 SELECT DISTINCT ON (fingerprint, endpoint) fingerprint, endpoint,
                        location_class, location_method, location_line
                 FROM (SELECT fingerprint, endpoint, location_class, location_method, location_line, count(*) AS n
-                      FROM statement_event
-                      WHERE project_id = ? AND location_class IS NOT NULL AND fingerprint IS NOT NULL
+                      FROM """ + STATEMENTS + """
+                       s
+                      WHERE project_id = ? AND location_class IS NOT NULL
                       GROUP BY 1, 2, 3, 4, 5) t
                 ORDER BY fingerprint, endpoint, n DESC, location_class, location_method, location_line""",
                 (RowCallbackHandler) rs -> locations.put(key(rs.getString(1), rs.getString(2)), location(rs, 3)),
@@ -134,9 +126,11 @@ public class AnalysisRepository {
         return jdbc.query("""
                 SELECT g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration
                 FROM (SELECT fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration, min(id) AS sample
-                      FROM statement_event WHERE project_id = ? AND fingerprint IS NOT NULL
+                      FROM """ + STATEMENTS + """
+                       s WHERE project_id = ?
                       GROUP BY fingerprint, endpoint) g
-                JOIN statement_event s ON s.id = g.sample
+                JOIN """ + STATEMENTS + """
+                 s ON s.id = g.sample
                 ORDER BY g.fingerprint, g.endpoint NULLS FIRST""",
                 (rs, n) -> new FingerprintGroup(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getLong(5), locations.getOrDefault(key(rs.getString(1), rs.getString(2)),
@@ -152,7 +146,8 @@ public class AnalysisRepository {
                        count(*) FILTER (WHERE (p->>'trailingWildcard')::boolean
                                           AND NOT (p->>'leadingWildcard')::boolean),
                        count(*)
-                FROM statement_event s, jsonb_array_elements(s.params) p
+                FROM """ + STATEMENTS + """
+                 s, jsonb_array_elements(s.params) p
                 WHERE s.project_id = ? AND s.fingerprint = ?
                 GROUP BY 1""",
                 (RowCallbackHandler) rs -> counts.put(rs.getInt(1), new long[] {rs.getLong(2), rs.getLong(3)}),

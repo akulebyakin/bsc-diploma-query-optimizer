@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectTokens;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
 import io.github.akulebyakin.qopt.protocol.Protocol;
@@ -52,7 +53,8 @@ class IngestIT extends AbstractPostgresIT {
                        params->0->>'trailingWildcard' AS trailing, location_class, location_method,
                        location_line, batch_size, success,
                        (extract(epoch FROM started_at) * 1000)::bigint AS started_ms
-                FROM statement_event WHERE normalized_sql = ?""", TestBatches.OWNERS_SQL);
+                FROM """ + AnalysisRepository.STATEMENTS + """
+                 s WHERE normalized_sql = ?""", TestBatches.OWNERS_SQL);
         assertThat(owners).containsEntry("project_id", projectId)
                 .containsEntry("batch_id", batch.get("id"))
                 .containsEntry("request_id", "6f1c2a")
@@ -68,15 +70,17 @@ class IngestIT extends AbstractPostgresIT {
                 .containsEntry("success", true)
                 .containsEntry("started_ms", 1793567999120L);
         Map<String, Object> visits = jdbc.queryForMap(
-                "SELECT location_class, location_line FROM statement_event WHERE normalized_sql = ?",
+                "SELECT location_class, location_line FROM " + AnalysisRepository.STATEMENTS
+                        + " s WHERE normalized_sql = ?",
                 TestBatches.VISITS_SQL);
         assertThat(visits.get("location_class")).isNull();
         assertThat(visits.get("location_line")).isNull();
 
-        // lookups the detector will use, served by the two indexes
+        // lookups the detector will use (per request: statement_event_project_request_idx)
         assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_event WHERE project_id = ? AND request_id = ?",
                 Integer.class, projectId, "6f1c2a")).isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_event WHERE project_id = ? AND endpoint = ?",
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM " + AnalysisRepository.STATEMENTS
+                        + " s WHERE project_id = ? AND endpoint = ?",
                 Integer.class, projectId, "GET /owners")).isEqualTo(2);
 
         // the plain token is not stored, only its digest
@@ -171,20 +175,22 @@ class IngestIT extends AbstractPostgresIT {
     @Test
     void databaseFailureIs500RollsBackTheWholeBatchAndLogsNoSql(CapturedOutput output) throws Exception {
         String token = registerProject("petclinic");
-        // a constraint that only the second statement of the batch violates: batch row and first statement are
-        // already inserted when the database rejects the second one
-        adminJdbc.execute("ALTER TABLE statement_event ADD CONSTRAINT it_reject_visits"
+        // a constraint that only the second statement's SQL text violates: the batch row is already inserted when
+        // the database rejects the text
+        adminJdbc.execute("ALTER TABLE statement_text ADD CONSTRAINT it_reject_visits"
                 + " CHECK (normalized_sql NOT LIKE '%from visits%')");
         try {
             ingest(token, TestBatches.twoStatements())
                     .andExpect(status().isInternalServerError())
                     .andExpect(jsonPath("$.error").value("batch not stored"));
         } finally {
-            adminJdbc.execute("ALTER TABLE statement_event DROP CONSTRAINT it_reject_visits");
+            adminJdbc.execute("ALTER TABLE statement_text DROP CONSTRAINT it_reject_visits");
         }
 
         assertThat(count("ingest_batch")).isZero();
         assertThat(count("statement_event")).isZero();
+        assertThat(count("statement_text")).isZero();
+        assertThat(count("query_fingerprint")).isZero();
         assertThat(output.getAll()).contains("Ingest batch not stored: project=")
                 .doesNotContain("from visits")
                 .doesNotContain("owners o1_0")
