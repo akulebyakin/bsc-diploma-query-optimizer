@@ -12,21 +12,30 @@ class DatabaseCredentialsCheckTest {
             .withUserConfiguration(DatabaseCredentialsCheck.class);
 
     @Test
-    void startupFailsWithoutDatabasePassword() {
-        runner.run(context -> assertThat(context).hasFailed()
-                .getFailure().hasMessageContaining("QOPT_DB_PASSWORD must be set"));
-    }
-
-    @Test
-    void startupFailsWithBlankDatabasePassword() {
-        runner.withPropertyValues("spring.datasource.password= ")
+    void startupFailsWithoutApplicationPassword() {
+        runner.withPropertyValues("spring.flyway.password=test-only-password")
                 .run(context -> assertThat(context).hasFailed()
-                        .getFailure().hasMessageContaining("QOPT_DB_PASSWORD must be set"));
+                        .getFailure().hasMessageContaining("QOPT_DB_APP_PASSWORD must be set"));
     }
 
     @Test
-    void startsWithDatabasePassword() {
+    void startupFailsWithBlankApplicationPassword() {
+        runner.withPropertyValues("spring.datasource.password= ", "spring.flyway.password=test-only-password")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().hasMessageContaining("QOPT_DB_APP_PASSWORD must be set"));
+    }
+
+    @Test
+    void startupFailsWithoutMigrationPassword() {
         runner.withPropertyValues("spring.datasource.password=test-only-password")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().hasMessageContaining("QOPT_DB_ADMIN_PASSWORD must be set"));
+    }
+
+    @Test
+    void startsWithBothPasswords() {
+        runner.withPropertyValues("spring.datasource.password=test-only-password",
+                        "spring.flyway.password=test-only-password")
                 .run(context -> assertThat(context).hasNotFailed());
     }
 }

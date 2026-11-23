@@ -44,6 +44,12 @@ password there before `docker compose up` (for example `openssl rand -hex 16`): 
 the platform and the database container refuse to start without them. CI scans the full Git history for secrets
 (gitleaks, `secret-scan` job in `.github/workflows/ci.yml`).
 
+Database accounts (`docs/database/security.md`): on an empty volume the container runs
+`docs/database/sql/01_roles.sql` once as the superuser (`docker/db-init/01_roles.sh`). Flyway migrations then run as
+`app_admin`, the owner of the objects, and the platform connects as `qopt_app`, which is never a superuser and cannot
+change structure. A volume created before this change has no such roles; recreate it with `docker compose down -v`
+(it holds only local development data).
+
 With colima, Testcontainers needs the socket location:
 ```bash
 export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"

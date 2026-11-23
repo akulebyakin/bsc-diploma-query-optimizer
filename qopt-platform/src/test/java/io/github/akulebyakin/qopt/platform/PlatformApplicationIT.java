@@ -11,7 +11,7 @@ class PlatformApplicationIT extends AbstractPostgresIT {
 
     @Test
     void flywayMigrationsApplied() {
-        Integer applied = jdbc.queryForObject(
+        Integer applied = adminJdbc.queryForObject(
                 "select count(*) from flyway_schema_history where version in ('1', '2', '3') and success",
                 Integer.class);
         assertThat(applied).isEqualTo(3);

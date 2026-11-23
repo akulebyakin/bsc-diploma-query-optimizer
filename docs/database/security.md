@@ -31,8 +31,9 @@ login roles only receive membership, so adding a second application instance or 
 
 - `qopt_app` is created with `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION` and owns no objects, so it cannot
   change structure or rights.
-- The superuser is used once, by `01_roles.sql` at database creation (for example by the init script of the
-  database container), and never by the application.
+- The superuser is used once, by `01_roles.sql` at database creation (the init script
+  `docker/db-init/01_roles.sh` of the database container in `docker-compose.yml` runs this same file), and never
+  by the application. The integration tests set up their container the same way.
 - The application connects with two accounts: Flyway with `app_admin` (`spring.flyway.user`), the data source with
   `qopt_app` (`spring.datasource.username`). Credentials come from environment variables (`.env.example`); there
   are no default passwords.
@@ -65,9 +66,10 @@ Checklist for every migration that adds an object:
 
 **No secrets in the repository.** The repository contains only `.env.example` with empty or local-only values.
 The test data contain bcrypt hashes of random values that were thrown away (nobody knows the passwords). The
-whole Git history was scanned with gitleaks (version 8.21.2) on 2026-11-23: no leaks found. A secret scan
-in CI and the removal of the remaining local default passwords (`application.yml`, `docker-compose.yml`,
-`.env.example`) are GitHub issue #41.
+whole Git history was scanned with gitleaks (version 8.21.2) on 2026-11-23: no leaks found. There are no default
+passwords in `application.yml`, `docker-compose.yml` or `.env.example`; the platform and the database container
+refuse to start without them. The CI job `secret-scan` runs gitleaks over the full history on every pull request
+and push to main (GitHub issue #41).
 
 ## 5. Personal data: masking
 

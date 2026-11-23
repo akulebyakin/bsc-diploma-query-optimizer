@@ -173,14 +173,14 @@ class IngestIT extends AbstractPostgresIT {
         String token = registerProject("petclinic");
         // a constraint that only the second statement of the batch violates: batch row and first statement are
         // already inserted when the database rejects the second one
-        jdbc.execute("ALTER TABLE statement_event ADD CONSTRAINT it_reject_visits"
+        adminJdbc.execute("ALTER TABLE statement_event ADD CONSTRAINT it_reject_visits"
                 + " CHECK (normalized_sql NOT LIKE '%from visits%')");
         try {
             ingest(token, TestBatches.twoStatements())
                     .andExpect(status().isInternalServerError())
                     .andExpect(jsonPath("$.error").value("batch not stored"));
         } finally {
-            jdbc.execute("ALTER TABLE statement_event DROP CONSTRAINT it_reject_visits");
+            adminJdbc.execute("ALTER TABLE statement_event DROP CONSTRAINT it_reject_visits");
         }
 
         assertThat(count("ingest_batch")).isZero();
