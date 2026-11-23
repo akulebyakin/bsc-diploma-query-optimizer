@@ -39,7 +39,7 @@ Requirements: JDK 21, Docker (integration tests and the metadata database). Modu
 docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```
-Configuration comes from environment variables; see `.env.example`. Real keys and passwords are never committed; `.env` is git-ignored. The remaining local-development defaults are being removed (see `docs/database/security.md`, section 4).
+Configuration comes from environment variables; see `.env.example`. Real keys and passwords are never committed; `.env` is git-ignored. The remaining local-development defaults are being removed (issue #41).
 
 With colima, Testcontainers needs the socket location:
 ```bash

@@ -231,8 +231,7 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 - Migrations run as `app_admin` (owner of the objects); the application runs as `qopt_app`
   (`security.md`). Every migration that adds an object follows the checklist in `security.md`, section 3.
 - The scripts in `docs/database/sql/` are the reference DDL of the TARGET structure. An integration test compares
-  the structure produced by the migrations with the structure produced by these scripts (GitHub issue
-  "Migrations reach the documented schema").
+  the structure produced by the migrations with the structure produced by these scripts (GitHub issue #51).
 
 **Current state and plan.** Migrations `V1`-`V4` already exist in the repository (project, ingest, analysis;
 PLAN.md Phase 2a). They created an earlier form of 6 of the 32 tables. Applied migrations are never edited, so the
@@ -249,4 +248,4 @@ target structure is reached by new migrations that also move existing rows:
 | `V11__views_and_masking.sql` | Section 6 |
 | `V12__grants.sql` | `sql/05_grants.sql` |
 
-The implementation is split into GitHub issues (label `database`), see `README.md`.
+The implementation is split into GitHub issues #41-#51 (label `database`): #43 V5, #44 V6, #45 V7, #46 V8, #47 V9, #48 V10-V11, #49 V12; #41 secrets, #42 database accounts, #50 test data, #51 schema and constraint tests.

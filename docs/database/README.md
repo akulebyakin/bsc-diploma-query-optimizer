@@ -75,5 +75,5 @@ rejected as expected, no platform role is a superuser, and a newly created table
 
 The scripts above are the reference structure. The running application currently has migrations `V1`-`V4`
 (an earlier form of 6 tables, PLAN.md Phase 2a); the migrations that reach the documented structure, the entity
-and repository code, the two database accounts and the integration tests are tracked as GitHub issues with the
+and repository code, the two database accounts and the integration tests are tracked as GitHub issues #41-#51 with the
 label `database` (plan in [`design.md` section 8](design.md#8-versioning-of-the-structure)).

@@ -38,7 +38,7 @@ login roles only receive membership, so adding a second application instance or 
   are no default passwords.
 - Checked by `sql/92_check_admin_and_superuser.sql` (no platform role has superuser-like attributes) and, in the
   application, by an integration test that asserts `current_user = 'qopt_app'` and
-  `rolsuper = false` for the running data source (GitHub issue "Integration tests").
+  `rolsuper = false` for the running data source (GitHub issues #42 and #49).
 
 ## 3. New objects: how rights stay correct
 
@@ -52,7 +52,7 @@ Checklist for every migration that adds an object:
 2. Does it contain personal data or secrets? Then revoke `SELECT` from `app_read` and grant only safe columns or a
    masked view.
 3. Is it a function? Grant `EXECUTE` explicitly to the role that needs it.
-4. Extend the privilege test (GitHub issue "Integration tests") with the new object.
+4. Extend the privilege test (GitHub issues #42 and #49) with the new object.
 
 ## 4. Passwords and secrets
 
@@ -66,7 +66,8 @@ Checklist for every migration that adds an object:
 **No secrets in the repository.** The repository contains only `.env.example` with empty or local-only values.
 The test data contain bcrypt hashes of random values that were thrown away (nobody knows the passwords). The
 whole Git history was scanned with gitleaks (version 8.21.2) on 2026-11-23: no leaks found. A secret scan
-in CI is planned (GitHub issue "Secret scanning").
+in CI and the removal of the remaining local default passwords (`application.yml`, `docker-compose.yml`,
+`.env.example`) are GitHub issue #41.
 
 ## 5. Personal data: masking
 
