@@ -151,6 +151,33 @@ public abstract class AbstractPostgresIT {
         return url;
     }
 
+    /**
+     * Creates another empty platform database owned by {@code app_admin}, set up like {@code qopt} by
+     * {@code 01_roles.sql}, and returns its JDBC URL. Used by migration tests that start from an older version.
+     */
+    protected static String createPlatformDatabase(String name) {
+        try (Connection admin = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
+                POSTGRES.getPassword()); Statement s = admin.createStatement()) {
+            s.execute("DROP DATABASE IF EXISTS " + name);
+            s.execute("CREATE DATABASE " + name + " OWNER app_admin ENCODING 'UTF8' TEMPLATE template0");
+            s.execute("REVOKE ALL ON DATABASE " + name + " FROM PUBLIC");
+            s.execute("GRANT CONNECT ON DATABASE " + name + " TO app_read");
+            s.execute("GRANT TEMPORARY ON DATABASE " + name + " TO app_write");
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        String url = jdbcUrlOf(name);
+        try (Connection db = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement s = db.createStatement()) {
+            s.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC");
+            s.execute("GRANT USAGE ON SCHEMA public TO app_read");
+            s.execute("ALTER DEFAULT PRIVILEGES FOR ROLE app_admin REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        return url;
+    }
+
     /** Container superuser; only for databases created by {@link #createDatabase}. */
     protected static String databaseUser() {
         return POSTGRES.getUsername();

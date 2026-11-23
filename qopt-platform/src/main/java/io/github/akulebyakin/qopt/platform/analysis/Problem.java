@@ -1,5 +1,8 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
+import io.github.akulebyakin.qopt.platform.reference.ProblemStatus;
+import io.github.akulebyakin.qopt.platform.reference.ProblemType;
+
 /**
  * A detected problem as stored and listed (US5.1 data). {@code id} is null before it is stored and stays the same
  * across runs ({@link #key()}). Exactly one of
@@ -21,11 +24,11 @@ public record Problem(
         NPlusOne nPlusOne,
         FullScan fullScan) {
 
-    public static final String N_PLUS_ONE = "N_PLUS_ONE";
-    public static final String FULL_SCAN = "FULL_SCAN";
-    public static final String OPEN = "OPEN";
+    public static final String N_PLUS_ONE = ProblemType.N_PLUS_ONE.name();
+    public static final String FULL_SCAN = ProblemType.FULL_SCAN.name();
+    public static final String OPEN = ProblemStatus.OPEN.name();
     /** Not found by the latest run; the problem returns to {@code OPEN} when it is detected again. */
-    public static final String NOT_DETECTED = "NOT_DETECTED";
+    public static final String NOT_DETECTED = ProblemStatus.NOT_DETECTED.name();
 
     /** Identity across runs: SHA-256 of type, fingerprint, endpoint and, for a full scan, the table. */
     String key() {
