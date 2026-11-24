@@ -12,6 +12,10 @@
   <name>qopt-verdict</name>
   <description>Pure statistics and verdict module (ADR 0006, NFR3); no Spring, no database</description>
 
+  <properties>
+    <pit.skip>false</pit.skip>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>org.apache.commons</groupId>
@@ -28,4 +32,21 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.pitest</groupId>
+        <artifactId>pitest-maven</artifactId>
+        <configuration>
+          <targetClasses>
+            <param>io.github.akulebyakin.qopt.verdict.*</param>
+          </targetClasses>
+          <targetTests>
+            <param>io.github.akulebyakin.qopt.verdict.*Test</param>
+          </targetTests>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>
