@@ -22,7 +22,7 @@ export function TopBar({ iconRow = false }: { iconRow?: boolean }) {
       </div>
       {iconRow ? (
         <nav aria-label="Sections">
-          <ul className={styles.icons}>
+          <ul className={styles.icons} data-icon-row="">
             {items.map((item) => (
               <li key={item.label}>
                 <NavLink to={item.to} className={styles.icon} aria-label={item.label} title={item.label}>
