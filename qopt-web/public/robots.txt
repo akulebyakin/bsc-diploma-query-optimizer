@@ -1,0 +1,3 @@
+# Public demo with example data. A self-hosted platform can serve its own robots.txt.
+User-agent: *
+Allow: /
