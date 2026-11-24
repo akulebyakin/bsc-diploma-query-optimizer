@@ -33,7 +33,9 @@ custom media from [`styles/breakpoints.css`](../../qopt-web/src/shared/styles/br
 | Foldable, unfolded | two viewport segments, or tablet width with aspect ratio 4:5 to 5:4 | 8 columns | side rail | 2, split at the fold | `--foldable` |
 
 Touch screens (`pointer: coarse`, custom media `--touch`): every target is at least 44 x 44 px; with a mouse buttons
-stay 32 px as in the desktop design (spec 6.4).
+stay 32 px as in the desktop design (spec 6.4). One exception: on a watch the Administrator's five section icons
+share the 198 px row in equal columns, 44 px high and at least 36 px wide with no gap between them, because five
+44 px squares (220 px) would wrap onto a second line (see Limitations).
 
 ## Layout at each breakpoint
 | | Mobile (iPhone 15, 393 px) | Tablet (iPad Pro 11, 834 px) | Desktop (1440 px) |
@@ -137,6 +139,12 @@ segments, sort buttons, row links, rail logo, a copy button squeezed to 18 px), 
 visible label "Admin" (WCAG 2.5.3), and text running out of the screen on the watch (search field, chips, metric
 rows).
 
+Re-checked on 2026-11-25 before merge: the full Playwright suite in the Linux container (as CI runs it) found the
+"Copy application.properties" button pushing the watch connection screen to 204 px, which macOS fonts had hidden;
+the code card's file name now wraps. The watch also got tests that the five sections stay in one row and that
+"Create new key" is hidden. Results: 424 unit tests; 195 Playwright tests on macOS; all 237 (with the 42 visual
+snapshots) in the Linux container.
+
 ## Where each requirement is met
 | Requirement | Level | Figma (file UJrrlZOtzOHSes5kJs2CeV) | Code |
 |---|---|---|---|
@@ -170,4 +178,6 @@ rows).
   itself, wrapped over two lines.
 - The muted text on a selected row at 4.47:1 was not found in Figma (all texts there are at least 4.5:1); in the
   application axe reports no contrast failure on SCR-05 with a selected row in either theme.
+- The watch section icons of the Administrator are 36 to 39 px wide (44 px high), below the 44 px rule but above
+  the 24 px minimum of WCAG 2.5.8; the target check allows this for the icon row only.
 - Visual snapshots compare on Linux only; on macOS and Windows they are skipped unless `VISUAL=1`.
