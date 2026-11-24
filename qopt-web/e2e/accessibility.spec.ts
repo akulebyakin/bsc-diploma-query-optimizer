@@ -1,0 +1,68 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { signIn } from './helpers';
+
+const pages = [
+  {
+    name: 'Problems with the detail pane',
+    path: '/projects/1/problems/101',
+    ready: 'Visits loaded one pet at a time',
+  },
+  { name: 'Verification result', path: '/projects/1/verifications/301', ready: 'Verification result' },
+  { name: 'Connection', path: '/projects/1/settings/connection', ready: 'Project settings' },
+  { name: 'Suggestions', path: '/projects/1/suggestions', ready: 'Suggestions' },
+];
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`sign-in page has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto('/sign-in');
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    const result = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(result.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+  });
+
+  for (const p of pages) {
+    test(`${p.name} has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await signIn(page, 'tech.lead@example.org', p.path);
+      await expect(page.getByRole('heading', { name: p.ready }).first()).toBeVisible();
+      const result = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+      ).toEqual([]);
+    });
+  }
+}
+
+test('keyboard: open a problem with Enter, step with arrows, close with Esc back to the row', async ({
+  page,
+}) => {
+  await signIn(page, 'developer@example.org', '/projects/1/problems');
+  const first = page.getByRole('link', { name: 'Visits loaded one pet at a time' });
+  await first.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/problems\/101/);
+  await first.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page).toHaveURL(/problems\/102/);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Owners searched without an index' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/problems$/);
+  await expect(page.getByRole('link', { name: 'Owners searched without an index' })).toBeFocused();
+});
+
+test('motion stops when the system asks for reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page, 'developer@example.org', '/projects/1/problems/101');
+  const duration = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--motion-duration-base').trim(),
+  );
+  expect(duration).toBe('0ms');
+});

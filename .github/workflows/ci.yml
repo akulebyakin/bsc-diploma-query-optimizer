@@ -2,6 +2,7 @@
 # The unit tests include the accessibility check of issue #63 (AccessibilityTest: Playwright Chromium, no Docker);
 # Playwright downloads its browser on the first run, the cache keeps it between runs.
 # secret-scan: gitleaks over the full Git history; fails the build when a key, token or password is found.
+# web: the React single page application in qopt-web (npm run verify).
 # database-scripts: builds the documented database (docs/database/run_all.sh) on a throwaway postgres:18.0 and runs
 # its checks; not a Java integration test (those stay local).
 name: ci
@@ -32,6 +33,31 @@ jobs:
         with:
           name: accessibility-findings
           path: qopt-platform/target/a11y/
+          if-no-files-found: ignore
+  web:
+    # qopt-web (React single page application): format, lint, types, contract types, unit tests, build with the mock
+    # API, end-to-end tests with Playwright (Chromium). One command: npm run verify (ADR 0011).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: qopt-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: qopt-web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: qopt-web/playwright-report/
           if-no-files-found: ignore
   secret-scan:
     runs-on: ubuntu-latest
