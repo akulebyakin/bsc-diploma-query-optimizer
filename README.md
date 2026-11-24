@@ -1,5 +1,13 @@
 # bsc-diploma-query-optimizer
 
+[![ci](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/workflows/ci.yml)
+![Java line coverage](docs/testing/badges/coverage-java.svg)
+![SPA line coverage](docs/testing/badges/coverage-web.svg)
+
+The coverage badges show the line coverage of the last recorded full run (`docs/testing/strategy.md` section 7);
+refresh them with `python3 scripts/testing/coverage-summary.py --badges docs/testing/badges` after `./mvnw verify`
+and `npm run test:coverage`. CI writes fresh ones into its artifacts on every run.
+
 Diploma project (EHU, Informatics): **Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient Database Queries in Java Applications**.
 
 An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, ADR 0004) collects SQL from Spring/Hibernate applications, the platform detects inefficient queries (N+1, full scans, missing indexes), generates recommendations and verifies each one by replaying the workload on an isolated PostgreSQL copy with repeated runs and a confidence interval.
@@ -9,6 +17,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `AGENTS.md` - rules for any agent or contributor
 - `PLAN.md` - roadmap; GitHub Project: https://github.com/users/akulebyakin/projects/5
 - **`docs/ux/` - UX Design Specification (research and personas, scenarios, navigation scheme, screens with validation and error texts, visual style and components, usability test plan, accessibility checklist); start at [`docs/ux/README.md`](docs/ux/README.md)**
+- `docs/testing/` - automated tests: one command per test type, strategy, coverage per module, real defects found, criterion map ([`docs/testing/README.md`](docs/testing/README.md))
 - `LOG.md` - session journal
 - `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments

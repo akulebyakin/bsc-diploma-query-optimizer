@@ -66,7 +66,7 @@ Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, A
 6. [x] Ingest and storage; NFR4 scan test (no raw bind value in logs or metadata DB) (2026-11-01; platform-level scan and NFR5 endpoint test; end-to-end NFR4 test with the starter still open)
 7. [x] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold) (2026-11-01; generic plans per ADR 0005 amendment; analysis copy configured by `qopt.analysis.*` until wave 3)
 8. [x] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified` (2026-11-01, `qopt-platform/README.md`)
-9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests (partial 2026-11-01: `qopt-verdict` and the `qopt-replay` engine done; platform verification job and mapping of recommendations to replay specs open, wave 3; snapshot registration and storage of verification results done with the database epic, 2026-11-23)
+9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests (partial 2026-11-01: `qopt-verdict` and the `qopt-replay` engine done; platform verification job done for index suggestions 2026-11-24 (ADR 0012, PR #131), mapping of N+1 suggestions to replay specs open; snapshot registration and storage of verification results done with the database epic, 2026-11-23)
 10. [x] UI US5.1, US5.2: built with Thymeleaf + htmx (#59-#63), then replaced by the React SPA `qopt-web` (ADR 0011, 2026-11-24); real data in the SPA need the JSON API of `docs/api/openapi.yaml` in the platform (open)
 
 Database stage (university OLTP rubric, design in `docs/database/`): [x] GitHub issues #41-#51 done 2026-11-23: no default passwords and secret scan in CI, two database accounts (`app_admin` migrates, `qopt_app` runs the platform), migrations V5-V12 reaching the documented 32-table structure in third normal form, users and roles with bcrypt hashes, triggers, procedure, views, masking, grants with default privileges, demo test data (profile `demo`), integration tests comparing migrations with `docs/database/sql`.
@@ -93,6 +93,19 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Retire the Thymeleaf pages (#106): off by default (`qopt.web.server-pages.enabled`), deleted with the JSON API work because their tests still check analysis and verification end to end
 - [ ] Platform: implement the JSON API of `docs/api/openapi.yaml` (needed for real data in the SPA)
 - [ ] CI: GitHub Actions does not start jobs (account billing, since 2026-11-23); owner
+
+## Automated tests criterion (materials due 2026-11-25; issues with label `testing`, #112-#126)
+- [x] Baseline coverage measured, strategy, README, defects, criterion map in `docs/testing/` (#112)
+- [x] JaCoCo per module with a 70% line gate, aggregate report, `*Test`/`*IT` naming check (#113; PR #127)
+- [x] Unit tests of detection, suggestions, verdict, replay (#114; PR #138); jqwik properties (#115; PR #139); PIT (#116; PR #140)
+- [x] Database integration tests (#117; PR #128); API role matrix and validation (#118; PR #129)
+- [x] Starter conditions and the asynchronous verification workflow with the verification job (#119; PR #131, ADR 0012)
+- [x] Contract tests: mock API (PR #134) and backend (PR #133) (#120)
+- [x] Load test with saved results (#121; PR #136); Checkstyle and SpotBugs (#122; PR #135)
+- [x] SPA component tests with a 70% line gate (#123; PR #130); Playwright page objects SC1-SC3 and error paths (#124; PR #132)
+- [x] One CI workflow for all test types, summaries, artifacts (#125; PR #137, ADR 0013); badges in README
+- [x] Three full runs in a row without failures (#126; `docs/testing/strategy.md` section 8)
+- [ ] Owner: merge the testing pull requests; resolve GitHub Actions billing so CI runs on GitHub
 
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
