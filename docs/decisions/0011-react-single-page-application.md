@@ -40,8 +40,12 @@ Option C.
 - The client talks to the platform only through the JSON API described in `docs/api/openapi.yaml` (draft, OpenAPI
   3.1). Until the platform implements it, the SPA runs against a mock server (Mock Service Worker) generated from
   the same contract, with PetClinic demo data. The contract is the agreement between the two sides.
-- The Thymeleaf templates, static assets, page controllers and their tests are removed in one pull request, so the
-  repository holds one user interface. The ingest API and the domain services stay.
+- The Thymeleaf and htmx pages are retired: their controllers carry `@ServerPages` and are served only with
+  `qopt.web.server-pages.enabled=true` (default false), so the platform serves no second interface and `qopt-web` is
+  the one user interface. The code and its tests stay until the platform implements the JSON API, because 19 test
+  classes (among them `PetClinicAnalysisIT` and `VerificationIT`) check analysis and verification end to end through
+  these pages; deleting them first would remove those checks. They are deleted in the pull request that adds the
+  JSON API controllers and moves the checks to them.
 - Design tokens, message texts (section 5.11), roles (section 3.3) and motion (section 6.7) are taken over
   unchanged; the specification does not change because of this decision.
 
@@ -55,7 +59,8 @@ Option C.
 - Sign-in (ADR 0009): the session cookie and CSRF protection stay; the HTML form post becomes `POST
   /api/v1/session` with JSON. The client never stores a password or a token in code or in local storage; with the
   mock API it keeps a random session id in session storage only.
-- Retired: `AccessibilityTest` (Java, Thymeleaf pages) is replaced by axe checks in the Playwright end-to-end tests
-  of `qopt-web`; the screenshots of `docs/ux/ui/` stay as the record of the retired pages.
+- Accessibility checks move with the interface: axe checks in the Playwright tests of `qopt-web` (Light and Dark);
+  `AccessibilityTest` (Java) covers the retired pages until they are deleted. The screenshots of `docs/ux/ui/` stay as
+  the record of the retired pages.
 - Requirements: US5.1, US5.2, US5.3, US7.1, US7.2 and NFR7 are met by the SPA; their acceptance on real data waits
   for the JSON API.

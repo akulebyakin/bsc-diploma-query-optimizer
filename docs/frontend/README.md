@@ -114,7 +114,7 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 | Requirement | Implementation |
 |---|---|
 | Unit tests for at least 5 key parts | API client `src/shared/api/client.test.ts`; error interceptor `src/shared/api/interceptor.test.ts`; problems table filtering `src/entities/problem/model/filter.test.ts`; connect application form `src/features/register-project/model/schema.test.ts` and `ui/RegisterProjectDialog.test.tsx`; role guard `src/entities/session/model/permissions.test.ts` and `src/app/router/guards.test.tsx`; also sign-in, verify and decision forms, ERR-09 conflict, safe redirect (81 tests) |
-| At least 2 e2e tests against the mock API: SC1, SC2, an error path | `e2e/sc1-connect-application.spec.ts`; `e2e/sc2-problem-to-result.spec.ts` (problem to result and accept; start a verification); `e2e/errors.spec.ts` (ERR-01, ERR-11, 401, 403, 404); `e2e/accessibility.spec.ts` (20 tests) |
+| At least 2 e2e tests against the mock API: SC1, SC2, an error path | `e2e/sc1-connect-application.spec.ts`; `e2e/sc2-problem-to-result.spec.ts` (problem to result and accept; start a verification); `e2e/errors.spec.ts` (ERR-01, ERR-11, 401, 403, 404); `e2e/accessibility.spec.ts` (21 tests, incl. the phone layout) |
 | One command, in CI | `npm run verify`; job `web` in `.github/workflows/ci.yml` |
 
 ## Known limitations
@@ -123,3 +123,5 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 - The mock API keeps its data in the browser tab: a reload resets it, two tabs do not share it.
 - The Live view (SCR-15, US6.1) and the AI assistant block (US3.4) are not built (Should stories).
 - Usability sessions (spec section 9) have not been run on this interface yet.
+- The retired Thymeleaf pages are switched off but still in `qopt-platform` (ADR 0011); they are deleted when the
+  JSON API controllers take over their end-to-end tests.

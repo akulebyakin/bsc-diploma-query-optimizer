@@ -90,8 +90,9 @@ export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
-### Third-party assets in the web interface
-Served from the platform itself (no CDN, no Node build; ADR 0007):
+### Third-party assets of the retired server pages
+The Thymeleaf and htmx pages are retired (ADR 0011) and served only with `QOPT_WEB_SERVER_PAGES_ENABLED=true`; the
+user interface is `qopt-web`. Assets of the retired pages, served from the platform itself (no CDN):
 
 | Asset | Where | Licence |
 |---|---|---|
