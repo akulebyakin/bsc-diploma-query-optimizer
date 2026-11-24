@@ -1,7 +1,7 @@
 import type { SegmentOption } from '@/shared/ui';
 import type { Density, MotionChoice, ThemeChoice } from './display-store';
 
-/** Choices of SCR-15; the theme options are also the account menu switch. */
+/** Choices of SCR-16; the theme options are also the account menu switch. */
 export const themeOptions: readonly SegmentOption<ThemeChoice>[] = [
   { value: 'system', label: 'System', icon: 'monitor' },
   { value: 'light', label: 'Light', icon: 'sun' },

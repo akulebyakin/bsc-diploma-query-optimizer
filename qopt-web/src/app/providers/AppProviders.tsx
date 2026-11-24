@@ -4,7 +4,7 @@ import { applyDisplay, useDisplayStore } from '@/shared/lib/display';
 import { Toaster } from '@/shared/ui';
 import { createQueryClient } from './query-client';
 
-/** Applies SCR-15 Display settings (theme, text size, density, motion) at once, without a reload. */
+/** Applies SCR-16 Display settings (theme, text size, density, motion) at once, without a reload. */
 function DisplayEffect() {
   const scale = useDisplayStore((s) => s.scale);
   const theme = useDisplayStore((s) => s.theme);

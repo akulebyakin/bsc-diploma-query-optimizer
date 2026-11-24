@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { DisplaySettingsForm } from '@/features/display-settings';
 import { PageHeader } from '@/shared/ui';
 
-/** SCR-15 Display settings (ADR 0014), reached from the account menu. */
+/** SCR-16 Display settings (ADR 0014), reached from the account menu. */
 export function DisplaySettingsPage() {
   useEffect(() => {
     document.title = 'Display settings - Query Optimizer';

@@ -6,7 +6,7 @@ import {
   useDisplayStore,
 } from './display-store';
 
-describe('display settings (SCR-15)', () => {
+describe('display settings (SCR-16)', () => {
   afterEach(() => {
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-density');
