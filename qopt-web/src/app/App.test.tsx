@@ -170,7 +170,7 @@ describe('App shell', () => {
     await user.click(await screen.findByRole('button', { name: /Account menu/ }));
     await user.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
-    expect(localStorage.getItem('qopt.theme')).toContain('"dark"');
+    expect(localStorage.getItem('qopt.display')).toContain('"theme":"dark"');
     await user.click(screen.getByRole('radio', { name: 'System' }));
     expect(document.documentElement).not.toHaveAttribute('data-theme');
   });

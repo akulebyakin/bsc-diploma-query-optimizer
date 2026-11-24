@@ -1,0 +1,68 @@
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--spacing-4);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.options {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+}
+
+.option {
+  position: relative;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-4);
+  min-height: 1.75rem;
+  border-radius: 0.25rem;
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.option:has(input:checked) {
+  background: var(--color-nav-active-bg);
+  color: var(--color-text-primary);
+  font: var(--type-caption-strong);
+}
+
+.option:has(input:focus-visible) {
+  outline: 0.125rem solid var(--color-action-primary);
+  outline-offset: 1px;
+}
+
+.hint {
+  margin-top: var(--spacing-4);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+/* Touch: each segment is a 44 px target (ADR 0014). */
+@media (--touch) {
+  .option {
+    min-height: var(--size-target-min);
+  }
+}
