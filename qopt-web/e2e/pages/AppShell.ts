@@ -1,19 +1,17 @@
 import type { Locator, Page } from '@playwright/test';
 
-/** Signed-in layout of every page (5.1): sidebar with sections, project switcher, account menu, page title. */
+/** Signed-in layout of every page (5.1): sections (sidebar, rail or tab bar), project switcher, account menu, title. */
 export class AppShell {
   readonly main: Locator;
   readonly sections: Locator;
   readonly projectSwitcher: Locator;
   readonly accountMenu: Locator;
-  readonly menuButton: Locator;
 
   constructor(readonly page: Page) {
     this.main = page.locator('main#main');
     this.sections = page.getByRole('navigation', { name: 'Sections' });
     this.projectSwitcher = page.getByRole('button', { name: /Project/ });
     this.accountMenu = page.getByRole('button', { name: /Account menu/ });
-    this.menuButton = page.getByRole('button', { name: 'Open menu' });
   }
 
   /** The one h1 of the current page. */

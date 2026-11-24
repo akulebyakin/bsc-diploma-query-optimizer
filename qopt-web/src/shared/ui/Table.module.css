@@ -86,3 +86,90 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Stacked rows (ADR 0014): below 37.5rem of container width a row is a block; sort buttons stay in a bar above. */
+.stack {
+  container: table / inline-size;
+}
+
+@container table (width < 37.5rem) {
+  .stack .table,
+  .stack tbody,
+  .stack tr,
+  .stack td {
+    display: block;
+  }
+
+  .stack thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-8) var(--spacing-16);
+    padding: var(--spacing-8) var(--spacing-12);
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .stack thead th {
+    padding: 0;
+    border: 0;
+  }
+
+  .stack thead th:not([aria-sort]) {
+    display: none;
+  }
+
+  .stack .sort {
+    min-height: var(--size-target-min);
+  }
+
+  .stack tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--spacing-4) var(--spacing-12);
+    padding: var(--spacing-12);
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stack .table td {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .stack .table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacing-12);
+  }
+
+  .stack .table td[data-label]::before {
+    content: attr(data-label);
+    font: var(--type-caption);
+    color: var(--color-text-secondary);
+  }
+
+  .stack .selected td:first-child {
+    box-shadow: none;
+  }
+
+  .stack .selected {
+    box-shadow: inset 0.1875rem 0 0 var(--color-indicator);
+    background: var(--color-nav-active-bg);
+  }
+
+  .stack .selected td {
+    background: transparent;
+  }
+
+  /* The row link fills its line: a 44 px target on touch screens. */
+  .stack .rowLink {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
+}

@@ -1,13 +1,17 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { rememberProject, useProjectId } from '@/entities/project';
 import { AccessDeniedMessage, NotFoundMessage } from '@/widgets/system-message';
 import { useConnectionStore } from '@/shared/api';
-import { ERR } from '@/shared/config/messages';
+import { ERR, I } from '@/shared/config/messages';
+import { useDevice } from '@/shared/lib/device';
+import { startKeyboardWatch } from '@/shared/lib/keyboard';
 import { usePageErrorStore } from '@/shared/lib/page-error-store';
-import { Banner, IconButton, SkeletonBlock } from '@/shared/ui';
+import { Banner, SkeletonBlock } from '@/shared/ui';
 import styles from './AppShell.module.css';
+import { BottomTabBar } from './BottomTabBar';
 import { Sidebar } from './Sidebar';
+import { TopBar } from './TopBar';
 
 /** Moves focus to the page title after navigation, so screen readers announce the new page (WCAG 2.4.3). */
 function useFocusOnNavigate() {
@@ -29,42 +33,79 @@ function useFocusOnNavigate() {
   }, [location.pathname]);
 }
 
-/** Signed-in layout of every page (5.1): sidebar, connection banner (ERR-13), page or SCR-14. */
+/** Rail of the tablet class: collapsed by default; the choice is kept on this device. */
+function useRailExpanded(): [boolean, () => void] {
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem('qopt.rail') === 'expanded';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = useCallback(() => {
+    setExpanded((value) => {
+      try {
+        localStorage.setItem('qopt.rail', value ? 'collapsed' : 'expanded');
+      } catch {
+        // Storage blocked: the rail still works for this visit.
+      }
+      return !value;
+    });
+  }, []);
+  return [expanded, toggle];
+}
+
+/**
+ * Signed-in layout of every page (5.1, ADR 0014): the navigation follows the device class from useDevice -
+ * icon row on a watch, top bar and bottom tab bar on a phone, side rail on a tablet, sidebar on a desktop - then
+ * the connection banner (ERR-13) and the page or SCR-14. The layout is rebuilt when the window changes class.
+ */
 export function AppShell() {
   const location = useLocation();
   const projectId = useProjectId();
   const pageError = usePageErrorStore((s) => s.error);
   const clearPageError = usePageErrorStore((s) => s.set);
   const connectionLost = useConnectionStore((s) => s.lost);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const device = useDevice();
+  const [railExpanded, toggleRail] = useRailExpanded();
   useFocusOnNavigate();
 
   useEffect(() => {
     clearPageError(null);
-    setMenuOpen(false);
   }, [location.pathname, clearPageError]);
 
   useEffect(() => {
     if (Number.isFinite(projectId)) rememberProject(projectId);
   }, [projectId]);
 
+  useEffect(() => startKeyboardWatch(), []);
+
+  const nav = device.navigation;
+  const railCollapsed = nav === 'rail' && !railExpanded;
   return (
-    <div className={styles.shell} data-menu-open={menuOpen || undefined}>
+    <div
+      className={styles.shell}
+      data-navigation={nav}
+      data-rail={nav === 'rail' ? (railCollapsed ? 'collapsed' : 'expanded') : undefined}
+      data-width={device.widthClass}
+      data-panes={device.panes}
+    >
       <a className={styles.skip} href="#main">
         Skip to content
       </a>
-      <div className={styles.topbar}>
-        <IconButton
-          icon={menuOpen ? 'x' : 'menu'}
-          label={menuOpen ? 'Close menu' : 'Open menu'}
-          aria-expanded={menuOpen}
-          aria-controls="sidebar"
-          onClick={() => setMenuOpen((v) => !v)}
+      {nav === 'sidebar' || nav === 'rail' ? (
+        <Sidebar
+          id="sidebar"
+          className={styles.sidebar}
+          collapsed={railCollapsed}
+          onToggle={nav === 'rail' ? toggleRail : undefined}
         />
-        <span className={styles.topbarBrand}>Query Optimizer</span>
-      </div>
-      <Sidebar id="sidebar" className={styles.sidebar} />
+      ) : (
+        <TopBar iconRow={nav === 'icon-row'} />
+      )}
+      {nav === 'tab-bar' ? <BottomTabBar /> : null}
       <main id="main" className={styles.main} tabIndex={-1}>
+        {device.widthClass === 'watch' ? <Banner tone="info">{I.I11}</Banner> : null}
         {connectionLost ? <Banner tone="error">{ERR.ERR13}</Banner> : null}
         {pageError === 'not-found' ? (
           <NotFoundMessage />

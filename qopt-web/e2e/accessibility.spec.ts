@@ -67,17 +67,14 @@ test('motion stops when the system asks for reduced motion', async ({ page }) =>
   expect(duration).toBe('0ms');
 });
 
-test('phone: the sidebar is behind the menu button and the page does not scroll sideways', async ({
-  page,
-}) => {
+test('phone: sections are in the bottom tab bar and the page does not scroll sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const shell = await SignInPage.as(page, 'developer', '/projects/1/problems');
   await expect(shell.title('Problems')).toBeVisible();
-  await expect(shell.sections).toBeHidden();
+  await expect(page.getByRole('complementary', { name: 'Main menu' })).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await shell.menuButton.click();
   await shell.openSection('Verifications');
   await expect(shell.title('Verifications')).toBeVisible();
-  await expect(shell.sections).toBeHidden();
+  await expect(shell.section('Verifications')).toHaveAttribute('aria-current', 'page');
 });

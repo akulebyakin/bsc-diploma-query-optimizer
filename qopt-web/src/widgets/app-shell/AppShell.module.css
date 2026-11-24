@@ -1,7 +1,23 @@
+/*
+ * Shell per navigation pattern (ADR 0014); the pattern comes from useDevice (data-navigation):
+ * sidebar = desktop and larger, rail = tablet, tab-bar = phone, icon-row = watch.
+ */
 .shell {
   display: grid;
-  grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100dvh;
+}
+
+.shell[data-navigation='sidebar'] {
+  grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
+}
+
+.shell[data-navigation='rail'] {
+  grid-template-columns: var(--size-rail) minmax(0, 1fr);
+}
+
+.shell[data-rail='expanded'] {
+  grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
 }
 
 .skip {
@@ -20,64 +36,32 @@
   top: var(--spacing-12);
 }
 
-.topbar {
-  display: none;
-}
-
 .main {
   /* Components ask how much room they get, not how wide the screen is (container queries, ADR 0014). */
   container: content / inline-size;
   min-width: 0;
-  padding: var(--spacing-24) var(--spacing-24) var(--spacing-48);
+  width: 100%;
+  /* Large and 4K screens: lines and tables stay readable; the content is centred next to the sidebar. */
+  max-width: var(--size-content-max);
+  justify-self: center;
+  padding: var(--page-padding) calc(var(--page-padding) + env(safe-area-inset-right)) var(--spacing-48)
+    var(--page-padding);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-16);
 }
 
-/* Below 1280 px the sidebar shows icons only (6.4); labels stay as accessible names. */
-@media (max-width: 1279px) {
-  .shell {
-    grid-template-columns: 4rem minmax(0, 1fr);
-  }
+/* Phones: room for the fixed tab bar and the home indicator below the last line. */
+.shell[data-navigation='tab-bar'] .main {
+  padding-left: calc(var(--page-padding) + env(safe-area-inset-left));
+  padding-bottom: calc(var(--size-tabbar) + env(safe-area-inset-bottom) + var(--spacing-24));
 }
 
-/* Phones and narrow windows: a top bar with a menu button; the sidebar opens over the page. */
-@media (max-width: 767px) {
-  .shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.shell[data-navigation='icon-row'] .main {
+  padding: var(--spacing-8);
+}
 
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-8);
-    padding: var(--spacing-8) var(--spacing-16);
-    background: var(--color-bg-sidebar);
-    border-bottom: 1px solid var(--color-border-default);
-  }
-
-  .topbarBrand {
-    font: var(--type-subtitle);
-  }
-
-  /* .shell prefix: wins over display: flex of Sidebar.module.css, which is loaded later */
-  .shell .sidebar {
-    display: none;
-  }
-
-  .shell[data-menu-open] .sidebar {
-    display: flex;
-    position: fixed;
-    inset: 3.0625rem 0 0 0;
-    z-index: 25;
-    width: 100%;
-    height: auto;
-  }
-
-  .main {
-    padding: var(--spacing-16);
-  }
+/* Watch: a status view; actions (primary and danger buttons, forms) need a larger screen (I-11). */
+.shell[data-width='watch'] .main :is(form, [data-action]) {
+  display: none;
 }

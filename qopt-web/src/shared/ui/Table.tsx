@@ -7,13 +7,19 @@ export function Table({
   caption,
   children,
   className,
+  stack = false,
 }: {
   caption: string;
   children: ReactNode;
   className?: string;
+  /**
+   * In a narrow container (phones, a pane) every row becomes a block of label and value pairs; cells take the
+   * label from data-label. Without it the table scrolls sideways inside its frame (allowed by WCAG 1.4.10).
+   */
+  stack?: boolean;
 }) {
   return (
-    <div className={cx(styles.wrap, className)}>
+    <div className={cx(styles.wrap, stack && styles.stack, className)}>
       <table className={styles.table}>
         <caption className="visually-hidden">{caption}</caption>
         {children}

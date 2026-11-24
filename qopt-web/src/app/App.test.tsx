@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { server } from '@/mocks/server';
 import { useSessionStore } from '@/entities/session';
 import { ERR, I } from '@/shared/config/messages';
@@ -187,11 +187,58 @@ describe('App shell', () => {
     expect(localStorage.getItem('qopt.lastProject')).toBe('2');
   });
 
-  it('opens and closes the menu on narrow windows', async () => {
-    const user = userEvent.setup();
-    renderApp('/projects/1/problems', { as: 'developer@example.org' });
-    const open = await screen.findByRole('button', { name: 'Open menu' });
-    await user.click(open);
-    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveAttribute('aria-expanded', 'true');
+  describe('navigation per device class (ADR 0014)', () => {
+    const resize = (width: number, height: number) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+      window.dispatchEvent(new Event('resize'));
+    };
+    afterEach(() => resize(1024, 768));
+
+    it('shows a bottom tab bar on a phone, without Administration for a developer', async () => {
+      resize(390, 844);
+      renderApp('/projects/1/problems', { as: 'developer@example.org' });
+      const tabs = await screen.findByRole('navigation', { name: 'Sections' });
+      expect(
+        within(tabs)
+          .getAllByRole('link')
+          .map((a) => a.getAttribute('aria-label')),
+      ).toEqual(['Problems', 'Suggestions', 'Verifications', 'Project settings']);
+      expect(within(tabs).getByRole('link', { name: 'Problems' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByRole('complementary', { name: 'Main menu' })).not.toBeInTheDocument();
+    });
+
+    it('gives the Administrator a fifth tab, Administration', async () => {
+      resize(390, 844);
+      renderApp('/projects/1/problems', { as: 'admin@example.org' });
+      const tabs = await screen.findByRole('navigation', { name: 'Sections' });
+      expect(within(tabs).getAllByRole('link')).toHaveLength(5);
+      expect(within(tabs).getByRole('link', { name: 'Administration' })).toHaveTextContent('Admin');
+    });
+
+    it('shows a side rail on a tablet that expands to labels and remembers it', async () => {
+      const user = userEvent.setup();
+      resize(834, 1194);
+      renderApp('/projects/1/problems', { as: 'developer@example.org' });
+      const expand = await screen.findByRole('button', { name: 'Expand menu' });
+      expect(expand).toHaveAttribute('aria-expanded', 'false');
+      await user.click(expand);
+      expect(screen.getByRole('button', { name: 'Collapse menu' })).toHaveAttribute('aria-expanded', 'true');
+      expect(localStorage.getItem('qopt.rail')).toBe('expanded');
+    });
+
+    it('rebuilds the navigation when the window changes class', async () => {
+      renderApp('/projects/1/problems', { as: 'developer@example.org' });
+      expect(await screen.findByRole('complementary', { name: 'Main menu' })).toBeInTheDocument();
+      act(() => resize(390, 844));
+      expect(screen.queryByRole('complementary', { name: 'Main menu' })).not.toBeInTheDocument();
+      expect(screen.getByRole('banner', { name: 'Main menu' })).toBeInTheDocument();
+    });
+
+    it('shows the read-only status note on a watch', async () => {
+      resize(198, 242);
+      renderApp('/projects/1/problems', { as: 'developer@example.org' });
+      expect(await screen.findByText('Status only. Open on a larger screen to act.')).toBeInTheDocument();
+    });
   });
 });

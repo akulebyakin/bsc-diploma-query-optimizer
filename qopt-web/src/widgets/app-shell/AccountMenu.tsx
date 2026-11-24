@@ -3,11 +3,19 @@ import { roleNames, useCurrentUser, useSignOut } from '@/entities/session';
 import { ThemeSwitch } from '@/features/switch-theme';
 import { useEscape } from '@/shared/lib/use-escape';
 import { paths } from '@/shared/config/routes';
+import { cx } from '@/shared/lib/cx';
 import { Button, ButtonLink } from '@/shared/ui';
 import styles from './AccountMenu.module.css';
 
 /** Account menu: masked name, roles, theme, "Display settings" (SCR-15), "Sign out" (3.4). */
-export function AccountMenu() {
+interface AccountMenuProps {
+  /** "up" at the bottom of the sidebar, "down" in the top bar of phones. */
+  placement?: 'up' | 'down';
+  /** Avatar only (top bar); the name and roles are in the accessible name. */
+  compact?: boolean;
+}
+
+export function AccountMenu({ placement = 'up', compact = false }: AccountMenuProps) {
   const user = useCurrentUser();
   const signOut = useSignOut();
   const [open, setOpen] = useState(false);
@@ -37,7 +45,10 @@ export function AccountMenu() {
   const roles = user.roles.map((r) => roleNames[r]).join(', ');
 
   return (
-    <div ref={root} className={styles.account}>
+    <div
+      ref={root}
+      className={cx(styles.account, compact && styles.compact, placement === 'down' && styles.down)}
+    >
       {open ? (
         <div id={panelId} className={styles.panel}>
           <ThemeSwitch />

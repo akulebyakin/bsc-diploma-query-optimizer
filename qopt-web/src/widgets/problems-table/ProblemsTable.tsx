@@ -42,7 +42,7 @@ const Row = memo(function Row({
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
     >
-      <td>
+      <td data-label="Type">
         <ProblemTypeChip type={p.type} />
       </td>
       <td className={styles.problem}>
@@ -58,13 +58,19 @@ const Row = memo(function Row({
           {compact ? p.placeInCode : p.summary}
         </span>
       </td>
-      {compact ? null : <td className={tableStyles.code}>{p.placeInCode ?? 'No application frame'}</td>}
-      <td className={tableStyles.num}>{formatCount(p.calls)}</td>
-      <td className={tableStyles.num}>
+      {compact ? null : (
+        <td className={tableStyles.code} data-label="Place in code">
+          {p.placeInCode ?? 'No application frame'}
+        </td>
+      )}
+      <td className={tableStyles.num} data-label="Calls">
+        {formatCount(p.calls)}
+      </td>
+      <td className={tableStyles.num} data-label="Share of time">
         <ShareBar share={p.shareOfTime} />
       </td>
       {compact ? null : (
-        <td>
+        <td data-label="Status">
           <ProblemStatusChip status={p.status} />
         </td>
       )}
@@ -90,7 +96,7 @@ export function ProblemsTable({ items, selectedId, compact, sort, order, hrefFor
   );
 
   return (
-    <Table caption="Problems, sorted by the chosen column">
+    <Table caption="Problems, sorted by the chosen column" stack>
       <thead>
         <tr>
           <th scope="col">Type</th>

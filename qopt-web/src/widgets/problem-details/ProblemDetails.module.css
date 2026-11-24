@@ -182,3 +182,16 @@ h1.title {
   font: var(--type-body-strong);
   cursor: not-allowed;
 }
+
+/* Stacked (default): the inner group takes no box, so the blocks are direct items of .details. */
+.contents {
+  display: contents;
+}
+
+/* Ultrawide: details and suggestions as two columns of the pane (three panes with the list). */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-24);
+  align-items: start;
+}

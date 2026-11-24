@@ -11,19 +11,23 @@ import { useProject, useProjectId } from '@/entities/project';
 import { FilterBar, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { useDelayedFlag, useMediaQuery } from '@/shared/lib/hooks';
+import { useDevice } from '@/shared/lib/device';
+import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Banner, Button, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { ProblemsTable } from '@/widgets/problems-table';
 import { ProblemFullPage } from './ProblemPane';
 import styles from './ProblemsPage.module.css';
 
-/** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane on wide windows (D19). */
+/** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane when there is room (D19). */
 export function ProblemsPage() {
   const projectId = useProjectId();
   const { problemId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const wide = useMediaQuery('(min-width: 1280px)');
+  // Panes from useDevice (ADR 0014): 1 = list, then the problem as a full page; 2 = list and detail pane
+  // (desktop, unfolded foldable); 3 = list, details and suggestions side by side (ultrawide).
+  const device = useDevice();
+  const wide = device.panes >= 2;
   const { filters, update, clear, search } = useProblemFilters();
   const project = useProject(projectId);
   const problems = useProblems(projectId, filters.period);
@@ -114,6 +118,8 @@ export function ProblemsPage() {
       <FilterBar filters={filters} endpoints={endpoints.data ?? []} onChange={update} onClear={clear} />
       <div
         className={selectedId !== null ? styles.withPane : undefined}
+        data-panes={selectedId !== null ? device.panes : undefined}
+        data-fold={selectedId !== null && device.foldable ? '' : undefined}
         aria-busy={problems.isFetching || undefined}
       >
         <div className={styles.list}>{body}</div>

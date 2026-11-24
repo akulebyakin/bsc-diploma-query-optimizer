@@ -39,7 +39,9 @@ export type IconName =
   | 'moon'
   | 'monitor'
   | 'menu'
-  | 'folder';
+  | 'folder'
+  | 'panel-left-open'
+  | 'panel-left-close';
 
 interface IconProps {
   name: IconName;
