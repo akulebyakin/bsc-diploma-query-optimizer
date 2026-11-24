@@ -1,0 +1,33 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+@media (--mobile-only) {
+  .bar {
+    position: sticky;
+    z-index: 20;
+    /* Above the tab bar; while the keyboard is open the tab bar is hidden and the bar sits on the keyboard. */
+    bottom: calc(var(--size-tabbar) + env(safe-area-inset-bottom));
+    margin-inline: calc(-1 * var(--page-padding));
+    padding: var(--spacing-12) var(--page-padding);
+    background: var(--color-bg-page);
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  :global(html[data-keyboard-open]) .bar {
+    bottom: var(--keyboard-inset);
+  }
+
+  /* One primary action per area (6.5): it takes the row, the others share the next one. */
+  .bar > :global([data-action]) {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  .bar > * {
+    flex: 1 1 auto;
+  }
+}
