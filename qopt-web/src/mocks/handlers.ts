@@ -1,0 +1,762 @@
+/**
+ * Mock server for docs/api/openapi.yaml (draft). It enforces the same rules the platform will: roles of UX spec
+ * 3.3, validation rules of 5.11, status transitions of docs/database. Used in development, unit tests, end-to-end
+ * tests and the static demo.
+ */
+import { delay, http, HttpResponse, type DefaultBodyType } from 'msw';
+import type {
+  AddUserRequest,
+  CurrentUser,
+  DecisionRequest,
+  ProblemDetail,
+  ProblemSummary,
+  Role,
+  StartVerificationRequest,
+  Suggestion,
+  SuggestionSummary,
+  User,
+  Verification,
+  VerificationResult,
+  VerificationSummary,
+} from '@/shared/api/types';
+import type { ProblemBody } from '@/shared/api/errors';
+import {
+  conditions,
+  DEMO_PASSWORD,
+  endpointsByProject,
+  measurementsFor,
+  percentile,
+  resultNumbers,
+  type MockUser,
+  type MockVerification,
+} from './data';
+import { db, nextId } from './db';
+
+const SESSION_KEY = 'qopt.mock.session';
+/** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
+const FAIL_KEY = 'qopt.mock.fail';
+
+const api = (path: string) => `*/api/v1${path}`;
+
+function problem(status: number, body: ProblemBody) {
+  return HttpResponse.json({ type: 'about:blank', status, ...body } as DefaultBodyType, {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  });
+}
+
+async function latency() {
+  if (import.meta.env.MODE !== 'test') await delay(Math.round(180 + Math.random() * 260));
+}
+
+function currentUser(): MockUser | undefined {
+  const id = Number(sessionStorage.getItem(SESSION_KEY));
+  return db.users.find((u) => u.id === id && u.active);
+}
+
+function toCurrentUser(u: MockUser): CurrentUser {
+  return { id: u.id, displayName: u.displayName, email: u.email, roles: u.roles, lastProjectId: 1 };
+}
+
+type Guard = { user: MockUser; error?: undefined } | { user?: undefined; error: Response };
+
+function requireUser(...roles: Role[]): Guard {
+  const user = currentUser();
+  if (!user) return { error: problem(401, { code: 'UNAUTHENTICATED' }) };
+  if (roles.length && !roles.some((r) => user.roles.includes(r)))
+    return { error: problem(403, { code: 'FORBIDDEN' }) };
+  return { user };
+}
+
+const maskEmail = (email: string) => `${email.slice(0, 1)}***@${email.split('@')[1] ?? ''}`;
+
+function toUser(u: MockUser, viewer: MockUser): User {
+  return {
+    id: u.id,
+    displayName: viewer.roles.includes('ADMINISTRATOR') ? u.fullName : u.displayName,
+    email: viewer.roles.includes('ADMINISTRATOR') ? u.email : maskEmail(u.email),
+    roles: u.roles,
+    active: u.active,
+    lastSignInAt: u.lastSignInAt,
+  };
+}
+
+function lastVerification(suggestionId: number): MockVerification | undefined {
+  return db.verifications
+    .filter((v) => v.suggestionId === suggestionId)
+    .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))[0];
+}
+
+function lastFinished(suggestionId: number): MockVerification | undefined {
+  return db.verifications
+    .filter((v) => v.suggestionId === suggestionId && v.status === 'DONE')
+    .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))[0];
+}
+
+function speedupOf(v: MockVerification | undefined): number | null {
+  const n = v ? resultNumbers[v.id] : undefined;
+  return n ? Math.round((n.before / n.after) * 10) / 10 : null;
+}
+
+function toSuggestion(id: number): Suggestion | undefined {
+  const s = db.suggestions.find((x) => x.id === id);
+  if (!s) return undefined;
+  const finished = lastFinished(id);
+  const running = db.verifications.find(
+    (v) => v.suggestionId === id && (v.status === 'QUEUED' || v.status === 'RUNNING'),
+  );
+  return {
+    id: s.id,
+    problemId: s.problemId,
+    kind: s.kind,
+    status: s.status,
+    title: s.title,
+    change: s.change,
+    diff: s.diff,
+    expectedEffect: s.expectedEffect,
+    changesData: s.changesData,
+    history: s.history,
+    problemTitle: db.problems.find((p) => p.id === s.problemId)?.title ?? '',
+    verdict: finished?.verdict ?? null,
+    speedup: speedupOf(finished),
+    lastVerificationId: lastVerification(id)?.id ?? null,
+    lastTestedAt: finished?.finishedAt ?? null,
+    runningVerificationId: running?.id ?? null,
+  };
+}
+
+function toSummary(s: Suggestion): SuggestionSummary {
+  return {
+    id: s.id,
+    problemId: s.problemId,
+    problemTitle: s.problemTitle,
+    kind: s.kind,
+    status: s.status,
+    title: s.title,
+    verdict: s.verdict ?? null,
+    speedup: s.speedup ?? null,
+    lastVerificationId: s.lastVerificationId ?? null,
+    lastTestedAt: s.lastTestedAt ?? null,
+  };
+}
+
+/** Running verifications advance one run per poll: queued -> 4 steps -> DONE (demo speed). */
+function advance(v: MockVerification) {
+  if (v.status !== 'QUEUED' && v.status !== 'RUNNING') return;
+  const polls = (db.verificationPolls[v.id] ?? 0) + 1;
+  db.verificationPolls[v.id] = polls;
+  const total = 2 + v.repetitions * 2;
+  if (polls <= 1) {
+    Object.assign(v, { status: 'QUEUED', queuePosition: 1, step: null, run: null, secondsLeft: 150 });
+  } else if (polls < total) {
+    const progress = polls - 1;
+    const step = progress === 1 ? 1 : progress <= 1 + v.repetitions ? 2 : 3;
+    const run = step === 1 ? null : step === 2 ? progress - 1 : progress - 1 - v.repetitions;
+    Object.assign(v, {
+      status: 'RUNNING',
+      queuePosition: null,
+      startedAt: v.startedAt ?? new Date().toISOString(),
+      step,
+      run,
+      secondsLeft: Math.max(5, (total - polls) * 6),
+    });
+  } else {
+    Object.assign(v, {
+      status: 'DONE',
+      step: 4,
+      run: null,
+      secondsLeft: 0,
+      finishedAt: new Date().toISOString(),
+      verdict: 'IMPROVES',
+    });
+    resultNumbers[v.id] = resultNumbers[301] ?? {
+      before: 10,
+      after: 5,
+      cvBefore: 0.04,
+      cvAfter: 0.04,
+      ratio: 0.5,
+      ciLower: 0.48,
+      ciUpper: 0.52,
+      baselineCv: 0.04,
+      qBefore: 2,
+      qAfter: 1,
+      planBefore: '',
+      planAfter: '',
+    };
+    const s = db.suggestions.find((x) => x.id === v.suggestionId);
+    if (s && s.status === 'UNVERIFIED') {
+      s.status = 'VERIFIED';
+      s.history.push({
+        oldStatus: 'UNVERIFIED',
+        newStatus: 'VERIFIED',
+        changedAt: v.finishedAt ?? new Date().toISOString(),
+        changedBy: v.requestedBy ?? null,
+        reason: null,
+      });
+    }
+  }
+}
+
+function toVerification(v: MockVerification): Verification {
+  return {
+    id: v.id,
+    suggestionId: v.suggestionId,
+    suggestionTitle: v.suggestionTitle,
+    problemId: v.problemId,
+    status: v.status,
+    requestedAt: v.requestedAt,
+    startedAt: v.startedAt ?? null,
+    finishedAt: v.finishedAt ?? null,
+    requestedBy: v.requestedBy ?? null,
+    repetitions: v.repetitions,
+    queuePosition: v.queuePosition ?? null,
+    step: v.step ?? null,
+    run: v.run ?? null,
+    secondsLeft: v.secondsLeft ?? null,
+    failureReason: v.failureReason ?? null,
+    verdict: v.verdict ?? null,
+  };
+}
+
+const periodMinutes = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30 } as const;
+
+export const handlers = [
+  // ---- session ----
+  http.get(api('/session'), async () => {
+    await latency();
+    const user = currentUser();
+    return user ? HttpResponse.json(toCurrentUser(user)) : problem(401, { code: 'UNAUTHENTICATED' });
+  }),
+  http.post(api('/session'), async ({ request }) => {
+    await latency();
+    const body = (await request.json()) as { email?: string; password?: string };
+    const user = db.users.find((u) => u.email.toLowerCase() === (body.email ?? '').trim().toLowerCase());
+    if (!user || body.password !== DEMO_PASSWORD) return problem(401, { code: 'INVALID_CREDENTIALS' });
+    if (!user.active) return problem(403, { code: 'ACCOUNT_DEACTIVATED' });
+    user.lastSignInAt = new Date().toISOString();
+    sessionStorage.setItem(SESSION_KEY, String(user.id));
+    return HttpResponse.json(toCurrentUser(user));
+  }),
+  http.delete(api('/session'), () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---- projects ----
+  http.get(api('/projects'), async () => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    return HttpResponse.json(
+      db.projects.map(({ id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot }) => ({
+        id,
+        name,
+        queriesLast24h,
+        openProblems,
+        registeredAt,
+        hasSnapshot,
+      })),
+    );
+  }),
+  http.post(api('/projects'), async ({ request }) => {
+    await latency();
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const name = ((await request.json()) as { name?: string }).name?.trim() ?? '';
+    if (!name)
+      return problem(422, { code: 'VALIDATION_FAILED', fieldErrors: [{ field: 'name', code: 'REQUIRED' }] });
+    if (name.length > 100)
+      return problem(422, { code: 'VALIDATION_FAILED', fieldErrors: [{ field: 'name', code: 'TOO_LONG' }] });
+    if (db.projects.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+      return problem(409, { code: 'PROJECT_NAME_TAKEN', projectName: name });
+    const id = nextId();
+    const key = `qopt_${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) =>
+      b.toString(36).padStart(2, '0'),
+    )
+      .join('')
+      .slice(0, 32)}`;
+    const created = {
+      id,
+      name,
+      queriesLast24h: 0,
+      openProblems: 0,
+      registeredAt: new Date().toISOString(),
+      hasSnapshot: false,
+      tokenHint: key.slice(-4),
+      tokenCreatedAt: new Date().toISOString(),
+      firstQueryAt: null,
+      endpoints: 0,
+      queries: 0,
+    };
+    db.projects.push(created);
+    db.snapshots[id] = [];
+    endpointsByProject[id] = [];
+    db.connectionPolls[id] = 0;
+    return HttpResponse.json(
+      {
+        project: {
+          id,
+          name,
+          queriesLast24h: 0,
+          openProblems: 0,
+          registeredAt: created.registeredAt,
+          hasSnapshot: false,
+        },
+        accessKey: key,
+        settings: [
+          'qopt.enabled=true',
+          `qopt.token=${key}`,
+          `qopt.collector-url=${location.origin}`,
+          'qopt.app-packages=org.springframework.samples.petclinic',
+        ],
+      },
+      { status: 201 },
+    );
+  }),
+  http.get(api('/projects/:projectId'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot } = p;
+    return HttpResponse.json({ id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot });
+  }),
+  http.get(api('/projects/:projectId/connection'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (p.id in db.connectionPolls) {
+      const polls = (db.connectionPolls[p.id] ?? 0) + 1;
+      db.connectionPolls[p.id] = polls;
+      if (polls >= 3 && !p.firstQueryAt)
+        Object.assign(p, {
+          firstQueryAt: new Date().toISOString(),
+          queries: 1840,
+          endpoints: 6,
+          queriesLast24h: 1840,
+        });
+    }
+    return HttpResponse.json({
+      state: p.firstQueryAt ? 'RECEIVING' : 'WAITING',
+      waitingSince: p.tokenCreatedAt,
+      firstQueryAt: p.firstQueryAt,
+      queries: p.queries,
+      endpoints: p.endpoints,
+      tokenHint: p.tokenHint,
+      tokenCreatedAt: p.tokenCreatedAt,
+    });
+  }),
+  http.post(api('/projects/:projectId/access-key'), async ({ params }) => {
+    await latency();
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const key = `qopt_${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) =>
+      b.toString(36).padStart(2, '0'),
+    )
+      .join('')
+      .slice(0, 32)}`;
+    Object.assign(p, { tokenHint: key.slice(-4), tokenCreatedAt: new Date().toISOString() });
+    const { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot } = p;
+    return HttpResponse.json(
+      {
+        project: { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot },
+        accessKey: key,
+        settings: [
+          'qopt.enabled=true',
+          `qopt.token=${key}`,
+          `qopt.collector-url=${location.origin}`,
+          'qopt.app-packages=org.springframework.samples.petclinic',
+        ],
+      },
+      { status: 201 },
+    );
+  }),
+  http.get(api('/projects/:projectId/endpoints'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    return HttpResponse.json(endpointsByProject[Number(params.projectId)] ?? []);
+  }),
+
+  // ---- problems ----
+  http.get(api('/projects/:projectId/problems'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    if (sessionStorage.getItem(FAIL_KEY) === 'problems')
+      return problem(500, { code: 'INTERNAL', reference: '7F3A-21C9' });
+    const projectId = Number(params.projectId);
+    const p = db.projects.find((x) => x.id === projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const url = new URL(request.url);
+    const raw = url.searchParams.get('period') ?? '24h';
+    const period: keyof typeof periodMinutes = raw === '7d' || raw === '30d' ? raw : '24h';
+    const since = Date.now() - periodMinutes[period] * 60_000;
+    const items: ProblemSummary[] = db.problems
+      .filter((x) => x.projectId === projectId && new Date(x.lastDetectedAt).getTime() >= since)
+      .map(
+        ({
+          id,
+          type,
+          status,
+          title,
+          summary,
+          endpoint,
+          placeInCode,
+          calls,
+          shareOfTime,
+          totalDurationMs,
+          lastDetectedAt,
+        }) => ({
+          id,
+          type,
+          status,
+          title,
+          summary,
+          endpoint,
+          placeInCode,
+          calls,
+          shareOfTime,
+          totalDurationMs,
+          lastDetectedAt,
+        }),
+      );
+    // Filtering, search and sorting by the other parameters are done by the client (see the contract).
+    return HttpResponse.json({
+      items,
+      hasQueries: p.queries > 0 || Boolean(p.firstQueryAt),
+      fullScanSkipped: !p.hasSnapshot,
+    });
+  }),
+  http.get(api('/problems/:problemId'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = db.problems.find((x) => x.id === Number(params.problemId));
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const suggestions = db.suggestions
+      .filter((s) => s.problemId === p.id)
+      .map((s) => toSuggestion(s.id))
+      .filter((s): s is Suggestion => Boolean(s));
+    const detail: ProblemDetail = { ...p, suggestions };
+    return HttpResponse.json(detail);
+  }),
+
+  // ---- suggestions ----
+  http.get(api('/projects/:projectId/suggestions'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const list = db.suggestions
+      .filter((s) => s.projectId === Number(params.projectId))
+      .map((s) => toSuggestion(s.id))
+      .filter((s): s is Suggestion => Boolean(s))
+      .map(toSummary);
+    return HttpResponse.json(list);
+  }),
+  http.get(api('/suggestions/:suggestionId'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const s = toSuggestion(Number(params.suggestionId));
+    return s ? HttpResponse.json(s) : problem(404, { code: 'NOT_FOUND' });
+  }),
+  http.post(api('/suggestions/:suggestionId/decision'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('TECH_LEAD');
+    if (g.error) return g.error;
+    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    if (!s) return problem(404, { code: 'NOT_FOUND' });
+    const body = (await request.json()) as DecisionRequest;
+    if (body.expectedStatus !== s.status) {
+      const last = s.history[s.history.length - 1];
+      return problem(409, {
+        code: 'DECISION_CONFLICT',
+        currentStatus: s.status,
+        ...(last?.changedBy ? { decidedBy: last.changedBy } : {}),
+        decidedAt: last?.changedAt ?? new Date().toISOString(),
+      });
+    }
+    const reason = body.reason?.trim() ?? '';
+    if (reason.length > 500)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'reason', code: 'TOO_LONG' }],
+      });
+    const verdict = lastFinished(s.id)?.verdict;
+    let next: Suggestion['status'];
+    if (body.decision === 'ACCEPT') {
+      if (s.status !== 'VERIFIED' || verdict !== 'IMPROVES')
+        return problem(422, { code: 'VALIDATION_FAILED', detail: 'Only IMPROVES can be accepted' });
+      next = 'ACCEPTED';
+    } else if (body.decision === 'REJECT') {
+      if (reason.length < 10)
+        return problem(422, {
+          code: 'VALIDATION_FAILED',
+          fieldErrors: [{ field: 'reason', code: 'TOO_SHORT' }],
+        });
+      if (s.status === 'ACCEPTED' || s.status === 'REJECTED')
+        return problem(422, { code: 'VALIDATION_FAILED' });
+      next = 'REJECTED';
+    } else {
+      if (s.status !== 'ACCEPTED' && s.status !== 'REJECTED')
+        return problem(422, { code: 'VALIDATION_FAILED' });
+      next = s.status === 'ACCEPTED' ? 'VERIFIED' : lastFinished(s.id) ? 'VERIFIED' : 'UNVERIFIED';
+    }
+    s.history.push({
+      oldStatus: s.status,
+      newStatus: next,
+      changedAt: new Date().toISOString(),
+      changedBy: g.user.displayName,
+      reason: reason || null,
+    });
+    s.status = next;
+    return HttpResponse.json(toSuggestion(s.id));
+  }),
+
+  // ---- verifications ----
+  http.get(api('/suggestions/:suggestionId/verification-options'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    if (!s) return problem(404, { code: 'NOT_FOUND' });
+    const pr = db.problems.find((p) => p.id === s.problemId);
+    const endpoint = pr?.endpoint ?? 'the application';
+    const calls = pr?.calls ?? 0;
+    return HttpResponse.json({
+      workloads: [
+        { id: `${endpoint}|24h`, label: `Recorded requests of ${endpoint}, last 24 hours`, requests: calls },
+        { id: `${endpoint}|7d`, label: `Recorded requests of ${endpoint}, last 7 days`, requests: calls * 6 },
+        { id: `${endpoint}|1h`, label: `Recorded requests of ${endpoint}, last hour`, requests: 0 },
+      ],
+      snapshots: db.snapshots[s.projectId] ?? [],
+      defaultRepetitions: 10,
+      minRepetitions: 10,
+      maxRepetitions: 50,
+    });
+  }),
+  http.post(api('/suggestions/:suggestionId/verifications'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    if (!s) return problem(404, { code: 'NOT_FOUND' });
+    const body = (await request.json()) as StartVerificationRequest;
+    const running = db.verifications.find(
+      (v) => v.suggestionId === s.id && (v.status === 'QUEUED' || v.status === 'RUNNING'),
+    );
+    if (running) return problem(409, { code: 'VERIFICATION_RUNNING', runningVerificationId: running.id });
+    if (!(db.snapshots[s.projectId] ?? []).length) return problem(422, { code: 'NO_SNAPSHOT' });
+    if (body.workloadId.endsWith('|1h')) return problem(422, { code: 'NO_WORKLOAD' });
+    if (!Number.isInteger(body.repetitions) || body.repetitions < 10 || body.repetitions > 50)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'repetitions', code: 'OUT_OF_RANGE' }],
+      });
+    const v: MockVerification = {
+      id: nextId(),
+      projectId: s.projectId,
+      snapshotId: body.snapshotId,
+      suggestionId: s.id,
+      suggestionTitle: s.title,
+      problemId: s.problemId,
+      status: 'QUEUED',
+      requestedAt: new Date().toISOString(),
+      startedAt: null,
+      finishedAt: null,
+      requestedBy: g.user.displayName,
+      repetitions: body.repetitions,
+      queuePosition: 1,
+      step: null,
+      run: null,
+      secondsLeft: 150,
+      failureReason: null,
+      verdict: null,
+      workload: body.workloadId.replace('|', ', '),
+    };
+    db.verifications.push(v);
+    db.verificationPolls[v.id] = 0;
+    return HttpResponse.json(toVerification(v), { status: 201 });
+  }),
+  http.get(api('/projects/:projectId/verifications'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const list: VerificationSummary[] = db.verifications
+      .filter((v) => v.projectId === Number(params.projectId))
+      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
+      .map((v) => ({
+        id: v.id,
+        suggestionId: v.suggestionId,
+        suggestionTitle: v.suggestionTitle,
+        status: v.status,
+        verdict: v.verdict ?? null,
+        requestedBy: v.requestedBy ?? null,
+        requestedAt: v.requestedAt,
+        durationSeconds:
+          v.finishedAt && v.startedAt
+            ? Math.round((new Date(v.finishedAt).getTime() - new Date(v.startedAt).getTime()) / 1000)
+            : null,
+      }));
+    return HttpResponse.json(list);
+  }),
+  http.get(api('/verifications/:verificationId'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const v = db.verifications.find((x) => x.id === Number(params.verificationId));
+    if (!v) return problem(404, { code: 'NOT_FOUND' });
+    advance(v);
+    return HttpResponse.json(toVerification(v));
+  }),
+  http.post(api('/verifications/:verificationId/cancel'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    const v = db.verifications.find((x) => x.id === Number(params.verificationId));
+    if (!v) return problem(404, { code: 'NOT_FOUND' });
+    const own = v.requestedBy === g.user.displayName;
+    if (!own && !g.user.roles.includes('TECH_LEAD')) return problem(403, { code: 'FORBIDDEN' });
+    if (v.status === 'QUEUED' || v.status === 'RUNNING')
+      Object.assign(v, {
+        status: 'CANCELLED',
+        finishedAt: new Date().toISOString(),
+        step: null,
+        run: null,
+        secondsLeft: null,
+        queuePosition: null,
+      });
+    return HttpResponse.json(toVerification(v));
+  }),
+  http.get(api('/verifications/:verificationId/result'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const v = db.verifications.find((x) => x.id === Number(params.verificationId));
+    const n = v ? resultNumbers[v.id] : undefined;
+    const suggestion = v ? toSuggestion(v.suggestionId) : undefined;
+    if (!v || v.status !== 'DONE' || !n || !suggestion || !v.verdict)
+      return problem(404, { code: 'NOT_FOUND' });
+    const measurements = measurementsFor(v.id, v.repetitions);
+    const times = (variant: 'BEFORE' | 'AFTER') =>
+      measurements.filter((m) => m.variant === variant).map((m) => m.durationMs);
+    const result: VerificationResult = {
+      verification: toVerification(v),
+      suggestion,
+      workload: v.workload,
+      snapshotName:
+        (db.snapshots[v.projectId] ?? [])
+          .find((x) => x.id === v.snapshotId)
+          ?.fileName.replace(/\.dump$/, '') ?? 'database copy',
+      verdict: v.verdict,
+      ratio: n.ratio,
+      ciLower: n.ciLower,
+      ciUpper: n.ciUpper,
+      neutralLower: 0.95,
+      neutralUpper: 1.05,
+      baselineCv: n.baselineCv,
+      cvLimit: 0.1,
+      before: { medianMs: n.before, p95Ms: percentile(times('BEFORE'), 0.95), queriesPerRequest: n.qBefore },
+      after: { medianMs: n.after, p95Ms: percentile(times('AFTER'), 0.95), queriesPerRequest: n.qAfter },
+      measurements,
+      planBefore: n.planBefore,
+      planAfter: n.planAfter,
+      conditions: conditions(v.id),
+    };
+    return HttpResponse.json(result);
+  }),
+
+  // ---- database copies ----
+  http.get(api('/projects/:projectId/snapshots'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    return HttpResponse.json({ items: db.snapshots[Number(params.projectId)] ?? [], folderConfigured: true });
+  }),
+  http.post(api('/projects/:projectId/snapshots'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DBA');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    const fileName = ((await request.json()) as { fileName?: string }).fileName?.trim() ?? '';
+    const list = db.snapshots[projectId] ?? [];
+    if (!fileName)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'fileName', code: 'REQUIRED' }],
+      });
+    if (list.some((s) => s.fileName === fileName)) return problem(409, { code: 'SNAPSHOT_EXISTS' });
+    if (!fileName.endsWith('.dump')) return problem(422, { code: 'SNAPSHOT_FORMAT' });
+    if (fileName.startsWith('missing')) return problem(422, { code: 'SNAPSHOT_NOT_IN_FOLDER' });
+    const snapshot = {
+      id: nextId(),
+      fileName,
+      serverVersion: '18.0',
+      sizeBytes: 412_000_000,
+      registeredAt: new Date().toISOString(),
+      registeredBy: g.user.displayName,
+    };
+    db.snapshots[projectId] = [...list, snapshot];
+    const p = db.projects.find((x) => x.id === projectId);
+    if (p) p.hasSnapshot = true;
+    return HttpResponse.json(snapshot, { status: 201 });
+  }),
+
+  // ---- users ----
+  http.get(api('/users'), async () => {
+    await latency();
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    return HttpResponse.json(db.users.map((u) => toUser(u, g.user)));
+  }),
+  http.post(api('/users'), async ({ request }) => {
+    await latency();
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const body = (await request.json()) as AddUserRequest;
+    if (db.users.some((u) => u.email.toLowerCase() === body.email.trim().toLowerCase()))
+      return problem(409, { code: 'EMAIL_TAKEN' });
+    if (!body.roles.length || body.temporaryPassword.length < 12 || !body.fullName.trim())
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    const parts = body.fullName.trim().split(/\s+/);
+    const user: MockUser = {
+      id: nextId(),
+      fullName: body.fullName.trim(),
+      displayName: parts.map((p) => `${p[0] ?? ''}.`).join(' '),
+      email: body.email.trim(),
+      roles: body.roles,
+      active: true,
+      lastSignInAt: null,
+    };
+    db.users.push(user);
+    return HttpResponse.json(toUser(user, g.user), { status: 201 });
+  }),
+  http.post(api('/users/:userId/deactivate'), async ({ params }) => {
+    await latency();
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const user = db.users.find((u) => u.id === Number(params.userId));
+    if (!user) return problem(404, { code: 'NOT_FOUND' });
+    if (user.id === g.user.id) return problem(409, { code: 'OWN_ACCOUNT' });
+    user.active = false;
+    return HttpResponse.json(toUser(user, g.user));
+  }),
+  http.get(api('/roles'), () =>
+    HttpResponse.json([
+      { code: 'DEVELOPER', name: 'Developer', description: 'Views problems and starts verifications.' },
+      { code: 'TECH_LEAD', name: 'Tech lead', description: 'Accepts or rejects tested suggestions.' },
+      { code: 'DBA', name: 'DBA', description: 'Adds database copies and starts verifications.' },
+      {
+        code: 'ADMINISTRATOR',
+        name: 'Administrator',
+        description: 'Registers projects, creates access keys and manages users.',
+      },
+    ]),
+  ),
+];
