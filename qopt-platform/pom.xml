@@ -13,6 +13,7 @@
   <description>Platform: ingest, analysis, recommendations, verification, web UI (ADR 0007, ADR 0008)</description>
 
   <properties>
+    <pit.skip>false</pit.skip>
     <maven.compiler.release>21</maven.compiler.release>
   </properties>
 
@@ -129,6 +130,26 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.pitest</groupId>
+        <artifactId>pitest-maven</artifactId>
+        <configuration>
+          <targetClasses>
+            <param>io.github.akulebyakin.qopt.platform.analysis.NPlusOneDetector*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.NPlusOneAdvisor*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.IndexAdvisor*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.Fingerprints*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.FilterPredicates*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.PlanParser*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.AnalysisService*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.AnalysisDatabase*</param>
+            <param>io.github.akulebyakin.qopt.platform.analysis.StatementRow*</param>
+          </targetClasses>
+          <targetTests>
+            <param>io.github.akulebyakin.qopt.platform.analysis.*Test</param>
+          </targetTests>
+        </configuration>
+      </plugin>
       <!-- test against target/classes, not the repackaged jar (as spring-boot-starter-parent does) -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

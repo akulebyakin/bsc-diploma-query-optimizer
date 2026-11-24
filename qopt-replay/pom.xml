@@ -13,6 +13,7 @@
   <description>Snapshot database, parameter synthesis, replay and measurement protocol (ADR 0005); no Spring</description>
 
   <properties>
+    <pit.skip>false</pit.skip>
     <!-- runs inside the platform (Java 21), never inside a target application -->
     <maven.compiler.release>21</maven.compiler.release>
   </properties>
@@ -56,4 +57,27 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.pitest</groupId>
+        <artifactId>pitest-maven</artifactId>
+        <configuration>
+          <targetClasses>
+            <param>io.github.akulebyakin.qopt.replay.measure.*</param>
+            <param>io.github.akulebyakin.qopt.replay.params.*</param>
+            <param>io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload*</param>
+            <param>io.github.akulebyakin.qopt.replay.workload.FocusedWorkload*</param>
+            <param>io.github.akulebyakin.qopt.replay.IndexChange*</param>
+            <param>io.github.akulebyakin.qopt.replay.NPlusOneChange*</param>
+            <param>io.github.akulebyakin.qopt.replay.Workloads*</param>
+          </targetClasses>
+          <targetTests>
+            <param>io.github.akulebyakin.qopt.replay.*Test</param>
+          </targetTests>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -51,6 +51,10 @@
     <maven-install-plugin.version>3.1.4</maven-install-plugin.version>
     <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
 
+    <!-- mutation testing (issue #116): not bound to the lifecycle; modules with targets set pit.skip=false -->
+    <pitest-maven.version>1.30.2</pitest-maven.version>
+    <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
+    <pit.skip>true</pit.skip>
     <!-- coverage (issue #113): unit (*Test) and integration (*IT) data are merged per module; verify fails below the line ratio -->
     <jacoco.version>0.8.13</jacoco.version>
     <coverage.line.minimum>0.70</coverage.line.minimum>
@@ -179,6 +183,44 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-clean-plugin</artifactId>
           <version>${maven-clean-plugin.version}</version>
+        </plugin>
+        <!--
+          Mutation testing (issue #116). Not bound to any lifecycle phase. Run it for one module with
+            ./mvnw -B -ntp -pl qopt-verdict -am test-compile org.pitest:pitest-maven:mutationCoverage
+          With -am, upstream modules that configure targets (qopt-verdict, qopt-replay) are mutated too; to mutate
+          only one module, install the upstream modules first (./mvnw -B -ntp -DskipTests install) and run the goal
+          without -am. Modules without targets keep pit.skip=true. Reports (HTML and XML): target/pit-reports/.
+          PIT has no random input; a fixed thread count and fixed report paths keep runs comparable.
+        -->
+        <plugin>
+          <groupId>org.pitest</groupId>
+          <artifactId>pitest-maven</artifactId>
+          <version>${pitest-maven.version}</version>
+          <dependencies>
+            <dependency>
+              <groupId>org.pitest</groupId>
+              <artifactId>pitest-junit5-plugin</artifactId>
+              <version>${pitest-junit5-plugin.version}</version>
+            </dependency>
+          </dependencies>
+          <configuration>
+            <skip>${pit.skip}</skip>
+            <threads>4</threads>
+            <timestampedReports>false</timestampedReports>
+            <outputFormats>
+              <outputFormat>HTML</outputFormat>
+              <outputFormat>XML</outputFormat>
+            </outputFormats>
+            <mutators>
+              <mutator>DEFAULTS</mutator>
+            </mutators>
+            <!-- integration tests need Docker and are not part of the mutation run -->
+            <excludedTestClasses>
+              <param>*IT</param>
+              <param>*IT$*</param>
+            </excludedTestClasses>
+            <timeoutConstant>8000</timeoutConstant>
+          </configuration>
         </plugin>
       </plugins>
     </pluginManagement>
