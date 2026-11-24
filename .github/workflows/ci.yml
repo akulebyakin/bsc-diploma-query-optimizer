@@ -71,7 +71,6 @@ jobs:
             qopt-*/target/checkstyle-result.xml
             qopt-*/target/spotbugsXml.xml
             qopt-platform/target/contract/
-            qopt-platform/target/a11y/
           if-no-files-found: warn
   web:
     name: web (lint, component tests, coverage, e2e)

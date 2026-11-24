@@ -74,6 +74,21 @@ Filters are optional and case-insensitive; an unknown type, kind or status is `4
 - Hibernate 6 batch fetching on PostgreSQL may emit `= any (?)` with an array instead of `IN (...)`; the after-variant follows ADR 0005 (`IN` list).
 - The analysis keeps one request's statements in memory at a time, and each run reads all statements of the project; the N+1 part has no time limit.
 
+## Retired server pages (ADR 0011)
+The user interface is `qopt-web`. The earlier Thymeleaf and htmx pages stay in this module until the platform
+implements the JSON API, because integration tests such as `PetClinicAnalysisIT` and `VerificationIT` still drive
+analysis and verification through them. They are served only with `QOPT_WEB_SERVER_PAGES_ENABLED=true` (default
+false). Their assets are served from the platform itself (no CDN):
+
+| Asset | Where | Licence |
+|---|---|---|
+| htmx 2.0.6 | WebJar `org.webjars.npm:htmx.org` | 0BSD |
+| Geist, Geist Mono (variable fonts) | `src/main/resources/static/fonts/` | SIL Open Font License 1.1 (`OFL-Geist.txt`) |
+| Lucide icons (subset) | `src/main/resources/static/icons/sprite.svg` | ISC |
+| Thymeleaf Extras Spring Security | Maven dependency | Apache-2.0 |
+
+They have no accessibility check of their own; accessibility is checked in `qopt-web`, the interface that is shipped.
+
 ## Tests
 - `*Test` (no Docker): token generation and digest, batch validation, ingest controller with mocked storage, `EndpointSecurityTest` (NFR5: every mapped endpoint is 401 without credentials). Analysis: fingerprints, N+1 rule on synthetic events (threshold 9/10/11, interleaved requests, statements outside a request, grouping), recorded EXPLAIN JSON fixtures (`src/test/resources/plans/`), filter parsing, index derivation (equality, range, prefix LIKE, existing-index skip), N+1 fix and after-variant rules, skip, failure, `PARTIAL` and no-statistics paths of the analysis, planning SQL (prefix literal, escape, comments, `??`).
 - `*IT` (Testcontainers `postgres:18.0`): registration -> ingest -> rows, invalid token -> 401 and no rows, malformed or oversized batch -> 400 and no rows, UI registration; `MetadataDbScannerIT` (NFR4 at platform level). `PetClinicAnalysisIT`: spike-shaped events, analysis database with the PetClinic tables and seeded data (`src/test/resources/petclinic/`, 20,000 owners): `visits` N+1 found, `pets` not, `owners.last_name` full scan, `text_pattern_ops` index; after applying it on the copy the plan uses the index and a re-analysis no longer reports the full scan (`NOT_DETECTED`); `@BatchSize` fix with the `IN` after-variant; ids stable across runs; fingerprints and SQL texts stored once at ingest. `WorkloadMigrationIT`: a database at V6 with the same batches in the old wide form migrates and gives the same problems and recommendations; 8 parallel ingests create no duplicate shared rows. `AnalysisWithoutDatabaseIT`: US2.2 skipped and reported.
