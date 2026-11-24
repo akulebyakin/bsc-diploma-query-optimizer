@@ -32,6 +32,8 @@
     <spring-boot4.version>4.1.2</spring-boot4.version>
     <datasource-proxy.version>1.11.1</datasource-proxy.version>
     <commons-math3.version>3.6.1</commons-math3.version>
+    <!-- JDBC boundary mocks in qopt-replay unit tests (issue #114); the version Spring Boot manages for qopt-platform -->
+    <mockito.version>5.23.0</mockito.version>
     <junit.version>6.0.3</junit.version>
     <assertj.version>3.27.7</assertj.version>
     <testcontainers.version>2.0.5</testcontainers.version>
@@ -77,6 +79,11 @@
         <groupId>org.apache.commons</groupId>
         <artifactId>commons-math3</artifactId>
         <version>${commons-math3.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.mockito</groupId>
+        <artifactId>mockito-core</artifactId>
+        <version>${mockito.version}</version>
       </dependency>
       <dependency>
         <groupId>org.postgresql</groupId>

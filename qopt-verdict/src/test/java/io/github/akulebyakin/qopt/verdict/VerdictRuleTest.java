@@ -103,4 +103,55 @@ class VerdictRuleTest {
         java.util.Arrays.fill(x, value);
         return x;
     }
+
+    @Test
+    void exactlyIdenticalLogsUseTheZeroWidthBranch() {
+        // ln(1) = 0 exactly, so both log variances are exactly 0 and the standard error is 0:
+        // the interval is the point estimate and df is n_b + n_a - 2 (here 10 + 12 - 2 = 20)
+        VerdictResult r = VerdictCalculator.evaluate(filled(10, 1.0), filled(12, 1.0));
+        assertThat(r.welchDf()).isEqualTo(20.0);
+        assertThat(r.ratio()).isEqualTo(1.0);
+        assertThat(r.ciLower()).isEqualTo(1.0);
+        assertThat(r.ciUpper()).isEqualTo(1.0);
+        assertThat(r.baselineCv()).isEqualTo(0.0);
+        assertThat(r.verdict()).isEqualTo(Verdict.NEUTRAL);
+        assertThat(r.harmful()).isFalse();
+        assertThat(r.speedupLower()).isEqualTo(1.0);
+        assertThat(r.speedupUpper()).isEqualTo(1.0);
+    }
+
+    @Test
+    void speedupIntervalIsTheReciprocalOfTheRatioInterval() {
+        // before 10 ms, after 5 ms; one run each a little off so that the interval has a width
+        double[] before = filled(10, 10.0);
+        before[0] = 10.4;
+        double[] after = filled(10, 5.0);
+        after[0] = 5.3;
+        VerdictResult r = VerdictCalculator.evaluate(before, after);
+        assertThat(r.ciLower()).isLessThan(r.ciUpper());
+        assertThat(r.speedupLower()).isEqualTo(1.0 / r.ciUpper());
+        assertThat(r.speedupUpper()).isEqualTo(1.0 / r.ciLower());
+        assertThat(r.speedupLower()).isLessThan(r.speedup()).isLessThan(2.1);
+        assertThat(r.speedupUpper()).isGreaterThan(r.speedup()).isGreaterThan(1.9);
+    }
+
+    @Test
+    void harmfulIsIndependentOfTheVerdictOrder() {
+        // CI entirely above 1.05 with a quiet baseline: degrades and harmful
+        assertThat(decide(LOW_CV, 1.06, 1.10)).isEqualTo(Verdict.DEGRADES);
+        assertThat(VerdictCalculator.isHarmful(1.06, C)).isTrue();
+        // CI above 1 but not above 1.05: degrades, not harmful (KPI3 uses its own threshold)
+        assertThat(decide(LOW_CV, 1.01, 1.10)).isEqualTo(Verdict.DEGRADES);
+        assertThat(VerdictCalculator.isHarmful(1.01, C)).isFalse();
+    }
+
+    @Test
+    void ruleUsesTheConfiguredZoneAndCvLimit() {
+        VerdictConfig wide = new VerdictConfig(10, 0.95, 0.20, 0.90, 1.10, 1.10, 10_000, 1);
+        assertThat(VerdictCalculator.decide(0.15, 0.91, 1.09, wide)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(VerdictCalculator.decide(0.15, 0.91, 1.09, C)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(VerdictCalculator.decide(Math.nextUp(0.20), 0.5, 0.6, wide)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(VerdictCalculator.isHarmful(1.08, wide)).isFalse();
+        assertThat(VerdictCalculator.isHarmful(1.08, C)).isTrue();
+    }
 }
