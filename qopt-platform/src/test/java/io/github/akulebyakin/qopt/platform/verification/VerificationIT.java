@@ -1,37 +1,22 @@
 package io.github.akulebyakin.qopt.platform.verification;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.sql.SQLException;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
-import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
-import io.github.akulebyakin.qopt.replay.Evidence;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
-import io.github.akulebyakin.qopt.replay.measure.RunRecord;
-import io.github.akulebyakin.qopt.replay.measure.RunSample;
 import io.github.akulebyakin.qopt.replay.measure.Variant;
-import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
-import io.github.akulebyakin.qopt.replay.snapshot.SnapshotEvidence;
-import io.github.akulebyakin.qopt.replay.workload.WorkloadStats;
-import io.github.akulebyakin.qopt.verdict.VerdictCalculator;
 import io.github.akulebyakin.qopt.verdict.VerdictResult;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Snapshots and verification results (V9, GitHub issue #47): one active job per recommendation, claiming with

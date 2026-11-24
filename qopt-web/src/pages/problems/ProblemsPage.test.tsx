@@ -1,0 +1,261 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
+import { server } from '@/mocks/server';
+import { E, ERR, I } from '@/shared/config/messages';
+import { renderApp } from '@/test/render';
+
+const problemsUrl = '*/api/v1/projects/:projectId/problems';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Titles the page should list for project 1 in the last 24 hours, computed from the mock data. */
+function expectedTitles(
+  keep: (p: (typeof db.problems)[number]) => boolean,
+  by: 'shareOfTime' | 'calls' = 'shareOfTime',
+  dir = -1,
+) {
+  return db.problems
+    .filter((p) => p.projectId === 1 && Date.now() - new Date(p.lastDetectedAt).getTime() <= DAY_MS)
+    .filter(keep)
+    .sort((a, b) => dir * (a[by] - b[by]) || dir * (a.shareOfTime - b.shareOfTime) || a.id - b.id)
+    .map((p) => p.title);
+}
+
+async function listedTitles() {
+  const table = await screen.findByRole('table', { name: /Problems/ });
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => within(r).getByRole('link').textContent);
+}
+
+describe('ProblemsPage (SCR-05, SC2.1)', () => {
+  it('lists the open problems of the last 24 hours, most expensive first', async () => {
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Problems' })).toBeInTheDocument();
+    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
+    expect(
+      await screen.findByText('Found in queries collected in the last 24 hours in Spring PetClinic'),
+    ).toBeInTheDocument();
+  });
+
+  it('filters by type and endpoint through the address', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    await listedTitles();
+    await user.selectOptions(screen.getByLabelText('Type'), 'FULL_SCAN');
+    expect(new URLSearchParams(window.location.search).get('type')).toBe('FULL_SCAN');
+    expect(await listedTitles()).toEqual(
+      expectedTitles((p) => p.status === 'OPEN' && p.type === 'FULL_SCAN'),
+    );
+
+    await user.selectOptions(await screen.findByLabelText('Endpoint'), 'GET /owners');
+    expect(await listedTitles()).toEqual(
+      expectedTitles((p) => p.status === 'OPEN' && p.type === 'FULL_SCAN' && p.endpoint === 'GET /owners'),
+    );
+  });
+
+  it('reads the filters of a shared link and shows problems not found in the latest analysis', async () => {
+    renderApp('/projects/1/problems?status=NOT_DETECTED&period=30d', { as: 'developer@example.org' });
+    const table = await screen.findByRole('table', { name: /Problems/ });
+    expect(
+      within(table).getByRole('link', { name: 'Pet types listed without an index' }),
+    ).toBeInTheDocument();
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+  });
+
+  it('searches in titles and places in code', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    await listedTitles();
+    await user.type(screen.getByRole('searchbox', { name: 'Search problems' }), 'Repository');
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('q')).toBe('Repository'));
+    const q = 'repository';
+    expect(await listedTitles()).toEqual(
+      expectedTitles(
+        (p) =>
+          p.status === 'OPEN' &&
+          [p.title, p.summary, p.placeInCode ?? ''].some((t) => t.toLowerCase().includes(q)),
+      ),
+    );
+  });
+
+  it('sorts by calls, then reverses the order on a second press', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    await listedTitles();
+    await user.click(screen.getByRole('button', { name: /Calls/ }));
+    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN', 'calls', -1));
+    await user.click(screen.getByRole('button', { name: /Calls/ }));
+    expect(new URLSearchParams(window.location.search).get('order')).toBe('asc');
+    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN', 'calls', 1));
+  });
+
+  it('shows E-04 with "Clear filters" when nothing matches, and clearing restores the list', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems?q=no-such-problem', { as: 'developer@example.org' });
+    expect(await screen.findByText(E.E04)).toBeInTheDocument();
+    const clear = screen.getAllByRole('button', { name: 'Clear filters' });
+    await user.click(clear[clear.length - 1]!);
+    expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
+    expect(window.location.search).toBe('');
+  });
+
+  it('shows E-03 with the connection steps for a project without queries', async () => {
+    renderApp('/projects/3/problems', { as: 'developer@example.org' });
+    expect(await screen.findByText(E.E03)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open connection steps' })).toHaveAttribute(
+      'href',
+      '/projects/3/settings/connection',
+    );
+  });
+
+  it('shows E-05 when the period has no problems', async () => {
+    db.problems = db.problems.filter((p) => p.projectId !== 1);
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    expect(await screen.findByText(E.E05)).toBeInTheDocument();
+  });
+
+  it('shows I-03 when full table scans are skipped for lack of a database copy', async () => {
+    renderApp('/projects/2/problems', { as: 'developer@example.org' });
+    expect(await screen.findByText(I.I03, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Database copies' })).toHaveAttribute(
+      'href',
+      '/projects/2/settings/database-copies',
+    );
+  });
+
+  it('shows ERR-11 in place with "Try again" and loads the list on retry', async () => {
+    server.use(
+      http.get(problemsUrl, () =>
+        HttpResponse.json({ status: 500, code: 'INTERNAL', reference: '7F3A-21C9' }, { status: 500 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    expect(await screen.findByText(ERR.ERR11('problems'))).toBeInTheDocument();
+    // The filter bar stays usable while the list failed.
+    expect(screen.getByRole('group', { name: 'Filters' })).toBeInTheDocument();
+    server.resetHandlers();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: 'Visits loaded one pet at a time' })).toBeInTheDocument();
+    expect(screen.queryByText(ERR.ERR11('problems'))).not.toBeInTheDocument();
+  });
+
+  it('shows skeleton rows while a slow list loads', async () => {
+    server.use(
+      http.get(problemsUrl, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    expect(await screen.findByText('Loading problems')).toBeInTheDocument();
+  });
+});
+
+describe('Problem details (SCR-06, SC2.2)', () => {
+  it('opens a problem in the pane, with the repeat strip, the query and the suggestions', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems', { as: 'tech.lead@example.org' });
+    await user.click(await screen.findByRole('link', { name: 'Visits loaded one pet at a time' }));
+    const pane = await screen.findByRole('complementary', {
+      name: 'Details: Visits loaded one pet at a time',
+    });
+    expect(window.location.pathname).toBe('/projects/1/problems/101');
+    expect(
+      within(pane).getByRole('img', {
+        name: '21 queries; queries 4-6, 8-10, 12-13, 15-17, 19-21 are the same repeated query',
+      }),
+    ).toBeInTheDocument();
+    expect(within(pane).getByLabelText('Repeated query')).toBeInTheDocument();
+    expect(
+      within(pane).getByRole('heading', { level: 4, name: 'Load visits in batches' }),
+    ).toBeInTheDocument();
+    expect(within(pane).getByRole('link', { name: 'Open result' })).toHaveAttribute(
+      'href',
+      '/projects/1/verifications/301',
+    );
+    expect(
+      within(pane).getByRole('heading', { level: 2, name: 'Visits loaded one pet at a time' }),
+    ).toHaveFocus();
+  });
+
+  it('closes the pane with Escape and keeps the filters of the list', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems/101?type=N_PLUS_ONE', { as: 'developer@example.org' });
+    await screen.findByRole('complementary', { name: 'Details: Visits loaded one pet at a time' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(window.location.pathname).toBe('/projects/1/problems'));
+    expect(window.location.search).toBe('?type=N_PLUS_ONE');
+    expect(screen.queryByRole('complementary', { name: /Details/ })).not.toBeInTheDocument();
+  });
+
+  it('closes the pane with its close button', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems/102', { as: 'developer@example.org' });
+    await screen.findByRole('complementary', { name: 'Details: Owners searched without an index' });
+    await user.click(screen.getByRole('button', { name: 'Close details' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/projects/1/problems'));
+  });
+
+  it('opens the full page from the pane, with the plan of a full table scan and a breadcrumb back', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems/102?type=FULL_SCAN', { as: 'developer@example.org' });
+    await screen.findByRole('complementary', { name: 'Details: Owners searched without an index' });
+    await user.click(screen.getByRole('button', { name: 'Open full page' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Owners searched without an index' }),
+    ).toBeInTheDocument();
+    expect(new URLSearchParams(window.location.search).get('view')).toBe('full');
+    expect(screen.getByText('Show execution plan')).toBeInTheDocument();
+    expect(screen.getByText('rows in the table (about)')).toBeInTheDocument();
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByRole('link', { name: 'Problems' })).toHaveAttribute(
+      'href',
+      '/projects/1/problems?type=FULL_SCAN',
+    );
+  });
+
+  it('explains why there is no suggestion (I-05)', async () => {
+    renderApp('/projects/1/problems/107?view=full', { as: 'developer@example.org' });
+    expect(
+      await screen.findByText(I.I05('the table has only 6 rows, so an index would not be used')),
+    ).toBeInTheDocument();
+  });
+
+  it('disables Verify with I-06 for a suggestion that changes data', async () => {
+    renderApp('/projects/1/problems/106?view=full', { as: 'developer@example.org' });
+    const note = await screen.findByText(I.I06);
+    const button = screen.getByRole('button', { name: 'Verify' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-describedby', note.id);
+  });
+
+  it('shows no Verify action to an administrator, who may not start verifications', async () => {
+    renderApp('/projects/1/problems/105?view=full', { as: 'admin@example.org' });
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Add an index on visits.pet_id' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Verify' })).not.toBeInTheDocument();
+  });
+
+  it('links to the running verification instead of offering a second one (ERR-06)', async () => {
+    db.verifications.push({
+      ...db.verifications[0]!,
+      id: 399,
+      suggestionId: 206,
+      problemId: 105,
+      status: 'RUNNING',
+      verdict: null,
+      finishedAt: null,
+    });
+    renderApp('/projects/1/problems/105?view=full', { as: 'developer@example.org' });
+    expect(await screen.findByRole('link', { name: ERR.ERR06 })).toHaveAttribute(
+      'href',
+      '/projects/1/verifications/399',
+    );
+  });
+});

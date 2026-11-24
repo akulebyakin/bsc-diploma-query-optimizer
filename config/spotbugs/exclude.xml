@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs exclusions (issue #122). Every entry states why the finding is not a defect here. -->
+<FindBugsFilter>
+  <!-- Records with list fields copy them in their compact constructors (List.copyOf) or are read-only value carriers;
+       Spring beans keep the collaborators they are given. Exposing these references is the intended design. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- Constructors that validate their configuration and throw (Spring beans, value objects). The code base has no
+       finalizers (Checkstyle NoFinalizer), so a partially built object cannot be resurrected. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+  </Match>
+  <!-- The collector must never break the host application (ADR 0004, fail-open): reading its own version catches
+       everything and falls back to "unknown". -->
+  <Match>
+    <Class name="io.github.akulebyakin.qopt.collector.Collector"/>
+    <Method name="readVersion"/>
+    <Bug pattern="REC_CATCH_EXCEPTION"/>
+  </Match>
+  <!-- A new SecureRandom per generated container password; SecureRandom is not weakened by single use. -->
+  <Match>
+    <Class name="io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase"/>
+    <Method name="randomSecret"/>
+    <Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/>
+  </Match>
+  <!-- SQL built only from constants of the class (database, role and setting names) and a generated hex password,
+       never from user input. -->
+  <Match>
+    <Class name="io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase"/>
+    <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
+  </Match>
+  <!-- Table and column names come from the catalog and are double-quoted (ColumnRef.quotedTable, quotedColumn); the
+       seed and the limit are bound parameters. -->
+  <Match>
+    <Class name="io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer"/>
+    <Method name="sampleTable"/>
+    <Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING"/>
+  </Match>
+</FindBugsFilter>

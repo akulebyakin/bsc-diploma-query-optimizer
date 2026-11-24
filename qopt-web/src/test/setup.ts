@@ -1,8 +1,16 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import { useSessionStore } from '@/entities/session';
+import { useThemeStore } from '@/features/switch-theme';
+import { useConnectionStore } from '@/shared/api';
+import { usePageErrorStore } from '@/shared/lib/page-error-store';
+import { useToastStore } from '@/shared/ui';
 import { resetMockDb } from '@/mocks/db';
 import { server } from '@/mocks/server';
+
+// Lazy routes are transformed on first use; give findBy* queries more than the default second.
+configure({ asyncUtilTimeout: 4000 });
 
 // jsdom has no matchMedia; components ask for the reduced-motion and wide-window queries.
 if (!('matchMedia' in window) || typeof window.matchMedia !== 'function') {
@@ -21,6 +29,38 @@ if (!('matchMedia' in window) || typeof window.matchMedia !== 'function') {
   });
 }
 
+// jsdom has no ResizeObserver; the chart container of Recharts subscribes to it.
+if (typeof window.ResizeObserver === 'undefined') {
+  window.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+}
+
+// The data router builds a Request with the AbortSignal of jsdom, which the Request of Node (undici) rejects.
+// Outside a browser the signal is not needed for routing, so a foreign signal is left out of the Request.
+const NodeRequest = globalThis.Request;
+function acceptsSignal(signal: AbortSignal): boolean {
+  try {
+    new NodeRequest('http://localhost/', { signal });
+    return true;
+  } catch {
+    return false;
+  }
+}
+globalThis.Request = class extends NodeRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    if (init?.signal && !acceptsSignal(init.signal)) {
+      const rest = { ...init };
+      delete rest.signal;
+      super(input, rest);
+    } else {
+      super(input, init);
+    }
+  }
+};
+
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   cleanup();
@@ -28,5 +68,11 @@ afterEach(() => {
   resetMockDb();
   sessionStorage.clear();
   localStorage.clear();
+  // Global client state lives in module-level stores: reset them so no test sees another test's state.
+  useSessionStore.setState({ status: 'unknown', user: null, notice: null });
+  useToastStore.setState({ toasts: [] });
+  useConnectionStore.setState({ lost: false });
+  usePageErrorStore.setState({ error: null });
+  useThemeStore.setState({ choice: 'system' });
 });
 afterAll(() => server.close());
