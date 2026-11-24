@@ -1,0 +1,123 @@
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: var(--spacing-16) var(--spacing-12);
+  background: var(--color-bg-sidebar);
+  border-right: 1px solid var(--color-border-default);
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  padding-left: var(--spacing-4);
+  font: var(--type-subtitle);
+  text-decoration: none;
+}
+
+.mark {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-control);
+  background: var(--color-indicator);
+}
+
+.mark::before,
+.mark::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-bg-surface);
+}
+
+.mark::before {
+  top: 7px;
+  width: 12px;
+}
+
+.mark::after {
+  top: 14px;
+  width: 6px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: 32px;
+  padding: 0 var(--spacing-8);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.item:hover {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+}
+
+.item[aria-current='page'],
+.item:global(.active) {
+  background: var(--color-nav-active-bg);
+  color: var(--color-text-primary);
+  font: var(--type-body-strong);
+}
+
+.item[aria-current='page']::before,
+.item:global(.active)::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--spacing-12));
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--color-indicator);
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .sidebar {
+    padding: var(--spacing-16) var(--spacing-8);
+    align-items: center;
+  }
+
+  .brandText,
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .item {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+
+  .item[aria-current='page']::before,
+  .item:global(.active)::before {
+    left: -8px;
+  }
+}

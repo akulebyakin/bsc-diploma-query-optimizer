@@ -1,0 +1,22 @@
+.change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  max-width: 880px;
+}
+
+.changeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.changeHead h2 {
+  font: var(--type-title);
+  margin-right: var(--spacing-8);
+}
+
+.effect {
+  color: var(--color-text-secondary);
+}

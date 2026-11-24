@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { useConnection, useCreateAccessKey, useProject, useProjectId } from '@/entities/project';
+import { can, useCurrentUser } from '@/entities/session';
+import { AccessKeyPanel } from '@/features/register-project';
+import type { RegisteredProject } from '@/shared/api';
+import { C, I, S } from '@/shared/config/messages';
+import { paths } from '@/shared/config/routes';
+import { formatCount, formatDate, formatElapsed } from '@/shared/lib/format';
+import { useElapsedSeconds } from '@/shared/lib/hooks';
+import {
+  Banner,
+  Button,
+  ButtonLink,
+  Card,
+  CodeBlock,
+  ConfirmDialog,
+  Dialog,
+  Icon,
+  PageHeader,
+  SkeletonBlock,
+} from '@/shared/ui';
+import { SettingsTabs } from './SettingsTabs';
+import styles from './Settings.module.css';
+
+const maven = (line: 3 | 4) => `<dependency>
+  <groupId>io.github.akulebyakin.qopt</groupId>
+  <artifactId>qopt-spring-boot${line}-starter</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+</dependency>`;
+
+/** SCR-04 Project settings > Connection: setup steps and "first queries received" (SC1.5-SC1.7). */
+export function ConnectionPage() {
+  const projectId = useProjectId();
+  const user = useCurrentUser();
+  const project = useProject(projectId);
+  const connection = useConnection(projectId);
+  const createKey = useCreateAccessKey(projectId);
+  const [confirmKey, setConfirmKey] = useState(false);
+  const [newKey, setNewKey] = useState<RegisteredProject | null>(null);
+  const [boot, setBoot] = useState<3 | 4>(3);
+  const waited = useElapsedSeconds(
+    connection.data?.state === 'WAITING' ? connection.data.waitingSince : null,
+  );
+  const name = project.data?.name ?? 'the application';
+  const masked = `qopt_••••${connection.data?.tokenHint ?? '????'}`;
+
+  return (
+    <>
+      <PageHeader title="Project settings" breadcrumbs={[{ label: name }, { label: 'Project settings' }]} />
+      <SettingsTabs projectId={projectId} />
+      <div className={styles.columns}>
+        <div className={styles.steps}>
+          <Card title="1. Add the dependency">
+            <div className={styles.segmented} role="radiogroup" aria-label="Spring Boot version">
+              {([3, 4] as const).map((v) => (
+                <label key={v} className={styles.segment}>
+                  <input type="radio" name="boot" checked={boot === v} onChange={() => setBoot(v)} />
+                  Spring Boot {v}
+                </label>
+              ))}
+            </div>
+            <CodeBlock label="Maven" code={maven(boot)} />
+          </Card>
+          <Card title="2. Set the 4 settings">
+            <CodeBlock
+              label="application.properties"
+              code={`qopt.enabled=true\nqopt.token=${masked}\nqopt.collector-url=${window.location.origin}\nqopt.app-packages=org.springframework.samples.petclinic`}
+            />
+            <p className={styles.muted}>
+              The key is shown masked. Use the key you copied when the project was registered.
+            </p>
+          </Card>
+          <Card title="3. Restart the application">
+            <p>Restart it as usual. No code changes are needed.</p>
+          </Card>
+        </div>
+        <div className={styles.side}>
+          <Card title="Status">
+            {connection.isPending ? (
+              <SkeletonBlock lines={2} label="Checking the connection" />
+            ) : connection.data?.state === 'RECEIVING' ? (
+              <>
+                <Banner tone="success">
+                  {S.S03(formatCount(connection.data.queries), connection.data.endpoints)}
+                </Banner>
+                <ButtonLink to={paths.problems(projectId)} variant="primary">
+                  Open problems
+                </ButtonLink>
+              </>
+            ) : connection.data ? (
+              <>
+                <p className={styles.waiting} role="status">
+                  <Icon name="loader-circle" />
+                  Waiting for the first queries from {name}...{' '}
+                  <span className="tabular">{formatElapsed(waited)}</span>
+                </p>
+                {waited >= 60 ? (
+                  <Banner tone="info" title="Checklist">
+                    {I.I04}
+                  </Banner>
+                ) : null}
+              </>
+            ) : null}
+          </Card>
+          <Card title="Access key">
+            <p>
+              Key ending in <code>{connection.data?.tokenHint ?? '????'}</code>
+              {connection.data ? `, created ${formatDate(connection.data.tokenCreatedAt)}` : null}
+            </p>
+            {can(user, 'createAccessKey') ? (
+              <Button variant="secondary" className={styles.dangerText} onClick={() => setConfirmKey(true)}>
+                Create new key
+              </Button>
+            ) : null}
+          </Card>
+          <p className={styles.privacy}>
+            <Icon name="shield-check" />
+            Values inside queries (for example e-mail addresses) are replaced by ? before they leave your
+            application.
+          </p>
+        </div>
+      </div>
+      <ConfirmDialog
+        open={confirmKey}
+        title="Create a new access key?"
+        text={C.C02.text}
+        confirmLabel={C.C02.confirm}
+        cancelLabel={C.C02.cancel}
+        danger
+        loading={createKey.isPending}
+        onCancel={() => setConfirmKey(false)}
+        onConfirm={() =>
+          createKey.mutate(undefined, {
+            onSuccess: (r) => {
+              setConfirmKey(false);
+              setNewKey(r);
+            },
+          })
+        }
+      />
+      <Dialog
+        open={newKey !== null}
+        size="wide"
+        title="New access key"
+        onClose={() => setNewKey(null)}
+        footer={
+          <Button variant="primary" onClick={() => setNewKey(null)}>
+            Done
+          </Button>
+        }
+      >
+        {newKey ? <AccessKeyPanel registered={newKey} onCopied={() => undefined} /> : null}
+      </Dialog>
+    </>
+  );
+}

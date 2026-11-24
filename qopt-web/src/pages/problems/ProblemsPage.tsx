@@ -1,0 +1,124 @@
+import { useCallback, useEffect, useMemo } from 'react';
+import { Link, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  applyProblemFilters,
+  hasActiveFilters,
+  useEndpoints,
+  useProblems,
+  type ProblemFilters,
+} from '@/entities/problem';
+import { useProject, useProjectId } from '@/entities/project';
+import { FilterBar, useProblemFilters } from '@/features/filter-problems';
+import { E, I } from '@/shared/config/messages';
+import { paths } from '@/shared/config/routes';
+import { useDelayedFlag, useMediaQuery } from '@/shared/lib/hooks';
+import { Banner, Button, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
+import { ProblemsTable } from '@/widgets/problems-table';
+import { ProblemFullPage } from './ProblemPane';
+import styles from './ProblemsPage.module.css';
+
+/** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane on wide windows (D19). */
+export function ProblemsPage() {
+  const projectId = useProjectId();
+  const { problemId } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const { filters, update, clear, search } = useProblemFilters();
+  const project = useProject(projectId);
+  const problems = useProblems(projectId, filters.period);
+  const endpoints = useEndpoints(projectId);
+  const skeleton = useDelayedFlag(problems.isPending);
+  const selectedId = problemId ? Number(problemId) : null;
+  const fullPage = selectedId !== null && (!wide || params.get('view') === 'full');
+
+  useEffect(() => {
+    document.title = 'Problems - Query Optimizer';
+  }, []);
+
+  // Memoized: filtering and sorting run only when the data or the filters change, not on every pane update.
+  const visible = useMemo(
+    () => applyProblemFilters(problems.data?.items ?? [], filters),
+    [problems.data, filters],
+  );
+  const query = search ? `?${search}` : '';
+  const hrefFor = useCallback((id: number) => `${paths.problem(projectId, id)}${query}`, [projectId, query]);
+  const open = useCallback((id: number) => void navigate(hrefFor(id)), [navigate, hrefFor]);
+  const onSort = useCallback(
+    (sort: ProblemFilters['sort']) =>
+      update({ sort, order: filters.sort === sort && filters.order === 'desc' ? 'asc' : 'desc' }),
+    [filters.sort, filters.order, update],
+  );
+
+  if (fullPage)
+    return (
+      <ProblemFullPage
+        problemId={selectedId}
+        projectId={projectId}
+        backTo={`${paths.problems(projectId)}${query}`}
+      />
+    );
+
+  const data = problems.data;
+  let body;
+  if (problems.isError && !data) {
+    body = (
+      <InlineError noun="problems" onRetry={() => void problems.refetch()} retrying={problems.isFetching} />
+    );
+  } else if (!data) {
+    body = skeleton ? <SkeletonRows rows={5} label="Loading problems" /> : null;
+  } else if (!data.hasQueries) {
+    body = (
+      <EmptyState
+        message={E.E03}
+        action={
+          <ButtonLink to={paths.connection(projectId)} variant="primary">
+            Open connection steps
+          </ButtonLink>
+        }
+      />
+    );
+  } else if (visible.length === 0 && hasActiveFilters(filters)) {
+    body = <EmptyState message={E.E04} action={<Button onClick={clear}>Clear filters</Button>} />;
+  } else if (visible.length === 0) {
+    body = <EmptyState message={E.E05} />;
+  } else {
+    body = (
+      <ProblemsTable
+        items={visible}
+        selectedId={selectedId}
+        compact={selectedId !== null}
+        sort={filters.sort}
+        order={filters.order}
+        hrefFor={hrefFor}
+        onOpen={open}
+        onSort={onSort}
+      />
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Problems"
+        subtitle={`Found in queries collected in the last ${filters.period === '24h' ? '24 hours' : filters.period === '7d' ? '7 days' : '30 days'}${project.data ? ` in ${project.data.name}` : ''}`}
+      />
+      {data?.fullScanSkipped ? (
+        <Banner tone="info">
+          {I.I03} <Link to={paths.snapshots(projectId)}>Open Database copies</Link>
+        </Banner>
+      ) : null}
+      {problems.isError && data ? (
+        <InlineError noun="problems" onRetry={() => void problems.refetch()} retrying={problems.isFetching} />
+      ) : null}
+      <FilterBar filters={filters} endpoints={endpoints.data ?? []} onChange={update} onClear={clear} />
+      <div
+        className={selectedId !== null ? styles.withPane : undefined}
+        aria-busy={problems.isFetching || undefined}
+      >
+        <div className={styles.list}>{body}</div>
+        <Outlet />
+      </div>
+    </>
+  );
+}
