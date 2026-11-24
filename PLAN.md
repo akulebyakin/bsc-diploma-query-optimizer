@@ -107,6 +107,14 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Three full runs in a row without failures (#126; `docs/testing/strategy.md` section 8)
 - [ ] Owner: merge the testing pull requests; resolve GitHub Actions billing so CI runs on GitHub
 
+## Adaptive UI criterion (materials due 2026-11-25; issues with label `adaptive-ui`, #142-#149)
+- [x] ADR 0014, breakpoints shared by Figma and code (#142)
+- [x] Relative units, fluid type, container queries (#143); useDevice and SCR-16 Display settings (#144)
+- [x] Navigation and panes per device class, watch, 4K, ultrawide, foldable (#145); touch targets, keyboard safety, responsive images (#146)
+- [x] 11 device projects: layout, overlap, target, axe Light and Dark, zoom, visual snapshots; in CI (#147)
+- [x] Figma pages 08 and 09, fixes, PDF (#148); documentation `docs/adaptive-ui/` (#149)
+- [ ] Owner: merge the adaptive pull requests; check the phone layout on a real iPhone (Safari) and Android phone
+
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
 - **Extended:** Should stories (10) - sampling, missing-index ranking, query rewrite, LLM assistant, write-overhead report, plans view, live metrics, roles.

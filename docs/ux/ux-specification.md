@@ -169,13 +169,14 @@ role, as UC2 requires an administrator account), DBA (adds database copies; chec
 |---|---|---|
 | **Left sidebar** (main menu) with 5 items: Problems, Suggestions, Verifications, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
 | **Project switcher** at the top of the sidebar | Every signed-in page | All data belong to one project; switching keeps the same section, so a user comparing projects does not lose their place |
-| **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work; "Open full page" shows SCR-06 alone | Problems (from 1280 px wide and below 200% zoom) | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
-| **List -> detail** by clicking a table row (the whole row is a link) | Suggestions, Verifications; Problems when the window is narrower than 1280 px or zoomed to 200% and more | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
+| **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work; "Open full page" shows SCR-06 alone | Problems on desktop and wider (from 1024 px, D23) and on an unfolded foldable; three panes (list, details, suggestions) on ultrawide screens | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
+| **List -> detail** by clicking a table row (the whole row is a link) | Suggestions, Verifications; Problems on phones and tablets (narrower than 1024 px) and at 200% zoom and more | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
 | **Breadcrumbs** above the page title | Detail pages | Shows where the user is and gives one-click return (e.g. Problems / Visits loaded one pet at a time / Verify) |
 | **Tabs** | Project settings (Connection, Database copies); Administration (Users, Projects) | Related settings without extra sidebar items |
 | **Dialogs** (modal) | Register project, Accept or Reject, Cancel verification, Create new key, Add user | Short tasks that must be finished or cancelled; focus is kept inside the dialog |
 | **Filters in the URL** | Problems, Suggestions, Verifications | A filtered list can be shared and the browser Back button works |
-| No swipes, no hidden hover-only menus | Everywhere | Desktop use, keyboard and screen reader users |
+| **Bottom tab bar** (phones) and **side rail** (tablets) instead of the sidebar, same 5 destinations and names; Administration only for the Administrator | Every signed-in page under 1024 px (D23) | Thumb reach on phones, room for content on tablets; the main navigation is always visible |
+| No swipes, no hidden hover-only menus | Everywhere | Keyboard, screen reader and touch users alike |
 
 Section names are nouns in the plural for lists (Problems, Suggestions, Verifications), the same word is used in
 the sidebar, the page title and the breadcrumbs.
@@ -331,7 +332,8 @@ Alternative and error flows:
 ## 5. Screens
 
 ### 5.1 Screen inventory
-Desktop frame 1440 x 900; the layout works from 1280 px wide (section 6.4). "Key" screens are drawn in Figma with
+Desktop frame 1440 x 900; every screen also adapts to watches, phones, tablets, large, ultrawide and foldable screens
+(section 6.4, D23, Figma page 08). "Key" screens are drawn in Figma with
 all states; the others are drawn in their filled and empty states.
 
 | ID | Screen | Section | Roles | Scenario steps | Stories | Key |
@@ -351,9 +353,10 @@ all states; the others are drawn in their filled and empty states.
 | SCR-13 | Administration > Users | Administration | Administrator | - | US7.2 | - |
 | SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
 | SCR-15 | Live view (planned, US6.1 Should) | Problems (tab) | Signed in | - | US6.1 | - |
+| SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
 
-Common to every signed-in screen: sidebar (200 px) with the project switcher, the 5 sections and the account menu
-at the bottom; page header with breadcrumbs, title (one `h1`) and the main action on the right.
+Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
+tablets, bottom tab bar on phones, D23), the project switcher and the account menu; page header with breadcrumbs, title (one `h1`) and the main action on the right.
 
 ### 5.2 SCR-01 Sign in
 **Purpose:** let a known user in; nothing else is visible to guests.
@@ -686,6 +689,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
 | I-10 | SCR-12 | "Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR." |
+| I-11 | Any screen under 320 px (watch) | "Status only. Open on a larger screen to act." |
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |
 | S-03 | SCR-04 | "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." |
@@ -861,12 +865,12 @@ hosting, database clients) use 12-13 px for dense data; nothing is smaller than 
 18 px, and text can be zoomed to 200% without loss (section 12). Numbers use tabular figures so columns align.
 
 ### 6.4 Grid, spacing, shape
-- Frame 1440 x 900 (design), supported from 1280 px; below 1280 px the sidebar collapses to icons with labels on focus and the Problems detail pane opens as a full page; at 400% zoom (320 CSS px) content reflows to one column (WCAG 1.4.10).
+- Frame 1440 x 900 (design). Adaptive layout (D23, ADR 0014, [`docs/adaptive-ui/`](../adaptive-ui/README.md)): watch under 320 px (icon row, read-only status view, I-11); mobile 320-599 px (4 columns, top bar and bottom tab bar, one pane); tablet 600-1023 px (8 columns, side rail, one pane; two on an unfolded foldable); desktop 1024-1919 px (12 columns, sidebar, list and detail pane); large and 4K from 1920 px (content at most 1760 px); ultrawide 21:9 (three panes: list, details, suggestions). Breakpoints are the Figma variable collection "Breakpoint" and `qopt-web/src/shared/config/breakpoints.json`. At 400% zoom (320 CSS px) content reflows to one column (WCAG 1.4.10).
 - Sidebar 200 px; content area fills the width, 12 columns, 16 px gutters, 24 px side padding. Problems: table plus a 368 px detail pane. Verification result: content plus a 340 px summary column.
 - Spacing scale (8 px base): 4, 8, 12, 16, 24, 32, 48. Elements in a group 8 px apart, groups 16 px, sections 24 px.
 - Radius: 6 px controls and badges (chips), 8 px cards, panes and dialogs. Edges are 1 px borders (`color.border.default`); a soft shadow is used only on dialogs, toasts and menus and always together with a border.
 - Icons: Lucide (ISC license), 16 px in text, 20 px in buttons, stroke 1.5 px; always with a text label or an accessible name.
-- Interactive size: buttons 32 px high by default, 40 px on the sign-in page and as dialog actions; icon buttons at least 32 x 32 px, checkbox hit area 24 x 24 px (WCAG 2.5.8 minimum 24 x 24 px).
+- Interactive size: on touch screens every target is at least 44 x 44 px (D23); with a mouse buttons are 32 px high by default, 40 px on the sign-in page and as dialog actions; icon buttons at least 32 x 32 px, checkbox hit area 24 x 24 px (WCAG 2.5.8 minimum 24 x 24 px).
 
 ### 6.5 Components and states
 Every interactive component has the states **default, hover, focus-visible, pressed, disabled**; where relevant
@@ -974,6 +978,8 @@ The screens are produced from this specification in a **new** Figma file named *
 | 05 Screens | SCR-01 to SCR-14 frames named "SCR-05 Problems / Filled", "SCR-05 Problems / Empty filters", ... |
 | 06 Prototype | Clickable flows "SC1 Connect", "SC2 Verify", "SC3 Decide", including error and alternative branches |
 | 07 Accessibility | Focus order annotations, landmarks, headings, target sizes, the checklist of section 12 |
+| 08 Adaptive layouts | Mobile 390, Tablet 834 and Desktop 1440 variants of SCR-04, SCR-05, SCR-06, SCR-09 (result and decision); landscape, 4K, ultrawide, foldable and watch frames; keyboard-open form; SCR-16 Display settings; Light and Dark (D23) |
+| 09 Adaptive components | Navigation (bottom tab bar, side rail, top bar), sticky action bar, row card; buttons, icon buttons and fields in sizes Mobile, Tablet, Desktop with every state; touch targets 44 px |
 
 **Links.** File: https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=0-1. Prototype start points (page 06): [SC1 Connect](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-3&starting-point-node-id=64%3A3), [SC2 Verify](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-240&starting-point-node-id=64%3A240), [SC3 Decide](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-570&starting-point-node-id=64%3A570). Pages: [03 Scenarios](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-25), [04 Navigation](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-26), [06 Prototype](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-28).
 
@@ -1087,7 +1093,7 @@ Problems found and changes made:
 | D10 | Hide actions a role can never do; disable with reason actions blocked by state | Short screens; users learn rules that can change | Disable everything (cluttered) or hide everything (confusing) |
 | D11 | Short tasks in dialogs (register project, decisions, cancel) | User stays in context; one field or one confirmation | Separate pages (more navigation) |
 | D12 | No self-service password reset; "Ask your administrator" | Users are created by an administrator inside the organization; no e-mail service in scope | Reset by e-mail (needs e-mail delivery, out of scope) |
-| D13 | Desktop first (from 1280 px, reflow at zoom); light theme only (theme part superseded by D20) | Developer tool used at a desk; effort goes to accessibility of one theme | Dark theme (later), mobile layout (out of scope, BA 2.3) |
+| D13 | (Superseded by D23) Desktop first (from 1280 px, reflow at zoom); light theme only (theme part superseded by D20) | Developer tool used at a desk; effort goes to accessibility of one theme | Dark theme (later), mobile layout (out of scope, BA 2.3) |
 | D14 | Rejection needs a reason, acceptance note is optional | A rejected suggestion without a reason will be raised again; acceptance is explained by the evidence | Reason for both (slower, low value) |
 | D15 | Verification progress can be left, cancelled and is polled every 5 s | Verification takes minutes (NFR2); 5 s is the same refresh as live metrics (US6.1) | Blocking page (users wait), push updates (more infrastructure) |
 | D16 | AI assistant invisible when off; output labelled "Generated, not tested" | Off by default (US3.4, BA 2.8); generated text must not look like evidence | Disabled teaser button (noise) |
@@ -1097,6 +1103,7 @@ Problems found and changes made:
 | D20 | Modern developer-tool style with Light and Dark modes (owner's choice, 23 Nov 2026, issue #79): direction A as Light, direction B as Dark; one blue accent only for the primary action and focus; neutral selection marks (`color.indicator`); 1 px borders instead of shadows; radius 6/8 px; same fonts (Geist, Geist Mono) and sizes in both modes | The Workbench style looked dated next to current developer tools; the teal accent was used for many non-action elements and sat close to the green verdict; developers often work in dark editors, so a dark mode lowers glare without changing the screens; keeping the accent for actions only makes the verdict and status colours the only colour on result screens (principle 2) | Direction C "Ink" (monochrome, IBM Plex), direction B with Inter in both modes, and keeping the teal Workbench palette; fonts per mode rejected because the two modes would read as two products |
 | D21 | Suggestion kinds are named as in the glossary everywhere: "Add index", "Fix repeated queries", "Rewrite query" (owner's choice, 23 Nov 2026, issue #55) | The names say what the fix does and read as actions; "Fix repeated queries" points back to the problem type "Repeated queries (N+1)"; the built pages, filters and the glossary already used them | Chip labels by where the change is made ("ORM change", "Query change"), which left "Add index" without a matching name |
 | D22 | Minimal, functional motion (owner's request, 24 Nov 2026): 100-200 ms transitions only where something changes after an action or a status change (detail pane, dialogs, messages, SCR-08 steps, verdict, expand and collapse, button feedback); one set of tokens for Figma and CSS; all motion off with "reduce motion" (6.7) | The product is a tool for reading measurements: motion must not delay reading, suggest a trend in numbers or draw attention away from the verdict (principle "Evidence first"); short entrances show where new content appeared, which helps screen magnifier users find it; fixed tokens keep the prototype and the build alike; vestibular disorders make "reduce motion" a hard requirement (WCAG 2.3.3, adopted in row 23) | No motion at all (state changes such as a pane opening or a toast appearing are easy to miss); richer motion with animated charts, counting numbers and page transitions (slower to read, numbers in motion look like live data, more to test) |
+| D23 | Adaptive layout for every device class (owner's brief for the Adaptive UI criterion, 24 Nov 2026; ADR 0014): shared breakpoints, bottom tab bar on phones, side rail on tablets, sidebar on desktop; 1, 2 or 3 panes; 44 px touch targets; SCR-16 Display settings. Supersedes D13 | The platform is also checked away from the desk (a running verification, a decision); one interface for every screen keeps the specification and the build in line | Desktop only with reflow (D13); a separate mobile application (two interfaces) |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |
@@ -1139,7 +1146,7 @@ pass on SCR-05, SCR-07, SCR-09 and SCR-01).
 | 2 | Borders of controls, focus ring, chart marks at least 3:1 | 1.4.11 | Section 6.2 | [x] | [ ] |
 | 3 | Information is not given by colour alone (verdicts, types, errors, chart series) | 1.4.1 | 6.1, 6.5 chips, charts | [x] | [x] |
 | 4 | Readable fonts, body 13 px with 20 px line height, nothing under 12 px; text spacing can be increased without loss | 1.4.4, 1.4.12 | 6.3 | [x] | [x] |
-| 5 | Content reflows at 320 CSS px width (400% zoom) without two-way scrolling, except code blocks and data tables | 1.4.10 | 6.4 | [ ] | [x] |
+| 5 | Content reflows at 320 CSS px width (400% zoom) without two-way scrolling, except code blocks and data tables | 1.4.10 | 6.4, D23 | [x] | [x] |
 | 6 | Every function works with the keyboard; no keyboard trap; dialogs trap focus intentionally and Esc closes them | 2.1.1, 2.1.2 | 6.5 dialogs, tabs, table rows | [x] | [x] |
 | 7 | Visible focus on every interactive element; focused element is not hidden by sticky headers or toasts | 2.4.7, 2.4.11 | 6.5 focus ring | [x] | [x] |
 | 8 | Logical focus order (sidebar, header, filters, table, side panel) | 2.4.3 | Figma page 07 annotations | [x] | [ ] |
@@ -1165,5 +1172,5 @@ pass on SCR-05, SCR-07, SCR-09 and SCR-01).
 and rows 6, 8, 9 and 10 are confirmed there
 (focus order, landmarks, headings and dialog behaviour annotated on SCR-01, SCR-05, SCR-07, SCR-09; images in
 `figma/accessibility/`), and the text contrast of rows 1 and 2 was measured on those frames in both modes. Row 5
-(reflow) has no narrow frames in Figma and stays unticked in "Design". "Build" ticks are set only after the check on the running platform; the checks, their date
+(reflow) is designed on Figma page 08 (mobile and watch frames, D23) and checked by `qopt-web/e2e/adaptive/zoom.spec.ts`. "Build" ticks are set only after the check on the running platform; the checks, their date
 and the rows that are not yet checked (2, 8, 14, 17, 21) are in [`accessibility-report.md`](accessibility-report.md).

@@ -22,6 +22,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
 - **`docs/frontend/` - the React single page application `qopt-web`: how to run and test it, architecture, user flows, API usage, tech stack, Lighthouse results, and where each part of the Front-end criterion is implemented; start at [`docs/frontend/README.md`](docs/frontend/README.md)**
+- **`docs/adaptive-ui/` - the adaptive interface: breakpoints shared by Figma and code, layouts and navigation per device class (watch, phone, tablet, desktop, 4K, ultrawide, foldable), device detection, display settings, tests on 11 emulated devices, and where each part of the Adaptive UI criterion is in Figma and in the code; start at [`docs/adaptive-ui/README.md`](docs/adaptive-ui/README.md)**
 - `docs/api/openapi.yaml` - draft JSON API contract between `qopt-web` and the platform (ADR 0011)
 - **`docs/database/` - database design (data dictionary, logical schema, DDL, roles, test data, indexes, views, triggers, masking); start at [`docs/database/README.md`](docs/database/README.md)**
 
