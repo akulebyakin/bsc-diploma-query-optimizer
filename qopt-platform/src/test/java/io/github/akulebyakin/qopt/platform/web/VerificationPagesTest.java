@@ -321,7 +321,8 @@ class VerificationPagesTest {
     void rejectDialogReopensWithTheErrorAndTheText() throws Exception {
         done("DEGRADES", 1.4, 1.3, 1.5, 0.03);
         mvc.perform(get("/projects/7/verifications/100").with(user(as("TECH_LEAD")))
-                        .flashAttr("dialog", "reject").flashAttr("dialogError", "Write why you reject this suggestion (at least 10 characters). The team will see it.")
+                        .flashAttr("dialog", "reject").flashAttr("dialogError",
+                                "Write why you reject this suggestion (at least 10 characters). The team will see it.")
                         .flashAttr("reason", "too slow"))
                 .andExpect(content().string(has("id=\"reject-dialog\" class=\"dialog\" aria-labelledby=\"reject-title\" data-open-on-load=\"true\"")))
                 .andExpect(content().string(has(">too slow</textarea>")));

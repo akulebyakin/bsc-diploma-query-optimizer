@@ -65,4 +65,48 @@ class FingerprintsTest {
         assertThat(Fingerprints.isQuery("delete from visits where id = ?")).isFalse();
         assertThat(Fingerprints.isQuery("/* select */ update t set a = ?")).isFalse();
     }
+
+    @Test
+    void doubledQuotesStayInsideStringsAndIdentifiers() {
+        assertThat(Fingerprints.placeholders("select 'it''s ?' from t where a = ?")).isEqualTo(1);
+        assertThat(Fingerprints.placeholders("select \"a\"\"?\" from t where a = ?")).isEqualTo(1);
+        // a closing quote as the very last character, and an unterminated string that swallows the rest
+        assertThat(Fingerprints.toPositional("select ? from t where a = 'x'"))
+                .isEqualTo("select $1 from t where a = 'x'");
+        assertThat(Fingerprints.toPositional("select ? from t where a = 'x ?")).isEqualTo(
+                "select $1 from t where a = 'x ?");
+        assertThat(Fingerprints.toPositional("select ? from t where a = 'x''")).isEqualTo(
+                "select $1 from t where a = 'x''");
+    }
+
+    @Test
+    void commentsRunToTheEndWhenNotClosed() {
+        assertThat(Fingerprints.toPositional("select ? -- c = ?")).isEqualTo("select $1 -- c = ?");
+        assertThat(Fingerprints.toPositional("select ? /* c = ?")).isEqualTo("select $1 /* c = ?");
+        assertThat(Fingerprints.toPositional("select ? /* a */ , ?")).isEqualTo("select $1 /* a */ , $2");
+        assertThat(Fingerprints.placeholders("select ?? ?")).isEqualTo(1);
+        assertThat(Fingerprints.toPositional("select ?")).isEqualTo("select $1");
+    }
+
+    @Test
+    void queryDetectionOnDegenerateInput() {
+        assertThat(Fingerprints.isQuery("")).isFalse();
+        assertThat(Fingerprints.isQuery("   ")).isFalse();
+        assertThat(Fingerprints.isQuery("-- select")).isFalse();
+        assertThat(Fingerprints.isQuery("/* select")).isFalse();
+        assertThat(Fingerprints.isQuery("-- x\nselect 1")).isTrue();
+        assertThat(Fingerprints.isQuery("/**/select 1")).isTrue();
+        assertThat(Fingerprints.isQuery("((WITH x as (select 1) select 1))")).isTrue();
+        assertThat(Fingerprints.isQuery("selection")).isTrue();
+    }
+
+    @Test
+    void aBlockCommentCloseIsSearchedAfterItsOpening() {
+        // "/*/" does not close the comment: the "*/" that closes it comes after the opening "/*"
+        assertThat(Fingerprints.toPositional("select /*/ ? */ ?")).isEqualTo("select /*/ ? */ $1");
+        assertThat(Fingerprints.isQuery("/*/ select */ update t set a = ?")).isFalse();
+        // an unterminated comment after leading blanks ends the scan
+        assertThat(Fingerprints.isQuery("  /* select")).isFalse();
+        assertThat(Fingerprints.isQuery("  -- select")).isFalse();
+    }
 }

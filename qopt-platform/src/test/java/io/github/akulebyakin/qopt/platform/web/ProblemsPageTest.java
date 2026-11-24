@@ -126,7 +126,8 @@ class ProblemsPageTest {
                 .andExpect(content().string(has("62%")))
                 .andExpect(content().string(has("<span>N+1</span>")))
                 .andExpect(content().string(has("<span>Full table scan</span>")))
-                .andExpect(content().string(Matchers.matchesPattern("(?s).*<th scope=\"col\" aria-sort=\"descending\">\\s*<a class=\"sort\" href=\"/projects/7/problems\".*Share of time.*")))
+                .andExpect(content().string(Matchers.matchesPattern("(?s).*<th scope=\"col\" aria-sort=\"descending\">"
+                        + "\\s*<a class=\"sort\" href=\"/projects/7/problems\".*Share of time.*")))
                 .andExpect(content().string(Matchers.not(has("Clear filters"))));
         verify(problems).list(7, new ProblemBrowser.Filter(null, null, "OPEN", 1, ProblemBrowser.Sort.SHARE));
     }

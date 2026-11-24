@@ -93,8 +93,10 @@ public class SnapshotService {
         if (!FILE_NAME.matcher(name).matches()) {
             throw new Rejected("V-16", name);
         }
-        Path file = dir.resolve(name).normalize();
-        if (!file.getParent().equals(dir.normalize()) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+        // absolute first: a relative folder such as "." normalizes to an empty path whose files have no parent
+        Path base = dir.toAbsolutePath().normalize();
+        Path file = base.resolve(name).normalize();
+        if (!base.equals(file.getParent()) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new Rejected("V-16", name);
         }
         DumpHeader.Info header;
