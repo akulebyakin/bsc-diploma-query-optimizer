@@ -428,7 +428,8 @@ class AccessibilityTest {
                           const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
                           const hit = document.elementFromPoint(x, y);
                           return !hit || a.contains(hit) || hit.contains(a) || hit.closest('label') === a.closest('label')
-                            ? null : 'covered: ' + a.tagName + ' ' + (a.textContent || a.id).trim().slice(0, 30) + ' by ' + hit.tagName + '.' + hit.className; }""");
+                            ? null : 'covered: ' + a.tagName + ' ' + (a.textContent || a.id).trim().slice(0, 30)
+                                + ' by ' + hit.tagName + '.' + hit.className; }""");
                 if (covered != null) {
                     missing.add((String) covered);
                 }
