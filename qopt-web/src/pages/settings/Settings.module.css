@@ -1,6 +1,6 @@
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 21.25rem;
   gap: var(--spacing-16);
   align-items: start;
 }
@@ -35,7 +35,7 @@
 }
 
 .privacy svg {
-  margin-top: 2px;
+  margin-top: 0.125rem;
 }
 
 .segmented {
@@ -47,7 +47,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-4);
-  min-height: 24px;
+  min-height: 1.5rem;
 }
 
 .form {
@@ -59,10 +59,11 @@
 
 .form > div {
   flex: 1;
-  min-width: 220px;
+  min-width: 13.75rem;
 }
 
-@media (max-width: 1023px) {
+/* Two columns only when the content area is wide enough (container "content" is <main>, ADR 0014). */
+@container content (width < 52rem) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }

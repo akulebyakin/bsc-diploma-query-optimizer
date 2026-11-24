@@ -9,7 +9,7 @@
   padding: var(--spacing-8) 0;
   color: var(--color-text-secondary);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 0.125rem solid transparent;
   white-space: nowrap;
 }
 

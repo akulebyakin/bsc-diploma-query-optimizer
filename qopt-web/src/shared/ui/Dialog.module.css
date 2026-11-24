@@ -1,6 +1,6 @@
 .dialog {
-  width: min(480px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
   padding: 0;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-card);
@@ -10,7 +10,7 @@
 }
 
 .wide {
-  width: min(640px, calc(100vw - 32px));
+  width: min(40rem, calc(100vw - 2rem));
 }
 
 .dialog[open] {

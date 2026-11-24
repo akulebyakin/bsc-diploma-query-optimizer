@@ -13,6 +13,7 @@ export const paths = {
     `/projects/${projectId}/verifications/${verificationId}`,
   connection: (projectId: number | string) => `/projects/${projectId}/settings/connection`,
   snapshots: (projectId: number | string) => `/projects/${projectId}/settings/database-copies`,
+  displaySettings: '/settings/display',
   adminUsers: '/admin/users',
   adminProjects: '/admin/projects',
   accessDenied: '/access-denied',

@@ -2,8 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { useSessionStore } from '@/entities/session';
-import { useThemeStore } from '@/features/switch-theme';
 import { useConnectionStore } from '@/shared/api';
+import { DISPLAY_DEFAULTS, useDisplayStore } from '@/shared/lib/display';
 import { usePageErrorStore } from '@/shared/lib/page-error-store';
 import { useToastStore } from '@/shared/ui';
 import { resetMockDb } from '@/mocks/db';
@@ -66,6 +66,8 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetMockDb();
+  // Before clearing storage: the display store saves itself on every change.
+  useDisplayStore.setState(DISPLAY_DEFAULTS);
   sessionStorage.clear();
   localStorage.clear();
   // Global client state lives in module-level stores: reset them so no test sees another test's state.
@@ -73,6 +75,5 @@ afterEach(() => {
   useToastStore.setState({ toasts: [] });
   useConnectionStore.setState({ lost: false });
   usePageErrorStore.setState({ error: null });
-  useThemeStore.setState({ choice: 'system' });
 });
 afterAll(() => server.close());

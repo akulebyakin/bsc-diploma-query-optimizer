@@ -14,8 +14,8 @@
 
 .options {
   display: flex;
-  gap: 2px;
-  padding: 2px;
+  gap: 0.125rem;
+  padding: 0.125rem;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control);
   background: var(--color-bg-surface);
@@ -28,8 +28,8 @@
   align-items: center;
   justify-content: center;
   gap: var(--spacing-4);
-  min-height: 28px;
-  border-radius: 4px;
+  min-height: 1.75rem;
+  border-radius: 0.25rem;
   font: var(--type-caption);
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -50,6 +50,19 @@
 }
 
 .option:has(input:focus-visible) {
-  outline: 2px solid var(--color-action-primary);
+  outline: 0.125rem solid var(--color-action-primary);
   outline-offset: 1px;
+}
+
+.hint {
+  margin-top: var(--spacing-4);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+/* Touch: each segment is a 44 px target (ADR 0014). */
+@media (--touch) {
+  .option {
+    min-height: var(--size-target-min);
+  }
 }

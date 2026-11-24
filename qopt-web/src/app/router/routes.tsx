@@ -82,6 +82,10 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        path: 'settings/display',
+        lazy: () => import('@/pages/display-settings').then((m) => ({ Component: m.DisplaySettingsPage })),
+      },
+      {
         path: 'admin',
         element: <AdminGuard />,
         children: [

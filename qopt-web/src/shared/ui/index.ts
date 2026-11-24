@@ -13,3 +13,4 @@ export { Tabs } from './Tabs';
 export { Toaster } from './Toaster';
 export { toast, useToastStore } from './toast-store';
 export { InlineError } from './InlineError';
+export { SegmentedControl, type SegmentOption } from './SegmentedControl';

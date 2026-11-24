@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta
       name="description"
       content="Query Optimizer: find slow database queries in Java applications and test fixes before you apply them."
@@ -12,11 +15,19 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Query Optimizer</title>
     <script>
-      // Apply the saved theme before the first paint, so Dark users do not see a light flash.
+      // Apply the saved display settings (SCR-15) before the first paint: no light flash for Dark users and no
+      // jump in size. The same rules as applyDisplay in src/shared/lib/display; `qopt.theme` is the older key.
       try {
-        var t = JSON.parse(localStorage.getItem('qopt.theme') || '{}').state;
-        if (t && (t.choice === 'light' || t.choice === 'dark'))
-          document.documentElement.setAttribute('data-theme', t.choice);
+        var r = document.documentElement;
+        var s = JSON.parse(localStorage.getItem('qopt.display') || 'null');
+        s = (s && s.state) || {};
+        var legacy = JSON.parse(localStorage.getItem('qopt.theme') || '{}').state || {};
+        var theme = s.theme || legacy.choice;
+        if (theme === 'light' || theme === 'dark') r.setAttribute('data-theme', theme);
+        if (s.density === 'compact') r.setAttribute('data-density', 'compact');
+        if (s.motion === 'reduce') r.setAttribute('data-motion', 'reduce');
+        if (typeof s.scale === 'number' && s.scale >= 0.9 && s.scale <= 1.5 && s.scale !== 1)
+          r.style.setProperty('--display-scale', String(s.scale));
       } catch (e) {}
     </script>
   </head>

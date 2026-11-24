@@ -27,8 +27,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 50%;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-default);
@@ -59,7 +59,7 @@
   z-index: 20;
   left: 0;
   bottom: calc(100% + var(--spacing-4));
-  width: max(100%, 220px);
+  width: max(100%, 13.75rem);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-12);

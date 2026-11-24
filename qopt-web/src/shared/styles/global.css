@@ -9,7 +9,8 @@
 }
 
 html {
-  font: var(--type-body);
+  /* Text size of SCR-15 (90-150 %): every rem follows it, so text and layout grow together. */
+  font-size: calc(var(--display-scale, 1) * 100%);
   color: var(--color-text-primary);
   background: var(--color-bg-page);
   -webkit-text-size-adjust: 100%;
@@ -17,7 +18,8 @@ html {
 
 body {
   margin: 0;
-  min-height: 100vh;
+  font: var(--type-body);
+  min-height: 100dvh;
   background: var(--color-bg-page);
 }
 
@@ -46,7 +48,7 @@ h3 {
 
 a {
   color: var(--color-text-primary);
-  text-underline-offset: 2px;
+  text-underline-offset: 0.125rem;
 }
 
 code,
@@ -64,13 +66,28 @@ textarea {
 }
 
 img,
-svg {
+svg,
+video {
   display: block;
 }
 
+/* Images never distort: they keep their aspect ratio and fill the box they are given. */
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Inputs keep the focused field above the on-screen keyboard (useKeyboardInset scrolls it into view). */
+input,
+select,
+textarea {
+  scroll-margin-block: var(--spacing-24) calc(var(--keyboard-inset) + 5rem);
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-action-primary);
-  outline-offset: 2px;
+  outline: 0.125rem solid var(--color-action-primary);
+  outline-offset: 0.125rem;
 }
 
 /* Focus that a script moves to a heading or a banner is for screen readers; it is not a control. */
@@ -96,12 +113,21 @@ svg {
 
 /* Reduce motion (section 6.7): the tokens are 0 already; this also stops animations that do not use them. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

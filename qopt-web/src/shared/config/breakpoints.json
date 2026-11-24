@@ -1,0 +1,13 @@
+{
+  "$comment": "Breakpoints of ADR 0014, in CSS pixels (1 rem = 16 px). The same values are the Figma variable collection 'Breakpoint' (page 01). styles/breakpoints.css repeats them as custom media; breakpoints.test.ts checks that the two agree.",
+  "watchMax": 319,
+  "mobileMin": 320,
+  "tabletMin": 600,
+  "desktopMin": 1024,
+  "largeMin": 1920,
+  "contentMax": 1760,
+  "ultrawideMinAspect": 2,
+  "foldableMinAspect": 0.8,
+  "foldableMaxAspect": 1.25,
+  "columns": { "mobile": 4, "tablet": 8, "desktop": 12 }
+}

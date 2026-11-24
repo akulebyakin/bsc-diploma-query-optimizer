@@ -2,10 +2,11 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { roleNames, useCurrentUser, useSignOut } from '@/entities/session';
 import { ThemeSwitch } from '@/features/switch-theme';
 import { useEscape } from '@/shared/lib/use-escape';
-import { Button } from '@/shared/ui';
+import { paths } from '@/shared/config/routes';
+import { Button, ButtonLink } from '@/shared/ui';
 import styles from './AccountMenu.module.css';
 
-/** Account menu at the bottom of the sidebar: masked name, roles, theme, "Sign out" (3.4). */
+/** Account menu: masked name, roles, theme, "Display settings" (SCR-15), "Sign out" (3.4). */
 export function AccountMenu() {
   const user = useCurrentUser();
   const signOut = useSignOut();
@@ -40,6 +41,14 @@ export function AccountMenu() {
       {open ? (
         <div id={panelId} className={styles.panel}>
           <ThemeSwitch />
+          <ButtonLink
+            to={paths.displaySettings}
+            icon="sliders-horizontal"
+            variant="ghost"
+            onClick={() => setOpen(false)}
+          >
+            Display settings
+          </ButtonLink>
           <Button icon="log-out" block loading={signOut.isPending} onClick={() => signOut.mutate()}>
             Sign out
           </Button>
