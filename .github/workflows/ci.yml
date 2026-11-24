@@ -1,20 +1,29 @@
-# Compile and unit tests only (owner decision 2026-11-01). Integration tests (*IT, Docker) run locally with ./mvnw verify.
-# The unit tests include the accessibility check of issue #63 (AccessibilityTest: Playwright Chromium, no Docker);
-# Playwright downloads its browser on the first run, the cache keeps it between runs.
+# One workflow for every test type on a clean runner (issue #125, docs/testing/README.md, ADR 0013):
+# java: unit tests (*Test, Surefire) and integration tests (*IT, Failsafe, Testcontainers PostgreSQL on the runner's
+#   Docker), the accessibility check (Playwright Chromium), JaCoCo with the 70 percent line gate per module,
+#   Checkstyle and SpotBugs; coverage and test counts in the job summary; HTML reports as artifacts.
+# web: the React SPA in qopt-web: format, ESLint, types, contract types, component tests with V8 coverage and the
+#   70 percent line gate, demo build, Playwright end-to-end tests; coverage in the job summary; reports as artifacts.
 # secret-scan: gitleaks over the full Git history; fails the build when a key, token or password is found.
-# web: the React single page application in qopt-web (npm run verify).
 # database-scripts: builds the documented database (docs/database/run_all.sh) on a throwaway postgres:18.0 and runs
-# its checks; not a Java integration test (those stay local).
+# its checks.
+# Earlier decision (2026-11-01) kept integration tests out of CI; superseded by ADR 0013.
 name: ci
 on:
-  # every pull request, so stacked pull requests (base = another feature branch) are checked too
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  build:
+  java:
+    name: java (unit, integration, coverage, static analysis)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,19 +35,47 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('qopt-platform/pom.xml') }}
-      - run: ./mvnw -B -ntp test
-      - name: Keep the accessibility findings
+      - name: Test naming rule (*Test unit, *IT integration)
+        run: scripts/testing/check-test-names.sh
+      - name: Unit and integration tests, coverage gate, Checkstyle, SpotBugs
+        run: ./mvnw -B -ntp verify
+      - name: Test and coverage summary
+        if: always()
+        run: |
+          {
+            echo "## Java tests"
+            python3 scripts/testing/test-summary.py
+            echo
+            echo "## Java coverage (JaCoCo, unit and integration tests; gate: 70 percent of lines per module)"
+            python3 scripts/testing/coverage-summary.py --badges target/badges
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the coverage reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: accessibility-findings
-          path: qopt-platform/target/a11y/
-          if-no-files-found: ignore
+          name: java-coverage-html
+          path: |
+            qopt-coverage/target/site/jacoco-aggregate/
+            qopt-*/target/site/jacoco/
+            target/badges/
+          if-no-files-found: warn
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-test-reports
+          path: |
+            qopt-*/target/surefire-reports/
+            qopt-*/target/failsafe-reports/
+            qopt-*/target/checkstyle-result.xml
+            qopt-*/target/spotbugsXml.xml
+            qopt-platform/target/contract/
+            qopt-platform/target/a11y/
+          if-no-files-found: warn
   web:
-    # qopt-web (React single page application): format, lint, types, contract types, unit tests, build with the mock
-    # API, end-to-end tests with Playwright (Chromium). One command: npm run verify (ADR 0011).
+    name: web (lint, component tests, coverage, e2e)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: qopt-web
@@ -51,9 +88,37 @@ jobs:
           cache-dependency-path: qopt-web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run verify
+      - name: Format
+        run: npm run format:check
+      - name: ESLint (zero warnings)
+        run: npm run lint
+      - name: Types
+        run: npm run typecheck
+      - name: Contract types match docs/api/openapi.yaml
+        run: npm run api:check
+      - name: Component tests with V8 coverage (gate 70 percent of lines)
+        run: npm run test:coverage
+      - name: Coverage summary
+        if: always()
+        working-directory: .
+        run: |
+          {
+            echo "## SPA coverage (Vitest, V8; gate: 70 percent of lines)"
+            python3 scripts/testing/coverage-summary.py --badges qopt-web/coverage/badges | grep -E "^\| (Part|---|qopt-web)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Demo build
+        run: npm run build:demo
+      - name: End-to-end tests (Playwright, page objects)
+        run: npm run test:e2e
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage-html
+          path: qopt-web/coverage/
+          if-no-files-found: warn
       - name: Keep the Playwright report
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
