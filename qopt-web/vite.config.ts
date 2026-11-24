@@ -46,9 +46,23 @@ export default defineConfig(({ mode }) => ({
     include: ['src/**/*.test.{ts,tsx}'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
     coverage: {
-      reporter: ['text', 'html'],
+      provider: 'v8',
+      reporter: ['text', 'text-summary', 'html', 'json-summary', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.gen.ts', 'src/mocks/**'],
+      exclude: [
+        // Generated from docs/api/openapi.yaml (npm run api:types); checked by api:check, not written by hand.
+        'src/**/*.gen.ts',
+        // Type declarations only: nothing to execute.
+        'src/**/*.d.ts',
+        // Test infrastructure: the mock API (checked against the contract by its own test) and test helpers.
+        'src/mocks/**',
+        'src/test/**',
+        // Entry point: starts the Mock Service Worker and mounts the root. It cannot run in jsdom (no service
+        // worker) and runs in every end-to-end test against the demo build.
+        'src/main.tsx',
+      ],
+      // npm run test:coverage fails below this line coverage (issue #123).
+      thresholds: { lines: 70 },
     },
   },
 }));

@@ -20,6 +20,8 @@ function useFocusOnNavigate() {
     // First load, or the detail pane opened or closed on the same list: the pane manages focus itself.
     if (before === null || base(before) === base(location.pathname)) return;
     const timer = window.setTimeout(() => {
+      // A dialog opened in the meantime keeps its focus (6.5); the title would hide it from keyboard users.
+      if (document.activeElement?.closest('[role="dialog"], dialog')) return;
       const title = document.querySelector<HTMLElement>('main [data-page-title]');
       title?.focus({ preventScroll: false });
     }, 50);
