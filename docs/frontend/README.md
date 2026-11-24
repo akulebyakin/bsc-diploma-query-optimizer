@@ -39,8 +39,8 @@ npm run verify               # everything CI runs: format, lint, types, contract
 |---|---|
 | `npm run dev` | Development server with the mock API (`.env.development`) |
 | `npm test` | Unit and component tests (Vitest, Testing Library, MSW in Node) |
-| `npm run test:coverage` | The same with a coverage report in `coverage/` |
-| `npm run test:e2e` | End-to-end tests (Playwright, Chromium) against the built demo; run `npm run build:demo` first |
+| `npm run test:coverage` | The same with V8 coverage (`coverage/`: HTML, LCOV, JSON summary); fails below 70% of lines |
+| `npm run test:e2e` | End-to-end tests (Playwright, Chromium; page objects in `e2e/pages/`, scenarios SC1-SC3 and error paths) against the built demo; run `npm run build:demo` first |
 | `npm run lint` / `npm run typecheck` / `npm run format:check` | ESLint (strict type-checked, jsx-a11y, layer rules), `tsc -b`, Prettier |
 | `npm run api:types` | Regenerates `src/shared/api/schema.gen.ts` from `docs/api/openapi.yaml`; `npm run api:check` fails when it is out of date |
 | `npm run build` | Production build that calls the real API (`.env.production`, `VITE_API_MOCK=false`) |

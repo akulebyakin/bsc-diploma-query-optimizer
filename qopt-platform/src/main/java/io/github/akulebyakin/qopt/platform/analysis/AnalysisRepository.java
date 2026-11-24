@@ -300,7 +300,7 @@ public class AnalysisRepository {
                 SELECT id FROM code_location
                 WHERE project_id = ? AND class_name = ? AND method_name = ? AND line_number = ?""",
                 (rs, n) -> rs.getLong(1), projectId, location.className(), location.methodName(),
-                location.lineNumber() == null ? -1 : location.lineNumber()).stream().findFirst().orElse(null);
+                location.lineNumber() == null ? Integer.valueOf(-1) : location.lineNumber()).stream().findFirst().orElse(null);
     }
 
     public Optional<AnalysisRun> latestRun(long projectId) {

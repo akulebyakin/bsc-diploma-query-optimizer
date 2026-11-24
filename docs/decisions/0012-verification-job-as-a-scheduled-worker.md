@@ -1,0 +1,37 @@
+# ADR 0012: The verification job is a scheduled worker inside the platform
+
+- Status: accepted
+- Date: 2026-11-24
+- Deciders: coding role, for issue #119 (asynchronous workflow test); owner reviews in the pull request
+
+## Context
+Verifications are queued by "Start verification" (SCR-07) as `verification_run` rows with status QUEUED (V9). The
+replay engine (`qopt-replay`, ADR 0005) and the verdict (`qopt-verdict`, ADR 0006) existed, and
+`VerificationRepository` could claim a job (`FOR UPDATE SKIP LOCKED`) and store a result, but nothing executed the
+queue (PLAN.md step 9, "platform verification job ... open"). A replay takes seconds to minutes and starts a
+container, so it cannot run inside the HTTP request.
+
+## Options
+| Criterion | A. Scheduled worker in the platform | B. Separate worker process | C. Message broker |
+|---|---|---|---|
+| New infrastructure | None (the database is the queue) | A second deployable | A broker (RabbitMQ, Kafka) |
+| Two workers never take one job | Yes, `SKIP LOCKED` | Yes, `SKIP LOCKED` | Yes, broker semantics |
+| Work in this release | Small | Medium | Large |
+| Docker on the platform host | Needed | Needed on the worker host only | Needed on the worker host only |
+
+## Decision
+Option A. `VerificationWorker` polls every `qopt.verification.worker.poll-interval` (default 5 s), claims the oldest
+QUEUED job, loads its `ReplaySpec` (suggestion kind, index DDL, recorded statement with the parameter shapes of its
+latest execution, copy file, runs and seeds of the request), runs the replay outside any database transaction and
+stores runs and verdict (DONE through the V10 trigger), or ends the job as REFUSED (cannot be replayed: other kinds
+than CREATE_INDEX, no recorded execution, no copy folder or file) or FAILED (error during the run), with a reason of
+at most 500 characters. `qopt.verification.worker.enabled=false` switches it off (the test configuration does, except
+in `VerificationWorkflowIT`).
+
+## Consequences
+- The platform host needs a reachable Docker daemon for verifications; without one, jobs end as FAILED with the
+  Testcontainers message.
+- N+1 suggestions are refused until their mapping to an `NPlusOneChange` exists (parent statement, key column, batch
+  form); this stays in PLAN.md step 9.
+- A job stuck in RUNNING after a crash of the platform is not reclaimed automatically (no lease or heartbeat).
+- Moving the worker to its own process later (option B) needs no schema change: it uses the same repository calls.

@@ -1,47 +1,65 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from './helpers';
+import { accounts, AppShell, ProblemsPage, SignInPage, SystemPage } from './pages';
 
 test('SC1-E1: a wrong password shows ERR-01 and keeps the e-mail', async ({ page }) => {
-  await page.goto('/sign-in');
-  await page.getByLabel('E-mail address').fill('tech.lead@example.org');
-  await page.getByLabel('Password', { exact: true }).fill('not-the-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('alert')).toHaveText(
+  const signIn = new SignInPage(page);
+  await signIn.goto();
+  await signIn.signIn(accounts.techLead, 'not-the-password');
+  await expect(signIn.alert).toHaveText(
     'The e-mail address or password is incorrect. Check them and try again.',
   );
-  await expect(page.getByLabel('E-mail address')).toHaveValue('tech.lead@example.org');
+  await expect(signIn.email).toHaveValue(accounts.techLead);
+});
+
+test('ERR-02: a deactivated account cannot sign in', async ({ page }) => {
+  const signIn = new SignInPage(page);
+  await signIn.goto();
+  await signIn.signIn(accounts.deactivated);
+  await expect(signIn.alert).toHaveText('Your account is deactivated. Ask an administrator to activate it.');
 });
 
 test('ERR-11: a server error on the problem list is shown in place with "Try again"', async ({ page }) => {
-  await signIn(page, 'developer@example.org', '/projects/1/problems');
+  await SignInPage.as(page, 'developer', '/projects/1/problems');
+  const problems = new ProblemsPage(page);
+  // The mock answers the problem list with 500 while this flag is set (src/mocks/handlers.ts).
   await page.evaluate(() => sessionStorage.setItem('qopt.mock.fail', 'problems'));
   await page.reload();
-  await expect(
-    page.getByText('Could not load the problems. Check your connection and try again.'),
-  ).toBeVisible();
+  await expect(problems.loadError).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible();
   await page.evaluate(() => sessionStorage.removeItem('qopt.mock.fail'));
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('link', { name: 'Visits loaded one pet at a time' })).toBeVisible();
+  await problems.tryAgain.click();
+  await expect(problems.problemLink('Visits loaded one pet at a time')).toBeVisible();
+  await expect(problems.loadError).toBeHidden();
 });
 
 test('403: a developer who opens Administration sees "Access denied"', async ({ page }) => {
-  await signIn(page, 'developer@example.org', '/admin/users');
-  await expect(page.getByRole('heading', { level: 1, name: 'Access denied' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
+  const shell = await SignInPage.as(page, 'developer', '/admin/users');
+  const system = new SystemPage(page);
+  await expect(system.accessDenied).toBeVisible();
+  await expect(shell.section('Administration')).toHaveCount(0);
+  await system.backToProblems.click();
+  await expect(new ProblemsPage(page).heading).toBeVisible();
 });
 
 test('404: an unknown problem and an unknown address show "Page not found"', async ({ page }) => {
-  await signIn(page, 'developer@example.org', '/projects/1/problems/999?view=full');
-  await expect(page.getByText('This page does not exist or was removed.')).toBeVisible();
+  await SignInPage.as(page, 'developer', '/projects/1/problems/999?view=full');
+  const system = new SystemPage(page);
+  await expect(system.notFoundText).toBeVisible();
   await page.goto('/no-such-page');
-  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  await expect(system.notFound).toBeVisible();
 });
 
 test('401: a guest is sent to sign in and returns to the page asked for', async ({ page }) => {
   await page.goto('/projects/1/verifications');
   await expect(page).toHaveURL(/\/sign-in\?next=/);
-  await page.getByLabel('E-mail address').fill('developer@example.org');
-  await page.getByLabel('Password', { exact: true }).fill('demo');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Verifications' })).toBeVisible();
+  await new SignInPage(page).signIn(accounts.developer);
+  await expect(new AppShell(page).title('Verifications')).toBeVisible();
+});
+
+test('I-01: signing out returns to the sign-in page with a notice', async ({ page }) => {
+  const shell = await SignInPage.as(page, 'developer');
+  await shell.signOut();
+  const signIn = new SignInPage(page);
+  await expect(signIn.heading).toBeVisible();
+  await expect(page.getByText('You have signed out.')).toBeVisible();
 });

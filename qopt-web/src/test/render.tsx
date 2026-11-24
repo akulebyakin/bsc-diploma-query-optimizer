@@ -2,7 +2,9 @@ import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { App } from '@/app/App';
 import { AppProviders } from '@/app/providers/AppProviders';
+import { createQueryClient } from '@/app/providers/query-client';
 import { useSessionStore } from '@/entities/session';
 import type { CurrentUser } from '@/shared/api/types';
 import { db } from '@/mocks/db';
@@ -43,6 +45,31 @@ export function renderWithProviders(
     ...render(
       <AppProviders client={client}>
         <RouterProvider router={router} />
+      </AppProviders>,
+    ),
+  };
+}
+
+/**
+ * Renders the whole application (App: session check, router with every route and guard, shell) at `route`, with
+ * the production query client and its global error handling. Retries are off so error states appear at once.
+ * Pass `as` to sign a demo user in on the mock server first; the session check then finds them.
+ */
+export function renderApp(route: string, { as }: { as?: string } = {}) {
+  if (as) {
+    const u = db.users.find((x) => x.email === as);
+    if (!u) throw new Error(`No demo user ${as}`);
+    sessionStorage.setItem('qopt.mock.session', String(u.id));
+  }
+  window.history.pushState({}, '', route);
+  const client = createQueryClient();
+  const defaults = client.getDefaultOptions();
+  client.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
+  return {
+    client,
+    ...render(
+      <AppProviders client={client}>
+        <App />
       </AppProviders>,
     ),
   };

@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  describeRanges,
+  formatBytes,
+  formatCount,
+  formatElapsed,
+  formatMs,
+  formatShare,
+  formatSpeedup,
+} from './format';
+import { logger } from './logger';
+
+describe('format helpers (spec examples)', () => {
+  it('formats counts, shares and durations', () => {
+    expect(formatCount(1840)).toBe('1,840');
+    expect(formatShare(0.62)).toBe('62%');
+    expect(formatMs(14.234)).toBe('14.2 ms');
+    expect(formatMs(0.456)).toBe('0.46 ms');
+  });
+
+  it('names a speedup as faster and a slowdown as slower', () => {
+    expect(formatSpeedup(4.58)).toBe('4.6x faster');
+    expect(formatSpeedup(1)).toBe('1.0x faster');
+    expect(formatSpeedup(0.75)).toBe('1.3x slower');
+  });
+
+  it.each([
+    [512, '512 B'],
+    [1024, '1.0 KB'],
+    [858_993_459, '819.2 MB'],
+    [1.2e9, '1.1 GB'],
+    [5 * 1024 ** 5, '5120.0 TB'],
+  ])('formats %d bytes as %s', (bytes, text) => {
+    expect(formatBytes(bytes)).toBe(text);
+  });
+
+  it.each([
+    [0, '0:00'],
+    [42, '0:42'],
+    [135.9, '2:15'],
+    [-5, '0:00'],
+  ])('formats %d seconds as %s', (seconds, text) => {
+    expect(formatElapsed(seconds)).toBe(text);
+  });
+
+  it('describes the positions of repeated queries as ranges', () => {
+    const flags = Array.from({ length: 21 }, (_, i) =>
+      [3, 4, 5, 7, 8, 9, 11, 12, 14, 15, 16, 18, 19, 20].includes(i),
+    );
+    expect(describeRanges(flags)).toBe('4-6, 8-10, 12-13, 15-17, 19-21');
+    expect(describeRanges([true, false, true])).toBe('1, 3');
+    expect(describeRanges([false, false])).toBe('');
+  });
+});
+
+describe('logger', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('writes every level to the console with the prefix and passes entries to listeners', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const seen: string[] = [];
+    const unsubscribe = logger.subscribe((e) => seen.push(`${e.level}:${e.message}`));
+    logger.warn('Slow answer', { ms: 900 });
+    logger.info('Started');
+    unsubscribe();
+    logger.info('After unsubscribe');
+    expect(warn).toHaveBeenCalledWith('[qopt] Slow answer', { ms: 900 });
+    expect(info).toHaveBeenCalledWith('[qopt] Started');
+    expect(seen).toEqual(['warn:Slow answer', 'info:Started']);
+  });
+
+  it('passes debug entries to listeners', () => {
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const seen: string[] = [];
+    const unsubscribe = logger.subscribe((e) => seen.push(e.level));
+    logger.debug('Detail');
+    unsubscribe();
+    expect(seen).toEqual(['debug']);
+  });
+});

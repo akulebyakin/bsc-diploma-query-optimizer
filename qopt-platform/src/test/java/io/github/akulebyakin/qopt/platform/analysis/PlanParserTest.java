@@ -63,4 +63,15 @@ class PlanParserTest {
                     .containsExactly(new Predicate("city", Kind.EQUALITY, 1));
         });
     }
+
+    @Test
+    void nullPlanAndNullFieldsAreTolerated() {
+        assertThat(PlanParser.seqScans("[{\"Plan\": null}, {}]")).isEmpty();
+        assertThat(PlanParser.seqScans("[{\"Plan\": {\"Node Type\": \"Seq Scan\", \"Relation Name\": \"t\","
+                + " \"Alias\": null, \"Filter\": null, \"Plan Rows\": 7}}]"))
+                .containsExactly(new PlanParser.SeqScan(null, "t", null, 7, null));
+        // a scan of a function or CTE has no relation name
+        assertThat(PlanParser.seqScans("[{\"Plan\": {\"Node Type\": \"Seq Scan\", \"Relation Name\": null}}]"))
+                .isEmpty();
+    }
 }

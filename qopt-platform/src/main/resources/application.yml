@@ -44,6 +44,12 @@ qopt:
   # folder on the platform server that holds pg_dump files; SCR-12 registers files from it (ADR 0010, O3)
   snapshots:
     dir: ${QOPT_SNAPSHOT_DIR:}
+  # the verification job (US4.1, ADR 0005): replays queued verifications in a fresh PostgreSQL container restored
+  # from the registered copy, so the platform needs a reachable Docker daemon; index suggestions only for now
+  verification:
+    worker:
+      enabled: ${QOPT_VERIFICATION_WORKER_ENABLED:true}
+      poll-interval: ${QOPT_VERIFICATION_WORKER_POLL_INTERVAL:5s}
   # refresh of the materialized view mv_endpoint_daily_stats, as the owner app_admin (docs/database/security.md)
   maintenance:
     endpoint-stats-refresh-enabled: ${QOPT_ENDPOINT_STATS_REFRESH_ENABLED:true}

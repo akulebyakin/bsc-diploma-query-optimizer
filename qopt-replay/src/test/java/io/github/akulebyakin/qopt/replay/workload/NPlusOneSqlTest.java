@@ -92,4 +92,37 @@ class NPlusOneSqlTest {
         assertThatThrownBy(() -> new IndexChange("create index on owners(id)", List.of(
                 new FocusedStatement("update owners set city = ?", List.of())))).isInstanceOf(ReplayRefusedException.class);
     }
+
+    @Test
+    void expansionSizeOneIsTheSmallest() {
+        assertThat(NPlusOneWorkload.expandInList("select v.id from visits v where v.pet_id in (?)", 1))
+                .isEqualTo("select v.id from visits v where v.pet_id in (?)");
+        assertThatThrownBy(() -> NPlusOneWorkload.expandInList("select v.id from visits v where v.pet_id in (?)", 0))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("size must be positive");
+    }
+
+    @Test
+    void templateMessagesNameTheFormAndAnyPlaceholderOutsideItCounts() {
+        assertThatThrownBy(() -> NPlusOneWorkload.validateTemplate("select 1", BatchForm.ANY_ARRAY))
+                .hasMessage("after-variant SQL must contain '= any (?)': select 1");
+        assertThatThrownBy(() -> NPlusOneWorkload.validateTemplate("select * from v where a = any (?) or b = any (?)",
+                BatchForm.ANY_ARRAY)).hasMessage("after-variant SQL must contain exactly one '= any (?)'");
+        // a placeholder at the very start of the remaining text is still another placeholder
+        assertThatThrownBy(() -> NPlusOneWorkload.validateTemplate("?select * from v where a in (?)", BatchForm.IN_LIST))
+                .hasMessage("after-variant SQL must have no placeholder besides 'IN (?)'");
+    }
+
+    @Test
+    void batchTemplateNamesTheComparisonItRefusesAndAcceptsAnEqualityAtTheStart() {
+        assertThatThrownBy(() -> NPlusOneWorkload.batchTemplateOf("select * from v where a>=?", BatchForm.IN_LIST))
+                .hasMessage("child SQL must compare the id with '=', not '>='");
+        assertThatThrownBy(() -> NPlusOneWorkload.batchTemplateOf("select * from v where a != ?", BatchForm.IN_LIST))
+                .hasMessage("child SQL must compare the id with '=', not '!='");
+        assertThatThrownBy(() -> NPlusOneWorkload.batchTemplateOf("select * from v where a <> ?", BatchForm.IN_LIST))
+                .hasMessage("child SQL must contain exactly one '= ?' and no other placeholder");
+        assertThatThrownBy(() -> NPlusOneWorkload.batchTemplateOf("select * from v where a = ? or ? is null",
+                BatchForm.IN_LIST)).isInstanceOf(IllegalArgumentException.class);
+        // "= ?" at the very start has no character before it to inspect
+        assertThat(NPlusOneWorkload.batchTemplateOf("= ?", BatchForm.ANY_ARRAY)).isEqualTo(" = any (?)");
+    }
 }
