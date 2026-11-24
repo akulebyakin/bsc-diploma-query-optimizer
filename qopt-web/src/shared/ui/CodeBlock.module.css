@@ -1,0 +1,38 @@
+.block {
+  border-radius: var(--radius-card);
+  background: var(--color-bg-subtle);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-4) var(--spacing-4) 0 var(--spacing-12);
+}
+
+.label {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.pre {
+  margin: 0;
+  padding: var(--spacing-4) var(--spacing-12) var(--spacing-12);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.line {
+  display: block;
+}
+
+.added {
+  color: var(--color-success-text);
+  background: var(--color-success-bg);
+}
+
+.removed {
+  color: var(--color-danger-text);
+  background: var(--color-danger-bg);
+}

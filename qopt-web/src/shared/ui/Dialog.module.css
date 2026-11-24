@@ -1,0 +1,64 @@
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-overlay);
+}
+
+.wide {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.dialog[open] {
+  animation: grow var(--motion-duration-dialog) var(--motion-ease-out);
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--color-overlay-scrim) 40%, transparent);
+  animation: fade var(--motion-duration-dialog) var(--motion-ease-out);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: var(--spacing-24);
+}
+
+.title {
+  font: var(--type-subtitle);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.footer button {
+  height: var(--size-button-large);
+}
+
+@keyframes grow {
+  from {
+    opacity: 0;
+    transform: scale(var(--motion-scale-from));
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,22 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-12);
+  max-width: 560px;
+  padding: var(--spacing-48) 0;
+}
+
+.page p {
+  color: var(--color-text-secondary);
+}
+
+.standalone {
+  padding: var(--spacing-24);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.link {
+  font: var(--type-body-strong);
+}

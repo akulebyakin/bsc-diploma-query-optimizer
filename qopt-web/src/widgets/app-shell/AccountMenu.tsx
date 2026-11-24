@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { roleNames, useCurrentUser, useSignOut } from '@/entities/session';
+import { ThemeSwitch } from '@/features/switch-theme';
+import { useEscape } from '@/shared/lib/use-escape';
+import { Button } from '@/shared/ui';
+import styles from './AccountMenu.module.css';
+
+/** Account menu at the bottom of the sidebar: masked name, roles, theme, "Sign out" (3.4). */
+export function AccountMenu() {
+  const user = useCurrentUser();
+  const signOut = useSignOut();
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  useEscape(
+    open,
+    useCallback(() => {
+      setOpen(false);
+      button.current?.focus();
+    }, []),
+  );
+
+  if (!user) return null;
+  const initials = user.displayName.replace(/[^A-Z]/g, '').slice(0, 2);
+  const roles = user.roles.map((r) => roleNames[r]).join(', ');
+
+  return (
+    <div ref={root} className={styles.account}>
+      {open ? (
+        <div id={panelId} className={styles.panel}>
+          <ThemeSwitch />
+          <Button icon="log-out" block loading={signOut.isPending} onClick={() => signOut.mutate()}>
+            Sign out
+          </Button>
+        </div>
+      ) : null}
+      <button
+        ref={button}
+        type="button"
+        className={styles.trigger}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="visually-hidden">Account menu: </span>
+        <span className={styles.avatar} aria-hidden="true">
+          {initials}
+        </span>
+        <span className={styles.who}>
+          <strong>{user.displayName}</strong>
+          <small>{roles}</small>
+        </span>
+      </button>
+    </div>
+  );
+}

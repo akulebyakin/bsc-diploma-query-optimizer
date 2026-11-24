@@ -1,0 +1,55 @@
+.withPane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--size-detail-pane);
+  gap: var(--spacing-16);
+  align-items: start;
+}
+
+.list {
+  min-width: 0;
+}
+
+.pane {
+  position: sticky;
+  top: var(--spacing-16);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  padding: var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  animation: slide-in var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.paneActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.paneActions > span {
+  display: inline-flex;
+  gap: var(--spacing-4);
+}
+
+.fullPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  max-width: 820px;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--motion-distance));
+  }
+}
+
+.paneChips {
+  display: inline-flex;
+  gap: var(--spacing-8);
+}

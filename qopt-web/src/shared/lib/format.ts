@@ -1,0 +1,54 @@
+const numberFormat = new Intl.NumberFormat('en-US');
+const dateTime = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const dateOnly = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const timeOnly = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/** 1840 -> "1,840" (spec examples use a comma as thousands separator). */
+export const formatCount = (n: number): string => numberFormat.format(n);
+/** 0.62 -> "62%" */
+export const formatShare = (share: number): string => `${Math.round(share * 100)}%`;
+/** 14.234 -> "14.2 ms" */
+export const formatMs = (ms: number): string => `${ms.toFixed(ms < 1 ? 2 : 1)} ms`;
+/** 4.58 -> "4.6x faster"; below 1 -> "1.3x slower" */
+export const formatSpeedup = (speedup: number): string =>
+  speedup >= 1 ? `${speedup.toFixed(1)}x faster` : `${(1 / speedup).toFixed(1)}x slower`;
+/** "23 Nov 2026, 10:12" */
+export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
+export const formatDate = (iso: string): string => dateOnly.format(new Date(iso));
+export const formatTime = (iso: string): string => timeOnly.format(new Date(iso));
+/** 1.2e9 bytes -> "1.1 GB" */
+export function formatBytes(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit] ?? 'B'}`;
+}
+/** 42 -> "0:42", 135 -> "2:15" */
+export function formatElapsed(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+/** 1..n booleans -> "4-6, 8-10" positions (1-based) of the true entries. */
+export function describeRanges(flags: readonly boolean[]): string {
+  const parts: string[] = [];
+  let start = -1;
+  flags.forEach((flag, i) => {
+    if (flag && start < 0) start = i;
+    if ((!flag || i === flags.length - 1) && start >= 0) {
+      const end = flag ? i : i - 1;
+      parts.push(start === end ? `${start + 1}` : `${start + 1}-${end + 1}`);
+      start = -1;
+    }
+  });
+  return parts.join(', ');
+}

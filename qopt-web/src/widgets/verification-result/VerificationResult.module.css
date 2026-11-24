@@ -1,0 +1,345 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--size-summary-column);
+  gap: var(--spacing-24);
+  align-items: start;
+}
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  min-width: 0;
+}
+
+.line {
+  color: var(--color-text-secondary);
+}
+
+.chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  padding: var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+}
+
+.chartTitle {
+  font: var(--type-title);
+}
+
+.plot {
+  width: 100%;
+  min-height: 150px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-16);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.markBefore {
+  fill: var(--color-border-control);
+}
+
+.markAfter {
+  fill: var(--color-success-strong);
+}
+
+.certainty {
+  width: 100%;
+  height: auto;
+  max-width: 640px;
+}
+
+.band {
+  fill: var(--color-neutral-bg);
+  stroke: var(--color-border-control);
+  stroke-dasharray: 3 3;
+}
+
+.axis {
+  stroke: var(--color-border-control);
+}
+
+.axisText {
+  font: var(--type-caption);
+  fill: var(--color-text-secondary);
+}
+
+.interval {
+  stroke: var(--color-text-primary);
+  stroke-width: 2;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.checks li svg {
+  color: var(--color-success-strong);
+}
+
+.ratioText {
+  font: var(--type-body-strong);
+  fill: var(--color-success-text);
+}
+
+.axisCaption {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.linkButton {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--type-body-strong);
+  cursor: pointer;
+}
+
+.linkButton[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.explain {
+  color: var(--color-text-secondary);
+  max-width: 72ch;
+}
+
+.section {
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  padding: var(--spacing-12) var(--spacing-16);
+}
+
+.section summary {
+  cursor: pointer;
+  font: var(--type-body-strong);
+}
+
+.section[open] summary {
+  margin-bottom: var(--spacing-12);
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-12);
+}
+
+.plans h3 {
+  margin-bottom: var(--spacing-4);
+}
+
+.plans pre {
+  margin: 0;
+  padding: var(--spacing-12);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-subtle);
+  overflow-x: auto;
+}
+
+.conditions {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spacing-8) var(--spacing-16);
+  margin: 0;
+}
+
+.conditions dt {
+  color: var(--color-text-secondary);
+}
+
+.conditions dd {
+  margin: 0;
+}
+
+.digest {
+  font: var(--type-code);
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  position: sticky;
+  top: var(--spacing-16);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+}
+
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  animation: fade-in var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.next {
+  color: var(--color-text-secondary);
+}
+
+.metrics {
+  margin: 0;
+}
+
+.safety {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary {
+    position: static;
+    order: -1;
+  }
+
+  .plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.markMedian {
+  fill: var(--color-text-primary);
+}
+
+.verdictBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  padding: var(--spacing-16);
+  border-radius: var(--radius-card);
+  animation: fade-in var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.verdictTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: var(--type-display);
+}
+
+.verdictTitle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.neutral {
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
+}
+
+.danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.verdictBox p {
+  color: var(--color-text-primary);
+}
+
+.detailsCard {
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  padding: 0 var(--spacing-16);
+}
+
+.detailsCard > details + details {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.detailsCard summary {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: 44px;
+  cursor: pointer;
+  font: var(--type-body-strong);
+  list-style: none;
+}
+
+.detailsCard summary::-webkit-details-marker {
+  display: none;
+}
+
+.summaryMeta {
+  margin-left: auto;
+  font: var(--type-body);
+  color: var(--color-text-secondary);
+}
+
+.detailsCard summary svg {
+  transition: transform var(--motion-duration-base) var(--motion-ease-in-out);
+}
+
+.detailsCard details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.detailsCard details[open] > :not(summary) {
+  margin-bottom: var(--spacing-16);
+}
