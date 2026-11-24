@@ -81,4 +81,85 @@ class NPlusOneAdvisorTest {
         assertThat(NPlusOneAdvisor.advise(finding("select * from visits v join pets p on p.id = v.pet_id"
                 + " where p.owner_id = ?", null, 10), Optional.empty())).isEmpty();
     }
+
+    @Test
+    void statementWithoutFromOrWhereGivesNoFix() {
+        assertThat(NPlusOneAdvisor.advise(finding("select pg_sleep(?)", null, 10), Optional.empty())).isEmpty();
+        assertThat(NPlusOneAdvisor.firstTable("select 1")).isEmpty();
+    }
+
+    @Test
+    void qualifierMayBeTheTableNameInAnyCase() {
+        NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.advise(finding("select * from visits where VISITS.pet_id = ?",
+                null, 10), Optional.empty()).orElseThrow();
+        assertThat(fix.fkColumn()).isEqualTo("pet_id");
+        assertThat(fix.afterSqlTemplate()).isEqualTo("select * from visits where VISITS.pet_id in ({ids})");
+    }
+
+    @Test
+    void quotedIdentifiersAreUnquoted() {
+        NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.advise(finding(
+                "select * from \"Pet \"\"Visits\"\"\" v where v.\"Pet_Id\" = ?", null, 10), Optional.empty())
+                .orElseThrow();
+        assertThat(fix.childTable()).isEqualTo("Pet \"Visits\"");
+        assertThat(fix.fkColumn()).isEqualTo("Pet_Id");
+    }
+
+    @Test
+    void unknownParentIsNamedAsSuch() {
+        NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.advise(finding("select * from visits v where v.pet_id = ?", null,
+                10), Optional.empty()).orElseThrow();
+        assertThat(fix.parentTable()).isNull();
+        assertThat(fix.association()).isEqualTo("? -> visits.pet_id");
+        assertThat(fix.ormChanges().get(0).text()).isEqualTo("Annotate the collection of visits rows mapped by"
+                + " foreign key visits.pet_id on the entity of table (parent) with @BatchSize(size = 16)");
+        assertThat(fix.summary()).startsWith("N+1 on ? -> visits.pet_id: up to 10 statements per request at"
+                + " OwnerController.processFindForm():112;");
+    }
+
+    @Test
+    void batchSizeIsTheNextPowerOfTwoBetween16And256() {
+        assertThat(NPlusOneAdvisor.batchSize(1)).isEqualTo(16);
+        assertThat(NPlusOneAdvisor.batchSize(16)).isEqualTo(16);
+        assertThat(NPlusOneAdvisor.batchSize(17)).isEqualTo(32);
+        assertThat(NPlusOneAdvisor.batchSize(128)).isEqualTo(128);
+        assertThat(NPlusOneAdvisor.batchSize(129)).isEqualTo(256);
+        assertThat(NPlusOneAdvisor.batchSize(10_000)).isEqualTo(256);
+    }
+
+    @Test
+    void expandNeedsAtLeastOneId() {
+        assertThat(NPlusOneAdvisor.expand("x in ({ids})", 1)).isEqualTo("x in (?)");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NPlusOneAdvisor.expand("x in ({ids})", 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void firstTableAliasIsNotAKeyword() {
+        assertThat(NPlusOneAdvisor.firstTable("select * from visits")).contains(
+                new NPlusOneAdvisor.TableRef("visits", null));
+        assertThat(NPlusOneAdvisor.firstTable("select * from visits WHERE id = ?")).contains(
+                new NPlusOneAdvisor.TableRef("visits", null));
+        assertThat(NPlusOneAdvisor.firstTable("select * from s.visits as v")).contains(
+                new NPlusOneAdvisor.TableRef("s.visits", "v"));
+    }
+
+    @Test
+    void codeLocationText() {
+        String sql = "select * from visits v where v.pet_id = ?";
+        java.util.function.Function<StatementRow.Location, String> joinFetch = location -> NPlusOneAdvisor.advise(
+                new NPlusOneFinding("GET /", "f", sql, "p", null, 10, 10, 10, 1, 1, 1.0, location), Optional.empty())
+                .orElseThrow().ormChanges().get(2).text();
+        assertThat(joinFetch.apply(new StatementRow.Location("Repo", "load", 0))).contains("at Repo.load():0,");
+        assertThat(joinFetch.apply(new StatementRow.Location("a.b.Repo", "load", -1))).contains("at Repo.load(),");
+        assertThat(joinFetch.apply(new StatementRow.Location("a.b.Repo", "load", null))).contains("at Repo.load(),");
+        assertThat(joinFetch.apply(new StatementRow.Location(null, "load", 3)))
+                .contains("at an unknown code location,");
+        assertThat(joinFetch.apply(null)).contains("at an unknown code location,");
+    }
+
+    @Test
+    void whereWithoutFromGivesNoFix() {
+        assertThat(NPlusOneAdvisor.advise(finding("select ? where 1 = ?", null, 10), Optional.empty())).isEmpty();
+    }
 }

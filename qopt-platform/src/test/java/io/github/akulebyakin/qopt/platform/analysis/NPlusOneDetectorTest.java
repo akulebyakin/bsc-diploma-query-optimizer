@@ -128,4 +128,81 @@ class NPlusOneDetectorTest {
         assertThat(NPlusOneDetector.median(List.of(14, 17))).isEqualTo(15.5);
         assertThat(NPlusOneDetector.median(List.of(17, 10, 14))).isEqualTo(14.0);
     }
+
+    @Test
+    void thresholdOfOneIsAccepted() {
+        Rows rows = new Rows().add("r1", Rows.PETS_SQL).add("r1", Rows.VISITS_SQL);
+        assertThat(NPlusOneDetector.detect(rows.list(), 1)).extracting(NPlusOneFinding::sql)
+                .containsExactly(Rows.VISITS_SQL);
+    }
+
+    @Test
+    void emptyRequestsAndRequestsWithoutIdAreIgnored() {
+        NPlusOneDetector detector = new NPlusOneDetector(2);
+        detector.acceptRequest(List.of());
+        Rows outside = new Rows().add(null, "GET /owners", Rows.PETS_SQL, 1);
+        for (int i = 0; i < 3; i++) {
+            outside.add(null, "GET /owners", Rows.VISITS_SQL, 1);
+        }
+        detector.acceptRequest(outside.list());
+        assertThat(detector.findings(java.util.Map.of())).isEmpty();
+    }
+
+    @Test
+    void parentIsTheStatementBeforeTheFirstRepeatNotAfterIt() {
+        Rows rows = new Rows().add("r1", Rows.OWNERS_SQL).add("r1", Rows.VISITS_SQL).add("r1", Rows.PETS_SQL);
+        for (int i = 0; i < 9; i++) {
+            rows.add("r1", Rows.VISITS_SQL);
+        }
+        assertThat(NPlusOneDetector.detect(rows.list(), 10)).singleElement()
+                .satisfies(f -> assertThat(f.parentSql()).isEqualTo(Rows.OWNERS_SQL));
+    }
+
+    @Test
+    void parentTiesGoToTheParentSeenFirst() {
+        // two requests, each 10 visits statements; one after pets, one after owners: one each, pets seen first
+        Rows rows = new Rows().add("a", Rows.PETS_SQL);
+        for (int i = 0; i < 10; i++) {
+            rows.add("a", Rows.VISITS_SQL);
+        }
+        rows.add("b", Rows.OWNERS_SQL);
+        for (int i = 0; i < 10; i++) {
+            rows.add("b", Rows.VISITS_SQL);
+        }
+        assertThat(NPlusOneDetector.detect(rows.list(), 10)).singleElement().satisfies(f -> {
+            assertThat(f.parentSql()).isEqualTo(Rows.PETS_SQL);
+            assertThat(f.parentFingerprint()).isEqualTo(Fingerprints.of(Rows.PETS_SQL));
+        });
+    }
+
+    @Test
+    void withoutEndpointTimeOrKnownLocationTheShareIsZeroAndTheLocationUnknown() {
+        NPlusOneDetector detector = new NPlusOneDetector(3);
+        java.util.List<StatementRow> request = new java.util.ArrayList<>();
+        request.add(new StatementRow(1, "r", "GET /x", 5, Rows.PETS_SQL, Fingerprints.of(Rows.PETS_SQL), null));
+        for (int i = 0; i < 3; i++) {
+            request.add(new StatementRow(2 + i, "r", "GET /x", 5, Rows.VISITS_SQL, Fingerprints.of(Rows.VISITS_SQL),
+                    new StatementRow.Location(null, "m", 1)));
+        }
+        detector.acceptRequest(request);
+        assertThat(detector.findings(java.util.Map.of())).singleElement().satisfies(f -> {
+            assertThat(f.shareOfEndpointTime()).isZero();
+            assertThat(f.durationNanos()).isEqualTo(15);
+            assertThat(f.location()).isEqualTo(StatementRow.Location.UNKNOWN);
+        });
+    }
+
+    @Test
+    void findingsAreOrderedByShareOfEndpointTimeLargestFirst() {
+        Rows rows = new Rows();
+        rows.add("a", "GET /small", Rows.PETS_SQL, 100);
+        rows.add("b", "GET /large", Rows.PETS_SQL, 1);
+        for (int i = 0; i < 3; i++) {
+            rows.add("a", "GET /small", Rows.VISITS_SQL, 1);
+            rows.add("b", "GET /large", Rows.VISITS_SQL, 100);
+        }
+        // small: 3 of 103; large: 300 of 301
+        assertThat(NPlusOneDetector.detect(rows.list(), 3)).extracting(NPlusOneFinding::endpoint)
+                .containsExactly("GET /large", "GET /small");
+    }
 }

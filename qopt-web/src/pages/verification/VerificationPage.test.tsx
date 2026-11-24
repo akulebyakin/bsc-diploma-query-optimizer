@@ -1,0 +1,192 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { db } from '@/mocks/db';
+import { server } from '@/mocks/server';
+import type { Verification } from '@/shared/api';
+import { ERR, I } from '@/shared/config/messages';
+import { renderApp } from '@/test/render';
+
+const oneUrl = '*/api/v1/verifications/:id';
+
+function verification(patch: Partial<Verification>): Verification {
+  return {
+    id: 500,
+    suggestionId: 206,
+    suggestionTitle: 'Add an index on visits.pet_id',
+    problemId: 105,
+    status: 'RUNNING',
+    requestedAt: new Date().toISOString(),
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    requestedBy: 'D. K.',
+    repetitions: 10,
+    queuePosition: null,
+    step: null,
+    run: null,
+    secondsLeft: null,
+    failureReason: null,
+    verdict: null,
+    ...patch,
+  };
+}
+
+function serve(v: Verification) {
+  server.use(http.get(oneUrl, () => HttpResponse.json(v)));
+}
+
+describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
+  it('shows the verdict, the numbers, both charts and the measured runs', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Verification result' })).toBeInTheDocument();
+    const summary = await screen.findByRole('complementary', { name: 'Summary and decision' });
+    expect(within(summary).getAllByText('Improves')[0]).toBeInTheDocument();
+    expect(within(summary).getByText('4.6x faster')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /10 runs before the change, median 14.2 ms/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Ratio after to before 0.22/ })).toBeInTheDocument();
+    expect(screen.getByText(/Fix: @BatchSize/)).toBeInTheDocument();
+
+    await user.click(screen.getByText('Measured runs'));
+    const runs = screen.getByRole('table', { name: /Measured runs/ });
+    // 10 runs before and 10 after, plus the header row.
+    expect(within(runs).getAllByRole('row')).toHaveLength(21);
+    expect(screen.getByText('Conditions of the run')).toBeInTheDocument();
+    expect(document.title).toBe('Verification result - Query Optimizer');
+  });
+
+  it('offers "Verify again with more runs" for an inconclusive result and blocks Accept', async () => {
+    renderApp('/projects/1/verifications/302', { as: 'tech.lead@example.org' });
+    expect(await screen.findByRole('link', { name: 'Verify again with more runs' })).toHaveAttribute(
+      'href',
+      '/projects/1/suggestions/203/verify',
+    );
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    expect(screen.getByText(I.I08)).toBeInTheDocument();
+  });
+
+  it('shows the decision panel without buttons to a developer (SC3, role table 3.3)', async () => {
+    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+    const panel = await screen.findByRole('region', { name: 'Decision' });
+    expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('list', { name: 'History' })).toBeInTheDocument();
+  });
+
+  it('lets the tech lead accept, then reopen the decision', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/verifications/301', { as: 'tech.lead@example.org' });
+    const panel = await screen.findByRole('region', { name: 'Decision' });
+    await user.click(within(panel).getByRole('button', { name: 'Accept' }));
+    const dialog = screen.getByRole('dialog', { name: 'Accept this suggestion?' });
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'Clear gain.');
+    await user.click(within(dialog).getByRole('button', { name: 'Accept' }));
+    expect(
+      await screen.findByText('Suggestion accepted. Apply the change in your code or a migration.'),
+    ).toBeInTheDocument();
+    expect(await within(panel).findByRole('button', { name: 'Reopen decision' })).toBeInTheDocument();
+    expect(db.suggestions.find((s) => s.id === 201)?.status).toBe('ACCEPTED');
+
+    await user.click(within(panel).getByRole('button', { name: 'Reopen decision' }));
+    const confirm = screen.getByRole('dialog', { name: 'Reopen the decision?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Reopen' }));
+    expect(await within(panel).findByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(db.suggestions.find((s) => s.id === 201)?.status).toBe('VERIFIED');
+  });
+});
+
+describe('VerificationPage: progress (SCR-08)', () => {
+  it('shows a new verification as queued, then lets its author cancel it (C-03, I-07)', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/suggestions/206/verify', { as: 'developer@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Start verification' }));
+    expect(await screen.findByText(/Waiting for a free worker\. 1 verification ahead\./)).toBeInTheDocument();
+    expect(document.title).toBe('Verification progress - Query Optimizer');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel verification' }));
+    const dialog = screen.getByRole('dialog', { name: 'Cancel this verification?' });
+    // The safe choice gets the focus (6.5).
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Keep running' })).toHaveFocus());
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel verification' }));
+    expect(await screen.findByText(I.I07)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Verify again' })).toHaveAttribute(
+      'href',
+      '/projects/1/suggestions/206/verify',
+    );
+  });
+
+  it('keeps the verification running when the confirmation is declined', async () => {
+    const user = userEvent.setup();
+    serve(verification({ status: 'QUEUED', queuePosition: 3 }));
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    expect(await screen.findByText(/3 verifications ahead\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel verification' }));
+    await user.click(screen.getByRole('button', { name: 'Keep running' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/3 verifications ahead\./)).toBeInTheDocument();
+  });
+
+  it('shows the current step, the run and the time left of a running verification', async () => {
+    serve(verification({ step: 2, run: 3, secondsLeft: 125 }));
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    expect(
+      await screen.findByText('Step 2 of 4: Running without the change, run 3 of 10'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('About 2 min left')).toBeInTheDocument();
+    const bar = screen.getByRole('progressbar', { name: 'Verification progress' });
+    const value = Number(bar.getAttribute('aria-valuenow'));
+    // Step 2 of 4 lies in the second quarter of the bar.
+    expect(value).toBeGreaterThan(25);
+    expect(value).toBeLessThan(50);
+    const steps = screen.getAllByRole('listitem');
+    expect(steps.find((s) => s.getAttribute('aria-current') === 'step')).toHaveTextContent(
+      'Run the workload 10 times without the change',
+    );
+  });
+
+  it('says less than a minute is left near the end', async () => {
+    serve(verification({ step: 3, run: 9, secondsLeft: 20 }));
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    expect(await screen.findByText('Less than a minute left')).toBeInTheDocument();
+  });
+
+  it('hides "Cancel verification" from a developer for someone else\'s verification', async () => {
+    serve(verification({ step: 1, requestedBy: 'D. B.' }));
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel verification' })).not.toBeInTheDocument();
+  });
+
+  it('shows "Cancel verification" to a tech lead for any verification', async () => {
+    serve(verification({ step: 1, requestedBy: 'D. B.' }));
+    renderApp('/projects/1/verifications/500', { as: 'tech.lead@example.org' });
+    expect(await screen.findByRole('button', { name: 'Cancel verification' })).toBeInTheDocument();
+  });
+
+  it('shows ERR-10 with "Try again" for a failed verification', async () => {
+    renderApp('/projects/1/verifications/305', { as: 'developer@example.org' });
+    const failure = db.verifications.find((v) => v.id === 305)!.failureReason!;
+    expect(await screen.findByText(ERR.ERR10(failure))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute(
+      'href',
+      '/projects/1/suggestions/202/verify',
+    );
+    expect(screen.getByRole('link', { name: 'Back to problem' })).toHaveAttribute(
+      'href',
+      '/projects/1/problems/101',
+    );
+  });
+
+  it('shows ERR-12 for a verification the platform refused to start', async () => {
+    serve(verification({ status: 'REFUSED', failureReason: 'the workload is empty' }));
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    expect(await screen.findByText(ERR.ERR12('the workload is empty'))).toBeInTheDocument();
+  });
+
+  it('shows "Page not found" for an unknown verification', async () => {
+    renderApp('/projects/1/verifications/999', { as: 'developer@example.org' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
+  });
+});

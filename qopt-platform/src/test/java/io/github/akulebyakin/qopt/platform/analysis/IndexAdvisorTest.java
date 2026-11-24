@@ -177,4 +177,67 @@ class IndexAdvisorTest {
         assertThat(firstName).hasSize(63).isNotEqualTo(secondName);
         assertThat(secondName).hasSize(63);
     }
+
+    @Test
+    void reasonForAPrefixLikeWithoutPatternClassNamesTheType() {
+        Map<String, Column> cols = new LinkedHashMap<>(columns("en_US.utf8"));
+        cols.put("label", new Column("label", "name", "c", "en_US.utf8"));
+        Advice name = IndexAdvisor.advise(OWNERS, List.of(new Predicate("label", Kind.LIKE, 1)), cols,
+                prefixShapes(), List.of());
+        assertThat(name.reason()).isEqualTo("prefix LIKE on label of type name has no pattern operator class");
+        Advice citext = IndexAdvisor.advise(OWNERS, List.of(new Predicate("nick", Kind.LIKE, 1)), cols,
+                prefixShapes(), List.of());
+        assertThat(citext.reason()).isEqualTo("prefix LIKE on nick of type citext has no pattern operator class"
+                + " (citext compares case-insensitively)");
+        // an equality column still gives a candidate; the skipped LIKE stays as the reason
+        Advice withEquality = IndexAdvisor.advise(OWNERS, List.of(new Predicate("nick", Kind.LIKE, 1),
+                new Predicate("city", Kind.EQUALITY, 2)), cols, prefixShapes(), List.of());
+        assertThat(withEquality.candidate()).isPresent();
+        assertThat(withEquality.reason()).startsWith("prefix LIKE on nick");
+    }
+
+    @Test
+    void aColumnComparedForEqualityIsNotAlsoTheRangeColumn() {
+        Advice advice = IndexAdvisor.advise(OWNERS, List.of(new Predicate("city", Kind.RANGE, 1),
+                new Predicate("city", Kind.EQUALITY, 2)), columns("en_US.utf8"), NO_SHAPES, List.of());
+        assertThat(advice.candidate()).hasValueSatisfying(c -> {
+            assertThat(c.columns()).containsExactly(new IndexAdvisor.IndexColumn("city", null));
+            assertThat(c.equalityColumns()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void anIndexWithFewerColumnsDoesNotCoverButALongerOneWithTheSameLeadingColumnsDoes() {
+        List<Predicate> cityAndCreated = List.of(new Predicate("city", Kind.EQUALITY, 1),
+                new Predicate("created", Kind.RANGE, 2));
+        Index cityOnly = new Index("city_only", "btree", true, false, List.of("city"), List.of("text_ops"));
+        assertThat(IndexAdvisor.advise(OWNERS, cityAndCreated, columns("en_US.utf8"), NO_SHAPES, List.of(cityOnly))
+                .candidate()).isPresent();
+
+        // equality-only candidate (city): an index (city, id) already serves it
+        Index cityId = new Index("city_id", "btree", true, false, List.of("city", "id"),
+                List.of("text_ops", "int4_ops"));
+        Advice covered = IndexAdvisor.advise(OWNERS, List.of(new Predicate("city", Kind.EQUALITY, 1)),
+                columns("en_US.utf8"), NO_SHAPES, List.of(cityId));
+        assertThat(covered.candidate()).isEmpty();
+        assertThat(covered.reason()).isEqualTo("existing index city_id already covers the columns");
+        // a plain range column is not served by a pattern operator class (no < or > operators)
+        Index cityCreatedPattern = new Index("p", "btree", true, false, List.of("city", "created"),
+                List.of("text_ops", "text_pattern_ops"));
+        assertThat(IndexAdvisor.covers(cityCreatedPattern, List.of(new IndexAdvisor.IndexColumn("city", null),
+                new IndexAdvisor.IndexColumn("created", null)), 1)).isFalse();
+    }
+
+    @Test
+    void indexNameOfExactly63CharactersIsKeptAndOneMoreIsCut() {
+        // "qopt_" (5) + table + "_c" (2) + "_idx" (4) = 63 for a table name of 52 characters
+        String table52 = "t".repeat(52);
+        String kept = IndexAdvisor.ddl(new Table(1, "public", table52, 1),
+                List.of(new IndexAdvisor.IndexColumn("c", null))).split("\"")[1];
+        assertThat(kept).isEqualTo("qopt_" + table52 + "_c_idx").hasSize(63);
+        String cut = IndexAdvisor.ddl(new Table(1, "public", table52 + "t", 1),
+                List.of(new IndexAdvisor.IndexColumn("c", null))).split("\"")[1];
+        String full = "qopt_" + table52 + "t_c_idx";
+        assertThat(cut).hasSize(63).isEqualTo(full.substring(0, 54) + "_" + Fingerprints.sha256(full).substring(0, 8));
+    }
 }
