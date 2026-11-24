@@ -213,7 +213,7 @@ describe('App shell', () => {
       renderApp('/projects/1/problems', { as: 'admin@example.org' });
       const tabs = await screen.findByRole('navigation', { name: 'Sections' });
       expect(within(tabs).getAllByRole('link')).toHaveLength(5);
-      expect(within(tabs).getByRole('link', { name: 'Administration' })).toHaveTextContent('Admin');
+      expect(within(tabs).getByRole('link', { name: 'Admin, Administration' })).toHaveTextContent('Admin');
     });
 
     it('shows a side rail on a tablet that expands to labels and remembers it', async () => {

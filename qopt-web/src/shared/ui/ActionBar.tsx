@@ -7,5 +7,9 @@ import styles from './ActionBar.module.css';
  * reach, above the tab bar and above the on-screen keyboard (--keyboard-inset), so Submit is never covered.
  */
 export function ActionBar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx(styles.bar, className)}>{children}</div>;
+  return (
+    <div className={cx(styles.bar, className)} data-action="">
+      {children}
+    </div>
+  );
 }

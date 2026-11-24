@@ -22,3 +22,11 @@
   font: var(--type-body-strong);
   border-bottom-color: var(--color-indicator);
 }
+
+@media (--touch) {
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
+}

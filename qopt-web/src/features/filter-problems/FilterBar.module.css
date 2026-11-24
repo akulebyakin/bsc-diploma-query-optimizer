@@ -16,7 +16,7 @@
   border-radius: var(--radius-control);
   background: var(--color-bg-surface);
   color: var(--color-text-secondary);
-  min-width: 13.75rem;
+  min-width: min(13.75rem, 100%);
 }
 
 .search:focus-within {
@@ -36,5 +36,17 @@
 @container filters (width < 36rem) {
   .search {
     width: 100%;
+  }
+}
+
+/* The whole 44 px box is the input on touch screens, not only the line of text. */
+.search input {
+  align-self: stretch;
+}
+
+@media (--touch) {
+  .search {
+    height: auto;
+    min-height: calc(var(--size-target-min) + 2px);
   }
 }

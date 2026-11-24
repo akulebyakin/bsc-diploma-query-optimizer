@@ -149,8 +149,20 @@
 
   .stack .table td[data-label]::before {
     content: attr(data-label);
+    flex: none;
     font: var(--type-caption);
     color: var(--color-text-secondary);
+  }
+
+  /* Long class and method names wrap instead of running out of the card. */
+  .stack .table td {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .stack .table td.code {
+    text-align: right;
   }
 
   .stack .selected td:first-child {
@@ -169,6 +181,16 @@
   /* The row link fills its line: a 44 px target on touch screens. */
   .stack .rowLink {
     display: flex;
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
+}
+
+/* Touch screens: sort buttons and row links are 44 px high wherever the table is shown. */
+@media (--touch) {
+  .sort,
+  .rowLink {
+    display: inline-flex;
     align-items: center;
     min-height: var(--size-target-min);
   }

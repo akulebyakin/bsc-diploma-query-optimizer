@@ -124,6 +124,7 @@
 
 .metric {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--spacing-12);
@@ -139,7 +140,9 @@
   margin: 0;
   display: flex;
   align-items: baseline;
-  gap: var(--spacing-8);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--spacing-8);
   text-align: right;
   white-space: nowrap;
 }
@@ -156,4 +159,17 @@
 
 .metric:last-child {
   border-bottom: 0;
+}
+
+/* Touch screens (ADR 0014): breadcrumb links are navigation, not words in a sentence, so they get 44 px. */
+@media (--touch) {
+  .breadcrumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
+
+  .breadcrumbs li {
+    align-items: center;
+  }
 }

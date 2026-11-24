@@ -40,3 +40,12 @@ export function useNavItems(): { items: NavItem[]; projectId: number } {
     items.push({ to: '/admin', label: 'Administration', shortLabel: 'Admin', icon: 'users' });
   return { items, projectId };
 }
+
+/**
+ * Accessible name of a tab: the section name, starting with the visible word when the visible label is not a
+ * whole word of it ("Admin, Administration"), so voice control users can say what they see (WCAG 2.5.3).
+ */
+export function tabName(item: NavItem): string {
+  const words = item.label.toLowerCase().split(' ');
+  return words.includes(item.shortLabel.toLowerCase()) ? item.label : `${item.shortLabel}, ${item.label}`;
+}
