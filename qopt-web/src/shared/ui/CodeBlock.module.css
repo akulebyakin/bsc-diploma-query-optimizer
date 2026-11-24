@@ -8,12 +8,20 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--spacing-4);
   padding: var(--spacing-4) var(--spacing-4) 0 var(--spacing-12);
 }
 
+/* A long file name ("application.properties") breaks instead of pushing "Copy" out of the card on a watch. */
 .label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font: var(--type-caption);
   color: var(--color-text-secondary);
+}
+
+.head > :last-child {
+  flex: none;
 }
 
 .pre {

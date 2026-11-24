@@ -169,7 +169,7 @@ Only defects with a failing test or a recorded finding and a fixing commit are l
 | 1 | Registering a database copy with `QOPT_SNAPSHOT_DIR=.` (or `./`, `dumps/..`) ended in a `NullPointerException` (HTTP 500) instead of V-16, because the resolved file had no parent | SpotBugs `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`; reproduced by `SnapshotServiceFolderTest` (3 failures) | d716590 (PR #135) |
 | 2 | The mock API answered `GET /roles` and `DELETE /session` to a guest, although the contract requires a session | SPA contract test, guest check (`contract.test.ts`) | 5211861 (PR #134) |
 | 3 | A dialog opened within 50 ms after navigation lost its focus to the page title (keyboard and screen reader users would be moved out of the dialog) | `VerificationPage.test.tsx` failed in a loaded full run; cause found in `AppShell.useFocusOnNavigate`. Not reproduced in isolation (0 of 12 stressed runs), so the fix rests on the failure output and the code | daf5c8d (PR #130) |
-| 4 | Accessibility faults: invalid `autocomplete` on the e-mail field, forms without unique names, targets under 24 px, focus lost on a fast Escape after opening the problem pane, a mislabelled landmark | `AccessibilityTest` (IBM Equal Access engine, issue #63) | 3a6a0fb |
+| 4 | Accessibility faults: invalid `autocomplete` on the e-mail field, forms without unique names, targets under 24 px, focus lost on a fast Escape after opening the problem pane, a mislabelled landmark | `AccessibilityTest` (IBM Equal Access engine, issue #63; removed with the retired pages' check, ADR 0015) | 3a6a0fb |
 
 ### 9.2 Defects in the tests themselves
 | # | Defect | How it showed | Fix |

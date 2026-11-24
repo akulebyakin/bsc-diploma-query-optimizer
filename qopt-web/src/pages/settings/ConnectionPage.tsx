@@ -108,7 +108,12 @@ export function ConnectionPage() {
               {connection.data ? `, created ${formatDate(connection.data.tokenCreatedAt)}` : null}
             </p>
             {can(user, 'createAccessKey') ? (
-              <Button variant="secondary" className={styles.dangerText} onClick={() => setConfirmKey(true)}>
+              <Button
+                variant="secondary"
+                className={styles.dangerText}
+                data-action=""
+                onClick={() => setConfirmKey(true)}
+              >
                 Create new key
               </Button>
             ) : null}

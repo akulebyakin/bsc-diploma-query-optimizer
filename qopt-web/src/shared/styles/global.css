@@ -9,7 +9,7 @@
 }
 
 html {
-  /* Text size of SCR-15 (90-150 %): every rem follows it, so text and layout grow together. */
+  /* Text size of SCR-16 (90-150 %): every rem follows it, so text and layout grow together. */
   font-size: calc(var(--display-scale, 1) * 100%);
   color: var(--color-text-primary);
   background: var(--color-bg-page);

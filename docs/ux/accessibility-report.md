@@ -1,11 +1,35 @@
 # Accessibility report (issue #63, NFR7)
 
-Checks of the implementation against the checklist of the UX specification, section 12 (WCAG 2.2 AA), on the four
-screens SCR-01 Sign in, SCR-05 Problems, SCR-07 Verify suggestion and SCR-09 Verification result. This report
-separates what was checked and how from what was not checked. A "Build" tick in section 12 is set only for a row
-with a recorded check below.
+Checks of the implementation against the checklist of the UX specification, section 12 (WCAG 2.2 AA). The user
+interface is the React single page application `qopt-web` (ADR 0011); its checks are in section 1 and run in
+`npm run verify` and in CI. Sections 2 to 4 and 6 to 8 record the first pass (23-24 Nov 2026) on the earlier
+server-rendered pages, which ADR 0011 retired; section 5 is the design review in Figma. The Java test of that pass
+was removed on 25 Nov 2026, so its results are a record of the faults found then, not evidence about `qopt-web`.
+This report separates what was checked and how from what was not checked.
 
-## 1. Method
+## 1. Current checks in `qopt-web`
+
+| Item | Value |
+|---|---|
+| Date | 25 Nov 2026 |
+| Browser | Chromium of Playwright 1.65.1, headless; device emulation of `qopt-web/playwright.config.ts` (11 devices, ADR 0014) |
+| Checker | axe-core 4.14.1 through `@axe-core/playwright` 4.14.0 (MPL-2.0, test scope), tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` |
+| Data | the mock API with the PetClinic demo data (`docs/api/openapi.yaml`) |
+| Modes | Light and Dark (`prefers-color-scheme`) |
+
+| Test | What it checks |
+|---|---|
+| `e2e/accessibility.spec.ts` | axe on sign-in, Problems with the detail pane, Verification result, Connection and Suggestions in Light and Dark (10 runs); keyboard flow on Problems (Enter opens a problem, arrows step, Escape closes and focus returns to the row); motion stops with reduced motion; phone layout with the bottom tab bar and no sideways scroll |
+| `e2e/adaptive/accessibility.spec.ts` | axe on the 7 key screens (SCR-04, SCR-05, SCR-06, SCR-07, SCR-09 with and without the reject dialog, SCR-16) on the Mobile, Tablet and Desktop variants in Light and Dark (42 runs) |
+| `e2e/adaptive/layout.spec.ts` | on 11 emulated devices: nothing overflows sideways, overlaps or is clipped; touch targets at least 44 x 44 CSS px on touch screens (the five-icon row of the watch: 44 px high, at least 36 px wide, `docs/adaptive-ui/README.md`) |
+| `e2e/adaptive/zoom.spec.ts` | 200 % and 400 % zoom (WCAG 1.4.4 and 1.4.10): no content or function is lost and the page does not scroll sideways |
+| Component tests (Vitest, Testing Library) | accessible names, roles, `aria-sort`, dialogs, live regions and error texts of each component and page |
+
+**Result (25 Nov 2026):** no axe violation in any of the 52 runs; the layout, target and zoom checks pass on every
+device. Not covered by these checks: a screen reader, Windows high contrast mode and the non-text contrast of the
+rendered charts (section 7 lists what is needed).
+
+## 2. Earlier pass on the retired server-rendered pages: method
 
 | Item | Value |
 |---|---|
@@ -13,15 +37,14 @@ with a recorded check below.
 | Build | branch `feat/ui-accessibility` (issue #63) on top of the merged UI issues #59-#62 |
 | Browser | Chromium 156.0.8078.4, headless, through Playwright for Java 1.64.0 (Apache-2.0, test scope) |
 | Checker | IBM Equal Access accessibility checker engine 4.0.34 (`accessibility-checker-engine`, Apache-2.0), rule set `WCAG_2_2` (WCAG 2.2 A and AA), vendored in `qopt-platform/src/test/resources/a11y/ibm-equal-access/` |
-| Test | `qopt-platform/src/test/java/.../web/AccessibilityTest.java`, part of `./mvnw test`, so it runs in the CI job `build` (no Docker) |
+| Test | `AccessibilityTest` (Java), part of `./mvnw test` at the time; removed on 25 Nov 2026 with the retired pages' check |
 | Data | values of the demo seed (`docs/database/sql/20_test_data.sql`): project petclinic-demo, its three problems, the batch-fetching suggestion with the verdict Improves |
 | Screen states | SCR-01 empty and with ERR-01; SCR-05 list and with the detail pane; SCR-07 form and with V-08; SCR-09 result as tech lead (runs and conditions open) and with the reject dialog showing V-10 |
 | Modes | Light and Dark (`prefers-color-scheme`) for the automated check; Light for the other checks |
-| Screen reader | not used in this pass (see section 6) |
+| Screen reader | not used in this pass (see section 7) |
 
-The browser asks for every page, style sheet, script, font and htmx request; the test answers with MockMvc, so the
-real templates, CSS, JavaScript and htmx run, without a database. Each run writes its findings to
-`qopt-platform/target/a11y/` (kept as the CI artifact `accessibility-findings`).
+The browser asked for every page, style sheet, script, font and partial page update; the test answered with
+MockMvc, so the real templates, CSS and JavaScript ran, without a database.
 
 Since the motion of section 6.7 (24 Nov 2026), every screen check first waits until the entrance transitions have
 finished, so contrast, focus and geometry are checked in the resting state.
@@ -30,7 +53,7 @@ A negative control (`engineFindsKnownFaults`) checks a page with an image withou
 label and text with low contrast; the engine reports all three. Every screen check also asserts that more than 50
 rule results came back, so "no violations" means the rules ran.
 
-## 2. Automated check (row 25, NFR7)
+## 3. Automated check (row 25, NFR7)
 
 **Result: 0 violations on all 8 screen states in both modes (16 runs).**
 
@@ -55,7 +78,7 @@ The engine also lists "potential violations" that need a person to decide. Each 
 | `form_submit_button_exists` | 4 | filter form of SCR-05 | filters apply on change (5.5); without JavaScript a submit button appears (`<noscript>`) |
 | `style_highcontrast_visible` (manual) | 16 | all pages | Windows high contrast mode was not tested (no Windows machine in this pass) |
 
-## 3. Other automated checks (parts of the manual pass)
+## 4. Other automated checks (parts of the manual pass)
 
 | Test | What it checks | Result | Fixes made |
 |---|---|---|---|
@@ -64,7 +87,7 @@ The engine also lists "potential violations" that need a person to decide. Each 
 | `textSpacingCanBeIncreased` | line height 1.5, letter spacing 0.12 em, word spacing 0.16 em, paragraph spacing 2 em: nothing overflows the page | pass | - |
 | `focusIsVisibleOnEveryTabStop` | 60 Tab presses on SCR-01, SCR-05 with pane, SCR-07, SCR-09: focus indicator visible and element not covered | pass | - |
 | `targetsAreAtLeast24Pixels` | buttons, inputs, selects, summaries, tabs at least 24 x 24 px | pass after fixes | password "Show" toggle was 34 x 20 px; the `summary` of the details sections was 20 px high: both now at least 24 px |
-| `keyboardOnlyUse` | SCR-01 Tab order email, password, Show, Sign in, with `autocomplete` username and current-password; SCR-05 filter change keeps focus on the filter; Enter on a problem opens the pane, Escape closes it and focus returns to the row; SCR-09 reject dialog opens with Enter, focus never reaches the page behind it, Escape closes it and focus returns to the "Reject" button | pass after fix | pressing Escape within about 20 ms of the pane opening followed the close link as a plain link (full page load, focus lost); the close link is now bound by htmx first, and focus is restored after any swap that removed the focused element |
+| `keyboardOnlyUse` | SCR-01 Tab order email, password, Show, Sign in, with `autocomplete` username and current-password; SCR-05 filter change keeps focus on the filter; Enter on a problem opens the pane, Escape closes it and focus returns to the row; SCR-09 reject dialog opens with Enter, focus never reaches the page behind it, Escape closes it and focus returns to the "Reject" button | pass after fix | pressing Escape within about 20 ms of the pane opening followed the close link as a plain link (full page load, focus lost); the close link was then bound by the page script first, and focus was restored after any partial update that removed the focused element |
 | `motionIsShortAndStopsWithReduceMotion` (24 Nov 2026, replaces `reducedMotionStopsAnimation`) | on SCR-09 while the result loads and the reject dialog opens: the motion tokens are 120, 180 and 200 ms, no animation is longer than 200 ms, no chart or number is animated, buttons and the dialog use the tokens; with "reduce motion" every token is 0 ms, every running transition is at most 0.01 ms and the spinner stops | pass | - |
 | `relationshipsAndTextAlternatives` | every `aria-describedby` target exists; toast region and connection banner present; request strip has `role="img"` with the text of 5.6; both SCR-09 charts have `role="img"` with a description; runs table has 20 rows | pass | - |
 
@@ -72,7 +95,7 @@ Earlier recorded checks used below: `ProblemsPageTest`, `VerificationPagesTest`,
 (texts, errors, roles, `aria-sort`, dialogs re-opened with the input kept) and the keyboard walk-through of SCR-05
 in `docs/ux/ui/scr-05-keyboard-walkthrough.txt` (issue #60).
 
-## 4. Design review in Figma (page 07)
+## 5. Design review in Figma (page 07)
 
 Page 07 "Accessibility" of the Figma file holds one board per screen (SCR-01 default, SCR-05 with the detail pane,
 SCR-07 prefilled, SCR-09 tech lead view): a copy of the page 05 frame with numbered focus stops in document order,
@@ -97,7 +120,7 @@ rules. Images: `docs/ux/figma/accessibility/`.
   and SCR-09, and on SCR-09 the details summaries of the left column come before Accept and Reject; the SCR-07 frame
   shows a Copy button on the change block that the build does not have.
 
-## 5. Result per checklist row (section 12)
+## 6. Result per checklist row in the earlier pass (section 12)
 
 | # | Check | Result | Evidence |
 |---|---|---|---|
@@ -117,7 +140,7 @@ rules. Images: `docs/ux/figma/accessibility/`.
 | 14 | Confirmation for important actions | partly | C-01, C-02, C-04, C-05 built and tested; C-03 (cancel a verification) not built, open decision O1 |
 | 15 | Input not asked twice, kept after errors | pass | page tests: e-mail kept after ERR-01, project name, user form and reject reason kept after errors |
 | 16 | Password managers and paste | pass | `keyboardOnlyUse` (`autocomplete` values); no paste handlers in the templates or `app.js` |
-| 17 | Status messages announced without moving focus | not checked | needs a screen reader (section 6); live regions are present (`relationshipsAndTextAlternatives`) |
+| 17 | Status messages announced without moving focus | not checked | needs a screen reader (section 7); live regions are present (`relationshipsAndTextAlternatives`) |
 | 18 | Text alternatives of charts and the request strip | pass | `relationshipsAndTextAlternatives` |
 | 19 | Same navigation and names | pass | one layout for all pages; `structureOfEveryScreen` finds the same navigation on every shell page |
 | 20 | Filter change does not move focus | pass | `keyboardOnlyUse` |
@@ -125,9 +148,9 @@ rules. Images: `docs/ux/figma/accessibility/`.
 | 22 | Page language | pass | `structureOfEveryScreen` |
 | 23 | No flashing; short motion; reduce motion | pass | `motionIsShortAndStopsWithReduceMotion` (section 6.7 of the specification); no flashing content |
 | 24 | Name, role, value of custom controls | pass | engine ARIA rules, 0 violations; `aria-sort` and tabs asserted in `ProblemsPageTest`, `AdminPagesTest` |
-| 25 | No critical violations (NFR7) | pass | section 2 |
+| 25 | No critical violations (NFR7) | pass | section 3; in `qopt-web` section 1 |
 
-## 6. Not done in this pass
+## 7. Not done in this pass
 
 | Check | Why | What is needed |
 |---|---|---|
@@ -136,6 +159,6 @@ rules. Images: `docs/ux/figma/accessibility/`.
 | Non-text contrast of the rendered charts (row 2) | not measured by the engine | measure the chart marks and focus ring against their backgrounds in both modes |
 | Toast pause and session expiry (row 21) | not tested in this pass | add a browser test or record a manual check |
 
-## 7. Remaining violations and follow-up
+## 8. Remaining violations and follow-up
 
 No violation remains on the four screens. Open items are the unchecked rows above; none is a recorded failure.

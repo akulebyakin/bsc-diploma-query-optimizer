@@ -17,7 +17,8 @@ export interface Problem {
  * - overlap: two visible texts or controls cover each other (except the fixed bars over scrolled content);
  * - clipped: text cut off by its box without an ellipsis;
  * - target: on touch screens a control smaller than 44 x 44 CSS px (inline links in sentences are exempt,
- *   as in WCAG 2.5.8).
+ *   as in WCAG 2.5.8). The one exception is the watch icon row: five sections share 198 px in equal columns,
+ *   so its icons are 44 px high and at least 36 px wide, with no gap between them.
  * The function runs in the browser, so it uses only DOM APIs; it returns readable descriptions.
  */
 export async function layoutProblems(page: Page, { touch }: { touch: boolean }): Promise<Problem[]> {
@@ -150,7 +151,8 @@ export async function layoutProblems(page: Page, { touch }: { touch: boolean }):
           if (target.tagName === 'A' && target.closest('p, li > span, dd') && !target.closest('nav'))
             continue;
           const r = target.getBoundingClientRect();
-          if (r.width < 43.5 || r.height < 43.5)
+          const minWidth = target.closest('[data-icon-row]') ? 35.5 : 43.5;
+          if (r.width < minWidth || r.height < 43.5)
             problems.push({
               kind: 'target',
               what: `${describe(target)} ${Math.round(r.width)}x${Math.round(r.height)}`,

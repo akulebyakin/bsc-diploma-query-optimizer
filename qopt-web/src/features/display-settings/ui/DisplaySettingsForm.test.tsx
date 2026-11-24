@@ -6,7 +6,7 @@ import { DisplaySettingsForm } from './DisplaySettingsForm';
 const root = document.documentElement;
 const saved = () => (JSON.parse(localStorage.getItem('qopt.display') ?? '{}') as { state?: object }).state;
 
-describe('SCR-15 Display settings form', () => {
+describe('SCR-16 Display settings form', () => {
   afterEach(() => {
     root.removeAttribute('data-theme');
     root.removeAttribute('data-density');

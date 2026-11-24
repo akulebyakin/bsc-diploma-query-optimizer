@@ -5,7 +5,7 @@ export type ThemeChoice = 'system' | 'light' | 'dark';
 export type Density = 'comfortable' | 'compact';
 export type MotionChoice = 'system' | 'reduce';
 
-/** SCR-15 Display settings (ADR 0014). A preference of this device, not personal data. */
+/** SCR-16 Display settings (ADR 0014). A preference of this device, not personal data. */
 export interface DisplaySettings {
   /** Text and layout size, 0.9 to 1.5 (90 to 150 %). */
   scale: number;

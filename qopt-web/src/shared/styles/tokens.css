@@ -58,7 +58,7 @@
   --font-mono: 'Geist Mono', ui-monospace, monospace;
   /* Fluid sizes (ADR 0014): the page title and section titles grow from phone to desktop; body text stays 13 px,
      the value checked for contrast and density in the specification. All sizes are rem, so the Text size setting
-     (SCR-15) and browser zoom scale them. */
+     (SCR-16) and browser zoom scale them. */
   --type-display: 600 clamp(1.25rem, 1.1rem + 0.4vw, 1.375rem) / 1.3 var(--font-sans);
   --type-title: 600 clamp(0.9375rem, 0.9rem + 0.15vw, 1rem) / 1.5 var(--font-sans);
   --type-subtitle: 600 0.875rem/1.25rem var(--font-sans);
@@ -194,7 +194,7 @@
   }
 }
 
-/* Density "Compact" (SCR-15): smaller gaps between groups and sections; targets keep their minimum size. */
+/* Density "Compact" (SCR-16): smaller gaps between groups and sections; targets keep their minimum size. */
 :root[data-density='compact'] {
   --spacing-12: 0.5rem;
   --spacing-16: 0.75rem;
@@ -215,7 +215,7 @@
   }
 }
 
-/* Motion "Reduce" chosen on SCR-15: the same as the system setting, whatever the system says. */
+/* Motion "Reduce" chosen on SCR-16: the same as the system setting, whatever the system says. */
 :root[data-motion='reduce'] {
   --motion-duration-fast: 0ms;
   --motion-duration-dialog: 0ms;

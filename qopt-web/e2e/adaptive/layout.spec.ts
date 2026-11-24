@@ -64,6 +64,26 @@ for (const screen of screens) {
   });
 }
 
+test.describe('watch (ADR 0014, I-11)', () => {
+  test('fits the five sections of the Administrator in one row', async ({ page }, info) => {
+    test.skip(deviceOf(info).navigation !== 'icon-row', 'watch only');
+    await SignInPage.as(page, 'admin', '/projects/1/problems');
+    const tops = await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link')
+      .evaluateAll((links) => links.map((a) => Math.round(a.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(5);
+    expect(new Set(tops).size).toBe(1);
+  });
+
+  test('shows the connection read-only, without "Create new key"', async ({ page }, info) => {
+    test.skip(deviceOf(info).navigation !== 'icon-row', 'watch only');
+    await SignInPage.as(page, 'admin', '/projects/1/settings/connection');
+    await expect(page.getByRole('heading', { name: 'Access key' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create new key' })).toBeHidden();
+  });
+});
+
 test('the sticky action bar stays above the tab bar and inside the screen', async ({ page }, info) => {
   test.skip(deviceOf(info).navigation !== 'tab-bar', 'phones only');
   await SignInPage.as(page, 'developer', '/projects/1/suggestions/201/verify');

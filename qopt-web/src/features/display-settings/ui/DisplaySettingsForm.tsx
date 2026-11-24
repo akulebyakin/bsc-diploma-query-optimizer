@@ -13,7 +13,7 @@ import styles from './DisplaySettingsForm.module.css';
 const percent = (scale: number) => Math.round(scale * 100);
 
 /**
- * SCR-15 Display settings (ADR 0014): text size, theme, density and motion. Every change applies at once and is
+ * SCR-16 Display settings (ADR 0014): text size, theme, density and motion. Every change applies at once and is
  * saved on this device; there is no Save button, so nothing can be lost by leaving the page.
  */
 export function DisplaySettingsForm() {

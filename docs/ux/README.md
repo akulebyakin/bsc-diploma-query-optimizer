@@ -8,6 +8,7 @@ UX Design Specification of the platform and its sources. Start with `ux-specific
 | `diagrams/*.mmd` | Mermaid sources: `sc1-connect-project`, `sc2-verify-suggestion`, `sc3-decide`, `sitemap`, `page-states`, `status-lifecycle` |
 | `diagrams/*.png`, `diagrams/*.svg` | Rendered diagrams; regenerate with `diagrams/render.sh` (needs `@mermaid-js/mermaid-cli`) |
 | `UX_Design_Specification_Kulebiakin_Andrei.pdf` | The specification as a PDF for the experts (A4, contents with page numbers, captions, Figma figures and links); regenerate with `tools/export_pdf.sh` |
+| `adaptive/` | Figma pages 08 Adaptive layouts and 09 Adaptive components as PNGs and a PDF (`adaptive-layouts.pdf`); see [`../adaptive-ui/README.md`](../adaptive-ui/README.md) |
 | `tools/export_pdf.sh` | Builds the PDF in one command: `docs/ux/tools/export_pdf.sh` (needs python3 and Google Chrome or Chromium; no network, no other packages). Uses `tools/md2html.py` (Markdown to print HTML) and `tools/pdf_pages.py` (page numbers for the contents) |
 | `figma.md` | Link to the Figma file "Query Optimizer UX", pages, foundations, components, exports (`figma/*.png`) |
 | `tools/contrast.py` | Computes the WCAG contrast ratios of the palette (`python3 docs/ux/tools/contrast.py`; exit code 1 if a pair fails) |

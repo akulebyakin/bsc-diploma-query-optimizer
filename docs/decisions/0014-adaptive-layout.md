@@ -49,7 +49,7 @@ Option B. One SPA and one Figma component set adapt by **device class**. Breakpo
   number of panes from it. Components adapt with container queries to the space they get, pages with media queries.
 - **Touch:** on a coarse pointer every target is at least 44 x 44 px; primary actions sit in a sticky bar in the
   bottom third of the screen, which stays above the on-screen keyboard (VisualViewport).
-- **Display settings** (new screen SCR-15 "Display settings", reached from the account menu): text and layout scale
+- **Display settings** (new screen SCR-16 "Display settings", reached from the account menu): text and layout scale
   90 to 150 %, colour scheme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce). Saved in
   local storage on the device; applied without reload. Not personal data.
 - **Units:** relative units (rem, %, dvh, clamp()); pixels only for hairline borders.
@@ -62,5 +62,5 @@ Option B. One SPA and one Figma component set adapt by **device class**. Breakpo
 - Risk: dense tables (Problems, Verifications) do not fit a phone as tables; they become lists of rows with the same
   columns as label and value pairs below 600 px of container width. Code blocks keep horizontal scrolling (allowed by
   WCAG 1.4.10).
-- The UX specification gets decision D23 (this ADR), screen SCR-15, the breakpoint table in 6.4 and Figma page
+- The UX specification gets decision D23 (this ADR), screen SCR-16, the breakpoint table in 6.4 and Figma page
   "08 Adaptive layouts"; documentation in `docs/adaptive-ui/README.md`.

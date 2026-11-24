@@ -17,6 +17,7 @@ values, not measurements.**
 | [tech-stack.md](tech-stack.md) | Every library with the reason and the alternative that was not chosen |
 | [lighthouse/README.md](lighthouse/README.md) | Lighthouse results, desktop and mobile; full reports next to it |
 | [bundle/bundle-report.html](bundle/bundle-report.html) | Bundle treemap (open in a browser) |
+| [../adaptive-ui/README.md](../adaptive-ui/README.md) | Adaptive layout: breakpoints, navigation per device class, useDevice, display settings, device tests |
 
 ## Install, run, test, build
 Requirements: Node.js 20.19 or newer (tested with 22 and 26), npm 10 or newer. No backend and no database are needed.
