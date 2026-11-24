@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -80,20 +80,21 @@ describe('ProblemsTable (SCR-05)', () => {
 
   it('steps to the next and previous row with the arrow keys and stops at the ends', async () => {
     const { user, onOpen, sorted } = setup();
-    const first = within(bodyRows()[0]!).getByRole('link');
-    first.focus();
+    const linkOf = (row: number) => within(bodyRows()[row]!).getByRole('link');
+    // The table moves the focus in the next animation frame; wait for it as a user would before the next key.
+    linkOf(0).focus();
     await user.keyboard('{ArrowDown}');
     expect(onOpen).toHaveBeenLastCalledWith(sorted[1]!.id);
-    await user.keyboard('{ArrowUp}');
-    expect(onOpen).toHaveBeenCalledTimes(1);
-    within(bodyRows()[1]!).getByRole('link').focus();
+    await waitFor(() => expect(linkOf(1)).toHaveFocus());
     await user.keyboard('{ArrowUp}');
     expect(onOpen).toHaveBeenLastCalledWith(sorted[0]!.id);
-    within(bodyRows()[sorted.length - 1]!)
-      .getByRole('link')
-      .focus();
+    await waitFor(() => expect(linkOf(0)).toHaveFocus());
+    await user.keyboard('{ArrowUp}');
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    linkOf(sorted.length - 1).focus();
     await user.keyboard('{ArrowDown}');
     expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(linkOf(sorted.length - 1)).toHaveFocus();
   });
 
   it('marks the selected row and drops the place-in-code and status columns when compact', () => {
