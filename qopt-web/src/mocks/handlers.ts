@@ -225,7 +225,7 @@ export const handlers = [
   http.get(api('/session'), async () => {
     await latency();
     const user = currentUser();
-    return user ? HttpResponse.json(toCurrentUser(user)) : problem(401, { code: 'UNAUTHENTICATED' });
+    return user ? HttpResponse.json(toCurrentUser(user)) : new HttpResponse(null, { status: 204 });
   }),
   http.post(api('/session'), async ({ request }) => {
     await latency();

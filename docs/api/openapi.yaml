@@ -46,13 +46,16 @@ paths:
       tags: [session]
       operationId: getSession
       summary: Current user
+      description: Asked once when the application starts. A guest is the normal case, not an error, so it gets 204.
+      security: []
       responses:
         '200':
           description: Signed in
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CurrentUser' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        '204':
+          description: Not signed in (guest); the client shows SCR-01
     post:
       tags: [session]
       operationId: signIn

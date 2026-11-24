@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current user */
+        /**
+         * Current user
+         * @description Asked once when the application starts. A guest is the normal case, not an error, so it gets 204.
+         */
         get: operations["getSession"];
         put?: never;
         /** Sign in (SCR-01) */
@@ -823,7 +826,13 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentUser"];
                 };
             };
-            401: components["responses"]["Unauthorized"];
+            /** @description Not signed in (guest); the client shows SCR-01 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     signIn: {
