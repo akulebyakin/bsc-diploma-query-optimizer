@@ -1,0 +1,33 @@
+%% Routes of qopt-web and how users move between them (UX spec 3.1). Dashed = guard redirect.
+flowchart LR
+  G(("Guest")) --> SI["/sign-in<br/>SCR-01"]
+  SI -- "signed in: next or last project" --> PR
+  subgraph shell["App shell (signed in): sidebar, project switcher, account menu"]
+    PL["/projects<br/>SCR-02 + SCR-03 dialog"]
+    PR["/projects/:id/problems<br/>SCR-05"]
+    PD["/projects/:id/problems/:problemId<br/>SCR-06 pane or full page"]
+    SU["/projects/:id/suggestions<br/>SCR-10"]
+    VF["/projects/:id/suggestions/:sid/verify<br/>SCR-07 (Developer, Tech lead, DBA)"]
+    VL["/projects/:id/verifications<br/>SCR-11"]
+    VR["/projects/:id/verifications/:vid<br/>SCR-08 progress / SCR-09 result"]
+    CO["/projects/:id/settings/connection<br/>SCR-04"]
+    DB["/projects/:id/settings/database-copies<br/>SCR-12"]
+    AU["/admin/users<br/>SCR-13 (Administrator)"]
+    AP["/admin/projects<br/>(Administrator)"]
+    AD["/access-denied, 404<br/>SCR-14"]
+  end
+  PL -- "Register project > Continue" --> CO
+  CO -- "Open problems" --> PR
+  PR -- "row" --> PD
+  PD -- "Verify" --> VF
+  PD -- "Open result" --> VR
+  VF -- "Start verification" --> VR
+  SU -- "tested row" --> VR
+  SU -- "not tested row" --> PD
+  VL -- "row" --> VR
+  VR -- "Try again" --> VF
+  CO --- DB
+  AU --- AP
+  VF -. "role missing" .-> AD
+  AU -. "not Administrator" .-> AD
+  shell -. "401: session ended" .-> SI
