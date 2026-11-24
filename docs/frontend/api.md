@@ -6,6 +6,12 @@ written from the screens of the UX specification and the data dictionary
 (ADR 0011). The client and its mock server follow it; a change goes to the contract first, then
 `npm run api:types`, then the mock and the client.
 
+The mock follows the contract by test: `qopt-web/src/mocks/contract.test.ts` (part of `npm test`) calls every
+operation through the mock and validates status, content type and JSON body against the response schemas (Ajv,
+JSON Schema 2020-12). It fails for an operation without a mock handler, a handler outside the contract, a status the
+contract does not list, or a secured operation that answers a guest without 401. Answers the contract does not list
+yet are named in the test with their reason (`notInContractYet`).
+
 ## How the client calls it
 - One client, `qopt-web/src/shared/api/client.ts`, created once in `shared/api/instance.ts` with the base URL from
   `VITE_API_BASE_URL` (default `/api/v1`, same origin as the application).
