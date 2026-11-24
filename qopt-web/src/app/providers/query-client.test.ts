@@ -94,6 +94,8 @@ describe('createQueryClient', () => {
 
   it('clears the connection banner after the next successful query', async () => {
     useConnectionStore.getState().setLost(true);
+    // any successful answer counts; stubbed here so the test does not depend on the mock API's session rules
+    server.use(http.get('*/api/v1/roles', () => HttpResponse.json([])));
     const client = createQueryClient();
     await client.query({ queryKey: ['roles'], queryFn: () => api.get('/roles') });
     expect(useConnectionStore.getState().lost).toBe(false);
