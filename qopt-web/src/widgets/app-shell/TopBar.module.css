@@ -82,4 +82,13 @@
   .mark {
     display: none;
   }
+
+  /* Four or five 44 px icons in one row on a 198 px screen. */
+  .bar {
+    padding-inline: var(--spacing-4);
+  }
+
+  .icons {
+    justify-content: space-between;
+  }
 }
