@@ -1,0 +1,470 @@
+/**
+ * Contract test of the mock API (issue #120, SPA half): every answer of src/mocks/handlers.ts is checked against
+ * docs/api/openapi.yaml. A status the contract does not document, a body that does not match the response schema, a
+ * wrong content type, an operation without a mock handler or a handler without an operation fails the test.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
+import { parse } from 'yaml';
+import { describe, expect, it } from 'vitest';
+import { handlers } from './handlers';
+
+type Method = 'get' | 'post' | 'delete';
+interface MediaType {
+  schema?: unknown;
+}
+interface Response {
+  $ref?: string;
+  content?: Record<string, MediaType>;
+}
+interface Operation {
+  operationId: string;
+  /** Missing = the global requirement (session cookie); [] = open to guests. */
+  security?: unknown[];
+  responses: Record<string, Response>;
+}
+interface Contract {
+  paths: Record<string, Partial<Record<Method, Operation>>>;
+  components: { responses: Record<string, Response>; schemas: Record<string, unknown> };
+}
+
+// Tests run from qopt-web/ (npm scripts, the Vitest root); the contract is next to it in docs/api/.
+const contract = parse(readFileSync(resolve(process.cwd(), '../docs/api/openapi.yaml'), 'utf8')) as Contract;
+
+// OpenAPI 3.1 schemas are JSON Schema 2020-12. Formats the contract uses for numbers are documentation only.
+const ajv = new Ajv2020({ allErrors: true, strict: false });
+addFormats(ajv);
+['int32', 'int64', 'float', 'double'].forEach((f) => ajv.addFormat(f, true));
+ajv.addSchema({ $id: 'openapi.json', components: { schemas: contract.components.schemas } });
+
+/** Makes the local references of a response schema point into the registered contract document. */
+function rebase(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(rebase);
+  if (node && typeof node === 'object') {
+    return Object.fromEntries(
+      Object.entries(node).map(([k, v]) => [
+        k,
+        k === '$ref' && typeof v === 'string' && v.startsWith('#/') ? `openapi.json${v}` : rebase(v),
+      ]),
+    );
+  }
+  return node;
+}
+
+function resolveResponse(response: Response): Response {
+  if (!response.$ref) return response;
+  const name = response.$ref.replace('#/components/responses/', '');
+  const target = contract.components.responses[name];
+  if (!target) throw new Error(`Unknown response ${response.$ref}`);
+  return target;
+}
+
+const validators = new Map<string, ValidateFunction>();
+function validatorFor(key: string, schema: unknown): ValidateFunction {
+  let fn = validators.get(key);
+  if (!fn) {
+    fn = ajv.compile(rebase(schema) as object);
+    validators.set(key, fn);
+  }
+  return fn;
+}
+
+const operations = Object.entries(contract.paths).flatMap(([path, item]) =>
+  (['get', 'post', 'delete'] as const)
+    .filter((m) => item[m])
+    .map((method) => ({ method, path, op: item[method]! })),
+);
+const byId = new Map(operations.map((o) => [o.op.operationId, o]));
+
+/** "/projects/{projectId}" -> "/projects/:projectId" (the path syntax of MSW). */
+const toMsw = (path: string) => path.replace(/\{(\w+)\}/g, ':$1');
+const handlerRoutes = handlers.map((h) => {
+  const info = h.info as { method: string; path: string };
+  return { method: info.method.toLowerCase(), path: info.path.replace('*/api/v1', '') };
+});
+
+interface Case {
+  operationId: string;
+  /** Concrete path under /api/v1. */
+  path: string;
+  as?: 'developer' | 'tech.lead' | 'dba' | 'admin' | null;
+  body?: unknown;
+  status: number;
+  /** Requests to send first (e.g. polls), whose answers are validated too. */
+  before?: Omit<Case, 'operationId' | 'before'>[];
+}
+
+const users = { developer: 1, 'tech.lead': 2, dba: 3, admin: 4 } as const;
+
+const cases: Case[] = [
+  // session
+  { operationId: 'getSession', path: '/session', as: null, status: 204 },
+  { operationId: 'getSession', path: '/session', as: 'developer', status: 200 },
+  {
+    operationId: 'signIn',
+    path: '/session',
+    as: null,
+    body: { email: 'developer@example.org', password: 'demo' },
+    status: 200,
+  },
+  {
+    operationId: 'signIn',
+    path: '/session',
+    as: null,
+    body: { email: 'developer@example.org', password: 'x' },
+    status: 401,
+  },
+  {
+    operationId: 'signIn',
+    path: '/session',
+    as: null,
+    body: { email: 'former@example.org', password: 'demo' },
+    status: 403,
+  },
+  { operationId: 'signOut', path: '/session', as: 'developer', status: 204 },
+  // projects
+  { operationId: 'listProjects', path: '/projects', as: 'developer', status: 200 },
+  { operationId: 'listProjects', path: '/projects', as: null, status: 401 },
+  {
+    operationId: 'registerProject',
+    path: '/projects',
+    as: 'admin',
+    body: { name: 'Owners Service' },
+    status: 201,
+  },
+  {
+    operationId: 'registerProject',
+    path: '/projects',
+    as: 'developer',
+    body: { name: 'Owners Service' },
+    status: 403,
+  },
+  {
+    operationId: 'registerProject',
+    path: '/projects',
+    as: 'admin',
+    body: { name: 'SPRING PETCLINIC' },
+    status: 409,
+  },
+  { operationId: 'registerProject', path: '/projects', as: 'admin', body: { name: ' ' }, status: 422 },
+  { operationId: 'getProject', path: '/projects/1', as: 'developer', status: 200 },
+  { operationId: 'getProject', path: '/projects/99', as: 'developer', status: 404 },
+  { operationId: 'getConnection', path: '/projects/1/connection', as: 'developer', status: 200 },
+  { operationId: 'getConnection', path: '/projects/3/connection', as: 'developer', status: 200 },
+  { operationId: 'createAccessKey', path: '/projects/1/access-key', as: 'admin', status: 201 },
+  { operationId: 'createAccessKey', path: '/projects/1/access-key', as: 'tech.lead', status: 403 },
+  { operationId: 'listEndpoints', path: '/projects/1/endpoints', as: 'developer', status: 200 },
+  // problems
+  { operationId: 'listProblems', path: '/projects/1/problems?period=7d', as: 'developer', status: 200 },
+  { operationId: 'listProblems', path: '/projects/99/problems', as: 'developer', status: 404 },
+  { operationId: 'getProblem', path: '/problems/101', as: 'developer', status: 200 },
+  { operationId: 'getProblem', path: '/problems/102', as: 'developer', status: 200 },
+  { operationId: 'getProblem', path: '/problems/999', as: 'developer', status: 404 },
+  // suggestions
+  { operationId: 'listSuggestions', path: '/projects/1/suggestions', as: 'developer', status: 200 },
+  { operationId: 'getSuggestion', path: '/suggestions/201', as: 'developer', status: 200 },
+  { operationId: 'getSuggestion', path: '/suggestions/999', as: 'developer', status: 404 },
+  {
+    operationId: 'decide',
+    path: '/suggestions/201/decision',
+    as: 'tech.lead',
+    body: { decision: 'ACCEPT', expectedStatus: 'VERIFIED' },
+    status: 200,
+  },
+  {
+    operationId: 'decide',
+    path: '/suggestions/201/decision',
+    as: 'developer',
+    body: { decision: 'ACCEPT', expectedStatus: 'VERIFIED' },
+    status: 403,
+  },
+  {
+    operationId: 'decide',
+    path: '/suggestions/201/decision',
+    as: 'tech.lead',
+    body: { decision: 'ACCEPT', expectedStatus: 'UNVERIFIED' },
+    status: 409,
+  },
+  {
+    operationId: 'decide',
+    path: '/suggestions/201/decision',
+    as: 'tech.lead',
+    body: { decision: 'REJECT', reason: 'short', expectedStatus: 'VERIFIED' },
+    status: 422,
+  },
+  // verifications
+  {
+    operationId: 'getVerificationOptions',
+    path: '/suggestions/206/verification-options',
+    as: 'developer',
+    status: 200,
+  },
+  {
+    operationId: 'startVerification',
+    path: '/suggestions/206/verifications',
+    as: 'developer',
+    body: { snapshotId: 1, workloadId: 'GET /owners/{ownerId}|24h', repetitions: 10 },
+    status: 201,
+  },
+  {
+    operationId: 'startVerification',
+    path: '/suggestions/206/verifications',
+    as: 'admin',
+    body: { snapshotId: 1, workloadId: 'GET /owners/{ownerId}|24h', repetitions: 10 },
+    status: 403,
+  },
+  {
+    operationId: 'startVerification',
+    path: '/suggestions/208/verifications',
+    as: 'developer',
+    body: { snapshotId: 1, workloadId: 'GET /visits|24h', repetitions: 10 },
+    status: 422,
+  },
+  {
+    operationId: 'startVerification',
+    path: '/suggestions/206/verifications',
+    as: 'developer',
+    body: { snapshotId: 1, workloadId: 'x|1h', repetitions: 10 },
+    status: 422,
+  },
+  {
+    operationId: 'startVerification',
+    path: '/suggestions/206/verifications',
+    as: 'developer',
+    body: { snapshotId: 1, workloadId: 'x|24h', repetitions: 10 },
+    status: 409,
+    before: [
+      {
+        path: '/suggestions/206/verifications',
+        as: 'developer',
+        body: { snapshotId: 1, workloadId: 'x|24h', repetitions: 10 },
+        status: 201,
+      },
+    ],
+  },
+  { operationId: 'listVerifications', path: '/projects/1/verifications', as: 'developer', status: 200 },
+  { operationId: 'getVerification', path: '/verifications/301', as: 'developer', status: 200 },
+  { operationId: 'getVerification', path: '/verifications/305', as: 'developer', status: 200 },
+  { operationId: 'getVerification', path: '/verifications/999', as: 'developer', status: 404 },
+  { operationId: 'cancelVerification', path: '/verifications/301/cancel', as: 'tech.lead', status: 200 },
+  { operationId: 'cancelVerification', path: '/verifications/302/cancel', as: 'developer', status: 403 },
+  { operationId: 'getVerificationResult', path: '/verifications/301/result', as: 'developer', status: 200 },
+  { operationId: 'getVerificationResult', path: '/verifications/305/result', as: 'developer', status: 404 },
+  // database copies
+  { operationId: 'listSnapshots', path: '/projects/1/snapshots', as: 'developer', status: 200 },
+  {
+    operationId: 'addSnapshot',
+    path: '/projects/2/snapshots',
+    as: 'dba',
+    body: { fileName: 'visits.dump' },
+    status: 201,
+  },
+  {
+    operationId: 'addSnapshot',
+    path: '/projects/1/snapshots',
+    as: 'developer',
+    body: { fileName: 'x.dump' },
+    status: 403,
+  },
+  {
+    operationId: 'addSnapshot',
+    path: '/projects/1/snapshots',
+    as: 'dba',
+    body: { fileName: 'petclinic-copy.dump' },
+    status: 409,
+  },
+  {
+    operationId: 'addSnapshot',
+    path: '/projects/1/snapshots',
+    as: 'dba',
+    body: { fileName: 'copy.sql' },
+    status: 422,
+  },
+  // users
+  { operationId: 'listUsers', path: '/users', as: 'admin', status: 200 },
+  { operationId: 'listUsers', path: '/users', as: 'developer', status: 403 },
+  {
+    operationId: 'addUser',
+    path: '/users',
+    as: 'admin',
+    body: {
+      email: 'n@example.org',
+      fullName: 'Nina Ivanova',
+      roles: ['DEVELOPER'],
+      temporaryPassword: 'temporary-pass-1',
+    },
+    status: 201,
+  },
+  {
+    operationId: 'addUser',
+    path: '/users',
+    as: 'admin',
+    body: {
+      email: 'developer@example.org',
+      fullName: 'X',
+      roles: ['DEVELOPER'],
+      temporaryPassword: 'temporary-pass-1',
+    },
+    status: 409,
+  },
+  { operationId: 'deactivateUser', path: '/users/3/deactivate', as: 'admin', status: 200 },
+  { operationId: 'deactivateUser', path: '/users/4/deactivate', as: 'admin', status: 409 },
+  { operationId: 'deactivateUser', path: '/users/99/deactivate', as: 'admin', status: 404 },
+  { operationId: 'listRoles', path: '/roles', as: 'developer', status: 200 },
+  // unknown ids (404) for every operation with an id in the path
+  { operationId: 'getConnection', path: '/projects/99/connection', as: 'developer', status: 404 },
+  { operationId: 'createAccessKey', path: '/projects/99/access-key', as: 'admin', status: 404 },
+  {
+    operationId: 'decide',
+    path: '/suggestions/999/decision',
+    as: 'tech.lead',
+    body: { decision: 'REOPEN', expectedStatus: 'ACCEPTED' },
+    status: 404,
+  },
+  {
+    operationId: 'getVerificationOptions',
+    path: '/suggestions/999/verification-options',
+    as: 'developer',
+    status: 404,
+  },
+  {
+    operationId: 'startVerification',
+    path: '/suggestions/999/verifications',
+    as: 'developer',
+    body: { snapshotId: 1, workloadId: 'x|24h', repetitions: 10 },
+    status: 404,
+  },
+  { operationId: 'cancelVerification', path: '/verifications/999/cancel', as: 'developer', status: 404 },
+];
+
+/**
+ * Operations of the contract the mock does not serve, each with the reason. Empty: the mock serves every
+ * operation. Add an entry only with a reason and an issue.
+ */
+const allowedGaps: Record<string, string> = {};
+
+/**
+ * Answers of the mock that the contract does not list yet, each with the reason. They are validated against the
+ * shared response of that status. A test fails when the contract starts listing one, so the entry is removed then.
+ */
+const notInContractYet: Record<string, { response: string; reason: string }> = {
+  'decide 404': { response: 'NotFound', reason: 'unknown suggestion id; the contract lists no 404 here' },
+  'startVerification 404': {
+    response: 'NotFound',
+    reason: 'unknown suggestion id; the contract lists no 404 here',
+  },
+  'cancelVerification 404': {
+    response: 'NotFound',
+    reason: 'unknown verification id; the contract lists no 404 here',
+  },
+  'deactivateUser 404': { response: 'NotFound', reason: 'unknown user id; the contract lists no 404 here' },
+};
+
+const secured = (op: Operation) => op.security === undefined || op.security.length > 0;
+
+/** The documented answer for a status: listed, implied by the session requirement (401), or a listed gap. */
+function documentedResponse(op: Operation, status: number): Response | undefined {
+  const listed = op.responses[String(status)];
+  if (listed) return listed;
+  // The global security requirement implies 401 for a guest even where an operation does not repeat it.
+  if (status === 401 && secured(op)) return { $ref: '#/components/responses/Unauthorized' };
+  const gap = notInContractYet[`${op.operationId} ${status}`];
+  return gap ? { $ref: `#/components/responses/${gap.response}` } : undefined;
+}
+
+const validated = new Set<string>();
+
+async function send(operationId: string, c: Omit<Case, 'operationId' | 'before'>) {
+  const target = byId.get(operationId);
+  if (!target) throw new Error(`Operation ${operationId} is not in the contract`);
+  if (c.as === null) sessionStorage.removeItem('qopt.mock.session');
+  else if (c.as) sessionStorage.setItem('qopt.mock.session', String(users[c.as]));
+  const response = await fetch(`${location.origin}/api/v1${c.path}`, {
+    method: target.method.toUpperCase(),
+    headers: c.body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: c.body === undefined ? null : JSON.stringify(c.body),
+  });
+  expect(response.status, `${operationId} ${c.path}`).toBe(c.status);
+  const documented = documentedResponse(target.op, response.status);
+  expect(
+    documented,
+    `${operationId}: status ${response.status} is not documented in the contract`,
+  ).toBeDefined();
+  const spec = resolveResponse(documented!);
+  const media = Object.entries(spec.content ?? {});
+  if (media.length === 0) {
+    expect(await response.text(), `${operationId}: ${response.status} has no body in the contract`).toBe('');
+    if (response.status < 300) validated.add(operationId);
+    return;
+  }
+  const type = (response.headers.get('Content-Type') ?? '').split(';')[0]!.trim();
+  const match = media.find(([name]) => name === type);
+  expect(
+    match,
+    `${operationId}: content type "${type}" not in ${media.map(([n]) => n).join(', ')}`,
+  ).toBeDefined();
+  const body: unknown = await response.json();
+  const validate = validatorFor(`${operationId} ${response.status} ${type}`, match![1].schema);
+  const ok = validate(body);
+  expect(
+    ok ? [] : ajv.errorsText(validate.errors, { separator: '\n' }).split('\n'),
+    `${operationId} ${c.path}`,
+  ).toEqual([]);
+  if (response.status < 300) validated.add(operationId);
+}
+
+describe('mock API against docs/api/openapi.yaml (issue #120)', () => {
+  it('has a mock handler for every operation of the contract, or a listed gap', () => {
+    const missing = operations
+      .filter(({ method, path }) => !handlerRoutes.some((h) => h.method === method && h.path === toMsw(path)))
+      .map(({ op }) => op.operationId)
+      .filter((id) => !(id in allowedGaps));
+    expect(missing).toEqual([]);
+  });
+
+  it('serves only operations of the contract', () => {
+    const extra = handlerRoutes.filter(
+      (h) => !operations.some(({ method, path }) => h.method === method && h.path === toMsw(path)),
+    );
+    expect(extra).toEqual([]);
+  });
+
+  it.each(cases.map((c) => [`${c.operationId} ${c.status} (${c.path})`, c] as const))(
+    '%s matches the contract',
+    async (_name, c) => {
+      for (const step of c.before ?? []) await send(c.operationId, step);
+      await send(c.operationId, c);
+    },
+  );
+
+  it.each(operations.filter(({ op }) => secured(op)).map((o) => [o.op.operationId, o] as const))(
+    '%s answers 401 to a guest (session cookie required)',
+    async (operationId, { method, path }) => {
+      await send(operationId, {
+        path: path.replace(/\{\w+\}/g, '1'),
+        as: null,
+        ...(method === 'post' ? { body: {} } : {}),
+        status: 401,
+      });
+    },
+  );
+
+  it('lists only gaps the contract still has', () => {
+    const nowDocumented = Object.keys(notInContractYet).filter((key) => {
+      const [id, status] = key.split(' ');
+      return Boolean(byId.get(id!)?.op.responses[status!]);
+    });
+    expect(nowDocumented).toEqual([]);
+  });
+
+  // Runs after the cases above (tests in a file run in order).
+  it('validated a success answer of every operation that is not a listed gap', () => {
+    const notValidated = operations
+      .map(({ op }) => op.operationId)
+      .filter((id) => !validated.has(id) && !(id in allowedGaps));
+    expect(notValidated).toEqual([]);
+    expect(validated.size).toBe(operations.length - Object.keys(allowedGaps).length);
+  });
+});
