@@ -17,9 +17,9 @@ publishes coverage and fails below 70 percent of lines.
 One workflow `ci` with the jobs `java` (`./mvnw -B -ntp verify`: unit and integration tests on the runner's Docker,
 the accessibility check, JaCoCo gate, Checkstyle, SpotBugs), `web` (format, ESLint, types, contract types, component
 tests with the V8 coverage gate, demo build, Playwright end-to-end tests), `secret-scan` and `database-scripts`.
-Coverage and test counts go to the job summary; HTML reports are artifacts. Mutation testing (PIT) and the load test
-are run on demand (docs/testing/README.md), not on every push, because of their run time and because the load test
-measures the machine it runs on.
+Coverage and test counts go to the job summary; HTML reports are artifacts. Mutation testing (PIT) runs in the job
+`mutation` on `main` and on manual start, not on every pull request, because of its run time. The load test runs
+locally only (docs/testing/load/), because it measures the machine it runs on.
 
 ## Consequences
 - The `java` job takes longer (Testcontainers start PostgreSQL and the replay containers); its timeout is 45 minutes.
