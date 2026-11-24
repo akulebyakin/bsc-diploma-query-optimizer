@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.platform;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import io.github.akulebyakin.qopt.platform.web.ServerPages;
 import io.github.akulebyakin.qopt.platform.web.Shell;
 import io.github.akulebyakin.qopt.platform.web.ShellFactory;
 
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
+@ServerPages
 class HomeController {
 
     private final ShellFactory shells;

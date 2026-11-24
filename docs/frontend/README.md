@@ -48,6 +48,7 @@ npm run verify               # everything CI runs: format, lint, types, contract
 | `npm run build:pages` | Demo build for GitHub Pages (base path `/bsc-diploma-query-optimizer/`, `404.html` fallback) |
 | `npm run analyze` | Demo build plus the bundle treemap `dist/bundle-report.html` |
 | `npm run lighthouse` | Lighthouse user flow, desktop and mobile; writes `docs/frontend/lighthouse/` |
+| `npm run deploy:cloudflare` | Demo build uploaded to Cloudflare Pages (project `qopt-demo`) |
 
 Configuration comes from Vite environment files (see [`qopt-web/.env.example`](../../qopt-web/.env.example)):
 `VITE_API_BASE_URL` (default `/api/v1`) and `VITE_API_MOCK` (`true` = mock API in the browser). Nothing secret is
@@ -71,11 +72,22 @@ the browser console makes the problem list fail with 500 (ERR-11); a workload "l
 has no database copy (I-03, ERR-05); Billing API has no queries yet (E-03).
 
 ### Deployment
-Not deployed yet. The repository is private and GitHub Actions currently does not start jobs (account billing), so
-GitHub Pages cannot publish it. Prepared: `npm run build:pages` and the workflow
-[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) (GitHub Pages, needs a public repository or a paid
-plan), and `public/_redirects` for Cloudflare Pages or Netlify (build command `npm run build:demo`, output `dist`).
-Link: *to be added after the owner chooses the host.*
+**Live demo: https://qopt-demo.pages.dev** (Cloudflare Pages, mock API, PetClinic example data; demo accounts above).
+
+![Verification result in the live demo](demo-verification-result.png)
+
+*Verification result (SCR-09) in the live demo, signed in as the tech lead.*
+
+Deploy again after a change (needs `npx wrangler login` once, with the owner's Cloudflare account):
+
+```bash
+cd qopt-web && npm run deploy:cloudflare   # builds the demo and uploads dist/ to the Pages project qopt-demo
+```
+
+Cloudflare Pages serves `index.html` for addresses that are not files, so deep links work without extra rules. The
+demo build has no source maps, because the repository is private. Also prepared, not used: `npm run build:pages` and
+[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) for GitHub Pages (needs a public repository or a
+paid plan, and working GitHub Actions).
 
 ## Where each part of the Front-end criterion is implemented
 Paths are relative to `qopt-web/` unless they start with `docs/`.
@@ -114,7 +126,7 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 | Requirement | Implementation |
 |---|---|
 | Unit tests for at least 5 key parts | API client `src/shared/api/client.test.ts`; error interceptor `src/shared/api/interceptor.test.ts`; problems table filtering `src/entities/problem/model/filter.test.ts`; connect application form `src/features/register-project/model/schema.test.ts` and `ui/RegisterProjectDialog.test.tsx`; role guard `src/entities/session/model/permissions.test.ts` and `src/app/router/guards.test.tsx`; also sign-in, verify and decision forms, ERR-09 conflict, safe redirect (81 tests) |
-| At least 2 e2e tests against the mock API: SC1, SC2, an error path | `e2e/sc1-connect-application.spec.ts`; `e2e/sc2-problem-to-result.spec.ts` (problem to result and accept; start a verification); `e2e/errors.spec.ts` (ERR-01, ERR-11, 401, 403, 404); `e2e/accessibility.spec.ts` (20 tests) |
+| At least 2 e2e tests against the mock API: SC1, SC2, an error path | `e2e/sc1-connect-application.spec.ts`; `e2e/sc2-problem-to-result.spec.ts` (problem to result and accept; start a verification); `e2e/errors.spec.ts` (ERR-01, ERR-11, 401, 403, 404); `e2e/accessibility.spec.ts` (21 tests, incl. the phone layout) |
 | One command, in CI | `npm run verify`; job `web` in `.github/workflows/ci.yml` |
 
 ## Known limitations
@@ -123,3 +135,5 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 - The mock API keeps its data in the browser tab: a reload resets it, two tabs do not share it.
 - The Live view (SCR-15, US6.1) and the AI assistant block (US3.4) are not built (Should stories).
 - Usability sessions (spec section 9) have not been run on this interface yet.
+- The retired Thymeleaf pages are switched off but still in `qopt-platform` (ADR 0011); they are deleted when the
+  JSON API controllers take over their end-to-end tests.

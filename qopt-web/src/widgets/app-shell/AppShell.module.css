@@ -61,7 +61,8 @@
     font: var(--type-subtitle);
   }
 
-  .sidebar {
+  /* .shell prefix: wins over display: flex of Sidebar.module.css, which is loaded later */
+  .shell .sidebar {
     display: none;
   }
 

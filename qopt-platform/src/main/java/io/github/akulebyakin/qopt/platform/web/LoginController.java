@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * and an expired session as {@code ?expired} (I-02).
  */
 @Controller
+@ServerPages
 class LoginController {
 
     static final String EMAIL_ATTRIBUTE = "qopt.login.email";

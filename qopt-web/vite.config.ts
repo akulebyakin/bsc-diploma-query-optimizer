@@ -23,7 +23,8 @@ export default defineConfig(({ mode }) => ({
   css: { modules: { localsConvention: 'camelCaseOnly' } },
   build: {
     target: 'es2022',
-    sourcemap: true,
+    // No public source maps: the repository is private and the demo build is published (Cloudflare Pages).
+    sourcemap: mode === 'demo' ? false : 'hidden',
     rollupOptions: {
       output: {
         // Long-lived vendor chunks: React and the router change rarely, so browsers keep them cached.

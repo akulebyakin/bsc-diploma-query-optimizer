@@ -6,5 +6,5 @@ export async function signIn(page: Page, email: string, next?: string): Promise<
   await page.getByLabel('E-mail address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('demo');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
+  await expect(page.locator('main#main')).toBeVisible();
 }

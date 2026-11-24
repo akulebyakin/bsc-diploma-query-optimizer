@@ -32,6 +32,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * Creating a new key needs Administrator, adding a database copy needs DBA (section 3.3); both are checked here.
  */
 @Controller
+@ServerPages
 class ProjectSettingsController {
 
     /** After this long without data the status card shows the checklist I-04. */

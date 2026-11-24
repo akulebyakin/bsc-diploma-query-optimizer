@@ -29,6 +29,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * {@code SecurityConfig}); everyone else gets SCR-14 "Access denied" and does not see the sidebar item.
  */
 @Controller
+@ServerPages
 class UsersController {
 
     /** Same rule as the sign-in form (V-02) and the {@code user_account.email} check. */

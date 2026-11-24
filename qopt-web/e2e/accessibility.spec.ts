@@ -66,3 +66,21 @@ test('motion stops when the system asks for reduced motion', async ({ page }) =>
   );
   expect(duration).toBe('0ms');
 });
+
+test('phone: the sidebar is behind the menu button and the page does not scroll sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page, 'developer@example.org', '/projects/1/problems');
+  await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeHidden();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page
+    .getByRole('navigation', { name: 'Sections' })
+    .getByRole('link', { name: 'Verifications' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Verifications' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeHidden();
+});
