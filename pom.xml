@@ -37,6 +37,9 @@
     <mockito.version>5.23.0</mockito.version>
     <junit.version>6.0.3</junit.version>
     <assertj.version>3.27.7</assertj.version>
+    <!-- property-based tests (issue #115), run by Surefire on the JUnit Platform next to Jupiter. 1.9.3 rather
+         than 1.10.x: the 1.10 line prints a message addressed to automated agents into every test log -->
+    <jqwik.version>1.9.3</jqwik.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <postgresql.version>42.7.14</postgresql.version>
 
@@ -118,6 +121,11 @@
         <groupId>org.assertj</groupId>
         <artifactId>assertj-core</artifactId>
         <version>${assertj.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>net.jqwik</groupId>
+        <artifactId>jqwik</artifactId>
+        <version>${jqwik.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
