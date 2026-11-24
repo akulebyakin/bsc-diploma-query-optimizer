@@ -12,6 +12,8 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `LOG.md` - session journal
 - `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
+- **`docs/frontend/` - the React single page application `qopt-web`: how to run and test it, architecture, user flows, API usage, tech stack, Lighthouse results, and where each part of the Front-end criterion is implemented; start at [`docs/frontend/README.md`](docs/frontend/README.md)**
+- `docs/api/openapi.yaml` - draft JSON API contract between `qopt-web` and the platform (ADR 0011)
 - **`docs/database/` - database design (data dictionary, logical schema, DDL, roles, test data, indexes, views, triggers, masking); start at [`docs/database/README.md`](docs/database/README.md)**
 
 ## Layout
@@ -28,7 +30,10 @@ qopt-protocol/       event contract between collector and platform
 qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
 qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
 qopt-verdict/        pure statistics and verdict (ADR 0006)
-qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification, UI
+qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification
+qopt-web/            React single page application (TypeScript, Vite), mock API from docs/api/openapi.yaml
+docs/frontend/       front-end documentation, Lighthouse reports
+docs/api/            draft OpenAPI contract of the JSON API
 bench/petclinic/     PetClinic spike and end-to-end scripts
 ```
 
@@ -57,6 +62,16 @@ Database accounts (`docs/database/security.md`): on an empty volume the containe
 `app_admin`, the owner of the objects, and the platform connects as `qopt_app`, which is never a superuser and cannot
 change structure. A volume created before this change has no such roles; recreate it with `docker compose down -v`
 (it holds only local development data).
+
+### Web interface (qopt-web)
+Requirements: Node.js 20.19 or newer. Runs without the platform: a mock API answers the draft contract with Spring
+PetClinic demo data (ADR 0011). Details: [`docs/frontend/README.md`](docs/frontend/README.md).
+
+```bash
+cd qopt-web && npm ci
+npm run dev                 # http://localhost:5173, demo accounts on the sign-in page (password "demo")
+npm run verify              # format, lint, types, unit tests, build, Playwright end-to-end tests
+```
 
 ### Run with demo data
 ```bash

@@ -64,6 +64,7 @@
     "test:e2e": "playwright test",
     "analyze": "vite build --mode demo -- --analyze && echo report: dist/bundle-report.html",
     "lighthouse": "node scripts/lighthouse.mjs",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run api:check && npm run test && npm run build:demo && npm run test:e2e"
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run api:check && npm run test && npm run build:demo && npm run test:e2e",
+    "build:pages": "VITE_BASE=/bsc-diploma-query-optimizer/ npm run build:demo && cp dist/index.html dist/404.html"
   }
 }

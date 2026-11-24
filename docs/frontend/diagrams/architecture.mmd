@@ -1,0 +1,38 @@
+%% Architecture of qopt-web: Feature-Sliced Design layers (each imports only from the layers below it),
+%% routes, client and server state, and the API boundary. Rendered to architecture.png.
+flowchart TB
+  subgraph APP["app"]
+    direction LR
+    A1["Router<br/>lazy routes + RequireAccess"] ~~~ A2["QueryClient<br/>global error bridge"] ~~~ A3["ErrorBoundary<br/>RouteError"] ~~~ A4["Providers<br/>theme, toasts"]
+  end
+  subgraph PAGES["pages (one lazy chunk per route)"]
+    direction LR
+    P1["sign-in"] ~~~ P2["projects"] ~~~ P3["problems"] ~~~ P4["suggestions"] ~~~ P5["verify"] ~~~ P6["verification"] ~~~ P7["verifications"] ~~~ P8["settings"] ~~~ P9["admin"]
+  end
+  subgraph WIDGETS["widgets (composed blocks)"]
+    direction LR
+    W1["app-shell"] ~~~ W2["problems-table"] ~~~ W3["problem-details"] ~~~ W4["verification-result<br/>Recharts"] ~~~ W5["verification-progress"]
+  end
+  subgraph FEATURES["features (user actions, forms with RHF + Zod)"]
+    direction LR
+    F1["sign-in"] ~~~ F2["register-project"] ~~~ F3["filter-problems"] ~~~ F4["start-verification"] ~~~ F5["decide-suggestion"] ~~~ F6["switch-theme"]
+  end
+  subgraph ENTITIES["entities (server state + business rules)"]
+    direction LR
+    E1["session<br/>permissions UX 3.3"] ~~~ E2["project"] ~~~ E3["problem<br/>filters"] ~~~ E4["suggestion<br/>verdicts"] ~~~ E5["verification"] ~~~ E6["user, snapshot"]
+  end
+  subgraph SHARED["shared"]
+    direction LR
+    S1["ui kit<br/>CSS Modules"] ~~~ S2["api<br/>client, interceptor,<br/>generated types"] ~~~ S3["config<br/>env, routes,<br/>messages 5.11"] ~~~ S4["lib<br/>logger, hooks"] ~~~ S5["styles<br/>Figma tokens"]
+  end
+  APP --> PAGES --> WIDGETS --> FEATURES --> ENTITIES --> SHARED
+  Z[("Zustand stores<br/>user and roles, theme,<br/>toasts, connection")]
+  Q[("TanStack Query cache<br/>server state")]
+  API{{"JSON API /api/v1<br/>docs/api/openapi.yaml"}}
+  M["Mock Service Worker<br/>dev, tests, demo"]
+  B["qopt-platform<br/>implements it later"]
+  ENTITIES <--> Q
+  ENTITIES <--> Z
+  S2 -- "fetch, CSRF header" --> API
+  API --> M
+  API -.-> B

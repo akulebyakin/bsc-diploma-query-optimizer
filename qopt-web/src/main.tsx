@@ -23,16 +23,20 @@ window.addEventListener('unhandledrejection', (event) => {
   logger.error('Unhandled promise rejection', { message: String(event.reason) });
 });
 
-void startMockApi().then(() => {
-  const root = document.getElementById('root');
-  if (!root) throw new Error('Missing #root element');
-  createRoot(root).render(
-    <StrictMode>
-      <ErrorBoundary>
-        <AppProviders>
-          <App />
-        </AppProviders>
-      </ErrorBoundary>
-    </StrictMode>,
-  );
-});
+// If the mock cannot start (for example service workers are blocked), the application still renders and shows
+// the connection error (ERR-13) instead of a blank page.
+void startMockApi()
+  .catch((error: unknown) => logger.error('Mock API did not start', { message: String(error) }))
+  .then(() => {
+    const root = document.getElementById('root');
+    if (!root) throw new Error('Missing #root element');
+    createRoot(root).render(
+      <StrictMode>
+        <ErrorBoundary>
+          <AppProviders>
+            <App />
+          </AppProviders>
+        </ErrorBoundary>
+      </StrictMode>,
+    );
+  });

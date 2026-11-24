@@ -67,7 +67,7 @@ Steps (each: design note -> code -> tests -> run -> results; update PLAN, LOG, A
 7. [x] Detection US2.1 (N+1, threshold 10; known miss: PetClinic `pets` N+1 repeats 5 times per page) and US2.2 (EXPLAIN on snapshot copy, row threshold) (2026-11-01; generic plans per ADR 0005 amendment; analysis copy configured by `qopt.analysis.*` until wave 3)
 8. [x] Recommendations US3.1 (CREATE INDEX) and US3.2 (N+1 fix + SQL after-variant), status `unverified` (2026-11-01, `qopt-platform/README.md`)
 9. [ ] Verification US4.1, US4.2: snapshot manager, replay (warm-up 3, n >= 10, interleaved seeded order, statement counts, configurable per-statement latency), pure verdict module with NFR3 synthetic tests (partial 2026-11-01: `qopt-verdict` and the `qopt-replay` engine done; platform verification job and mapping of recommendations to replay specs open, wave 3; snapshot registration and storage of verification results done with the database epic, 2026-11-23)
-10. [ ] UI US5.1, US5.2 (Thymeleaf + htmx)
+10. [x] UI US5.1, US5.2: built with Thymeleaf + htmx (#59-#63), then replaced by the React SPA `qopt-web` (ADR 0011, 2026-11-24); real data in the SPA need the JSON API of `docs/api/openapi.yaml` in the platform (open)
 
 Database stage (university OLTP rubric, design in `docs/database/`): [x] GitHub issues #41-#51 done 2026-11-23: no default passwords and secret scan in CI, two database accounts (`app_admin` migrates, `qopt_app` runs the platform), migrations V5-V12 reaching the documented 32-table structure in third normal form, users and roles with bcrypt hashes, triggers, procedure, views, masking, grants with default privileges, demo test data (profile `demo`), integration tests comparing migrations with `docs/database/sql`.
 11. [ ] One-script defense demo: slow endpoint -> problem with code location -> recommendation -> replay -> before/after with CI (`bench/petclinic/run-e2e.sh`); pilot record `docs/experiments/E0-mvp-pilot.md`
@@ -82,6 +82,17 @@ Quality rules for the MVP: fail-open starter with fault-injection test (NFR6); r
 MVP risks: PetClinic defects found by the spike depend on the seeded scaled data and the pinned commit (`bench/petclinic/README.md`); the `pets` N+1 is a known detector miss; `schema.sql` adds a duplicate index on every restart, so snapshots must come from a freshly initialised database; synthetic parameters unrealistic; laptop noise -> many `inconclusive`; SQL-level N+1 after-variant differs from real ORM behaviour; Docker socket in platform; starter destabilizes target app.
 
 Cut order for the MVP if time is short: Hibernate metamodel export (name table/FK instead of entity association), bootstrap sensitivity check, UI polish, separate analysis copy (reuse verification container), Docker Compose for the platform itself. Never cut: isolated replay, >= 10 runs, CI, verdict rule, NFR3 test, masking, fail-open.
+
+## Front-end criterion (materials due 2026-11-25; issues with label `frontend`, #93-#106)
+- [x] ADR 0011 and draft OpenAPI contract (#93, #94; PR #107)
+- [x] `qopt-web` scaffold, shared layer, mock API, app shell, guards, all screens, unit tests (#95-#102; PR #108)
+- [x] Playwright e2e SC1, SC2, error paths, axe; CI job `web` (PR #108)
+- [x] Lighthouse 95+ desktop and mobile, bundle report (#103; PR #109)
+- [x] Documentation `docs/frontend/` (#104)
+- [ ] Deployment of the static demo (#105): prepared (`npm run build:pages`, `pages.yml`, `_redirects`); blocked: private repository and GitHub Actions billing; owner chooses the host
+- [ ] Retire the Thymeleaf pages (#106)
+- [ ] Platform: implement the JSON API of `docs/api/openapi.yaml` (needed for real data in the SPA)
+- [ ] CI: GitHub Actions does not start jobs (account billing, since 2026-11-23); owner
 
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
