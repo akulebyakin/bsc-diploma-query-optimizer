@@ -65,7 +65,8 @@ change structure. A volume created before this change has no such roles; recreat
 
 ### Web interface (qopt-web)
 Requirements: Node.js 20.19 or newer. Runs without the platform: a mock API answers the draft contract with Spring
-PetClinic demo data (ADR 0011). Details: [`docs/frontend/README.md`](docs/frontend/README.md).
+PetClinic demo data (ADR 0011). Live demo: https://qopt-demo.pages.dev. Details:
+[`docs/frontend/README.md`](docs/frontend/README.md).
 
 ```bash
 cd qopt-web && npm ci

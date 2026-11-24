@@ -48,6 +48,7 @@ npm run verify               # everything CI runs: format, lint, types, contract
 | `npm run build:pages` | Demo build for GitHub Pages (base path `/bsc-diploma-query-optimizer/`, `404.html` fallback) |
 | `npm run analyze` | Demo build plus the bundle treemap `dist/bundle-report.html` |
 | `npm run lighthouse` | Lighthouse user flow, desktop and mobile; writes `docs/frontend/lighthouse/` |
+| `npm run deploy:cloudflare` | Demo build uploaded to Cloudflare Pages (project `qopt-demo`) |
 
 Configuration comes from Vite environment files (see [`qopt-web/.env.example`](../../qopt-web/.env.example)):
 `VITE_API_BASE_URL` (default `/api/v1`) and `VITE_API_MOCK` (`true` = mock API in the browser). Nothing secret is
@@ -71,11 +72,22 @@ the browser console makes the problem list fail with 500 (ERR-11); a workload "l
 has no database copy (I-03, ERR-05); Billing API has no queries yet (E-03).
 
 ### Deployment
-Not deployed yet. The repository is private and GitHub Actions currently does not start jobs (account billing), so
-GitHub Pages cannot publish it. Prepared: `npm run build:pages` and the workflow
-[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) (GitHub Pages, needs a public repository or a paid
-plan), and `public/_redirects` for Cloudflare Pages or Netlify (build command `npm run build:demo`, output `dist`).
-Link: *to be added after the owner chooses the host.*
+**Live demo: https://qopt-demo.pages.dev** (Cloudflare Pages, mock API, PetClinic example data; demo accounts above).
+
+![Verification result in the live demo](demo-verification-result.png)
+
+*Verification result (SCR-09) in the live demo, signed in as the tech lead.*
+
+Deploy again after a change (needs `npx wrangler login` once, with the owner's Cloudflare account):
+
+```bash
+cd qopt-web && npm run deploy:cloudflare   # builds the demo and uploads dist/ to the Pages project qopt-demo
+```
+
+Cloudflare Pages serves `index.html` for addresses that are not files, so deep links work without extra rules. The
+demo build has no source maps, because the repository is private. Also prepared, not used: `npm run build:pages` and
+[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) for GitHub Pages (needs a public repository or a
+paid plan, and working GitHub Actions).
 
 ## Where each part of the Front-end criterion is implemented
 Paths are relative to `qopt-web/` unless they start with `docs/`.

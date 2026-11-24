@@ -89,7 +89,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Playwright e2e SC1, SC2, error paths, axe; CI job `web` (PR #108)
 - [x] Lighthouse 95+ desktop and mobile, bundle report (#103; PR #109)
 - [x] Documentation `docs/frontend/` (#104)
-- [ ] Deployment of the static demo (#105): prepared (`npm run build:pages`, `pages.yml`, `_redirects`); blocked: private repository and GitHub Actions billing; owner chooses the host
+- [x] Deployment of the static demo (#105): Cloudflare Pages, https://qopt-demo.pages.dev (2026-11-24, `npm run deploy:cloudflare`)
 - [x] Retire the Thymeleaf pages (#106): off by default (`qopt.web.server-pages.enabled`), deleted with the JSON API work because their tests still check analysis and verification end to end
 - [ ] Platform: implement the JSON API of `docs/api/openapi.yaml` (needed for real data in the SPA)
 - [ ] CI: GitHub Actions does not start jobs (account billing, since 2026-11-23); owner
