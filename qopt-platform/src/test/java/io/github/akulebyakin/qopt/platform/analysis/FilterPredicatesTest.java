@@ -56,4 +56,14 @@ class FilterPredicatesTest {
                 new Predicate("name", Kind.EQUALITY, 0, "x AND y OR z"),
                 new Predicate("id", Kind.RANGE, 1));
     }
+
+    @Test
+    void parenthesesInsideALiteralDoNotEndTheExpression() {
+        assertThat(FilterPredicates.parse("(name = ')'::text)", "t")).containsExactly(
+                new Predicate("name", Kind.EQUALITY, 0, ")"));
+        assertThat(FilterPredicates.parse("((name = '(x'::text) AND (id = $1))", "t")).containsExactly(
+                new Predicate("name", Kind.EQUALITY, 0, "(x"), new Predicate("id", Kind.EQUALITY, 1));
+        assertThat(FilterPredicates.stripParens("(a) AND (b)")).isEqualTo("(a) AND (b)");
+        assertThat(FilterPredicates.stripParens("((a = 1))")).isEqualTo("a = 1");
+    }
 }

@@ -97,4 +97,25 @@ class ParameterSynthesizerPlanTest {
         assertThat(ParameterSynthesizer.digest(new Object[][] {{2, "y"}, {1, "x"}})).isNotEqualTo(a);
         assertThat(a).hasSize(64);
     }
+
+    @Test
+    void shapesMayArriveInAnyOrder() {
+        FocusedStatement st = new FocusedStatement("select * from owners o where o.city = ? and o.id = ?",
+                List.of(integer(2), text(1, LengthBucket.UP_TO_8, false, false)));
+        ParameterSynthesizer.Plan plan = ParameterSynthesizer.plan(st, SynthesisConfig.defaults());
+        assertThat(plan.sources()).hasSize(2).allSatisfy(s -> assertThat(s).isInstanceOf(Source.Sampled.class));
+        assertThat(plan.descriptions()).containsExactly("$1: owners.city EQUALS: sampled value",
+                "$2: owners.id EQUALS: sampled value");
+    }
+
+    @Test
+    void digestSeparatesValuesAndSets() {
+        // without separators these three would hash the same text "ab"
+        String oneValue = ParameterSynthesizer.digest(new Object[][] {{"ab"}});
+        String twoValues = ParameterSynthesizer.digest(new Object[][] {{"a", "b"}});
+        String twoSets = ParameterSynthesizer.digest(new Object[][] {{"a"}, {"b"}});
+        assertThat(oneValue).isNotEqualTo(twoValues).isNotEqualTo(twoSets);
+        assertThat(twoValues).isNotEqualTo(twoSets);
+        assertThat(oneValue).hasSize(64).matches("[0-9a-f]+");
+    }
 }
