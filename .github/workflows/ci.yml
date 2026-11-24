@@ -7,8 +7,8 @@
 # its checks; not a Java integration test (those stay local).
 name: ci
 on:
+  # every pull request, so stacked pull requests (base = another feature branch) are checked too
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 jobs:
