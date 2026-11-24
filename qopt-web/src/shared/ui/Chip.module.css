@@ -1,0 +1,45 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  height: 24px;
+  padding: 0 var(--spacing-8);
+  border-radius: var(--radius-chip);
+  font: var(--type-caption-strong);
+  white-space: nowrap;
+}
+
+.neutral {
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
+}
+
+.success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.info {
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.nplusone {
+  background: var(--color-type-nplusone-bg);
+  color: var(--color-type-nplusone-text);
+}
+
+.fullscan {
+  background: var(--color-type-fullscan-bg);
+  color: var(--color-type-fullscan-text);
+}

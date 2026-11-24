@@ -1,0 +1,20 @@
+/** Every address of the application in one place, so links and guards cannot drift apart. */
+export const paths = {
+  signIn: '/sign-in',
+  projects: '/projects',
+  problems: (projectId: number | string) => `/projects/${projectId}/problems`,
+  problem: (projectId: number | string, problemId: number | string) =>
+    `/projects/${projectId}/problems/${problemId}`,
+  suggestions: (projectId: number | string) => `/projects/${projectId}/suggestions`,
+  verify: (projectId: number | string, suggestionId: number | string) =>
+    `/projects/${projectId}/suggestions/${suggestionId}/verify`,
+  verifications: (projectId: number | string) => `/projects/${projectId}/verifications`,
+  verification: (projectId: number | string, verificationId: number | string) =>
+    `/projects/${projectId}/verifications/${verificationId}`,
+  connection: (projectId: number | string) => `/projects/${projectId}/settings/connection`,
+  snapshots: (projectId: number | string) => `/projects/${projectId}/settings/database-copies`,
+  adminUsers: '/admin/users',
+  adminProjects: '/admin/projects',
+  accessDenied: '/access-denied',
+  notFound: '/not-found',
+} as const;

@@ -1,0 +1,189 @@
+/*
+ * Design tokens of the UX specification, sections 6.2-6.4 (decisions D19, D20).
+ * Names follow the Figma variables: color.text.primary -> --color-text-primary.
+ * Colour values are the two palettes of docs/ux/tools/contrast.py; change them only there and here together.
+ * Light is the default; Dark follows the system setting (prefers-color-scheme) or data-theme="dark" on <html>.
+ */
+@font-face {
+  font-family: 'Geist';
+  src: url('./fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --color-bg-page: #f7f8fa;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f1f3f6;
+  --color-bg-sidebar: #f3f4f7;
+  --color-border-default: #e4e7ec;
+  --color-border-control: #7d8592;
+  --color-text-primary: #14171c;
+  --color-text-secondary: #4a5260;
+  --color-text-muted: #646c79;
+  --color-text-on-action: #ffffff;
+  --color-action-primary: #3554f0;
+  --color-action-primary-hover: #2742cc;
+  --color-nav-active-bg: #e9ecf1;
+  --color-indicator: #14171c;
+  --color-overlay-scrim: #14171c;
+  --color-success-text: #0e6e3d;
+  --color-success-bg: #edf8f2;
+  --color-success-strong: #15803d;
+  --color-danger-text: #a8231a;
+  --color-danger-bg: #fef1f0;
+  --color-danger-strong: #c4291d;
+  --color-warning-text: #844600;
+  --color-warning-bg: #fff5e3;
+  --color-info-text: #1849a9;
+  --color-info-bg: #eef4ff;
+  --color-neutral-text: #3f4652;
+  --color-neutral-bg: #f1f3f6;
+  --color-type-nplusone-text: #6526b8;
+  --color-type-nplusone-bg: #f5efff;
+  --color-type-fullscan-text: #0b5a80;
+  --color-type-fullscan-bg: #eaf5fb;
+
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --type-display: 600 22px/28px var(--font-sans);
+  --type-title: 600 16px/24px var(--font-sans);
+  --type-subtitle: 600 14px/20px var(--font-sans);
+  --type-metric: 600 18px/24px var(--font-sans);
+  --type-body: 400 13px/20px var(--font-sans);
+  --type-body-strong: 500 13px/20px var(--font-sans);
+  --type-caption: 400 12px/16px var(--font-sans);
+  --type-caption-strong: 500 12px/16px var(--font-sans);
+  --type-code: 400 12px/18px var(--font-mono);
+
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-48: 48px;
+
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-chip: 6px;
+
+  --size-button-default: 32px;
+  --size-button-large: 40px;
+  --size-sidebar: 200px;
+  --size-detail-pane: 368px;
+  --size-summary-column: 340px;
+  --size-target-min: 24px;
+
+  --shadow-overlay:
+    0 4px 16px color-mix(in srgb, var(--color-overlay-scrim) 8%, transparent),
+    0 1px 2px color-mix(in srgb, var(--color-overlay-scrim) 6%, transparent);
+  --overlay-scrim-opacity: 0.4;
+
+  /* Motion (section 6.7, D22): short and functional, the same values as the Figma prototype; never on charts or
+     numbers. Ease out and ease in and out are the Figma curves of the same names. */
+  --motion-duration-fast: 120ms; /* buttons: hover and press */
+  --motion-duration-dialog: 180ms; /* dialogs and the overlay behind them */
+  --motion-duration-base: 200ms; /* detail pane, messages, verdict, SCR-08 steps, expand and collapse */
+  --motion-ease-out: cubic-bezier(0, 0, 0.58, 1);
+  --motion-ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+  --motion-distance: 16px; /* slide of the detail pane */
+  --motion-distance-small: 8px; /* slide of messages */
+  --motion-scale-from: 0.96; /* dialogs grow from 96 % */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --color-bg-page: #0e1014;
+    --color-bg-surface: #15181e;
+    --color-bg-subtle: #1c2028;
+    --color-bg-sidebar: #111318;
+    --color-border-default: #272c35;
+    --color-border-control: #6e7787;
+    --color-text-primary: #eceef2;
+    --color-text-secondary: #a6aebb;
+    --color-text-muted: #8d95a3;
+    --color-text-on-action: #0b0d10;
+    --color-action-primary: #5cc8ff;
+    --color-action-primary-hover: #8fd9ff;
+    --color-nav-active-bg: #232831;
+    --color-indicator: #eceef2;
+    --color-overlay-scrim: #000000;
+    --color-success-text: #5ed69c;
+    --color-success-bg: #10281d;
+    --color-success-strong: #3cc983;
+    --color-danger-text: #ff8f86;
+    --color-danger-bg: #331718;
+    --color-danger-strong: #ff6f64;
+    --color-warning-text: #f3c46d;
+    --color-warning-bg: #2c2312;
+    --color-info-text: #8fb6ff;
+    --color-info-bg: #162139;
+    --color-neutral-text: #c5cbd5;
+    --color-neutral-bg: #232831;
+    --color-type-nplusone-text: #c9aeff;
+    --color-type-nplusone-bg: #251c3b;
+    --color-type-fullscan-text: #7fd3f4;
+    --color-type-fullscan-bg: #0f2832;
+    --overlay-scrim-opacity: 0.6;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg-page: #0e1014;
+  --color-bg-surface: #15181e;
+  --color-bg-subtle: #1c2028;
+  --color-bg-sidebar: #111318;
+  --color-border-default: #272c35;
+  --color-border-control: #6e7787;
+  --color-text-primary: #eceef2;
+  --color-text-secondary: #a6aebb;
+  --color-text-muted: #8d95a3;
+  --color-text-on-action: #0b0d10;
+  --color-action-primary: #5cc8ff;
+  --color-action-primary-hover: #8fd9ff;
+  --color-nav-active-bg: #232831;
+  --color-indicator: #eceef2;
+  --color-overlay-scrim: #000000;
+  --color-success-text: #5ed69c;
+  --color-success-bg: #10281d;
+  --color-success-strong: #3cc983;
+  --color-danger-text: #ff8f86;
+  --color-danger-bg: #331718;
+  --color-danger-strong: #ff6f64;
+  --color-warning-text: #f3c46d;
+  --color-warning-bg: #2c2312;
+  --color-info-text: #8fb6ff;
+  --color-info-bg: #162139;
+  --color-neutral-text: #c5cbd5;
+  --color-neutral-bg: #232831;
+  --color-type-nplusone-text: #c9aeff;
+  --color-type-nplusone-bg: #251c3b;
+  --color-type-fullscan-text: #7fd3f4;
+  --color-type-fullscan-bg: #0f2832;
+  --overlay-scrim-opacity: 0.6;
+}
+
+/* "Reduce motion" turns every transition and animation off: durations 0, no slide, no scale. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0ms;
+    --motion-duration-dialog: 0ms;
+    --motion-duration-base: 0ms;
+    --motion-distance: 0px;
+    --motion-distance-small: 0px;
+    --motion-scale-from: 1;
+  }
+}

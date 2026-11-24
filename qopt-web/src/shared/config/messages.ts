@@ -1,0 +1,111 @@
+/**
+ * Message catalogue of the UX specification, section 5.11. Texts are copied word for word; the IDs are the
+ * specification's. Change a text in the specification first, then here.
+ */
+export const V = {
+  V01: 'Enter your e-mail address.',
+  V01_USER: "Enter the user's e-mail address.",
+  V02: 'Enter the e-mail address in the format name@example.com.',
+  V03: 'Enter your password.',
+  V04: 'Enter a project name.',
+  V05: (now: number) => `Use at most 100 characters. Now: ${now}.`,
+  V07: 'Enter the number of runs.',
+  V08: 'Enter a whole number from 10 to 50. At least 10 runs are needed for a reliable verdict.',
+  V09: 'Select a database copy.',
+  V10: 'Write why you reject this suggestion (at least 10 characters). The team will see it.',
+  V11: (now: number) => `Use at most 500 characters. Now: ${now}.`,
+  V12: 'This file is not a pg_dump custom-format file. Create it with pg_dump -Fc and try again.',
+  V13: "Enter the user's full name.",
+  V14: 'Select at least one role.',
+  V15: 'Use at least 12 characters.',
+  V16: (name: string) =>
+    `There is no file named ${name} in the folder for database copies. Copy the file there first.`,
+} as const;
+
+export const ERR = {
+  ERR01: 'The e-mail address or password is incorrect. Check them and try again.',
+  ERR02: 'Your account is deactivated. Ask an administrator to activate it.',
+  ERR03: (name: string) => `A project named "${name}" already exists. Choose another name.`,
+  ERR04: 'Could not copy automatically. Select the key and press Ctrl+C (Cmd+C on Mac).',
+  ERR05:
+    'This project has no database copy, so the suggestion cannot be tested. Ask a DBA to add one in Project settings > Database copies.',
+  ERR06: 'This suggestion is already being verified.',
+  ERR07: 'No recorded requests contain this query in the selected period. Choose a longer period.',
+  ERR08: 'You do not have permission to start a verification. Ask an administrator for the Developer role.',
+  ERR09: (verb: 'accepted' | 'rejected', who: string, time: string) =>
+    `This suggestion was already ${verb} by ${who} at ${time}. Reload the page to see the current decision.`,
+  ERR10: (reason: string) => `The verification stopped: ${reason}. The production database was not touched.`,
+  ERR11: (noun: string) => `Could not load the ${noun}. Check your connection and try again.`,
+  ERR12: (reason: string) => `The verification did not start: ${reason}.`,
+  ERR13: 'Connection to the platform lost. We will keep trying; your input is kept.',
+  ERR14: (name: string, date: string) => `This file is already registered as ${name} on ${date}.`,
+  ERR15: (version: string, list: string) =>
+    `This copy was made with PostgreSQL ${version}, which the platform cannot restore. Supported versions: ${list}.`,
+  ERR16: 'A user with this e-mail address already exists.',
+  ERR17: 'You do not have permission to open this page. Ask an administrator if you need access.',
+  ERR18: 'This page does not exist or was removed.',
+  ERR19: (reference: string) =>
+    `Something went wrong on our side. Try again in a minute. If it happens again, give your administrator this reference: ${reference}.`,
+} as const;
+
+export const I = {
+  I01: 'You have signed out.',
+  I02: 'Your session has ended. Sign in again to continue where you left off.',
+  I03: 'Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies.',
+  I04: 'No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector.',
+  I05: (reason: string) =>
+    `No suggestion could be generated for this problem: ${reason}. The query and its execution plan are shown above.`,
+  I06: 'Verification covers read queries in this release.',
+  I07: 'Verification cancelled. Nothing was changed. You can start it again.',
+  I08: 'Only suggestions with the verdict "Improves" can be accepted.',
+  I09: 'You cannot deactivate your own account.',
+  I10: 'Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR.',
+} as const;
+
+export const S = {
+  S01: 'Access key copied.',
+  S02: 'Copied.',
+  S03: (queries: string, endpoints: number) =>
+    `First queries received: ${queries} queries from ${endpoints} endpoints. Values inside queries are hidden.`,
+  S04: 'Suggestion accepted. Apply the change in your code or a migration.',
+  S05: 'Suggestion rejected. The reason is saved in the history.',
+} as const;
+
+export const E = {
+  E01: 'No projects yet. Register a project to connect your first application.',
+  E02: 'You are not in any project yet. Ask an administrator to add you.',
+  E03: 'No queries collected yet. Connect your application to start.',
+  E04: 'No problems match these filters.',
+  E05: 'No problems found in the queries of the selected period.',
+  E06: 'No suggestions yet. Suggestions appear when problems are found.',
+  E07: 'No verifications yet. Start one from a suggestion.',
+  E08: 'No database copies. Without a copy, full table scans are not checked and suggestions cannot be tested.',
+} as const;
+
+export const C = {
+  C01: {
+    text: 'Close without copying the key? You will need to create a new key, and the application will need the new one.',
+    confirm: 'Close anyway',
+    cancel: 'Go back',
+  },
+  C02: {
+    text: 'Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings.',
+    confirm: 'Create new key',
+    cancel: 'Cancel',
+  },
+  C03: {
+    text: 'Cancel this verification? Measurements made so far are discarded.',
+    confirm: 'Cancel verification',
+    cancel: 'Keep running',
+  },
+  C04: {
+    text: 'Reopen the decision? The suggestion returns to Tested (or Not tested) and can be decided again. The history keeps the old decision.',
+    confirm: 'Reopen',
+    cancel: 'Cancel',
+  },
+  C05: {
+    text: 'Deactivate this user? They cannot sign in, and their history is kept.',
+    confirm: 'Deactivate',
+    cancel: 'Cancel',
+  },
+} as const;

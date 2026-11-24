@@ -1,0 +1,189 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+}
+
+.label {
+  font: var(--type-body-strong);
+}
+
+.counter {
+  font: var(--type-caption);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.counterOver {
+  color: var(--color-danger-strong);
+  font: var(--type-caption-strong);
+}
+
+.hint {
+  font: var(--type-caption);
+  color: var(--color-text-muted);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  font: var(--type-caption-strong);
+  color: var(--color-danger-strong);
+  animation: drop var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.control {
+  width: 100%;
+  min-height: var(--size-button-default);
+  padding: 0 var(--spacing-8);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+}
+
+.control[readonly] {
+  background: var(--color-bg-subtle);
+}
+
+.invalid {
+  border-color: var(--color-danger-strong);
+  box-shadow: inset 0 0 0 1px var(--color-danger-strong);
+}
+
+.inputWrap {
+  position: relative;
+}
+
+.withToggle {
+  padding-right: 64px;
+}
+
+.toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 24px;
+  min-width: 48px;
+  padding: 0 var(--spacing-8);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font: var(--type-caption-strong);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--color-bg-subtle);
+}
+
+.textarea {
+  padding: var(--spacing-8);
+  resize: vertical;
+}
+
+.selectWrap {
+  position: relative;
+}
+
+.select {
+  appearance: none;
+  padding-right: 32px;
+}
+
+.chevron {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.filter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  height: var(--size-button-default);
+  padding: 0 var(--spacing-8);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  font: var(--type-body-strong);
+  white-space: nowrap;
+}
+
+.filter:focus-within {
+  outline: 2px solid var(--color-action-primary);
+  outline-offset: 2px;
+}
+
+.filterLabel {
+  font: var(--type-body);
+  color: var(--color-text-secondary);
+}
+
+.filterSelect {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+
+.stepper {
+  display: flex;
+  gap: var(--spacing-4);
+  max-width: 200px;
+}
+
+.stepButton {
+  flex: none;
+  width: var(--size-button-default);
+  height: var(--size-button-default);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  cursor: pointer;
+}
+
+.stepButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.stepInput {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: var(--size-target-min);
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  margin: 4px;
+  accent-color: var(--color-indicator);
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--motion-distance-small)));
+  }
+}

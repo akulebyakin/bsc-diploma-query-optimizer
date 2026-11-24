@@ -1,0 +1,35 @@
+import type { components } from './schema.gen';
+
+/** Short names for the generated contract types (docs/api/openapi.yaml -> schema.gen.ts). */
+type S = components['schemas'];
+export type Role = S['Role'];
+export type RoleInfo = S['RoleInfo'];
+export type CurrentUser = S['CurrentUser'];
+export type SignInRequest = S['SignInRequest'];
+export type ProjectSummary = S['ProjectSummary'];
+export type RegisteredProject = S['RegisteredProject'];
+export type ConnectionStatus = S['ConnectionStatus'];
+export type ProblemType = S['ProblemType'];
+export type ProblemStatus = S['ProblemStatus'];
+export type Period = S['Period'];
+export type ProblemSummary = S['ProblemSummary'];
+export type ProblemList = S['ProblemList'];
+export type ProblemDetail = S['ProblemDetail'];
+export type SuggestionKind = S['SuggestionKind'];
+export type SuggestionStatus = S['SuggestionStatus'];
+export type Verdict = S['Verdict'];
+export type StatusChange = S['StatusChange'];
+export type SuggestionSummary = S['SuggestionSummary'];
+export type Suggestion = S['Suggestion'];
+export type DecisionRequest = S['DecisionRequest'];
+export type VerificationOptions = S['VerificationOptions'];
+export type StartVerificationRequest = S['StartVerificationRequest'];
+export type VerificationStatus = S['VerificationStatus'];
+export type Verification = S['Verification'];
+export type VerificationSummary = S['VerificationSummary'];
+export type VerificationResult = S['VerificationResult'];
+export type Measurement = S['Measurement'];
+export type Snapshot = S['Snapshot'];
+export type SnapshotList = S['SnapshotList'];
+export type User = S['User'];
+export type AddUserRequest = S['AddUserRequest'];
