@@ -1,20 +1,13 @@
 package io.github.akulebyakin.qopt.platform.verification;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
@@ -30,7 +23,6 @@ import io.github.akulebyakin.qopt.replay.workload.WorkloadStats;
 import io.github.akulebyakin.qopt.verdict.VerdictCalculator;
 import io.github.akulebyakin.qopt.verdict.VerdictResult;
 
-import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /** Fixtures of the verification tests: a project with a recommendation and a snapshot, a replay-shaped result. */
