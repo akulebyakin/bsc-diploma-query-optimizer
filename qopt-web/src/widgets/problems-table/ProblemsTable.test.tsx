@@ -1,0 +1,111 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { applyProblemFilters, defaultProblemFilters, type ProblemFilters } from '@/entities/problem';
+import { initialProblems } from '@/mocks/data';
+import type { ProblemSummary } from '@/shared/api';
+import { formatCount } from '@/shared/lib/format';
+import { ProblemsTable } from './ProblemsTable';
+
+const items: ProblemSummary[] = initialProblems().filter((p) => p.projectId === 1);
+
+function setup({
+  compact = false,
+  selectedId = null,
+  sort = 'share',
+  order = 'desc',
+}: {
+  compact?: boolean;
+  selectedId?: number | null;
+  sort?: ProblemFilters['sort'];
+  order?: ProblemFilters['order'];
+} = {}) {
+  const onOpen = vi.fn();
+  const onSort = vi.fn();
+  const sorted = applyProblemFilters(items, { ...defaultProblemFilters, status: 'ALL', sort, order });
+  render(
+    <MemoryRouter>
+      <ProblemsTable
+        items={sorted}
+        selectedId={selectedId}
+        compact={compact}
+        sort={sort}
+        order={order}
+        hrefFor={(id) => `/projects/1/problems/${id}`}
+        onOpen={onOpen}
+        onSort={onSort}
+      />
+    </MemoryRouter>,
+  );
+  return { user: userEvent.setup(), onOpen, onSort, sorted };
+}
+
+const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]!).getAllByRole('row');
+
+describe('ProblemsTable (SCR-05)', () => {
+  it('shows one row per problem in the given order, with calls and place in code', () => {
+    const { sorted } = setup();
+    const rows = bodyRows();
+    expect(rows).toHaveLength(sorted.length);
+    sorted.forEach((p, i) => {
+      expect(within(rows[i]!).getByRole('link', { name: p.title })).toHaveAttribute(
+        'href',
+        `/projects/1/problems/${p.id}`,
+      );
+      expect(rows[i]).toHaveTextContent(formatCount(p.calls));
+      expect(rows[i]).toHaveTextContent(p.placeInCode ?? 'No application frame');
+    });
+  });
+
+  it('marks the sorted column with aria-sort and leaves the other one unsorted', () => {
+    setup({ sort: 'calls', order: 'asc' });
+    expect(screen.getByRole('columnheader', { name: /Calls/ })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('columnheader', { name: /Share of time/ })).toHaveAttribute('aria-sort', 'none');
+  });
+
+  it('asks for a new sort when a sortable header is pressed', async () => {
+    const { user, onSort } = setup();
+    await user.click(screen.getByRole('button', { name: /Calls/ }));
+    expect(onSort).toHaveBeenCalledWith('calls');
+    await user.click(screen.getByRole('button', { name: /Share of time/ }));
+    expect(onSort).toHaveBeenLastCalledWith('share');
+  });
+
+  it('opens a problem when its row is clicked', async () => {
+    const { user, onOpen, sorted } = setup();
+    await user.click(bodyRows()[1]!.querySelector('td')!);
+    expect(onOpen).toHaveBeenCalledWith(sorted[1]!.id);
+  });
+
+  it('steps to the next and previous row with the arrow keys and stops at the ends', async () => {
+    const { user, onOpen, sorted } = setup();
+    const first = within(bodyRows()[0]!).getByRole('link');
+    first.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(onOpen).toHaveBeenLastCalledWith(sorted[1]!.id);
+    await user.keyboard('{ArrowUp}');
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    within(bodyRows()[1]!).getByRole('link').focus();
+    await user.keyboard('{ArrowUp}');
+    expect(onOpen).toHaveBeenLastCalledWith(sorted[0]!.id);
+    within(bodyRows()[sorted.length - 1]!)
+      .getByRole('link')
+      .focus();
+    await user.keyboard('{ArrowDown}');
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks the selected row and drops the place-in-code and status columns when compact', () => {
+    const { sorted } = setup({ compact: true, selectedId: sorted0() });
+    expect(screen.queryByRole('columnheader', { name: 'Place in code' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();
+    const selected = bodyRows().find((r) => r.getAttribute('aria-selected') === 'true');
+    expect(selected).toHaveAttribute('data-problem-id', String(sorted[0]!.id));
+    expect(within(selected!).getByRole('link')).toHaveAttribute('aria-current', 'true');
+  });
+});
+
+function sorted0(): number {
+  return applyProblemFilters(items, { ...defaultProblemFilters, status: 'ALL' })[0]!.id;
+}

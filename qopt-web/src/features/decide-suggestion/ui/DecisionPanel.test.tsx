@@ -1,7 +1,10 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
+import { server } from '@/mocks/server';
+import { ERR, V } from '@/shared/config/messages';
 import type { Suggestion } from '@/shared/api/types';
 import { renderWithProviders, signInAs } from '@/test/render';
 import { DecisionPanel } from './DecisionPanel';
@@ -78,5 +81,127 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
       ),
     ).toBeInTheDocument();
     expect(stored.status).toBe('REJECTED');
+  });
+
+  it('rejects with a reason, shows S-05 and saves the reason in the history', async () => {
+    signInAs('tech.lead@example.org');
+    const user = userEvent.setup();
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reject this suggestion?' });
+    await user.type(within(dialog).getByLabelText('Reason'), 'The batch size hides a missing index.');
+    expect(within(dialog).getByText('37 / 500')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reject' }));
+    expect(
+      await screen.findByText('Suggestion rejected. The reason is saved in the history.'),
+    ).toBeInTheDocument();
+    const stored = db.suggestions.find((s) => s.id === 201)!;
+    expect(stored.status).toBe('REJECTED');
+    expect(stored.history.at(-1)?.reason).toBe('The batch size hides a missing index.');
+  });
+
+  it('shows V-11 when the reason is longer than 500 characters', async () => {
+    signInAs('tech.lead@example.org');
+    const user = userEvent.setup();
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reject this suggestion?' });
+    await user.click(within(dialog).getByLabelText('Reason'));
+    await user.paste('x'.repeat(501));
+    await user.click(within(dialog).getByRole('button', { name: 'Reject' }));
+    expect(await within(dialog).findByText(V.V11(501))).toBeInTheDocument();
+    expect(db.suggestions.find((s) => s.id === 201)?.status).toBe('VERIFIED');
+  });
+
+  it('closes the dialog with Cancel and sends nothing', async () => {
+    signInAs('tech.lead@example.org');
+    const user = userEvent.setup();
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Accept this suggestion?' })).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(db.suggestions.find((s) => s.id === 201)?.status).toBe('VERIFIED');
+  });
+
+  it('shows "Reopen decision" instead of the buttons for a decided suggestion', () => {
+    signInAs('tech.lead@example.org');
+    renderWithProviders(<DecisionPanel suggestion={{ ...shown, status: 'ACCEPTED' }} verdict="IMPROVES" />);
+    expect(screen.getByRole('button', { name: 'Reopen decision' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+  });
+
+  it('lists the history newest first, with the reason quoted', () => {
+    signInAs('developer@example.org');
+    renderWithProviders(
+      <DecisionPanel
+        suggestion={{
+          ...shown,
+          status: 'REJECTED',
+          history: [
+            {
+              oldStatus: null,
+              newStatus: 'UNVERIFIED',
+              changedAt: '2026-11-20T09:00:00Z',
+              changedBy: null,
+              reason: null,
+            },
+            {
+              oldStatus: 'UNVERIFIED',
+              newStatus: 'REJECTED',
+              changedAt: '2026-11-21T09:00:00Z',
+              changedBy: 'A. P.',
+              reason: 'Not now.',
+            },
+          ],
+        }}
+        verdict="NEUTRAL"
+      />,
+    );
+    const items = within(screen.getByRole('list', { name: 'History' })).getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent(/^Rejected by A\. P\./);
+    expect(items[0]).toHaveTextContent('Not now.');
+    expect(items[1]).toHaveTextContent(/^Created by the platform/);
+  });
+
+  it('shows ERR-17 in the panel when the server refuses the decision (403)', async () => {
+    server.use(
+      http.post('*/api/v1/suggestions/:id/decision', () =>
+        HttpResponse.json({ status: 403, code: 'FORBIDDEN' }, { status: 403 }),
+      ),
+    );
+    signInAs('tech.lead@example.org');
+    const user = userEvent.setup();
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Accept this suggestion?' })).getByRole('button', {
+        name: 'Accept',
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(ERR.ERR17);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'a server error',
+      () => HttpResponse.json({ status: 500, code: 'INTERNAL', reference: 'R-1' }, { status: 500 }),
+      ERR.ERR19('R-1'),
+    ],
+    ['a lost connection', () => HttpResponse.error(), ERR.ERR13],
+  ])('keeps the dialog open and shows a toast for %s', async (_name, reply, text) => {
+    server.use(http.post('*/api/v1/suggestions/:id/decision', reply));
+    signInAs('tech.lead@example.org');
+    const user = userEvent.setup();
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    const dialog = screen.getByRole('dialog', { name: 'Accept this suggestion?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Accept' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
   });
 });
