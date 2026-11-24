@@ -18,6 +18,11 @@ server:
   port: ${QOPT_PORT:8080}
 
 qopt:
+  # Retired Thymeleaf and htmx pages (ADR 0011): off by default; the user interface is qopt-web. Tests turn them on
+  # (src/test/resources/application.properties) until the JSON API replaces them.
+  web:
+    server-pages:
+      enabled: ${QOPT_WEB_SERVER_PAGES_ENABLED:false}
   # first administrator (e-mail address and password), created at start-up when no active administrator exists;
   # users are stored in user_account (US7.2); no default password
   admin:

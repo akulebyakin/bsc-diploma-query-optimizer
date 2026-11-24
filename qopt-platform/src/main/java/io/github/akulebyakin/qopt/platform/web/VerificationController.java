@@ -36,6 +36,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * again (section 3.3): starting needs Developer, Tech lead or DBA; deciding needs Tech lead.
  */
 @Controller
+@ServerPages
 class VerificationController {
 
     static final int MIN_RUNS = 10;

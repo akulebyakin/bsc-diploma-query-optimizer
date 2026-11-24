@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
+import io.github.akulebyakin.qopt.platform.web.ServerPages;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.web.ShellFactory;
 
@@ -26,6 +27,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * (ADR 0007).
  */
 @Controller
+@ServerPages
 class ProjectPageController {
 
     private final ProjectService projects;

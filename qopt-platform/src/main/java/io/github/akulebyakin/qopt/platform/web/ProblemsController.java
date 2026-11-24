@@ -35,6 +35,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  * get only the table and the detail pane; everything else gets the full page.
  */
 @Controller
+@ServerPages
 class ProblemsController {
 
     static final String WORKSPACE = "problem-workspace";
