@@ -19,6 +19,7 @@
     <module>qopt-verdict</module>
     <module>qopt-replay</module>
     <module>qopt-platform</module>
+    <module>qopt-coverage</module>
   </modules>
 
   <properties>
@@ -44,6 +45,10 @@
     <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
     <maven-install-plugin.version>3.1.4</maven-install-plugin.version>
     <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
+
+    <!-- coverage (issue #113): unit (*Test) and integration (*IT) data are merged per module; verify fails below the line ratio -->
+    <jacoco.version>0.8.13</jacoco.version>
+    <coverage.line.minimum>0.70</coverage.line.minimum>
   </properties>
 
   <dependencyManagement>
@@ -184,6 +189,49 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco.version}</version>
+        <executions>
+          <!-- one agent for Surefire and Failsafe: both append to target/jacoco.exec -->
+          <execution>
+            <id>jacoco-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>jacoco-report</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>jacoco-check</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <configuration>
+              <haltOnFailure>true</haltOnFailure>
+              <rules>
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>${coverage.line.minimum}</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
