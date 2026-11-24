@@ -12,18 +12,21 @@ export function SuggestionCard({
   suggestion: s,
   projectId,
   primary,
+  headingLevel,
 }: {
   suggestion: Suggestion;
   projectId: number;
   primary: boolean;
+  headingLevel: 3 | 4;
 }) {
   const user = useCurrentUser();
   const mayVerify = can(user, 'verify');
   const tested = s.lastVerificationId != null && s.verdict != null;
+  const Heading = headingLevel === 3 ? 'h3' : 'h4';
   return (
     <article className={styles.suggestion} aria-labelledby={`s-${s.id}`}>
       <div className={styles.suggestionHead}>
-        <h4 id={`s-${s.id}`}>{s.title}</h4>
+        <Heading id={`s-${s.id}`}>{s.title}</Heading>
         <Chip label={suggestionKinds[s.kind]} tone="neutral" icon="lightbulb" />
       </div>
       <code className={styles.change}>{s.change}</code>

@@ -19,6 +19,8 @@ interface Props {
 /** SCR-06 content: the same blocks and order in the pane and on the full page. */
 export function ProblemDetails({ problem: p, projectId, headingLevel, showChips = true }: Props) {
   const Title = headingLevel === 1 ? 'h1' : 'h2';
+  // Sections are one level below the title, cards two (no skipped levels, WCAG 1.3.1).
+  const Section = headingLevel === 1 ? 'h2' : 'h3';
   return (
     <div className={styles.details}>
       <div className={styles.head}>
@@ -92,12 +94,18 @@ export function ProblemDetails({ problem: p, projectId, headingLevel, showChips 
       ) : null}
 
       <section className={styles.suggestions} aria-labelledby={`suggestions-${p.id}`}>
-        <h3 id={`suggestions-${p.id}`}>Suggestions</h3>
+        <Section id={`suggestions-${p.id}`}>Suggestions</Section>
         {p.suggestions.length === 0 ? (
           <Banner tone="info">{I.I05(p.noSuggestionReason ?? 'no rule matches this query')}</Banner>
         ) : (
           p.suggestions.map((s, i) => (
-            <SuggestionCard key={s.id} suggestion={s} projectId={projectId} primary={i === 0} />
+            <SuggestionCard
+              key={s.id}
+              suggestion={s}
+              projectId={projectId}
+              primary={i === 0}
+              headingLevel={headingLevel === 1 ? 3 : 4}
+            />
           ))
         )}
       </section>

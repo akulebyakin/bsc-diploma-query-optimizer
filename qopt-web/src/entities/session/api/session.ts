@@ -11,14 +11,15 @@ export function useSessionBootstrap() {
   const setGuest = useSessionStore((s) => s.setGuest);
   const query = useQuery({
     queryKey: sessionKey,
-    queryFn: ({ signal }) => api.get<CurrentUser>('/session', { signal }),
+    // 200 = signed in, 204 = guest (undefined); null keeps the query defined for TanStack Query.
+    queryFn: async ({ signal }) => (await api.get<CurrentUser | undefined>('/session', { signal })) ?? null,
     retry: false,
     staleTime: Infinity,
     meta: { handlesErrors: true },
   });
   useEffect(() => {
     if (query.data) setUser(query.data);
-    else if (query.isError) setGuest();
+    else if (query.data === null || query.isError) setGuest();
   }, [query.data, query.isError, setUser, setGuest]);
   return query;
 }

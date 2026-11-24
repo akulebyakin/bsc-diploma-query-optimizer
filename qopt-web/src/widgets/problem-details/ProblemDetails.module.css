@@ -117,6 +117,7 @@ h1.title {
   gap: var(--spacing-12);
 }
 
+.suggestions h2,
 .suggestions h3 {
   font: var(--type-title);
 }
@@ -138,6 +139,7 @@ h1.title {
   gap: var(--spacing-8);
 }
 
+.suggestionHead h3,
 .suggestionHead h4 {
   margin: 0;
   font: var(--type-body-strong);
