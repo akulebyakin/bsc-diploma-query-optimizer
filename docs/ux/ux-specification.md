@@ -45,8 +45,9 @@ exist yet and are marked as such (section 9).
 
 The platform finds inefficient SQL in Spring Boot and Hibernate applications (repeated "N+1" queries, full table
 scans), proposes a fix (an index or an ORM change) and **tests each fix on a separate copy of the database** with
-repeated runs before anyone trusts it (ADR 0001, ADR 0005, ADR 0006). The user interface is a server-rendered web
-application (Spring Boot, Thymeleaf, htmx; ADR 0007), used on a desktop or laptop screen.
+repeated runs before anyone trusts it (ADR 0001, ADR 0005, ADR 0006). The user interface is a single-page web
+application (React, TypeScript, Vite; ADR 0011) that talks to the platform through a JSON API. It is designed for a
+desktop or laptop screen and adapts to tablets, phones and other screen sizes (ADR 0014).
 
 Scope that shapes the interface:
 - Verification in the first release covers **read queries** (`SELECT`). Suggestions that change data are shown,
@@ -423,7 +424,7 @@ qopt.app-packages=org.springframework.samples.petclinic
 | Block | Content | Result of interaction |
 |---|---|---|
 | Steps 1-3 (numbered) | 1 Add the dependency (Maven and Gradle tabs, `qopt-spring-boot3-starter` or `-boot4-starter`); 2 Set the 4 settings (as above, key masked `qopt_••••3f9a`); 3 Restart the application | "Copy" on each code block (S-02) |
-| Status card | Waiting: spinner + "Waiting for the first queries from Spring PetClinic... 0:42"; after 60 s: I-04 with checklist; success: S-03 "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." | Checked every 5 seconds (htmx polling); "Open problems" appears on success |
+| Status card | Waiting: spinner + "Waiting for the first queries from Spring PetClinic... 0:42"; after 60 s: I-04 with checklist; success: S-03 "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." | Checked every 5 seconds (polling the connection state); "Open problems" appears on success |
 | Access key (Administrator) | Last 4 characters, created date, "Create new key" (secondary, danger text) | Confirmation C-02, then SCR-03 key state |
 | Privacy note | "Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application." | - |
 
@@ -443,7 +444,7 @@ qopt.app-packages=org.springframework.samples.petclinic
 | Element | Content (example) | Result of interaction |
 |---|---|---|
 | Title and subtitle | "Problems", "Found in queries collected in the last 24 hours" | - |
-| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status: Open / Not found in the latest analysis / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table (htmx) and the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
+| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status: Open / Not found in the latest analysis / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
 | Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
 | Row | "Visits loaded one pet at a time - 14 repeated queries per request" | Whole row opens SCR-06; the title is the link for keyboard users |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
@@ -937,7 +938,7 @@ Figma prototype (page 06, Smart Animate) and in the application (CSS variables i
 | Dialogs (C-01 to C-05, accept, reject, add) | Dialog fades in and grows from 96 %; the overlay fades in; the reverse on close | dialog, ease out |
 | Toasts (S-01 to S-05, ERR-04) | Fade in and rise by 8 px | base, ease out |
 | Banners with `role="alert"` or `"status"`, field errors | Fade in and drop by 8 px | base, ease out |
-| SCR-08 progress card | Cross-fade to the next state at each 5 s refresh (view transition of the htmx swap) | base, ease in and out |
+| SCR-08 progress card | Cross-fade to the next state at each 5 s refresh (view transition when the new state is shown) | base, ease in and out |
 | Verdict block on SCR-09 (verdict chips and sentence) | Fades in when the result loads | base, ease out |
 | "Measured runs", "Execution plans before and after", "Conditions of the run", "What does this mean?", "Show execution plan" | Smooth expand and collapse where the browser supports `::details-content`; elsewhere they open at once | base, ease in and out |
 | Buttons and icon buttons | Colour change on hover; press moves the button down by 1 px | fast, ease out |
@@ -1081,7 +1082,7 @@ Problems found and changes made:
 ## 10. Decision log
 | ID | Decision | Why | Alternatives considered |
 |---|---|---|---|
-| D1 | Server-rendered pages with small partial updates (Thymeleaf + htmx) | Accepted architecture (ADR 0007); one developer; the interface is not the research contribution | Single-page application (rejected in ADR 0007) |
+| D1 | Single-page application in React, TypeScript and Vite, talking to the platform only through the JSON API of `docs/api/openapi.yaml` (ADR 0011, superseding the server-rendered pages of ADR 0007) | The university Front-end criterion asks for a single-page application with client-side routing, client state, a typed API layer and component tests; exactly one interface is kept, so usability sessions test what is shipped; until the platform implements the API, the client runs against a mock server built from the same contract | Keep the server-rendered pages of ADR 0007 (cannot meet the criterion); an SPA next to the server-rendered pages (two interfaces drift) |
 | D2 | Layout: sidebar + list + detail; on Problems the detail opens as a pane next to the list (amended by D19) | Pattern known from analogs and developer tools (IN7); every section one click away | Top menu (less room for 5 sections and a project switcher); dashboard home (adds a step before the problems) |
 | D3 | Home of a project is the Problems list sorted by share of time | The main trigger is "something is slow" (SC2); the most expensive problem is first (US2.4) | Overview dashboard with charts (one more click, no task starts there) |
 | D4 | Status `VERIFIED` is shown as "Tested" + verdict chip; only "Improves" looks positive | A "Verified" label next to "Makes it worse" would read as approval (KPI3, IN3) | Show "Verified" (misleading) |

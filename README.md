@@ -51,13 +51,12 @@ bench/petclinic/     PetClinic spike and end-to-end scripts
 Requirements: JDK 21, Docker (integration tests and the metadata database). Module layout and versions: ADR 0008.
 
 ```bash
-./mvnw test                 # compile + unit tests (what CI runs), incl. the accessibility check (issue #63)
+./mvnw test                 # compile + unit tests (what CI runs)
 ./mvnw verify               # + integration tests (*IT, Testcontainers, needs Docker)
 docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```
-The accessibility check (`AccessibilityTest`) runs the pages in Playwright's Chromium; the first run downloads it
-(about 150 MB) into the Playwright cache. Findings are written to `qopt-platform/target/a11y/`, results in
+Accessibility is checked in the user interface `qopt-web` (axe in Light and Dark, in `npm run verify`); results in
 `docs/ux/accessibility-report.md`.
 
 Configuration comes from environment variables; see `.env.example`. Copy it to `.env` (git-ignored) and set every
@@ -101,16 +100,11 @@ export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
-### Third-party assets of the retired server pages
-The Thymeleaf and htmx pages are retired (ADR 0011) and served only with `QOPT_WEB_SERVER_PAGES_ENABLED=true`; the
-user interface is `qopt-web`. Assets of the retired pages, served from the platform itself (no CDN):
-
-| Asset | Where | Licence |
-|---|---|---|
-| htmx 2.0.6 | WebJar `org.webjars.npm:htmx.org` | 0BSD |
-| Geist, Geist Mono (variable fonts) | `qopt-platform/src/main/resources/static/fonts/` | SIL Open Font License 1.1 (`OFL-Geist.txt`) |
-| Lucide icons (subset) | `qopt-platform/src/main/resources/static/icons/sprite.svg` | ISC |
-| Thymeleaf Extras Spring Security | Maven dependency | Apache-2.0 |
+### Third-party assets of the user interface
+The user interface is the React single page application `qopt-web` (ADR 0011). Its dependencies, versions and
+licences are listed in [`docs/frontend/tech-stack.md`](docs/frontend/tech-stack.md); fonts and icons are served
+from the application itself (no CDN). The retired server pages that stay in `qopt-platform` until the JSON API
+replaces them, and their assets, are described in [`qopt-platform/README.md`](qopt-platform/README.md).
 
 ## Status
 MVP implementation started 2026-11-01 (PLAN.md Phase 2a): Maven skeleton, event contract, CI. Architecture: ADR 0001-0008. The PetClinic spike is described in `bench/petclinic/README.md`.
