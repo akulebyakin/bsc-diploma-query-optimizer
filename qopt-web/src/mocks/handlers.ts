@@ -238,6 +238,8 @@ export const handlers = [
     return HttpResponse.json(toCurrentUser(user));
   }),
   http.delete(api('/session'), () => {
+    const g = requireUser();
+    if (g.error) return g.error;
     sessionStorage.removeItem(SESSION_KEY);
     return new HttpResponse(null, { status: 204 });
   }),
@@ -747,8 +749,10 @@ export const handlers = [
     user.active = false;
     return HttpResponse.json(toUser(user, g.user));
   }),
-  http.get(api('/roles'), () =>
-    HttpResponse.json([
+  http.get(api('/roles'), () => {
+    const g = requireUser();
+    if (g.error) return g.error;
+    return HttpResponse.json([
       { code: 'DEVELOPER', name: 'Developer', description: 'Views problems and starts verifications.' },
       { code: 'TECH_LEAD', name: 'Tech lead', description: 'Accepts or rejects tested suggestions.' },
       { code: 'DBA', name: 'DBA', description: 'Adds database copies and starts verifications.' },
@@ -757,6 +761,6 @@ export const handlers = [
         name: 'Administrator',
         description: 'Registers projects, creates access keys and manages users.',
       },
-    ]),
-  ),
+    ]);
+  }),
 ];
