@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { signIn } from './helpers';
+import { ProblemsPage, SignInPage } from './pages';
 
 const pages = [
   {
@@ -16,8 +16,7 @@ const pages = [
 for (const scheme of ['light', 'dark'] as const) {
   test(`sign-in page has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto('/sign-in');
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await new SignInPage(page).goto();
     const result = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
@@ -27,7 +26,7 @@ for (const scheme of ['light', 'dark'] as const) {
   for (const p of pages) {
     test(`${p.name} has no WCAG 2.2 AA violations (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      await signIn(page, 'tech.lead@example.org', p.path);
+      await SignInPage.as(page, 'techLead', p.path);
       await expect(page.getByRole('heading', { name: p.ready }).first()).toBeVisible();
       const result = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -42,8 +41,9 @@ for (const scheme of ['light', 'dark'] as const) {
 test('keyboard: open a problem with Enter, step with arrows, close with Esc back to the row', async ({
   page,
 }) => {
-  await signIn(page, 'developer@example.org', '/projects/1/problems');
-  const first = page.getByRole('link', { name: 'Visits loaded one pet at a time' });
+  await SignInPage.as(page, 'developer', '/projects/1/problems');
+  const problems = new ProblemsPage(page);
+  const first = problems.problemLink('Visits loaded one pet at a time');
   await first.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/problems\/101/);
@@ -55,12 +55,12 @@ test('keyboard: open a problem with Enter, step with arrows, close with Esc back
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/problems$/);
-  await expect(page.getByRole('link', { name: 'Owners searched without an index' })).toBeFocused();
+  await expect(problems.problemLink('Owners searched without an index')).toBeFocused();
 });
 
 test('motion stops when the system asks for reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await signIn(page, 'developer@example.org', '/projects/1/problems/101');
+  await SignInPage.as(page, 'developer', '/projects/1/problems/101');
   const duration = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--motion-duration-base').trim(),
   );
@@ -71,16 +71,13 @@ test('phone: the sidebar is behind the menu button and the page does not scroll 
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await signIn(page, 'developer@example.org', '/projects/1/problems');
-  await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeHidden();
+  const shell = await SignInPage.as(page, 'developer', '/projects/1/problems');
+  await expect(shell.title('Problems')).toBeVisible();
+  await expect(shell.sections).toBeHidden();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await page.getByRole('button', { name: 'Open menu' }).click();
-  await page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('link', { name: 'Verifications' })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Verifications' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeHidden();
+  await shell.menuButton.click();
+  await shell.openSection('Verifications');
+  await expect(shell.title('Verifications')).toBeVisible();
+  await expect(shell.sections).toBeHidden();
 });
