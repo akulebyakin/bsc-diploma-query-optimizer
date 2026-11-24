@@ -1,8 +1,8 @@
 .problem {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 220px;
+  gap: 0.125rem;
+  min-width: 13.75rem;
 }
 
 .summary {

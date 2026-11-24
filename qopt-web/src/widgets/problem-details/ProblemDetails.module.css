@@ -39,7 +39,7 @@ h1.title {
 .numbers div {
   display: flex;
   flex-direction: column-reverse;
-  gap: 2px;
+  gap: 0.125rem;
 }
 
 .numbers dt {
@@ -72,25 +72,25 @@ h1.title {
 .squares {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 0.1875rem;
 }
 
 .square {
   display: inline-block;
-  width: 12px;
-  height: 12px;
+  width: 0.75rem;
+  height: 0.75rem;
   border: 1px solid var(--color-border-control);
-  border-radius: 2px;
+  border-radius: 0.125rem;
   background: var(--color-bg-surface);
-  vertical-align: -2px;
+  vertical-align: -0.125rem;
 }
 
 .repeated {
   border-color: var(--color-type-nplusone-text);
   background: repeating-linear-gradient(
     135deg,
-    var(--color-type-nplusone-text) 0 3px,
-    var(--color-type-nplusone-bg) 3px 5px
+    var(--color-type-nplusone-text) 0 0.1875rem,
+    var(--color-type-nplusone-bg) 0.1875rem 0.3125rem
   );
 }
 

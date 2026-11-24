@@ -33,7 +33,7 @@
 
 .plot {
   width: 100%;
-  min-height: 150px;
+  min-height: 9.375rem;
 }
 
 .legend {
@@ -61,7 +61,7 @@
 .certainty {
   width: 100%;
   height: auto;
-  max-width: 640px;
+  max-width: 40rem;
 }
 
 .band {
@@ -237,7 +237,8 @@
   }
 }
 
-@media (max-width: 1023px) {
+/* Two columns only when the content area is wide enough (container "content" is <main>, ADR 0014). */
+@container content (width < 52rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -273,8 +274,8 @@
 }
 
 .verdictTitle svg {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .success {
@@ -316,7 +317,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
-  min-height: 44px;
+  min-height: 2.75rem;
   cursor: pointer;
   font: var(--type-body-strong);
   list-style: none;

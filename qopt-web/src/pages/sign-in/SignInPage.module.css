@@ -1,5 +1,5 @@
 .page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: var(--spacing-24) var(--spacing-16);
@@ -7,7 +7,7 @@
 }
 
 .column {
-  width: min(400px, 100%);
+  width: min(25rem, 100%);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-8);
@@ -29,13 +29,13 @@
   align-items: center;
   gap: var(--spacing-12);
   margin-bottom: var(--spacing-24);
-  font: 600 16px/24px var(--font-sans);
+  font: 600 1rem/1.5rem var(--font-sans);
 }
 
 .mark {
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   border-radius: var(--radius-control);
   background: var(--color-indicator);
 }
@@ -44,20 +44,20 @@
 .mark::after {
   content: '';
   position: absolute;
-  left: 8px;
-  height: 4px;
-  border-radius: 2px;
+  left: 0.5rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
   background: var(--color-bg-surface);
 }
 
 .mark::before {
-  top: 10px;
-  width: 16px;
+  top: 0.625rem;
+  width: 1rem;
 }
 
 .mark::after {
-  top: 18px;
-  width: 8px;
+  top: 1.125rem;
+  width: 0.5rem;
 }
 
 .title {
@@ -92,7 +92,7 @@
   padding-left: var(--spacing-16);
 }
 
-@media (max-width: 480px) {
+@media (--mobile-only) {
   .card {
     padding: var(--spacing-24) var(--spacing-16);
   }
