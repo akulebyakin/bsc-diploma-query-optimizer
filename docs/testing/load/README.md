@@ -32,8 +32,8 @@ Raw output: [`k6-output-2026-11-24T0902Z.txt`](k6-output-2026-11-24T0902Z.txt); 
 | all | 7500 (88.2 per s) | 78.92 ms | 105.67 ms | 117.01 ms | 139.37 ms | 222.27 ms |
 
 - Failed requests: 2 of 7500 (0.03%). Both were `dial: i/o timeout` from the k6 container to the host through
-  colima's host gateway at 09:03:17-18; they never reached the platform (no matching request in its log). All
-  guards passed; k6 exit status 0.
+  colima's host gateway at 09:03:17-18: the TCP connection was not established, so the platform did not answer
+  with an error. All guards passed; k6 exit status 0.
 - Checks: 7498 of 7500 (99.97%); the two misses are the same two requests.
 
 ## Interpretation and limitations
