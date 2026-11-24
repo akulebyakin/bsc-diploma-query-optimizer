@@ -1,0 +1,31 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+
+.keyRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.keyLabel {
+  font: var(--type-body-strong);
+}
+
+.keyField {
+  display: flex;
+  gap: var(--spacing-8);
+}
+
+.keyInput {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-button-default);
+  padding: 0 var(--spacing-8);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+  font: var(--type-code);
+}
