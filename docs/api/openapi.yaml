@@ -18,13 +18,12 @@ info:
       `code` to the texts of section 5.11 of the UX specification; the server never sends interface text.
     - Personal data: other users are shown by masked name ("D. K."), as the view `v_user_account_masked`.
     - Roles: DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR (table `role`). Rights add up (UX spec 3.3).
-  license:
-    name: Same as the repository
 servers:
   - url: /api/v1
     description: Same origin as the single page application
 tags:
   - name: session
+    description: Sign in and sign out (SCR-01), current user
   - name: projects
     description: Connected applications (table `project`), SCR-02 to SCR-04
   - name: problems
@@ -148,6 +147,7 @@ paths:
     get:
       tags: [projects]
       operationId: getProject
+      summary: One project
       responses:
         '200':
           description: Project
@@ -226,7 +226,7 @@ paths:
         - { name: type, in: query, schema: { $ref: '#/components/schemas/ProblemType' } }
         - { name: status, in: query, schema: { type: string, enum: [OPEN, NOT_DETECTED, ALL], default: OPEN } }
         - { name: period, in: query, schema: { $ref: '#/components/schemas/Period' } }
-        - { name: q, in: query, description: Search in title, place in code and query text, schema: { type: string } }
+        - { name: q, in: query, description: 'Search in title, place in code and query text', schema: { type: string } }
         - { name: sort, in: query, schema: { type: string, enum: [share, calls], default: share } }
         - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
       responses:
@@ -278,6 +278,7 @@ paths:
     get:
       tags: [suggestions]
       operationId: getSuggestion
+      summary: One suggestion with its history
       responses:
         '200':
           description: Suggestion
@@ -547,6 +548,7 @@ paths:
     get:
       tags: [users]
       operationId: listRoles
+      summary: Roles
       responses:
         '200':
           description: Roles (reference table `role`)
@@ -686,7 +688,7 @@ components:
       required: [project, accessKey, settings]
       properties:
         project: { $ref: '#/components/schemas/ProjectSummary' }
-        accessKey: { type: string, description: Plain access key, returned once and never stored }
+        accessKey: { type: string, description: 'Plain access key, returned once and never stored' }
         settings: { type: array, items: { type: string } }
     ConnectionStatus:
       type: object
