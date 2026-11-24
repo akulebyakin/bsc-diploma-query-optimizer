@@ -948,8 +948,9 @@ progress bar and the skeleton (it appears after 300 ms without a fade, section 7
 
 **Reduce motion.** When the operating system asks for reduced motion (`prefers-reduced-motion: reduce`), every
 duration token is 0 ms, distances are 0 and the scale is 1, so content appears at once; a global rule also stops
-animations that do not use the tokens (the spinner stops turning, its icon stays). The check is in
-`AccessibilityTest.motionIsShortAndStopsWithReduceMotion` (checklist row 23). Nothing flashes in any mode (WCAG 2.3.1).
+animations that do not use the tokens (the spinner stops turning, its icon stays). The check is the Playwright test
+"motion stops when the system asks for reduced motion" in `qopt-web/e2e/accessibility.spec.ts` (checklist row 23).
+Nothing flashes in any mode (WCAG 2.3.1).
 
 ## 7. Exception handling: loading, empty, errors
 | Situation | Behaviour | Why |
