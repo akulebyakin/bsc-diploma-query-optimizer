@@ -1,0 +1,966 @@
+openapi: 3.1.0
+info:
+  title: Query Optimizer Platform - web API
+  version: 0.1.0-draft
+  summary: JSON API used by the single page application (qopt-web).
+  description: |
+    **Status: DRAFT.** This contract is written from the screens of the UX specification
+    (`docs/ux/ux-specification.md`) and the data dictionary (`docs/database/data-dictionary.md`).
+    The platform (`qopt-platform`) does not implement it yet; the single page application runs against a mock
+    server (Mock Service Worker) built from this file. Changes are made here first, then in the mock and the client.
+
+    Conventions
+    - Base path `/api/v1`. JSON in UTF-8. Times are ISO 8601 with offset. Durations of queries in milliseconds
+      (numbers with decimals); the database stores nanoseconds.
+    - Authentication: session cookie set by `POST /session` (ADR 0009, ADR 0011). State-changing requests carry the
+      CSRF token from the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header. A client never stores passwords or keys.
+    - Errors use Problem Details (RFC 9457) with a stable `code` and, for validation, `fieldErrors`. The client maps
+      `code` to the texts of section 5.11 of the UX specification; the server never sends interface text.
+    - Personal data: other users are shown by masked name ("D. K."), as the view `v_user_account_masked`.
+    - Roles: DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR (table `role`). Rights add up (UX spec 3.3).
+servers:
+  - url: /api/v1
+    description: Same origin as the single page application
+tags:
+  - name: session
+    description: Sign in and sign out (SCR-01), current user
+  - name: projects
+    description: Connected applications (table `project`), SCR-02 to SCR-04
+  - name: problems
+    description: Detected problems (tables `problem`, `problem_detection`, evidence tables), SCR-05, SCR-06
+  - name: suggestions
+    description: Recommendations and decisions (tables `recommendation*`), SCR-09, SCR-10
+  - name: verifications
+    description: Replay jobs and results (tables `verification_*`), SCR-07 to SCR-09, SCR-11
+  - name: snapshots
+    description: Database copies (table `database_snapshot`), SCR-12
+  - name: users
+    description: Users and roles (tables `user_account`, `user_role`, `role`), SCR-13
+
+security:
+  - session: []
+
+paths:
+  /session:
+    get:
+      tags: [session]
+      operationId: getSession
+      summary: Current user
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [session]
+      operationId: signIn
+      summary: Sign in (SCR-01)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignInRequest' }
+            example: { email: tech.lead@example.org, password: '********' }
+      responses:
+        '200':
+          description: Signed in; the session cookie is set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentUser' }
+              example:
+                id: 2
+                displayName: A. P.
+                email: tech.lead@example.org
+                roles: [TECH_LEAD, DEVELOPER]
+                lastProjectId: 1
+        '401':
+          description: 'Wrong e-mail or password (code `INVALID_CREDENTIALS`, ERR-01)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example: { type: about:blank, title: Unauthorized, status: 401, code: INVALID_CREDENTIALS }
+        '403':
+          description: 'Account deactivated, only after a correct password (code `ACCOUNT_DEACTIVATED`, ERR-02)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [session]
+      operationId: signOut
+      summary: Sign out
+      responses:
+        '204': { description: Signed out }
+
+  /projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: Projects the user belongs to (SCR-02)
+      responses:
+        '200':
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProjectSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [projects]
+      operationId: registerProject
+      summary: Register a project and get its access key once (SCR-03, ADMINISTRATOR)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterProjectRequest' }
+            example: { name: Spring PetClinic }
+      responses:
+        '201':
+          description: Registered. The access key is in this response only; the platform keeps its SHA-256 digest.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisteredProject' }
+              example:
+                project: { id: 3, name: Spring PetClinic, queriesLast24h: 0, openProblems: 0, registeredAt: '2026-11-24T09:12:00Z' }
+                accessKey: qopt_EXAMPLE-NOT-A-REAL-KEY-3f9a
+                settings:
+                  - qopt.enabled=true
+                  - qopt.token=<access key>
+                  - qopt.collector-url=https://qopt.example.org
+                  - qopt.app-packages=org.springframework.samples.petclinic
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: 'Name already used in any letter case (code `PROJECT_NAME_TAKEN`, ERR-03)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /projects/{projectId}:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getProject
+      summary: One project
+      responses:
+        '200':
+          description: Project
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /projects/{projectId}/connection:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getConnection
+      summary: Connection status, polled every 5 seconds by SCR-04
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectionStatus' }
+              example:
+                state: RECEIVING
+                waitingSince: '2026-11-24T09:12:00Z'
+                firstQueryAt: '2026-11-24T09:13:05Z'
+                queries: 1840
+                endpoints: 6
+                tokenHint: 3f9a
+                tokenCreatedAt: '2026-11-24T09:12:00Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /projects/{projectId}/access-key:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [projects]
+      operationId: createAccessKey
+      summary: Replace the access key; the old one stops working at once (C-02, ADMINISTRATOR)
+      responses:
+        '201':
+          description: New key, shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisteredProject' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /projects/{projectId}/endpoints:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [problems]
+      operationId: listEndpoints
+      summary: Endpoints with collected queries, for the Endpoint filter
+      responses:
+        '200':
+          description: Endpoints, e.g. "GET /owners"
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+              example: ['GET /owners', 'GET /owners/{ownerId}', 'GET /vets.html']
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /projects/{projectId}/problems:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [problems]
+      operationId: listProblems
+      summary: Problems of the latest analysis (SCR-05)
+      description: Filtering, search and sorting are also done by the client on the returned page (at most a few
+        hundred rows per project in the MVP); the parameters let the server do it when lists grow.
+      parameters:
+        - { name: endpoint, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/ProblemType' } }
+        - { name: status, in: query, schema: { type: string, enum: [OPEN, NOT_DETECTED, ALL], default: OPEN } }
+        - { name: period, in: query, schema: { $ref: '#/components/schemas/Period' } }
+        - { name: q, in: query, description: 'Search in title, place in code and query text', schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [share, calls], default: share } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
+      responses:
+        '200':
+          description: Problems
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProblemList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /problems/{problemId}:
+    parameters: [{ name: problemId, in: path, required: true, schema: { type: integer, format: int64 } }]
+    get:
+      tags: [problems]
+      operationId: getProblem
+      summary: Problem details with suggestions (SCR-06)
+      responses:
+        '200':
+          description: Problem
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProblemDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /projects/{projectId}/suggestions:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [suggestions]
+      operationId: listSuggestions
+      summary: Suggestions (SCR-10)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/SuggestionStatus' } }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/SuggestionKind' } }
+        - { name: verdict, in: query, schema: { $ref: '#/components/schemas/Verdict' } }
+      responses:
+        '200':
+          description: Suggestions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SuggestionSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /suggestions/{suggestionId}:
+    parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
+    get:
+      tags: [suggestions]
+      operationId: getSuggestion
+      summary: One suggestion with its history
+      responses:
+        '200':
+          description: Suggestion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Suggestion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /suggestions/{suggestionId}/decision:
+    parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
+    post:
+      tags: [suggestions]
+      operationId: decide
+      summary: Accept, reject or reopen (SCR-09, TECH_LEAD)
+      description: |
+        `expectedStatus` is the status the client showed; when it differs from the stored status, nothing is
+        written and 409 `DECISION_CONFLICT` is returned (ERR-09). ACCEPT is allowed only for the verdict IMPROVES
+        (I-08); REJECT needs a reason of 10 to 500 characters (V-10, V-11).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecisionRequest' }
+            example: { decision: REJECT, reason: Batch size 20 loads too many rows on the vets page., expectedStatus: VERIFIED }
+      responses:
+        '200':
+          description: Stored; the history has a new row
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Suggestion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Someone else decided meanwhile (code `DECISION_CONFLICT`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                code: DECISION_CONFLICT
+                decidedBy: A. P.
+                decidedAt: '2026-11-24T10:41:00Z'
+                currentStatus: ACCEPTED
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /suggestions/{suggestionId}/verification-options:
+    parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
+    get:
+      tags: [verifications]
+      operationId: getVerificationOptions
+      summary: Prefilled values for the Verify form (SCR-07)
+      responses:
+        '200':
+          description: Options
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationOptions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /suggestions/{suggestionId}/verifications:
+    parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
+    post:
+      tags: [verifications]
+      operationId: startVerification
+      summary: Start a verification (SCR-07; DEVELOPER, TECH_LEAD or DBA)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartVerificationRequest' }
+            example: { snapshotId: 1, workloadId: 'GET /owners|24h', repetitions: 10 }
+      responses:
+        '201':
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Verification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Role missing (code `FORBIDDEN`, ERR-08)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: Already queued or running (code `VERIFICATION_RUNNING` with `runningVerificationId`, ERR-06)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: |
+            Field errors (V-07 to V-09), no database copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded
+            requests in the period (code `NO_WORKLOAD`, ERR-07)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /projects/{projectId}/verifications:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [verifications]
+      operationId: listVerifications
+      summary: Verifications (SCR-11)
+      responses:
+        '200':
+          description: Verifications, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VerificationSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /verifications/{verificationId}:
+    parameters: [{ $ref: '#/components/parameters/VerificationId' }]
+    get:
+      tags: [verifications]
+      operationId: getVerification
+      summary: Status and progress, polled every 5 seconds (SCR-08)
+      responses:
+        '200':
+          description: Verification
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Verification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /verifications/{verificationId}/cancel:
+    parameters: [{ $ref: '#/components/parameters/VerificationId' }]
+    post:
+      tags: [verifications]
+      operationId: cancelVerification
+      summary: Cancel a queued or running verification (C-03; open decision O1)
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Verification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /verifications/{verificationId}/result:
+    parameters: [{ $ref: '#/components/parameters/VerificationId' }]
+    get:
+      tags: [verifications]
+      operationId: getVerificationResult
+      summary: Verdict, numbers and evidence of a finished verification (SCR-09)
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /projects/{projectId}/snapshots:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [snapshots]
+      operationId: listSnapshots
+      summary: Database copies (SCR-12)
+      responses:
+        '200':
+          description: Database copies
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [snapshots]
+      operationId: addSnapshot
+      summary: Register a pg_dump file from the server folder (DBA; ADR 0010)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fileName]
+              properties:
+                fileName: { type: string, maxLength: 255 }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Snapshot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Same file already registered (code `SNAPSHOT_EXISTS`, ERR-14)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: 'Not found in the folder (V-16), not a custom-format dump (V-12), unsupported version (ERR-15)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Users (SCR-13, ADMINISTRATOR)
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [users]
+      operationId: addUser
+      summary: Add a user (ADMINISTRATOR)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddUserRequest' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: E-mail used in any letter case (code `EMAIL_TAKEN`, ERR-16)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /users/{userId}/deactivate:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: integer, format: int64 } }]
+    post:
+      tags: [users]
+      operationId: deactivateUser
+      summary: Deactivate a user (C-05; not the own account, I-09)
+      responses:
+        '200':
+          description: Deactivated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Own account (code `OWN_ACCOUNT`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /roles:
+    get:
+      tags: [users]
+      operationId: listRoles
+      summary: Roles
+      responses:
+        '200':
+          description: Roles (reference table `role`)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RoleInfo' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: SESSION
+      description: Session cookie (HttpOnly, Secure, SameSite=Lax) set by POST /session.
+
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    SuggestionId:
+      name: suggestionId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    VerificationId:
+      name: verificationId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+
+  responses:
+    Unauthorized:
+      description: Not signed in or session ended (code `UNAUTHENTICATED`); the client opens SCR-01 with I-02
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Role missing (code `FORBIDDEN`); the client shows SCR-14 ERR-17
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Unknown id or not in the user's projects (code `NOT_FOUND`); SCR-14 ERR-18
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationFailed:
+      description: Field errors (code `VALIDATION_FAILED`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: about:blank
+            title: Unprocessable Content
+            status: 422
+            code: VALIDATION_FAILED
+            fieldErrors: [{ field: name, code: REQUIRED }]
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with a stable code
+      required: [status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          enum: [UNAUTHENTICATED, INVALID_CREDENTIALS, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED,
+            PROJECT_NAME_TAKEN, DECISION_CONFLICT, VERIFICATION_RUNNING, NO_SNAPSHOT, NO_WORKLOAD, SNAPSHOT_EXISTS,
+            SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT, INTERNAL]
+        detail: { type: string }
+        reference: { type: string, description: 'Reference shown on SCR-14 ERR-19, e.g. 7F3A-21C9' }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string, enum: [REQUIRED, FORMAT, TOO_LONG, TOO_SHORT, OUT_OF_RANGE] }
+        runningVerificationId: { type: integer, format: int64 }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+        currentStatus: { $ref: '#/components/schemas/SuggestionStatus' }
+        projectName: { type: string }
+
+    Role:
+      type: string
+      enum: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+    RoleInfo:
+      type: object
+      required: [code, name, description]
+      properties:
+        code: { $ref: '#/components/schemas/Role' }
+        name: { type: string }
+        description: { type: string }
+
+    SignInRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1 }
+    CurrentUser:
+      type: object
+      required: [id, displayName, email, roles]
+      properties:
+        id: { type: integer, format: int64 }
+        displayName: { type: string, description: 'Masked name, e.g. "A. P."' }
+        email: { type: string }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        lastProjectId: { type: [integer, 'null'], format: int64 }
+
+    ProjectSummary:
+      type: object
+      required: [id, name, queriesLast24h, openProblems, registeredAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, maxLength: 100 }
+        queriesLast24h: { type: integer }
+        openProblems: { type: integer }
+        registeredAt: { type: string, format: date-time }
+        hasSnapshot: { type: boolean }
+    RegisterProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    RegisteredProject:
+      type: object
+      required: [project, accessKey, settings]
+      properties:
+        project: { $ref: '#/components/schemas/ProjectSummary' }
+        accessKey: { type: string, description: 'Plain access key, returned once and never stored' }
+        settings: { type: array, items: { type: string } }
+    ConnectionStatus:
+      type: object
+      required: [state, waitingSince, queries, endpoints, tokenCreatedAt]
+      properties:
+        state: { type: string, enum: [WAITING, RECEIVING] }
+        waitingSince: { type: string, format: date-time }
+        firstQueryAt: { type: [string, 'null'], format: date-time }
+        queries: { type: integer }
+        endpoints: { type: integer }
+        tokenHint: { type: [string, 'null'], description: Last 4 characters of the key }
+        tokenCreatedAt: { type: string, format: date-time }
+
+    ProblemType:
+      type: string
+      enum: [N_PLUS_ONE, FULL_SCAN]
+    ProblemStatus:
+      type: string
+      enum: [OPEN, NOT_DETECTED]
+    Period:
+      type: string
+      enum: [24h, 7d, 30d]
+      default: 24h
+    ProblemSummary:
+      type: object
+      required: [id, type, status, title, summary, endpoint, calls, shareOfTime, lastDetectedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        type: { $ref: '#/components/schemas/ProblemType' }
+        status: { $ref: '#/components/schemas/ProblemStatus' }
+        title: { type: string }
+        summary: { type: string }
+        endpoint: { type: [string, 'null'] }
+        placeInCode: { type: [string, 'null'], description: 'e.g. OwnerController.processFindForm()' }
+        calls: { type: integer }
+        shareOfTime: { type: number, minimum: 0, maximum: 1 }
+        totalDurationMs: { type: number }
+        lastDetectedAt: { type: string, format: date-time }
+    ProblemList:
+      type: object
+      required: [items, hasQueries, fullScanSkipped]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ProblemSummary' } }
+        hasQueries: { type: boolean, description: False = nothing collected yet (E-03) }
+        fullScanSkipped: { type: boolean, description: True = latest analysis had no database copy (I-03) }
+    ProblemDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProblemSummary'
+        - type: object
+          required: [projectId, query, callPath, suggestions]
+          properties:
+            projectId: { type: integer, format: int64 }
+            query: { type: string, description: Normalized SQL without values }
+            isReadQuery: { type: boolean }
+            callPath: { type: array, items: { type: string } }
+            nPlusOne: { $ref: '#/components/schemas/NPlusOneEvidence' }
+            fullScan: { $ref: '#/components/schemas/FullScanEvidence' }
+            suggestions: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
+            noSuggestionReason: { type: [string, 'null'] }
+    NPlusOneEvidence:
+      type: object
+      required: [repeated, queriesInRequest, threshold, sequence]
+      properties:
+        repeated: { type: integer }
+        queriesInRequest: { type: integer }
+        threshold: { type: integer }
+        affectedRequests: { type: integer }
+        sequence:
+          type: array
+          description: One entry per query of a typical request, true = repeated query
+          items: { type: boolean }
+    FullScanEvidence:
+      type: object
+      required: [table, tableRows, planRows]
+      properties:
+        table: { type: string }
+        tableRows: { type: number }
+        planRows: { type: number }
+        filter: { type: [string, 'null'] }
+        plan: { type: string }
+
+    SuggestionKind:
+      type: string
+      enum: [CREATE_INDEX, N_PLUS_ONE_FIX, QUERY_REWRITE]
+    SuggestionStatus:
+      type: string
+      description: 'UNVERIFIED = "Not tested", VERIFIED = "Tested"'
+      enum: [UNVERIFIED, VERIFIED, ACCEPTED, REJECTED]
+    Verdict:
+      type: string
+      enum: [IMPROVES, NEUTRAL, DEGRADES, INCONCLUSIVE]
+    StatusChange:
+      type: object
+      required: [newStatus, changedAt]
+      properties:
+        oldStatus: { oneOf: [{ $ref: '#/components/schemas/SuggestionStatus' }, { type: 'null' }] }
+        newStatus: { $ref: '#/components/schemas/SuggestionStatus' }
+        changedAt: { type: string, format: date-time }
+        changedBy: { type: [string, 'null'], description: Masked name; null = system }
+        reason: { type: [string, 'null'] }
+    SuggestionSummary:
+      type: object
+      required: [id, problemId, problemTitle, kind, status, title]
+      properties:
+        id: { type: integer, format: int64 }
+        problemId: { type: integer, format: int64 }
+        problemTitle: { type: string }
+        kind: { $ref: '#/components/schemas/SuggestionKind' }
+        status: { $ref: '#/components/schemas/SuggestionStatus' }
+        title: { type: string }
+        verdict: { oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }] }
+        speedup: { type: [number, 'null'] }
+        lastVerificationId: { type: [integer, 'null'], format: int64 }
+        lastTestedAt: { type: [string, 'null'], format: date-time }
+    Suggestion:
+      allOf:
+        - $ref: '#/components/schemas/SuggestionSummary'
+        - type: object
+          required: [change, changesData, history]
+          properties:
+            change: { type: string, description: 'Short change, e.g. @BatchSize(size = 20) on Pet.visits' }
+            diff: { type: string, description: Unified diff of the proposed change }
+            expectedEffect: { type: [string, 'null'] }
+            changesData: { type: boolean, description: True = not a read query; Verify disabled (I-06) }
+            runningVerificationId: { type: [integer, 'null'], format: int64 }
+            history: { type: array, items: { $ref: '#/components/schemas/StatusChange' } }
+    DecisionRequest:
+      type: object
+      required: [decision, expectedStatus]
+      properties:
+        decision: { type: string, enum: [ACCEPT, REJECT, REOPEN] }
+        reason: { type: string, maxLength: 500 }
+        expectedStatus: { $ref: '#/components/schemas/SuggestionStatus' }
+
+    Workload:
+      type: object
+      required: [id, label, requests]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        requests: { type: integer }
+    VerificationOptions:
+      type: object
+      required: [workloads, snapshots, defaultRepetitions, minRepetitions, maxRepetitions]
+      properties:
+        workloads: { type: array, items: { $ref: '#/components/schemas/Workload' } }
+        snapshots: { type: array, items: { $ref: '#/components/schemas/Snapshot' } }
+        defaultRepetitions: { type: integer, default: 10 }
+        minRepetitions: { type: integer, default: 10 }
+        maxRepetitions: { type: integer, default: 50 }
+    StartVerificationRequest:
+      type: object
+      required: [snapshotId, workloadId, repetitions]
+      properties:
+        snapshotId: { type: integer, format: int64 }
+        workloadId: { type: string }
+        repetitions: { type: integer, minimum: 10, maximum: 50 }
+    VerificationStatus:
+      type: string
+      enum: [QUEUED, RUNNING, DONE, FAILED, REFUSED, CANCELLED]
+    Verification:
+      type: object
+      required: [id, suggestionId, suggestionTitle, problemId, status, requestedAt, repetitions]
+      properties:
+        id: { type: integer, format: int64 }
+        suggestionId: { type: integer, format: int64 }
+        suggestionTitle: { type: string }
+        problemId: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/VerificationStatus' }
+        requestedAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        requestedBy: { type: [string, 'null'] }
+        repetitions: { type: integer }
+        queuePosition: { type: [integer, 'null'] }
+        step: { type: [integer, 'null'], minimum: 1, maximum: 4 }
+        run: { type: [integer, 'null'] }
+        secondsLeft: { type: [integer, 'null'] }
+        failureReason: { type: [string, 'null'] }
+        verdict: { oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }] }
+    VerificationSummary:
+      type: object
+      required: [id, suggestionId, suggestionTitle, status, requestedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        suggestionId: { type: integer, format: int64 }
+        suggestionTitle: { type: string }
+        status: { $ref: '#/components/schemas/VerificationStatus' }
+        verdict: { oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }] }
+        requestedBy: { type: [string, 'null'] }
+        requestedAt: { type: string, format: date-time }
+        durationSeconds: { type: [integer, 'null'] }
+    Measurement:
+      type: object
+      required: [sequenceNo, variant, durationMs]
+      properties:
+        sequenceNo: { type: integer }
+        variant: { type: string, enum: [BEFORE, AFTER] }
+        durationMs: { type: number }
+        statementCount: { type: integer }
+    VerificationResult:
+      type: object
+      required: [verification, suggestion, verdict, ratio, ciLower, ciUpper, baselineCv, before, after, measurements, conditions]
+      properties:
+        verification: { $ref: '#/components/schemas/Verification' }
+        suggestion: { $ref: '#/components/schemas/Suggestion' }
+        workload: { type: string }
+        snapshotName: { type: string }
+        verdict: { $ref: '#/components/schemas/Verdict' }
+        ratio: { type: number, description: Geometric mean after / before }
+        ciLower: { type: number }
+        ciUpper: { type: number }
+        neutralLower: { type: number, default: 0.95 }
+        neutralUpper: { type: number, default: 1.05 }
+        baselineCv: { type: number }
+        cvLimit: { type: number, default: 0.1 }
+        before: { $ref: '#/components/schemas/VariantStats' }
+        after: { $ref: '#/components/schemas/VariantStats' }
+        measurements: { type: array, items: { $ref: '#/components/schemas/Measurement' } }
+        planBefore: { type: string }
+        planAfter: { type: string }
+        conditions:
+          type: object
+          required: [warmupRuns, cpuLimit, memoryLimitMb, latencyMs, orderSeed, synthesisSeed]
+          properties:
+            warmupRuns: { type: integer }
+            cpuLimit: { type: number }
+            memoryLimitMb: { type: integer }
+            latencyMs: { type: number }
+            orderSeed: { type: integer, format: int64 }
+            synthesisSeed: { type: integer, format: int64 }
+            imageDigest: { type: [string, 'null'] }
+    VariantStats:
+      type: object
+      required: [medianMs, p95Ms, queriesPerRequest]
+      properties:
+        medianMs: { type: number }
+        p95Ms: { type: number }
+        queriesPerRequest: { type: number }
+
+    Snapshot:
+      type: object
+      required: [id, fileName, serverVersion, sizeBytes, registeredAt]
+      properties:
+        id: { type: integer, format: int64 }
+        fileName: { type: string }
+        serverVersion: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        registeredAt: { type: string, format: date-time }
+        registeredBy: { type: [string, 'null'] }
+    SnapshotList:
+      type: object
+      required: [items, folderConfigured]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Snapshot' } }
+        folderConfigured: { type: boolean, description: False = I-10 and no "Add database copy" }
+
+    User:
+      type: object
+      required: [id, displayName, email, roles, active]
+      properties:
+        id: { type: integer, format: int64 }
+        displayName: { type: string }
+        email: { type: string, description: Masked for others than administrators }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        active: { type: boolean }
+        lastSignInAt: { type: [string, 'null'], format: date-time }
+    AddUserRequest:
+      type: object
+      required: [email, fullName, roles, temporaryPassword]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        fullName: { type: string, minLength: 1, maxLength: 200 }
+        roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
+        temporaryPassword: { type: string, minLength: 12, writeOnly: true }
