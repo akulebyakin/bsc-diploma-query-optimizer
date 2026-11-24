@@ -8,6 +8,7 @@
 
 .trigger {
   width: 100%;
+  min-height: var(--size-target-min);
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
@@ -70,12 +71,49 @@
   box-shadow: var(--shadow-overlay);
 }
 
-@media (min-width: 768px) and (max-width: 1279px) {
+/* Side rail and top bar: the avatar only; the name and roles stay in the panel and the accessible name. */
+@container nav (width < 10rem) {
   .who {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .trigger {
     justify-content: center;
   }
+}
+
+.compact {
+  width: auto;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.compact .who {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.compact .trigger {
+  width: auto;
+  min-width: var(--size-target-min);
+  justify-content: center;
+}
+
+/* Top bar: the panel opens downwards and to the left, inside the screen. */
+.down .panel {
+  left: auto;
+  right: 0;
+  bottom: auto;
+  top: calc(100% + var(--spacing-4));
+  width: min(17.5rem, calc(100vw - 2 * var(--spacing-12)));
 }

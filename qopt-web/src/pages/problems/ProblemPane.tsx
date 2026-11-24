@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip, useProblem } from '@/entities/problem';
 import { useProjectId } from '@/entities/project';
 import { paths } from '@/shared/config/routes';
+import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { useEscape } from '@/shared/lib/use-escape';
 import { IconButton, PageHeader, SkeletonBlock } from '@/shared/ui';
@@ -17,6 +18,7 @@ export function ProblemPane() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const problem = useProblem(id);
+  const device = useDevice();
   const skeleton = useDelayedFlag(problem.isPending);
   const pane = useRef<HTMLElement>(null);
   const query = params.toString() ? `?${params.toString()}` : '';
@@ -64,7 +66,13 @@ export function ProblemPane() {
         </span>
       </div>
       {problem.data ? (
-        <ProblemDetails problem={problem.data} projectId={projectId} headingLevel={2} showChips={false} />
+        <ProblemDetails
+          problem={problem.data}
+          projectId={projectId}
+          headingLevel={2}
+          showChips={false}
+          split={device.panes === 3}
+        />
       ) : skeleton ? (
         <SkeletonBlock lines={8} label="Loading the problem" />
       ) : null}

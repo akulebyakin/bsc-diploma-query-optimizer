@@ -8,7 +8,7 @@ import { isApiError, type VerificationOptions } from '@/shared/api';
 import { ERR } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatBytes, formatCount, formatDate } from '@/shared/lib/format';
-import { Banner, Button, ButtonLink, Card, Icon, NumberStepper, SelectField } from '@/shared/ui';
+import { Banner, Button, ButtonLink, Card, Icon, NumberStepper, SelectField, ActionBar } from '@/shared/ui';
 import { verifySchema, type VerifyInput, type VerifyOutput } from '../model/schema';
 import styles from './VerifyForm.module.css';
 
@@ -136,12 +136,12 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
           <Icon name="shield-check" />
           The production database is not touched.
         </p>
-        <div className={styles.buttons}>
+        <ActionBar className={styles.buttons}>
           <ButtonLink to={problemHref}>Cancel</ButtonLink>
           <Button type="submit" variant="primary" loading={start.isPending}>
             Start verification
           </Button>
-        </div>
+        </ActionBar>
       </form>
       <Card title="What happens" className={styles.side}>
         <ol className={styles.steps}>

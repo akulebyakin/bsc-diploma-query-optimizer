@@ -78,6 +78,7 @@
 }
 
 .iconOnly {
+  flex: none;
   width: var(--size-button-default);
   padding: 0;
   color: var(--color-text-secondary);

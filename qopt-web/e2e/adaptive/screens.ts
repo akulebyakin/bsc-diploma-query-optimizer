@@ -1,0 +1,81 @@
+import { expect, type Page } from '@playwright/test';
+import { SignInPage, type Account } from '../pages';
+
+/** Key screens of SC1-SC3 (ADR 0014, Figma page 08) checked on every device. */
+export interface Screen {
+  id: string;
+  name: string;
+  account: Account;
+  path: string;
+  /** Visible heading that tells the page has loaded. */
+  ready: string;
+  /** Opens a dialog or state after loading (e.g. the decision dialog). */
+  open?: string;
+}
+
+export const screens: Screen[] = [
+  {
+    id: 'scr-05',
+    name: 'SCR-05 Problems',
+    account: 'developer',
+    path: '/projects/1/problems',
+    ready: 'Problems',
+  },
+  {
+    id: 'scr-06',
+    name: 'SCR-06 Problem details',
+    account: 'developer',
+    path: '/projects/1/problems/101',
+    ready: 'Visits loaded one pet at a time',
+  },
+  {
+    id: 'scr-07',
+    name: 'SCR-07 Verify suggestion',
+    account: 'developer',
+    path: '/projects/1/suggestions/201/verify',
+    ready: 'Verify suggestion',
+  },
+  {
+    id: 'scr-09',
+    name: 'SCR-09 Verification result',
+    account: 'techLead',
+    path: '/projects/1/verifications/301',
+    ready: 'Verification result',
+  },
+  {
+    id: 'scr-09-decision',
+    name: 'SCR-09 Decision (Reject dialog)',
+    account: 'techLead',
+    path: '/projects/1/verifications/301',
+    ready: 'Verification result',
+    open: 'Reject',
+  },
+  {
+    id: 'scr-04',
+    name: 'SCR-04 Connection',
+    account: 'admin',
+    path: '/projects/1/settings/connection',
+    ready: 'Project settings',
+  },
+  {
+    id: 'scr-15',
+    name: 'SCR-15 Display settings',
+    account: 'developer',
+    path: '/settings/display',
+    ready: 'Display settings',
+  },
+];
+
+/** Signs in and opens a key screen, ready for checks. */
+export async function openScreen(page: Page, screen: Screen): Promise<void> {
+  await SignInPage.as(page, screen.account, screen.path);
+  await expect(page.getByRole('heading', { name: screen.ready }).first()).toBeVisible();
+  if (screen.open) {
+    await page.getByRole('button', { name: screen.open, exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  }
+  // Data, lazy chunks, charts and fonts settle before measuring (a busy CI machine is slower).
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}

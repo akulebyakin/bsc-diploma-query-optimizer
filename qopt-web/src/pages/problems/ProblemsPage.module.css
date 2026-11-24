@@ -53,3 +53,22 @@
   display: inline-flex;
   gap: var(--spacing-8);
 }
+
+/* Unfolded foldable: list on one screen half, details on the other, the gap on the fold (ADR 0014). */
+.withPane[data-fold] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: max(var(--spacing-16), env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
+}
+
+/* Ultrawide: the pane holds two columns, details and suggestions, so the page shows three panes. */
+.withPane[data-panes='3'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc(2 * var(--size-detail-pane) + var(--spacing-24)));
+}
+
+/* Phone landscape and other short screens: the pane is not sticky, the whole page scrolls. */
+@media (max-height: 30rem) {
+  .pane {
+    position: static;
+    max-height: none;
+  }
+}

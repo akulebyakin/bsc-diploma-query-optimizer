@@ -4,6 +4,7 @@ import { SignInForm } from '@/features/sign-in';
 import { env } from '@/shared/config/env';
 import { I } from '@/shared/config/messages';
 import { Banner } from '@/shared/ui';
+import { ProductPreview } from './ProductPreview';
 import styles from './SignInPage.module.css';
 
 /** SCR-01 Sign in. After sign-in: the page the user wanted, else the last project's Problems. */
@@ -53,6 +54,7 @@ export function SignInPage() {
           </details>
         ) : null}
       </div>
+      <ProductPreview />
     </main>
   );
 }

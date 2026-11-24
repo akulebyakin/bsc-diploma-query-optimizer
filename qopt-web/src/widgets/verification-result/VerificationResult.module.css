@@ -344,3 +344,9 @@
 .detailsCard details[open] > :not(summary) {
   margin-bottom: var(--spacing-16);
 }
+
+@media (--touch) {
+  .linkButton {
+    min-height: var(--size-target-min);
+  }
+}

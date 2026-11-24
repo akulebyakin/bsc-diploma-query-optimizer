@@ -47,7 +47,36 @@
 }
 
 .footer button {
-  height: var(--size-button-large);
+  min-height: var(--size-button-large);
+}
+
+/* Phones (ADR 0014): the dialog is a sheet at the bottom, in thumb reach, and rises with the on-screen keyboard;
+   the footer with the actions stays visible while the body scrolls. */
+@media (--mobile-only) {
+  .dialog,
+  .wide {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 var(--keyboard-inset);
+    max-height: calc(100dvh - var(--keyboard-inset) - env(safe-area-inset-top) - 1rem);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  .inner {
+    padding: var(--spacing-16) var(--spacing-16) calc(var(--spacing-16) + env(safe-area-inset-bottom));
+  }
+
+  .footer {
+    position: sticky;
+    bottom: 0;
+    padding-top: var(--spacing-12);
+    background: var(--color-bg-surface);
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  .footer > * {
+    flex: 1 1 auto;
+  }
 }
 
 @keyframes grow {

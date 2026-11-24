@@ -1,0 +1,28 @@
+import { NavLink } from 'react-router';
+import { Icon } from '@/shared/ui';
+import { tabName, useNavItems } from './nav-items';
+import styles from './BottomTabBar.module.css';
+
+/**
+ * Mobile navigation (ADR 0014): at most five destinations in the thumb zone at the bottom of the screen. Below
+ * 360 px with five tabs only the current tab shows its label; every tab keeps its full accessible name.
+ */
+export function BottomTabBar() {
+  const { items } = useNavItems();
+  return (
+    <nav className={styles.bar} aria-label="Sections" data-count={items.length}>
+      <ul className={styles.list}>
+        {items.map((item) => (
+          <li key={item.label}>
+            <NavLink to={item.to} className={styles.tab} aria-label={tabName(item)}>
+              <Icon name={item.icon} />
+              <span className={styles.label} aria-hidden="true">
+                {item.shortLabel}
+              </span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

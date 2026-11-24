@@ -34,6 +34,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={classes({ variant, size, block }, className)}
       disabled={disabled === true || loading}
       aria-busy={loading || undefined}
+      data-action={variant === 'primary' || variant === 'danger' ? '' : undefined}
       {...rest}
     >
       {loading ? <Icon name="loader-circle" /> : icon ? <Icon name={icon} /> : null}
@@ -53,7 +54,11 @@ export function ButtonLink({
   ...rest
 }: CommonProps & LinkProps) {
   return (
-    <Link className={classes({ variant, size, block }, className)} {...rest}>
+    <Link
+      className={classes({ variant, size, block }, className)}
+      data-action={variant === 'primary' || variant === 'danger' ? '' : undefined}
+      {...rest}
+    >
       {icon ? <Icon name={icon} /> : null}
       {children}
     </Link>

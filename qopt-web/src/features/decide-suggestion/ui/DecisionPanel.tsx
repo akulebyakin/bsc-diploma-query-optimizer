@@ -6,7 +6,7 @@ import { SuggestionStatusChip, useDecide, VerdictChip } from '@/entities/suggest
 import { isApiError, type Suggestion, type Verdict } from '@/shared/api';
 import { C, ERR, I, S } from '@/shared/config/messages';
 import { formatDateTime, formatTime } from '@/shared/lib/format';
-import { Banner, Button, ConfirmDialog, Dialog, TextArea, toast } from '@/shared/ui';
+import { Banner, Button, ConfirmDialog, Dialog, TextArea, toast, ActionBar } from '@/shared/ui';
 import { acceptSchema, rejectSchema } from '../model/schema';
 import styles from './DecisionPanel.module.css';
 
@@ -99,7 +99,7 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
           <Button onClick={() => setDialog('reopen')}>Reopen decision</Button>
         ) : (
           <>
-            <div className={styles.buttons}>
+            <ActionBar className={styles.buttons}>
               <Button
                 variant="primary"
                 disabled={acceptBlocked}
@@ -109,7 +109,7 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
                 Accept
               </Button>
               <Button onClick={() => setDialog('reject')}>Reject</Button>
-            </div>
+            </ActionBar>
             {acceptBlocked ? (
               <p id="i08" className={styles.hint}>
                 {I.I08}

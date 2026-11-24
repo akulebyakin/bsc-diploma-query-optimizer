@@ -5,6 +5,7 @@
 
 .trigger {
   width: 100%;
+  min-height: var(--size-target-min);
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
@@ -52,7 +53,7 @@
 }
 
 .search {
-  height: 2rem;
+  min-height: max(2rem, var(--size-target-min));
   padding: 0 var(--spacing-8);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control);
@@ -92,14 +93,20 @@
   padding-top: var(--spacing-4);
 }
 
-@media (min-width: 768px) and (max-width: 1279px) {
+/* Side rail (narrow sidebar container): the trigger shows the icon only; the name stays its accessible name. */
+@container nav (width < 10rem) {
   .text {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .trigger {
     justify-content: center;
-    width: 2.5rem;
+    width: max(2.5rem, var(--size-target-min));
     padding: var(--spacing-4);
   }
 }

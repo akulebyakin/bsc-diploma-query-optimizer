@@ -1,20 +1,32 @@
+/* Full sidebar (desktop) and side rail (tablet, ADR 0014). The container query hides labels whenever the
+   sidebar is narrow, so the project switcher and the account menu follow the same rule. */
 .sidebar {
+  container: nav / inline-size;
   position: sticky;
   top: 0;
   height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-16);
-  padding: var(--spacing-16) var(--spacing-12);
+  padding: calc(var(--spacing-16) + env(safe-area-inset-top)) var(--spacing-12)
+    calc(var(--spacing-16) + env(safe-area-inset-bottom)) calc(var(--spacing-12) + env(safe-area-inset-left));
   background: var(--color-bg-sidebar);
   border-right: 1px solid var(--color-border-default);
   overflow-y: auto;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-4);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
+  min-height: var(--size-target-min);
   padding-left: var(--spacing-4);
   font: var(--type-subtitle);
   text-decoration: none;
@@ -63,7 +75,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
-  min-height: 2rem;
+  min-height: max(2rem, var(--size-target-min));
   padding: 0 var(--spacing-8);
   border-radius: var(--radius-control);
   color: var(--color-text-secondary);
@@ -94,12 +106,17 @@
   background: var(--color-indicator);
 }
 
-@media (min-width: 768px) and (max-width: 1279px) {
-  .sidebar {
-    padding: var(--spacing-16) var(--spacing-8);
-    align-items: center;
-  }
+/* Rail: icons only, centred; labels stay in the accessibility tree. */
+.collapsed {
+  padding-inline: var(--spacing-8);
+  align-items: center;
+}
 
+.collapsed .top {
+  flex-direction: column;
+}
+
+@container nav (width < 10rem) {
   .brandText,
   .label {
     position: absolute;
@@ -110,14 +127,23 @@
     white-space: nowrap;
   }
 
+  .brand {
+    padding-left: 0;
+  }
+
   .item {
     justify-content: center;
-    width: 2.5rem;
+    width: max(2.5rem, var(--size-target-min));
     padding: 0;
   }
 
   .item[aria-current='page']::before,
   .item:global(.active)::before {
-    left: -0.5rem;
+    left: calc(-1 * var(--spacing-8));
   }
+}
+
+.brand {
+  min-width: var(--size-target-min);
+  justify-content: center;
 }
