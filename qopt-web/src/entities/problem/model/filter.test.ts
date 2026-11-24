@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { ProblemSummary } from '@/shared/api/types';
+import {
+  applyProblemFilters,
+  defaultProblemFilters,
+  filtersFromParams,
+  filtersToParams,
+  hasActiveFilters,
+} from './filter';
+
+const row = (p: Partial<ProblemSummary> & { id: number }): ProblemSummary => ({
+  type: 'N_PLUS_ONE',
+  status: 'OPEN',
+  title: `Problem ${p.id}`,
+  summary: '',
+  endpoint: 'GET /owners',
+  placeInCode: null,
+  calls: 1,
+  shareOfTime: 0.1,
+  lastDetectedAt: '2026-11-24T08:00:00Z',
+  ...p,
+});
+
+const rows = [
+  row({
+    id: 1,
+    title: 'Visits loaded one pet at a time',
+    placeInCode: 'OwnerController.processFindForm()',
+    calls: 1840,
+    shareOfTime: 0.62,
+  }),
+  row({
+    id: 2,
+    type: 'FULL_SCAN',
+    title: 'Owners searched without an index',
+    placeInCode: 'OwnerRepository.findByLastNameStartingWith()',
+    calls: 1840,
+    shareOfTime: 0.31,
+  }),
+  row({
+    id: 3,
+    endpoint: 'GET /vets.html',
+    title: 'Specialties loaded one vet at a time',
+    calls: 420,
+    shareOfTime: 0.48,
+  }),
+  row({
+    id: 4,
+    status: 'NOT_DETECTED',
+    type: 'FULL_SCAN',
+    title: 'Pet types listed without an index',
+    calls: 12,
+    shareOfTime: 0.04,
+  }),
+];
+
+const ids = (list: ProblemSummary[]) => list.map((p) => p.id);
+
+describe('applyProblemFilters', () => {
+  it('shows open problems sorted by share of time by default (US2.4)', () => {
+    expect(ids(applyProblemFilters(rows, defaultProblemFilters))).toEqual([1, 3, 2]);
+  });
+
+  it('filters by endpoint', () => {
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, endpoint: 'GET /vets.html' }))).toEqual([
+      3,
+    ]);
+  });
+
+  it('filters by type', () => {
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, type: 'FULL_SCAN' }))).toEqual([2]);
+  });
+
+  it('shows problems no longer detected only when asked, or all', () => {
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, status: 'NOT_DETECTED' }))).toEqual([4]);
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, status: 'ALL' }))).toEqual([1, 3, 2, 4]);
+  });
+
+  it('searches title and place in code without regard to letter case', () => {
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, q: 'ownerrepository' }))).toEqual([2]);
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, q: '  VISITS ' }))).toEqual([1]);
+  });
+
+  it('sorts by calls, with share of time breaking ties', () => {
+    expect(
+      ids(applyProblemFilters(rows, { ...defaultProblemFilters, sort: 'calls', order: 'desc' })),
+    ).toEqual([1, 2, 3]);
+    expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, sort: 'calls', order: 'asc' }))).toEqual(
+      [3, 2, 1],
+    );
+  });
+
+  it('does not change the input list', () => {
+    const copy = [...rows];
+    applyProblemFilters(rows, { ...defaultProblemFilters, order: 'asc' });
+    expect(rows).toEqual(copy);
+  });
+});
+
+describe('filters in the URL', () => {
+  it('reads defaults from an empty address and ignores unknown values', () => {
+    expect(filtersFromParams(new URLSearchParams('type=WRONG&sort=x'))).toEqual(defaultProblemFilters);
+  });
+
+  it('writes only values that differ from the defaults, so links stay short', () => {
+    const params = filtersToParams({ ...defaultProblemFilters, endpoint: 'GET /owners', type: 'N_PLUS_ONE' });
+    expect(params.toString()).toBe('endpoint=GET+%2Fowners&type=N_PLUS_ONE');
+    expect(filtersFromParams(params)).toEqual({
+      ...defaultProblemFilters,
+      endpoint: 'GET /owners',
+      type: 'N_PLUS_ONE',
+    });
+  });
+
+  it('knows when "Clear filters" is needed', () => {
+    expect(hasActiveFilters(defaultProblemFilters)).toBe(false);
+    expect(hasActiveFilters({ ...defaultProblemFilters, q: 'owners' })).toBe(true);
+    expect(hasActiveFilters({ ...defaultProblemFilters, sort: 'calls' })).toBe(false);
+  });
+});
