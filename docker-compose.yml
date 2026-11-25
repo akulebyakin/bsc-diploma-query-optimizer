@@ -1,13 +1,45 @@
-# Metadata database of the platform. Start: docker compose up -d (fill in .env first, see .env.example)
-# The platform itself runs with ./mvnw -pl qopt-platform spring-boot:run (see README).
+# Full local stack of the platform (step B13; ADR 0017, 0018, 0019, 0022, 0023, 0025; docs/backend/deployment.md):
+# PostgreSQL 18, the migration job, Kafka (KRaft), Redis, Keycloak, qopt-api, qopt-ingest, qopt-worker, qopt-web and a
+# local reverse proxy (Traefik) that routes one origin the way Traefik does in production (deploy/compose.prod.yml).
 #
-# Accounts (docs/database/security.md): the container superuser is used only once, by docker/db-init/01_roles.sh on
-# an empty volume, to create the roles and the databases qopt and keycloak. Flyway migrations then run as app_admin
-# (owner of the objects); the platform connects as qopt_app, the services as qopt_api, qopt_ingest and qopt_worker
-# (no superuser, no DDL rights), Keycloak as keycloak to its own database.
+#   scripts/docker/generate-env.sh > .env      # random secrets, never committed (.env is git-ignored)
+#   docker compose up -d --build               # or build with scripts/docker/build-images.sh and set QOPT_IMAGE_TAG
+#   open http://localhost:8088                 # SPA and API on one origin; Keycloak on http://localhost:8180
+#   docker compose up -d postgres              # only the database, for ./mvnw runs of a single service
+#   scripts/docker/stack-smoke.sh              # start with generated secrets, check, tear down
+#
+# Observability (Prometheus, Grafana, Loki, Alloy, Alertmanager) is optional and added by a second file:
+#   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+#
+# Accounts (docs/database/security.md): the container superuser is used only once, by docker/db-init/01_roles.sh on an
+# empty volume, to create the roles and the databases qopt and keycloak. qopt-migrate applies the migrations as
+# app_admin; qopt-api, qopt-ingest and qopt-worker connect as qopt_api, qopt_ingest and qopt_worker; Keycloak as
+# keycloak to its own database. The retired qopt-platform (run with ./mvnw) still connects as qopt_app.
+#
+# Every secret is a required variable (${VAR:?}): compose stops with the message when one is missing; there are no
+# default passwords. Memory limits are set per container; the Java images size the heap at 75 % of the limit
+# (docker/java-service.Dockerfile). Measured idle memory: docs/backend/deployment.md.
+name: qopt
+
+x-java-service: &java-service
+  restart: unless-stopped
+  depends_on: &java-depends
+    qopt-migrate:
+      condition: service_completed_successfully
+    kafka:
+      condition: service_healthy
+  healthcheck: &java-health
+    # Actuator on the management port 8081, not routed by the reverse proxy (ADR 0023)
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 120s
+
 services:
-  metadata-db:
+  postgres:
     image: postgres:18.0
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       # required, no default; set them in .env (see .env.example)
@@ -20,7 +52,8 @@ services:
       QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD in .env}
       QOPT_DB_KEYCLOAK_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD in .env}
     ports:
-      - "127.0.0.1:55433:5432"
+      # loopback only: ./mvnw runs of single services and psql from the host
+      - "127.0.0.1:${QOPT_DB_HOST_PORT:-55433}:5432"
     volumes:
       - qopt-metadata:/var/lib/postgresql
       - ./docker/db-init/01_roles.sh:/docker-entrypoint-initdb.d/01_roles.sh:ro
@@ -30,6 +63,326 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Applies the Flyway migrations as app_admin and exits; every service waits for exit code 0 (ADR 0017).
+  qopt-migrate:
+    image: ${QOPT_IMAGE_PREFIX:-}qopt-migrate:${QOPT_IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/java-service.Dockerfile
+      target: job
+      args:
+        MODULE: qopt-migrate
+        REVISION: ${QOPT_REVISION:-unknown}
+    restart: "no"
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_ADMIN_PASSWORD: ${QOPT_DB_ADMIN_PASSWORD:?set QOPT_DB_ADMIN_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  # Single broker in KRaft mode (broker and controller in one process), plain text on the internal network only; no
+  # published port (ADR 0018).
+  kafka:
+    image: apache/kafka:4.1.1
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # 256 MB heap in a 768 MB container: page cache and the health check JVM below need the rest
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx256m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      # a small JVM of its own (64 MB heap) asks the broker for its API versions
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS=-Xmx64m /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  # Sessions of qopt-api (B7) and the key cache of qopt-ingest (ADR 0022). Password required; no persistence:
+  # after a restart users sign in again and the caches refill from the database.
+  redis:
+    image: redis:8.2.2-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD in .env}
+      # read by redis-cli in the health check
+      REDISCLI_AUTH: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD in .env}
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no
+        --maxmemory 96mb --maxmemory-policy volatile-lru
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Realm qopt imported from deploy/keycloak/realm-qopt.json (ADR 0019, docs/backend/keycloak.md); database keycloak
+  # on the shared PostgreSQL.
+  keycloak:
+    # Keycloak 26.8.2, pinned to the digest checked by scripts/keycloak/check-realm.sh
+    image: keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD in .env}
+      # Address of Keycloak in the browser; the issuer is ${KC_HOSTNAME}/realms/qopt.
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://localhost:8180}
+      KC_HOSTNAME_STRICT: "true"
+      # Requests from inside the network (qopt-api to http://keycloak:8080) get back-channel URLs (token, keys) on
+      # that address, while the issuer stays the browser address.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set KC_BOOTSTRAP_ADMIN_USERNAME in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
+      # Substituted into realm-qopt.json at import
+      QOPT_API_CLIENT_SECRET: ${QOPT_API_CLIENT_SECRET:?set QOPT_API_CLIENT_SECRET in .env}
+      QOPT_API_REDIRECT_URI: ${QOPT_PUBLIC_URL:-http://localhost:8088}/login/oauth2/code/keycloak
+      QOPT_API_POST_LOGOUT_REDIRECT_URI: ${QOPT_PUBLIC_URL:-http://localhost:8088}/
+      QOPT_SCRIPTS_CLIENT_SECRET: ${QOPT_SCRIPTS_CLIENT_SECRET:?set QOPT_SCRIPTS_CLIENT_SECRET in .env}
+      QOPT_API_ADMIN_CLIENT_SECRET: ${QOPT_API_ADMIN_CLIENT_SECRET:?set QOPT_API_ADMIN_CLIENT_SECRET in .env}
+      # the same secret that Grafana uses (deploy/compose.observability.yml)
+      GRAFANA_CLIENT_SECRET: ${GRAFANA_OAUTH_CLIENT_SECRET:?set GRAFANA_OAUTH_CLIENT_SECRET in .env}
+      GRAFANA_REDIRECT_URI: ${GRAFANA_ROOT_URL:-http://localhost:3000/}login/generic_oauth
+      GRAFANA_POST_LOGOUT_REDIRECT_URI: ${GRAFANA_ROOT_URL:-http://localhost:3000/}login
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=25"
+    volumes:
+      - ./deploy/keycloak/realm-qopt.json:/opt/keycloak/data/import/realm-qopt.json:ro
+      - ./deploy/keycloak/themes/qopt:/opt/keycloak/themes/qopt:ro
+    ports:
+      # Loopback only; the management port 9000 (health, metrics) is not published.
+      - "127.0.0.1:${KC_HTTP_PORT:-8180}:8080"
+    healthcheck:
+      # no curl in the image: /health/ready on the management interface over bash's /dev/tcp, status 200 required
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          IFS= read -r status <&3 && [[ "$$status" == *" 200 "* ]]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  # Public API and backend for frontend (ADR 0016, 0019). The Keycloak and Redis settings take effect with B7.
+  qopt-api:
+    <<: *java-service
+    image: ${QOPT_IMAGE_PREFIX:-}qopt-api:${QOPT_IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/java-service.Dockerfile
+      target: service
+      args:
+        MODULE: qopt-api
+        REVISION: ${QOPT_REVISION:-unknown}
+    depends_on:
+      <<: *java-depends
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_API_PASSWORD: ${QOPT_DB_API_PASSWORD:?set QOPT_DB_API_PASSWORD in .env}
+      QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      QOPT_REDIS_HOST: redis
+      QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD in .env}
+      # Keycloak (B7, docs/backend/keycloak.md section 5): issuer as the browser sees it; back-channel calls (token,
+      # keys, Admin API) go to the internal address
+      QOPT_PUBLIC_URL: ${QOPT_PUBLIC_URL:-http://localhost:8088}
+      QOPT_KEYCLOAK_ISSUER_URI: ${KC_HOSTNAME:-http://localhost:8180}/realms/qopt
+      QOPT_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      QOPT_KEYCLOAK_REALM: qopt
+      QOPT_API_CLIENT_SECRET: ${QOPT_API_CLIENT_SECRET:?set QOPT_API_CLIENT_SECRET in .env}
+      QOPT_API_ADMIN_CLIENT_SECRET: ${QOPT_API_ADMIN_CLIENT_SECRET:?set QOPT_API_ADMIN_CLIENT_SECRET in .env}
+      # first administrator, created in Keycloak and the platform when none exists (B7)
+      QOPT_ADMIN_USER: ${QOPT_ADMIN_USER:?set QOPT_ADMIN_USER (e-mail of the first administrator) in .env}
+      QOPT_ADMIN_PASSWORD: ${QOPT_ADMIN_PASSWORD:?set QOPT_ADMIN_PASSWORD in .env}
+      QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+    volumes:
+      # registered database copies (ADR 0010); read-only
+      - ${QOPT_SNAPSHOT_HOST_DIR:-./docker/snapshots}:/srv/qopt/snapshots:ro
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-api.rule: PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`)
+      traefik.http.routers.qopt-api.priority: "50"
+      traefik.http.routers.qopt-api.entrypoints: web
+      traefik.http.services.qopt-api.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Ingest endpoint of the collector starters (ADR 0017); POST /api/v1/ingest/batches with the project key.
+  qopt-ingest:
+    <<: *java-service
+    image: ${QOPT_IMAGE_PREFIX:-}qopt-ingest:${QOPT_IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/java-service.Dockerfile
+      target: service
+      args:
+        MODULE: qopt-ingest
+        REVISION: ${QOPT_REVISION:-unknown}
+    depends_on:
+      <<: *java-depends
+      redis:
+        condition: service_healthy
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD in .env}
+      QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      QOPT_REDIS_HOST: redis
+      QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD in .env}
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-ingest.rule: PathPrefix(`/api/v1/ingest`)
+      traefik.http.routers.qopt-ingest.priority: "100"
+      traefik.http.routers.qopt-ingest.entrypoints: web
+      traefik.http.services.qopt-ingest.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Analysis and replay verification (ADR 0005, 0017). Starts PostgreSQL containers for restores and replays through
+  # the Docker socket (the only service with it; stated security limitation, ADR 0025). No public endpoint.
+  qopt-worker:
+    <<: *java-service
+    image: ${QOPT_IMAGE_PREFIX:-}qopt-worker:${QOPT_IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: docker/java-service.Dockerfile
+      target: service
+      args:
+        MODULE: qopt-worker
+        REVISION: ${QOPT_REVISION:-unknown}
+    # the image runs as uid 10001; the socket belongs to root and the host's docker group
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID to the group id of the Docker socket: stat -c %g /var/run/docker.sock}"
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD in .env}
+      QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+      QOPT_REPLAY_MEMORY: ${QOPT_REPLAY_MEMORY:-1GB}
+      QOPT_REPLAY_CPUS: ${QOPT_REPLAY_CPUS:-2.0}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # registered database copies (ADR 0010); read-only
+      - ${QOPT_SNAPSHOT_HOST_DIR:-./docker/snapshots}:/srv/qopt/snapshots:ro
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Production build of the SPA (unprivileged nginx, content security policy).
+  qopt-web:
+    image: ${QOPT_IMAGE_PREFIX:-}qopt-web:${QOPT_IMAGE_TAG:-dev}
+    build:
+      context: qopt-web
+      args:
+        REVISION: ${QOPT_REVISION:-unknown}
+    restart: unless-stopped
+    environment:
+      # sign-out posts to /logout, which redirects to Keycloak: allowed as a form target in the policy
+      QOPT_KEYCLOAK_ORIGIN: ${KC_HOSTNAME:-http://localhost:8180}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-web.rule: PathPrefix(`/`)
+      traefik.http.routers.qopt-web.priority: "1"
+      traefik.http.routers.qopt-web.entrypoints: web
+      traefik.http.services.qopt-web.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  # Local stand-in for the Traefik of Coolify: same path rules as deploy/compose.prod.yml, plain HTTP, loopback only.
+  proxy:
+    # 3.6.x: 3.5.3 asks the Docker API for version 1.24, which Docker 29 refuses ("client version 1.24 is too old")
+    image: traefik:v3.6.2
+    restart: unless-stopped
+    command:
+      - --entrypoints.web.address=:8088
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      # only containers of this compose project
+      - --providers.docker.constraints=Label(`com.docker.compose.project`, `${COMPOSE_PROJECT_NAME:-qopt}`)
+      - --ping=true
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    volumes:
+      # read-only: Traefik only reads container labels
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:${QOPT_HTTP_PORT:-8088}:8088"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    depends_on:
+      qopt-web:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64M
 
 volumes:
   qopt-metadata:
+  kafka-data:

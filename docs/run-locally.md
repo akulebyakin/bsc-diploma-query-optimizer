@@ -44,17 +44,23 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 PostgreSQL 18 on `127.0.0.1:55433`. On an empty volume the container creates the roles and the databases `qopt` and
 `keycloak` once (`docker/db-init/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)). A
 volume created before the service roles (step B3) lacks `qopt_api`, `qopt_ingest`, `qopt_worker` and `keycloak`;
-recreate it with `docker compose down -v` (local development data only).
+recreate it with `docker compose down -v` (local development data only). Since step B13 `docker-compose.yml` holds the
+whole stack and its compose project is named `qopt`, so a volume of the earlier file (project named after the folder)
+is not reused. Every secret of the stack is required even when only PostgreSQL is started; generate them once.
 
 ```bash
-docker compose up -d
+scripts/docker/generate-env.sh > .env
+docker compose up -d postgres
 ```
+
+The whole stack in containers: `docker compose up -d --build` (see
+[`docs/backend/deployment.md`](backend/deployment.md)).
 
 A volume created before the roles existed has no `app_admin` and `qopt_app`; recreate it (it holds only local
 development data):
 
 ```bash
-docker compose down -v && docker compose up -d
+docker compose down -v && docker compose up -d postgres
 ```
 
 ### 1.4 Start the platform

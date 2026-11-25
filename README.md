@@ -67,14 +67,20 @@ Java 25. A Java 17 library fails the build when one of its dependencies needs a 
 python3 scripts/checks/check-class-versions.py   # after a build: class-file level of every module
 # the Java 17 libraries alone on a JDK 17 (CI job libraries-jdk17); JAVA_HOME points to the JDK 17
 ./mvnw -Dqopt.build.jdk='[17,)' -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay -am verify
-docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
+scripts/docker/generate-env.sh > .env          # random secrets for the local stack (.env is git-ignored)
+docker compose up -d postgres                   # only the metadata PostgreSQL, on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```
+Full stack in containers (PostgreSQL, migration job, Kafka, Redis, Keycloak, `qopt-api`, `qopt-ingest`, `qopt-worker`,
+`qopt-web` behind a local Traefik on http://localhost:8088): `docker compose up -d --build`; smoke test with
+generated secrets: `scripts/docker/stack-smoke.sh`. Details, production file and measured memory:
+[`docs/backend/deployment.md`](docs/backend/deployment.md).
 Accessibility is checked in the user interface `qopt-web` (axe in Light and Dark, in `npm run verify`); results in
 `docs/ux/accessibility-report.md`.
 
-Configuration comes from environment variables; see `.env.example`. Copy it to `.env` (git-ignored) and set every
-password there before `docker compose up` (for example `openssl rand -hex 16`): there are no default passwords, and
+Configuration comes from environment variables; see `.env.example`. Generate `.env` (git-ignored) with
+`scripts/docker/generate-env.sh > .env`, or copy `.env.example` and set every password yourself (for example
+`openssl rand -hex 24`), before `docker compose up`: there are no default passwords, and
 the platform and the database container refuse to start without them. Database copies (SCR-12) are registered from the
 folder `QOPT_SNAPSHOT_DIR` on the platform server: copy a `pg_dump -Fc` file there, then a DBA adds it by name
 (ADR 0010). CI scans the full Git history for secrets

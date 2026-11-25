@@ -1,0 +1,4 @@
+# Local folder of registered database copies (pg_dump -Fc files, ADR 0010), mounted read-only into qopt-api and
+# qopt-worker by docker-compose.yml. Dumps are never committed.
+*
+!.gitignore

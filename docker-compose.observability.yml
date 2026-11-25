@@ -1,0 +1,12 @@
+# Optional observability stack for the local platform (ADR 0023, docs/backend/observability.md): Prometheus,
+# Alertmanager, Grafana, Loki, Alloy and postgres_exporter from deploy/compose.observability.yml, on the same network
+# as the services, so that Prometheus scrapes qopt-api:8081, qopt-ingest:8081, qopt-worker:8081 and the exporter
+# reaches postgres:5432.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+#   (or COMPOSE_FILE=docker-compose.yml:docker-compose.observability.yml in .env)
+#
+# Its variables (TELEGRAM_CHAT_ID, TELEGRAM_BOT_TOKEN_FILE, GRAFANA_ADMIN_PASSWORD, GRAFANA_OAUTH_CLIENT_SECRET,
+# POSTGRES_EXPORTER_PASSWORD, ...) are read from the same .env as docker-compose.yml (see .env.example).
+include:
+  - path: deploy/compose.observability.yml
