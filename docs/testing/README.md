@@ -33,6 +33,7 @@ files: [`strategy.md` section 10](strategy.md#10-criterion-map).
 | SPA contract test against the mock API | part of `npm run test` (`src/mocks/contract.test.ts`) | console |
 | SPA end-to-end tests (Playwright, page objects) | `cd qopt-web && npm run build:demo && npm run test:e2e` | `qopt-web/playwright-report/` (CI), console |
 | Everything the SPA job of CI runs | `cd qopt-web && npm run verify && npm run test:coverage` | as above |
+| System test: production images on the Docker Compose stack, Keycloak sign-in, real ingest, analysis and verification (Playwright) | `scripts/docker/build-images.sh && scripts/system/system-test.sh` (section "System test") | console; on failure `qopt-web/test-results/system/` (traces) and `qopt-web/test-results/system-logs/` (service logs) |
 | Load test of the main read endpoints (k6, local only) | `scripts/testing/load/run.sh` | `docs/testing/load/` |
 | Coverage summary of the whole repository | `python3 scripts/testing/coverage-summary.py` (after the two coverage runs) | console (Markdown) |
 | Test counts per module | `python3 scripts/testing/test-summary.py` (after `./mvnw verify`) | console (Markdown) |
@@ -45,6 +46,25 @@ SpotBugs); job `web` runs format, ESLint, types, contract types, component tests
 build and the Playwright tests; `secret-scan` and `database-scripts` as before. Each job writes test counts and
 coverage to its summary and keeps the HTML reports as artifacts (`java-coverage-html`, `java-test-reports`,
 `web-coverage-html`, `playwright-report`).
+
+## System test
+Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` runs the platform as it is deployed: the five
+production images on `docker-compose.yml` (own project name, ports 28088 proxy, 28089 Keycloak, 28090 PostgreSQL,
+fresh secrets from `scripts/docker/generate-env.sh`), and the Playwright scenario in `qopt-web/e2e/system/` in
+Chromium against the reverse proxy. Seed data come only through the platform's own interfaces:
+
+- the first administrator is the one `qopt-api` creates at start-up (`QOPT_ADMIN_USER`, temporary password); the test
+  signs in on Keycloak's login page and sets a new password when Keycloak asks for it;
+- the database copy is a `pg_dump -Fc` archive made by the script from the PetClinic tables and the seeded, downsized
+  bench data (`qopt-worker/src/test/resources/petclinic/{schema,scale-data}.sql`, 20,000 owners) on `postgres:18.0`,
+  placed in the stack's snapshot folder and registered through the API;
+- statements arrive as collector batches shaped like the PetClinic spike (`e2e/system/support/petclinic.ts`, the
+  statements of qopt-worker's `PetClinicAnalysisIT`) sent to the real ingest endpoint with the project key.
+
+Options: `QOPT_IMAGE_TAG` (default: the commit, as `build-images.sh` tags), `KEEP=1` (leave the stack running),
+`SYSTEM_PORT_BASE`, `QOPT_CHROMIUM_PATH` (an installed Chromium instead of Playwright's download). Arguments go to
+Playwright, e.g. `scripts/system/system-test.sh --grep sign-out`. CI job `system` runs the same script after
+building the images and keeps the report, traces and service logs on failure.
 
 ## Quality gates
 ADR 0024, step B15. Three more CI jobs; each fails the workflow when its gate fails, and the deploy job (ADR 0025,

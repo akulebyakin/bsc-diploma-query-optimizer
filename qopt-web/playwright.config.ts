@@ -91,7 +91,8 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: 'adaptive/**',
+      // e2e/system runs against the Docker Compose stack with its own configuration (npm run test:system)
+      testIgnore: ['adaptive/**', 'system/**'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     ...deviceProjects,

@@ -42,25 +42,35 @@ public final class IdentityProvider {
             .withEnv("QOPT_API_ADMIN_CLIENT_SECRET", ADMIN_CLIENT_SECRET)
             .withEnv("GRAFANA_CLIENT_SECRET", TestSecrets.randomHex(32))
             .withEnv("GRAFANA_REDIRECT_URI", "http://localhost:3000/login/generic_oauth")
-            .withEnv("GRAFANA_POST_LOGOUT_REDIRECT_URI", "http://localhost:3000/");
+            .withEnv("GRAFANA_POST_LOGOUT_REDIRECT_URI", "http://localhost:3000/")
+            // as in docker-compose.yml: the issuer is the browser address, requests on another address (the back
+            // channel of the service, the admin client) get back-channel endpoints on that address
+            .withEnv("KC_HOSTNAME", browserUrl())
+            .withEnv("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true");
 
     private static Keycloak admin;
 
     static {
+        KEYCLOAK.setPortBindings(List.of(TestSecrets.KEYCLOAK_PORT + ":8080"));
         KEYCLOAK.start();
     }
 
     private IdentityProvider() {
     }
 
-    /** Base URL of Keycloak, e.g. {@code http://localhost:32768}. */
+    /** Base URL of Keycloak as the service reaches it (back channel), e.g. {@code http://localhost:32768}. */
     public static String serverUrl() {
         return KEYCLOAK.getAuthServerUrl();
     }
 
-    /** Issuer of realm {@code qopt}. */
+    /** Base URL of Keycloak in the browser; resolvable only by {@link Browser}. */
+    public static String browserUrl() {
+        return "http://" + TestSecrets.KEYCLOAK_BROWSER_HOST + ":" + TestSecrets.KEYCLOAK_PORT;
+    }
+
+    /** Issuer of realm {@code qopt}: the browser address, as in production. */
     public static String issuer() {
-        return serverUrl() + "/realms/" + REALM;
+        return browserUrl() + "/realms/" + REALM;
     }
 
     /** Creates a user that can sign in with {@link #PASSWORD} and returns its subject. */

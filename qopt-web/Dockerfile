@@ -23,11 +23,12 @@ COPY . .
 # The values of .env.production, set here as well so that a local .env file cannot switch the mock on.
 ENV VITE_API_MOCK=false \
     VITE_API_BASE_URL=/api/v1
-# Source maps are not published (vite.config.ts makes hidden ones); the mock service worker is not used. The hashes of
-# the inline scripts of index.html go into the content security policy.
+# Source maps are not published (vite.config.ts makes hidden ones); the build must not contain the mock API (the
+# build leaves out the mock service worker; the check fails otherwise). The hashes of the inline scripts of index.html
+# go into the content security policy.
 RUN npm run build \
  && find dist -name '*.map' -delete \
- && rm -f dist/mockServiceWorker.js \
+ && node scripts/check-production-build.mjs dist \
  && hashes="$(node scripts/csp-hashes.mjs dist/index.html)" \
  && sed "s|'sha256-FILLED-IN-BY-THE-IMAGE-BUILD'|${hashes}|" nginx/security-headers.conf > /web/security-headers.conf \
  && ! grep -q FILLED-IN-BY-THE-IMAGE-BUILD /web/security-headers.conf

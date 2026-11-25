@@ -114,10 +114,12 @@
       <artifactId>jqwik</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Runtime, not only tests: qopt-replay restores database copies and replays with PostgreSQLContainer (ADR 0007).
+         A test scope here would override the compile scope it has in qopt-replay and leave it out of the jar
+         (NoClassDefFoundError on the first analysis with a copy, found by the system test of B12). -->
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-postgresql</artifactId>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>

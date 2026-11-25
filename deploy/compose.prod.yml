@@ -201,6 +201,8 @@ services:
       QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       QOPT_REDIS_HOST: redis
       QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD}
+      # browser address (authorization, end session, token issuer); token, key, user-info and Admin API calls stay on
+      # the internal network (docs/backend/keycloak.md section 5)
       QOPT_OIDC_ISSUER_URI: https://${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}/realms/qopt
       QOPT_KEYCLOAK_URL: http://keycloak:8080
       QOPT_API_CLIENT_SECRET: ${QOPT_API_CLIENT_SECRET:?set QOPT_API_CLIENT_SECRET}

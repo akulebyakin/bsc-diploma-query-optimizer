@@ -201,10 +201,10 @@ Java services is measured with the compose stack.
   | `QOPT_REDIS_HOST`, `QOPT_REDIS_PASSWORD` (port default 6379) | `redis`, from `.env` | same |
   | `QOPT_KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` | same |
 
-  These names are a proposal for B7 (running in parallel); `qopt-api`'s `application.yml` does not read them yet. In
-  the local stack the issuer URL is not reachable from inside the container, so B7 must not rely on OIDC discovery
-  from the issuer alone: configure `issuer-uri` for validation and the token, JWK set and user-info URIs on
-  `QOPT_KEYCLOAK_INTERNAL_URL`. The redirect URIs of the realm come from `QOPT_PUBLIC_URL` (`/login/oauth2/code/keycloak`,
+  B7 implemented them as `QOPT_OIDC_ISSUER_URI` and `QOPT_KEYCLOAK_URL`. In the local stack the issuer URL is not
+  reachable from inside the container, so `qopt-api` uses no OpenID discovery (since B12): authorization and
+  end-session endpoints on the issuer (browser) address, token, JWK set and user-info calls on `QOPT_KEYCLOAK_URL`,
+  token issuer checked against the browser address (`docs/backend/keycloak.md` section 5). The redirect URIs of the realm come from `QOPT_PUBLIC_URL` (`/login/oauth2/code/keycloak`,
   post-logout `/`). Redis and Kafka names are those of `qopt-ingest` and `qopt-worker`.
 - **Routing** (`proxy`, same rules as production without the host): `/` → `qopt-web` (priority 1),
   `/api/v1/ingest` → `qopt-ingest` (100), `/api/`, `/oauth2/`, `/login/`, `/logout` → `qopt-api` (50).
