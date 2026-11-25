@@ -122,10 +122,10 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Wave 2: B3 service roles, grants, migrations V14-V17 (PR #161)
 - [x] Wave 3: B4 `qopt-ingest` (PR #163); B5 `qopt-worker` (PR #165); B6 `qopt-api` foundation (PR #164)
 - [x] Wave 4: B7 Keycloak security (realm PR #158, code PR #167); B13 images (PR #162) and compose stack (PR #170)
-- [ ] Wave 5: B8 projects, copies, users (PR #174, open); B9 problems, suggestions (PR #173, open); B10 verifications, analyses (PR #172); B14 observability (configuration PR #157, code PR #169)
-- [ ] Wave 6: B11 remove `qopt-platform` (branch `feat/b11-remove-platform`, PR open: module deleted, role `qopt_app` retired by V18, fingerprint in `qopt-service-commons` (ADR 0029), contract diff empty, JaCoCo gate 80% in every module); B12 SPA on the real API, system test (branch `feat/b12-spa-real-api`, PR open: Keycloak back channel, production build without the mock, dev proxy, `scripts/system/system-test.sh`, CI job `system`)
+- [x] Wave 5: B8 projects, copies, users (PR #174); B9 problems, suggestions (PR #173); B10 verifications, analyses (PR #172); B14 observability (configuration PR #157, code PR #169); all 26 contract operations implemented
+- [x] Wave 6: B11 remove `qopt-platform` (PR #188: role `qopt_app` retired by V18, fingerprint in `qopt-service-commons` (ADR 0029), contract diff empty, JaCoCo gate 80% in every module); B12 SPA on the real API, Keycloak back channel, system test, CI job `system` (PR #191)
 - [x] Wave 7: B15 quality gates (PR #171: jobs `sonar`, `dependency-scan`, `image-scan`, Dependabot, licence report; Dependency-Check still to be observed in CI with the `NVD_API_KEY` secret; the `system` job of the plan comes with B12/B13)
-- [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation (B16 workflows and runbook written 2026-11-25: `deploy.yml`, `rollback.yml`, `docs/backend/deployment.md` section 11; not run on GitHub yet, waits for B13 compose files, B15 gates and the owner's Coolify set-up)
+- [ ] Wave 8: B16 continuous deployment (PR #168: `deploy.yml`, `rollback.yml`, runbook `docs/backend/deployment.md` section 11; not run, waits for the owner's tasks); B17 load and stress test (in progress); B18 final documentation (`docs/backend/criterion-status.md`, PR #189)
 - [ ] Owner: GitHub Actions billing; Coolify resource, domain, secrets, GHCR token; Telegram bot; NVD API key
 - [ ] After the review: T1 N+1 replay specs, T2 scenario documents (ADR 0026), T3 AI assistant (ADR 0027), T4 loop-closing evidence
 
