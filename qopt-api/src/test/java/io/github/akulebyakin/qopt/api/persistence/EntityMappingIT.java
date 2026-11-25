@@ -14,6 +14,7 @@ import io.github.akulebyakin.qopt.api.problem.persistence.NPlusOneEvidenceEntity
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemDetectionEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemListView;
+import io.github.akulebyakin.qopt.api.endpoint.persistence.EndpointEntity;
 import io.github.akulebyakin.qopt.api.project.persistence.ProjectEntity;
 import io.github.akulebyakin.qopt.api.role.persistence.RoleEntity;
 import io.github.akulebyakin.qopt.api.snapshot.persistence.SnapshotEntity;
@@ -53,9 +54,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 class EntityMappingIT extends AbstractApiIT {
 
-    /** Every entity of architecture section 5, the views included. */
-    static final Set<Class<?>> ENTITIES = Set.of(ProjectEntity.class, SnapshotEntity.class, UserAccountEntity.class,
-            UserAccountMaskedView.class, ProblemEntity.class, ProblemDetectionEntity.class, ProblemListView.class,
+    /** Every entity of architecture section 5, the views included, and the read-only {@code endpoint} of B8. */
+    static final Set<Class<?>> ENTITIES = Set.of(ProjectEntity.class, EndpointEntity.class, SnapshotEntity.class,
+            UserAccountEntity.class, UserAccountMaskedView.class, ProblemEntity.class, ProblemDetectionEntity.class,
+            ProblemListView.class,
             RecommendationEntity.class, IndexRecommendation.class, OrmFixRecommendation.class,
             RewriteRecommendation.class, StatusHistoryEntity.class, RecommendationOverviewView.class,
             VerificationRunEntity.class, VerificationVerdictEntity.class, VerificationSummaryView.class,
@@ -93,7 +95,7 @@ class EntityMappingIT extends AbstractApiIT {
     }
 
     @ParameterizedTest
-    @ValueSource(classes = {ProjectEntity.class, SnapshotEntity.class, UserAccountEntity.class,
+    @ValueSource(classes = {ProjectEntity.class, EndpointEntity.class, SnapshotEntity.class, UserAccountEntity.class,
             UserAccountMaskedView.class, ProblemEntity.class, ProblemDetectionEntity.class, ProblemListView.class,
             IndexRecommendation.class, OrmFixRecommendation.class, RewriteRecommendation.class,
             StatusHistoryEntity.class, RecommendationOverviewView.class, VerificationRunEntity.class,

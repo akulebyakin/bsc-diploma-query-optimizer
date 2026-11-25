@@ -1,9 +1,12 @@
 package io.github.akulebyakin.qopt.api.config;
 
 import java.time.Duration;
+import java.util.List;
 
 import io.github.akulebyakin.qopt.api.analysis.service.AnalysisSummary;
+import io.github.akulebyakin.qopt.api.role.service.RoleDescription;
 import io.github.akulebyakin.qopt.api.verification.service.RecordedRequests;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.slf4j.Logger;
@@ -26,7 +29,8 @@ import org.springframework.data.redis.serializer.RedisSerializationContext.Seria
  * <ul>
  *   <li>{@value #RECORDED_REQUESTS}: recorded-request counts of a suggestion (Verify form), evicted by
  *       {@code VerificationCompleted};</li>
- *   <li>{@value #LATEST_ANALYSIS}: latest analysis of a project, evicted by {@code AnalysisCompleted}.</li>
+ *   <li>{@value #LATEST_ANALYSIS}: latest analysis of a project, evicted by {@code AnalysisCompleted};</li>
+ *   <li>{@value #ROLES}: the reference table {@code role} (operation {@code listRoles}), only the lifetime.</li>
  * </ul>
  * A Redis failure never fails a request: the error is logged and the value is read from the database.
  */
@@ -39,6 +43,7 @@ public class CacheConfig implements CachingConfigurer {
     public static final String KEY_PREFIX = "qopt:api:";
     public static final String RECORDED_REQUESTS = "recordedRequests";
     public static final String LATEST_ANALYSIS = "latestAnalysis";
+    public static final String ROLES = "roles";
 
     private static final Logger log = LoggerFactory.getLogger(CacheConfig.class);
 
@@ -48,10 +53,16 @@ public class CacheConfig implements CachingConfigurer {
                 .withCacheConfiguration(RECORDED_REQUESTS,
                         cache(properties.verificationOptionsTtl(), json, RecordedRequests.class))
                 .withCacheConfiguration(LATEST_ANALYSIS,
-                        cache(properties.latestAnalysisTtl(), json, AnalysisSummary.class));
+                        cache(properties.latestAnalysisTtl(), json, AnalysisSummary.class))
+                .withCacheConfiguration(ROLES, cache(properties.rolesTtl(), json,
+                        json.getTypeFactory().constructCollectionType(List.class, RoleDescription.class)));
     }
 
     static RedisCacheConfiguration cache(Duration ttl, JsonMapper json, Class<?> type) {
+        return cache(ttl, json, json.getTypeFactory().constructType(type));
+    }
+
+    static RedisCacheConfiguration cache(Duration ttl, JsonMapper json, JavaType type) {
         return RedisCacheConfiguration.defaultCacheConfig()
                 .prefixCacheNameWith(KEY_PREFIX)
                 .entryTtl(ttl)

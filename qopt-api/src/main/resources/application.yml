@@ -86,6 +86,12 @@ server:
         same-site: lax
 
 qopt:
+  projects:
+    # public base URL the collectors send batches to, shown in the settings of a new key (SCR-03)
+    collector-url: ${QOPT_COLLECTOR_URL:}
+  snapshots:
+    # folder with pg_dump -Fc files, mounted read-only (ADR 0010); empty = adding database copies is not set up
+    dir: ${QOPT_SNAPSHOT_DIR:}
   security:
     sign-in-page: /sign-in                    # refusals go to /sign-in?error=<code>
     after-sign-in: /
@@ -108,6 +114,7 @@ qopt:
     # fallback lifetimes; the worker's completion events evict the entries earlier (proposals, ADR 0022)
     verification-options-ttl: ${QOPT_CACHE_VERIFICATION_OPTIONS_TTL:5m}
     latest-analysis-ttl: ${QOPT_CACHE_LATEST_ANALYSIS_TTL:5m}
+    roles-ttl: ${QOPT_CACHE_ROLES_TTL:1h}     # reference table role, changed only by migrations
 
 management:
   # Actuator only on the management port, which the reverse proxy does not route (ADR 0019, 0023)

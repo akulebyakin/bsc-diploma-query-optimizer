@@ -26,7 +26,7 @@ class ContractShapeTest {
     @SuppressWarnings("rawtypes")
     void zeroMinLengthGoesAndOtherConstraintsStay() {
         Schema<?> reason = new StringSchema().minLength(0).maxLength(500);
-        Schema<?> name = new StringSchema().minLength(1);
+        Schema<?> name = new StringSchema().minLength(1).maxLength(Integer.MAX_VALUE);
         Map<String, Schema> schemas = new LinkedHashMap<>();
         schemas.put("Dto", new ObjectSchema().addProperty("reason", reason).addProperty("name", name));
         OpenAPI api = new OpenAPI().components(new Components().schemas(schemas));
@@ -36,6 +36,7 @@ class ContractShapeTest {
         assertThat(reason.getMinLength()).isNull();
         assertThat(reason.getMaxLength()).isEqualTo(500);
         assertThat(name.getMinLength()).isEqualTo(1);
+        assertThat(name.getMaxLength()).as("@Size(min = n) alone").isNull();
     }
 
     @Test

@@ -116,6 +116,11 @@ public class UserAccountEntity {
         this.idpSubject = subject;
     }
 
+    /** Deactivates the account (C-05): it can no longer sign in and keeps its history. */
+    public void deactivate() {
+        this.active = false;
+    }
+
     /** Records a successful sign-in. */
     public void recordSignIn(Instant at) {
         this.lastLoginAt = at;

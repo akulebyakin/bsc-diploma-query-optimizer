@@ -42,8 +42,9 @@ import org.springframework.util.backoff.FixedBackOff;
 @EnableConfigurationProperties(KafkaTopicsProperties.class)
 public class KafkaConfig {
 
-    /** Topics the API publishes to (consumed by the worker). */
-    static final List<String> PRODUCED = List.of(Topics.VERIFICATION_REQUESTED, Topics.ANALYSIS_REQUESTED);
+    /** Topics the API publishes to (consumed by the worker; the key rotation by the ingest service). */
+    static final List<String> PRODUCED = List.of(Topics.VERIFICATION_REQUESTED, Topics.ANALYSIS_REQUESTED,
+            Topics.PROJECT_KEY_ROTATED);
     /** Topics the API consumes (published by the worker); each has a dead-letter topic. */
     static final List<String> CONSUMED = List.of(Topics.VERIFICATION_COMPLETED, Topics.ANALYSIS_COMPLETED);
 

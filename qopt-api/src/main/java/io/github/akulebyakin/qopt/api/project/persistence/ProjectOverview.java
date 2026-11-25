@@ -1,0 +1,11 @@
+package io.github.akulebyakin.qopt.api.project.persistence;
+
+import java.time.Instant;
+
+/**
+ * One project with the figures of the project list (SCR-02): statements received in the last 24 hours, open problems
+ * and whether a database copy is registered. Read in one query for all projects ({@link ProjectReads#overview()}).
+ */
+public record ProjectOverview(long id, String name, Instant registeredAt, long queriesLast24h, long openProblems,
+        boolean hasSnapshot) {
+}

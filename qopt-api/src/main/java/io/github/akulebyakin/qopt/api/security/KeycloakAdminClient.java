@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 /**
  * Keycloak Admin API of realm {@code qopt} through {@code keycloak-admin-client} (ADR 0019), signed in with the
  * client-credentials grant of {@code qopt-api-admin}, which may only view and manage users. Used for the first
- * administrator and, from B8, for user administration (SCR-13). Users are created with a verified e-mail, because the
+ * administrator and for user administration (SCR-13, {@code UserAdministration}). Users are created with a verified e-mail, because the
  * platform links an account by e-mail only when Keycloak marks it verified, and with a temporary password, so that
  * Keycloak asks for a new one at the first sign-in.
  */
@@ -77,7 +77,7 @@ public class KeycloakAdminClient implements DisposableBean {
         try (Response response = users().create(representation)) {
             if (response.getStatus() != Response.Status.CREATED.getStatusCode()) {
                 throw new KeycloakAdminException("Keycloak refused to create the user: HTTP " + response.getStatus()
-                        + " " + errorMessage(response));
+                        + " " + errorMessage(response), response.getStatus());
             }
             return UUID.fromString(CreatedResponseUtil.getCreatedId(response));
         }
@@ -96,7 +96,7 @@ public class KeycloakAdminClient implements DisposableBean {
             int status = response.getStatus();
             if (status != Response.Status.NO_CONTENT.getStatusCode()
                     && status != Response.Status.NOT_FOUND.getStatusCode()) {
-                throw new KeycloakAdminException("Keycloak refused to delete the user: HTTP " + status);
+                throw new KeycloakAdminException("Keycloak refused to delete the user: HTTP " + status, status);
             }
         }
     }
@@ -120,7 +120,8 @@ public class KeycloakAdminClient implements DisposableBean {
         try {
             action.run();
         } catch (WebApplicationException e) {
-            throw new KeycloakAdminException("Keycloak Admin API call failed: HTTP " + e.getResponse().getStatus());
+            int status = e.getResponse().getStatus();
+            throw new KeycloakAdminException("Keycloak Admin API call failed: HTTP " + status, status);
         }
     }
 
@@ -155,8 +156,31 @@ public class KeycloakAdminClient implements DisposableBean {
 
         private static final long serialVersionUID = 1L;
 
+        /** HTTP status of Keycloak's answer, or 0 when the call did not reach Keycloak. */
+        private final int status;
+
         public KeycloakAdminException(String message) {
+            this(message, 0);
+        }
+
+        public KeycloakAdminException(String message, int status) {
             super(message);
+            this.status = status;
+        }
+
+        /** HTTP status of Keycloak's answer, or 0 when there was none. */
+        public int status() {
+            return status;
+        }
+
+        /** Keycloak answered 409: a user with this user name or e-mail exists. */
+        public boolean conflict() {
+            return status == Response.Status.CONFLICT.getStatusCode();
+        }
+
+        /** Keycloak answered 400: the representation broke a realm rule, e.g. the password policy. */
+        public boolean rejectedInput() {
+            return status == Response.Status.BAD_REQUEST.getStatusCode();
         }
     }
 }

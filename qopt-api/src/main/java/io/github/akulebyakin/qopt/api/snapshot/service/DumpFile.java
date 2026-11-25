@@ -1,0 +1,85 @@
+package io.github.akulebyakin.qopt.api.snapshot.service;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import io.github.akulebyakin.qopt.api.error.ApiException;
+import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+
+/**
+ * Checks of a file named for registration (ADR 0010), ported from {@code qopt-platform}'s {@code SnapshotService}: a
+ * plain file name (no path, no link) directly inside the folder, a custom-format dump header, a supported server
+ * version, then the SHA-256 and the size of the whole file.
+ *
+ * @param fileName      the name as given, stripped
+ * @param serverVersion {@code major.minor} of the server the dump came from
+ * @param sha256        lower-case hex digest of the file
+ */
+record DumpFile(String fileName, String serverVersion, long sizeBytes, String sha256) {
+
+    /** Server versions whose dumps the replay's {@code pg_restore} 18 can restore. */
+    static final int MIN_MAJOR = 9;
+    static final int MAX_MAJOR = 18;
+    static final String SUPPORTED = "9.2 to 18";
+
+    /** One path element of letters, digits, dot, underscore and hyphen, not starting with a dot. */
+    private static final Pattern FILE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$");
+
+    /**
+     * Inspects {@code fileName} inside {@code folder}.
+     *
+     * @throws ApiException {@code SNAPSHOT_NOT_IN_FOLDER} (V-16: no such plain file, or no folder configured),
+     *                      {@code SNAPSHOT_FORMAT} (V-12: not a custom-format dump or unreadable),
+     *                      {@code SNAPSHOT_VERSION} (ERR-15: server version outside {@value #SUPPORTED})
+     */
+    static DumpFile inspect(Optional<Path> folder, String fileName) {
+        String name = fileName == null ? "" : fileName.strip();
+        Path dir = folder.orElseThrow(() -> new ApiException(ErrorCode.SNAPSHOT_NOT_IN_FOLDER,
+                "no folder for database copies is configured (QOPT_SNAPSHOT_DIR)"));
+        if (!FILE_NAME.matcher(name).matches()) {
+            throw notInFolder();
+        }
+        // absolute first: a relative folder such as "." normalizes to an empty path whose files have no parent
+        Path base = dir.toAbsolutePath().normalize();
+        Path file = base.resolve(name).normalize();
+        if (!base.equals(file.getParent()) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw notInFolder();
+        }
+        DumpHeader.Info header;
+        try (InputStream in = Files.newInputStream(file)) {
+            header = DumpHeader.read(in).orElseThrow(DumpFile::notADump);
+        } catch (IOException e) {
+            throw notADump();
+        }
+        if (header.serverMajor() < MIN_MAJOR || header.serverMajor() > MAX_MAJOR) {
+            throw new ApiException(ErrorCode.SNAPSHOT_VERSION,
+                    "dump of server version " + header.serverVersion() + "; supported: " + SUPPORTED);
+        }
+        try (DigestInputStream in = new DigestInputStream(Files.newInputStream(file),
+                MessageDigest.getInstance("SHA-256"))) {
+            long size = in.transferTo(OutputStream.nullOutputStream());
+            return new DumpFile(name, header.serverVersion(), size,
+                    HexFormat.of().formatHex(in.getMessageDigest().digest()));
+        } catch (IOException | NoSuchAlgorithmException e) {
+            throw notADump();
+        }
+    }
+
+    private static ApiException notInFolder() {
+        return new ApiException(ErrorCode.SNAPSHOT_NOT_IN_FOLDER, "no such file in the folder for database copies");
+    }
+
+    private static ApiException notADump() {
+        return new ApiException(ErrorCode.SNAPSHOT_FORMAT, "not a custom-format dump (pg_dump -Fc)");
+    }
+}

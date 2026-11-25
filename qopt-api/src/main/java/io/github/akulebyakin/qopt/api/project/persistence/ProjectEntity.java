@@ -20,7 +20,7 @@ import org.hibernate.type.SqlTypes;
 
 /**
  * Table {@code project}: a connected application. Only the SHA-256 digest of the access key and its last four
- * characters are stored (ADR 0007).
+ * characters are stored (ADR 0007). {@code updated_at} is set by a trigger.
  */
 @Entity
 @Table(name = "project")
@@ -57,6 +57,23 @@ public class ProjectEntity {
 
     protected ProjectEntity() {
         // for JPA
+    }
+
+    /** New project with the digest and hint of its first access key; see {@link ProjectReads#newProject}. */
+    ProjectEntity(String name, byte[] tokenSha256, String tokenHint, Instant tokenCreatedAt,
+            UserAccountEntity createdBy) {
+        this.name = name;
+        this.tokenSha256 = tokenSha256.clone();
+        this.tokenHint = tokenHint;
+        this.tokenCreatedAt = tokenCreatedAt;
+        this.createdBy = createdBy;
+    }
+
+    /** Replaces the access key (C-02): the old digest is overwritten, so the old key stops working at once. */
+    public void replaceKey(byte[] newTokenSha256, String newTokenHint, Instant createdAt) {
+        this.tokenSha256 = newTokenSha256.clone();
+        this.tokenHint = newTokenHint;
+        this.tokenCreatedAt = createdAt;
     }
 
     public Long getId() {
