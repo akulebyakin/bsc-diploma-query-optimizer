@@ -224,6 +224,11 @@ jobs:
           QOPT_DB_ADMIN_PASSWORD="$(openssl rand -hex 16)"
           QOPT_DB_APP_PASSWORD="$(openssl rand -hex 16)"
           QOPT_DB_REPORT_PASSWORD="$(openssl rand -hex 16)"
-          export QOPT_DB_ADMIN_PASSWORD QOPT_DB_APP_PASSWORD QOPT_DB_REPORT_PASSWORD
+          QOPT_DB_API_PASSWORD="$(openssl rand -hex 16)"
+          QOPT_DB_INGEST_PASSWORD="$(openssl rand -hex 16)"
+          QOPT_DB_WORKER_PASSWORD="$(openssl rand -hex 16)"
+          QOPT_DB_KEYCLOAK_PASSWORD="$(openssl rand -hex 16)"
+          export QOPT_DB_ADMIN_PASSWORD QOPT_DB_APP_PASSWORD QOPT_DB_REPORT_PASSWORD QOPT_DB_API_PASSWORD \
+            QOPT_DB_INGEST_PASSWORD QOPT_DB_WORKER_PASSWORD QOPT_DB_KEYCLOAK_PASSWORD
           docs/database/run_all.sh | tee run_all.log
           grep -q "ALL CHECKS PASSED" run_all.log

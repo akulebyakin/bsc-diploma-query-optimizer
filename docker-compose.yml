@@ -2,8 +2,9 @@
 # The platform itself runs with ./mvnw -pl qopt-platform spring-boot:run (see README).
 #
 # Accounts (docs/database/security.md): the container superuser is used only once, by docker/db-init/01_roles.sh on
-# an empty volume, to create the roles and the database qopt. Flyway migrations then run as app_admin (owner of the
-# objects) and the platform connects as qopt_app (no superuser, no DDL rights).
+# an empty volume, to create the roles and the databases qopt and keycloak. Flyway migrations then run as app_admin
+# (owner of the objects); the platform connects as qopt_app, the services as qopt_api, qopt_ingest and qopt_worker
+# (no superuser, no DDL rights), Keycloak as keycloak to its own database.
 services:
   metadata-db:
     image: postgres:18.0
@@ -14,6 +15,10 @@ services:
       QOPT_DB_ADMIN_PASSWORD: ${QOPT_DB_ADMIN_PASSWORD:?set QOPT_DB_ADMIN_PASSWORD in .env}
       QOPT_DB_APP_PASSWORD: ${QOPT_DB_APP_PASSWORD:?set QOPT_DB_APP_PASSWORD in .env}
       QOPT_DB_REPORT_PASSWORD: ${QOPT_DB_REPORT_PASSWORD:?set QOPT_DB_REPORT_PASSWORD in .env}
+      QOPT_DB_API_PASSWORD: ${QOPT_DB_API_PASSWORD:?set QOPT_DB_API_PASSWORD in .env}
+      QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD in .env}
+      QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD in .env}
+      QOPT_DB_KEYCLOAK_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD in .env}
     ports:
       - "127.0.0.1:55433:5432"
     volumes:

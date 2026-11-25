@@ -50,7 +50,9 @@ class SchemaMatchesDocumentationIT {
         referenceAdminPassword = random();
         run("psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", reference.getUsername(), "-d", "postgres",
                 "-v", "admin_password=" + referenceAdminPassword, "-v", "app_password=" + random(),
-                "-v", "report_password=" + random(), "-f", "/sql/01_roles.sql");
+                "-v", "report_password=" + random(), "-v", "api_password=" + random(),
+                "-v", "ingest_password=" + random(), "-v", "worker_password=" + random(),
+                "-v", "keycloak_password=" + random(), "-f", "/sql/01_roles.sql");
         for (String script : REFERENCE_SCRIPTS) {
             // the objects are created by app_admin, as in run_all.sh, so ownership and default privileges match
             run("psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", reference.getUsername(), "-d", "qopt",

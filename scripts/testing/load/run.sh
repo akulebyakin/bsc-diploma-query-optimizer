@@ -15,6 +15,8 @@ STAMP="$(date -u +%Y-%m-%dT%H%MZ)"
 
 rand() { openssl rand -hex 16; }
 export QOPT_DB_ADMIN_PASSWORD="$(rand)" QOPT_DB_APP_PASSWORD="$(rand)" QOPT_DB_REPORT_PASSWORD="$(rand)"
+export QOPT_DB_API_PASSWORD="$(rand)" QOPT_DB_INGEST_PASSWORD="$(rand)" QOPT_DB_WORKER_PASSWORD="$(rand)"
+export QOPT_DB_KEYCLOAK_PASSWORD="$(rand)"
 SUPERUSER_PASSWORD="$(rand)"
 export QOPT_ADMIN_USER="load-admin@example.org" QOPT_ADMIN_PASSWORD="$(rand)"
 
@@ -30,6 +32,7 @@ docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker create --name "$NAME" -p "127.0.0.1:${DB_PORT}:5432" \
   -e POSTGRES_PASSWORD="$SUPERUSER_PASSWORD" \
   -e QOPT_DB_ADMIN_PASSWORD -e QOPT_DB_APP_PASSWORD -e QOPT_DB_REPORT_PASSWORD \
+  -e QOPT_DB_API_PASSWORD -e QOPT_DB_INGEST_PASSWORD -e QOPT_DB_WORKER_PASSWORD -e QOPT_DB_KEYCLOAK_PASSWORD \
   "$PG_IMAGE" >/dev/null
 SQL_DIR="$(mktemp -d)"
 cp docs/database/sql/01_roles.sql "$SQL_DIR/" && chmod 755 "$SQL_DIR" && chmod 644 "$SQL_DIR/01_roles.sql"
