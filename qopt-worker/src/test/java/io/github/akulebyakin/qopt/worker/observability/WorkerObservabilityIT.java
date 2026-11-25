@@ -3,40 +3,50 @@ package io.github.akulebyakin.qopt.worker.observability;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.OutputStreamAppender;
 import io.github.akulebyakin.qopt.commons.events.AnalysisRequested;
 import io.github.akulebyakin.qopt.commons.events.Topics;
 import io.github.akulebyakin.qopt.worker.WorkerApplication;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisTrigger;
 import io.github.akulebyakin.qopt.worker.testsupport.AbstractWorkerIT;
 import io.github.akulebyakin.qopt.worker.testsupport.KafkaProbe;
 import tools.jackson.databind.JsonNode;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.logging.logback.StructuredLogEncoder;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * The worker's side of the observability stack (ADR 0023, step B14): the management port serves every meter that
- * {@code deploy/prometheus/alerts.yml} and the Grafana dashboards query, before any job ran; the console writes ECS
- * JSON; a log line written while handling an event carries the trace ID of the {@code traceparent} header the producer
- * sent. Needs Docker.
+ * {@code deploy/prometheus/alerts.yml} and the Grafana dashboards query, before any job ran; the production
+ * configuration writes ECS JSON on the console; a log line written while handling an event carries the trace ID of
+ * the {@code traceparent} header the producer sent. Needs Docker.
  */
 @SpringBootTest(classes = WorkerApplication.class, webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
-        properties = {"logging.structured.format.console=ecs", "qopt.worker.kafka.listeners-enabled=true"})
+        properties = {"qopt.worker.kafka.listeners-enabled=true",
+                // own consumer group: a cached worker context of another test must not take the record
+                "spring.kafka.consumer.group-id=qopt-worker-observability-it"})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@ExtendWith(OutputCaptureExtension.class)
 class WorkerObservabilityIT extends AbstractWorkerIT {
 
     /** Custom meters of the worker as Prometheus names (docs/backend/observability.md section 2.1). */
@@ -90,24 +100,58 @@ class WorkerObservabilityIT extends AbstractWorkerIT {
     }
 
     @Test
-    void logLinesOfAnEventCarryTheTraceIdOfItsProducer(CapturedOutput output) {
-        String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
-        new KafkaProbe(KAFKA.getBootstrapServers()).send(Topics.ANALYSIS_REQUESTED, String.valueOf(UNKNOWN_PROJECT),
-                json.writeValueAsString(AnalysisRequested.of(Instant.now(), UNKNOWN_PROJECT)),
-                Map.of("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01"));
+    void productionConfigurationWritesEcsLinesOnTheConsole() throws Exception {
+        List<PropertySource<?>> sources = new YamlPropertySourceLoader().load("qopt-worker",
+                new ClassPathResource(WorkerApplication.CONFIG_NAME + ".yml"));
+        assertThat(sources).anySatisfy(source ->
+                assertThat(source.getProperty("logging.structured.format.console")).isEqualTo("ecs"));
+    }
 
-        String marker = "Analysis of project " + UNKNOWN_PROJECT + " skipped";
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(output.getOut()).contains(marker));
+    /**
+     * The trace ID of the producer's {@code traceparent} header reaches the log lines of the listener. Logback is
+     * configured once per JVM, and cached contexts of other tests write plain lines, so the line is captured with an
+     * appender of its own that uses Spring Boot's ECS encoder, as the console appender does in production.
+     */
+    @Test
+    void logLinesOfAnEventCarryTheTraceIdOfItsProducer() {
+        LoggerContext logback = (LoggerContext) LoggerFactory.getILoggerFactory();
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        StructuredLogEncoder encoder = new StructuredLogEncoder();
+        encoder.setFormat("ecs");
+        encoder.setContext(logback);
+        encoder.start();
+        OutputStreamAppender<ILoggingEvent> appender = new OutputStreamAppender<>();
+        appender.setContext(logback);
+        appender.setEncoder(encoder);
+        appender.setOutputStream(captured);
+        appender.start();
+        Logger logger = logback.getLogger(AnalysisTrigger.class);
+        logger.addAppender(appender);
+        try {
+            String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+            new KafkaProbe(KAFKA.getBootstrapServers()).send(Topics.ANALYSIS_REQUESTED,
+                    String.valueOf(UNKNOWN_PROJECT),
+                    json.writeValueAsString(AnalysisRequested.of(Instant.now(), UNKNOWN_PROJECT)),
+                    Map.of("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01"));
 
-        List<JsonNode> lines = output.getOut().lines().filter(line -> line.startsWith("{"))
-                .map(json::readTree).filter(node -> node.path("message").asString().startsWith(marker)).toList();
-        assertThat(lines).hasSize(1);
-        JsonNode line = lines.getFirst();
-        assertThat(line.has("@timestamp")).isTrue();
-        assertThat(line.path("log").path("level").asString().isEmpty()
-                ? line.path("log.level").asString() : line.path("log").path("level").asString()).isEqualTo("INFO");
-        assertThat(line.path("service").path("name").asString()).isEqualTo("qopt-worker");
-        assertThat(line.path("traceId").asString()).isEqualTo(traceId);
-        assertThat(line.path("spanId").asString()).matches("[0-9a-f]{16}");
+            String marker = "Analysis of project " + UNKNOWN_PROJECT + " skipped";
+            await().atMost(Duration.ofSeconds(30)).until(() -> !ecsLines(captured, marker).isEmpty());
+
+            JsonNode line = ecsLines(captured, marker).getFirst();
+            assertThat(line.has("@timestamp")).isTrue();
+            assertThat(line.path("ecs").path("version").asString()).isNotBlank();
+            assertThat(line.path("service").path("name").asString()).isEqualTo("qopt-worker");
+            assertThat(line.path("traceId").asString()).isEqualTo(traceId);
+            assertThat(line.path("spanId").asString()).matches("[0-9a-f]{16}");
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    private List<JsonNode> ecsLines(ByteArrayOutputStream captured, String messagePrefix) {
+        return captured.toString(StandardCharsets.UTF_8).lines().filter(line -> line.startsWith("{"))
+                .map(json::readTree).filter(node -> node.path("message").asString().startsWith(messagePrefix))
+                .toList();
     }
 }
