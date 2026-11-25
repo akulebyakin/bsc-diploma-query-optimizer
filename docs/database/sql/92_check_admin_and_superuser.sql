@@ -6,11 +6,13 @@ SET search_path = public;
 -- no platform role may be a superuser or able to create roles or databases
 SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolcanlogin
   FROM pg_roles WHERE rolname IN ('app_admin', 'app_read', 'app_write', 'qopt_app', 'qopt_report', 'svc_api',
-                    'svc_ingest', 'svc_worker', 'qopt_api', 'qopt_ingest', 'qopt_worker', 'keycloak') ORDER BY rolname;
+                    'svc_ingest', 'svc_worker', 'qopt_api', 'qopt_ingest', 'qopt_worker', 'keycloak', 'qopt_monitor')
+ ORDER BY rolname;
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('app_admin', 'app_read', 'app_write', 'qopt_app', 'qopt_report',
-                    'svc_api', 'svc_ingest', 'svc_worker', 'qopt_api', 'qopt_ingest', 'qopt_worker', 'keycloak')
+                    'svc_api', 'svc_ingest', 'svc_worker', 'qopt_api', 'qopt_ingest', 'qopt_worker', 'keycloak',
+                    'qopt_monitor')
                AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls)) THEN
         RAISE EXCEPTION 'a platform role has superuser-like attributes';
     END IF;
