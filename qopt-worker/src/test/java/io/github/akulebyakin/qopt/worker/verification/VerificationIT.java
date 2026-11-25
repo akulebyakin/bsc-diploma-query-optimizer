@@ -32,7 +32,7 @@ class VerificationIT extends AbstractVerificationIT {
         try {
             Callable<Object> attempt = () -> {
                 try {
-                    return verifications.request(request(ids));
+                    return requests().request(request(ids));
                 } catch (VerificationAlreadyActiveException e) {
                     return e;
                 }
@@ -56,9 +56,9 @@ class VerificationIT extends AbstractVerificationIT {
     @Test
     void finishedJobAllowsANewRequestAndFailedOrRefusedJobsKeepTheirReason() throws Exception {
         Ids ids = setUpProject();
-        long first = verifications.request(request(ids));
+        long first = requests().request(request(ids));
         verifications.refuse(first, "no snapshot copy available");
-        long second = verifications.request(request(ids));
+        long second = requests().request(request(ids));
         assertThat(verifications.claimNext()).map(VerificationRepository.Claimed::id).contains(second);
         verifications.fail(second, "container did not start");
         assertThat(verifications.find(first).orElseThrow().status()).isEqualTo("REFUSED");
@@ -73,8 +73,8 @@ class VerificationIT extends AbstractVerificationIT {
                 INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, summary, before_sql)
                 SELECT project_id, problem_id, repeat('d', 64), kind, 'second', before_sql FROM recommendation
                 RETURNING id""", Long.class);
-        long older = verifications.request(request(ids));
-        long newer = verifications.request(new VerificationRepository.Request(ids.project(), otherRecommendation,
+        long older = requests().request(request(ids));
+        long newer = requests().request(new VerificationRepository.Request(ids.project(), otherRecommendation,
                 ids.snapshot(), null, 10, 3, 1, 1));
         Optional<VerificationRepository.Claimed> a = verifications.claimNext();
         Optional<VerificationRepository.Claimed> b = verifications.claimNext();
@@ -86,7 +86,7 @@ class VerificationIT extends AbstractVerificationIT {
     @Test
     void replayResultRoundTripsAndMediansMatchTheJavaComputation() throws Exception {
         Ids ids = setUpProject();
-        long id = verifications.request(request(ids));
+        long id = requests().request(request(ids));
         assertThat(verifications.claimNext()).map(VerificationRepository.Claimed::id).contains(id);
         VerificationResult result = VerificationResults.improves();
 
@@ -123,7 +123,7 @@ class VerificationIT extends AbstractVerificationIT {
     @Test
     void eventClaimTakesOnlyItsQueuedJobOnce() {
         Ids ids = setUpProject();
-        long id = verifications.request(request(ids));
+        long id = requests().request(request(ids));
 
         assertThat(verifications.claim(id)).map(VerificationRepository.Claimed::id).contains(id);
         assertThat(verifications.claim(id)).as("a duplicate event finds the job RUNNING").isEmpty();
@@ -134,7 +134,7 @@ class VerificationIT extends AbstractVerificationIT {
     @Test
     void sweepLeavesYoungJobsToTheirEventAndCountsTheQueue() {
         Ids ids = setUpProject();
-        long id = verifications.request(request(ids));
+        long id = requests().request(request(ids));
         assertThat(verifications.queueDepth()).isEqualTo(1);
 
         assertThat(verifications.claimNext(java.time.Duration.ofMinutes(5))).isEmpty();

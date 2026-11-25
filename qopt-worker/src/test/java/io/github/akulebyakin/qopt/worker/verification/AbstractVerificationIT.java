@@ -17,6 +17,15 @@ abstract class AbstractVerificationIT extends AbstractWorkerIT {
     @Autowired
     VerificationRepository verifications;
 
+    /**
+     * Queues verifications as the API does. The worker's role {@code qopt_worker} may not insert into
+     * {@code verification_run} (V14: requests are written by {@code svc_api}), so the request side of the repository
+     * runs on the owner's connection; claims and results run on the worker's own connection ({@link #verifications}).
+     */
+    VerificationRepository requests() {
+        return new VerificationRepository(adminJdbc, json);
+    }
+
     record Ids(long project, long recommendation, long snapshot) {
     }
 
