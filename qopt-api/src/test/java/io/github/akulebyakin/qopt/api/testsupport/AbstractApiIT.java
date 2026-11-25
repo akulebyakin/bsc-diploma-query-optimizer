@@ -12,8 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Base of the integration tests: the whole service on {@link TestSecrets#APP_PORT} (management port random) against
- * the migrated {@link ApiDatabase}, Keycloak with the realm export ({@link IdentityProvider}) and Redis
- * ({@link SessionStore}), with tracing and metrics on as in production, MockMvc through the real filter chain and the
+ * the migrated {@link ApiDatabase}, Keycloak with the realm export ({@link IdentityProvider}), Redis
+ * ({@link SessionStore}) and Kafka ({@link EventBroker}), with tracing and metrics on as in production, MockMvc through the real filter chain and the
  * {@link StatementCounter}. All subclasses share one application context.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
@@ -50,6 +50,7 @@ public abstract class AbstractApiIT {
         registry.add("spring.data.redis.host", SessionStore::host);
         registry.add("spring.data.redis.port", SessionStore::port);
         registry.add("spring.data.redis.password", () -> SessionStore.PASSWORD);
+        registry.add("spring.kafka.bootstrap-servers", EventBroker::bootstrapServers);
         registry.add("spring.security.oauth2.client.registration.keycloak.client-secret",
                 () -> IdentityProvider.API_CLIENT_SECRET);
         registry.add("spring.security.oauth2.client.provider.keycloak.issuer-uri", IdentityProvider::issuer);

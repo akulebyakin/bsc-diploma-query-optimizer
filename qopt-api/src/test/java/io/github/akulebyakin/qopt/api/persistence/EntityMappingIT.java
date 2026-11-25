@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import io.github.akulebyakin.qopt.api.analysis.persistence.AnalysisRunEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemDetectionEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemListView;
@@ -24,6 +25,7 @@ import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
 import io.github.akulebyakin.qopt.api.user.persistence.UserAccountEntity;
 import io.github.akulebyakin.qopt.api.user.persistence.UserAccountMaskedView;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationMeasurementEntity;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRunEntity;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationSummaryView;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationVerdictEntity;
@@ -54,7 +56,7 @@ class EntityMappingIT extends AbstractApiIT {
             RecommendationEntity.class, IndexRecommendation.class, OrmFixRecommendation.class,
             RewriteRecommendation.class, StatusHistoryEntity.class, RecommendationOverviewView.class,
             VerificationRunEntity.class, VerificationVerdictEntity.class, VerificationSummaryView.class,
-            RoleEntity.class);
+            RoleEntity.class, VerificationMeasurementEntity.class, AnalysisRunEntity.class);
 
     @Autowired
     EntityManagerFactory entityManagerFactory;
@@ -90,7 +92,8 @@ class EntityMappingIT extends AbstractApiIT {
             UserAccountMaskedView.class, ProblemEntity.class, ProblemDetectionEntity.class, ProblemListView.class,
             IndexRecommendation.class, OrmFixRecommendation.class, RewriteRecommendation.class,
             StatusHistoryEntity.class, RecommendationOverviewView.class, VerificationRunEntity.class,
-            VerificationVerdictEntity.class, VerificationSummaryView.class, RoleEntity.class})
+            VerificationVerdictEntity.class, VerificationSummaryView.class, RoleEntity.class,
+            VerificationMeasurementEntity.class, AnalysisRunEntity.class})
     void everyEntityReadsItsRowsAndEveryGetterWorks(Class<?> entity) {
         int read = inTransaction(em -> {
             List<?> rows = em.createQuery("SELECT e FROM " + entity.getSimpleName() + " e", entity).getResultList();
