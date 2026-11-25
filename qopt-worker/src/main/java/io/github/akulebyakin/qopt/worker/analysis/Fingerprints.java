@@ -26,7 +26,7 @@ public final class Fingerprints {
     public static final String ESCAPE_LITERAL = "E'\\\\'";
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-    private static final Pattern IN_LIST = Pattern.compile("\\bin\\s*\\(\\s*\\?(?:\\s*,\\s*\\?)*\\s*\\)");
+    private static final Pattern IN_LIST = Pattern.compile("\\bin\\s*+\\(\\s*+\\?(?:\\s*+,\\s*+\\?)*+\\s*+\\)");
     private static final Pattern ESCAPE_BEFORE = Pattern.compile("(?i)\\bescape\\s*$");
 
     private Fingerprints() {

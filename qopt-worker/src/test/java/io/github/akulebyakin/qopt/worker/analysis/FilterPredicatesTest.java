@@ -66,4 +66,13 @@ class FilterPredicatesTest {
         assertThat(FilterPredicates.stripParens("(a) AND (b)")).isEqualTo("(a) AND (b)");
         assertThat(FilterPredicates.stripParens("((a = 1))")).isEqualTo("a = 1");
     }
+
+    @Test
+    void longStringConstantAndQuotedIdentifierDoNotOverflowTheStack() {
+        // rule S5998 of the SonarQube gate (step B15): the alternation inside a repeated group recursed per character
+        String constant = "x".repeat(100_000);
+        String column = "c".repeat(100_000);
+        assertThat(FilterPredicates.parse("((\"" + column + "\" = '" + constant + "'::text))", "t")).containsExactly(
+                new Predicate(column, Kind.EQUALITY, 0, constant));
+    }
 }

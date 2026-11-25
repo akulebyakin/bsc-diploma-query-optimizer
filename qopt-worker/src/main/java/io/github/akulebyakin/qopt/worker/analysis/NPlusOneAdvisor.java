@@ -21,7 +21,7 @@ public final class NPlusOneAdvisor {
 
     private static final Set<String> NOT_AN_ALIAS = Set.of("where", "join", "left", "right", "inner", "outer", "full",
             "cross", "on", "order", "group", "limit", "offset", "fetch", "for", "union", "having", "window", "natural");
-    private static final String IDENT = "(?:\"(?:[^\"]|\"\")+\"|[A-Za-z_][A-Za-z0-9_$]*)";
+    private static final String IDENT = "(?:\"(?:[^\"]|\"\")++\"|[A-Za-z_][A-Za-z0-9_$]*+)";
     private static final Pattern FROM = Pattern.compile(
             "\\bfrom\\s+((?:" + IDENT + "\\.)?" + IDENT + ")(?:\\s+(?:as\\s+)?(" + IDENT + "))?",
             Pattern.CASE_INSENSITIVE);
