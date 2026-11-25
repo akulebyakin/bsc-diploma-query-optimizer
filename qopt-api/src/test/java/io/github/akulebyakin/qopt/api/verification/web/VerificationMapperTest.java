@@ -1,0 +1,73 @@
+package io.github.akulebyakin.qopt.api.verification.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.List;
+
+import io.github.akulebyakin.qopt.api.verification.service.MeasurementView;
+import io.github.akulebyakin.qopt.api.verification.service.RunConditions;
+import io.github.akulebyakin.qopt.api.verification.service.SnapshotOption;
+import io.github.akulebyakin.qopt.api.verification.service.StatusChangeView;
+import io.github.akulebyakin.qopt.api.verification.service.SuggestionView;
+import io.github.akulebyakin.qopt.api.verification.service.VariantStats;
+import io.github.akulebyakin.qopt.api.verification.service.VerificationListItem;
+import io.github.akulebyakin.qopt.api.verification.service.VerificationOptions;
+import io.github.akulebyakin.qopt.api.verification.service.VerificationPage;
+import io.github.akulebyakin.qopt.api.verification.service.VerificationResultView;
+import io.github.akulebyakin.qopt.api.verification.service.VerificationView;
+import io.github.akulebyakin.qopt.api.verification.service.WorkloadOption;
+import io.github.akulebyakin.qopt.api.verification.web.dto.VerificationResultInfo;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
+import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
+import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
+
+import org.junit.jupiter.api.Test;
+
+class VerificationMapperTest {
+
+    static final Instant T = Instant.parse("2026-11-25T10:00:00Z");
+
+    static VerificationView view() {
+        return new VerificationView(7, 3, "Index", 2, VerificationStatus.DONE, T, T, T.plusSeconds(60), "D. D.", 10,
+                null, 4, null, null, null, VerdictCode.IMPROVES);
+    }
+
+    @Test
+    void optionsAndListsKeepEveryField() {
+        var options = VerificationMapper.toInfo(new VerificationOptions(
+                List.of(new WorkloadOption("GET /a|24h", "label", 5)),
+                List.of(new SnapshotOption(1, "a.dump", "18.0", 10, T, "T. L.")), 10, 10, 50));
+        assertThat(options.workloads().getFirst().requests()).isEqualTo(5);
+        assertThat(options.snapshots().getFirst().registeredBy()).isEqualTo("T. L.");
+        assertThat(options.maxRepetitions()).isEqualTo(50);
+
+        var list = VerificationMapper.toInfo(new VerificationPage(List.of(new VerificationListItem(7, 3, "Index",
+                VerificationStatus.DONE, VerdictCode.IMPROVES, "D. D.", T, 60L)), 0, 50, 1, 1));
+        assertThat(list.items().getFirst().durationSeconds()).isEqualTo(60L);
+        assertThat(list.page().totalElements()).isEqualTo(1);
+
+        assertThat(VerificationMapper.toInfo(view()).verdict()).isEqualTo(VerdictCode.IMPROVES);
+    }
+
+    @Test
+    void theResultCarriesTheSuggestionAndTheEvidence() {
+        SuggestionView suggestion = new SuggestionView(3, 2, "Full table scan in GET /owners",
+                RecommendationKind.CREATE_INDEX, RecommendationStatus.VERIFIED, "Index", VerdictCode.IMPROVES, 10.0,
+                7L, T, "CREATE INDEX ...", false, null, List.of(new StatusChangeView(RecommendationStatus.UNVERIFIED,
+                RecommendationStatus.VERIFIED, T, null, null)));
+        VerificationResultInfo info = VerificationMapper.toInfo(new VerificationResultView(view(), suggestion, "copy",
+                VerdictCode.IMPROVES, 0.1, 0.09, 0.11, 0.95, 1.05, 0.03, 0.1, new VariantStats(100, 110, 2),
+                new VariantStats(10, 11, 2), List.of(new MeasurementView(7, "BEFORE", 100, 2)), "[]", null,
+                new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null)));
+
+        assertThat(info.suggestion().history()).hasSize(1);
+        assertThat(info.suggestion().diff()).isNull();
+        assertThat(info.workload()).isNull();
+        assertThat(info.before().p95Ms()).isEqualTo(110);
+        assertThat(info.measurements().getFirst().variant()).isEqualTo("BEFORE");
+        assertThat(info.conditions().memoryLimitMb()).isEqualTo(1024);
+        assertThat(info.planBefore()).isEqualTo("[]");
+    }
+}

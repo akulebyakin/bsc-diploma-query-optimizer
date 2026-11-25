@@ -5,7 +5,8 @@ JSON API of the single page application and of the experiment scripts (ADR 0017)
 `docs/api/openapi.yaml` (ADR 0021), ECS JSON logs with trace IDs and Prometheus metrics (ADR 0023). Step B6 of
 `docs/backend/implementation-plan.md` built the foundation and the first operation, `GET /api/v1/roles`; B7 added
 sign-in through Keycloak as a backend for frontend (ADR 0019), sessions in Redis (ADR 0022), the role matrix and
-`GET /api/v1/session`; the other operations follow in B8-B10.
+`GET /api/v1/session`; B10 added verifications and analyses on demand with Kafka events and Redis caches; the other
+operations follow in B8 and B9.
 
 ## Packages
 By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforces the rules):
@@ -13,8 +14,11 @@ By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforc
 | Package | Content |
 |---|---|
 | `role/` | `GET /roles` end to end, the template of every feature: `web/` (`RoleController`, `dto/RoleInfo`, `RoleMapper`), `service/` (`RoleService`, `RoleDescription`), `persistence/` (`RoleEntity`, `RoleRepository`) |
-| `project/`, `snapshot/`, `user/`, `problem/`, `suggestion/`, `verification/` | `persistence/` only for now: the entities of architecture section 5, so that `ddl-auto=validate` checks the whole mapped schema at start-up; their operations come in B8-B10 |
-| `config/` | `JpaConfig` with `CurrentUserJpaTransactionManager` (`set_config('qopt.current_user_id', ..., true)` in every transaction with a known user), `OpenApiConfig`, `DatabaseCredentialsCheck` |
+| `project/`, `snapshot/`, `user/`, `problem/`, `suggestion/` | `persistence/` only for now: the entities of architecture section 5, so that `ddl-auto=validate` checks the whole mapped schema at start-up; their operations come in B8 and B9 |
+| `verification/` | B10: `getVerificationOptions`, `startVerification`, `listVerifications`, `getVerification`, `cancelVerification` (`PATCH /verifications/{id}`), `getVerificationResult`. `web/` (`VerificationController`, `dto/`, `VerificationMapper`), `service/` (`VerificationService`, `RecordedRequestsCounter` with the cache `recordedRequests`, `VerificationEventsListener` for `VerificationCompleted`, `VerificationRules`, `Workloads`), `persistence/` (`VerificationRunEntity`, `VerificationVerdictEntity`, `VerificationSummaryView`, `VerificationMeasurementEntity`, `VerificationRunRepository` with JPQL row queries and the fragment `VerificationQueries`) |
+| `analysis/` | B10: `startAnalysis` (202, publishes `AnalysisRequested`) and `getLatestAnalysis` (cache `latestAnalysis`, evicted by `AnalysisCompleted`); `AnalysisRunEntity` (read-only) and `AnalysisRunRepository` |
+| `messaging/` | `EventPublisher` (Kafka events after commit, `qopt_events_publish_failures_total`), `EventCodec` (reads an event of a named type) |
+| `config/` | `JpaConfig` with `CurrentUserJpaTransactionManager` (`set_config('qopt.current_user_id', ..., true)` in every transaction with a known user), `OpenApiConfig`, `DatabaseCredentialsCheck`, `KafkaConfig` (B10), `CacheConfig` (B10), `ContractSchemas` and `ContractExamples` (B10: shared schemas, responses and examples of the contract that springdoc cannot derive) |
 | `error/` | `ApiExceptionHandler`, `ApiException`, `ProblemFactory`, `FieldErrorCode` |
 | `security/` | `SecurityConfig` (two filter chains, see below), `PlatformOidcUserService` and `PlatformJwtConverter` (identity → platform account), `Roles` (authority names), `Action` (the role matrix of UX spec 3.3) with `@Allowed` and `AccessRules`, `@OpenToGuests`, `CurrentUser`, `PlatformSessions` (end an account's sessions), `KeycloakAdminClient`, `AdminBootstrap`, `ProblemSecurityHandlers` |
 | `session/` | `GET /session`: `web/` (`SessionController`, `dto/CurrentUserInfo`), `service/SessionService` |
@@ -25,6 +29,27 @@ service layer; every to-one association is `LAZY`, no collections except the rol
 database views (`v_problem_list`, `v_recommendation_overview`, `v_verification_summary`, `v_user_account_masked`) as
 immutable entities; every endpoint gets a statement-count test (`StatementCounts.assertStatementCount`, datasource-proxy
 in test scope).
+
+## Verifications and analyses (step B10, ADR 0018, 0021, 0022)
+- Start: the job is inserted as QUEUED in one transaction with the checks (404 suggestion, `NO_SNAPSHOT`, a copy and
+  a workload of the suggestion, `NO_WORKLOAD` counted afresh); `VerificationRequested` is published after the commit,
+  keyed by the project, with the `traceparent` of the request. The partial unique index
+  `verification_run_one_active_uq` decides a concurrent start: 409 `VERIFICATION_RUNNING` with
+  `runningVerificationId`, read in a second transaction after the rollback.
+- Workload IDs are `<endpoint>|24h`, `|7d` or `|30d`: recorded requests of the suggestion's endpoint that ran its
+  statement in that period. The worker replays the statement with its recorded parameter shapes, so the period is
+  not stored with the job; `VerificationResult.workload` stays empty.
+- Cancel: the role matrix lets DEVELOPER, TECH_LEAD and DBA call it; the service allows the requesting user, or any
+  job for TECH_LEAD (`CANCEL_ANY_VERIFICATION`), else 403. The status changes with one compare-and-set statement
+  `UPDATE ... SET status = 'CANCELLED' WHERE id = ? AND status = 'QUEUED'` (the role has `UPDATE (status)` only);
+  0 rows gives 409 `VERIFICATION_NOT_CANCELLABLE`.
+- Progress: the worker records no progress inside a replay, so `step` is 4 for DONE and null otherwise, `run` and
+  `secondsLeft` are null; `queuePosition` counts QUEUED jobs of all projects requested earlier, plus one.
+- Problem title (also in the result's suggestion): type and endpoint, e.g. "Full table scan in GET /owners";
+  `changesData` is true unless the statement starts with SELECT or WITH.
+- Caches in Redis (prefix `qopt:api:`): `recordedRequests` per suggestion (the Verify form; cleared by
+  `VerificationCompleted`) and `latestAnalysis` per project (evicted by `AnalysisCompleted`). A Redis error falls back
+  to the database. Unreadable events go to `<topic>.DLT` without retry.
 
 ## Errors
 Every error is `application/problem+json` with `status`, `title`, `code` (`ErrorCode` of `qopt-service-commons`) and
@@ -93,6 +118,10 @@ Keycloak user in again until it signs out at Keycloak or the session expires. Ba
 | `QOPT_COOKIE_SECURE` | `true` | `Secure` flag of `SESSION` and `XSRF-TOKEN` |
 | `QOPT_API_PORT` | `8080` | API port |
 | `QOPT_API_MANAGEMENT_PORT` | `8081` | Actuator (`health`, `info`, `prometheus`); not routed by the reverse proxy |
+| `QOPT_KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka broker (ADR 0018) |
+| `QOPT_KAFKA_MAX_BLOCK_MS` | `5000` | longest wait of a request for broker metadata; the row is committed anyway |
+| `QOPT_KAFKA_PARTITIONS`, `QOPT_KAFKA_REPLICAS` | `1`, `1` | topics created at start-up if missing |
+| `QOPT_CACHE_VERIFICATION_OPTIONS_TTL`, `QOPT_CACHE_LATEST_ANALYSIS_TTL` | `5m`, `5m` | fallback lifetimes of the Redis caches; the completion events evict earlier (proposal) |
 
 Logging and tracing come from `qopt-service-commons` (ECS JSON on the console, Micrometer Tracing with the
 OpenTelemetry bridge, 100% sampling, `X-Trace-Id` response header). Migrations are never run by this service
@@ -118,7 +147,10 @@ the `qopt-migrate` job (test data included) and connect as `qopt_api`. They also
 the environment, as in production) and Redis 8.2.2 with a password; the service runs on a fixed free port because the
 realm's redirect URIs name it. `BrowserSignInIT` signs in through Keycloak's login page over real HTTP (PKCE, code
 exchange, Redis session, cookies, logout); `SignInRefusalIT`, `BearerTokenIT`, `MethodSecurityIT`, `SessionApiIT`,
-`AdminBootstrapIT`, `KeycloakAdminClientIT` and `PlatformSessionsIT` cover the rest. Do not use Spring Security's
+`AdminBootstrapIT`, `KeycloakAdminClientIT` and `PlatformSessionsIT` cover the rest. Kafka 4.1.1 (KRaft) runs as a
+fourth container (`EventBroker`); `VerificationApiIT` and `AnalysisApiIT` build their rows with `PlatformFixtures` as
+`app_admin`, read the published records with `KafkaRecords` and check the trace ID of the HTTP request in the
+`traceparent` header. Do not use Spring Security's
 `csrf()` request post-processor in these tests: it replaces the shared filter chain's token repository with a
 session-based one; use `SignedIn.csrfToken()`. `OpenApiContractIT` writes
 `target/contract/openapi-diff.md`, `generated-openapi.json` and `missing-operations.txt` (operations of the contract
