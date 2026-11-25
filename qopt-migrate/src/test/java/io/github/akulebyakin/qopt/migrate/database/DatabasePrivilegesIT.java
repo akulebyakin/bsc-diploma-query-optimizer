@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.database;
+package io.github.akulebyakin.qopt.migrate.database;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -11,7 +11,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.migrate.testsupport.AbstractMigratedDatabaseIT;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,7 +26,7 @@ import org.springframework.jdbc.datasource.SimpleDriverDataSource;
  * superuser rule and default privileges ({@code sql/92_check_admin_and_superuser.sql}), and a guard that every table
  * has an explicit access decision. Needs Docker.
  */
-class DatabasePrivilegesIT extends AbstractPostgresIT {
+class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
 
     /** How the two roles may use a table. */
     enum Access {
@@ -143,8 +143,8 @@ class DatabasePrivilegesIT extends AbstractPostgresIT {
     }
 
     @Test
-    void readOnlyRoleReadsMaskedDataAndIsDeniedPersonalDataSecretsAndWrites() throws Exception {
-        registerProject("petclinic");
+    void readOnlyRoleReadsMaskedDataAndIsDeniedPersonalDataSecretsAndWrites() {
+        insertProject("petclinic");
         assertThat(report.queryForObject("SELECT count(*) FROM v_problem_list", Integer.class)).isZero();
         assertThat(report.queryForObject("SELECT count(*) FROM v_verification_summary", Integer.class)).isZero();
         assertThat(report.queryForList("SELECT email_masked FROM v_user_account_masked", String.class))

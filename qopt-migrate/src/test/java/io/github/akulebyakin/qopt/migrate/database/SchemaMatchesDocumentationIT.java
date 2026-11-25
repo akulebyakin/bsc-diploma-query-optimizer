@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.database;
+package io.github.akulebyakin.qopt.migrate.database;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
-import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.migrate.testsupport.AbstractMigratedDatabaseIT;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -79,8 +79,9 @@ class SchemaMatchesDocumentationIT {
     }
 
     private static String migratedDatabase() {
-        String url = AbstractPostgresIT.createPlatformDatabase("qopt_schema_check");
-        Flyway.configure().dataSource(url, AbstractPostgresIT.DB_ADMIN_USER, AbstractPostgresIT.DB_ADMIN_PASSWORD)
+        String url = AbstractMigratedDatabaseIT.createPlatformDatabase("qopt_schema_check");
+        Flyway.configure()
+                .dataSource(url, AbstractMigratedDatabaseIT.DB_ADMIN_USER, AbstractMigratedDatabaseIT.DB_ADMIN_PASSWORD)
                 .locations("classpath:db/migration").load().migrate();
         return url;
     }
@@ -93,7 +94,8 @@ class SchemaMatchesDocumentationIT {
         assertThat(dump.getExitCode()).as(dump.getStderr()).isZero();
 
         Map<String, String> documented = SchemaComparison.statements(dump.getStdout());
-        Map<String, String> migrated = SchemaComparison.statements(AbstractPostgresIT.schemaDump("qopt_schema_check"));
+        Map<String, String> migrated = SchemaComparison.statements(
+                AbstractMigratedDatabaseIT.schemaDump("qopt_schema_check"));
         assertThat(documented).as("reference schema").hasSizeGreaterThan(200);
         assertThat(SchemaComparison.diff(documented, migrated))
                 .as("schema difference between docs/database/sql (-) and the Flyway migrations (+)").isEmpty();
@@ -101,7 +103,7 @@ class SchemaMatchesDocumentationIT {
         JdbcTemplate referenceOwner = new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(),
                 reference.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/qopt$1"), "app_admin",
                 referenceAdminPassword));
-        JdbcTemplate migratedOwner = AbstractPostgresIT.adminJdbcFor(migratedUrl);
+        JdbcTemplate migratedOwner = AbstractMigratedDatabaseIT.adminJdbcFor(migratedUrl);
         TreeSet<String> documentedRights = SchemaComparison.privileges(referenceOwner);
         TreeSet<String> migratedRights = SchemaComparison.privileges(migratedOwner);
         assertThat(documentedRights).hasSizeGreaterThan(100);

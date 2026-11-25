@@ -1,0 +1,25 @@
+# Migration job (ADR 0017). It connects only as app_admin, the owner of the schema objects; no running service holds
+# this password. No default password: the job fails when QOPT_DB_ADMIN_PASSWORD is not set.
+spring:
+  application:
+    name: qopt-migrate
+  main:
+    web-application-type: none
+    banner-mode: off
+  datasource:
+    url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
+    username: ${QOPT_DB_ADMIN_USER:app_admin}
+    password: ${QOPT_DB_ADMIN_PASSWORD:}
+    hikari:
+      maximum-pool-size: 2
+  flyway:
+    locations: classpath:db/migration
+---
+# Profile "demo": also loads the synthetic test data of docs/database/sql/20_test_data.sql (db/testdata). Never use
+# it for a real installation.
+spring:
+  config:
+    activate:
+      on-profile: demo
+  flyway:
+    locations: classpath:db/migration,classpath:db/testdata

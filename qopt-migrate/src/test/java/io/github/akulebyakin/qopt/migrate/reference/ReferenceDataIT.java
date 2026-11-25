@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.reference;
+package io.github.akulebyakin.qopt.migrate.reference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,7 +9,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
+import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
+import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
+import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
+import io.github.akulebyakin.qopt.migrate.testsupport.AbstractMigratedDatabaseIT;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -20,7 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 
 /** Reference tables of V5 and their rows from {@code R__reference_data.sql} (GitHub issue #43). Needs Docker. */
-class ReferenceDataIT extends AbstractPostgresIT {
+class ReferenceDataIT extends AbstractMigratedDatabaseIT {
 
     static Stream<Arguments> enumsAndTables() {
         return Stream.of(
@@ -59,8 +66,8 @@ class ReferenceDataIT extends AbstractPostgresIT {
     }
 
     @Test
-    void unknownProblemTypeIsRejectedByTheForeignKey() throws Exception {
-        String token = registerProject("petclinic");
+    void unknownProblemTypeIsRejectedByTheForeignKey() {
+        String token = insertProject("petclinic");
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
         long fingerprintId = jdbc.queryForObject("""
                 INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql)
