@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.akulebyakin.qopt.platform.testsupport.FormSignIn;
 import io.github.akulebyakin.qopt.platform.verification.VerificationService.Action;
 import io.github.akulebyakin.qopt.platform.verification.VerificationService.Decision;
+import io.github.akulebyakin.qopt.worker.verification.VerificationAlreadyActiveException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

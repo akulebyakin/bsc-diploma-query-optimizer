@@ -18,6 +18,13 @@ import io.github.akulebyakin.qopt.protocol.StatementEvent;
  */
 final class SpikeBatches {
 
+    // the statements of the PetClinic spike; qopt-worker keeps the same values in its test class Rows
+    static final String OWNERS_SQL = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,"
+            + "o1_0.telephone from owners o1_0 where o1_0.last_name like ? escape ?";
+    static final String PETS_SQL = "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name"
+            + " from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name";
+    static final String VISITS_SQL = "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0"
+            + " where v1_0.pet_id=? order by v1_0.visit_date";
     static final String OWNERS_COUNT_SQL = "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape ?";
     static final String OWNER_BY_ID_SQL = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,"
             + "o1_0.telephone,p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from owners o1_0"
@@ -42,11 +49,11 @@ final class SpikeBatches {
     /** Owner list page ({@code GET /owners?lastName=Abc}) with the given number of visits per pet query. */
     static EventBatch ownerList(SpikeBatches s, String requestId, int... visitsPerOwner) {
         List<StatementEvent> events = new ArrayList<>();
-        events.add(s.event(requestId, "GET /owners", Rows.OWNERS_SQL, 900_000, List.of(PREFIX, INT_2), FIND_FORM));
+        events.add(s.event(requestId, "GET /owners", OWNERS_SQL, 900_000, List.of(PREFIX, INT_2), FIND_FORM));
         for (int visits : visitsPerOwner) {
-            events.add(s.event(requestId, "GET /owners", Rows.PETS_SQL, 120_000, List.of(INT_1), FIND_FORM));
+            events.add(s.event(requestId, "GET /owners", PETS_SQL, 120_000, List.of(INT_1), FIND_FORM));
             for (int i = 0; i < visits; i++) {
-                events.add(s.event(requestId, "GET /owners", Rows.VISITS_SQL, 80_000, List.of(INT_1), FIND_FORM));
+                events.add(s.event(requestId, "GET /owners", VISITS_SQL, 80_000, List.of(INT_1), FIND_FORM));
             }
         }
         events.add(s.event(requestId, "GET /owners", OWNERS_COUNT_SQL, 700_000, List.of(PREFIX), FIND_FORM));
@@ -58,7 +65,7 @@ final class SpikeBatches {
         List<StatementEvent> events = new ArrayList<>();
         events.add(s.event(requestId, "GET /owners/{ownerId}", OWNER_BY_ID_SQL, 300_000, List.of(INT_1), SHOW_OWNER));
         for (int i = 0; i < 6; i++) {
-            events.add(s.event(requestId, "GET /owners/{ownerId}", Rows.VISITS_SQL, 80_000, List.of(INT_1),
+            events.add(s.event(requestId, "GET /owners/{ownerId}", VISITS_SQL, 80_000, List.of(INT_1),
                     SHOW_OWNER));
         }
         return batch(events);
@@ -67,9 +74,9 @@ final class SpikeBatches {
     /** Statements outside a request (e.g. a scheduled job): 12 visits queries after a pets query. */
     static EventBatch outsideRequest(SpikeBatches s) {
         List<StatementEvent> events = new ArrayList<>();
-        events.add(s.event(null, null, Rows.PETS_SQL, 120_000, List.of(INT_1), null));
+        events.add(s.event(null, null, PETS_SQL, 120_000, List.of(INT_1), null));
         for (int i = 0; i < 12; i++) {
-            events.add(s.event(null, null, Rows.VISITS_SQL, 80_000, List.of(INT_1), null));
+            events.add(s.event(null, null, VISITS_SQL, 80_000, List.of(INT_1), null));
         }
         return batch(events);
     }

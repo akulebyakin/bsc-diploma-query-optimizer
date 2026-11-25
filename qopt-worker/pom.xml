@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.akulebyakin.qopt</groupId>
+    <artifactId>qopt-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>qopt-worker</artifactId>
+  <name>qopt-worker</name>
+  <description>Worker service (ADR 0017): analysis of the recorded workload and replay verification on isolated
+    database copies, triggered by Kafka events (ADR 0018) with a database sweep as fallback; no public web endpoint,
+    only the management port. The plain jar is also used by qopt-platform until step B11 removes it.</description>
+
+  <properties>
+    <pit.skip>false</pit.skip>
+    <!-- service side (ADR 0020) -->
+    <maven.compiler.release>25</maven.compiler.release>
+    <!-- ADR 0024 / implementation plan B5: every new service module holds 80 percent of lines -->
+    <coverage.line.minimum>0.80</coverage.line.minimum>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot4.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <!-- parameter shapes of the recorded statements (ADR 0004) -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-protocol</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-verdict</artifactId>
+    </dependency>
+    <dependency>
+      <!-- replay and snapshot restore (ADR 0005); brings Testcontainers for the per-job PostgreSQL containers -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-replay</artifactId>
+    </dependency>
+    <dependency>
+      <!-- event records, topic names and reference enums (ADR 0017, 0018) -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-service-commons</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jackson</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-kafka</artifactId>
+    </dependency>
+    <dependency>
+      <!-- the embedded server only serves the management port (server.port=-1, management.server.port=8081) -->
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+    </dependency>
+
+    <dependency>
+      <!-- the migrations: integration tests bring an empty database to the newest schema as app_admin, as the
+           qopt-migrate job does in production -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-migrate</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>net.jqwik</groupId>
+      <artifactId>jqwik</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-kafka</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.pitest</groupId>
+        <artifactId>pitest-maven</artifactId>
+        <configuration>
+          <!-- the analysis logic, as measured in qopt-platform before the move (docs/testing/strategy.md section 6) -->
+          <targetClasses>
+            <param>io.github.akulebyakin.qopt.worker.analysis.NPlusOneDetector*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.NPlusOneAdvisor*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.IndexAdvisor*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.Fingerprints*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.FilterPredicates*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.PlanParser*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.AnalysisService*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase*</param>
+            <param>io.github.akulebyakin.qopt.worker.analysis.StatementRow*</param>
+          </targetClasses>
+          <targetTests>
+            <param>io.github.akulebyakin.qopt.worker.analysis.*Test</param>
+          </targetTests>
+        </configuration>
+      </plugin>
+      <!-- test against target/classes, not the repackaged jar -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+        </configuration>
+      </plugin>
+      <!-- the executable jar gets the classifier "exec"; the plain jar stays the main artifact, so that qopt-platform
+           can use the analysis and verification classes until step B11 -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <version>${spring-boot4.version}</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>repackage</goal>
+            </goals>
+            <configuration>
+              <classifier>exec</classifier>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

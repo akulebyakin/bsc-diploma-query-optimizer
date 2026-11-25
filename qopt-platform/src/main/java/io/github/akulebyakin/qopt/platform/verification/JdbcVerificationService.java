@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.platform.verification;
 
+import io.github.akulebyakin.qopt.worker.verification.VerificationRepository;
+
 import java.security.SecureRandom;
 import java.sql.ResultSet;
 import java.sql.SQLException;

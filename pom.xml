@@ -22,6 +22,7 @@
     <module>qopt-migrate</module>
     <module>qopt-ingest</module>
     <module>qopt-api</module>
+    <module>qopt-worker</module>
     <module>qopt-platform</module>
     <module>qopt-coverage</module>
   </modules>
@@ -110,6 +111,11 @@
       <dependency>
         <groupId>io.github.akulebyakin.qopt</groupId>
         <artifactId>qopt-ingest</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.akulebyakin.qopt</groupId>
+        <artifactId>qopt-worker</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

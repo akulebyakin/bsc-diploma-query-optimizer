@@ -21,6 +21,7 @@ import io.github.akulebyakin.qopt.replay.snapshot.SnapshotEvidence;
 import io.github.akulebyakin.qopt.replay.workload.WorkloadStats;
 import io.github.akulebyakin.qopt.verdict.VerdictCalculator;
 import io.github.akulebyakin.qopt.verdict.VerdictResult;
+import io.github.akulebyakin.qopt.worker.verification.VerificationRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
 

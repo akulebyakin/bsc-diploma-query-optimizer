@@ -31,6 +31,8 @@ qopt:
   # PLAN.md Phase 2a steps 7 and 8. jdbc-url must point to a copy restored from a project snapshot, never to the
   # target database (ADR 0005); without it, full-scan detection and index recommendations are skipped
   analysis:
+    # the platform keeps its MVP behaviour; restoring the latest snapshot per run is the worker's job (step B5)
+    restore-snapshot: false
     jdbc-url: ${QOPT_ANALYSIS_JDBC_URL:}
     username: ${QOPT_ANALYSIS_USERNAME:}
     password: ${QOPT_ANALYSIS_PASSWORD:}

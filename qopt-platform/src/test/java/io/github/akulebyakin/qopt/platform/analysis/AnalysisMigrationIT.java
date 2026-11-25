@@ -5,6 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.Fingerprints;
+import io.github.akulebyakin.qopt.worker.analysis.Problem;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
+import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;

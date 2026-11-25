@@ -21,8 +21,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
-import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisService;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.project.DuplicateProjectNameException;
 import io.github.akulebyakin.qopt.platform.project.Project;

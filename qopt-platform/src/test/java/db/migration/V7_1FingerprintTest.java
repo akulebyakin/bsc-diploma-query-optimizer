@@ -2,7 +2,7 @@ package db.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.akulebyakin.qopt.platform.analysis.Fingerprints;
+import io.github.akulebyakin.qopt.worker.analysis.Fingerprints;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.ForAll;

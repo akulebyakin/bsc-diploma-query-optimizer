@@ -7,12 +7,14 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
-import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
-import io.github.akulebyakin.qopt.platform.maintenance.EndpointStatsRefresher;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.maintenance.EndpointStatsRefresh;
+import io.github.akulebyakin.qopt.worker.maintenance.EndpointStatsRefresher;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.JdbcUserDetailsService;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.security.UserAccountRepository;
+import io.github.akulebyakin.qopt.worker.verification.VerificationRepository;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
@@ -179,7 +181,7 @@ class DatabaseLogicIT extends AbstractVerificationIT {
         setUpProject();
         // the application account may not refresh it; the job connects as app_admin
         assertSqlState(() -> jdbc.execute("REFRESH MATERIALIZED VIEW mv_endpoint_daily_stats"), "42501");
-        EndpointStatsRefresher refresher = new EndpointStatsRefresher(environment);
+        EndpointStatsRefresher refresher = new EndpointStatsRefresher(new EndpointStatsRefresh(environment));
         refresher.refresh();   // first refresh (created WITH NO DATA), then a concurrent one
         refresher.refresh();
         assertThat(jdbc.queryForObject("SELECT sum(statements) FROM mv_endpoint_daily_stats", Long.class))

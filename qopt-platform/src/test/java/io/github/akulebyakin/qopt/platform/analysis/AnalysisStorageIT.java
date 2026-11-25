@@ -7,6 +7,13 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRun;
+import io.github.akulebyakin.qopt.worker.analysis.Fingerprints;
+import io.github.akulebyakin.qopt.worker.analysis.NPlusOneAdvisor;
+import io.github.akulebyakin.qopt.worker.analysis.Problem;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
+import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
