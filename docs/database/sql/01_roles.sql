@@ -5,7 +5,10 @@
 --   psql -v admin_password="$QOPT_DB_ADMIN_PASSWORD" -v app_password="$QOPT_DB_APP_PASSWORD" \
 --        -v report_password="$QOPT_DB_REPORT_PASSWORD" -v api_password="$QOPT_DB_API_PASSWORD" \
 --        -v ingest_password="$QOPT_DB_INGEST_PASSWORD" -v worker_password="$QOPT_DB_WORKER_PASSWORD" \
---        -v keycloak_password="$QOPT_DB_KEYCLOAK_PASSWORD" -f 01_roles.sql
+--        -v keycloak_password="$QOPT_DB_KEYCLOAK_PASSWORD" [-v monitor_password="$POSTGRES_EXPORTER_PASSWORD"] \
+--        -f 01_roles.sql
+-- monitor_password is optional: without it the monitoring role qopt_monitor (postgres_exporter, ADR 0023) is not
+-- created, and the exporter's login fails (alert QoptDatabaseDown) until the role is added.
 -- PostgreSQL stores role passwords as SCRAM-SHA-256 verifiers (password_encryption = scram-sha-256, the default).
 \set ON_ERROR_STOP on
 SET password_encryption = 'scram-sha-256';
@@ -49,6 +52,12 @@ COMMENT ON ROLE qopt_worker IS 'Runtime account of the qopt-worker service (memb
 -- Keycloak (ADR 0019) keeps its own tables in its own database; it has no rights in qopt.
 CREATE ROLE keycloak LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'keycloak_password';
 COMMENT ON ROLE keycloak IS 'Owner of the database keycloak; used only by the Keycloak server';
+-- Monitoring (ADR 0023, step B14): postgres_exporter reads server statistics through the built-in role pg_monitor.
+-- It gets CONNECT on qopt and nothing else: no schema usage, so no platform table or view is readable.
+\if :{?monitor_password}
+CREATE ROLE qopt_monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION IN ROLE pg_monitor PASSWORD :'monitor_password';
+COMMENT ON ROLE qopt_monitor IS 'Login of postgres_exporter (member of pg_monitor); no rights on platform objects';
+\endif
 
 -- The database belongs to app_admin; since PostgreSQL 15 the public schema belongs to the database owner.
 CREATE DATABASE qopt OWNER app_admin ENCODING 'UTF8' TEMPLATE template0;
@@ -56,6 +65,9 @@ REVOKE ALL ON DATABASE qopt FROM PUBLIC;
 GRANT CONNECT ON DATABASE qopt TO app_read;   -- app_write and both login users inherit it
 GRANT TEMPORARY ON DATABASE qopt TO app_write; -- temporary tables for batch loads and the test data script
 GRANT CONNECT ON DATABASE qopt TO svc_api, svc_ingest, svc_worker; -- no TEMPORARY: the services need none
+\if :{?monitor_password}
+GRANT CONNECT ON DATABASE qopt TO qopt_monitor; -- statistics views only, through pg_monitor
+\endif
 
 -- Keycloak creates and migrates its own schema in the public schema of its database, which it owns.
 CREATE DATABASE keycloak OWNER keycloak ENCODING 'UTF8' TEMPLATE template0;

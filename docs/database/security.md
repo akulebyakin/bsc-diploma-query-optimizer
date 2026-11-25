@@ -19,6 +19,7 @@ the services come from migration V14 and are copied there).
 | `qopt_ingest` | yes | `svc_ingest` | `qopt-ingest` at run time | Rights of `svc_ingest` only |
 | `qopt_worker` | yes | `svc_worker` | `qopt-worker` at run time | Rights of `svc_worker` only |
 | `keycloak` | yes | - | Keycloak server (ADR 0019) | Owns the separate database `keycloak`; no `CONNECT` on `qopt` |
+| `qopt_monitor` | yes | `pg_monitor` (built-in) | postgres_exporter (ADR 0023, step B14) | `CONNECT` on `qopt` and the statistics views of `pg_monitor`; no usage of schema `public`, so no platform table, view or function. Created only when `monitor_password` is passed to `01_roles.sql` |
 
 Privileges go only to the group roles; login roles receive membership, so a new application instance or analyst
 needs one `GRANT app_write TO ...` or `GRANT app_read TO ...`. `qopt_app` and `app_write` serve the retired
@@ -110,7 +111,7 @@ The checklist is repeated in `AGENTS.md`. `V12__grants.sql` revokes all rights o
 |---|---|---|
 | Platform user passwords (`user_account.password_hash`, nullable since V16; accounts that sign in through Keycloak have none, ADR 0019) | bcrypt (cost 10 or more; Spring Security `DelegatingPasswordEncoder` default) or Argon2id, with salt. A `CHECK` constraint accepts only these two formats, so plain text, MD5, SHA-1 or unsalted SHA-256 values are rejected by the database itself (`sql/90_check_constraints.sql`). | Hashed in the application before insert; the plain password never reaches the database. |
 | Project ingest tokens (`project.token_sha256`) | SHA-256 digest of a random 32-byte token (ADR 0007). The token is shown once at registration. | A random 256-bit token cannot be guessed, so a fast digest is sufficient and allows lookup by digest; slow password hashing is needed only for human-chosen passwords. |
-| Database role passwords | PostgreSQL SCRAM-SHA-256 verifiers (`password_encryption = scram-sha-256`), not MD5 | Environment variables `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, passed to `01_roles.sql` as psql variables |
+| Database role passwords | PostgreSQL SCRAM-SHA-256 verifiers (`password_encryption = scram-sha-256`), not MD5 | Environment variables `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD` and (optional, monitoring role) `POSTGRES_EXPORTER_PASSWORD`, passed to `01_roles.sql` as psql variables |
 | Platform administrator, analysis database, LLM key | Not stored in the database | Environment variables (`.env.example`); `.env` is git-ignored |
 
 **No secrets in the repository.** `.env.example` leaves every password empty; `application.yml` and `docker-compose.yml` have

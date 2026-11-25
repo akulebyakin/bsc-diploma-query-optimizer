@@ -19,7 +19,7 @@ recommendations, verification by replay, audit.
 | Normalization to third normal form, relationship types | [`design.md` section 2](design.md#2-structure-and-normalization-third-normal-form) |
 | Keys, constraints, data integrity | [`design.md` section 3](design.md#3-data-integrity), constraints listed per table in the data dictionary |
 | Transactions | [`design.md` section 4](design.md#4-transactions) |
-| Roles `app_read`, `app_write`, admin, one role per service (`svc_api`, `svc_ingest`, `svc_worker`); no superuser at run time; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
+| Roles `app_read`, `app_write`, admin, one role per service (`svc_api`, `svc_ingest`, `svc_worker`); monitoring login `qopt_monitor` (member of `pg_monitor`, no platform data); no superuser at run time; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
 | Passwords only as modern hashes (bcrypt or Argon2id), no secrets in the repository | [`security.md` section 4](security.md#4-passwords-and-secrets) |
 | Test data and edge cases | [`test-data.md`](test-data.md), [`sql/20_test_data.sql`](sql/20_test_data.sql) |
 | Reference table scripts | [`sql/10_reference_data.sql`](sql/10_reference_data.sql) |

@@ -32,7 +32,7 @@ import org.springframework.jdbc.datasource.SimpleDriverDataSource;
  * Access rights of V12 and V14 to V16 (docs/database/security.md, GitHub issue #49, ADR 0017), checked as the real
  * login roles: the read-only role {@code qopt_report} ({@code sql/91_check_read_role.sql}), the application role
  * {@code qopt_app}, the service roles {@code qopt_api}, {@code qopt_ingest} and {@code qopt_worker}
- * ({@code sql/93_check_service_roles.sql}), the superuser rule and default privileges
+ * ({@code sql/93_check_service_roles.sql}), the monitoring role {@code qopt_monitor}, the superuser rule and default privileges
  * ({@code sql/92_check_admin_and_superuser.sql}), and guards that every table has an explicit access decision for the
  * platform roles and for each service. Needs Docker.
  */
@@ -284,7 +284,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
     }
 
     static final List<String> PLATFORM_ROLES = List.of("app_admin", "app_read", "app_write", "qopt_app",
-            "qopt_report", "svc_api", "svc_ingest", "svc_worker", "qopt_api", "qopt_ingest", "qopt_worker", "keycloak");
+            "qopt_report", "svc_api", "svc_ingest", "svc_worker", "qopt_api", "qopt_ingest", "qopt_worker", "keycloak",
+            DB_MONITOR_USER);
 
     @Test
     void noPlatformRoleIsASuperuser() {
@@ -415,6 +416,48 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                     Boolean.class, role)).isFalse();
             assertThat(adminJdbc.queryForObject("SELECT has_database_privilege(?, 'keycloak', 'CONNECT')",
                     Boolean.class, role)).isFalse();
+        }
+    }
+
+    /**
+     * The monitoring role of postgres_exporter (ADR 0023, step B14): member of {@code pg_monitor} only, CONNECT on
+     * {@code qopt}, no right on any platform table, view, sequence or function and no usage of the schema.
+     */
+    @Test
+    void monitoringRoleReadsServerStatisticsAndNoPlatformData() throws SQLException {
+        assertThat(adminJdbc.queryForList("""
+                SELECT g.rolname FROM pg_auth_members m
+                JOIN pg_roles g ON g.oid = m.roleid JOIN pg_roles u ON u.oid = m.member
+                WHERE u.rolname = ?""", String.class, DB_MONITOR_USER)).containsExactly("pg_monitor");
+        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege(?, 'qopt', 'CONNECT')", Boolean.class,
+                DB_MONITOR_USER)).isTrue();
+        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege(?, 'qopt', 'TEMPORARY')", Boolean.class,
+                DB_MONITOR_USER)).isFalse();
+        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege(?, 'keycloak', 'CONNECT')", Boolean.class,
+                DB_MONITOR_USER)).isFalse();
+        assertThat(adminJdbc.queryForObject("SELECT has_schema_privilege(?, 'public', 'USAGE')", Boolean.class,
+                DB_MONITOR_USER)).isFalse();
+        assertThat(adminJdbc.queryForList("""
+                SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+                  AND (has_table_privilege(?, c.oid, 'SELECT') OR has_table_privilege(?, c.oid, 'INSERT')
+                       OR has_any_column_privilege(?, c.oid, 'SELECT'))""", String.class,
+                DB_MONITOR_USER, DB_MONITOR_USER, DB_MONITOR_USER)).as("platform relations readable by qopt_monitor")
+                .isEmpty();
+        assertThat(adminJdbc.queryForList("""
+                SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND has_function_privilege(?, p.oid, 'EXECUTE')""", String.class,
+                DB_MONITOR_USER)).as("platform functions executable by qopt_monitor").isEmpty();
+
+        // what postgres_exporter reads on a scrape, as the role itself
+        try (Connection c = DriverManager.getConnection(platformJdbcUrl(), DB_MONITOR_USER, DB_MONITOR_PASSWORD);
+             Statement s = c.createStatement()) {
+            try (ResultSet rs = s.executeQuery("SELECT numbackends FROM pg_stat_database WHERE datname = 'qopt'")) {
+                assertThat(rs.next()).isTrue();
+            }
+            assertThatThrownBy(() -> s.executeQuery("SELECT count(*) FROM public.project"))
+                    .isInstanceOf(SQLException.class)
+                    .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("42501");
         }
     }
 

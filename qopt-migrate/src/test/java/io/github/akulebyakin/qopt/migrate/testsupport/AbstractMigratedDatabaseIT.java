@@ -43,6 +43,9 @@ public abstract class AbstractMigratedDatabaseIT {
     public static final String DB_WORKER_PASSWORD = randomHex(16);
     /** Owner of the separate database keycloak (ADR 0019); the tests only check that it exists. */
     public static final String DB_KEYCLOAK_PASSWORD = randomHex(16);
+    /** Login of postgres_exporter (ADR 0023), member of pg_monitor; created because the password is passed. */
+    public static final String DB_MONITOR_USER = "qopt_monitor";
+    public static final String DB_MONITOR_PASSWORD = randomHex(16);
 
     /** Active administrator created before the tests, as a service would create it at start-up. */
     public static final String ADMIN_EMAIL = "it-admin@example.org";
@@ -101,6 +104,7 @@ public abstract class AbstractMigratedDatabaseIT {
                     "-v", "ingest_password=" + DB_INGEST_PASSWORD,
                     "-v", "worker_password=" + DB_WORKER_PASSWORD,
                     "-v", "keycloak_password=" + DB_KEYCLOAK_PASSWORD,
+                    "-v", "monitor_password=" + DB_MONITOR_PASSWORD,
                     "-f", "/qopt-sql/01_roles.sql");
             if (result.getExitCode() != 0) {
                 throw new IllegalStateException("01_roles.sql failed: " + result.getStderr());
