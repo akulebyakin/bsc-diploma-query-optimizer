@@ -4,10 +4,12 @@ info:
   version: 0.2.0
   summary: JSON API used by the single page application (qopt-web).
   description: |
-    **Status: DRAFT.** This contract is written from the screens of the UX specification
-    (`docs/ux/ux-specification.md`) and the data dictionary (`docs/database/data-dictionary.md`).
-    The platform (`qopt-platform`) does not implement it yet; the single page application runs against a mock
-    server (Mock Service Worker) built from this file. Changes are made here first, then in the mock and the client.
+    **Status: implemented.** This contract was written from the screens of the UX specification
+    (`docs/ux/ux-specification.md`) and the data dictionary (`docs/database/data-dictionary.md`). Every operation is
+    implemented by the service `qopt-api` against the platform database (ADR 0021); `OpenApiContractIT` fails when
+    the document generated from the code differs from this file. The single page application uses the real API in
+    production and a mock server (Mock Service Worker) built from this file in tests and the static demo. Changes are
+    made here first, then in the mock, the client and the server.
 
     Conventions
     - Base path `/api/v1`. JSON in UTF-8. Times are ISO 8601 with offset. Durations of queries in milliseconds

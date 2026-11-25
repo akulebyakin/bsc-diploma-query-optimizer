@@ -349,6 +349,9 @@ Container memory limits are set in the compose file; one verification at a time;
 - N+1 replay mapping (PLAN.md step 9) and the loop-closing re-analysis after a user applies a change.
 
 ## 14. Criterion map
+The current state of each row, with the tests and checks that show it, is in
+[`criterion-status.md`](criterion-status.md).
+
 Where each requirement of the back-end criterion is (or will be) implemented. "Plan" refers to steps in
 [`implementation-plan.md`](implementation-plan.md).
 
