@@ -57,8 +57,9 @@ configured on the client: the session is an HttpOnly cookie set by the platform,
 cookie for each state-changing request.
 
 ### Demo accounts (mock API only)
-The sign-in page of the demo lists them. Every account uses the password `demo`, a public value of the mock server
-(`src/mocks/data.ts`); the real platform has no default passwords (`docs/database/security.md`).
+The demo has no Keycloak (ADR 0019): "Continue to sign in" opens the demo sign-in page (`/demo-sign-in`), which lists
+them. Every account uses the password `demo`, a public value of the mock server (`src/mocks/data.ts`); the real
+platform has no default passwords (`docs/database/security.md`).
 
 | E-mail | Roles | Shows |
 |---|---|---|
@@ -66,7 +67,7 @@ The sign-in page of the demo lists them. Every account uses the password `demo`,
 | `tech.lead@example.org` | Tech lead, Developer | Decision panel (Accept, Reject, Reopen) |
 | `dba@example.org` | DBA | Add database copy |
 | `admin@example.org` | Administrator | Register project, access keys, Administration |
-| `former@example.org` | Developer, deactivated | ERR-02 on sign-in |
+| `former@example.org` | Developer, deactivated | ERR-02 on SCR-01 after the demo sign-in |
 
 Error paths of the demo: any other password gives ERR-01; `sessionStorage.setItem('qopt.mock.fail', 'problems')` in
 the browser console makes the problem list fail with 500 (ERR-11); a workload "last hour" gives ERR-07; Visits Service
@@ -103,7 +104,7 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 | Server state | TanStack Query: `src/entities/*/api/*.ts`, client in `src/app/providers/query-client.ts` |
 | Global client state (user and role, theme, toasts) | Zustand: `src/entities/session/model/store.ts`, `src/features/switch-theme/model/theme-store.ts`, `src/shared/ui/toast-store.ts`, `src/shared/api/connection-store.ts`, `src/shared/lib/page-error-store.ts` |
 | Local state | React hooks in components (dialogs, filters input, copy state) |
-| Forms with validation and the exact spec texts | React Hook Form + Zod: `src/features/sign-in` (V-01..V-03, ERR-01, ERR-02), `src/features/register-project` (V-04, V-05, ERR-03, ERR-04, S-01, C-01), also `start-verification`, `decide-suggestion`, `manage-users`; texts in `src/shared/config/messages.ts` |
+| Forms with validation and the exact spec texts | React Hook Form + Zod: `src/features/sign-in` (V-01..V-03, ERR-01; the demo stand-in for the Keycloak page), `src/features/register-project` (V-04, V-05, ERR-03, ERR-04, S-01, C-01), also `start-verification`, `decide-suggestion`, `manage-users`; texts in `src/shared/config/messages.ts` |
 | Separation of UI, pages, hooks and services | Feature-Sliced Design layers; API calls only in `src/entities/*/api`, one client in `src/shared/api/client.ts` |
 | Typed models from the OpenAPI contract | `src/shared/api/schema.gen.ts` (generated), aliases in `src/shared/api/types.ts`; `npm run api:check` |
 | No `any` | ESLint `@typescript-eslint/no-explicit-any: error`, strict type-checked rules; no exceptions in the code |

@@ -1,25 +1,36 @@
 # API used by the client
 
-**Contract:** [`docs/api/openapi.yaml`](../api/openapi.yaml), OpenAPI 3.1, version `0.1.0-draft`. It is a **draft**:
-written from the screens of the UX specification and the data dictionary
-([`docs/database/data-dictionary.md`](../database/data-dictionary.md)); the platform does not implement it yet
-(ADR 0011). The client and its mock server follow it; a change goes to the contract first, then
+**Contract:** [`docs/api/openapi.yaml`](../api/openapi.yaml), OpenAPI 3.1, version `0.2.0`. It is still marked as a
+**draft**: written from the screens of the UX specification and the data dictionary
+([`docs/database/data-dictionary.md`](../database/data-dictionary.md)), updated for the back-end design (ADR 0019,
+ADR 0021, step B1 of [`docs/backend/implementation-plan.md`](../backend/implementation-plan.md)); the services do not
+implement it yet (ADR 0011). The client and its mock server follow it; a change goes to the contract first, then
 `npm run api:types`, then the mock and the client.
 
 The mock follows the contract by test: `qopt-web/src/mocks/contract.test.ts` (part of `npm test`) calls every
 operation through the mock and validates status, content type and JSON body against the response schemas (Ajv,
 JSON Schema 2020-12). It fails for an operation without a mock handler, a handler outside the contract, a status the
 contract does not list, or a secured operation that answers a guest without 401. Answers the contract does not list
-yet are named in the test with their reason (`notInContractYet`).
+yet are named in the test with their reason (`notInContractYet`; empty since B1).
 
 ## How the client calls it
 - One client, `qopt-web/src/shared/api/client.ts`, created once in `shared/api/instance.ts` with the base URL from
   `VITE_API_BASE_URL` (default `/api/v1`, same origin as the application).
-- `api.get<T>(path, { query, signal })`, `api.post<T>(path, body)`, `api.delete(path)`; empty and undefined query
+- `api.get<T>(path, { query, signal })`, `api.post<T>(path, body)`, `api.patch<T>(path, body)`, `api.delete(path)`;
+  empty and undefined query
   values are left out; `signal` comes from TanStack Query, so leaving a page cancels its requests.
-- Authentication: the session cookie set by `POST /session` (HttpOnly, the client cannot read it); requests use
-  `credentials: same-origin`. State-changing requests carry `X-XSRF-TOKEN` read from the `XSRF-TOKEN` cookie. No token
-  or password is stored by the client or written in the code.
+- Authentication (ADR 0019): the API service is the OAuth 2.0 client of Keycloak; the browser holds only the HttpOnly
+  `SESSION` cookie; requests use `credentials: same-origin`. State-changing requests carry `X-XSRF-TOKEN` read from
+  the `XSRF-TOKEN` cookie. No token or password is stored by the client or written in the code.
+  - Sign in: SCR-01 (`/sign-in`) keeps the page asked for (`next`, also in `sessionStorage` for the round trip) and
+    "Continue to sign in" loads `/oauth2/authorization/keycloak`. Back in the application, the guest guard opens the
+    saved page. A refusal by the platform comes back as `/sign-in?error=ACCOUNT_DEACTIVATED` (ERR-02).
+  - Sign out: the account menu submits a hidden form `POST /logout` with the CSRF token in `_csrf`; after the reload
+    SCR-01 shows I-01.
+  - 401 (`UNAUTHENTICATED`) on any call: SCR-01 with I-02 and the current page as `next`.
+  - Both are behind `IdentityGateway` (`src/shared/api/identity.ts`). The demo build and the unit tests register
+    `src/mocks/identity.ts`, which stands in for Keycloak with the page `/demo-sign-in` (e-mail and password of the
+    demo accounts) and keeps the mock session in `sessionStorage`.
 - Errors: non-2xx answers become `ApiError(status, problem)`; a failed connection is status 0, code `NETWORK`. Global
   handling: [architecture.md](architecture.md#api-layer-and-error-handling).
 - Types: `src/shared/api/schema.gen.ts` is generated from the contract; short names in `src/shared/api/types.ts`.
@@ -29,44 +40,52 @@ yet are named in the test with their reason (`notInContractYet`).
 | Method and path | Used by | Roles |
 |---|---|---|
 | `GET /session` | start-up: 200 user, 204 guest | any |
-| `POST /session` | SCR-01 sign in | guest |
-| `DELETE /session` | account menu "Sign out" | signed in |
 | `GET /projects`, `GET /projects/{id}` | SCR-02, project switcher | signed in |
 | `POST /projects` | SCR-03 register project (key in the response only) | Administrator |
 | `GET /projects/{id}/connection` | SCR-04 status, polled every 5 s | signed in |
 | `POST /projects/{id}/access-key` | SCR-04 "Create new key" (C-02) | Administrator |
 | `GET /projects/{id}/endpoints` | SCR-05 Endpoint filter | signed in |
-| `GET /projects/{id}/problems?period=` | SCR-05 | signed in |
+| `GET /projects/{id}/problems?period=&size=200` | SCR-05 | signed in |
 | `GET /problems/{id}` | SCR-06 pane or page | signed in |
-| `GET /projects/{id}/suggestions` | SCR-10 | signed in |
+| `GET /projects/{id}/suggestions?size=200` | SCR-10 | signed in |
 | `GET /suggestions/{id}` | SCR-07 header | signed in |
 | `POST /suggestions/{id}/decision` | SCR-09 accept, reject, reopen | Tech lead |
 | `GET /suggestions/{id}/verification-options` | SCR-07 prefilled form | signed in |
 | `POST /suggestions/{id}/verifications` | SCR-07 "Start verification" | Developer, Tech lead, DBA |
-| `GET /projects/{id}/verifications` | SCR-11 | signed in |
+| `GET /projects/{id}/verifications?size=200` | SCR-11 | signed in |
 | `GET /verifications/{id}` | SCR-08, polled every 5 s while active | signed in |
-| `POST /verifications/{id}/cancel` | SCR-08 (C-03) | own (Developer, DBA) or any (Tech lead) |
+| `PATCH /verifications/{id}` `{"status":"CANCELLED"}` | SCR-08 (C-03), queued jobs only | own (Developer, DBA) or any (Tech lead) |
 | `GET /verifications/{id}/result` | SCR-09 | signed in |
 | `GET`/`POST /projects/{id}/snapshots` | SCR-12 | signed in / DBA |
-| `GET`/`POST /users`, `POST /users/{id}/deactivate`, `GET /roles` | SCR-13 | Administrator |
+| `GET /users?size=200`, `POST /users`, `PATCH /users/{id}` `{"active":false}`, `GET /roles` | SCR-13 | Administrator |
+
+Not used by the client: `POST /projects/{id}/analyses` and `GET /projects/{id}/analyses/latest` (experiment scripts,
+with a Keycloak bearer token). Lists answer an envelope `{ items, page }`; the client asks for the largest page
+(`size=200`) because it filters, searches and sorts on the client; paging in the interface comes with B12.
 
 ## Examples
-Sign in (SCR-01):
+Current user after the Keycloak sign-in:
 ```http
-POST /api/v1/session
-Content-Type: application/json
-
-{ "email": "tech.lead@example.org", "password": "********" }
+GET /api/v1/session
+Cookie: SESSION=...
 ```
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: SESSION=...; HttpOnly; Secure; SameSite=Lax
 Content-Type: application/json
 
 { "id": 2, "displayName": "A. P.", "email": "tech.lead@example.org", "roles": ["TECH_LEAD", "DEVELOPER"], "lastProjectId": 1 }
 ```
-Wrong password: `401` with `{ "status": 401, "code": "INVALID_CREDENTIALS" }` -> ERR-01. Deactivated account after a
-correct password: `403` with `ACCOUNT_DEACTIVATED` -> ERR-02.
+A guest gets `204`; any other call without a session gets `401` with `{ "status": 401, "code": "UNAUTHENTICATED" }`.
+
+Cancel a queued verification (C-03):
+```http
+PATCH /api/v1/verifications/1001
+Content-Type: application/json
+X-XSRF-TOKEN: ...
+
+{ "status": "CANCELLED" }
+```
+`200` with the verification (status `CANCELLED`); `409` with `VERIFICATION_NOT_CANCELLABLE` when it has started.
 
 Register a project (SCR-03):
 ```http
