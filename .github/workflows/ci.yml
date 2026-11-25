@@ -11,6 +11,8 @@
 # secret-scan: gitleaks over the full Git history; fails the build when a key, token or password is found.
 # database-scripts: builds the documented database (docs/database/run_all.sh) on a throwaway postgres:18.0 and runs
 # its checks.
+# observability: scripts/ci/check-observability.sh (promtool config, rules and rule tests, amtool, Loki, Alloy,
+#   dashboards, compose config) in the image versions of deploy/compose.observability.yml (ADR 0023, step B14).
 # Earlier decision (2026-11-01) kept integration tests out of CI; superseded by ADR 0013.
 name: ci
 on:
@@ -233,3 +235,10 @@ jobs:
             QOPT_DB_INGEST_PASSWORD QOPT_DB_WORKER_PASSWORD QOPT_DB_KEYCLOAK_PASSWORD
           docs/database/run_all.sh | tee run_all.log
           grep -q "ALL CHECKS PASSED" run_all.log
+  observability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the observability configuration (Prometheus rules and rule tests, Alertmanager, Loki, Alloy, Grafana)
+        run: scripts/ci/check-observability.sh
