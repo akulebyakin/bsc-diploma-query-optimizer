@@ -121,7 +121,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [ ] Wave 2: B3 service roles, grants, migrations V14-V17
 - [ ] Wave 3: B4 `qopt-ingest`; B5 `qopt-worker`; B6 `qopt-api` foundation
 - [ ] Wave 4: B7 Keycloak security; B13 images and compose stack
-- [ ] Wave 5: B8 projects, copies, users; B9 problems, suggestions; B10 verifications, analyses; B14 observability
+- [ ] Wave 5: B8 projects, copies, users; B9 problems, suggestions; B10 verifications, analyses; B14 observability (B14 configuration part done: `deploy/`, `docs/backend/observability.md`)
 - [ ] Wave 6: B11 remove `qopt-platform`; B12 SPA on the real API, system test
 - [ ] Wave 7: B15 quality gates
 - [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation
