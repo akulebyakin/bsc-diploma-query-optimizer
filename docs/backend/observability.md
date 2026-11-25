@@ -243,6 +243,9 @@ Changes in B14: the worker's publish failure counter had the tag `service` inste
 had no histogram buckets, so the quantile panels of the pipeline dashboard stayed empty; the worker had no tracing;
 `qopt-ingest` set a common meter tag `service` (section 2.3). The meters and their names are otherwise unchanged.
 `jvm_gc_pause_seconds` appears only after the first collection, so the scrape tests do not require it.
+Logback is configured once per JVM, and the worker's integration tests keep several contexts cached side by side, so
+`WorkerObservabilityIT` checks the ECS setting in `qopt-worker.yml` and captures the event's log line with an appender
+of its own that uses Spring Boot's ECS encoder, in its own consumer group.
 `qopt-platform` excludes the worker's tracing dependencies: it keeps its plain log format until it is removed (B11).
 
 Monitoring role: `docs/database/sql/01_roles.sql` creates `qopt_monitor` (member of `pg_monitor`, `CONNECT` on `qopt`,
