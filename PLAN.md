@@ -115,6 +115,19 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Figma pages 08 and 09, fixes, PDF (#148); documentation `docs/adaptive-ui/` (#149)
 - [ ] Owner: merge the adaptive pull requests; check the phone layout on a real iPhone (Safari) and Android phone
 
+## Back-end criterion (review 2026-12-02..10; design `docs/backend/`, ADR 0016-0027)
+- [x] Architecture, ADRs 0016-0027, implementation plan (`docs/backend/architecture.md`, `docs/backend/implementation-plan.md`) (2026-11-25)
+- [ ] Wave 1: B1 contract update; B2 module skeleton, Java 25, `qopt-service-commons`, `qopt-migrate`
+- [ ] Wave 2: B3 service roles, grants, migrations V14-V17
+- [ ] Wave 3: B4 `qopt-ingest`; B5 `qopt-worker`; B6 `qopt-api` foundation
+- [ ] Wave 4: B7 Keycloak security; B13 images and compose stack
+- [ ] Wave 5: B8 projects, copies, users; B9 problems, suggestions; B10 verifications, analyses; B14 observability
+- [ ] Wave 6: B11 remove `qopt-platform`; B12 SPA on the real API, system test
+- [ ] Wave 7: B15 quality gates
+- [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation
+- [ ] Owner: GitHub Actions billing; Coolify resource, domain, secrets, GHCR token; Telegram bot; NVD API key
+- [ ] After the review: T1 N+1 replay specs, T2 scenario documents (ADR 0026), T3 AI assistant (ADR 0027), T4 loop-closing evidence
+
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
 - **Extended:** Should stories (10) - sampling, missing-index ranking, query rewrite, LLM assistant, write-overhead report, plans view, live metrics, roles.
