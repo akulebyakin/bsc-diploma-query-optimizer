@@ -344,6 +344,11 @@ Keycloak 0.7 GB, Kafka 0.8 GB, three services 1.5 GB, Redis and observability 1 
 Container memory limits are set in the compose file; one verification at a time; replay containers limited to 1 GB
 (recorded with every result, ADR 0005).
 
+Measured since (step B17, local compose stack, `docs/testing/load/README.md` and `deployment.md` section 10): idle,
+PostgreSQL, Kafka, Redis, Keycloak and the three services together used about 1.8 GB; under load `qopt-api` needed more
+than 512 MB, so its limit is 768 MB and every Java image sizes its heap at 50% of the container limit. The budget above
+stays an estimate for the VM until it is measured there.
+
 ## 13. Thesis features after the review
 - Verification scenario documents (ADR 0026): versioned, schema-validated description of what to replay and how;
   defaults generated; stored with each run; runnable headless.

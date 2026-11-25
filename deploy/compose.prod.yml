@@ -48,6 +48,8 @@ services:
       QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD}
       QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD}
       QOPT_DB_KEYCLOAK_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD}
+      # monitoring role qopt_monitor for postgres_exporter (docker/db-init/01_roles.sh; deploy/compose.observability.prod.yml)
+      POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:?set POSTGRES_EXPORTER_PASSWORD}
     volumes:
       - qopt-metadata:/var/lib/postgresql
       - ../docker/db-init/01_roles.sh:/docker-entrypoint-initdb.d/01_roles.sh:ro
