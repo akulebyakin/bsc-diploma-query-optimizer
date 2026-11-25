@@ -1,6 +1,6 @@
 # ADR 0012: The verification job is a scheduled worker inside the platform
 
-- Status: accepted
+- Status: accepted; amended by ADR 0017 (the worker becomes the service qopt-worker) and ADR 0018 (Kafka events trigger jobs; polling stays as a fallback sweep)
 - Date: 2026-11-24
 - Deciders: coding role, for issue #119 (asynchronous workflow test); owner reviews in the pull request
 

@@ -1,6 +1,6 @@
 # ADR 0008: Module layout and Spring Boot versions - shared collector core, starters for Boot 3 and Boot 4, platform on Boot 4
 
-- Status: accepted
+- Status: accepted; amended by ADR 0020 (services on Java 25, libraries on Java 17) and ADR 0017 (service modules)
 - Date: 2026-11-01
 - Deciders: owner
 - Amends ADR 0004 (consequence "Spring Boot 4 / Hibernate 7 is out of MVP scope") and ADR 0007 (module list and Boot version). Both stay accepted otherwise.

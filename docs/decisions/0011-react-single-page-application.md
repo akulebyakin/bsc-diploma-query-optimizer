@@ -1,6 +1,6 @@
 # ADR 0011: React single page application replaces the Thymeleaf and htmx interface
 
-- Status: accepted (owner, 2026-11-24)
+- Status: accepted (owner, 2026-11-24); contract conventions amended by ADR 0021
 - Date: 2026-11-24
 - Deciders: owner
 - Supersedes the user-interface part of ADR 0007 (option A, "Thymeleaf pages and htmx"). The rest of ADR 0007
