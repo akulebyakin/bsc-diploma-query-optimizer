@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.database;
+package io.github.akulebyakin.qopt.migrate.database;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
+import io.github.akulebyakin.qopt.migrate.testsupport.AbstractMigratedDatabaseIT;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
@@ -40,8 +40,8 @@ class ConstraintsIT {
 
     @BeforeAll
     static void databaseWithTestData() {
-        url = AbstractPostgresIT.createPlatformDatabase("qopt_constraints");
-        Flyway.configure().dataSource(url, AbstractPostgresIT.DB_ADMIN_USER, AbstractPostgresIT.DB_ADMIN_PASSWORD)
+        url = AbstractMigratedDatabaseIT.createPlatformDatabase("qopt_constraints");
+        Flyway.configure().dataSource(url, AbstractMigratedDatabaseIT.DB_ADMIN_USER, AbstractMigratedDatabaseIT.DB_ADMIN_PASSWORD)
                 .locations("classpath:db/migration", "classpath:db/testdata").load().migrate();
     }
 
@@ -62,8 +62,8 @@ class ConstraintsIT {
     @ParameterizedTest(name = "{0} -> {2}")
     @MethodSource("cases")
     void caseIsRejectedWithTheExpectedSqlState(String name, String sql, String sqlState) throws SQLException {
-        try (Connection c = DriverManager.getConnection(url, AbstractPostgresIT.DB_APP_USER,
-                AbstractPostgresIT.DB_APP_PASSWORD)) {
+        try (Connection c = DriverManager.getConnection(url, AbstractMigratedDatabaseIT.DB_APP_USER,
+                AbstractMigratedDatabaseIT.DB_APP_PASSWORD)) {
             assertThat(c.createStatement().executeQuery("SELECT current_user").next()).isTrue();
             c.setAutoCommit(false);
             try (Statement s = c.createStatement()) {

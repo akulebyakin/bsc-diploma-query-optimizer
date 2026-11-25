@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.reference;
+package io.github.akulebyakin.qopt.migrate.reference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

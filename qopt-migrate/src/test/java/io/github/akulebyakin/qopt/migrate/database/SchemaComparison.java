@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.database;
+package io.github.akulebyakin.qopt.migrate.database;
 
 import java.util.ArrayList;
 import java.util.Arrays;
