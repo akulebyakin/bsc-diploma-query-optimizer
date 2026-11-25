@@ -36,7 +36,7 @@ public class EventCodec {
         T event;
         try {
             event = json.readValue(value, type);
-        } catch (JacksonException | IllegalArgumentException | NullPointerException e) {
+        } catch (JacksonException | IllegalArgumentException e) {
             throw new UnreadableEventException("not a " + type.getSimpleName() + " event: "
                     + e.getClass().getSimpleName(), e);
         }
