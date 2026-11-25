@@ -12,6 +12,11 @@
   <name>qopt-spring-boot4-starter</name>
   <description>Auto-configuration of the collector for Spring Boot 4.x applications (ADR 0008)</description>
 
+  <properties>
+    <!-- library: runs inside target applications or is used by the services; Java 17 (ADR 0020) -->
+    <maven.compiler.release>17</maven.compiler.release>
+  </properties>
+
   <dependencyManagement>
     <dependencies>
       <!-- first import wins: keep Testcontainers 2.x of the parent; JUnit comes from the parent -->

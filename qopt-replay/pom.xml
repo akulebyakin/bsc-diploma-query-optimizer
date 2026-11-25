@@ -14,8 +14,8 @@
 
   <properties>
     <pit.skip>false</pit.skip>
-    <!-- runs inside the platform (Java 21), never inside a target application -->
-    <maven.compiler.release>21</maven.compiler.release>
+    <!-- library: runs inside target applications or is used by the services; Java 17 (ADR 0020) -->
+    <maven.compiler.release>17</maven.compiler.release>
   </properties>
 
   <dependencies>

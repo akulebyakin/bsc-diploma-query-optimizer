@@ -13,6 +13,8 @@
   <description>Pure statistics and verdict module (ADR 0006, NFR3); no Spring, no database</description>
 
   <properties>
+    <!-- library: runs inside target applications or is used by the services; Java 17 (ADR 0020) -->
+    <maven.compiler.release>17</maven.compiler.release>
     <pit.skip>false</pit.skip>
   </properties>
 
