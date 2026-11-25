@@ -1,8 +1,9 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router';
 import { lastProject } from '@/entities/project';
 import { canOpen, useSessionStore, type RouteRule } from '@/entities/session';
 import { AccessDeniedPage } from '@/pages/system';
+import { forgetNextPage, rememberedNextPage } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { safeNextPath } from '@/shared/lib/safe-next';
 import { SkeletonBlock } from '@/shared/ui';
@@ -25,17 +26,26 @@ export function RequireAccess({ rule = {}, children }: { rule?: RouteRule; child
   return <>{children}</>;
 }
 
-/** After sign-in (or when a signed-in user opens SCR-01): the page asked for, else the last project's Problems. */
-export function GuestOnly({ children }: { children: ReactNode }) {
-  const status = useSessionStore((s) => s.status);
+/**
+ * Where a signed-in user goes from SCR-01 or the root address: the page asked for (the `next` parameter, or the one
+ * saved before the round trip to Keycloak), else the last project's Problems. Only same-application paths count.
+ */
+export function SignedInRedirect() {
   const user = useSessionStore((s) => s.user);
   const [params] = useSearchParams();
+  const target =
+    safeNextPath(params.get('next')) ??
+    safeNextPath(rememberedNextPage()) ??
+    paths.problems(lastProject() ?? user?.lastProjectId ?? 1);
+  useEffect(() => forgetNextPage(), []);
+  return <Navigate to={target} replace />;
+}
+
+/** Pages for guests only (SCR-01 and the demo sign-in): a signed-in user is sent on by SignedInRedirect. */
+export function GuestOnly({ children }: { children: ReactNode }) {
+  const status = useSessionStore((s) => s.status);
   if (status === 'unknown') return null;
-  if (status === 'signed-in') {
-    const target =
-      safeNextPath(params.get('next')) ?? paths.problems(lastProject() ?? user?.lastProjectId ?? 1);
-    return <Navigate to={target} replace />;
-  }
+  if (status === 'signed-in') return <SignedInRedirect />;
   return <>{children}</>;
 }
 

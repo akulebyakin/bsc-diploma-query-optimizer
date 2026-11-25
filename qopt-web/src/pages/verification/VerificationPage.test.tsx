@@ -159,10 +159,61 @@ describe('VerificationPage: progress (SCR-08)', () => {
     expect(screen.queryByRole('button', { name: 'Cancel verification' })).not.toBeInTheDocument();
   });
 
-  it('shows "Cancel verification" to a tech lead for any verification', async () => {
-    serve(verification({ step: 1, requestedBy: 'D. B.' }));
+  it('shows "Cancel verification" to a tech lead for any queued verification', async () => {
+    serve(verification({ status: 'QUEUED', queuePosition: 1, requestedBy: 'D. B.' }));
     renderApp('/projects/1/verifications/500', { as: 'tech.lead@example.org' });
     expect(await screen.findByRole('button', { name: 'Cancel verification' })).toBeInTheDocument();
+  });
+
+  it('offers no "Cancel verification" once the verification runs (ADR 0021: queued jobs only)', async () => {
+    serve(verification({ step: 1 }));
+    renderApp('/projects/1/verifications/500', { as: 'tech.lead@example.org' });
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel verification' })).not.toBeInTheDocument();
+  });
+
+  it('sends PATCH with the status CANCELLED', async () => {
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    let current = verification({ status: 'QUEUED', queuePosition: 1 });
+    server.use(
+      http.get(oneUrl, () => HttpResponse.json(current)),
+      http.patch(oneUrl, async ({ request }) => {
+        bodies.push(await request.json());
+        current = { ...current, status: 'CANCELLED', queuePosition: null };
+        return HttpResponse.json(current);
+      }),
+    );
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Cancel verification' }));
+    const dialog = screen.getByRole('dialog', { name: 'Cancel this verification?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel verification' }));
+    expect(await screen.findByText(I.I07)).toBeInTheDocument();
+    expect(bodies).toEqual([{ status: 'CANCELLED' }]);
+  });
+
+  it('tells the user when the verification started before the cancel arrived (409) and reloads it', async () => {
+    const user = userEvent.setup();
+    let current = verification({ status: 'QUEUED', queuePosition: 1 });
+    server.use(
+      http.get(oneUrl, () => HttpResponse.json(current)),
+      http.patch(oneUrl, () => {
+        current = { ...current, status: 'RUNNING', queuePosition: null, step: 1 };
+        return HttpResponse.json(
+          { status: 409, code: 'VERIFICATION_NOT_CANCELLABLE' },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        );
+      }),
+    );
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Cancel verification' }));
+    const dialog = screen.getByRole('dialog', { name: 'Cancel this verification?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel verification' }));
+    expect(await screen.findByText(ERR.ERR_NOT_CANCELLABLE)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Cancel verification' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 
   it('shows ERR-10 with "Try again" for a failed verification', async () => {

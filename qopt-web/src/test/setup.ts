@@ -6,7 +6,9 @@ import { useConnectionStore } from '@/shared/api';
 import { DISPLAY_DEFAULTS, useDisplayStore } from '@/shared/lib/display';
 import { usePageErrorStore } from '@/shared/lib/page-error-store';
 import { useToastStore } from '@/shared/ui';
+import { setIdentityGateway } from '@/shared/api';
 import { resetMockDb } from '@/mocks/db';
+import { demoIdentity } from '@/mocks/identity';
 import { server } from '@/mocks/server';
 
 // Lazy routes are transformed on first use; give findBy* queries more than the default second.
@@ -60,6 +62,9 @@ globalThis.Request = class extends NodeRequest {
     }
   }
 };
+
+// The tests run on the mock API, so sign-in and sign-out go through the demo stand-in for Keycloak (ADR 0019).
+setIdentityGateway(demoIdentity);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {

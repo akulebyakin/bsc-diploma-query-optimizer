@@ -1,10 +1,27 @@
 import { Navigate, type RouteObject } from 'react-router';
-import { lastProject } from '@/entities/project';
 import { NotFoundPage } from '@/pages/system';
+import { env } from '@/shared/config/env';
 import { paths } from '@/shared/config/routes';
 import { AppShell } from '@/widgets/app-shell';
-import { AdminGuard, GuestOnly, RequireAccess, SignInRoute } from './guards';
+import { AdminGuard, GuestOnly, RequireAccess, SignedInRedirect, SignInRoute } from './guards';
 import { RouteError } from './RouteError';
+
+/**
+ * Stand-in for the Keycloak login page, only in builds on the mock API (demo, development, tests). Real builds
+ * leave the application for /oauth2/authorization/keycloak instead (ADR 0019).
+ */
+export const demoSignInRoute: RouteObject = {
+  path: paths.demoSignIn,
+  errorElement: <RouteError />,
+  lazy: () =>
+    import('@/pages/demo-sign-in').then((m) => ({
+      Component: () => (
+        <GuestOnly>
+          <m.DemoSignInPage />
+        </GuestOnly>
+      ),
+    })),
+};
 
 /**
  * Every page is a lazy route: its code is a separate chunk loaded on first visit (code splitting).
@@ -20,6 +37,7 @@ export const routes: RouteObject[] = [
       </GuestOnly>
     ),
   },
+  ...(env.useMockApi || import.meta.env.MODE === 'test' ? [demoSignInRoute] : []),
   {
     element: (
       <RequireAccess>
@@ -28,7 +46,7 @@ export const routes: RouteObject[] = [
     ),
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <Navigate to={paths.problems(lastProject() ?? 1)} replace /> },
+      { index: true, element: <SignedInRedirect /> },
       {
         path: 'projects',
         lazy: () => import('@/pages/projects').then((m) => ({ Component: m.ProjectsPage })),

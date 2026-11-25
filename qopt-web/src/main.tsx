@@ -5,12 +5,18 @@ import '@/shared/styles/global.css';
 import { App } from '@/app/App';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
 import { AppProviders } from '@/app/providers/AppProviders';
+import { setIdentityGateway } from '@/shared/api';
 import { env } from '@/shared/config/env';
 import { logger } from '@/shared/lib/logger';
 
 async function startMockApi(): Promise<void> {
   if (!env.useMockApi) return;
-  const { worker } = await import('@/mocks/browser');
+  const [{ worker }, { demoIdentity }] = await Promise.all([
+    import('@/mocks/browser'),
+    import('@/mocks/identity'),
+  ]);
+  // No Keycloak without a server: the demo opens its own sign-in page (ADR 0019).
+  setIdentityGateway(demoIdentity);
   await worker.start({
     serviceWorker: { url: `${env.basePath}mockServiceWorker.js` },
     onUnhandledRequest: 'bypass',

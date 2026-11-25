@@ -1,10 +1,12 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/mocks/server';
 import { useSessionStore } from '@/entities/session';
+import { serverIdentity, setIdentityGateway, SIGN_IN_URL } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
+import { demoIdentity } from '@/mocks/identity';
 import { renderApp } from '@/test/render';
 
 const problemsUrl = '*/api/v1/projects/:projectId/problems';
@@ -17,12 +19,110 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
     expect(window.location.pathname).toBe('/sign-in');
     expect(new URLSearchParams(window.location.search).get('next')).toBe('/projects/1/verifications');
 
+    // The demo stand-in for the Keycloak login page (ADR 0019).
+    await user.click(screen.getByRole('link', { name: 'Continue to sign in' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Demo sign-in' })).toBeInTheDocument();
     await user.type(screen.getByLabelText('E-mail address'), 'developer@example.org');
     await user.type(screen.getByLabelText('Password'), 'demo');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Verifications' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/projects/1/verifications');
+    expect(sessionStorage.getItem('qopt.signIn.next')).toBeNull();
+  });
+
+  it('keeps ERR-01 on the demo sign-in page for a wrong password', async () => {
+    const user = userEvent.setup();
+    renderApp('/demo-sign-in');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Demo sign-in' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('E-mail address'), 'tech.lead@example.org');
+    await user.type(screen.getByLabelText('Password'), 'not-the-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(ERR.ERR01);
+    expect(window.location.pathname).toBe('/demo-sign-in');
+    expect(useSessionStore.getState().status).toBe('guest');
+  });
+
+  it('returns a deactivated account to the sign-in page with ERR-02, as the platform refuses it', async () => {
+    const user = userEvent.setup();
+    renderApp('/demo-sign-in?next=%2Fprojects%2F1%2Fsuggestions');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Demo sign-in' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('E-mail address'), 'former@example.org');
+    await user.type(screen.getByLabelText('Password'), 'demo');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(ERR.ERR02);
+    expect(alert).toHaveFocus();
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('error')).toBe('ACCOUNT_DEACTIVATED');
+    expect(params.get('next')).toBe('/projects/1/suggestions');
+  });
+
+  it('shows ERR-19 for any other refusal code on the sign-in page', async () => {
+    renderApp('/sign-in?error=SOMETHING_ELSE');
+    expect(await screen.findByRole('alert')).toHaveTextContent(ERR.ERR19('not available'));
+  });
+
+  describe('with the server gateway (Keycloak through the API service, ADR 0019)', () => {
+    afterEach(() => setIdentityGateway(demoIdentity));
+
+    it('leads to the Keycloak authorization address and keeps the page asked for', async () => {
+      setIdentityGateway(serverIdentity);
+      renderApp('/projects/1/verifications');
+      const link = await screen.findByRole('link', { name: 'Continue to sign in' });
+      expect(link).toHaveAttribute('href', SIGN_IN_URL);
+      // A full page load: React Router leaves it to the browser (reloadDocument), jsdom does not navigate.
+      link.addEventListener('click', (e) => e.preventDefault());
+      await userEvent.setup().click(link);
+      expect(sessionStorage.getItem('qopt.signIn.next')).toBe('/projects/1/verifications');
+    });
+
+    it('opens the saved page when the browser comes back signed in', async () => {
+      setIdentityGateway(serverIdentity);
+      sessionStorage.setItem('qopt.signIn.next', '/projects/2/verifications');
+      renderApp('/', { as: 'developer@example.org' });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Verifications' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/projects/2/verifications');
+      expect(sessionStorage.getItem('qopt.signIn.next')).toBeNull();
+    });
+
+    it('ignores an unsafe saved page', async () => {
+      sessionStorage.setItem('qopt.signIn.next', '//evil.example/');
+      renderApp('/', { as: 'developer@example.org' });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Problems' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/projects/1/problems');
+    });
+
+    it('signs out with a form POST to /logout carrying the CSRF token, then shows I-01 after the reload', async () => {
+      setIdentityGateway(serverIdentity);
+      document.cookie = 'XSRF-TOKEN=csrf-42; path=/';
+      const submitted: { action: string; method: string; csrf: string | null }[] = [];
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (
+        this: HTMLFormElement,
+      ) {
+        submitted.push({
+          action: new URL(this.action).pathname,
+          method: this.method,
+          csrf: new FormData(this).get('_csrf') as string | null,
+        });
+      });
+      const user = userEvent.setup();
+      const first = renderApp('/projects/1/problems', { as: 'developer@example.org' });
+      await user.click(await screen.findByRole('button', { name: /Account menu/ }));
+      await user.click(screen.getByRole('button', { name: 'Sign out' }));
+      expect(submitted).toEqual([{ action: '/logout', method: 'post', csrf: 'csrf-42' }]);
+      submit.mockRestore();
+      document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+
+      // The server ends the session and returns the browser to the application: a fresh start as a guest.
+      first.unmount();
+      sessionStorage.removeItem('qopt.mock.session');
+      useSessionStore.setState({ status: 'unknown', user: null, notice: null });
+      renderApp('/projects/1/problems');
+      expect(await screen.findByText(I.I01)).toBeInTheDocument();
+      expect(sessionStorage.getItem('qopt.signedOut')).toBeNull();
+    });
   });
 
   it('sends a signed-in user who opens the sign-in page to the last project', async () => {
@@ -127,7 +227,7 @@ describe('App: global handling of failed API calls (UX spec section 7)', () => {
 
   it('shows ERR-19 with the reference in a toast when an action fails on the server', async () => {
     server.use(
-      http.post('*/api/v1/verifications/:id/cancel', () =>
+      http.patch('*/api/v1/verifications/:id', () =>
         HttpResponse.json({ status: 500, code: 'INTERNAL', reference: 'AB12-CD34' }, { status: 500 }),
       ),
     );

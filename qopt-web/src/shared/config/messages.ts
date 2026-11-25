@@ -46,6 +46,11 @@ export const ERR = {
   ERR18: 'This page does not exist or was removed.',
   ERR19: (reference: string) =>
     `Something went wrong on our side. Try again in a minute. If it happens again, give your administrator this reference: ${reference}.`,
+  /**
+   * 409 VERIFICATION_NOT_CANCELLABLE: the job started between showing the button and the click (ADR 0021 allows
+   * cancelling queued jobs only). Not in the UX specification yet.
+   */
+  ERR_NOT_CANCELLABLE: 'The verification has already started and can no longer be cancelled.',
 } as const;
 
 export const I = {

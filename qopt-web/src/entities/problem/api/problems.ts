@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { api, type ProblemDetail, type ProblemList } from '@/shared/api';
+import { api, MAX_PAGE_SIZE, type ProblemDetail, type ProblemList } from '@/shared/api';
 import type { PeriodFilter } from '../model/filter';
 
 export const problemKeys = {
@@ -13,7 +13,10 @@ export function useProblems(projectId: number, period: PeriodFilter) {
   return useQuery({
     queryKey: problemKeys.list(projectId, period),
     queryFn: ({ signal }) =>
-      api.get<ProblemList>(`/projects/${projectId}/problems`, { query: { period }, signal }),
+      api.get<ProblemList>(`/projects/${projectId}/problems`, {
+        query: { period, size: MAX_PAGE_SIZE },
+        signal,
+      }),
     placeholderData: keepPreviousData,
     meta: { inlineErrors: true },
   });

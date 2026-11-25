@@ -33,7 +33,7 @@ describe('createApiClient', () => {
       fetchImpl: vi.fn().mockResolvedValue(new Response(null, { status: 204 })),
     });
 
-    await expect(api.delete('/session')).resolves.toBeUndefined();
+    await expect(api.delete('/things/1')).resolves.toBeUndefined();
   });
 
   it('sends JSON bodies and the CSRF token on state-changing requests only', async () => {
@@ -53,6 +53,19 @@ describe('createApiClient', () => {
 
     const [, getInit] = fetchImpl.mock.calls[1] as [string, RequestInit];
     expect(new Headers(getInit.headers).has('X-XSRF-TOKEN')).toBe(false);
+  });
+
+  it('sends PATCH with a JSON body and the CSRF token', async () => {
+    const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({ id: 1 })));
+    const api = createApiClient({ baseUrl: '/api', fetchImpl, getCsrfToken: () => 'csrf-123' });
+
+    await api.patch('/users/1', { active: false });
+
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/users/1');
+    expect(init.method).toBe('PATCH');
+    expect(init.body).toBe('{"active":false}');
+    expect(new Headers(init.headers).get('X-XSRF-TOKEN')).toBe('csrf-123');
   });
 
   it('throws an ApiError with the problem details of an error response', async () => {

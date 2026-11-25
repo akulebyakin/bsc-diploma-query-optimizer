@@ -1,3 +1,4 @@
+import type { AnalysisSummary } from '@/shared/api/types';
 import {
   initialProblems,
   initialProjects,
@@ -15,6 +16,8 @@ function fresh() {
     problems: initialProblems(),
     suggestions: initialSuggestions(),
     verifications: initialVerifications(),
+    /** Latest analysis run per project, recorded by POST /projects/{id}/analyses (none at start). */
+    analyses: {} as Record<number, AnalysisSummary>,
     /** connection polls per project after registration or a new key (WAITING -> RECEIVING on the 3rd). */
     connectionPolls: {} as Record<number, number>,
     /** progress polls per running verification. */
@@ -34,3 +37,6 @@ export function nextId(): number {
   db.nextId += 1;
   return db.nextId;
 }
+
+/** The mock's stand-in for the SESSION cookie: id of the signed-in demo user (sessionStorage, survives reloads). */
+export const SESSION_KEY = 'qopt.mock.session';

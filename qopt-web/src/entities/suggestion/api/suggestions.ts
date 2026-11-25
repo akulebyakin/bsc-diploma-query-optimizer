@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type DecisionRequest, type Suggestion, type SuggestionSummary } from '@/shared/api';
+import { api, MAX_PAGE_SIZE, type DecisionRequest, type Suggestion, type SuggestionList } from '@/shared/api';
 
 export const suggestionKeys = {
   list: (projectId: number) => ['suggestions', projectId] as const,
@@ -9,7 +9,13 @@ export const suggestionKeys = {
 export function useSuggestions(projectId: number) {
   return useQuery({
     queryKey: suggestionKeys.list(projectId),
-    queryFn: ({ signal }) => api.get<SuggestionSummary[]>(`/projects/${projectId}/suggestions`, { signal }),
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<SuggestionList>(`/projects/${projectId}/suggestions`, {
+          query: { size: MAX_PAGE_SIZE },
+          signal,
+        })
+      ).items,
     meta: { inlineErrors: true },
   });
 }
