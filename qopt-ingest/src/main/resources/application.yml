@@ -62,8 +62,8 @@ management:
     sampling:
       probability: 1.0                      # ADR 0023: every request gets a trace ID; no exporter
   metrics:
-    tags:
-      service: ${spring.application.name}
+    # no common tag `service`: Prometheus adds that label per scrape target (deploy/prometheus/prometheus.yml), and a
+    # meter tag of the same name would arrive as `exported_service`
     distribution:
       percentiles-histogram:
         http.server.requests: true
