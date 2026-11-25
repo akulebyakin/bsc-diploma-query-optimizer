@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Suppressions for OWASP Dependency-Check (ADR 0024, root pom.xml). Every entry needs a <notes> element with the reason
+  (false positive: which component was matched wrongly; accepted risk: why the vulnerable code path is not reachable)
+  and the date it was reviewed. An empty file means no finding is suppressed.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>

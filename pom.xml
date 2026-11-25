@@ -74,6 +74,66 @@
     <checkstyle.version>12.3.1</checkstyle.version>
     <spotbugs-maven-plugin.version>4.9.8.1</spotbugs-maven-plugin.version>
     <spotbugs.version>4.9.8</spotbugs.version>
+    <!-- quality gates (ADR 0024, step B15): not bound to the lifecycle; the CI jobs sonar and dependency-scan call
+         the goals explicitly (docs/testing/README.md, "Quality gates") -->
+    <sonar-maven-plugin.version>5.8.0.7211</sonar-maven-plugin.version>
+    <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
+    <license-maven-plugin.version>2.9.0</license-maven-plugin.version>
+    <!-- SonarQube (ADR 0024, step B15). The two starters are deliberate per-Boot-line copies of the same code (ADR 0008:
+         one starter per Spring Boot line, compiled against different Spring Boot APIs); the Boot 3 copy is left out of
+         duplicate detection only, so each block counts once. Analysis, coverage and issues still include both. -->
+    <sonar.cpd.exclusions>**/qopt/boot3/**</sonar.cpd.exclusions>
+    <!-- Findings accepted after review, one entry per rule and file, each with its reason (docs/testing/strategy.md
+         section 13). Every other bug or vulnerability fails the quality gate. -->
+    <sonar.issue.ignore.multicriteria>sql1,sql2,sql3,sql4,sql5,csrf,enum,session,nullcol,nullapi1,nullapi2,div1,div2,interrupt,container,migration,testlambda</sonar.issue.ignore.multicriteria>
+    <!-- by design: EXPLAIN and replay of the captured application SQL (the purpose of the product), on a read-only or disposable connection; identifiers are quoted or matched against a fixed pattern, values are bound, ORDER BY comes from an enum -->
+    <sonar.issue.ignore.multicriteria.sql1.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql1.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql1.resourceKey>**/ParameterSynthesizer.java</sonar.issue.ignore.multicriteria.sql1.resourceKey>
+    <sonar.issue.ignore.multicriteria.sql2.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql2.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql2.resourceKey>**/SnapshotDatabase.java</sonar.issue.ignore.multicriteria.sql2.resourceKey>
+    <sonar.issue.ignore.multicriteria.sql3.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql3.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql3.resourceKey>**/FocusedWorkload.java</sonar.issue.ignore.multicriteria.sql3.resourceKey>
+    <sonar.issue.ignore.multicriteria.sql4.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql4.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql4.resourceKey>**/JdbcAnalysisDatabase.java</sonar.issue.ignore.multicriteria.sql4.resourceKey>
+    <sonar.issue.ignore.multicriteria.sql5.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql5.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql5.resourceKey>**/ProblemBrowser.java</sonar.issue.ignore.multicriteria.sql5.resourceKey>
+    <!-- qopt-ingest is a stateless machine-to-machine API authenticated by an API key header; no cookie or session exists, so CSRF does not apply (ADR 0017) -->
+    <sonar.issue.ignore.multicriteria.csrf.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.csrf.ruleKey>
+    <sonar.issue.ignore.multicriteria.csrf.resourceKey>**/ingest/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.csrf.resourceKey>
+    <!-- the bean only replaces the generated default user; qopt-ingest has no user accounts to enumerate -->
+    <sonar.issue.ignore.multicriteria.enum.ruleKey>java:S5804</sonar.issue.ignore.multicriteria.enum.ruleKey>
+    <sonar.issue.ignore.multicriteria.enum.resourceKey>**/ingest/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.enum.resourceKey>
+    <!-- retired server pages of qopt-platform (ADR 0011), removed with the module in step B11; the session id is only compared, never trusted for authentication -->
+    <sonar.issue.ignore.multicriteria.session.ruleKey>java:S2254</sonar.issue.ignore.multicriteria.session.ruleKey>
+    <sonar.issue.ignore.multicriteria.session.resourceKey>**/platform/security/WebAuthenticationEntryPoint.java</sonar.issue.ignore.multicriteria.session.resourceKey>
+    <!-- false positive: at() is a pure bounds-checked lookup and every dereference follows a null check of the same call -->
+    <sonar.issue.ignore.multicriteria.nullcol.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.nullcol.ruleKey>
+    <sonar.issue.ignore.multicriteria.nullcol.resourceKey>**/replay/params/ColumnInference.java</sonar.issue.ignore.multicriteria.nullcol.resourceKey>
+    <!-- false positive: getType() is a plain getter checked for null on the line before -->
+    <sonar.issue.ignore.multicriteria.nullapi1.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.nullapi1.ruleKey>
+    <sonar.issue.ignore.multicriteria.nullapi1.resourceKey>**/api/security/ProblemSecurityHandlers.java</sonar.issue.ignore.multicriteria.nullapi1.resourceKey>
+    <!-- false positive: the entity manager holder is bound by JpaTransactionManager.doBegin, which runs just before -->
+    <sonar.issue.ignore.multicriteria.nullapi2.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.nullapi2.ruleKey>
+    <sonar.issue.ignore.multicriteria.nullapi2.resourceKey>**/api/config/CurrentUserJpaTransactionManager.java</sonar.issue.ignore.multicriteria.nullapi2.resourceKey>
+    <!-- false positive: floating-point division (no exception in Java); the inputs are validated positive run times (InputValidationTest) -->
+    <sonar.issue.ignore.multicriteria.div1.ruleKey>java:S3518</sonar.issue.ignore.multicriteria.div1.ruleKey>
+    <sonar.issue.ignore.multicriteria.div1.resourceKey>**/verdict/Stats.java</sonar.issue.ignore.multicriteria.div1.resourceKey>
+    <sonar.issue.ignore.multicriteria.div2.ruleKey>java:S3518</sonar.issue.ignore.multicriteria.div2.ruleKey>
+    <sonar.issue.ignore.multicriteria.div2.resourceKey>**/verdict/BcaBootstrap.java</sonar.issue.ignore.multicriteria.div2.resourceKey>
+    <!-- by design: the sender thread is interrupted to flush early; it stops only when running is false, which is checked in the catch block -->
+    <sonar.issue.ignore.multicriteria.interrupt.ruleKey>java:S2142</sonar.issue.ignore.multicriteria.interrupt.ruleKey>
+    <sonar.issue.ignore.multicriteria.interrupt.resourceKey>**/collector/BatchSender.java</sonar.issue.ignore.multicriteria.interrupt.resourceKey>
+    <!-- false positive: the container is stopped in the catch block on failure and otherwise owned and closed by the returned SnapshotDatabase -->
+    <sonar.issue.ignore.multicriteria.container.ruleKey>java:S2095</sonar.issue.ignore.multicriteria.container.ruleKey>
+    <sonar.issue.ignore.multicriteria.container.resourceKey>**/replay/snapshot/SnapshotDatabase.java</sonar.issue.ignore.multicriteria.container.resourceKey>
+    <!-- applied migration, never edited (AGENTS.md); the same pattern was fixed in qopt-ingest and qopt-worker, where it runs on new data -->
+    <sonar.issue.ignore.multicriteria.migration.ruleKey>java:S5998</sonar.issue.ignore.multicriteria.migration.ruleKey>
+    <sonar.issue.ignore.multicriteria.migration.resourceKey>**/db/migration/V7_1__normalize_workload_data.java</sonar.issue.ignore.multicriteria.migration.resourceKey>
+    <!-- test code: each assertion in the loop is expected to throw; the lambda contains one throwing call per expected failure -->
+    <sonar.issue.ignore.multicriteria.testlambda.ruleKey>java:S5783</sonar.issue.ignore.multicriteria.testlambda.ruleKey>
+    <sonar.issue.ignore.multicriteria.testlambda.resourceKey>**/replay/ReplayIT.java</sonar.issue.ignore.multicriteria.testlambda.resourceKey>
+    <!-- vulnerability database of Dependency-Check; CI caches this directory between runs -->
+    <dependency-check.data.directory>${user.home}/.cache/dependency-check</dependency-check.data.directory>
   </properties>
 
   <dependencyManagement>
@@ -265,6 +325,99 @@
               <param>*IT$*</param>
             </excludedTestClasses>
             <timeoutConstant>8000</timeoutConstant>
+          </configuration>
+        </plugin>
+        <!--
+          SonarQube analysis (ADR 0024). Run after `verify`, so that compiled classes and the JaCoCo XML reports exist:
+            scripts/ci/sonar-gate.sh
+          which starts or reuses a SonarQube server, creates the token and the quality gate on overall code, runs
+          `sonar:sonar` and fails when the gate status is ERROR. The scanner runs on the build JDK (no JRE download).
+        -->
+        <plugin>
+          <groupId>org.sonarsource.scanner.maven</groupId>
+          <artifactId>sonar-maven-plugin</artifactId>
+          <version>${sonar-maven-plugin.version}</version>
+        </plugin>
+        <!--
+          Dependency vulnerability scan (ADR 0024). Not bound to the lifecycle; CI runs
+            ./mvnw -B -ntp org.owasp:dependency-check-maven:aggregate
+          Fails at CVSS 7.0 or higher. The NVD API key is read from the environment variable NVD_API_KEY (CI secret);
+          without a key the first database download takes much longer. Data directory: dependency-check.data.directory.
+          The OSS Index analyzer needs an account and is off; npm packages are checked by `npm audit` in qopt-web, so
+          the Node analyzers are off too. Suppressions, each with a reason: config/dependency-check/suppressions.xml.
+        -->
+        <plugin>
+          <groupId>org.owasp</groupId>
+          <artifactId>dependency-check-maven</artifactId>
+          <version>${dependency-check-maven.version}</version>
+          <configuration>
+            <failBuildOnCVSS>7</failBuildOnCVSS>
+            <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+            <dataDirectory>${dependency-check.data.directory}</dataDirectory>
+            <suppressionFiles>
+              <suppressionFile>${maven.multiModuleProjectDirectory}/config/dependency-check/suppressions.xml</suppressionFile>
+            </suppressionFiles>
+            <formats>
+              <format>HTML</format>
+              <format>JSON</format>
+            </formats>
+            <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
+            <nodeAnalyzerEnabled>false</nodeAnalyzerEnabled>
+            <nodeAuditAnalyzerEnabled>false</nodeAuditAnalyzerEnabled>
+            <yarnAuditAnalyzerEnabled>false</yarnAuditAnalyzerEnabled>
+            <pnpmAuditAnalyzerEnabled>false</pnpmAuditAnalyzerEnabled>
+            <retireJsAnalyzerEnabled>false</retireJsAnalyzerEnabled>
+            <assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
+          </configuration>
+        </plugin>
+        <!--
+          Licence report of all third-party dependencies (ADR 0024). Not bound to the lifecycle; CI runs
+            ./mvnw -B -ntp license:aggregate-add-third-party
+          The report goes to target/generated-sources/license/THIRD-PARTY.txt. The build fails when a dependency has
+          a licence that is not on the allow list below (open-source licences only); the merges map the different
+          spellings of one licence in the POMs of the dependencies to one name. Test-scoped dependencies are included:
+          they are downloaded and run by the build as well.
+        -->
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>license-maven-plugin</artifactId>
+          <version>${license-maven-plugin.version}</version>
+          <configuration>
+            <!-- the plugin keeps the reactor modules in the aggregate report even when excluded by group; they are named
+                 in this file instead (not third-party code) -->
+            <!-- regenerate on every run; the up-to-date check looks only at the root pom.xml -->
+            <force>true</force>
+            <useMissingFile>true</useMissingFile>
+            <missingFile>${maven.multiModuleProjectDirectory}/config/license/own-modules.properties</missingFile>
+            <failOnMissing>true</failOnMissing>
+            <failOnBlacklist>true</failOnBlacklist>
+            <includedLicenses>
+              <includedLicense>Own code of this repository</includedLicense>
+              <includedLicense>Apache-2.0</includedLicense>
+              <includedLicense>MIT</includedLicense>
+              <includedLicense>MIT-0</includedLicense>
+              <includedLicense>0BSD</includedLicense>
+              <includedLicense>BSD-2-Clause</includedLicense>
+              <includedLicense>BSD-3-Clause</includedLicense>
+              <includedLicense>EPL-2.0</includedLicense>
+              <includedLicense>MPL-2.0</includedLicense>
+              <includedLicense>LGPL-2.1-only</includedLicense>
+              <includedLicense>LGPL-2.1-or-later</includedLicense>
+              <includedLicense>LGPL-3.0-or-later</includedLicense>
+              <includedLicense>GPL-2.0-with-classpath-exception</includedLicense>
+              <includedLicense>CC0-1.0-or-Public-Domain</includedLicense>
+            </includedLicenses>
+            <licenseMerges>
+              <licenseMerge>Apache-2.0|Apache License, Version 2.0|The Apache Software License, Version 2.0|The Apache License, Version 2.0|Apache License 2.0|Apache Software License, version 2.0|Apache 2.0|Apache License Version 2.0|Apache 2.0 License</licenseMerge>
+              <licenseMerge>MIT|The MIT License|MIT License</licenseMerge>
+              <licenseMerge>BSD-2-Clause|BSD 2-Clause License</licenseMerge>
+              <licenseMerge>BSD-3-Clause|Eclipse Distribution License - v 1.0|Eclipse Distribution License v. 1.0|EDL 1.0|Go License|BSD</licenseMerge>
+              <licenseMerge>EPL-2.0|Eclipse Public License v2.0|Eclipse Public License - v 2.0|EPL 2.0|Eclipse Public License v. 2.0</licenseMerge>
+              <licenseMerge>MPL-2.0|Mozilla Public License, Version 2.0</licenseMerge>
+              <licenseMerge>LGPL-3.0-or-later|Lesser General Public License, version 3 or greater</licenseMerge>
+              <licenseMerge>GPL-2.0-with-classpath-exception|GPL2 w/ CPE</licenseMerge>
+              <licenseMerge>CC0-1.0-or-Public-Domain|Public Domain|Public Domain, per Creative Commons CC0</licenseMerge>
+            </licenseMerges>
           </configuration>
         </plugin>
       </plugins>
