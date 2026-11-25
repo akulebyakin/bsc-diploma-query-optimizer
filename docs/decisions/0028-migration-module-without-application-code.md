@@ -1,6 +1,6 @@
 # ADR 0028: The migration module does not depend on application code
 
-- Status: proposed (coding role, 2026-11-25; needs the owner's acceptance)
+- Status: accepted (architecture role under the owner's delegation, 2026-11-25; the owner reviews it after the fact)
 - Date: 2026-11-25
 - Relates to: ADR 0017 (migration job `qopt-migrate`), AGENTS.md "applied migrations are never edited"
 

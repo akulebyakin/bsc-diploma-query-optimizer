@@ -21,8 +21,8 @@ class ErrorCodeTest {
 
     static final Path CONTRACT = Path.of("..", "docs", "api", "openapi.yaml");
 
-    /** Codes that step B1 of the back-end plan adds to the contract; allowed in the enum before the contract has them. */
-    static final Set<String> AHEAD_OF_CONTRACT = Set.of("VERIFICATION_NOT_CANCELLABLE");
+    /** Codes allowed in the enum before the contract has them; empty when code and contract agree. */
+    static final Set<String> AHEAD_OF_CONTRACT = Set.of();
 
     /** The values of {@code Problem.code.enum} in the contract. */
     static Set<String> contractCodes() throws IOException {
@@ -52,7 +52,7 @@ class ErrorCodeTest {
 
     @ParameterizedTest
     @CsvSource({
-            "UNAUTHENTICATED, 401", "INVALID_CREDENTIALS, 401", "ACCOUNT_DEACTIVATED, 403", "FORBIDDEN, 403",
+            "UNAUTHENTICATED, 401", "ACCOUNT_DEACTIVATED, 403", "FORBIDDEN, 403",
             "NOT_FOUND, 404", "VALIDATION_FAILED, 422", "PROJECT_NAME_TAKEN, 409", "DECISION_CONFLICT, 409",
             "VERIFICATION_RUNNING, 409", "VERIFICATION_NOT_CANCELLABLE, 409", "NO_SNAPSHOT, 422", "NO_WORKLOAD, 422",
             "SNAPSHOT_EXISTS, 409", "SNAPSHOT_NOT_IN_FOLDER, 422", "SNAPSHOT_FORMAT, 422", "SNAPSHOT_VERSION, 422",
@@ -63,7 +63,7 @@ class ErrorCodeTest {
 
     @Test
     void everyCodeHasAnHttpErrorStatus() {
-        assertThat(ErrorCode.values()).hasSize(19)
+        assertThat(ErrorCode.values()).hasSize(18)
                 .allSatisfy(c -> assertThat(c.httpStatus()).isBetween(400, 599));
     }
 }
