@@ -26,10 +26,30 @@
     <openapi-diff.version>2.1.7</openapi-diff.version>
     <!-- architecture rules (architecture.md section 4), Apache-2.0 -->
     <archunit.version>1.5.1</archunit.version>
+    <!-- Keycloak Admin API client (ADR 0019, SCR-13 and the first administrator), Apache-2.0; 26.0.13 is the client
+         line that testcontainers-keycloak 4.4.1 pairs with server 26.8.2 (deploy/keycloak) -->
+    <keycloak-admin-client.version>26.0.13</keycloak-admin-client.version>
+    <!-- Keycloak Testcontainer, Apache-2.0; built for Keycloak 26.8.2 and Testcontainers 2.0.5 (its pom) -->
+    <testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <!-- RESTEasy 6.2 of keycloak-admin-client implements Jakarta RESTful Web Services 3.1; the Spring Boot BOM
+             would raise the API to 4.0, which RESTEasy 6.2 was not built for. Nothing else here uses it. -->
+        <groupId>jakarta.ws.rs</groupId>
+        <artifactId>jakarta.ws.rs-api</artifactId>
+        <version>3.1.0</version>
+      </dependency>
+      <dependency>
+        <!-- resteasy-multipart-provider (via keycloak-admin-client) asks for 2.11.0, which lacks classes that
+             commons-compress 1.28 of Testcontainers needs and has the advisory CVE-2024-47554; 2.20.0 is the version
+             commons-compress 1.28 itself depends on -->
+        <groupId>commons-io</groupId>
+        <artifactId>commons-io</artifactId>
+        <version>2.20.0</version>
+      </dependency>
       <dependency>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-dependencies</artifactId>
@@ -61,6 +81,26 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <!-- browser sign-in through Keycloak, backend for frontend (ADR 0019) -->
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+    </dependency>
+    <dependency>
+      <!-- Bearer tokens of the experiment scripts (ADR 0019) -->
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+    </dependency>
+    <dependency>
+      <!-- HTTP sessions in Redis (ADR 0022) -->
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-session-data-redis</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.keycloak</groupId>
+      <artifactId>keycloak-admin-client</artifactId>
+      <version>${keycloak-admin-client.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -136,6 +176,12 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <groupId>com.github.dasniko</groupId>
+      <artifactId>testcontainers-keycloak</artifactId>
+      <version>${testcontainers-keycloak.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <!-- statement counting in tests (ADR 0016) -->
       <groupId>net.ttddyy</groupId>
       <artifactId>datasource-proxy</artifactId>
@@ -172,6 +218,20 @@
   </dependencies>
 
   <build>
+    <testResources>
+      <testResource>
+        <directory>src/test/resources</directory>
+      </testResource>
+      <testResource>
+        <!-- the realm export of deploy/keycloak, imported by the Keycloak Testcontainer (not filtered: its ${VAR}
+             placeholders are filled in by Keycloak from the container environment) -->
+        <directory>${project.basedir}/../deploy/keycloak</directory>
+        <targetPath>keycloak</targetPath>
+        <includes>
+          <include>realm-qopt.json</include>
+        </includes>
+      </testResource>
+    </testResources>
     <plugins>
       <!-- test against target/classes, not the repackaged jar -->
       <plugin>

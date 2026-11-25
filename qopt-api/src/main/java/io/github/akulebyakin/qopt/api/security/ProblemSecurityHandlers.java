@@ -19,8 +19,9 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Refusals of the security filter chain as Problem Details (ADR 0021): 401 {@code UNAUTHENTICATED} without a valid
- * sign-in, 403 {@code FORBIDDEN} when the signed-in user lacks the right. These responses are written before Spring
+ * Refusals of the security filter chains as Problem Details (ADR 0021): 401 {@code UNAUTHENTICATED} without a valid
+ * sign-in or token, 403 {@code ACCOUNT_DEACTIVATED} for a valid token of a deactivated account, 403 {@code FORBIDDEN}
+ * when the signed-in user lacks the right or a state-changing request has no valid CSRF token. These responses are written before Spring
  * MVC runs, so they cannot use {@code ApiExceptionHandler}; both share {@link ProblemFactory}.
  */
 @Component
@@ -37,7 +38,9 @@ public class ProblemSecurityHandlers implements AuthenticationEntryPoint, Access
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException authException) throws IOException {
-        write(response, problems.create(ErrorCode.UNAUTHENTICATED, null));
+        ErrorCode code = authException instanceof AccountRefusedException refused
+                ? refused.code() : ErrorCode.UNAUTHENTICATED;
+        write(response, problems.create(code, null));
     }
 
     @Override
