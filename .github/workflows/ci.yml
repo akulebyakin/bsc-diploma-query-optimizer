@@ -1,7 +1,10 @@
 # One workflow for every test type on a clean runner (issue #125, docs/testing/README.md, ADR 0013):
-# java: unit tests (*Test, Surefire) and integration tests (*IT, Failsafe, Testcontainers PostgreSQL on the runner's
+# java (JDK 25, ADR 0020): unit tests (*Test, Surefire) and integration tests (*IT, Failsafe, Testcontainers PostgreSQL on the runner's
 #   Docker), the accessibility check (Playwright Chromium), JaCoCo with the 70 percent line gate per module,
-#   Checkstyle and SpotBugs; coverage and test counts in the job summary; HTML reports as artifacts.
+#   Checkstyle and SpotBugs, the class-file level of every module; coverage and test counts in the job summary; HTML
+#   reports as artifacts.
+# libraries-jdk17: the Java 17 libraries (protocol, collector, both starters, verdict, replay) built and tested,
+#   integration tests included, on JDK 17, the oldest runtime of a target application (ADR 0020).
 # web: the React SPA in qopt-web: format, ESLint, types, contract types, component tests with V8 coverage and the
 #   70 percent line gate, demo build, Playwright end-to-end tests; coverage in the job summary; reports as artifacts.
 # mutation: PIT on the core logic (verdict, replay, platform analysis) on main and on demand; scores in the summary.
@@ -30,7 +33,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           cache: maven
       - uses: actions/cache@v4
         with:
@@ -40,6 +43,8 @@ jobs:
         run: scripts/testing/check-test-names.sh
       - name: Unit and integration tests, coverage gate, Checkstyle, SpotBugs
         run: ./mvnw -B -ntp verify
+      - name: Class-file level per module (libraries Java 17, service side Java 25)
+        run: python3 scripts/checks/check-class-versions.py
       - name: Test and coverage summary
         if: always()
         run: |
@@ -71,6 +76,37 @@ jobs:
             qopt-*/target/checkstyle-result.xml
             qopt-*/target/spotbugsXml.xml
             qopt-platform/target/contract/
+          if-no-files-found: warn
+  libraries-jdk17:
+    name: libraries on JDK 17 (unit, integration, coverage, static analysis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build and test the Java 17 libraries on JDK 17
+        run: >-
+          ./mvnw -B -ntp -Dqopt.build.jdk='[17,)'
+          -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay
+          -am verify
+      - name: Class-file level of the libraries (Java 17)
+        run: python3 scripts/checks/check-class-versions.py
+      - name: Test summary
+        if: always()
+        run: |
+          { echo "## Java 17 libraries on JDK 17"; python3 scripts/testing/test-summary.py; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java17-test-reports
+          path: |
+            qopt-*/target/surefire-reports/
+            qopt-*/target/failsafe-reports/
           if-no-files-found: warn
   web:
     name: web (lint, component tests, coverage, e2e)
@@ -136,7 +172,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           cache: maven
       - name: Mutation testing (verdict, replay, platform analysis)
         run: ./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-platform -am test-compile org.pitest:pitest-maven:mutationCoverage
