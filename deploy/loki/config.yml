@@ -1,0 +1,54 @@
+# Loki in single-binary mode with local filesystem storage (ADR 0023, docs/backend/observability.md).
+# One VM, one replica: no object store, no memberlist ring, in-memory key-value store.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: "2026-01-01"
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  # PROPOSAL: 7 days (168 h) of logs. Not measured; the first thing to reduce if the 8 GB VM runs short of disk or
+  # memory (ADR 0023, consequences).
+  retention_period: 168h
+  # Only `service` and `level` are labels (Alloy); trace IDs stay in the log line, so the stream count stays small.
+  max_label_names_per_series: 15
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+  allow_structured_metadata: true
+  volume_enabled: true
+
+compactor:
+  working_directory: /loki/compactor
+  compaction_interval: 10m
+  retention_enabled: true
+  retention_delete_delay: 2h
+  delete_request_store: filesystem
+
+ruler:
+  enable_api: false
+
+analytics:
+  reporting_enabled: false

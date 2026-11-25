@@ -1,0 +1,63 @@
+// Grafana Alloy: Docker container logs -> Loki (ADR 0023, docs/backend/observability.md, section "Logs").
+// Labels: `service` (compose service name) and `level` (parsed from the ECS JSON line). Nothing else becomes a label:
+// trace IDs, loggers and messages stay in the line, so the number of Loki streams stays small.
+
+// Find the containers of the compose project through the read-only Docker socket.
+discovery.docker "containers" {
+	host             = "unix:///var/run/docker.sock"
+	refresh_interval = "15s"
+}
+
+discovery.relabel "containers" {
+	targets = discovery.docker.containers.targets
+
+	// Only containers started by Docker Compose (they carry the service label).
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		regex         = ".+"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+}
+
+loki.source.docker "containers" {
+	host             = "unix:///var/run/docker.sock"
+	targets          = discovery.relabel.containers.output
+	relabel_rules    = discovery.relabel.containers.rules
+	refresh_interval = "15s"
+	forward_to       = [loki.process.ecs.receiver]
+}
+
+loki.process "ecs" {
+	// Spring Boot writes ECS JSON (logging.structured.format.console=ecs). Depending on the Boot version the level is
+	// a flat key "log.level" or a nested object log.level; accept both. Lines that are not JSON (other containers,
+	// JVM start-up messages) pass through with level "unknown".
+	stage.json {
+		expressions = {
+			level_nested = "log.level",
+			level_flat   = "\"log.level\"",
+		}
+		drop_malformed = false
+	}
+
+	stage.template {
+		source   = "level"
+		template = "{{ with .level_nested }}{{ . | ToLower }}{{ else }}{{ with .level_flat }}{{ . | ToLower }}{{ else }}unknown{{ end }}{{ end }}"
+	}
+
+	stage.labels {
+		values = {level = ""}
+	}
+
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
