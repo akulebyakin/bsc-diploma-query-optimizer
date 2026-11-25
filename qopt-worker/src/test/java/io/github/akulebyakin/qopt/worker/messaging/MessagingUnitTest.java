@@ -52,7 +52,11 @@ class MessagingUnitTest {
     }
 
     private double failures() {
-        return meters.get("qopt.events.publish.failures").counter().count();
+        return failures(Topics.ANALYSIS_COMPLETED);
+    }
+
+    private double failures(String topic) {
+        return meters.get("qopt.events.publish.failures").tag("topic", topic).counter().count();
     }
 
     @Test
@@ -69,6 +73,8 @@ class MessagingUnitTest {
         publisher.publish(event);
         publisher.publish(event);
         assertThat(failures()).isEqualTo(2);
+        assertThat(failures(Topics.VERIFICATION_COMPLETED)).as("other topic, registered at start-up").isZero();
+        assertThat(meters.get("qopt.events.publish.failures").counters()).hasSize(KafkaConfig.PRODUCED.size());
     }
 
     @Test

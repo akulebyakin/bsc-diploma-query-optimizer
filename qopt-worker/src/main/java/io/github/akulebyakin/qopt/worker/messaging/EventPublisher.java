@@ -12,7 +12,9 @@ import org.springframework.stereotype.Component;
 /**
  * Publishes the worker's events after the rows they name were committed (ADR 0018); the key is the project ID. A
  * failed publish is logged and counted in {@code qopt_events_publish_failures_total} and not retried: the database
- * stays the source of truth, and the API reads it on the next request.
+ * stays the source of truth, and the API reads it on the next request. The counter has the tag {@code topic}, as in
+ * {@code qopt-ingest} (docs/backend/observability.md section 2.1); the series of every produced topic exists from
+ * start-up. The service is not a tag: Prometheus adds the label {@code service} per scrape target.
  */
 @Component
 public class EventPublisher {
@@ -21,14 +23,21 @@ public class EventPublisher {
 
     private final KafkaTemplate<String, String> kafka;
     private final EventCodec codec;
-    private final Counter failures;
+    private final MeterRegistry meters;
 
     EventPublisher(KafkaTemplate<String, String> kafka, EventCodec codec, MeterRegistry meters) {
         this.kafka = kafka;
         this.codec = codec;
-        this.failures = Counter.builder("qopt.events.publish.failures")
+        this.meters = meters;
+        for (String topic : KafkaConfig.PRODUCED) {
+            failures(topic);
+        }
+    }
+
+    private Counter failures(String topic) {
+        return Counter.builder("qopt.events.publish.failures")
                 .description("Events that could not be published to Kafka")
-                .tag("service", "qopt-worker")
+                .tag("topic", topic)
                 .register(meters);
     }
 
@@ -47,7 +56,7 @@ public class EventPublisher {
     }
 
     private void failed(QoptEvent event, Throwable error) {
-        failures.increment();
+        failures(event.topic()).increment();
         log.warn("Publishing {} {} for project {} failed: {}", event.getClass().getSimpleName(), event.eventId(),
                 event.projectId(), error.getMessage());
     }
