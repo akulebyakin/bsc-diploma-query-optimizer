@@ -11,15 +11,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Map;
 
+import io.github.akulebyakin.qopt.api.config.CacheConfig;
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
 import io.github.akulebyakin.qopt.commons.observability.TraceReferences;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 
-/** {@code GET /api/v1/roles} end to end: controller, service, repository, migrated PostgreSQL (B6 acceptance). */
+/**
+ * {@code GET /api/v1/roles} end to end: controller, service, repository, migrated PostgreSQL (B6 acceptance) and the
+ * Redis cache {@code roles} (B8, ADR 0022).
+ */
 class RolesApiIT extends AbstractApiIT {
+
+    @Autowired
+    CacheManager cacheManager;
+
+    @Autowired
+    StringRedisTemplate redis;
 
     @Test
     void returnsTheFourRolesFromTheDatabaseInOrderOfRights() throws Exception {
@@ -44,9 +57,18 @@ class RolesApiIT extends AbstractApiIT {
     }
 
     @Test
-    void oneStatementPerRequest() throws Exception {
+    void oneStatementWhenNotCachedAndNoneFromTheRedisCache() throws Exception {
+        cacheManager.getCache(CacheConfig.ROLES).invalidate();
+        assertThat(redis.keys("qopt:api:roles::*")).as("cache emptied").isEmpty();
         assertStatementCount(mvc, statements, get("/api/v1/roles"), 1).andExpect(status().isOk());
         assertThat(statements.count()).isEqualTo(1);
+
+        assertStatementCount(mvc, statements, get("/api/v1/roles"), 0)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[3].code").value("ADMINISTRATOR"));
+        assertThat(redis.keys("qopt:api:roles::*")).as("cache key with the service prefix (ADR 0022)").hasSize(1);
+        assertThat(redis.getExpire("qopt:api:roles::SimpleKey []")).as("TTL in seconds").isPositive();
     }
 
     @Test

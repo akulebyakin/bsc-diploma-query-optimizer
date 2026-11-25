@@ -13,7 +13,8 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Base of the integration tests: the whole service on {@link TestSecrets#APP_PORT} (management port random) against
  * the migrated {@link ApiDatabase}, Keycloak with the realm export ({@link IdentityProvider}), Redis
- * ({@link SessionStore}) and Kafka ({@link EventBroker}), with tracing and metrics on as in production, MockMvc through the real filter chain and the
+ * ({@link SessionStore}), Kafka ({@link EventBroker}) and a folder for database copies ({@link SnapshotFolder}),
+ * with tracing and metrics on as in production, MockMvc through the real filter chain and the
  * {@link StatementCounter}. All subclasses share one application context.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
@@ -60,6 +61,7 @@ public abstract class AbstractApiIT {
         registry.add("qopt.security.scripts.account-email", () -> SCRIPTS_ACCOUNT_EMAIL);
         registry.add("qopt.security.bootstrap.username", () -> AdminBootstrapSettings.USERNAME);
         registry.add("qopt.security.bootstrap.password", () -> AdminBootstrapSettings.PASSWORD);
+        registry.add("qopt.snapshots.dir", SnapshotFolder::path);
     }
 
     /** First-administrator settings of the test context (used only when no active administrator exists). */

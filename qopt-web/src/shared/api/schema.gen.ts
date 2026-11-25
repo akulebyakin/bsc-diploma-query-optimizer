@@ -1180,6 +1180,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listProblems: {
@@ -1596,6 +1597,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     addSnapshot: {
@@ -1626,6 +1628,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             /** @description Same file already registered (code `SNAPSHOT_EXISTS`, ERR-14) */
             409: {
                 headers: {

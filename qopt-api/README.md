@@ -5,8 +5,9 @@ JSON API of the single page application and of the experiment scripts (ADR 0017)
 `docs/api/openapi.yaml` (ADR 0021), ECS JSON logs with trace IDs and Prometheus metrics (ADR 0023). Step B6 of
 `docs/backend/implementation-plan.md` built the foundation and the first operation, `GET /api/v1/roles`; B7 added
 sign-in through Keycloak as a backend for frontend (ADR 0019), sessions in Redis (ADR 0022), the role matrix and
-`GET /api/v1/session`; B10 added verifications and analyses on demand with Kafka events and Redis caches; the other
-operations follow in B8 and B9.
+`GET /api/v1/session`; B10 added verifications and analyses on demand with Kafka events and Redis caches; B9 problems
+and suggestions; B8 projects and their keys, endpoints, database copies, user administration and the Redis cache of
+the roles.
 
 ## Packages
 By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforces the rules):
@@ -14,13 +15,16 @@ By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforc
 | Package | Content |
 |---|---|
 | `role/` | `GET /roles` end to end, the template of every feature: `web/` (`RoleController`, `dto/RoleInfo`, `RoleMapper`), `service/` (`RoleService`, `RoleDescription`), `persistence/` (`RoleEntity`, `RoleRepository`) |
-| `project/`, `snapshot/`, `user/` | `persistence/` only for now: the entities of architecture section 5, so that `ddl-auto=validate` checks the whole mapped schema at start-up; their operations come in B8 |
+| `project/` | `listProjects`, `registerProject`, `getProject`, `getConnection`, `createAccessKey` (SCR-02 to SCR-04): `ProjectService`, `ProjectKeys` (32 random bytes, base64url, SHA-256 digest and 4-character hint stored, key shown once), `ProjectKeyRotated` after commit through `EventPublisher`; list figures and connection status in one native statement each (`ProjectReads`) |
+| `endpoint/` | `listEndpoints`: names from table `endpoint` (written by `qopt-ingest`) |
+| `snapshot/` | `listSnapshots`, `addSnapshot` (SCR-12, ADR 0010): `DumpFile` (plain name in the folder, custom-format header, versions 9.2 to 18, SHA-256 and size, read outside the transaction), `SnapshotService` |
+| `user/` | `listUsers`, `addUser`, `PATCH /users/{id}` (SCR-13): `UserAdministration` (list from `v_user_account_masked`, own row in clear; Keycloak user then platform account, Keycloak user deleted again if the insert fails; deactivation disables account and Keycloak user and ends the sessions), and the sign-in services of B7 |
 | `problem/` | `listProblems`, `getProblem` (B9): `web/` (`ProblemController`, `dto/`, `ProblemMapper`), `service/` (`ProblemService`, `ProblemTexts` for title, summary and place in code), `persistence/` (`ProblemRepository` with the JPQL fragment `ProblemSearch`, evidence entities) |
 | `suggestion/` | `listSuggestions`, `getSuggestion`, `decide` (B9): `web/` (`SuggestionController`, `dto/`, `SuggestionMapper`), `service/` (`SuggestionService`, `DecisionService`, `SuggestionChanges`), `persistence/` (`SuggestionRepository` with the fragments `SuggestionSearch` and `StatusWriter`, `RecommendationStatusEntity`) |
 | `verification/` | B10: `getVerificationOptions`, `startVerification`, `listVerifications`, `getVerification`, `cancelVerification` (`PATCH /verifications/{id}`), `getVerificationResult`. `web/` (`VerificationController`, `dto/`, `VerificationMapper`), `service/` (`VerificationService`, `RecordedRequestsCounter` with the cache `recordedRequests`, `VerificationEventsListener` for `VerificationCompleted`, `VerificationRules`, `Workloads`), `persistence/` (`VerificationRunEntity`, `VerificationVerdictEntity`, `VerificationSummaryView`, `VerificationMeasurementEntity`, `VerificationRunRepository` with JPQL row queries and the fragment `VerificationQueries`) |
 | `analysis/` | B10: `startAnalysis` (202, publishes `AnalysisRequested`) and `getLatestAnalysis` (cache `latestAnalysis`, evicted by `AnalysisCompleted`); `AnalysisRunEntity` (read-only) and `AnalysisRunRepository` |
 | `messaging/` | `EventPublisher` (Kafka events after commit, `qopt_events_publish_failures_total`), `EventCodec` (reads an event of a named type) |
-| `config/` | `JpaConfig` with `CurrentUserJpaTransactionManager` (`set_config('qopt.current_user_id', ..., true)` in every transaction with a known user), `OpenApiConfig`, `DatabaseCredentialsCheck`, `KafkaConfig` (B10), `CacheConfig` (B10), `ContractSchemas` (shared component schemas: reference enums under their contract names, `Problem`), `ContractShape` (notation of the contract: path parameters on the path item, `Nullable<Name>` references as `oneOf` with null, no `int32`/`double`/`minLength: 0`, `allOf` for `ProblemDetail` and `Suggestion`, the result's suggestion as `Suggestion`), `ContractExamples` (examples per operation and the shared error responses, recognised by their `ApiResponseTexts` description) |
+| `config/` | `JpaConfig` with `CurrentUserJpaTransactionManager` (`set_config('qopt.current_user_id', ..., true)` in every transaction with a known user), `OpenApiConfig`, `DatabaseCredentialsCheck`, `KafkaConfig` (B10; B8 added the topic `qopt.project.key-rotated`), `CacheConfig` (B10; B8 added the cache `roles`), `ContractSchemas` (shared component schemas: reference enums under their contract names, `Problem`), `ContractShape` (notation of the contract: path parameters on the path item, `Nullable<Name>` references as `oneOf` with null, no `int32`/`double`/`minLength: 0`/`maxLength: 2147483647`, `allOf` for `ProblemDetail` and `Suggestion`, the result's suggestion as `Suggestion`), `ContractExamples` (examples per operation and the shared error responses, recognised by their `ApiResponseTexts` description) |
 | `error/` | `ApiExceptionHandler`, `ApiException`, `ProblemFactory`, `FieldErrorCode` |
 | `security/` | `SecurityConfig` (two filter chains, see below), `PlatformOidcUserService` and `PlatformJwtConverter` (identity → platform account), `Roles` (authority names), `Action` (the role matrix of UX spec 3.3) with `@Allowed` and `AccessRules`, `@OpenToGuests`, `CurrentUser`, `PlatformSessions` (end an account's sessions), `KeycloakAdminClient`, `AdminBootstrap`, `ProblemSecurityHandlers` |
 | `session/` | `GET /session`: `web/` (`SessionController`, `dto/CurrentUserInfo`), `service/SessionService` |
@@ -122,8 +126,8 @@ First administrator (`AdminBootstrap`): at start-up, when no active account has 
 (e-mail verified, the password temporary) and the platform account with `ADMINISTRATOR`; if the database insert fails,
 the new Keycloak user is deleted again and the start-up stops.
 
-Known limits: authorities are fixed at sign-in; B8 must call `PlatformSessions.endAll(userId)` when it deactivates an
-account or changes its roles. After a refusal the Keycloak session stays, so "Continue to sign in" signs the same
+Known limits: authorities are fixed at sign-in; a deactivation ends the account's sessions
+(`PlatformSessions.endAll`), and the contract has no operation that changes roles. After a refusal the Keycloak session stays, so "Continue to sign in" signs the same
 Keycloak user in again until it signs out at Keycloak or the session expires. Back-channel logout is not enabled.
 
 ## Configuration
@@ -146,6 +150,9 @@ Keycloak user in again until it signs out at Keycloak or the session expires. Ba
 | `QOPT_KAFKA_MAX_BLOCK_MS` | `5000` | longest wait of a request for broker metadata; the row is committed anyway |
 | `QOPT_KAFKA_PARTITIONS`, `QOPT_KAFKA_REPLICAS` | `1`, `1` | topics created at start-up if missing |
 | `QOPT_CACHE_VERIFICATION_OPTIONS_TTL`, `QOPT_CACHE_LATEST_ANALYSIS_TTL` | `5m`, `5m` | fallback lifetimes of the Redis caches; the completion events evict earlier (proposal) |
+| `QOPT_CACHE_ROLES_TTL` | `1h` | lifetime of the cached roles (only a migration changes them) |
+| `QOPT_COLLECTOR_URL` | none | public base URL shown as `qopt.collector-url` with a new key (a placeholder when empty) |
+| `QOPT_SNAPSHOT_DIR` | none | folder with `pg_dump -Fc` files, mounted read-only; empty = no database copies can be added (I-10) |
 
 Logging and tracing come from `qopt-service-commons` (ECS JSON on the console, Micrometer Tracing with the
 OpenTelemetry bridge, 100% sampling, `X-Trace-Id` response header). Migrations are never run by this service
@@ -174,7 +181,11 @@ exchange, Redis session, cookies, logout); `SignInRefusalIT`, `BearerTokenIT`, `
 `AdminBootstrapIT`, `KeycloakAdminClientIT` and `PlatformSessionsIT` cover the rest. Kafka 4.1.1 (KRaft) runs as a
 fourth container (`EventBroker`); `VerificationApiIT` and `AnalysisApiIT` build their rows with `PlatformFixtures` as
 `app_admin`, read the published records with `KafkaRecords` and check the trace ID of the HTTP request in the
-`traceparent` header. Do not use Spring Security's
+`traceparent` header. B8: `ProjectsApiIT`, `EndpointsApiIT`,
+`SnapshotsApiIT` (dump headers written by `SnapshotFolder`), `UsersApiIT` (users created and disabled in the Keycloak
+container) and `ProjectAndUserRoleMatrixIT` (every B8 operation with every role and as guest); audit rows are checked
+for the acting user with `TestAccounts.auditActors`, the key-rotation event with `EventProbe`. Do not use Spring
+Security's
 `csrf()` request post-processor in these tests: it replaces the shared filter chain's token repository with a
 session-based one; use `SignedIn.csrfToken()`. `OpenApiContractIT` writes
 `target/contract/openapi-diff.md`, `generated-openapi.json` and `missing-operations.txt` (operations of the contract

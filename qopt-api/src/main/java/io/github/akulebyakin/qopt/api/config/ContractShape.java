@@ -30,7 +30,8 @@ import org.springframework.core.annotation.Order;
  *       {@code oneOf: [{$ref: <Name>}, {type: 'null'}]};</li>
  *   <li>integers and numbers carry no {@code format: int32} or {@code double} (the contract writes {@code int64} where
  *       it means it and no format otherwise), and a text default of a number becomes a number;</li>
- *   <li>{@code minLength: 0}, which {@code @Size(max = n)} adds, is dropped; it allows every string;</li>
+ *   <li>{@code minLength: 0}, which {@code @Size(max = n)} adds, and {@code maxLength: 2147483647}, which
+ *       {@code @Size(min = n)} adds, are dropped; they allow every string;</li>
  *   <li>a DTO that repeats all fields of another schema becomes {@code allOf} of that schema and its own fields
  *       ({@link #COMPOSITES}), the contract's notation for "summary plus details"; a missing base field is an error;
  *       </li>
@@ -141,6 +142,9 @@ public class ContractShape {
         }
         if (Integer.valueOf(0).equals(schema.getMinLength())) {
             schema.setMinLength(null);
+        }
+        if (Integer.valueOf(Integer.MAX_VALUE).equals(schema.getMaxLength())) {
+            schema.setMaxLength(null);
         }
         if (schema.getDefault() instanceof String text && schema.getTypes() != null
                 && schema.getTypes().contains("number")) {

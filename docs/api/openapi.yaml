@@ -232,6 +232,7 @@ paths:
                 items: { type: string }
               example: ['GET /owners', 'GET /owners/{ownerId}', 'GET /vets.html']
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /projects/{projectId}/problems:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
@@ -496,6 +497,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SnapshotList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [snapshots]
       operationId: addSnapshot
@@ -517,6 +519,7 @@ paths:
               schema: { $ref: '#/components/schemas/Snapshot' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: Same file already registered (code `SNAPSHOT_EXISTS`, ERR-14)
           content:

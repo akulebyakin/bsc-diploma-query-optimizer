@@ -377,6 +377,15 @@ const cases: Case[] = [
   // unknown ids (404) for every operation with an id in the path
   { operationId: 'getConnection', path: '/projects/99/connection', as: 'developer', status: 404 },
   { operationId: 'createAccessKey', path: '/projects/99/access-key', as: 'admin', status: 404 },
+  { operationId: 'listEndpoints', path: '/projects/99/endpoints', as: 'developer', status: 404 },
+  { operationId: 'listSnapshots', path: '/projects/99/snapshots', as: 'developer', status: 404 },
+  {
+    operationId: 'addSnapshot',
+    path: '/projects/99/snapshots',
+    as: 'dba',
+    body: { fileName: 'petclinic.dump' },
+    status: 404,
+  },
   {
     operationId: 'decide',
     path: '/suggestions/999/decision',

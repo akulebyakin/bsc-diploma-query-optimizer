@@ -147,7 +147,7 @@ class ContractCustomizersTest {
     void theApiCreatesItsTopicsAndTheDeadLetterTopicsOfWhatItConsumes() {
         assertThat(KafkaConfig.topics(new KafkaTopicsProperties(3, (short) 1))).extracting(NewTopic::name)
                 .containsExactlyInAnyOrder(Topics.VERIFICATION_REQUESTED, Topics.ANALYSIS_REQUESTED,
-                        Topics.VERIFICATION_COMPLETED, Topics.ANALYSIS_COMPLETED,
+                        Topics.PROJECT_KEY_ROTATED, Topics.VERIFICATION_COMPLETED, Topics.ANALYSIS_COMPLETED,
                         Topics.deadLetter(Topics.VERIFICATION_COMPLETED), Topics.deadLetter(Topics.ANALYSIS_COMPLETED));
         assertThat(KafkaConfig.topics(new KafkaTopicsProperties(3, (short) 1))).allSatisfy(t ->
                 assertThat(t.numPartitions()).isEqualTo(3));
@@ -160,13 +160,15 @@ class ContractCustomizersTest {
     void propertiesAreChecked() {
         assertThatThrownBy(() -> new KafkaTopicsProperties(0, (short) 1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new KafkaTopicsProperties(1, (short) 0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new CacheProperties(Duration.ZERO, Duration.ofMinutes(1)))
+        assertThatThrownBy(() -> new CacheProperties(Duration.ZERO, Duration.ofMinutes(1), Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new CacheProperties(Duration.ofMinutes(1), Duration.ofSeconds(-1)))
+        assertThatThrownBy(() -> new CacheProperties(Duration.ofMinutes(1), Duration.ofSeconds(-1), Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new CacheProperties(null, Duration.ofMinutes(1)))
+        assertThatThrownBy(() -> new CacheProperties(null, Duration.ofMinutes(1), Duration.ofHours(1)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThat(new CacheProperties(Duration.ofMinutes(5), Duration.ofMinutes(5)).latestAnalysisTtl())
+        assertThatThrownBy(() -> new CacheProperties(Duration.ofMinutes(1), Duration.ofMinutes(1), Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new CacheProperties(Duration.ofMinutes(5), Duration.ofMinutes(5), Duration.ofHours(1)).latestAnalysisTtl())
                 .isEqualTo(Duration.ofMinutes(5));
     }
 

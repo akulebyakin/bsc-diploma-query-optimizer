@@ -57,6 +57,17 @@ public class SnapshotEntity {
         // for JPA
     }
 
+    /** New registration; see {@link SnapshotRegistration#register}. */
+    SnapshotEntity(ProjectEntity project, String fileName, String fileSha256, long sizeBytes, String serverVersion,
+            UserAccountEntity registeredBy) {
+        this.project = project;
+        this.fileName = fileName;
+        this.fileSha256 = fileSha256;
+        this.sizeBytes = sizeBytes;
+        this.serverVersion = serverVersion;
+        this.registeredBy = registeredBy;
+    }
+
     public Long getId() {
         return id;
     }

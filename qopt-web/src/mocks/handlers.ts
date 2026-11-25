@@ -401,6 +401,8 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
+    if (!db.projects.some((x) => x.id === Number(params.projectId)))
+      return problem(404, { code: 'NOT_FOUND' });
     return HttpResponse.json(endpointsByProject[Number(params.projectId)] ?? []);
   }),
 
@@ -745,6 +747,8 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
+    if (!db.projects.some((x) => x.id === Number(params.projectId)))
+      return problem(404, { code: 'NOT_FOUND' });
     return HttpResponse.json({ items: db.snapshots[Number(params.projectId)] ?? [], folderConfigured: true });
   }),
   http.post(api('/projects/:projectId/snapshots'), async ({ params, request }) => {
@@ -752,6 +756,7 @@ export const handlers = [
     const g = requireUser('DBA');
     if (g.error) return g.error;
     const projectId = Number(params.projectId);
+    if (!db.projects.some((x) => x.id === projectId)) return problem(404, { code: 'NOT_FOUND' });
     const fileName = ((await request.json()) as { fileName?: string }).fileName?.trim() ?? '';
     const list = db.snapshots[projectId] ?? [];
     if (!fileName)
