@@ -1,0 +1,302 @@
+# Production stack on the Hetzner VM, deployed by Coolify (ADR 0025, docs/backend/deployment.md section 8).
+#
+# The same services as docker-compose.yml, with these differences:
+# - images from ghcr.io/akulebyakin/qopt-<module>:${IMAGE_TAG} (commit SHA, set by the deployment of B16); no build;
+# - no published ports: Coolify's Traefik is the only entry, with TLS; Kafka, Redis and PostgreSQL stay internal;
+# - routing by Traefik labels on one host for the SPA and the API (no CORS, first-party session cookie):
+#     /                              -> qopt-web      (priority 1)
+#     /api/v1/ingest                 -> qopt-ingest   (priority 100)
+#     /api/**, /oauth2/**, /login/**, /logout -> qopt-api (priority 50)
+#   Keycloak on ${QOPT_KEYCLOAK_DOMAIN}, Grafana on ${QOPT_GRAFANA_DOMAIN} (observability include below);
+# - every secret and every host-specific value is required (${VAR:?}); Coolify holds the values.
+#
+# Check without secrets: scripts/docker/stack-smoke.sh runs `docker compose -f deploy/compose.prod.yml config` with
+# generated values. Paths are relative to this directory (deploy/).
+name: qopt
+
+x-java-service: &java-service
+  restart: unless-stopped
+  depends_on: &java-depends
+    qopt-migrate:
+      condition: service_completed_successfully
+    kafka:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
+    interval: 15s
+    timeout: 5s
+    retries: 6
+    start_period: 120s
+
+include:
+  # Prometheus, Alertmanager, Grafana, Loki, Alloy, postgres_exporter; the second file adds the Grafana host name,
+  # secure cookies, sign-in only through Keycloak, and the Traefik labels.
+  - path:
+      - compose.observability.yml
+      - compose.observability.prod.yml
+
+services:
+  postgres:
+    image: postgres:18.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${QOPT_DB_SUPERUSER_PASSWORD:?set QOPT_DB_SUPERUSER_PASSWORD}
+      QOPT_DB_ADMIN_PASSWORD: ${QOPT_DB_ADMIN_PASSWORD:?set QOPT_DB_ADMIN_PASSWORD}
+      QOPT_DB_APP_PASSWORD: ${QOPT_DB_APP_PASSWORD:?set QOPT_DB_APP_PASSWORD}
+      QOPT_DB_REPORT_PASSWORD: ${QOPT_DB_REPORT_PASSWORD:?set QOPT_DB_REPORT_PASSWORD}
+      QOPT_DB_API_PASSWORD: ${QOPT_DB_API_PASSWORD:?set QOPT_DB_API_PASSWORD}
+      QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD}
+      QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD}
+      QOPT_DB_KEYCLOAK_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD}
+    volumes:
+      - qopt-metadata:/var/lib/postgresql
+      - ../docker/db-init/01_roles.sh:/docker-entrypoint-initdb.d/01_roles.sh:ro
+      - ../docs/database/sql/01_roles.sql:/qopt-sql/01_roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d qopt"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  qopt-migrate:
+    image: ghcr.io/akulebyakin/qopt-migrate:${IMAGE_TAG:?set IMAGE_TAG (commit SHA of the images)}
+    restart: "no"
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_ADMIN_PASSWORD: ${QOPT_DB_ADMIN_PASSWORD:?set QOPT_DB_ADMIN_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  kafka:
+    image: apache/kafka:4.1.1
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx256m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS=-Xmx64m /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  redis:
+    image: redis:8.2.2-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD}
+      REDISCLI_AUTH: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD}
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no
+        --maxmemory 96mb --maxmemory-policy volatile-lru
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  keycloak:
+    image: keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD}
+      KC_HOSTNAME: https://${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN (host name of Keycloak)}
+      KC_HOSTNAME_STRICT: "true"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # TLS ends at Traefik; Keycloak is reachable only through it and the internal network
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD}
+      QOPT_API_CLIENT_SECRET: ${QOPT_API_CLIENT_SECRET:?set QOPT_API_CLIENT_SECRET}
+      QOPT_API_REDIRECT_URI: https://${QOPT_DOMAIN:?set QOPT_DOMAIN (host name of the SPA and API)}/login/oauth2/code/keycloak
+      QOPT_API_POST_LOGOUT_REDIRECT_URI: https://${QOPT_DOMAIN:?set QOPT_DOMAIN}/
+      QOPT_SCRIPTS_CLIENT_SECRET: ${QOPT_SCRIPTS_CLIENT_SECRET:?set QOPT_SCRIPTS_CLIENT_SECRET}
+      QOPT_API_ADMIN_CLIENT_SECRET: ${QOPT_API_ADMIN_CLIENT_SECRET:?set QOPT_API_ADMIN_CLIENT_SECRET}
+      GRAFANA_CLIENT_SECRET: ${GRAFANA_OAUTH_CLIENT_SECRET:?set GRAFANA_OAUTH_CLIENT_SECRET}
+      GRAFANA_REDIRECT_URI: https://${QOPT_GRAFANA_DOMAIN:?set QOPT_GRAFANA_DOMAIN (host name of Grafana)}/login/generic_oauth
+      GRAFANA_POST_LOGOUT_REDIRECT_URI: https://${QOPT_GRAFANA_DOMAIN:?set QOPT_GRAFANA_DOMAIN}/login
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=25"
+    volumes:
+      - ./keycloak/realm-qopt.json:/opt/keycloak/data/import/realm-qopt.json:ro
+      - ./keycloak/themes/qopt:/opt/keycloak/themes/qopt:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          IFS= read -r status <&3 && [[ "$$status" == *" 200 "* ]]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-keycloak.rule: Host(`${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}`)
+      traefik.http.routers.qopt-keycloak.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
+      traefik.http.routers.qopt-keycloak.tls: "true"
+      traefik.http.routers.qopt-keycloak.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.services.qopt-keycloak.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  qopt-api:
+    <<: *java-service
+    image: ghcr.io/akulebyakin/qopt-api:${IMAGE_TAG:?set IMAGE_TAG}
+    depends_on:
+      <<: *java-depends
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_API_PASSWORD: ${QOPT_DB_API_PASSWORD:?set QOPT_DB_API_PASSWORD}
+      QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      QOPT_REDIS_HOST: redis
+      QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD}
+      QOPT_PUBLIC_URL: https://${QOPT_DOMAIN:?set QOPT_DOMAIN}
+      QOPT_KEYCLOAK_ISSUER_URI: https://${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}/realms/qopt
+      QOPT_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      QOPT_KEYCLOAK_REALM: qopt
+      QOPT_API_CLIENT_SECRET: ${QOPT_API_CLIENT_SECRET:?set QOPT_API_CLIENT_SECRET}
+      QOPT_API_ADMIN_CLIENT_SECRET: ${QOPT_API_ADMIN_CLIENT_SECRET:?set QOPT_API_ADMIN_CLIENT_SECRET}
+      QOPT_ADMIN_USER: ${QOPT_ADMIN_USER:?set QOPT_ADMIN_USER (e-mail of the first administrator)}
+      QOPT_ADMIN_PASSWORD: ${QOPT_ADMIN_PASSWORD:?set QOPT_ADMIN_PASSWORD}
+      QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+    volumes:
+      - ${QOPT_SNAPSHOT_HOST_DIR:?set QOPT_SNAPSHOT_HOST_DIR (absolute folder of the database copies on the VM)}:/srv/qopt/snapshots:ro
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-api.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && (PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`))
+      traefik.http.routers.qopt-api.priority: "50"
+      traefik.http.routers.qopt-api.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
+      traefik.http.routers.qopt-api.tls: "true"
+      traefik.http.routers.qopt-api.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.services.qopt-api.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  qopt-ingest:
+    <<: *java-service
+    image: ghcr.io/akulebyakin/qopt-ingest:${IMAGE_TAG:?set IMAGE_TAG}
+    depends_on:
+      <<: *java-depends
+      redis:
+        condition: service_healthy
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD}
+      QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      QOPT_REDIS_HOST: redis
+      QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD}
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-ingest.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && PathPrefix(`/api/v1/ingest`)
+      traefik.http.routers.qopt-ingest.priority: "100"
+      traefik.http.routers.qopt-ingest.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
+      traefik.http.routers.qopt-ingest.tls: "true"
+      traefik.http.routers.qopt-ingest.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.services.qopt-ingest.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  qopt-worker:
+    <<: *java-service
+    image: ghcr.io/akulebyakin/qopt-worker:${IMAGE_TAG:?set IMAGE_TAG}
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID to the group id of the Docker socket on the VM}"
+    environment:
+      QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
+      QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD}
+      QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+      # one restored copy at a time, 1 GB on the 8 GB VM (architecture.md section 12); recorded with every result
+      QOPT_REPLAY_MEMORY: 1GB
+      QOPT_REPLAY_CPUS: "2.0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${QOPT_SNAPSHOT_HOST_DIR:?set QOPT_SNAPSHOT_HOST_DIR}:/srv/qopt/snapshots:ro
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  qopt-web:
+    image: ghcr.io/akulebyakin/qopt-web:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      QOPT_KEYCLOAK_ORIGIN: https://${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-web.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`)
+      traefik.http.routers.qopt-web.priority: "1"
+      traefik.http.routers.qopt-web.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
+      traefik.http.routers.qopt-web.tls: "true"
+      traefik.http.routers.qopt-web.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.services.qopt-web.loadbalancer.server.port: "8080"
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+volumes:
+  qopt-metadata:
+  kafka-data:

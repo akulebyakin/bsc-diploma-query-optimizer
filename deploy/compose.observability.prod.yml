@@ -1,0 +1,24 @@
+# Production additions to compose.observability.yml, merged with it by the include of compose.prod.yml:
+# Grafana on its own host name behind Coolify's Traefik (TLS), secure cookies, sign-in only through Keycloak (the
+# local administrator remains as a break-glass account through the API). Prometheus, Alertmanager, Loki and Alloy
+# stay internal (no labels).
+services:
+  grafana:
+    environment:
+      GRAFANA_ROOT_URL: https://${QOPT_GRAFANA_DOMAIN:?set QOPT_GRAFANA_DOMAIN (host name of Grafana)}/
+      GRAFANA_COOKIE_SECURE: "true"
+      GRAFANA_DISABLE_LOGIN_FORM: "true"
+      GRAFANA_OAUTH_ENABLED: "true"
+      KEYCLOAK_PUBLIC_URL: https://${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      QOPT_ENVIRONMENT: production
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.qopt-grafana.rule: Host(`${QOPT_GRAFANA_DOMAIN:?set QOPT_GRAFANA_DOMAIN}`)
+      traefik.http.routers.qopt-grafana.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
+      traefik.http.routers.qopt-grafana.tls: "true"
+      traefik.http.routers.qopt-grafana.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.services.qopt-grafana.loadbalancer.server.port: "3000"
+  prometheus:
+    environment:
+      QOPT_ENVIRONMENT: production
