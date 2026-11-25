@@ -1,0 +1,136 @@
+# Continuous deployment to the Hetzner VM with Coolify (ADR 0025, docs/backend/deployment.md section 8).
+#
+# Gates: this workflow starts when the workflow "ci" completes, and only when that run was a push to main of this
+# repository and its conclusion is "success". The conclusion is "success" only when no ci job failed or was
+# cancelled, so every ci job is a gate. Jobs of ci.yml that must exist and must not be skipped on a push to main
+# (a skipped job counts as passed in the run conclusion):
+#   java, libraries-jdk17, web, mutation, secret-scan, database-scripts   (today)
+#   sonar, dependency-scan, image-scan                                     (added by step B15, ADR 0024)
+# A workflow_run trigger is read from the default branch only, so this file takes effect once it is on main.
+#
+# Jobs:
+#   images  builds qopt-api, qopt-ingest, qopt-worker, qopt-migrate and qopt-web with scripts/docker/build-images.sh
+#           (docker/java-service.Dockerfile, qopt-web/Dockerfile) and pushes them to ghcr.io/<owner>/ with the tags
+#           <12-character commit SHA> and "main"; the workflow token is enough (permission packages: write).
+#   deploy  sets IMAGE_TAG on the Coolify resource and starts the deployment through the Coolify API
+#           (scripts/deploy/coolify-deploy.sh, which cites the API reference), then runs the public smoke check
+#           (scripts/deploy/smoke-check.sh). Skipped with a notice when the Coolify settings are not configured.
+# Settings (GitHub: Settings, Secrets and variables, Actions):
+#   secrets   COOLIFY_URL, COOLIFY_TOKEN, COOLIFY_RESOURCE_UUID
+#   variables PUBLIC_HOST (host name of the platform, e.g. qopt.example.org),
+#             COOLIFY_RESOURCE_KIND (optional: "applications", the default, or "services")
+# Rollback to an earlier commit: .github/workflows/rollback.yml.
+name: deploy
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  # shared with rollback.yml: one change of production at a time, none cancelled half-way
+  group: production
+  cancel-in-progress: false
+jobs:
+  images:
+    name: build and push images
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the images
+        id: build
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          prefix="ghcr.io/${OWNER,,}/"
+          tag="$(git rev-parse --short=12 HEAD)"
+          IMAGE_PREFIX="$prefix" scripts/docker/build-images.sh \
+            qopt-api qopt-ingest qopt-worker qopt-migrate qopt-web
+          {
+            echo "prefix=$prefix"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+      - name: Push the images (commit SHA and main)
+        env:
+          PREFIX: ${{ steps.build.outputs.prefix }}
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          {
+            echo "## Images"
+            echo
+            echo "| Image | Digest |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for module in qopt-api qopt-ingest qopt-worker qopt-migrate qopt-web; do
+            image="${PREFIX}${module}"
+            docker tag "${image}:${TAG}" "${image}:main"
+            docker push "${image}:${TAG}"
+            docker push "${image}:main"
+            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "${image}:${TAG}")"
+            echo "| \`${image}:${TAG}\` | \`${digest#*@}\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  deploy:
+    name: deploy to Coolify and smoke check
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the deployment settings
+        id: settings
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_RESOURCE_UUID: ${{ secrets.COOLIFY_RESOURCE_UUID }}
+          PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
+        run: |
+          missing=()
+          for name in COOLIFY_URL COOLIFY_TOKEN COOLIFY_RESOURCE_UUID PUBLIC_HOST; do
+            if [[ -z "${!name}" ]]; then missing+=("$name"); fi
+          done
+          if ((${#missing[@]} > 0)); then
+            echo "::notice title=Deployment skipped::not configured: ${missing[*]} (docs/backend/deployment.md section 8.1). Images were pushed."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.settings.outputs.configured == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Set IMAGE_TAG and deploy through the Coolify API
+        if: steps.settings.outputs.configured == 'true'
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_RESOURCE_UUID: ${{ secrets.COOLIFY_RESOURCE_UUID }}
+          COOLIFY_RESOURCE_KIND: ${{ vars.COOLIFY_RESOURCE_KIND }}
+          IMAGE_TAG: ${{ needs.images.outputs.tag }}
+        run: scripts/deploy/coolify-deploy.sh
+      - name: Smoke check of the public URL
+        if: steps.settings.outputs.configured == 'true'
+        env:
+          PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
+        run: scripts/deploy/smoke-check.sh
