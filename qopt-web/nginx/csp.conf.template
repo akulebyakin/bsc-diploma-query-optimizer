@@ -1,0 +1,5 @@
+# Rendered at container start by the nginx image (envsubst) into /etc/nginx/conf.d/csp.conf.
+# QOPT_KEYCLOAK_ORIGIN, e.g. https://auth.example.org, is added to the form-action directive.
+map $host $qopt_form_action {
+    default " ${QOPT_KEYCLOAK_ORIGIN}";
+}
