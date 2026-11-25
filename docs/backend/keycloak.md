@@ -2,7 +2,8 @@
 
 Realm configuration for ADR 0019 (Keycloak sign-in through a backend for frontend, authorization in the platform
 database). This is the Keycloak side only; the Spring Security code (filter chains, `PlatformOidcUserService`,
-`AdminBootstrap`, `KeycloakAdminClient`) comes in B7 proper (`docs/backend/implementation-plan.md`).
+`AdminBootstrap`, `KeycloakAdminClient`) came in B7 proper (`docs/backend/implementation-plan.md`; section 5 lists
+what it implemented).
 
 | File | Purpose |
 |---|---|
@@ -125,6 +126,18 @@ Generate secrets with `openssl rand -hex 32`. In production Coolify injects them
   (403) or realm settings.
 - **Tests.** The Keycloak Testcontainer of B7 mounts `realm-qopt.json` and sets the same variables; the checks of
   section 6 are a ready list of assertions to port.
+
+**What B7 implemented (2026-11-25; code in `qopt-api/.../security/`, description in `qopt-api/README.md`):**
+- PKCE: Spring Security 7.1.2 (`DefaultOAuth2AuthorizationRequestResolver`) adds PKCE by default only for public
+  clients or clients with `requireProofKey`, so `SecurityConfig` sets `OAuth2AuthorizationRequestCustomizers.withPkce()`.
+  `BrowserSignInIT` checks `code_challenge_method=S256` and a 43-character challenge in the authorization request.
+- Logout: `OidcClientInitiatedLogoutSuccessHandler` with `{baseUrl}/`; the test follows Keycloak's end-session
+  redirect back to `{baseUrl}/` and sees the login form again at the next sign-in.
+- Back-channel logout: not enabled; `backchannel.logout.url` stays unset.
+- Users created through the Admin API (first administrator) have `emailVerified: true` and a temporary password.
+- Bearer: only tokens with `azp = qopt-scripts` are accepted; a `qopt-api-admin` token gets 401.
+- Tests: `qopt-api/src/test/.../testsupport/IdentityProvider` starts `keycloak/keycloak:26.8.2` with this realm file
+  (copied to the test class path by the Maven build) and the theme.
 
 ## 6. Check (`scripts/keycloak/check-realm.sh`)
 

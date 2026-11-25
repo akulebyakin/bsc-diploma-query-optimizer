@@ -3,8 +3,9 @@
 JSON API of the single page application and of the experiment scripts (ADR 0017): Spring Boot 4 on Java 25 (ADR
 0020), JPA on the platform database (ADR 0016), Problem Details and a contract test against
 `docs/api/openapi.yaml` (ADR 0021), ECS JSON logs with trace IDs and Prometheus metrics (ADR 0023). Step B6 of
-`docs/backend/implementation-plan.md` built the foundation and the first operation, `GET /api/v1/roles`; the other
-operations follow in B8-B10, sign-in with Keycloak in B7.
+`docs/backend/implementation-plan.md` built the foundation and the first operation, `GET /api/v1/roles`; B7 added
+sign-in through Keycloak as a backend for frontend (ADR 0019), sessions in Redis (ADR 0022), the role matrix and
+`GET /api/v1/session`; the other operations follow in B8-B10.
 
 ## Packages
 By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforces the rules):
@@ -15,7 +16,9 @@ By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforc
 | `project/`, `snapshot/`, `user/`, `problem/`, `suggestion/`, `verification/` | `persistence/` only for now: the entities of architecture section 5, so that `ddl-auto=validate` checks the whole mapped schema at start-up; their operations come in B8-B10 |
 | `config/` | `JpaConfig` with `CurrentUserJpaTransactionManager` (`set_config('qopt.current_user_id', ..., true)` in every transaction with a known user), `OpenApiConfig`, `DatabaseCredentialsCheck` |
 | `error/` | `ApiExceptionHandler`, `ApiException`, `ProblemFactory`, `FieldErrorCode` |
-| `security/` | interim `SecurityConfig` (see below) and the Problem Details entry point |
+| `security/` | `SecurityConfig` (two filter chains, see below), `PlatformOidcUserService` and `PlatformJwtConverter` (identity → platform account), `Roles` (authority names), `Action` (the role matrix of UX spec 3.3) with `@Allowed` and `AccessRules`, `@OpenToGuests`, `CurrentUser`, `PlatformSessions` (end an account's sessions), `KeycloakAdminClient`, `AdminBootstrap`, `ProblemSecurityHandlers` |
+| `session/` | `GET /session`: `web/` (`SessionController`, `dto/CurrentUserInfo`), `service/SessionService` |
+| `user/service/` | `AccountSignIn` (subject → `user_account.idp_subject`, link by verified e-mail once, refusals, `last_login_at`), `AdministratorAccounts`, `UserDirectory` |
 
 Rules of the template: DTOs are records in `web/dto`, mapped by hand-written mappers; entities never leave the
 service layer; every to-one association is `LAZY`, no collections except the role codes of a user; lists read the
@@ -33,17 +36,61 @@ errors, missing or malformed parameters and unreadable bodies give 422 `VALIDATI
 405, 406, 415 with `VALIDATION_FAILED`, see open question in `LOG.md`); anything unexpected is 500 `INTERNAL` without
 exception text, logged with the stack trace.
 
-## Security until B7
-Open: `GET /api/v1/roles` and, on the management port only, `health`, `info`, `prometheus`. Every other request,
-`/v3/api-docs` and Swagger UI included, gets 401 `UNAUTHENTICATED` (403 `FORBIDDEN` for a state-changing request
-without a CSRF token). No session, no form or basic sign-in.
+## Security (ADR 0019, 0022)
+Two filter chains in `SecurityConfig`:
+
+- **Browser** (backend for frontend). Sign-in: the browser opens `/oauth2/authorization/keycloak`; Spring Security's
+  `oauth2Login` sends it to Keycloak (client `qopt-api`, authorization code with PKCE `S256`, added explicitly because
+  Spring Security 7.1 adds PKCE by default only for public clients) and exchanges the code; tokens stay on the
+  server. `PlatformOidcUserService` maps the identity to its platform account (below); the browser returns to `/`
+  (the SPA restores the page it saved), a refusal to `/sign-in?error=ACCOUNT_DEACTIVATED` or
+  `/sign-in?error=UNAUTHENTICATED`. Session in Redis (Spring Session, namespace `qopt:api:session`, indexed by the
+  account id, 30 minutes), cookie `SESSION` HttpOnly, Secure, SameSite=Lax. CSRF: cookie `XSRF-TOKEN` (readable by
+  the SPA, Secure, SameSite=Lax), sent back in the header `X-XSRF-TOKEN` or, for the sign-out form, in the field
+  `_csrf` (raw value). Sign-out: `POST /logout` ends the session and redirects to Keycloak's end-session endpoint
+  (OIDC RP-initiated logout), which returns the browser to `{baseUrl}/`.
+- **Bearer** (requests with `Authorization: Bearer`): JWT resource server with the realm issuer. Only tokens issued
+  to `qopt-scripts` (`azp`) are accepted; they act as the platform account `QOPT_SCRIPTS_ACCOUNT_EMAIL` (linked to the
+  service account's subject on first use) with its roles plus the authority `CLIENT_SCRIPTS`. Stateless, no CSRF.
+
+Identity → account (`AccountSignIn`): by `user_account.idp_subject` = `sub`; otherwise, once, the account with the
+same e-mail when Keycloak marks it verified and the account is not linked to another subject; unknown identities are
+refused (`UNAUTHENTICATED`), deactivated accounts too (`ACCOUNT_DEACTIVATED`, not linked, not marked signed in).
+Authorities come from `user_role` at sign-in (`ROLE_<code>`, constants in `Roles`); `last_login_at` is updated at each
+browser sign-in and once per Bearer token. `GET /api/v1/session` reads masked name and current roles from the database
+on each call (204 for a guest).
+
+Authorization: `/api/**` needs a signed-in user; roles are checked by method security, `@Allowed(Action.X)` on the
+handler, evaluated against the matrix `Action` (UX spec 3.3, written once; `ActionTest` compares it with the
+specification's table, `MethodSecurityIT` checks every action and role). `ArchitectureTest` requires every handler to
+carry `@Allowed` or `@OpenToGuests` (only `GET /session` and `GET /roles`). Refusals under `/api/**` are Problem
+Details: 401 `UNAUTHENTICATED`, 403 `FORBIDDEN` (also for a missing or wrong CSRF token), 403 `ACCOUNT_DEACTIVATED`
+for a token of a deactivated account. `/v3/api-docs` and Swagger UI need a signed-in user (a guest is sent to the
+sign-in). Actuator `health`, `info`, `prometheus` only on the management port.
+
+First administrator (`AdminBootstrap`): at start-up, when no active account has `ADMINISTRATOR` and
+`QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD` are set, the Keycloak user is created through the client `qopt-api-admin`
+(e-mail verified, the password temporary) and the platform account with `ADMINISTRATOR`; if the database insert fails,
+the new Keycloak user is deleted again and the start-up stops.
+
+Known limits: authorities are fixed at sign-in; B8 must call `PlatformSessions.endAll(userId)` when it deactivates an
+account or changes its roles. After a refusal the Keycloak session stays, so "Continue to sign in" signs the same
+Keycloak user in again until it signs out at Keycloak or the session expires. Back-channel logout is not enabled.
 
 ## Configuration
 | Variable | Default | Meaning |
 |---|---|---|
 | `QOPT_DB_URL` | `jdbc:postgresql://localhost:55433/qopt` | platform database |
 | `QOPT_DB_API_USER` | `qopt_api` | database role, member of `svc_api` (migration V14) |
-| `QOPT_DB_API_PASSWORD` | none | password of that role; the service refuses to start without it. Until B3, the value of `QOPT_DB_APP_PASSWORD` |
+| `QOPT_DB_API_PASSWORD` | none | password of that role; the service refuses to start without it |
+| `QOPT_OIDC_ISSUER_URI` | `http://localhost:8180/realms/qopt` | realm issuer, for the OAuth client and the resource server; must be reachable at start-up |
+| `QOPT_API_CLIENT_SECRET` | none | secret of the Keycloak client `qopt-api` |
+| `QOPT_KEYCLOAK_URL`, `QOPT_API_ADMIN_CLIENT_SECRET` | none | Keycloak Admin API through the client `qopt-api-admin` |
+| `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` | none | first administrator (e-mail, temporary password) |
+| `QOPT_SCRIPTS_ACCOUNT_EMAIL` | none | platform account of the `qopt-scripts` tokens |
+| `QOPT_REDIS_HOST`, `QOPT_REDIS_PORT`, `QOPT_REDIS_PASSWORD` | `localhost`, `6379`, none | session store |
+| `QOPT_SESSION_TIMEOUT` | `30m` | session timeout (ADR 0022 proposal) |
+| `QOPT_COOKIE_SECURE` | `true` | `Secure` flag of `SESSION` and `XSRF-TOKEN` |
 | `QOPT_API_PORT` | `8080` | API port |
 | `QOPT_API_MANAGEMENT_PORT` | `8081` | Actuator (`health`, `info`, `prometheus`); not routed by the reverse proxy |
 
@@ -54,15 +101,25 @@ OpenTelemetry bridge, 100% sampling, `X-Trace-Id` response header). Migrations a
 ## Run and test
 ```bash
 docker compose up -d                                # metadata PostgreSQL on 127.0.0.1:55433
-set -a; . ./.env; set +a; export QOPT_DB_API_PASSWORD="$QOPT_DB_APP_PASSWORD"
+set -a; . ./.env; set +a
+# plus Keycloak with the realm (deploy/keycloak, KC_HTTP_PORT=8180) and Redis with QOPT_REDIS_PASSWORD; the full
+# stack comes with B13
 ./mvnw -B -ntp -DskipTests -pl qopt-migrate,qopt-api -am install
 java -jar qopt-migrate/target/qopt-migrate-0.1.0-SNAPSHOT-exec.jar   # migrations as app_admin, then exits
 java -jar qopt-api/target/qopt-api-0.1.0-SNAPSHOT.jar
 curl -i http://localhost:8080/api/v1/roles
+curl -i http://localhost:8080/api/v1/session                # 204 for a guest
 curl http://localhost:8081/actuator/health
 ./mvnw -pl qopt-api -am verify                      # unit tests, integration tests (Docker), coverage gate 80%
 ```
 The integration tests start PostgreSQL 18.0 with Testcontainers, run `docs/database/sql/01_roles.sql`, migrate with
-the `qopt-migrate` job (test data included) and connect as `qopt_api`. `OpenApiContractIT` writes
+the `qopt-migrate` job (test data included) and connect as `qopt_api`. They also start Keycloak 26.8.2 with
+`deploy/keycloak/realm-qopt.json` and the login theme (testcontainers-keycloak; client secrets and redirect URIs from
+the environment, as in production) and Redis 8.2.2 with a password; the service runs on a fixed free port because the
+realm's redirect URIs name it. `BrowserSignInIT` signs in through Keycloak's login page over real HTTP (PKCE, code
+exchange, Redis session, cookies, logout); `SignInRefusalIT`, `BearerTokenIT`, `MethodSecurityIT`, `SessionApiIT`,
+`AdminBootstrapIT`, `KeycloakAdminClientIT` and `PlatformSessionsIT` cover the rest. Do not use Spring Security's
+`csrf()` request post-processor in these tests: it replaces the shared filter chain's token repository with a
+session-based one; use `SignedIn.csrfToken()`. `OpenApiContractIT` writes
 `target/contract/openapi-diff.md`, `generated-openapi.json` and `missing-operations.txt` (operations of the contract
 not implemented yet).
