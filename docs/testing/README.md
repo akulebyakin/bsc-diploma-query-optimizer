@@ -6,7 +6,8 @@ covers and what it does not: [`strategy.md`](strategy.md). Real defects found by
 files: [`strategy.md` section 10](strategy.md#10-criterion-map).
 
 ## Requirements
-- Java 21 (Temurin), the Maven wrapper `./mvnw` (no local Maven needed).
+- JDK 25 (Temurin) for the build, the Maven wrapper `./mvnw` (no local Maven needed); JDK 17 only to check the
+  Java 17 libraries (README, "Build and run").
 - Docker for every `*IT` class (Testcontainers starts PostgreSQL 18.0) and for the load test. With colima:
   ```bash
   export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
