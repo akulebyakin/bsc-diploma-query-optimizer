@@ -50,7 +50,9 @@ def main():
                     rel = os.path.relpath(paths[0], ROOT)
                     print(f"{module}: {len(paths)} classes with major version {version}, expected {expected}"
                           f" (e.g. {rel})")
-    missing = LIBRARIES - {os.path.basename(m) for m in glob.glob(os.path.join(ROOT, "qopt-*", "target", "classes"))}
+    built = {os.path.basename(os.path.dirname(os.path.dirname(d)))
+             for d in glob.glob(os.path.join(ROOT, "qopt-*", "target", "classes"))}
+    missing = LIBRARIES - built
     if checked == 0:
         print("no compiled classes found; build first (./mvnw verify)")
         return 1
