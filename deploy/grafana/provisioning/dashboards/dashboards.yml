@@ -1,0 +1,14 @@
+# Dashboards are files in deploy/grafana/dashboards, mounted read-only at /etc/grafana/dashboards.
+# Changes made in the UI are not saved back; edit the JSON in the repository instead.
+apiVersion: 1
+
+providers:
+  - name: qopt
+    folder: QOPT
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false
