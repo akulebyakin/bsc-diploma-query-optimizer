@@ -12,6 +12,11 @@
   <name>qopt-protocol</name>
   <description>Event contract between the collector and the platform (no dependencies)</description>
 
+  <properties>
+    <!-- library: runs inside target applications or is used by the services; Java 17 (ADR 0020) -->
+    <maven.compiler.release>17</maven.compiler.release>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

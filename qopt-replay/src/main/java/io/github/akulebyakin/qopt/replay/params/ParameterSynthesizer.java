@@ -75,33 +75,33 @@ public final class ParameterSynthesizer {
                 descriptions.add("$" + index + ": fixed value supplied by the caller");
                 continue;
             }
-            switch (binding) {
-                case ParameterBinding.Unresolved u ->
-                        throw new ReplayRefusedException("parameter $" + index + " cannot be inferred: " + u.reason());
-                case ParameterBinding.Pagination p ->
-                        throw new ReplayRefusedException("parameter $" + index + " is a " + p.clause()
-                                + " value with no column to sample from; supply a fixed value");
-                case ParameterBinding.Column c -> {
-                    if (shape.isNull()) {
-                        sources.add(new Source.Null(sqlType(shape.jdbcType())));
-                        descriptions.add(c + ": NULL as captured");
-                    } else if (c.operator() == ParameterBinding.Operator.LIKE) {
-                        if (shape.leadingWildcard()) {
-                            throw new ReplayRefusedException("parameter $" + index
-                                    + " is a LIKE pattern with a leading wildcard; only prefix patterns are synthesized");
-                        }
-                        if (shape.trailingWildcard()) {
-                            int prefix = LikePatterns.prefixLength(config.likePrefixLength(), shape.length());
-                            sources.add(new Source.Sampled(c, prefix));
-                            descriptions.add(c + ": escaped prefix of " + prefix + " characters of a sampled value + '%'");
-                        } else {
-                            sources.add(new Source.Sampled(c, -1));
-                            descriptions.add(c + ": escaped sampled value (no wildcard in the shape)");
-                        }
+            // Java 17 (ADR 0020): no pattern matching in switch; the sealed interface leaves Column as the last case
+            if (binding instanceof ParameterBinding.Unresolved u) {
+                throw new ReplayRefusedException("parameter $" + index + " cannot be inferred: " + u.reason());
+            } else if (binding instanceof ParameterBinding.Pagination p) {
+                throw new ReplayRefusedException("parameter $" + index + " is a " + p.clause()
+                        + " value with no column to sample from; supply a fixed value");
+            } else {
+                ParameterBinding.Column c = (ParameterBinding.Column) binding;
+                if (shape.isNull()) {
+                    sources.add(new Source.Null(sqlType(shape.jdbcType())));
+                    descriptions.add(c + ": NULL as captured");
+                } else if (c.operator() == ParameterBinding.Operator.LIKE) {
+                    if (shape.leadingWildcard()) {
+                        throw new ReplayRefusedException("parameter $" + index
+                                + " is a LIKE pattern with a leading wildcard; only prefix patterns are synthesized");
+                    }
+                    if (shape.trailingWildcard()) {
+                        int prefix = LikePatterns.prefixLength(config.likePrefixLength(), shape.length());
+                        sources.add(new Source.Sampled(c, prefix));
+                        descriptions.add(c + ": escaped prefix of " + prefix + " characters of a sampled value + '%'");
                     } else {
                         sources.add(new Source.Sampled(c, -1));
-                        descriptions.add(c + ": sampled value");
+                        descriptions.add(c + ": escaped sampled value (no wildcard in the shape)");
                     }
+                } else {
+                    sources.add(new Source.Sampled(c, -1));
+                    descriptions.add(c + ": sampled value");
                 }
             }
         }
@@ -118,11 +118,14 @@ public final class ParameterSynthesizer {
         // group sampled parameters by table; one tuple sample per table
         Map<String, List<Integer>> byTable = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) {
-            switch (plan.sources().get(i)) {
-                case Source.Fixed f -> fill(values, i, f.value());
-                case Source.Null nul -> fill(values, i, new SqlNull(nul.sqlType()));
-                case Source.Sampled s ->
-                        byTable.computeIfAbsent(s.binding().column().quotedTable(), k -> new ArrayList<>()).add(i);
+            Source source = plan.sources().get(i);
+            if (source instanceof Source.Fixed f) {
+                fill(values, i, f.value());
+            } else if (source instanceof Source.Null nul) {
+                fill(values, i, new SqlNull(nul.sqlType()));
+            } else {
+                Source.Sampled s = (Source.Sampled) source;
+                byTable.computeIfAbsent(s.binding().column().quotedTable(), k -> new ArrayList<>()).add(i);
             }
         }
         List<String> notes = new ArrayList<>(plan.notes());
