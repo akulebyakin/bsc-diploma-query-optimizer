@@ -34,8 +34,7 @@ import org.testcontainers.utility.MountableFile;
  * <p>
  * The database is set up as in production (docs/database/security.md): the container superuser runs
  * {@code docs/database/sql/01_roles.sql}, Flyway (test scope only, from qopt-migrate) migrates as {@code app_admin},
- * and the service connects with the login role of {@code QOPT_DB_INGEST_USER}, which is {@code qopt_app} until step
- * B3 creates {@code qopt_ingest}.
+ * and the service connects with its own login role {@code qopt_ingest} (member of {@code svc_ingest}, migration V14).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "management.server.port=0",
@@ -44,7 +43,7 @@ import org.testcontainers.utility.MountableFile;
 public abstract class AbstractIngestIT {
 
     public static final String DB_ADMIN_USER = "app_admin";
-    public static final String DB_INGEST_USER = "qopt_app";
+    public static final String DB_INGEST_USER = "qopt_ingest";
     // passwords of the platform roles: random per test JVM, like the values from .env in production
     public static final String DB_ADMIN_PASSWORD = randomPassword();
     public static final String DB_INGEST_PASSWORD = randomPassword();
@@ -72,7 +71,6 @@ public abstract class AbstractIngestIT {
 
     private static void createRolesAndDatabase() {
         try {
-            // the service role passwords are passed too, so the script keeps working when step B3 adds those roles
             Container.ExecResult result = POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1",
                     "-U", POSTGRES.getUsername(), "-d", "postgres",
                     "-v", "admin_password=" + DB_ADMIN_PASSWORD,

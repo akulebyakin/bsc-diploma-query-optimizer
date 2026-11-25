@@ -17,7 +17,7 @@ Redis; the full local stack comes with step B13.
 | Variable | Default | Meaning |
 |---|---|---|
 | `QOPT_DB_URL` | `jdbc:postgresql://localhost:55433/qopt` | platform database |
-| `QOPT_DB_INGEST_USER` | `qopt_app` | login role. **Interim:** `qopt_app` until step B3 creates `qopt_ingest` (member of `svc_ingest`); the default then becomes `qopt_ingest` |
+| `QOPT_DB_INGEST_USER` | `qopt_ingest` | login role, member of `svc_ingest` (migration V14) |
 | `QOPT_DB_INGEST_PASSWORD` | none | password of that role; required |
 | `QOPT_DB_INGEST_POOL_SIZE` | `10` | connection pool size (explicit: virtual threads add no database capacity, ADR 0020) |
 | `QOPT_KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka brokers |

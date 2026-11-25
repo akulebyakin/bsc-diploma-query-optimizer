@@ -10,9 +10,8 @@ spring:
       enabled: true                         # ADR 0020: request handling on virtual threads
   datasource:
     url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
-    # Interim value until step B3 is merged: the login role qopt_ingest (member of svc_ingest) does not exist yet,
-    # so the service connects as qopt_app. After B3 the default becomes qopt_ingest.
-    username: ${QOPT_DB_INGEST_USER:qopt_app}
+    # own login role qopt_ingest, member of svc_ingest (docs/database/security.md, migration V14)
+    username: ${QOPT_DB_INGEST_USER:qopt_ingest}
     password: ${QOPT_DB_INGEST_PASSWORD:}
     hikari:
       # explicit: virtual threads do not add database capacity (ADR 0020)
