@@ -1,0 +1,288 @@
+package io.github.akulebyakin.qopt.api.verification.service;
+
+import java.security.SecureRandom;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import io.github.akulebyakin.qopt.api.error.ApiException;
+import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
+import io.github.akulebyakin.qopt.api.error.ProblemFactory;
+import io.github.akulebyakin.qopt.api.error.ProblemFactory.FieldErrorItem;
+import io.github.akulebyakin.qopt.api.messaging.EventPublisher;
+import io.github.akulebyakin.qopt.api.security.CurrentUser;
+import io.github.akulebyakin.qopt.api.verification.persistence.HistoryRow;
+import io.github.akulebyakin.qopt.api.verification.persistence.LatestDone;
+import io.github.akulebyakin.qopt.api.verification.persistence.LatestRun;
+import io.github.akulebyakin.qopt.api.verification.persistence.QueuedRun;
+import io.github.akulebyakin.qopt.api.verification.persistence.ResultFacts;
+import io.github.akulebyakin.qopt.api.verification.persistence.SnapshotRow;
+import io.github.akulebyakin.qopt.api.verification.persistence.SuggestionFacts;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationListRow;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationMeasurementEntity;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRow;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRunRepository;
+import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+import io.github.akulebyakin.qopt.commons.events.VerificationRequested;
+import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Verifications (step B10, ADR 0018, 0021): options of the Verify form, start, status, list, cancellation and result.
+ * Ported from the platform's {@code JdbcVerificationService} and the worker's {@code VerificationRepository.request}.
+ *
+ * <p>A start inserts the job as QUEUED and publishes {@code VerificationRequested} after the commit; the partial
+ * unique index {@code verification_run_one_active_uq} decides whether another job is active (409
+ * {@code VERIFICATION_RUNNING}). A cancellation changes only the status, and only from QUEUED (the API role has no
+ * other right on the table, migration V14).
+ */
+@Service
+public class VerificationService {
+
+    /** Unique index that allows one queued or running job per recommendation (V9). */
+    static final String ONE_ACTIVE_INDEX = "verification_run_one_active_uq";
+    static final Set<VerificationStatus> ACTIVE = EnumSet.of(VerificationStatus.QUEUED, VerificationStatus.RUNNING);
+    private static final double NANOS_PER_MILLI = 1_000_000.0;
+
+    private final VerificationRunRepository runs;
+    private final RecordedRequestsCounter recordedRequests;
+    private final EventPublisher events;
+    private final CurrentUser currentUser;
+    private final Clock clock;
+    private final TransactionTemplate writing;
+    private final TransactionTemplate reading;
+    private final SecureRandom random = new SecureRandom();
+
+    public VerificationService(VerificationRunRepository runs, RecordedRequestsCounter recordedRequests,
+            EventPublisher events, CurrentUser currentUser, Clock clock, PlatformTransactionManager transactions) {
+        this.runs = runs;
+        this.recordedRequests = recordedRequests;
+        this.events = events;
+        this.currentUser = currentUser;
+        this.clock = clock;
+        this.writing = new TransactionTemplate(transactions);
+        this.reading = new TransactionTemplate(transactions);
+        this.reading.setReadOnly(true);
+    }
+
+    /** Workloads, database copies and run limits for the Verify form of the suggestion. */
+    @Transactional(readOnly = true)
+    public VerificationOptions options(long suggestionId) {
+        SuggestionFacts suggestion = suggestion(suggestionId);
+        List<SnapshotOption> snapshots = runs.findSnapshots(suggestion.projectId()).stream()
+                .map(VerificationService::snapshot).toList();
+        return new VerificationOptions(Workloads.options(suggestion.endpoint(), recordedRequests.cached(suggestion)),
+                snapshots, VerificationRules.DEFAULT_REPETITIONS, VerificationRules.MIN_REPETITIONS,
+                VerificationRules.MAX_REPETITIONS);
+    }
+
+    /**
+     * Queues a verification of the suggestion for the signed-in user.
+     *
+     * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code NO_SNAPSHOT} when the project has no
+     *                      database copy, {@code VALIDATION_FAILED} for a copy or workload that does not belong to the
+     *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period, and
+     *                      {@code VERIFICATION_RUNNING} (with {@code runningVerificationId}) when one is active
+     */
+    public VerificationView start(long suggestionId, StartRequest request) {
+        try {
+            return writing.execute(status -> queue(suggestionId, request));
+        } catch (DataIntegrityViolationException e) {
+            if (!violates(e, ONE_ACTIVE_INDEX)) {
+                throw e;
+            }
+            // the failed insert rolled its transaction back; the active job is read in a new one
+            Optional<Long> running = reading.execute(status -> runs.findActiveId(suggestionId, ACTIVE));
+            throw new ApiException(ErrorCode.VERIFICATION_RUNNING, "a verification of the suggestion is active",
+                    running == null || running.isEmpty() ? Map.of()
+                            : Map.of("runningVerificationId", running.get()));
+        }
+    }
+
+    private VerificationView queue(long suggestionId, StartRequest request) {
+        SuggestionFacts suggestion = suggestion(suggestionId);
+        List<SnapshotRow> snapshots = runs.findSnapshots(suggestion.projectId());
+        if (snapshots.isEmpty()) {
+            throw new ApiException(ErrorCode.NO_SNAPSHOT, "the project has no database copy");
+        }
+        if (snapshots.stream().noneMatch(s -> s.id() == request.snapshotId())) {
+            throw fieldError("snapshotId");
+        }
+        WorkloadPeriod period = Workloads.parse(suggestion.endpoint(), request.workloadId())
+                .orElseThrow(() -> fieldError("workloadId"));
+        if (period.of(recordedRequests.count(suggestion)) == 0) {
+            throw new ApiException(ErrorCode.NO_WORKLOAD, "no recorded requests in the period");
+        }
+        long id = runs.queue(new QueuedRun(suggestion.projectId(), suggestion.id(), request.snapshotId(),
+                currentUser.id().orElse(null), request.repetitions(), VerificationRules.WARMUP_RUNS,
+                random.nextLong(), random.nextLong()));
+        events.publishAfterCommit(VerificationRequested.of(clock.instant(), suggestion.projectId(), id));
+        return view(row(id));
+    }
+
+    /** Status and progress of a verification. */
+    @Transactional(readOnly = true)
+    public VerificationView get(long verificationId) {
+        return view(row(verificationId));
+    }
+
+    /** One page of the project's verifications, newest first. */
+    @Transactional(readOnly = true)
+    public VerificationPage list(long projectId, int page, int size) {
+        Page<VerificationListRow> rows = runs.findPage(projectId, PageRequest.of(page, size));
+        return new VerificationPage(rows.getContent().stream().map(VerificationService::listItem).toList(),
+                page, size, rows.getTotalElements(), rows.getTotalPages());
+    }
+
+    /**
+     * Cancels a queued verification. The requesting user may cancel an own job; {@code mayCancelAny} (tech lead,
+     * UX spec 3.3) allows any job.
+     *
+     * @throws ApiException {@code NOT_FOUND}, {@code FORBIDDEN} for someone else's job, and
+     *                      {@code VERIFICATION_NOT_CANCELLABLE} when the job is no longer QUEUED
+     */
+    @Transactional
+    public VerificationView cancel(long verificationId, boolean mayCancelAny) {
+        VerificationRow row = row(verificationId);
+        Long caller = currentUser.id().orElse(null);
+        if (!mayCancelAny && (caller == null || !Objects.equals(caller, row.requestedByUserId()))) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "only the requesting user or a tech lead may cancel");
+        }
+        if (runs.changeStatus(verificationId, VerificationStatus.QUEUED, VerificationStatus.CANCELLED) == 0) {
+            throw new ApiException(ErrorCode.VERIFICATION_NOT_CANCELLABLE, "the verification is " + row.status());
+        }
+        return view(row(verificationId));
+    }
+
+    /**
+     * Verdict, statistics, measured runs and conditions of a verification with a verdict.
+     *
+     * @throws ApiException {@code NOT_FOUND} for an unknown verification and for one without a verdict yet
+     */
+    @Transactional(readOnly = true)
+    public VerificationResultView result(long verificationId) {
+        VerificationRow row = row(verificationId);
+        ResultFacts facts = runs.findResultFacts(verificationId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "the verification has no result"));
+        SuggestionView suggestion = suggestionView(suggestion(row.recommendationId()));
+        List<MeasurementView> measurements = runs.findMeasuredRuns(verificationId).stream()
+                .map(VerificationService::measurement).toList();
+        return new VerificationResultView(view(row), suggestion, snapshotName(facts.snapshotFileName()),
+                facts.verdict(), value(facts.ratio()), value(facts.ciLower()), value(facts.ciUpper()),
+                VerificationRules.NEUTRAL_LOWER, VerificationRules.NEUTRAL_UPPER, value(facts.baselineCv()),
+                VerificationRules.CV_LIMIT,
+                stats(facts.beforeMedianNs(), facts.beforeP95Ns(), facts.beforeAvgStatements()),
+                stats(facts.afterMedianNs(), facts.afterP95Ns(), facts.afterAvgStatements()),
+                measurements, Plans.first(facts.evidence(), "beforePlans"),
+                Plans.first(facts.evidence(), "afterPlans"),
+                new RunConditions(facts.warmupRuns(), facts.cpuLimit().doubleValue(), facts.memoryLimitMb(),
+                        facts.latencyMs().doubleValue(), facts.orderSeed(), facts.synthesisSeed(),
+                        facts.imageDigest()));
+    }
+
+    private SuggestionView suggestionView(SuggestionFacts s) {
+        Optional<LatestRun> latest = runs.findLatestRun(s.id(), Limit.of(1)).stream().findFirst();
+        Optional<LatestDone> done = runs.findLatestDone(s.id(), VerificationStatus.DONE, Limit.of(1)).stream()
+                .findFirst();
+        List<StatusChangeView> history = runs.findHistory(s.id()).stream()
+                .map(VerificationService::statusChange).toList();
+        return new SuggestionView(s.id(), s.problemId(), VerificationRules.problemTitle(s.problemType(), s.endpoint()),
+                s.kind(), s.status(), s.title(), done.map(LatestDone::verdict).orElse(null),
+                done.map(LatestDone::speedup).orElse(null), latest.map(LatestRun::id).orElse(null),
+                done.map(LatestDone::finishedAt).orElse(null), s.change(),
+                VerificationRules.changesData(s.beforeSql()),
+                latest.filter(r -> ACTIVE.contains(r.status())).map(LatestRun::id).orElse(null), history);
+    }
+
+    private SuggestionFacts suggestion(long suggestionId) {
+        return runs.findSuggestion(suggestionId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "unknown suggestion"));
+    }
+
+    private VerificationRow row(long verificationId) {
+        return runs.findRow(verificationId, VerificationStatus.QUEUED)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "unknown verification"));
+    }
+
+    static VerificationView view(VerificationRow r) {
+        boolean queued = r.status() == VerificationStatus.QUEUED;
+        return new VerificationView(r.id(), r.recommendationId(), r.suggestionTitle(), r.problemId(), r.status(),
+                r.requestedAt(), r.startedAt(), r.finishedAt(), r.requestedBy(), r.repetitions(),
+                queued ? Math.toIntExact(r.queuedAhead() + 1) : null,
+                r.status() == VerificationStatus.DONE ? VerificationRules.LAST_STEP : null, null, null,
+                r.failureReason(), r.verdict());
+    }
+
+    static VerificationListItem listItem(VerificationListRow r) {
+        return new VerificationListItem(r.id(), r.recommendationId(), r.suggestionTitle(), r.status(), r.verdict(),
+                r.requestedBy(), r.requestedAt(), durationSeconds(r.startedAt(), r.finishedAt()));
+    }
+
+    /** Seconds from start to end, rounded; null until both are known. */
+    static Long durationSeconds(Instant started, Instant finished) {
+        if (started == null || finished == null) {
+            return null;
+        }
+        return Math.round(Duration.between(started, finished).toMillis() / 1000.0);
+    }
+
+    private static SnapshotOption snapshot(SnapshotRow s) {
+        return new SnapshotOption(s.id(), s.fileName(), s.serverVersion(), s.sizeBytes(), s.registeredAt(),
+                s.registeredBy());
+    }
+
+    private static StatusChangeView statusChange(HistoryRow h) {
+        return new StatusChangeView(h.oldStatus(), h.newStatus(), h.changedAt(), h.changedBy(), h.reason());
+    }
+
+    private static MeasurementView measurement(VerificationMeasurementEntity m) {
+        return new MeasurementView(m.getSequenceNo(), m.getVariant(), m.getDurationNs() / NANOS_PER_MILLI,
+                m.getStatementCount());
+    }
+
+    static VariantStats stats(Double medianNs, Double p95Ns, Number statements) {
+        return new VariantStats(value(medianNs) / NANOS_PER_MILLI, value(p95Ns) / NANOS_PER_MILLI,
+                statements == null ? 0 : statements.doubleValue());
+    }
+
+    /** Name of a database copy without the {@code .dump} extension. */
+    static String snapshotName(String fileName) {
+        return fileName != null && fileName.endsWith(".dump")
+                ? fileName.substring(0, fileName.length() - ".dump".length()) : fileName;
+    }
+
+    private static double value(Double number) {
+        return number == null ? 0 : number;
+    }
+
+    private static ApiException fieldError(String field) {
+        return new ApiException(ErrorCode.VALIDATION_FAILED, "invalid " + field,
+                Map.of(ProblemFactory.FIELD_ERRORS, List.of(new FieldErrorItem(field, FieldErrorCode.FORMAT))));
+    }
+
+    /** True when the cause chain names the given constraint or index (PostgreSQL unique violation 23505). */
+    static boolean violates(Throwable error, String constraint) {
+        for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof SQLException sql && "23505".equals(sql.getSQLState())
+                    && String.valueOf(sql.getMessage()).contains(constraint)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

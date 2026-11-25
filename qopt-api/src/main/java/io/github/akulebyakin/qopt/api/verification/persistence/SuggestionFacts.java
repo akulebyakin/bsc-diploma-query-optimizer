@@ -1,0 +1,17 @@
+package io.github.akulebyakin.qopt.api.verification.persistence;
+
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
+
+/**
+ * A recommendation with what the verification screens need about it and its problem.
+ *
+ * @param change    the proposed change in one line: index DDL, rewritten SQL or the first ORM change
+ * @param beforeSql the statement the change targets (decides whether it changes data)
+ * @param endpoint  name of the problem's endpoint; null for statements outside an HTTP request
+ */
+public record SuggestionFacts(long id, long projectId, long problemId, ProblemType problemType, Long endpointId,
+        long fingerprintId, RecommendationKind kind, RecommendationStatus status, String title, String beforeSql,
+        String change, String endpoint) {
+}
