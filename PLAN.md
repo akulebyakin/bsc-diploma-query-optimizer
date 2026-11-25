@@ -122,7 +122,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Wave 2: B3 service roles, grants, migrations V14-V17 (PR #161)
 - [x] Wave 3: B4 `qopt-ingest` (PR #163); B5 `qopt-worker` (PR #165); B6 `qopt-api` foundation (PR #164)
 - [x] Wave 4: B7 Keycloak security (realm PR #158, code PR #167); B13 images (PR #162) and compose stack (PR #170)
-- [x] Wave 5: B8 projects, copies, users (PR #174); B9 problems, suggestions (PR #173); B10 verifications, analyses (PR #172); B14 observability (configuration PR #157, code PR #169)
+- [ ] Wave 5: B8 projects, copies, users (PR #174, open); B9 problems, suggestions (PR #173, open); B10 verifications, analyses (PR #172); B14 observability (configuration PR #157, code PR #169)
 - [ ] Wave 6: B11 remove `qopt-platform`; B12 SPA on the real API, system test
 - [x] Wave 7: B15 quality gates (PR #171: jobs `sonar`, `dependency-scan`, `image-scan`, Dependabot, licence report; Dependency-Check still to be observed in CI with the `NVD_API_KEY` secret; the `system` job of the plan comes with B12/B13)
 - [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation (B16 workflows and runbook written 2026-11-25: `deploy.yml`, `rollback.yml`, `docs/backend/deployment.md` section 11; not run on GitHub yet, waits for B13 compose files, B15 gates and the owner's Coolify set-up)
