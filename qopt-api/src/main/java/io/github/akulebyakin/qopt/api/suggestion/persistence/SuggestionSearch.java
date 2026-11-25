@@ -1,0 +1,30 @@
+package io.github.akulebyakin.qopt.api.suggestion.persistence;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+
+/**
+ * Read queries of the suggestion pages, each with a fixed number of statements whatever the number of rows: list rows
+ * come from {@code v_recommendation_overview}, details add the recommendation with its kind table (one polymorphic
+ * select), and the verdicts and history of all shown suggestions come in one query each.
+ */
+public interface SuggestionSearch {
+
+    /** One page of suggestions: the page query and the count query. */
+    Page<SuggestionRow> search(SuggestionCriteria criteria);
+
+    /** One suggestion with its kind-specific columns; empty when unknown. */
+    Optional<SuggestionRow> findRow(long recommendationId);
+
+    /** The suggestions of a problem with their kind-specific columns, by ID. */
+    List<SuggestionRow> findRowsOfProblem(long problemId);
+
+    /** Finished verifications with a verdict of the given suggestions, latest first. */
+    List<FinishedVerification> finishedVerifications(Collection<Long> recommendationIds);
+
+    /** Status history of the given suggestions, oldest first. */
+    List<HistoryRow> history(Collection<Long> recommendationIds);
+}

@@ -47,10 +47,11 @@ class ContractCustomizersTest {
                 .addSchemas("NullableVerdict", new StringSchema()));
 
         ContractSchemas.customize(api);
+        ContractShape.apply(api);
 
         Map<String, Schema> schemas = api.getComponents().getSchemas();
         assertThat(schemas).containsKeys("VerificationStatus", "Verdict", "SuggestionStatus", "SuggestionKind",
-                "Problem").doesNotContainKey("NullableVerdict");
+                "ProblemType", "ProblemStatus", "Period", "Problem").doesNotContainKey("NullableVerdict");
         assertThat(schemas.get("Verdict").getDescription()).isEqualTo("kept");
         Schema<?> verdict = (Schema<?>) schemas.get("Holder").getProperties().get("verdict");
         assertThat(verdict.getOneOf()).hasSize(2);
@@ -62,39 +63,31 @@ class ContractCustomizersTest {
     }
 
     @Test
-    void theResultSuggestionIsComposedLikeTheContract() {
-        ObjectSchema flat = new ObjectSchema();
-        flat.addProperty("id", new IntegerSchema());
-        flat.addProperty("title", new StringSchema());
-        flat.addProperty("change", new StringSchema());
-        flat.setRequired(List.of("id", "title", "change"));
+    void theResultSuggestionIsTheSuggestionOfTheSuggestionFeature() {
+        Schema<?> existing = new ObjectSchema().description("from the suggestion feature");
         OpenAPI api = new OpenAPI().components(new Components()
-                .addSchemas(ContractSchemas.RESULT_SUGGESTION, flat)
+                .addSchemas("Suggestion", existing)
+                .addSchemas(ContractShape.RESULT_SUGGESTION, new ObjectSchema())
                 .addSchemas("Result", new ObjectSchema().addProperty("suggestion",
-                        new Schema<>().$ref("#/components/schemas/" + ContractSchemas.RESULT_SUGGESTION))));
+                        new Schema<>().$ref("#/components/schemas/" + ContractShape.RESULT_SUGGESTION))));
 
-        ContractSchemas.customize(api);
+        ContractShape.apply(api);
 
         Map<String, Schema> schemas = api.getComponents().getSchemas();
-        assertThat(schemas).doesNotContainKey(ContractSchemas.RESULT_SUGGESTION);
-        assertThat(schemas.get("SuggestionSummary").getRequired()).containsExactly("id", "title");
-        Schema<?> suggestion = schemas.get("Suggestion");
-        assertThat(suggestion.getAllOf()).hasSize(2);
-        assertThat(suggestion.getAllOf().get(1).getRequired()).containsExactly("change");
+        assertThat(schemas).doesNotContainKey(ContractShape.RESULT_SUGGESTION);
+        assertThat(schemas.get("Suggestion")).isSameAs(existing);
         assertThat(((Schema<?>) schemas.get("Result").getProperties().get("suggestion")).get$ref())
                 .isEqualTo("#/components/schemas/Suggestion");
     }
 
     @Test
-    void aSuggestionOfTheSuggestionFeatureIsKept() {
-        Schema<?> existing = new ObjectSchema().description("from the suggestion feature");
+    void withoutASuggestionSchemaTheResultSuggestionStays() {
         OpenAPI api = new OpenAPI().components(new Components()
-                .addSchemas("Suggestion", existing)
-                .addSchemas(ContractSchemas.RESULT_SUGGESTION, new ObjectSchema()));
+                .addSchemas(ContractShape.RESULT_SUGGESTION, new ObjectSchema()));
 
-        ContractSchemas.customize(api);
+        ContractShape.apply(api);
 
-        assertThat(api.getComponents().getSchemas().get("Suggestion")).isSameAs(existing);
+        assertThat(api.getComponents().getSchemas()).containsKey(ContractShape.RESULT_SUGGESTION);
     }
 
     @Test
@@ -107,12 +100,13 @@ class ContractCustomizersTest {
         PathItem item = new PathItem().get(get).patch(patch);
         OpenAPI api = new OpenAPI().components(new Components()).paths(new Paths().addPathItem("/x/{id}", item));
 
-        ContractSchemas.customize(api);
+        ContractShape.apply(api);
 
         assertThat(item.getParameters()).extracting(Parameter::getName).containsExactly("id");
         assertThat(get.getParameters()).extracting(Parameter::getName).containsExactly("page");
         assertThat(get.getParameters().getFirst().getSchema().getFormat()).isNull();
         assertThat(patch.getParameters()).isNull();
+        ContractShape.apply(new OpenAPI());
         ContractSchemas.customize(new OpenAPI());
     }
 

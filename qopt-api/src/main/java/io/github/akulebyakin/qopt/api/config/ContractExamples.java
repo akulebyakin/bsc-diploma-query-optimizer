@@ -32,12 +32,17 @@ public class ContractExamples {
     /** Request body example per operation ID. */
     static final Map<String, Object> REQUESTS = Map.of(
             "startVerification", Map.of("snapshotId", 1, "workloadId", "GET /owners|24h", "repetitions", 10),
-            "cancelVerification", Map.of("status", "CANCELLED"));
+            "cancelVerification", Map.of("status", "CANCELLED"),
+            "decide", Map.of("decision", "REJECT", "reason", "Batch size 20 loads too many rows on the vets page.",
+                    "expectedStatus", "VERIFIED"));
 
     /** Response example per operation ID and status. */
     static final Map<String, Map<String, Object>> RESPONSES = Map.of(
             "cancelVerification", Map.of("409", Map.of("type", "about:blank", "title", "Conflict", "status", 409,
-                    "code", "VERIFICATION_NOT_CANCELLABLE")));
+                    "code", "VERIFICATION_NOT_CANCELLABLE")),
+            "decide", Map.of("409", Map.of("type", "about:blank", "title", "Conflict", "status", 409,
+                    "code", "DECISION_CONFLICT", "decidedBy", "A. P.", "decidedAt", "2026-11-24T10:41:00Z",
+                    "currentStatus", "ACCEPTED")));
 
     /** Shared responses of the contract by name, identified by their description. */
     static final Map<String, String> SHARED = Map.of(

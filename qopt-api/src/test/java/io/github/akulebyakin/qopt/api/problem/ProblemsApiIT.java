@@ -1,0 +1,303 @@
+package io.github.akulebyakin.qopt.api.problem;
+
+import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
+import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures;
+import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures.Project;
+import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/**
+ * Operations {@code listProblems} and {@code getProblem} end to end on the migrated database (step B9): filters,
+ * search, sort, pages, evidence, embedded suggestions, refusals, and constant statement counts for 1 and 50 rows.
+ */
+class ProblemsApiIT extends AbstractApiIT {
+
+    static final ProblemFixtures FIXTURES = new ProblemFixtures();
+    static final String VISITS_SQL = "select v.id, v.visit_date from visits v where v.pet_id = ?";
+    static final String OWNERS_SQL = "select o.id from owners o where o.last_name like ?";
+
+    static final int LIST_STATEMENTS = 4;
+    static final int DETAIL_STATEMENTS = 7;
+
+    static long userId;
+    static Project project;
+    static long visitsProblem;
+    static long ownersProblem;
+    static long oldProblem;
+    static long goneProblem;
+
+    @BeforeAll
+    static void data() {
+        userId = FIXTURES.user("Pavel Viewer", "DEVELOPER");
+        project = FIXTURES.project("DONE");
+        visitsProblem = FIXTURES.nPlusOneProblem(project, VISITS_SQL, 1840, 0.62, 14);
+        ownersProblem = FIXTURES.fullScanProblem(project, OWNERS_SQL, "owners", 100010, 3000, 0.25);
+        oldProblem = FIXTURES.problem(project, "FULL_SCAN", "select p.id from pets p where p.name = ?", 10, 0.05);
+        FIXTURES.detectedDaysAgo(oldProblem, 3);
+        goneProblem = FIXTURES.problem(project, "N_PLUS_ONE", "select s.id from specialties s where s.vet_id = ?",
+                20, 0.10);
+        FIXTURES.markNotDetected(goneProblem);
+        FIXTURES.request(project, visitsProblem, false, true, true, false, true);
+    }
+
+    static RequestPostProcessor viewer() {
+        return SignedIn.as(userId, PlatformRole.DEVELOPER);
+    }
+
+    static MockHttpServletRequestBuilder list(long projectId) {
+        return get("/api/v1/projects/{projectId}/problems", projectId).with(viewer()).accept(MediaType.APPLICATION_JSON);
+    }
+
+    @Test
+    void listsTheOpenProblemsOfTheLastDayByShareOfTime() throws Exception {
+        mvc.perform(list(project.id()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) visitsProblem, (int) ownersProblem)))
+                .andExpect(jsonPath("$.items[0].type").value("N_PLUS_ONE"))
+                .andExpect(jsonPath("$.items[0].status").value("OPEN"))
+                .andExpect(jsonPath("$.items[0].title").value("Repeated queries on visits"))
+                .andExpect(jsonPath("$.items[0].summary").value("14 repeated queries per request"))
+                .andExpect(jsonPath("$.items[0].endpoint").value(project.endpoint()))
+                .andExpect(jsonPath("$.items[0].placeInCode").value("OwnerController.showOwner()"))
+                .andExpect(jsonPath("$.items[0].calls").value(1840))
+                .andExpect(jsonPath("$.items[0].shareOfTime").value(0.62))
+                .andExpect(jsonPath("$.items[0].totalDurationMs").value(1840 * 2.5))
+                .andExpect(jsonPath("$.items[1].title").value("Full scan of owners"))
+                .andExpect(jsonPath("$.items[1].summary").value("about 100,010 rows read"))
+                .andExpect(jsonPath("$.hasQueries").value(true))
+                .andExpect(jsonPath("$.fullScanSkipped").value(false))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.size").value(50))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(1));
+    }
+
+    @Test
+    void filtersByStatusPeriodTypeAndEndpoint() throws Exception {
+        mvc.perform(list(project.id()).param("status", "ALL"))
+                .andExpect(jsonPath("$.items", hasSize(3)));
+        mvc.perform(list(project.id()).param("status", "NOT_DETECTED"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) goneProblem)))
+                .andExpect(jsonPath("$.items[0].status").value("NOT_DETECTED"));
+        mvc.perform(list(project.id()).param("period", "7d"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) visitsProblem, (int) ownersProblem,
+                        (int) oldProblem)));
+        mvc.perform(list(project.id()).param("type", "FULL_SCAN").param("period", "30d"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) ownersProblem, (int) oldProblem)));
+        mvc.perform(list(project.id()).param("endpoint", project.endpoint()))
+                .andExpect(jsonPath("$.items", hasSize(2)));
+        mvc.perform(list(project.id()).param("endpoint", "GET /nowhere"))
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
+    @Test
+    void searchesQueryTextEndpointAndPlaceInCodeLiterally() throws Exception {
+        mvc.perform(list(project.id()).param("q", "VISIT_DATE"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) visitsProblem)));
+        mvc.perform(list(project.id()).param("q", "ownercontroller"))
+                .andExpect(jsonPath("$.items", hasSize(2)));
+        // wildcards of LIKE are matched as characters
+        mvc.perform(list(project.id()).param("q", "%"))
+                .andExpect(jsonPath("$.items", hasSize(0)));
+        mvc.perform(list(project.id()).param("q", "last_name"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) ownersProblem)));
+    }
+
+    @Test
+    void sortsByCallsAndDirectionAndPages() throws Exception {
+        mvc.perform(list(project.id()).param("sort", "calls"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) ownersProblem, (int) visitsProblem)));
+        mvc.perform(list(project.id()).param("order", "asc"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) ownersProblem, (int) visitsProblem)));
+        mvc.perform(list(project.id()).param("size", "1").param("page", "1"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) ownersProblem)))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.size").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
+    }
+
+    @Test
+    void tellsWhenNothingWasCollectedAndWhenTheFullScanStepWasSkipped() throws Exception {
+        Project empty = FIXTURES.project("SKIPPED");
+
+        mvc.perform(list(empty.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.hasQueries").value(false))
+                .andExpect(jsonPath("$.fullScanSkipped").value(true));
+    }
+
+    @Test
+    void unknownProjectIsNotFound() throws Exception {
+        mvc.perform(list(Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"size=0", "size=201", "page=-1", "period=1y", "status=OPENED", "sort=time",
+        "order=up", "type=SLOW"})
+    void wrongQueryParametersAreFieldErrors(String parameter) throws Exception {
+        String[] nameAndValue = parameter.split("=");
+        mvc.perform(list(project.id()).param(nameAndValue[0], nameAndValue[1]))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value(nameAndValue[0]));
+    }
+
+    @Test
+    void guestsGetUnauthenticated() throws Exception {
+        mvc.perform(get("/api/v1/projects/{projectId}/problems", project.id()).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/problems/{problemId}", visitsProblem).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @EnumSource(PlatformRole.class)
+    void everyRoleMayReadProblems(PlatformRole role) throws Exception {
+        mvc.perform(get("/api/v1/problems/{problemId}", ownersProblem).with(SignedIn.as(userId, role)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/projects/{projectId}/problems", project.id()).with(SignedIn.as(userId, role)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void nPlusOneDetailShowsTheEvidenceAndTheSampleRequest() throws Exception {
+        long suggestion = FIXTURES.ormSuggestion(project, visitsProblem, "Load visits in batches");
+
+        mvc.perform(get("/api/v1/problems/{problemId}", visitsProblem).with(viewer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(visitsProblem))
+                .andExpect(jsonPath("$.projectId").value(project.id()))
+                .andExpect(jsonPath("$.title").value("Repeated queries on visits"))
+                .andExpect(jsonPath("$.query").value(VISITS_SQL))
+                .andExpect(jsonPath("$.isReadQuery").value(true))
+                .andExpect(jsonPath("$.callPath").value(contains("OwnerController.showOwner()")))
+                .andExpect(jsonPath("$.nPlusOne.repeated").value(14))
+                .andExpect(jsonPath("$.nPlusOne.queriesInRequest").value(5))
+                .andExpect(jsonPath("$.nPlusOne.threshold").value(10))
+                .andExpect(jsonPath("$.nPlusOne.affectedRequests").value(7))
+                .andExpect(jsonPath("$.nPlusOne.sequence").value(contains(false, true, true, false, true)))
+                .andExpect(jsonPath("$.fullScan").doesNotExist())
+                .andExpect(jsonPath("$.noSuggestionReason").value(nullValue()))
+                .andExpect(jsonPath("$.suggestions[*].id").value(contains((int) suggestion)))
+                .andExpect(jsonPath("$.suggestions[0].kind").value("N_PLUS_ONE_FIX"))
+                .andExpect(jsonPath("$.suggestions[0].problemTitle").value("Repeated queries on visits"))
+                .andExpect(jsonPath("$.suggestions[0].change").value("@BatchSize(size = 20) on Pet.visits"))
+                .andExpect(jsonPath("$.suggestions[0].history[0].newStatus").value("UNVERIFIED"));
+    }
+
+    @Test
+    void fullScanDetailShowsTheTableAndTheEstimates() throws Exception {
+        mvc.perform(get("/api/v1/problems/{problemId}", ownersProblem).with(viewer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("FULL_SCAN"))
+                .andExpect(jsonPath("$.fullScan.table").value("owners"))
+                .andExpect(jsonPath("$.fullScan.tableRows").value(100010.0))
+                .andExpect(jsonPath("$.fullScan.planRows").value(12.0))
+                .andExpect(jsonPath("$.fullScan.filter").value("(last_name ~~ 'D%')"))
+                .andExpect(jsonPath("$.fullScan.plan").doesNotExist())
+                .andExpect(jsonPath("$.nPlusOne").doesNotExist())
+                .andExpect(jsonPath("$.suggestions", hasSize(0)));
+    }
+
+    @Test
+    void nPlusOneWithoutRecordedRequestHasAnEmptySample() throws Exception {
+        mvc.perform(get("/api/v1/problems/{problemId}", goneProblem).with(viewer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NOT_DETECTED"))
+                .andExpect(jsonPath("$.summary").value("Repeated queries (N+1)"))
+                .andExpect(jsonPath("$.nPlusOne.repeated").value(0))
+                .andExpect(jsonPath("$.nPlusOne.queriesInRequest").value(0))
+                .andExpect(jsonPath("$.nPlusOne.threshold").value(10))
+                .andExpect(jsonPath("$.nPlusOne.affectedRequests").doesNotExist())
+                .andExpect(jsonPath("$.nPlusOne.sequence", hasSize(0)));
+    }
+
+    @Test
+    void unknownProblemIsNotFound() throws Exception {
+        mvc.perform(get("/api/v1/problems/{problemId}", Long.MAX_VALUE).with(viewer()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    /**
+     * ADR 0016: the list costs the same number of statements for 1 and for 50 rows (no N+1 in the API): the user ID
+     * for the audit triggers ({@code set_config}, once per transaction), the project facts, the page and the count.
+     */
+    @Test
+    void listStatementCountDoesNotGrowWithTheRows() throws Exception {
+        Project small = FIXTURES.project("DONE");
+        FIXTURES.nPlusOneProblem(small, VISITS_SQL, 5, 0.5, 3);
+        Project large = FIXTURES.project("DONE");
+        for (int i = 0; i < 50; i++) {
+            if (i % 2 == 0) {
+                FIXTURES.nPlusOneProblem(large, VISITS_SQL + " and v.n = " + i, 5 + i, 0.01 * i, 3);
+            } else {
+                FIXTURES.fullScanProblem(large, OWNERS_SQL + " and o.n = " + i, "owners", 1000, 5 + i, 0.01 * i);
+            }
+        }
+
+        assertStatementCount(mvc, statements, list(small.id()), LIST_STATEMENTS).andExpect(jsonPath("$.items", hasSize(1)));
+        long one = statements.count();
+        assertStatementCount(mvc, statements, list(large.id()), LIST_STATEMENTS).andExpect(jsonPath("$.items", hasSize(50)));
+        assertThat(statements.count()).isEqualTo(one);
+    }
+
+    /**
+     * The detail costs the same for a problem with 1 and with 50 suggestions: two read transactions (problem, then its
+     * suggestions), each with its {@code set_config}; the problem row and the sample request; the suggestion rows with
+     * their kind tables, the finished verifications and the histories.
+     */
+    @Test
+    void detailStatementCountDoesNotGrowWithTheSuggestions() throws Exception {
+        Project p = FIXTURES.project("DONE");
+        long few = FIXTURES.nPlusOneProblem(p, VISITS_SQL, 5, 0.5, 3);
+        FIXTURES.request(p, few, true, true);
+        long fewSuggestion = FIXTURES.ormSuggestion(p, few, "One");
+        FIXTURES.finishedVerification(p, fewSuggestion, "IMPROVES", 0.5);
+        long many = FIXTURES.nPlusOneProblem(p, VISITS_SQL + " and 1 = 1", 5, 0.5, 3);
+        FIXTURES.request(p, many, true, true);
+        for (int i = 0; i < 50; i++) {
+            long suggestion = switch (i % 3) {
+                case 0 -> FIXTURES.ormSuggestion(p, many, "Fix " + i);
+                case 1 -> FIXTURES.indexSuggestion(p, many, "Index " + i);
+                default -> FIXTURES.rewriteSuggestion(p, many, "Rewrite " + i, "select 1");
+            };
+            FIXTURES.finishedVerification(p, suggestion, "IMPROVES", 0.5);
+        }
+
+        assertStatementCount(mvc, statements, get("/api/v1/problems/{problemId}", few).with(viewer()), DETAIL_STATEMENTS)
+                .andExpect(jsonPath("$.suggestions", hasSize(1)));
+        long one = statements.count();
+        assertStatementCount(mvc, statements, get("/api/v1/problems/{problemId}", many).with(viewer()), DETAIL_STATEMENTS)
+                .andExpect(jsonPath("$.suggestions", hasSize(50)))
+                .andExpect(jsonPath("$.suggestions[49].history", hasSize(2)));
+        assertThat(statements.count()).isEqualTo(one);
+    }
+}

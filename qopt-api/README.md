@@ -14,11 +14,13 @@ By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforc
 | Package | Content |
 |---|---|
 | `role/` | `GET /roles` end to end, the template of every feature: `web/` (`RoleController`, `dto/RoleInfo`, `RoleMapper`), `service/` (`RoleService`, `RoleDescription`), `persistence/` (`RoleEntity`, `RoleRepository`) |
-| `project/`, `snapshot/`, `user/`, `problem/`, `suggestion/` | `persistence/` only for now: the entities of architecture section 5, so that `ddl-auto=validate` checks the whole mapped schema at start-up; their operations come in B8 and B9 |
+| `project/`, `snapshot/`, `user/` | `persistence/` only for now: the entities of architecture section 5, so that `ddl-auto=validate` checks the whole mapped schema at start-up; their operations come in B8 |
+| `problem/` | `listProblems`, `getProblem` (B9): `web/` (`ProblemController`, `dto/`, `ProblemMapper`), `service/` (`ProblemService`, `ProblemTexts` for title, summary and place in code), `persistence/` (`ProblemRepository` with the JPQL fragment `ProblemSearch`, evidence entities) |
+| `suggestion/` | `listSuggestions`, `getSuggestion`, `decide` (B9): `web/` (`SuggestionController`, `dto/`, `SuggestionMapper`), `service/` (`SuggestionService`, `DecisionService`, `SuggestionChanges`), `persistence/` (`SuggestionRepository` with the fragments `SuggestionSearch` and `StatusWriter`, `RecommendationStatusEntity`) |
 | `verification/` | B10: `getVerificationOptions`, `startVerification`, `listVerifications`, `getVerification`, `cancelVerification` (`PATCH /verifications/{id}`), `getVerificationResult`. `web/` (`VerificationController`, `dto/`, `VerificationMapper`), `service/` (`VerificationService`, `RecordedRequestsCounter` with the cache `recordedRequests`, `VerificationEventsListener` for `VerificationCompleted`, `VerificationRules`, `Workloads`), `persistence/` (`VerificationRunEntity`, `VerificationVerdictEntity`, `VerificationSummaryView`, `VerificationMeasurementEntity`, `VerificationRunRepository` with JPQL row queries and the fragment `VerificationQueries`) |
 | `analysis/` | B10: `startAnalysis` (202, publishes `AnalysisRequested`) and `getLatestAnalysis` (cache `latestAnalysis`, evicted by `AnalysisCompleted`); `AnalysisRunEntity` (read-only) and `AnalysisRunRepository` |
 | `messaging/` | `EventPublisher` (Kafka events after commit, `qopt_events_publish_failures_total`), `EventCodec` (reads an event of a named type) |
-| `config/` | `JpaConfig` with `CurrentUserJpaTransactionManager` (`set_config('qopt.current_user_id', ..., true)` in every transaction with a known user), `OpenApiConfig`, `DatabaseCredentialsCheck`, `KafkaConfig` (B10), `CacheConfig` (B10), `ContractSchemas` and `ContractExamples` (B10: shared schemas, responses and examples of the contract that springdoc cannot derive) |
+| `config/` | `JpaConfig` with `CurrentUserJpaTransactionManager` (`set_config('qopt.current_user_id', ..., true)` in every transaction with a known user), `OpenApiConfig`, `DatabaseCredentialsCheck`, `KafkaConfig` (B10), `CacheConfig` (B10), `ContractSchemas` (shared component schemas: reference enums under their contract names, `Problem`), `ContractShape` (notation of the contract: path parameters on the path item, `Nullable<Name>` references as `oneOf` with null, no `int32`/`double`/`minLength: 0`, `allOf` for `ProblemDetail` and `Suggestion`, the result's suggestion as `Suggestion`), `ContractExamples` (examples per operation and the shared error responses, recognised by their `ApiResponseTexts` description) |
 | `error/` | `ApiExceptionHandler`, `ApiException`, `ProblemFactory`, `FieldErrorCode` |
 | `security/` | `SecurityConfig` (two filter chains, see below), `PlatformOidcUserService` and `PlatformJwtConverter` (identity → platform account), `Roles` (authority names), `Action` (the role matrix of UX spec 3.3) with `@Allowed` and `AccessRules`, `@OpenToGuests`, `CurrentUser`, `PlatformSessions` (end an account's sessions), `KeycloakAdminClient`, `AdminBootstrap`, `ProblemSecurityHandlers` |
 | `session/` | `GET /session`: `web/` (`SessionController`, `dto/CurrentUserInfo`), `service/SessionService` |
@@ -50,6 +52,28 @@ in test scope).
 - Caches in Redis (prefix `qopt:api:`): `recordedRequests` per suggestion (the Verify form; cleared by
   `VerificationCompleted`) and `latestAnalysis` per project (evicted by `AnalysisCompleted`). A Redis error falls back
   to the database. Unreadable events go to `<topic>.DLT` without retry.
+
+## Problems and suggestions (B9)
+- Lists read `v_problem_list` and `v_recommendation_overview` with the evidence of the latest detection joined by key;
+  only the filters that are set become predicates, sort keys come from enums, search text is a parameter with LIKE
+  wildcards escaped. A page is one query plus the count; the suggestion page adds one query for the latest finished
+  verdicts and the problem detail one for the histories of all its suggestions. Statement counts, checked for 1 and 50
+  rows: problem list 4, problem detail 7 (two read transactions), suggestion list 4, suggestion detail 5, each
+  including the `set_config` of the current user.
+- `verdict`, `speedup` and `lastTestedAt` of a suggestion come from its latest finished verification;
+  `lastVerificationId` and `runningVerificationId` from its latest verification in any status.
+- `decide` locks the row of `recommendation` with `PESSIMISTIC_WRITE` through `RecommendationStatusEntity`, which
+  maps only the root table: a lock through the JOINED entity would also lock the kind table (Hibernate's follow-on
+  locking), which needs an `UPDATE` grant that `svc_api` does not have and should not get. Then it compares
+  `expectedStatus`, sets `qopt.status_reason`, changes the status and flushes; the trigger checks the transition and
+  writes the history with user and reason. A stale `expectedStatus`, a decision that would not change the status and a
+  transition the trigger refuses (SQLSTATE 23514) answer 409 `DECISION_CONFLICT` with `currentStatus`, `decidedBy`
+  and `decidedAt` of the last history row. REJECT without a reason of 10 characters and ACCEPT without the verdict
+  IMPROVES of the latest finished verification answer 422.
+- The title of a problem is built from its evidence ("Repeated queries on visits", "Full scan of owners"); the search
+  covers query text, endpoint and place in code, so the table name of the title is found through the query text.
+  `callPath` has one entry, because the collector records one application frame per statement. `noSuggestionReason`
+  is always null and `FullScanEvidence.plan` is left out: neither is stored by the worker yet.
 
 ## Errors
 Every error is `application/problem+json` with `status`, `title`, `code` (`ErrorCode` of `qopt-service-commons`) and

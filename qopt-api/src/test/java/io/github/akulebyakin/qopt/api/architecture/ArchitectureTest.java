@@ -50,7 +50,8 @@ class ArchitectureTest {
             .whereLayer("Persistence").mayOnlyBeAccessedByLayers("Service", "Persistence");
 
     /**
-     * {@code web} depends only on {@code service}, its DTOs and the shared API types, never on configuration; from the
+     * {@code web} depends only on {@code service}, its DTOs and the shared API types (Jackson annotations included, for
+     * optional members that are left out instead of sent as null), never on configuration; from the
      * security package only the access annotations ({@link Allowed}, {@link OpenToGuests}) and the matrix
      * ({@link Action}).
      */
@@ -59,7 +60,7 @@ class ArchitectureTest {
             .should().onlyDependOnClassesThat(JavaClass.Predicates.resideInAnyPackage(
                     ROOT + ".*.web..", ROOT + ".*.service..", ROOT + ".error..", ROOT,
                     "io.github.akulebyakin.qopt.commons..", "java..", "jakarta..", "org.springframework..",
-                    "io.swagger.v3.oas.annotations..")
+                    "io.swagger.v3.oas.annotations..", "com.fasterxml.jackson.annotation..")
                     .or(JavaClass.Predicates.belongToAnyOf(Allowed.class, OpenToGuests.class, Action.class)));
 
     /**

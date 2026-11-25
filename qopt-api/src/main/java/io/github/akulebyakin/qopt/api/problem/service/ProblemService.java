@@ -1,0 +1,113 @@
+package io.github.akulebyakin.qopt.api.problem.service;
+
+import java.time.Clock;
+import java.util.List;
+
+import io.github.akulebyakin.qopt.api.error.ApiException;
+import io.github.akulebyakin.qopt.api.problem.persistence.FullScanEvidenceEntity;
+import io.github.akulebyakin.qopt.api.problem.persistence.NPlusOneEvidenceEntity;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemCriteria;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemListView;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemRepository;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemRow;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemSort;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProjectFacts;
+import io.github.akulebyakin.qopt.api.problem.persistence.RequestSample;
+import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+
+import org.springframework.data.domain.Page;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Problems of a project (operations {@code listProblems} and {@code getProblem}), ported from the platform's
+ * {@code ProblemBrowser}. Read-only transactions with a fixed number of statements: the list sends the project facts,
+ * the page and the count; the detail sends the row and, for N+1, the sample request.
+ */
+@Service
+public class ProblemService {
+
+    /** {@code analysis_run.full_scan_status} when the analysis had no database copy (I-03). */
+    static final String FULL_SCAN_SKIPPED = "SKIPPED";
+
+    private static final double NANOS_PER_MILLI = 1_000_000d;
+
+    private final ProblemRepository problems;
+    private final Clock clock;
+
+    public ProblemService(ProblemRepository problems, Clock clock) {
+        this.problems = problems;
+        this.clock = clock;
+    }
+
+    /**
+     * One page of the problems of a project.
+     *
+     * @throws ApiException {@code NOT_FOUND} when the project does not exist
+     */
+    @Transactional(readOnly = true)
+    public ProblemPage listProblems(long projectId, ProblemFilter filter) {
+        ProjectFacts facts = problems.projectFacts(projectId);
+        if (!facts.getProjectExists()) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "project " + projectId + " does not exist");
+        }
+        ProblemCriteria criteria = new ProblemCriteria(projectId, filter.endpoint(), filter.type(), filter.status(),
+                filter.period() == null ? null : clock.instant().minus(filter.period()), filter.search(),
+                filter.byCalls() ? ProblemSort.CALLS : ProblemSort.SHARE, filter.ascending(), filter.page(),
+                filter.size());
+        Page<ProblemRow> page = problems.search(criteria);
+        List<ProblemItem> items = page.getContent().stream().map(ProblemService::summary).toList();
+        return new ProblemPage(items, facts.getHasQueries(), FULL_SCAN_SKIPPED.equals(facts.getFullScanStatus()),
+                filter.page(), filter.size(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    /**
+     * One problem with its evidence.
+     *
+     * @throws ApiException {@code NOT_FOUND} when the problem does not exist
+     */
+    @Transactional(readOnly = true)
+    public ProblemDetails getProblem(long problemId) {
+        ProblemRow row = problems.findRow(problemId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "problem " + problemId + " does not exist"));
+        ProblemListView view = row.problem();
+        ProblemItem summary = summary(row);
+        ProblemDetails.NPlusOneFacts nPlusOne = null;
+        ProblemDetails.FullScanFacts fullScan = null;
+        if (view.getType() == ProblemType.N_PLUS_ONE) {
+            nPlusOne = nPlusOne(row.nPlusOne(), problems.requestSample(problemId, view.getLastRunId()));
+        } else if (row.fullScan() != null) {
+            FullScanEvidenceEntity evidence = row.fullScan();
+            fullScan = new ProblemDetails.FullScanFacts(evidence.getTableName(), evidence.getTableRows(),
+                    evidence.getPlanRows(), evidence.getScanFilter());
+        }
+        List<String> callPath = summary.placeInCode() == null ? List.of() : List.of(summary.placeInCode());
+        return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
+                ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan);
+    }
+
+    private static ProblemDetails.NPlusOneFacts nPlusOne(NPlusOneEvidenceEntity evidence, RequestSample sample) {
+        int repeated = evidence == null ? (int) sample.repeated().stream().filter(Boolean::booleanValue).count()
+                : evidence.getRepeatMax();
+        return new ProblemDetails.NPlusOneFacts(repeated, sample.statements(),
+                sample.threshold() == null ? 0 : sample.threshold(),
+                evidence == null ? null : evidence.getAffectedRequests(), sample.repeated());
+    }
+
+    static ProblemItem summary(ProblemRow row) {
+        ProblemListView view = row.problem();
+        NPlusOneEvidenceEntity nPlusOne = row.nPlusOne();
+        FullScanEvidenceEntity fullScan = row.fullScan();
+        String scannedTable = fullScan == null ? null : fullScan.getTableName();
+        return new ProblemItem(view.getProblemId(), view.getType(), view.getStatus(),
+                ProblemTexts.title(view.getType(), view.getStatementSql(), scannedTable),
+                ProblemTexts.summary(view.getType(), nPlusOne == null ? null : nPlusOne.getRepeatMax(),
+                        fullScan == null ? null : fullScan.getTableRows()),
+                view.getEndpoint(), ProblemTexts.placeInCode(view.getClassName(), view.getMethodName()),
+                view.getCalls() == null ? 0 : view.getCalls(),
+                view.getShareOfEndpointTime() == null ? 0 : view.getShareOfEndpointTime(),
+                view.getTotalDurationNs() == null ? 0 : view.getTotalDurationNs() / NANOS_PER_MILLI,
+                view.getLastDetectedAt());
+    }
+}

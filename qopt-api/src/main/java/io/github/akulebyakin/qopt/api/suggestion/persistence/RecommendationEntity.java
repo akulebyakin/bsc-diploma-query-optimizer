@@ -27,7 +27,8 @@ import org.hibernate.type.SqlTypes;
 /**
  * Table {@code recommendation} (a "suggestion" in the contract) with one table per kind, mapped as JOINED inheritance
  * with the discriminator column {@code kind} (ADR 0016). Created by the worker; the API changes only the status (a
- * decision, step B9), so every other column is not updatable. The status history is written by a trigger.
+ * decision, step B9, through {@link RecommendationStatusEntity}), so every other column is not updatable. The status
+ * history is written by a trigger.
  */
 @Entity
 @Table(name = "recommendation")
