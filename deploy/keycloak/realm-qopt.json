@@ -1,0 +1,183 @@
+{
+  "realm": "qopt",
+  "enabled": true,
+  "displayName": "Query Optimizer",
+  "displayNameHtml": "Query Optimizer",
+  "loginTheme": "qopt",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": false,
+  "resetPasswordAllowed": true,
+  "verifyEmail": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "internationalizationEnabled": false,
+  "passwordPolicy": "length(12) and notUsername and passwordHistory(3) and hashAlgorithm(argon2)",
+  "bruteForceProtected": true,
+  "bruteForceStrategy": "MULTIPLE",
+  "permanentLockout": false,
+  "maxTemporaryLockouts": 0,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "clients": [
+    {
+      "clientId": "qopt-api",
+      "name": "Query Optimizer API (backend for frontend)",
+      "description": "Browser sign-in for the SPA. qopt-api is the OAuth client; tokens stay on the server (ADR 0019).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${QOPT_API_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["${QOPT_API_REDIRECT_URI}"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${QOPT_API_POST_LOGOUT_REDIRECT_URI}",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": [],
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "qopt-scripts",
+      "name": "Experiment scripts",
+      "description": "Client credentials for experiment scripts; the platform maps the service account to a user (ADR 0019).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${QOPT_SCRIPTS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {},
+      "defaultClientScopes": ["acr", "roles", "basic", "service_account"],
+      "optionalClientScopes": [],
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "qopt-api-admin",
+      "name": "Query Optimizer user administration",
+      "description": "Client credentials used by qopt-api for the Keycloak Admin API (SCR-13): manage-users and view-users only.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${QOPT_API_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {},
+      "defaultClientScopes": ["acr", "roles", "basic", "service_account", "kc-admin-api"],
+      "optionalClientScopes": [],
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "grafana",
+      "name": "Grafana",
+      "description": "Grafana generic OAuth sign-in (ADR 0023). Client roles grafana-admin and grafana-viewer map to Grafana roles.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${GRAFANA_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["${GRAFANA_REDIRECT_URI}"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${GRAFANA_POST_LOGOUT_REDIRECT_URI}"
+      },
+      "protocolMappers": [
+        {
+          "name": "grafana client roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "grafana",
+            "claim.name": "grafana_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": [],
+      "fullScopeAllowed": false
+    }
+  ],
+  "roles": {
+    "client": {
+      "grafana": [
+        {
+          "name": "grafana-admin",
+          "description": "Grafana Admin role (dashboards, data sources, alert rules).",
+          "composite": false,
+          "clientRole": true
+        },
+        {
+          "name": "grafana-viewer",
+          "description": "Grafana Viewer role (read-only dashboards).",
+          "composite": false,
+          "clientRole": true
+        }
+      ]
+    }
+  },
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "qopt-api-admin",
+        "roles": ["manage-users", "view-users"]
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "service-account-qopt-api-admin",
+      "enabled": true,
+      "serviceAccountClientId": "qopt-api-admin",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users"]
+      }
+    }
+  ]
+}
