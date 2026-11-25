@@ -26,6 +26,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Repository
 public class AnalysisRepository {
 
+    /** First key of the advisory lock that serialises the analysis runs of one project (second key: project id). */
+    static final int ANALYSIS_LOCK_CLASS = 0x51_4F_50_41;
+
+
     /**
      * The collected statements with their shared values joined back (V7 stores SQL text, fingerprint, endpoint and
      * code location once and references them). Column names are those of the analysis model; PostgreSQL inlines
@@ -198,7 +202,9 @@ public class AnalysisRepository {
     @Transactional
     public AnalysisRun saveRun(AnalysisRun run, Long snapshotId, List<ProblemDraft> drafts) {
         long projectId = run.projectId();
-        jdbc.queryForObject("SELECT id FROM project WHERE id = ? FOR UPDATE", Long.class, projectId);
+        // one analysis per project at a time; a transaction-level advisory lock serialises runs without needing the
+        // UPDATE right on project that SELECT ... FOR UPDATE would require (V14 grants svc_worker SELECT only)
+        jdbc.query("SELECT pg_advisory_xact_lock(?, ?)", rs -> null, ANALYSIS_LOCK_CLASS, Math.toIntExact(projectId));
         Long runId = jdbc.queryForObject("""
                 INSERT INTO analysis_run (project_id, snapshot_id, started_at, finished_at, statements, requests,
                                           n_plus_one_threshold, full_scan_row_threshold, full_scan_status,

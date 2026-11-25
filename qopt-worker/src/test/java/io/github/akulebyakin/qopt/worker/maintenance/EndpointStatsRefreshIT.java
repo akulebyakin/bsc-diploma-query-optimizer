@@ -7,7 +7,6 @@ import io.github.akulebyakin.qopt.worker.testsupport.AbstractWorkerIT;
 import io.github.akulebyakin.qopt.worker.testsupport.TestBatches;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.UncategorizedSQLException;
 
 /**
@@ -16,14 +15,13 @@ import org.springframework.jdbc.UncategorizedSQLException;
  */
 class EndpointStatsRefreshIT extends AbstractWorkerIT {
 
-    @Autowired
-    EndpointStatsRefresh refresh;
-
     @Test
     void refreshesTheViewWithTheWorkerRole() {
         long project = fixtures.project("stats");
         fixtures.batch(project, TestBatches.twoStatements());
 
+        // the scheduled job is off in the test configuration; the refresh runs on the worker's own connection
+        EndpointStatsRefresh refresh = new EndpointStatsRefresh(jdbc);
         refresh.refresh();   // first refresh: the view was created WITH NO DATA
         refresh.refresh();   // then a concurrent one
 
