@@ -39,7 +39,7 @@
     <qopt.build.jdk>[25,)</qopt.build.jdk>
 
     <!-- pinned versions (ADR 0007, ADR 0008) -->
-    <spring-boot3.version>3.5.16</spring-boot3.version>
+    <spring-boot3.version>4.2.0</spring-boot3.version>
     <spring-boot4.version>4.1.2</spring-boot4.version>
     <datasource-proxy.version>1.11.1</datasource-proxy.version>
     <commons-math3.version>3.6.1</commons-math3.version>
