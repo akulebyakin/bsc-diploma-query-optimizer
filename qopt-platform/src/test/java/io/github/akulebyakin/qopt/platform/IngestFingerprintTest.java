@@ -3,7 +3,7 @@ package io.github.akulebyakin.qopt.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akulebyakin.qopt.ingest.batch.StatementFingerprints;
-import io.github.akulebyakin.qopt.platform.analysis.Fingerprints;
+import io.github.akulebyakin.qopt.worker.analysis.Fingerprints;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.ForAll;
@@ -13,8 +13,8 @@ import net.jqwik.api.Provide;
 /**
  * qopt-ingest computes the fingerprint when it stores a statement, with a copy of the analysis function, so that the
  * ingest service does not depend on the analysis code (step B4). Both must agree; otherwise statements stored by
- * ingest and statements grouped by the analysis would fall into different groups. When step B5 moves the analysis to
- * qopt-worker, this test moves with {@code Fingerprints}.
+ * ingest and statements grouped by the analysis (qopt-worker) would fall into different groups. Step B11 moves the
+ * function into qopt-service-commons and this test with it.
  */
 class IngestFingerprintTest {
 
