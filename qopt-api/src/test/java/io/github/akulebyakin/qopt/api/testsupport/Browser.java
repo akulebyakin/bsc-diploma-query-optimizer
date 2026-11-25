@@ -19,7 +19,9 @@ import java.util.stream.Collectors;
 /**
  * A minimal browser for the sign-in round trip over real HTTP: follows no redirects on its own, keeps cookies per host
  * and port (also {@code Secure} ones, because the test runs over plain HTTP on localhost, which browsers treat as a
- * secure context), and fills in Keycloak's login form.
+ * secure context), and fills in Keycloak's login form. Requests to Keycloak's browser host
+ * ({@link TestSecrets#KEYCLOAK_BROWSER_HOST}, which does not resolve) are sent to {@code localhost}, the way a host
+ * entry would do it for a real browser; cookies stay filed under the address the page used.
  */
 public final class Browser {
 
@@ -125,14 +127,16 @@ public final class Browser {
 
     private HttpResponse<String> send(HttpRequest.Builder builder) {
         HttpRequest draft = builder.build();
-        Map<String, String> jar = cookies.getOrDefault(origin(draft.uri()), Map.of());
+        URI address = draft.uri();
+        Map<String, String> jar = cookies.getOrDefault(origin(address), Map.of());
         if (!jar.isEmpty()) {
             builder.header("Cookie", jar.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
                     .collect(Collectors.joining("; ")));
         }
+        builder.uri(resolveHost(address));
         try {
             HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            response.headers().allValues("Set-Cookie").forEach(header -> store(response.uri(), header));
+            response.headers().allValues("Set-Cookie").forEach(header -> store(address, header));
             return response;
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -140,6 +144,15 @@ public final class Browser {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The browser host of Keycloak is reached on {@code localhost}; every other address is used as it is. */
+    static URI resolveHost(URI uri) {
+        if (!TestSecrets.KEYCLOAK_BROWSER_HOST.equals(uri.getHost())) {
+            return uri;
+        }
+        return URI.create(uri.toString().replaceFirst(Pattern.quote("//" + TestSecrets.KEYCLOAK_BROWSER_HOST),
+                "//localhost"));
     }
 
     private void store(URI uri, String header) {

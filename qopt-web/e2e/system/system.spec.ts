@@ -1,0 +1,210 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  AppShell,
+  ProblemDetails,
+  ProblemsPage,
+  ProjectsPage,
+  RegisterProjectDialog,
+  VerificationPage,
+  VerifyPage,
+} from '../pages';
+import { SessionApi } from './support/api';
+import { newPassword, systemEnv } from './support/env';
+import { signInThroughKeycloak } from './support/keycloak';
+import { spikeBatches } from './support/petclinic';
+
+/**
+ * System test (B12): the production SPA on qopt-api, qopt-ingest and qopt-worker of the Docker Compose stack, with
+ * sign-in through Keycloak. The steps run in order in one browser and build on each other.
+ */
+test.describe.configure({ mode: 'serial' });
+
+interface CurrentUser {
+  email: string;
+  roles: string[];
+}
+
+interface AnalysisSummary {
+  fullScanStatus: string;
+  problemsDetected: number;
+  snapshotId: number | null;
+}
+
+interface ProblemDetail {
+  id: number;
+  title: string;
+  query: string;
+}
+
+interface Verification {
+  id: number;
+  status: string;
+}
+
+let context: BrowserContext;
+let page: Page;
+const admin = { email: systemEnv.adminEmail, password: systemEnv.adminTemporaryPassword };
+// a second account for the work the administrator may not do (database copy: DBA; verification: developer)
+const engineer = {
+  email: `engineer.${Date.now()}@example.org`,
+  password: newPassword(),
+  roles: ['DEVELOPER', 'TECH_LEAD', 'DBA'],
+};
+const project = { id: 0, name: `Spring PetClinic ${Date.now()}`, accessKey: '' };
+const FINAL = ['DONE', 'FAILED', 'REFUSED', 'CANCELLED'];
+
+async function openBrowser(browser: Browser): Promise<void> {
+  context = await browser.newContext();
+  page = await context.newPage();
+}
+
+test.beforeAll(async ({ browser }) => openBrowser(browser));
+test.afterAll(async () => context.close());
+
+test('the first administrator signs in through Keycloak and replaces the temporary password', async () => {
+  // a guest is sent to SCR-01; the session check answers 204, not 401
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/sign-in/);
+
+  admin.password = await signInThroughKeycloak(page, admin.email, admin.password, newPassword());
+  expect(admin.password, 'Keycloak asked for a new password').not.toBe(systemEnv.adminTemporaryPassword);
+
+  const session = await SessionApi.of(page).get<CurrentUser>('/session');
+  expect(session.email).toBe(admin.email);
+  expect(session.roles).toContain('ADMINISTRATOR');
+});
+
+test('sign-out ends the session in the application and in Keycloak', async () => {
+  await new AppShell(page).signOut();
+  // the sign-out form posts _csrf to /logout; Keycloak's end-session endpoint returns to the application
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  expect((await page.context().request.get('/api/v1/session')).status()).toBe(204);
+
+  // no single sign-on session is left: Keycloak shows its login form again; the new password works
+  await signInThroughKeycloak(page, admin.email, admin.password, newPassword());
+  expect((await SessionApi.of(page).get<CurrentUser>('/session')).email).toBe(admin.email);
+});
+
+test('the administrator registers PetClinic and adds an engineer', async () => {
+  // SCR-03: the access key is shown once
+  await page.goto('/projects');
+  const projects = new ProjectsPage(page);
+  await expect(projects.heading).toBeVisible();
+  // a fresh installation has no project: the empty state offers the same action as the page header
+  await projects.registerButton.first().click();
+  const dialog = new RegisterProjectDialog(page);
+  await expect(dialog.form).toBeVisible();
+  await dialog.submit(project.name);
+  await expect(dialog.keyDialog).toBeVisible();
+  project.accessKey = await dialog.accessKey.inputValue();
+  expect(project.accessKey.length).toBeGreaterThan(20);
+  await dialog.continueButton.click();
+  await expect(page).toHaveURL(/\/projects\/\d+\//);
+  project.id = Number(/\/projects\/(\d+)\//.exec(page.url())?.[1]);
+
+  // SCR-13 through the API: the account is created in Keycloak with a temporary password
+  await SessionApi.of(page).post('/users', {
+    email: engineer.email,
+    fullName: 'System Engineer',
+    roles: engineer.roles,
+    temporaryPassword: engineer.password,
+  });
+  await new AppShell(page).signOut();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+});
+
+test('the engineer registers the database copy and the collector sends PetClinic batches', async ({
+  playwright,
+}) => {
+  engineer.password = await signInThroughKeycloak(page, engineer.email, engineer.password, newPassword());
+  const api = SessionApi.of(page);
+  if (systemEnv.snapshotFile) {
+    await api.post(`/projects/${project.id}/snapshots`, { fileName: systemEnv.snapshotFile });
+  }
+
+  // the collector's view: the real ingest endpoint with the project key, no session
+  const collector = await playwright.request.newContext({ baseURL: systemEnv.baseUrl });
+  for (const batch of spikeBatches()) {
+    const response = await collector.post('/api/v1/ingest/batches', {
+      data: batch,
+      headers: { Authorization: `Bearer ${project.accessKey}` },
+    });
+    expect(response.status(), await response.text()).toBe(202);
+  }
+  await collector.dispose();
+
+  // qopt-worker analyses after the Kafka event; with the copy: 1 N+1 and 2 full scans (PetClinicAnalysisIT)
+  const expected = systemEnv.snapshotFile ? 3 : 1;
+  await expect
+    .poll(
+      async () => {
+        const response = await page.context().request.get(`/api/v1/projects/${project.id}/analyses/latest`);
+        if (response.status() !== 200) return -1;
+        return ((await response.json()) as AnalysisSummary).problemsDetected;
+      },
+      { timeout: 180_000, intervals: [2_000], message: 'problems detected by the latest analysis' },
+    )
+    .toBeGreaterThanOrEqual(expected);
+});
+
+test('projects and problems show the analysed data', async () => {
+  await page.goto('/projects');
+  const projects = new ProjectsPage(page);
+  await expect(projects.table.getByRole('row', { name: new RegExp(project.name) })).toBeVisible();
+
+  const problems = new ProblemsPage(page);
+  await problems.goto(project.id);
+  await expect(problems.heading).toBeVisible();
+  await expect(problems.rows).toHaveCount(systemEnv.snapshotFile ? 3 : 1);
+  // the N+1 on visits of PetClinicAnalysisIT: 17 repeats at most, found in OwnerController.processFindForm()
+  const nPlusOne = problems.rows.filter({ hasText: 'Repeated queries on visits' });
+  await expect(nPlusOne).toContainText('17 repeated queries per request');
+  await expect(nPlusOne).toContainText('OwnerController.processFindForm()');
+  if (systemEnv.snapshotFile) {
+    await problems.filter('Type', 'Full table scan');
+    await expect(problems.rows).toHaveCount(2);
+  }
+});
+
+test('a verification of the index suggestion reaches a final status', async () => {
+  test.skip(!systemEnv.snapshotFile, 'needs a database copy (QOPT_SYSTEM_SNAPSHOT)');
+  // Of the two full scans on owners, the count statement: its recorded parameter shapes match its placeholders.
+  // The list statement of the spike data carries a second shape for the masked ESCAPE literal, which the worker
+  // refuses to replay (REFUSED, a final status too, seen on 2026-11-25).
+  const api = SessionApi.of(page);
+  const list = await api.get<{ items: { id: number }[] }>(`/projects/${project.id}/problems?type=FULL_SCAN`);
+  const details = await Promise.all(list.items.map((p) => api.get<ProblemDetail>(`/problems/${p.id}`)));
+  const count = details.find((p) => p.query.startsWith('select count('));
+  expect(count, 'full scan of the owner count statement').toBeDefined();
+
+  await page.goto(`/projects/${project.id}/problems/${count!.id}?view=full`);
+  const problem = ProblemDetails.fullPage(page, count!.title);
+  await expect(problem.title).toBeVisible();
+  await problem.verify.click();
+
+  const verify = new VerifyPage(page);
+  await expect(verify.heading).toBeVisible();
+  // the copy registered above, shown by its name without the extension
+  const copyName = systemEnv.snapshotFile.replace(/\.dump$/, '');
+  const copy = verify.databaseCopy.locator('option', { hasText: copyName });
+  await verify.databaseCopy.selectOption({ label: (await copy.textContent()) ?? copyName });
+  await verify.start.click();
+
+  const progress = new VerificationPage(page);
+  await expect(page).toHaveURL(/\/verifications\/\d+/);
+  const id = Number(/\/verifications\/(\d+)/.exec(page.url())?.[1]);
+  // restore of the copy, warm-up and measured runs on the worker
+  await expect
+    .poll(async () => (await SessionApi.of(page).get<Verification>(`/verifications/${id}`)).status, {
+      timeout: 8 * 60_000,
+      intervals: [5_000],
+      message: `status of verification ${id}`,
+    })
+    .toMatch(new RegExp(`^(${FINAL.join('|')})$`));
+  const final = (await SessionApi.of(page).get<Verification>(`/verifications/${id}`)).status;
+  test.info().annotations.push({ type: 'verification', description: `${id}: ${final}` });
+  // the count statement on the 20,000-owner copy is replayed and measured (DONE on 2026-11-25, about 13 s)
+  expect(final, 'final status of the verification').toBe('DONE');
+  await page.reload();
+  await expect(progress.resultHeading).toBeVisible();
+});

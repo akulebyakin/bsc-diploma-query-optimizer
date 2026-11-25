@@ -52,10 +52,10 @@ public abstract class AbstractApiIT {
         registry.add("spring.data.redis.port", SessionStore::port);
         registry.add("spring.data.redis.password", () -> SessionStore.PASSWORD);
         registry.add("spring.kafka.bootstrap-servers", EventBroker::bootstrapServers);
-        registry.add("spring.security.oauth2.client.registration.keycloak.client-secret",
-                () -> IdentityProvider.API_CLIENT_SECRET);
-        registry.add("spring.security.oauth2.client.provider.keycloak.issuer-uri", IdentityProvider::issuer);
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", IdentityProvider::issuer);
+        // the issuer is the browser address, which this service cannot resolve; it calls Keycloak on the back channel
+        registry.add("qopt.security.oidc.issuer-uri", IdentityProvider::issuer);
+        registry.add("qopt.security.oidc.back-channel-url", IdentityProvider::serverUrl);
+        registry.add("qopt.security.oidc.client-secret", () -> IdentityProvider.API_CLIENT_SECRET);
         registry.add("qopt.security.keycloak-admin.server-url", IdentityProvider::serverUrl);
         registry.add("qopt.security.keycloak-admin.client-secret", () -> IdentityProvider.ADMIN_CLIENT_SECRET);
         registry.add("qopt.security.scripts.account-email", () -> SCRIPTS_ACCOUNT_EMAIL);

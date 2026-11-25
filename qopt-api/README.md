@@ -136,9 +136,10 @@ Keycloak user in again until it signs out at Keycloak or the session expires. Ba
 | `QOPT_DB_URL` | `jdbc:postgresql://localhost:55433/qopt` | platform database |
 | `QOPT_DB_API_USER` | `qopt_api` | database role, member of `svc_api` (migration V14) |
 | `QOPT_DB_API_PASSWORD` | none | password of that role; the service refuses to start without it |
-| `QOPT_OIDC_ISSUER_URI` | `http://localhost:8180/realms/qopt` | realm issuer, for the OAuth client and the resource server; must be reachable at start-up |
+| `QOPT_OIDC_ISSUER_URI` | `http://localhost:8180/realms/qopt` | realm address in the browser: authorization and end-session endpoints, and the `iss` every ID and access token must carry; never called by the service |
+| `QOPT_KEYCLOAK_URL` | none | Keycloak base address as the service sees it (`http://keycloak:8080` in Docker Compose): token, key set, user-info (issuer path appended) and Admin API calls; empty = the issuer's address |
 | `QOPT_API_CLIENT_SECRET` | none | secret of the Keycloak client `qopt-api` |
-| `QOPT_KEYCLOAK_URL`, `QOPT_API_ADMIN_CLIENT_SECRET` | none | Keycloak Admin API through the client `qopt-api-admin` |
+| `QOPT_API_ADMIN_CLIENT_SECRET` | none | Keycloak Admin API through the client `qopt-api-admin` (needs `QOPT_KEYCLOAK_URL`) |
 | `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` | none | first administrator (e-mail, temporary password) |
 | `QOPT_SCRIPTS_ACCOUNT_EMAIL` | none | platform account of the `qopt-scripts` tokens |
 | `QOPT_REDIS_HOST`, `QOPT_REDIS_PORT`, `QOPT_REDIS_PASSWORD` | `localhost`, `6379`, none | session store |

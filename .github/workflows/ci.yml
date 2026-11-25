@@ -356,3 +356,38 @@ jobs:
           name: image-scan
           path: target/image-scan/
           if-no-files-found: warn
+  # system: the production images on the Docker Compose stack (docker-compose.yml) and the Playwright system test in
+  #   qopt-web/e2e/system (step B12): sign-in through Keycloak with the first administrator (temporary password
+  #   replaced), sign-out, projects and problems from PetClinic-shaped batches sent to the real ingest endpoint, a
+  #   database copy from the bench data, and a verification that reaches a final status. scripts/system/system-test.sh
+  #   starts the stack under its own project name, runs the test and tears the stack down; service logs on failure.
+  system:
+    name: system (compose stack, Keycloak sign-in, Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: qopt-web/package-lock.json
+      - name: Install the system test (Playwright, Chromium)
+        working-directory: qopt-web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Build the images (qopt-migrate, qopt-api, qopt-ingest, qopt-worker, qopt-web)
+        run: scripts/docker/build-images.sh
+      - name: Start the stack and run the system test
+        run: scripts/system/system-test.sh
+      - name: Keep the Playwright report, traces and service logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-test
+          path: |
+            qopt-web/playwright-report/system/
+            qopt-web/test-results/system/
+            qopt-web/test-results/system-logs/
+          if-no-files-found: warn

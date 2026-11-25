@@ -15,6 +15,8 @@ import io.github.akulebyakin.qopt.api.testsupport.TestSecrets;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
 
@@ -31,6 +33,25 @@ class BrowserSignInIT extends AbstractApiIT {
 
     @Autowired
     FindByIndexNameSessionRepository<? extends Session> sessions;
+
+    @Autowired
+    ClientRegistrationRepository registrations;
+
+    @Test
+    void theBrowserUsesTheIssuerAddressAndTheServiceTheBackChannel() {
+        // the browser address does not resolve for the service: every sign-in test below proves that the service
+        // neither discovers endpoints from the issuer nor calls it (the gap of the Docker Compose stack, B12)
+        assertThat(IdentityProvider.issuer()).startsWith("http://" + TestSecrets.KEYCLOAK_BROWSER_HOST + ":");
+        ClientRegistration.ProviderDetails provider = registrations.findByRegistrationId("keycloak")
+                .getProviderDetails();
+        String backChannel = IdentityProvider.serverUrl() + "/realms/" + IdentityProvider.REALM;
+
+        assertThat(provider.getIssuerUri()).isEqualTo(IdentityProvider.issuer());
+        assertThat(provider.getAuthorizationUri()).startsWith(IdentityProvider.issuer() + "/");
+        assertThat(provider.getTokenUri()).startsWith(backChannel + "/");
+        assertThat(provider.getJwkSetUri()).startsWith(backChannel + "/");
+        assertThat(provider.getUserInfoEndpoint().getUri()).startsWith(backChannel + "/");
+    }
 
     @Test
     void theAuthorizationRequestUsesPkceAndTheRegisteredRedirectUri() {

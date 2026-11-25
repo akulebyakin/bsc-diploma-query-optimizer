@@ -53,23 +53,6 @@ spring:
   # Redis caches (ADR 0022), configured in CacheConfig
   cache:
     type: redis
-  # Keycloak (ADR 0019, docs/backend/keycloak.md section 5). The issuer is the realm URL as Keycloak announces it
-  # (KC_HOSTNAME + /realms/qopt); it must be reachable from this service.
-  security:
-    oauth2:
-      client:
-        registration:
-          keycloak:
-            client-id: ${QOPT_API_CLIENT_ID:qopt-api}
-            client-secret: ${QOPT_API_CLIENT_SECRET:}
-            authorization-grant-type: authorization_code
-            scope: openid,profile,email
-        provider:
-          keycloak:
-            issuer-uri: ${QOPT_OIDC_ISSUER_URI:http://localhost:8180/realms/qopt}
-      resourceserver:
-        jwt:
-          issuer-uri: ${QOPT_OIDC_ISSUER_URI:http://localhost:8180/realms/qopt}
 
 server:
   port: ${QOPT_API_PORT:8080}
@@ -96,6 +79,16 @@ qopt:
     sign-in-page: /sign-in                    # refusals go to /sign-in?error=<code>
     after-sign-in: /
     after-sign-out: "{baseUrl}/"              # must equal QOPT_API_POST_LOGOUT_REDIRECT_URI in the realm
+    # Keycloak (ADR 0019, docs/backend/keycloak.md section 5), configured without OpenID discovery
+    # (IdentityProviderConfig): the browser is sent to the issuer address, token, key and user-info calls go to the
+    # back-channel address (QOPT_KEYCLOAK_URL + the issuer's path), and every token must carry the issuer as iss.
+    # Empty back-channel URL = the issuer address (production, where both are the public address).
+    oidc:
+      issuer-uri: ${QOPT_OIDC_ISSUER_URI:http://localhost:8180/realms/qopt}
+      back-channel-url: ${QOPT_KEYCLOAK_URL:}
+      client-id: ${QOPT_API_CLIENT_ID:qopt-api}
+      client-secret: ${QOPT_API_CLIENT_SECRET:}
+      scopes: openid,profile,email
     scripts:
       client-id: qopt-scripts
       account-email: ${QOPT_SCRIPTS_ACCOUNT_EMAIL:}

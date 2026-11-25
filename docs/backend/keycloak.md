@@ -138,6 +138,14 @@ Generate secrets with `openssl rand -hex 32`. In production Coolify injects them
 - Bearer: only tokens with `azp = qopt-scripts` are accepted; a `qopt-api-admin` token gets 401.
 - Tests: `qopt-api/src/test/.../testsupport/IdentityProvider` starts `keycloak/keycloak:26.8.2` with this realm file
   (copied to the test class path by the Maven build) and the theme.
+- **Two addresses (B12).** `qopt-api` does not use OpenID discovery (`IdentityProviderConfig`, `OidcProperties`):
+  the authorization and end-session endpoints are on the browser address `QOPT_OIDC_ISSUER_URI`
+  (`.../protocol/openid-connect/auth`, `.../logout`); token, JWK set and user-info calls go to `QOPT_KEYCLOAK_URL` plus
+  the issuer's path (`http://keycloak:8080/realms/qopt/...` in Docker Compose); ID tokens and Bearer tokens must carry
+  the browser issuer as `iss`. Keycloak issues tokens with the `KC_HOSTNAME` issuer on either address. In production
+  both may be the public address (empty `QOPT_KEYCLOAK_URL`). The Testcontainer runs with `KC_HOSTNAME` on the
+  unresolvable host `keycloak.invalid` and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`; only the test browser maps that
+  host to `localhost`, so every sign-in IT shows that the service never calls the browser address.
 
 ## 6. Check (`scripts/keycloak/check-realm.sh`)
 

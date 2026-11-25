@@ -77,6 +77,11 @@ the mock server only):
 Client configuration: `VITE_API_BASE_URL` and `VITE_API_MOCK` in `qopt-web/.env.development`; local overrides go to
 `qopt-web/.env.local` (see `qopt-web/.env.example`).
 
+On the real API instead of the mock: start the Docker Compose stack with `QOPT_PUBLIC_URL=http://localhost:5173` in
+`.env`, then `npm run dev:stack` (proxy to http://localhost:8088; `docs/frontend/README.md`, "Development against the
+local stack"). Sign in with the first administrator (`QOPT_ADMIN_USER`, temporary password `QOPT_ADMIN_PASSWORD`;
+Keycloak asks for a new one).
+
 ## 3. Tests
 Java unit tests, then unit and integration tests (Testcontainers, needs Docker):
 

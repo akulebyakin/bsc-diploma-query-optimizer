@@ -10,6 +10,14 @@ public final class TestSecrets {
 
     /** Port of the service under test; fixed before start because the realm's redirect URIs must name it. */
     public static final int APP_PORT = freePort();
+    /** Host port of Keycloak; fixed before start, because Keycloak's browser address (issuer) contains it. */
+    public static final int KEYCLOAK_PORT = freePort();
+    /**
+     * Host name of Keycloak in the browser. It does not resolve (reserved top-level domain {@code .invalid}), so a
+     * call of the service to the issuer address fails, as a call from a container to {@code localhost} of the host
+     * does in Docker Compose. Only {@link Browser} reaches it, by sending such requests to {@code localhost}.
+     */
+    public static final String KEYCLOAK_BROWSER_HOST = "keycloak.invalid";
 
     private TestSecrets() {
     }

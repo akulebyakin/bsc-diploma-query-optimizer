@@ -3,8 +3,8 @@ package io.github.akulebyakin.qopt.api.security;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Settings of sign-in and user administration ({@code qopt.security.*}, ADR 0019). The OAuth client and the resource
- * server use Spring Boot's own {@code spring.security.oauth2.*} properties.
+ * Settings of sign-in and user administration ({@code qopt.security.*}, ADR 0019). The Keycloak endpoints of the OAuth
+ * client and the resource server are {@link OidcProperties} ({@code qopt.security.oidc.*}).
  *
  * @param signInPage    route of the single page application's sign-in page; refusals are sent to
  *                      {@code <signInPage>?error=<code>}

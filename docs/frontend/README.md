@@ -39,12 +39,15 @@ npm run verify               # everything CI runs: format, lint, types, contract
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development server with the mock API (`.env.development`) |
+| `npm run dev:stack` | Development server on the real API of the local Docker Compose stack (`.env.stack`, proxy in `vite.config.ts`; see "Development against the local stack") |
 | `npm test` | Unit and component tests (Vitest, Testing Library, MSW in Node) |
 | `npm run test:coverage` | The same with V8 coverage (`coverage/`: HTML, LCOV, JSON summary); fails below 70% of lines |
 | `npm run test:e2e` | End-to-end tests (Playwright, Chromium; page objects in `e2e/pages/`, scenarios SC1-SC3 and error paths) against the built demo; run `npm run build:demo` first |
 | `npm run lint` / `npm run typecheck` / `npm run format:check` | ESLint (strict type-checked, jsx-a11y, layer rules), `tsc -b`, Prettier |
 | `npm run api:types` | Regenerates `src/shared/api/schema.gen.ts` from `docs/api/openapi.yaml`; `npm run api:check` fails when it is out of date |
-| `npm run build` | Production build that calls the real API (`.env.production`, `VITE_API_MOCK=false`) |
+| `npm run build` | Production build that calls the real API (`.env.production`, `VITE_API_MOCK=false`); the mock is left out (build constant), and so is `mockServiceWorker.js` (`vite.config.ts`) |
+| `npm run check:production` | `npm run build`, then `scripts/check-production-build.mjs`: fails if `dist/` contains the Mock Service Worker, its code or the demo session (also run by the image build) |
+| `npm run test:system` | System test against the running Docker Compose stack (`e2e/system/`); started by `scripts/system/system-test.sh`, see [docs/testing/README.md](../testing/README.md) |
 | `npm run build:demo` | Production build with the mock API (`.env.demo`), used by e2e tests, Lighthouse and the static demo |
 | `npm run build:pages` | Demo build for GitHub Pages (base path `/bsc-diploma-query-optimizer/`, `404.html` fallback) |
 | `npm run analyze` | Demo build plus the bundle treemap `dist/bundle-report.html` |
@@ -55,6 +58,21 @@ Configuration comes from Vite environment files (see [`qopt-web/.env.example`](.
 `VITE_API_BASE_URL` (default `/api/v1`) and `VITE_API_MOCK` (`true` = mock API in the browser). Nothing secret is
 configured on the client: the session is an HttpOnly cookie set by the platform, and the CSRF token is read from its
 cookie for each state-changing request.
+
+### Development against the local stack
+`npm run dev:stack` serves the SPA on http://localhost:5173 without the mock and forwards `/api`, `/oauth2`,
+`/login/oauth2` and `/logout` to the stack's reverse proxy (`QOPT_STACK_URL`, default `http://localhost:8088`). The
+Host header is kept, so `qopt-api` sends Keycloak the redirect address of the development server
+(`http://localhost:5173/login/oauth2/code/keycloak`) and returns there after sign-in and sign-out. Keycloak accepts only
+the redirect addresses the realm was imported with, so start the stack for this with `QOPT_PUBLIC_URL=http://localhost:5173`
+in `.env` (on a fresh volume: the realm is imported once), or add the two addresses to the client `qopt-api` in the
+Keycloak admin console. Checked on 2026-11-25: sign-in through Keycloak, `GET /api/v1/session` 200, sign-out back to
+`/sign-in` with the session ended (204).
+
+```bash
+docker compose up -d                                   # with QOPT_PUBLIC_URL=http://localhost:5173 in .env
+cd qopt-web && npm run dev:stack
+```
 
 ### Demo accounts (mock API only)
 The demo has no Keycloak (ADR 0019): "Continue to sign in" opens the demo sign-in page (`/demo-sign-in`), which lists
@@ -132,8 +150,8 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 | One command, in CI | `npm run verify`; job `web` in `.github/workflows/ci.yml` |
 
 ## Known limitations
-- The JSON API is a draft; the platform still has to implement it (ADR 0011). Until then the interface shows demo
-  data, not results of the platform.
+- The production build (`npm run build`, image `qopt-web`) calls the JSON API of `qopt-api` and signs in through
+  Keycloak; the system test (B12) runs it against the Docker Compose stack. The demo builds still show mock data.
 - The mock API keeps its data in the browser tab: a reload resets it, two tabs do not share it.
 - The Live view (SCR-15, US6.1) and the AI assistant block (US3.4) are not built (Should stories).
 - Usability sessions (spec section 9) have not been run on this interface yet.
