@@ -125,7 +125,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [ ] Wave 5: B8 projects, copies, users; B9 problems, suggestions; B10 verifications, analyses; B14 observability (B14 configuration part done: `deploy/`, `docs/backend/observability.md`)
 - [ ] Wave 6: B11 remove `qopt-platform`; B12 SPA on the real API, system test
 - [ ] Wave 7: B15 quality gates
-- [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation
+- [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation (B16 workflows and runbook written 2026-11-25: `deploy.yml`, `rollback.yml`, `docs/backend/deployment.md` section 8; not run on GitHub yet, waits for B13 compose files, B15 gates and the owner's Coolify set-up)
 - [ ] Owner: GitHub Actions billing; Coolify resource, domain, secrets, GHCR token; Telegram bot; NVD API key
 - [ ] After the review: T1 N+1 replay specs, T2 scenario documents (ADR 0026), T3 AI assistant (ADR 0027), T4 loop-closing evidence
 
