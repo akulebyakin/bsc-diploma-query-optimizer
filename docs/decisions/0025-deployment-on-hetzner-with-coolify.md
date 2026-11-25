@@ -1,6 +1,6 @@
 # ADR 0025: Deployment - Docker images in GitHub Container Registry, Hetzner VM with Coolify
 
-- Status: accepted (owner, 2026-11-25)
+- Status: accepted (owner, 2026-11-25); amended 2026-11-25 (step B16)
 - Date: 2026-11-25
 - Deciders: owner; architecture role
 
@@ -52,3 +52,11 @@ Option A.
   on push as a fallback, but without the gates.
 - Memory is tight (estimates in `docs/backend/architecture.md` section 12); replay containers are limited to 1 GB in
   production and the limit is recorded with each result.
+
+## Amendment 2026-11-25 (step B16)
+- The public smoke check after a deployment requests `/` (the SPA, 200) and `GET /api/v1/session` (401
+  `application/problem+json`), not `/actuator/health`: Actuator listens on the management port, which Traefik does
+  not route (ADR 0023). Container health checks still use `/actuator/health` on that port.
+- The deployment is its own workflow (`.github/workflows/deploy.yml`) started by `workflow_run` of `ci` on `main`
+  with conclusion `success`; see the amendment of ADR 0024. Rollback: `.github/workflows/rollback.yml`.
+- Images stay private in GHCR; Coolify pulls them with a read-only token (the repository is private).
