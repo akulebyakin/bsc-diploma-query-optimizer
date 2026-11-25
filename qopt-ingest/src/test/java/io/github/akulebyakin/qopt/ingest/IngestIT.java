@@ -280,7 +280,7 @@ class IngestIT extends AbstractIngestIT {
                 .containsPattern("qopt_ingest_batches_total\\{[^}]*result=\"rejected\"[^}]*\\} [1-9]")
                 .containsPattern("qopt_ingest_batches_total\\{[^}]*result=\"unauthorized\"[^}]*\\} [1-9]")
                 .contains("qopt_ingest_batches_total{result=\"failed\"")
-                .containsPattern("qopt_ingest_statements_total\\{[^}]*\\} [1-9]")
+                .containsPattern("qopt_ingest_statements_total [1-9]")
                 .contains("qopt_events_publish_failures_total{")
                 .contains("http_server_requests_seconds_bucket");
         // endpoints that are not exposed stay closed
