@@ -20,7 +20,7 @@
     <coverage.line.minimum>0.80</coverage.line.minimum>
     <!-- springdoc 3.2.0 is the release built and tested against Spring Boot 4.1.2 (the parent's spring-boot4.version),
          see its release notes; 3.2.1 moves to Spring Boot 4.2 and swagger-core 3 (Jackson 3) -->
-    <springdoc.version>3.2.0</springdoc.version>
+    <springdoc.version>3.2.1</springdoc.version>
     <swagger-ui.version>5.35.1</swagger-ui.version>
     <!-- contract test (ADR 0021): openapi-diff, Apache-2.0 -->
     <openapi-diff.version>2.1.7</openapi-diff.version>
@@ -48,7 +48,7 @@
              commons-compress 1.28 itself depends on -->
         <groupId>commons-io</groupId>
         <artifactId>commons-io</artifactId>
-        <version>2.20.0</version>
+        <version>2.22.0</version>
       </dependency>
       <dependency>
         <groupId>org.springframework.boot</groupId>
