@@ -1,0 +1,8 @@
+{{/* Telegram message for one alert group (parse mode HTML). Values are escaped by html/template rules of Alertmanager's telegram notifier. */}}
+{{ define "qopt.telegram.message" -}}
+{{ if eq .Status "firing" }}🔥 FIRING{{ else }}✅ RESOLVED{{ end }}: <b>{{ .CommonLabels.alertname }}</b>{{ with .CommonLabels.environment }} [{{ . }}]{{ end }}
+{{ range .Alerts -}}
+• {{ .Labels.severity }}: {{ .Annotations.summary }}
+{{ .Annotations.description }}
+{{ end -}}
+{{ end }}

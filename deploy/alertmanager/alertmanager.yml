@@ -1,0 +1,37 @@
+# Alertmanager configuration (ADR 0023, docs/backend/observability.md, section "Alertmanager").
+#
+# This file is a template with exactly one placeholder, ${TELEGRAM_CHAT_ID}. Alertmanager does not expand
+# environment variables, so entrypoint.sh replaces the placeholder with the value of the environment variable
+# TELEGRAM_CHAT_ID (checked to be an integer) and starts Alertmanager on the rendered copy.
+# The bot token is never in this file: it is read from the file /run/secrets/telegram_bot_token (a compose secret).
+global:
+  resolve_timeout: 5m
+
+templates:
+  - /etc/alertmanager/telegram.tmpl
+
+route:
+  receiver: telegram
+  group_by: [alertname, service]
+  # Proposals, not measured: wait 30 s to batch alerts of one group, repeat an unresolved alert every 4 hours.
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+inhibit_rules:
+  # When the database is down, the services' 5xx and latency alerts are consequences, not separate incidents.
+  - source_matchers: [alertname="QoptDatabaseDown"]
+    target_matchers: [alertname=~"QoptHighServerErrorRate|QoptApiLatencyHigh"]
+  # A service that is down cannot report its error rate; keep only the "down" alert of that service.
+  - source_matchers: [alertname="QoptServiceDown"]
+    target_matchers: [alertname=~"QoptHighServerErrorRate|QoptApiLatencyHigh|QoptEventPublishFailures"]
+    equal: [service]
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /run/secrets/telegram_bot_token
+        chat_id: ${TELEGRAM_CHAT_ID}
+        parse_mode: HTML
+        message: '{{ template "qopt.telegram.message" . }}'
+        send_resolved: true

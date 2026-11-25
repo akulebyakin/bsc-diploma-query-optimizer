@@ -1,0 +1,97 @@
+# Alert rules of ADR 0023 (docs/backend/observability.md, section "Alerts").
+# Every threshold and `for` duration below is a PROPOSAL. None of them has been measured on the platform yet; they
+# are to be revised after the first load test (B17) and a week of operation. Tests: alerts.test.yml
+# (promtool test rules), run by scripts/ci/check-observability.sh.
+groups:
+  - name: qopt-availability
+    rules:
+      # Scrape of a platform service fails (container stopped, crashed or management port not answering).
+      # Proposal: 1 minute = 4 failed scrapes at the 15 s interval.
+      - alert: QoptServiceDown
+        expr: up{job=~"qopt-api|qopt-ingest|qopt-worker"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} is down"
+          description: "Prometheus could not scrape {{ $labels.instance }} for more than 1 minute."
+
+      # Addition to the ADR 0023 list: the exporter answers but cannot reach PostgreSQL, or the exporter is down.
+      - alert: QoptDatabaseDown
+        expr: pg_up == 0 or up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: postgres
+        annotations:
+          summary: "PostgreSQL is not reachable"
+          description: "postgres_exporter reports pg_up = 0 or cannot be scraped for more than 1 minute."
+
+  - name: qopt-http
+    rules:
+      # Share of 5xx responses per service. Proposal: more than 5% over 5 minutes, for 5 minutes, and only when the
+      # service answers at least 0.1 requests per second, so that one failed request at night does not page.
+      - alert: QoptHighServerErrorRate
+        expr: |
+          (
+            sum by (service) (rate(http_server_requests_seconds_count{job=~"qopt-.*", status=~"5..", uri!~"/actuator.*"}[5m]))
+            /
+            sum by (service) (rate(http_server_requests_seconds_count{job=~"qopt-.*", uri!~"/actuator.*"}[5m]))
+          ) > 0.05
+          and
+          sum by (service) (rate(http_server_requests_seconds_count{job=~"qopt-.*", uri!~"/actuator.*"}[5m])) >= 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of requests end with 5xx"
+          description: "More than 5% of the requests of {{ $labels.service }} returned a 5xx status over 5 minutes."
+
+      # p95 latency of the JSON API over all endpoints. Needs percentile histograms on http.server.requests
+      # (management.metrics.distribution.percentiles-histogram.http.server.requests=true in qopt-api).
+      # Proposal: 500 ms for 10 minutes; ingest and worker are excluded (different latency profile).
+      - alert: QoptApiLatencyHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket{job="qopt-api", uri!~"/actuator.*"}[5m]))
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          service: qopt-api
+        annotations:
+          summary: "qopt-api p95 latency is {{ $value | humanizeDuration }}"
+          description: "The 95th percentile of qopt-api request duration has been above 500 ms for 10 minutes."
+
+  - name: qopt-pipeline
+    rules:
+      # Verifications waiting in QUEUED. One verification runs at a time (ADR 0025), so a long queue means the worker
+      # is stuck or far behind. Proposal: more than 10 queued for 15 minutes.
+      - alert: QoptVerificationBacklog
+        expr: max by (service) (qopt_verification_queue_depth) > 10
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} verifications are queued"
+          description: "qopt_verification_queue_depth has been above 10 for 15 minutes."
+
+      # Verifications that ended in FAILED (infrastructure error, not a DEGRADES verdict).
+      # Proposal: 3 or more failures within 30 minutes.
+      - alert: QoptVerificationFailures
+        expr: sum by (service) (increase(qopt_verification_total{status="FAILED"}[30m])) >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} verifications failed in the last 30 minutes"
+          description: "qopt_verification_total{status=\"FAILED\"} increased by 3 or more within 30 minutes."
+
+      # Kafka events that could not be published after commit (ADR 0018). The database stays the source of truth,
+      # but a lost event delays analysis or cache eviction. Proposal: any failure within 5 minutes.
+      - alert: QoptEventPublishFailures
+        expr: sum by (service) (increase(qopt_events_publish_failures_total[5m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} failed to publish events"
+          description: "qopt_events_publish_failures_total of {{ $labels.service }} increased in the last 5 minutes."

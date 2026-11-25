@@ -1,0 +1,236 @@
+# Unit tests of alerts.yml: promtool test rules alerts.test.yml (scripts/ci/check-observability.sh).
+# Series are synthetic; they test the rule logic, not the thresholds, which remain proposals.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # --- QoptServiceDown ---
+  - name: service down fires after 1 minute, healthy services stay silent
+    interval: 15s
+    input_series:
+      - series: 'up{job="qopt-api", instance="qopt-api:8081", service="qopt-api"}'
+        values: "1 1 0 0 0 0 0 0 0"
+      - series: 'up{job="qopt-worker", instance="qopt-worker:8081", service="qopt-worker"}'
+        values: "1x8"
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: QoptServiceDown
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: QoptServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: qopt-api
+              instance: qopt-api:8081
+              service: qopt-api
+            exp_annotations:
+              summary: "qopt-api is down"
+              description: "Prometheus could not scrape qopt-api:8081 for more than 1 minute."
+
+  - name: service down ignores the observability components
+    interval: 15s
+    input_series:
+      - series: 'up{job="prometheus", instance="localhost:9090", service="prometheus"}'
+        values: "0x8"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: QoptServiceDown
+        exp_alerts: []
+
+  # --- QoptDatabaseDown ---
+  - name: database down when the exporter reports pg_up 0
+    interval: 15s
+    input_series:
+      - series: 'pg_up{job="postgres", instance="postgres-exporter:9187", service="postgres"}'
+        values: "1 0x8"
+      - series: 'up{job="postgres", instance="postgres-exporter:9187", service="postgres"}'
+        values: "1x8"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: QoptDatabaseDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: QoptDatabaseDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: postgres
+              instance: postgres-exporter:9187
+              service: postgres
+            exp_annotations:
+              summary: "PostgreSQL is not reachable"
+              description: "postgres_exporter reports pg_up = 0 or cannot be scraped for more than 1 minute."
+
+  # --- QoptHighServerErrorRate ---
+  # 1 request/s in total; 10% of them 5xx (0.1/s) for qopt-api, 1% for qopt-ingest.
+  - name: 5xx share above 5 percent fires for that service only
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="qopt-api", service="qopt-api", uri="/api/v1/projects", status="200"}'
+        values: "0+54x20"
+      - series: 'http_server_requests_seconds_count{job="qopt-api", service="qopt-api", uri="/api/v1/projects", status="500"}'
+        values: "0+6x20"
+      - series: 'http_server_requests_seconds_count{job="qopt-ingest", service="qopt-ingest", uri="/api/v1/ingest", status="202"}'
+        values: "0+594x20"
+      - series: 'http_server_requests_seconds_count{job="qopt-ingest", service="qopt-ingest", uri="/api/v1/ingest", status="503"}'
+        values: "0+6x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: QoptHighServerErrorRate
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: QoptHighServerErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: qopt-api
+            exp_annotations:
+              summary: "qopt-api: 10% of requests end with 5xx"
+              description: "More than 5% of the requests of qopt-api returned a 5xx status over 5 minutes."
+
+  - name: 5xx share is ignored under the minimum traffic
+    interval: 1m
+    input_series:
+      # 0.05 requests per second in total, half of them 5xx
+      - series: 'http_server_requests_seconds_count{job="qopt-api", service="qopt-api", uri="/api/v1/projects", status="200"}'
+        values: "0+1.5x20"
+      - series: 'http_server_requests_seconds_count{job="qopt-api", service="qopt-api", uri="/api/v1/projects", status="500"}'
+        values: "0+1.5x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: QoptHighServerErrorRate
+        exp_alerts: []
+
+  - name: actuator requests do not count towards the 5xx share
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="qopt-api", service="qopt-api", uri="/api/v1/projects", status="200"}'
+        values: "0+60x20"
+      - series: 'http_server_requests_seconds_count{job="qopt-api", service="qopt-api", uri="/actuator/health", status="503"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: QoptHighServerErrorRate
+        exp_alerts: []
+
+  # --- QoptApiLatencyHigh ---
+  # Fast phase: all requests below 0.1 s. Slow phase from minute 10: all requests between 0.5 s and 1 s.
+  - name: api p95 above 500 ms for 10 minutes fires
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="qopt-api", service="qopt-api", uri="/api/v1/problems", le="0.1"}'
+        values: "0+60x10 600x25"
+      - series: 'http_server_requests_seconds_bucket{job="qopt-api", service="qopt-api", uri="/api/v1/problems", le="0.5"}'
+        values: "0+60x10 600x25"
+      - series: 'http_server_requests_seconds_bucket{job="qopt-api", service="qopt-api", uri="/api/v1/problems", le="1.0"}'
+        values: "0+60x35"
+      - series: 'http_server_requests_seconds_bucket{job="qopt-api", service="qopt-api", uri="/api/v1/problems", le="+Inf"}'
+        values: "0+60x35"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: QoptApiLatencyHigh
+        exp_alerts: []
+      # condition true from about minute 12 (5 m window fully slow from minute 15); pending for 10 minutes
+      - eval_time: 20m
+        alertname: QoptApiLatencyHigh
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: QoptApiLatencyHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: qopt-api
+            exp_annotations:
+              summary: "qopt-api p95 latency is 975ms"
+              description: "The 95th percentile of qopt-api request duration has been above 500 ms for 10 minutes."
+
+  # --- QoptVerificationBacklog ---
+  - name: verification backlog fires after 15 minutes above 10
+    interval: 1m
+    input_series:
+      - series: 'qopt_verification_queue_depth{job="qopt-worker", service="qopt-worker", instance="qopt-worker:8081"}'
+        values: "2 5 11x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: QoptVerificationBacklog
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: QoptVerificationBacklog
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: qopt-worker
+            exp_annotations:
+              summary: "11 verifications are queued"
+              description: "qopt_verification_queue_depth has been above 10 for 15 minutes."
+
+  - name: a queue of 10 does not fire
+    interval: 1m
+    input_series:
+      - series: 'qopt_verification_queue_depth{job="qopt-worker", service="qopt-worker", instance="qopt-worker:8081"}'
+        values: "10x30"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: QoptVerificationBacklog
+        exp_alerts: []
+
+  # --- QoptVerificationFailures ---
+  - name: three failed verifications within 30 minutes fire, DONE with DEGRADES does not
+    interval: 1m
+    input_series:
+      - series: 'qopt_verification_total{job="qopt-worker", service="qopt-worker", status="FAILED", verdict="NONE"}'
+        values: "0 0 1 1 2 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3"
+      - series: 'qopt_verification_total{job="qopt-worker", service="qopt-worker", status="DONE", verdict="DEGRADES"}'
+        values: "0+5x20"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: QoptVerificationFailures
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: QoptVerificationFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: qopt-worker
+            exp_annotations:
+              summary: "3 verifications failed in the last 30 minutes"
+              description: "qopt_verification_total{status=\"FAILED\"} increased by 3 or more within 30 minutes."
+
+  - name: many DEGRADES verdicts alone do not fire the failure alert
+    interval: 1m
+    input_series:
+      - series: 'qopt_verification_total{job="qopt-worker", service="qopt-worker", status="DONE", verdict="DEGRADES"}'
+        values: "0+5x40"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: QoptVerificationFailures
+        exp_alerts: []
+
+  # --- QoptEventPublishFailures ---
+  - name: one publish failure fires, a flat counter does not
+    interval: 1m
+    input_series:
+      - series: 'qopt_events_publish_failures_total{job="qopt-ingest", service="qopt-ingest", topic="qopt.ingest.batch-received"}'
+        values: "0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1"
+      - series: 'qopt_events_publish_failures_total{job="qopt-api", service="qopt-api", topic="qopt.verification.requested"}'
+        values: "0x16"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: QoptEventPublishFailures
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: QoptEventPublishFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: qopt-ingest
+            exp_annotations:
+              summary: "qopt-ingest failed to publish events"
+              description: "qopt_events_publish_failures_total of qopt-ingest increased in the last 5 minutes."
+      # the failure leaves the 5 minute window
+      - eval_time: 16m
+        alertname: QoptEventPublishFailures
+        exp_alerts: []
