@@ -242,3 +242,122 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check the observability configuration (Prometheus rules and rule tests, Alertmanager, Loki, Alloy, Grafana)
         run: scripts/ci/check-observability.sh
+  # Quality gates (ADR 0024, step B15, docs/testing/README.md "Quality gates"). Thresholds are proposals (ADR 0024).
+  # sonar: SonarQube Community as a service container; scripts/ci/sonar-gate.sh creates a token and a custom gate on
+  #   overall code (coverage >= 80%, duplicated lines <= 3%, reliability and security rating A), runs the Maven Sonar
+  #   plugin and fails when the gate status read from the API is ERROR.
+  sonar:
+    name: sonar (quality gate on overall code)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      sonarqube:
+        image: sonarqube:26.10.0.133078-community
+        ports:
+          - 9000:9000
+        env:
+          SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: 'true'
+          SONAR_SEARCH_JAVAADDITIONALOPTS: -Dnode.store.allow_mmap=false
+          SONAR_TELEMETRY_ENABLE: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Tests and coverage reports for the analysis (Checkstyle and SpotBugs run in job java)
+        run: ./mvnw -B -ntp verify -Dcheckstyle.skip -Dspotbugs.skip
+      - name: SonarQube analysis and quality gate
+        env:
+          SONAR_HOST_URL: http://localhost:9000
+          SONAR_START: never
+        run: scripts/ci/sonar-gate.sh
+      - name: Gate summary
+        if: always()
+        run: |
+          { echo "## SonarQube quality gate"; cat target/sonar-gate/summary.md 2>/dev/null || echo "no result"; } \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the gate result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonar-gate
+          path: target/sonar-gate/
+          if-no-files-found: warn
+  # dependency-scan: OWASP Dependency-Check over every Maven dependency (fails at CVSS >= 7; NVD data cached between
+  #   runs), the licence report (fails on a licence outside the open-source allow list in pom.xml) and npm audit for
+  #   qopt-web (fails on high or critical advisories).
+  dependency-scan:
+    name: dependency-scan (Dependency-Check, licences, npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore the vulnerability database
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/dependency-check
+          key: dependency-check-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: dependency-check-${{ runner.os }}-
+      - name: Build the modules (no tests) so that the scans resolve the reactor
+        run: ./mvnw -B -ntp -DskipTests -Dcheckstyle.skip -Dspotbugs.skip -Djacoco.skip install
+      - name: OWASP Dependency-Check (fails at CVSS 7.0 or higher)
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./mvnw -B -ntp org.owasp:dependency-check-maven:aggregate
+      - name: Licence report (fails on a licence outside the allow list)
+        run: ./mvnw -B -ntp org.codehaus.mojo:license-maven-plugin:aggregate-add-third-party
+      # The gate covers what ships in the qopt-web image (production dependencies). The development tooling (test
+      # runner, Lighthouse, Puppeteer) is audited in the next step and reported, without blocking: on 2026-11-25 its
+      # high and critical advisories were fixed only in new major versions (docs/testing/README.md, "Quality gates").
+      - name: npm audit of qopt-web, production dependencies (fails on high or critical)
+        working-directory: qopt-web
+        run: npm audit --audit-level=high --omit=dev
+      - name: npm audit of qopt-web, all dependencies (reported, not blocking)
+        working-directory: qopt-web
+        continue-on-error: true
+        run: npm audit --audit-level=high
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-reports
+          path: |
+            target/dependency-check-report.html
+            target/dependency-check-report.json
+            target/generated-sources/license/THIRD-PARTY.txt
+          if-no-files-found: warn
+  # image-scan: builds every image with scripts/docker/build-images.sh and scans each with Trivy; fails on HIGH or
+  #   CRITICAL findings that have a fix.
+  image-scan:
+    name: image-scan (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the Trivy database
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: trivy-${{ runner.os }}-
+      - name: Build and scan every image
+        run: scripts/ci/scan-images.sh
+      - name: Keep the scan tables
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-scan
+          path: target/image-scan/
+          if-no-files-found: warn
