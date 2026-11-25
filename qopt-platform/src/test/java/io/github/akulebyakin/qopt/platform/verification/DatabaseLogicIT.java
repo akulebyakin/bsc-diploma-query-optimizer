@@ -171,7 +171,7 @@ class DatabaseLogicIT extends AbstractVerificationIT {
     }
 
     @Test
-    void materializedViewIsNotRefreshedByTheApplicationAccount() {
+    void materializedViewIsNotRefreshedByTheApplicationAccount() throws Exception {
         setUpProject();
         // only the owner may refresh it, and only svc_worker may call the refresh function (V15); the refresh itself
         // is tested in qopt-worker (EndpointStatsRefreshIT)
