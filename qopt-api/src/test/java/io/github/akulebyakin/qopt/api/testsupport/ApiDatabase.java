@@ -23,8 +23,8 @@ import org.testcontainers.utility.MountableFile;
 public final class ApiDatabase {
 
     public static final String ADMIN_USER = "app_admin";
-    /** Runtime role of the service until step B3 adds {@code qopt_api} (interim value, see README.md). */
-    public static final String API_USER = "qopt_app";
+    /** Runtime role of the service: {@code qopt_api}, member of {@code svc_api} (migration V14). */
+    public static final String API_USER = "qopt_api";
     // random per test JVM, like the values from .env in production
     public static final String ADMIN_PASSWORD = randomHex(16);
     public static final String API_PASSWORD = randomHex(16);
@@ -63,14 +63,13 @@ public final class ApiDatabase {
 
     private static void createRolesAndDatabase() {
         try {
-            // passwords of the login roles; variables the script does not use are ignored by psql, so the call keeps
-            // working when step B3 adds the service roles
+            // passwords of the login roles created by the script
             Container.ExecResult result = POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1",
                     "-U", POSTGRES.getUsername(), "-d", "postgres",
                     "-v", "admin_password=" + ADMIN_PASSWORD,
-                    "-v", "app_password=" + API_PASSWORD,
+                    "-v", "app_password=" + randomHex(16),
                     "-v", "report_password=" + randomHex(16),
-                    "-v", "api_password=" + randomHex(16),
+                    "-v", "api_password=" + API_PASSWORD,
                     "-v", "ingest_password=" + randomHex(16),
                     "-v", "worker_password=" + randomHex(16),
                     "-v", "keycloak_password=" + randomHex(16),

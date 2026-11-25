@@ -5,11 +5,11 @@ spring:
   threads:
     virtual:
       enabled: true          # ADR 0020
-  # The service connects as its own role and never as a superuser (docs/database/security.md). Interim: until
-  # step B3 creates the role qopt_api, QOPT_DB_API_USER is qopt_app (see README.md). No default password.
+  # The service connects as its own role qopt_api (member of svc_api, migration V14) and never as a superuser
+  # (docs/database/security.md). No default password.
   datasource:
     url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
-    username: ${QOPT_DB_API_USER:qopt_app}
+    username: ${QOPT_DB_API_USER:qopt_api}
     password: ${QOPT_DB_API_PASSWORD:}
   jpa:
     open-in-view: false
