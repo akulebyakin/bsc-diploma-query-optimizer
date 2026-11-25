@@ -1,0 +1,57 @@
+package io.github.akulebyakin.qopt.commons.error;
+
+/**
+ * Stable error codes of the API (field {@code code} of the RFC 9457 problem in {@code docs/api/openapi.yaml}) with
+ * the HTTP status each one is returned with. {@code ErrorCodeTest} checks the set against the contract.
+ */
+public enum ErrorCode {
+    /** Not signed in or session ended. */
+    UNAUTHENTICATED(401),
+    /** Wrong e-mail or password (ERR-01). */
+    INVALID_CREDENTIALS(401),
+    /** Account deactivated, only after a correct password (ERR-02). */
+    ACCOUNT_DEACTIVATED(403),
+    /** Role missing (ERR-08, ERR-17). */
+    FORBIDDEN(403),
+    /** Unknown ID or not in the user's projects (ERR-18). */
+    NOT_FOUND(404),
+    /** Field errors. */
+    VALIDATION_FAILED(422),
+    /** Project name already used in any letter case (ERR-03). */
+    PROJECT_NAME_TAKEN(409),
+    /** The suggestion was decided by someone else in the meantime (ERR-09). */
+    DECISION_CONFLICT(409),
+    /** A verification of the suggestion is already queued or running (ERR-06). */
+    VERIFICATION_RUNNING(409),
+    /** Cancel requested for a verification that is no longer queued (step B1 of the back-end plan). */
+    VERIFICATION_NOT_CANCELLABLE(409),
+    /** No database copy in the project (ERR-05). */
+    NO_SNAPSHOT(422),
+    /** No recorded requests in the period (ERR-07). */
+    NO_WORKLOAD(422),
+    /** The same dump file is already registered (ERR-14). */
+    SNAPSHOT_EXISTS(409),
+    /** The dump file is not in the snapshot folder (V-16). */
+    SNAPSHOT_NOT_IN_FOLDER(422),
+    /** Not a custom-format dump (V-12). */
+    SNAPSHOT_FORMAT(422),
+    /** Unsupported PostgreSQL version of the dump (ERR-15). */
+    SNAPSHOT_VERSION(422),
+    /** E-mail already used in any letter case (ERR-16). */
+    EMAIL_TAKEN(409),
+    /** An administrator tried to deactivate the own account. */
+    OWN_ACCOUNT(409),
+    /** Unexpected server error; the response carries a reference for the logs. */
+    INTERNAL(500);
+
+    private final int httpStatus;
+
+    ErrorCode(int httpStatus) {
+        this.httpStatus = httpStatus;
+    }
+
+    /** HTTP status of a response with this code. */
+    public int httpStatus() {
+        return httpStatus;
+    }
+}
