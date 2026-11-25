@@ -1,12 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type AddUserRequest, type RoleInfo, type User } from '@/shared/api';
+import {
+  api,
+  MAX_PAGE_SIZE,
+  type AddUserRequest,
+  type RoleInfo,
+  type User,
+  type UserList,
+  type UserPatch,
+} from '@/shared/api';
 
 export const userKeys = { all: ['users'] as const, roles: ['roles'] as const };
 
 export function useUsers() {
   return useQuery({
     queryKey: userKeys.all,
-    queryFn: ({ signal }) => api.get<User[]>('/users', { signal }),
+    queryFn: async ({ signal }) =>
+      (await api.get<UserList>('/users', { query: { size: MAX_PAGE_SIZE }, signal })).items,
     meta: { inlineErrors: true },
   });
 }
@@ -31,7 +40,10 @@ export function useAddUser() {
 export function useDeactivateUser() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => api.post<User>(`/users/${id}/deactivate`),
+    mutationFn: (id: number) => {
+      const body: UserPatch = { active: false };
+      return api.patch<User>(`/users/${id}`, body);
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: userKeys.all }),
   });
 }

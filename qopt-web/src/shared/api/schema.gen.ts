@@ -17,10 +17,8 @@ export interface paths {
          */
         get: operations["getSession"];
         put?: never;
-        /** Sign in (SCR-01) */
-        post: operations["signIn"];
-        /** Sign out */
-        delete: operations["signOut"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -95,6 +93,48 @@ export interface paths {
         put?: never;
         /** Replace the access key; the old one stops working at once (C-02, ADMINISTRATOR) */
         post: operations["createAccessKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request an analysis of the collected queries (ADMINISTRATOR or the experiment script client)
+         * @description The analysis runs asynchronously in the worker (ADR 0018); poll `GET /projects/{projectId}/analyses/latest`
+         *     until a run newer than `requestedAt` appears.
+         */
+        post: operations["startAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/analyses/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** Summary of the latest analysis run of the project */
+        get: operations["getLatestAnalysis"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -296,26 +336,13 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/verifications/{verificationId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                verificationId: components["parameters"]["VerificationId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel a queued or running verification (C-03; open decision O1) */
-        post: operations["cancelVerification"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        /**
+         * Cancel a queued verification (C-03)
+         * @description The only change allowed is the status `CANCELLED` (ADR 0021). Only a QUEUED job can be cancelled; a job that
+         *     has started gives 409 `VERIFICATION_NOT_CANCELLABLE`. The person who started the verification or a
+         *     TECH_LEAD may cancel it (UX spec 3.3); others get 403.
+         */
+        patch: operations["cancelVerification"];
         trace?: never;
     };
     "/verifications/{verificationId}/result": {
@@ -375,7 +402,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/{userId}/deactivate": {
+    "/users/{userId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -386,12 +413,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deactivate a user (C-05; not the own account, I-09) */
-        post: operations["deactivateUser"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Deactivate a user (C-05, ADMINISTRATOR; not the own account, I-09)
+         * @description The only change allowed is `active` set to false (ADR 0021).
+         */
+        patch: operations["deactivateUser"];
         trace?: never;
     };
     "/roles": {
@@ -421,7 +451,7 @@ export interface components {
             title?: string;
             status: number;
             /** @enum {string} */
-            code: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
+            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
             detail?: string;
             /** @description Reference shown on SCR-14 ERR-19, e.g. 7F3A-21C9 */
             reference?: string;
@@ -445,10 +475,13 @@ export interface components {
             name: string;
             description: string;
         };
-        SignInRequest: {
-            /** Format: email */
-            email: string;
-            password: string;
+        /** @description Position of a returned page in the whole list */
+        PageInfo: {
+            number: number;
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            totalPages: number;
         };
         CurrentUser: {
             /** Format: int64 */
@@ -524,6 +557,7 @@ export interface components {
             hasQueries: boolean;
             /** @description True = latest analysis had no database copy (I-03) */
             fullScanSkipped: boolean;
+            page?: components["schemas"]["PageInfo"];
         };
         ProblemDetail: components["schemas"]["ProblemSummary"] & {
             /** Format: int64 */
@@ -585,6 +619,10 @@ export interface components {
             lastVerificationId?: number | null;
             /** Format: date-time */
             lastTestedAt?: string | null;
+        };
+        SuggestionList: {
+            items: components["schemas"]["SuggestionSummary"][];
+            page?: components["schemas"]["PageInfo"];
         };
         Suggestion: components["schemas"]["SuggestionSummary"] & {
             /** @description Short change, e.g. @BatchSize(size = 20) on Pet.visits */
@@ -664,6 +702,14 @@ export interface components {
             requestedAt: string;
             durationSeconds?: number | null;
         };
+        VerificationList: {
+            items: components["schemas"]["VerificationSummary"][];
+            page?: components["schemas"]["PageInfo"];
+        };
+        VerificationPatch: {
+            /** @enum {string} */
+            status: "CANCELLED";
+        };
         Measurement: {
             sequenceNo: number;
             /** @enum {string} */
@@ -737,12 +783,58 @@ export interface components {
             /** Format: date-time */
             lastSignInAt?: string | null;
         };
+        UserList: {
+            items: components["schemas"]["User"][];
+            page?: components["schemas"]["PageInfo"];
+        };
+        UserPatch: {
+            /** @constant */
+            active: false;
+        };
         AddUserRequest: {
             /** Format: email */
             email: string;
             fullName: string;
             roles: components["schemas"]["Role"][];
             temporaryPassword: string;
+        };
+        AnalysisRequested: {
+            /** Format: int64 */
+            projectId: number;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        /** @description A finished analysis run (table `analysis_run`) with the number of problems it detected */
+        AnalysisSummary: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            projectId: number;
+            /**
+             * Format: int64
+             * @description Database copy used for the plans
+             */
+            snapshotId?: number | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string;
+            /**
+             * Format: int64
+             * @description Statements analyzed
+             */
+            statements: number;
+            /**
+             * Format: int64
+             * @description Requests analyzed
+             */
+            requests: number;
+            /**
+             * @description SKIPPED = no database copy, so full scans were not checked (I-03)
+             * @enum {string}
+             */
+            fullScanStatus: "DONE" | "PARTIAL" | "SKIPPED";
+            problemsDetected: number;
         };
     };
     responses: {
@@ -773,7 +865,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Field errors (code `VALIDATION_FAILED`) */
+        /** @description Field errors in the body or the query parameters (code `VALIDATION_FAILED`) */
         ValidationFailed: {
             headers: {
                 [name: string]: unknown;
@@ -801,6 +893,10 @@ export interface components {
         ProjectId: number;
         SuggestionId: number;
         VerificationId: number;
+        /** @description Page number, from 0 */
+        Page: number;
+        /** @description Items per page */
+        Size: number;
     };
     requestBodies: never;
     headers: never;
@@ -827,93 +923,6 @@ export interface operations {
                 };
             };
             /** @description Not signed in (guest); the client shows SCR-01 */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    signIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "email": "tech.lead@example.org",
-                 *       "password": "********"
-                 *     }
-                 */
-                "application/json": components["schemas"]["SignInRequest"];
-            };
-        };
-        responses: {
-            /** @description Signed in; the session cookie is set */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 2,
-                     *       "displayName": "A. P.",
-                     *       "email": "tech.lead@example.org",
-                     *       "roles": [
-                     *         "TECH_LEAD",
-                     *         "DEVELOPER"
-                     *       ],
-                     *       "lastProjectId": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["CurrentUser"];
-                };
-            };
-            /** @description Wrong e-mail or password (code `INVALID_CREDENTIALS`, ERR-01) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Unauthorized",
-                     *       "status": 401,
-                     *       "code": "INVALID_CREDENTIALS"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Account deactivated, only after a correct password (code `ACCOUNT_DEACTIVATED`, ERR-02) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["ValidationFailed"];
-        };
-    };
-    signOut: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Signed out */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -1086,6 +1095,63 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    startAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted; the analysis is requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisRequested"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getLatestAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest analysis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Unknown project, or no analysis has run yet (code `NOT_FOUND`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listEndpoints: {
         parameters: {
             query?: never;
@@ -1127,6 +1193,10 @@ export interface operations {
                 q?: string;
                 sort?: "share" | "calls";
                 order?: "asc" | "desc";
+                /** @description Page number, from 0 */
+                page?: components["parameters"]["Page"];
+                /** @description Items per page */
+                size?: components["parameters"]["Size"];
             };
             header?: never;
             path: {
@@ -1147,6 +1217,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getProblem: {
@@ -1179,6 +1250,10 @@ export interface operations {
                 status?: components["schemas"]["SuggestionStatus"];
                 kind?: components["schemas"]["SuggestionKind"];
                 verdict?: components["schemas"]["Verdict"];
+                /** @description Page number, from 0 */
+                page?: components["parameters"]["Page"];
+                /** @description Items per page */
+                size?: components["parameters"]["Size"];
             };
             header?: never;
             path: {
@@ -1194,10 +1269,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SuggestionSummary"][];
+                    "application/json": components["schemas"]["SuggestionList"];
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getSuggestion: {
@@ -1257,6 +1333,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             /** @description Someone else decided meanwhile (code `DECISION_CONFLICT`) */
             409: {
                 headers: {
@@ -1345,6 +1422,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            404: components["responses"]["NotFound"];
             /** @description Already queued or running (code `VERIFICATION_RUNNING` with `runningVerificationId`, ERR-06) */
             409: {
                 headers: {
@@ -1370,7 +1448,12 @@ export interface operations {
     };
     listVerifications: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 0 */
+                page?: components["parameters"]["Page"];
+                /** @description Items per page */
+                size?: components["parameters"]["Size"];
+            };
             header?: never;
             path: {
                 projectId: components["parameters"]["ProjectId"];
@@ -1385,10 +1468,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VerificationSummary"][];
+                    "application/json": components["schemas"]["VerificationList"];
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getVerification: {
@@ -1424,7 +1508,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "status": "CANCELLED"
+                 *     }
+                 */
+                "application/json": components["schemas"]["VerificationPatch"];
+            };
+        };
         responses: {
             /** @description Cancelled */
             200: {
@@ -1437,6 +1530,25 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The verification is no longer queued (code `VERIFICATION_NOT_CANCELLABLE`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "code": "VERIFICATION_NOT_CANCELLABLE"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getVerificationResult: {
@@ -1536,7 +1648,12 @@ export interface operations {
     };
     listUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page number, from 0 */
+                page?: components["parameters"]["Page"];
+                /** @description Items per page */
+                size?: components["parameters"]["Size"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1549,11 +1666,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"][];
+                    "application/json": components["schemas"]["UserList"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     addUser: {
@@ -1601,7 +1719,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "active": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["UserPatch"];
+            };
+        };
         responses: {
             /** @description Deactivated */
             200: {
@@ -1614,6 +1741,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             /** @description Own account (code `OWN_ACCOUNT`) */
             409: {
                 headers: {
@@ -1623,6 +1751,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     listRoles: {

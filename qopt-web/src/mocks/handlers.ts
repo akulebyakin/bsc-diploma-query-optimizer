@@ -1,11 +1,13 @@
 /**
- * Mock server for docs/api/openapi.yaml (draft). It enforces the same rules the platform will: roles of UX spec
+ * Mock server for docs/api/openapi.yaml. It enforces the same rules the platform will: roles of UX spec
  * 3.3, validation rules of 5.11, status transitions of docs/database. Used in development, unit tests, end-to-end
- * tests and the static demo.
+ * tests and the static demo. Sign-in and sign-out are outside the API (ADR 0019); the demo stands in for them with
+ * src/mocks/identity.ts.
  */
 import { delay, http, HttpResponse, type DefaultBodyType } from 'msw';
 import type {
   AddUserRequest,
+  AnalysisSummary,
   CurrentUser,
   DecisionRequest,
   ProblemDetail,
@@ -15,14 +17,15 @@ import type {
   Suggestion,
   SuggestionSummary,
   User,
+  UserPatch,
   Verification,
+  VerificationPatch,
   VerificationResult,
   VerificationSummary,
 } from '@/shared/api/types';
 import type { ProblemBody } from '@/shared/api/errors';
 import {
   conditions,
-  DEMO_PASSWORD,
   endpointsByProject,
   measurementsFor,
   percentile,
@@ -30,9 +33,8 @@ import {
   type MockUser,
   type MockVerification,
 } from './data';
-import { db, nextId } from './db';
+import { db, nextId, SESSION_KEY } from './db';
 
-const SESSION_KEY = 'qopt.mock.session';
 /** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
 const FAIL_KEY = 'qopt.mock.fail';
 
@@ -66,6 +68,39 @@ function requireUser(...roles: Role[]): Guard {
   if (roles.length && !roles.some((r) => user.roles.includes(r)))
     return { error: problem(403, { code: 'FORBIDDEN' }) };
   return { user };
+}
+
+/**
+ * Optional `page` and `size` of the growing lists (ADR 0021): page from 0, size 1 to 200, default 50. Answers the
+ * slice and the `page` object, or a 422 for values out of range.
+ */
+function paginate<T>(request: Request, all: T[]) {
+  const url = new URL(request.url);
+  const read = (name: string, fallback: number) => {
+    const raw = url.searchParams.get(name);
+    return raw === null ? fallback : Number(raw);
+  };
+  const page = read('page', 0);
+  const size = read('size', 50);
+  const fieldErrors = [
+    ...(Number.isInteger(page) && page >= 0 ? [] : [{ field: 'page', code: 'OUT_OF_RANGE' as const }]),
+    ...(Number.isInteger(size) && size >= 1 && size <= 200
+      ? []
+      : [{ field: 'size', code: 'OUT_OF_RANGE' as const }]),
+  ];
+  if (fieldErrors.length) return { error: problem(422, { code: 'VALIDATION_FAILED', fieldErrors }) };
+  return {
+    items: all.slice(page * size, page * size + size),
+    page: { number: page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size) },
+  };
+}
+
+async function readJson(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return undefined;
+  }
 }
 
 const maskEmail = (email: string) => `${email.slice(0, 1)}***@${email.split('@')[1] ?? ''}`;
@@ -227,22 +262,6 @@ export const handlers = [
     const user = currentUser();
     return user ? HttpResponse.json(toCurrentUser(user)) : new HttpResponse(null, { status: 204 });
   }),
-  http.post(api('/session'), async ({ request }) => {
-    await latency();
-    const body = (await request.json()) as { email?: string; password?: string };
-    const user = db.users.find((u) => u.email.toLowerCase() === (body.email ?? '').trim().toLowerCase());
-    if (!user || body.password !== DEMO_PASSWORD) return problem(401, { code: 'INVALID_CREDENTIALS' });
-    if (!user.active) return problem(403, { code: 'ACCOUNT_DEACTIVATED' });
-    user.lastSignInAt = new Date().toISOString();
-    sessionStorage.setItem(SESSION_KEY, String(user.id));
-    return HttpResponse.json(toCurrentUser(user));
-  }),
-  http.delete(api('/session'), () => {
-    const g = requireUser();
-    if (g.error) return g.error;
-    sessionStorage.removeItem(SESSION_KEY);
-    return new HttpResponse(null, { status: 204 });
-  }),
 
   // ---- projects ----
   http.get(api('/projects'), async () => {
@@ -385,6 +404,39 @@ export const handlers = [
     return HttpResponse.json(endpointsByProject[Number(params.projectId)] ?? []);
   }),
 
+  // ---- analyses (experiment scripts; the SPA does not call them) ----
+  http.post(api('/projects/:projectId/analyses'), async ({ params }) => {
+    await latency();
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const requestedAt = new Date().toISOString();
+    // The worker would run the detectors asynchronously; the mock records a finished run at once. Its counts are
+    // taken from the demo data of the project, not computed.
+    const problems = db.problems.filter((x) => x.projectId === p.id);
+    const run: AnalysisSummary = {
+      id: nextId(),
+      projectId: p.id,
+      snapshotId: (db.snapshots[p.id] ?? [])[0]?.id ?? null,
+      startedAt: requestedAt,
+      finishedAt: requestedAt,
+      statements: p.queries,
+      requests: problems.reduce((sum, x) => sum + x.calls, 0),
+      fullScanStatus: p.hasSnapshot ? 'DONE' : 'SKIPPED',
+      problemsDetected: problems.length,
+    };
+    db.analyses[p.id] = run;
+    return HttpResponse.json({ projectId: p.id, requestedAt }, { status: 202 });
+  }),
+  http.get(api('/projects/:projectId/analyses/latest'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const run = db.analyses[Number(params.projectId)];
+    return run ? HttpResponse.json(run) : problem(404, { code: 'NOT_FOUND' });
+  }),
+
   // ---- problems ----
   http.get(api('/projects/:projectId/problems'), async ({ params, request }) => {
     await latency();
@@ -429,8 +481,11 @@ export const handlers = [
         }),
       );
     // Filtering, search and sorting by the other parameters are done by the client (see the contract).
+    const paged = paginate(request, items);
+    if (paged.error) return paged.error;
     return HttpResponse.json({
-      items,
+      items: paged.items,
+      page: paged.page,
       hasQueries: p.queries > 0 || Boolean(p.firstQueryAt),
       fullScanSkipped: !p.hasSnapshot,
     });
@@ -450,7 +505,7 @@ export const handlers = [
   }),
 
   // ---- suggestions ----
-  http.get(api('/projects/:projectId/suggestions'), async ({ params }) => {
+  http.get(api('/projects/:projectId/suggestions'), async ({ params, request }) => {
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
@@ -459,7 +514,9 @@ export const handlers = [
       .map((s) => toSuggestion(s.id))
       .filter((s): s is Suggestion => Boolean(s))
       .map(toSummary);
-    return HttpResponse.json(list);
+    const paged = paginate(request, list);
+    if (paged.error) return paged.error;
+    return HttpResponse.json({ items: paged.items, page: paged.page });
   }),
   http.get(api('/suggestions/:suggestionId'), async ({ params }) => {
     await latency();
@@ -586,7 +643,7 @@ export const handlers = [
     db.verificationPolls[v.id] = 0;
     return HttpResponse.json(toVerification(v), { status: 201 });
   }),
-  http.get(api('/projects/:projectId/verifications'), async ({ params }) => {
+  http.get(api('/projects/:projectId/verifications'), async ({ params, request }) => {
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
@@ -606,7 +663,9 @@ export const handlers = [
             ? Math.round((new Date(v.finishedAt).getTime() - new Date(v.startedAt).getTime()) / 1000)
             : null,
       }));
-    return HttpResponse.json(list);
+    const paged = paginate(request, list);
+    if (paged.error) return paged.error;
+    return HttpResponse.json({ items: paged.items, page: paged.page });
   }),
   http.get(api('/verifications/:verificationId'), async ({ params }) => {
     await latency();
@@ -617,7 +676,7 @@ export const handlers = [
     advance(v);
     return HttpResponse.json(toVerification(v));
   }),
-  http.post(api('/verifications/:verificationId/cancel'), async ({ params }) => {
+  http.patch(api('/verifications/:verificationId'), async ({ params, request }) => {
     await latency();
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
     if (g.error) return g.error;
@@ -625,15 +684,22 @@ export const handlers = [
     if (!v) return problem(404, { code: 'NOT_FOUND' });
     const own = v.requestedBy === g.user.displayName;
     if (!own && !g.user.roles.includes('TECH_LEAD')) return problem(403, { code: 'FORBIDDEN' });
-    if (v.status === 'QUEUED' || v.status === 'RUNNING')
-      Object.assign(v, {
-        status: 'CANCELLED',
-        finishedAt: new Date().toISOString(),
-        step: null,
-        run: null,
-        secondsLeft: null,
-        queuePosition: null,
+    const body = (await readJson(request)) as Partial<VerificationPatch> | undefined;
+    if (body?.status !== 'CANCELLED' || Object.keys(body).length !== 1)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'status', code: body?.status === undefined ? 'REQUIRED' : 'FORMAT' }],
       });
+    // Only a job that has not started can be cancelled (ADR 0021).
+    if (v.status !== 'QUEUED') return problem(409, { code: 'VERIFICATION_NOT_CANCELLABLE' });
+    Object.assign(v, {
+      status: 'CANCELLED',
+      finishedAt: new Date().toISOString(),
+      step: null,
+      run: null,
+      secondsLeft: null,
+      queuePosition: null,
+    });
     return HttpResponse.json(toVerification(v));
   }),
   http.get(api('/verifications/:verificationId/result'), async ({ params }) => {
@@ -711,11 +777,16 @@ export const handlers = [
   }),
 
   // ---- users ----
-  http.get(api('/users'), async () => {
+  http.get(api('/users'), async ({ request }) => {
     await latency();
     const g = requireUser('ADMINISTRATOR');
     if (g.error) return g.error;
-    return HttpResponse.json(db.users.map((u) => toUser(u, g.user)));
+    const paged = paginate(
+      request,
+      db.users.map((u) => toUser(u, g.user)),
+    );
+    if (paged.error) return paged.error;
+    return HttpResponse.json({ items: paged.items, page: paged.page });
   }),
   http.post(api('/users'), async ({ request }) => {
     await latency();
@@ -739,12 +810,18 @@ export const handlers = [
     db.users.push(user);
     return HttpResponse.json(toUser(user, g.user), { status: 201 });
   }),
-  http.post(api('/users/:userId/deactivate'), async ({ params }) => {
+  http.patch(api('/users/:userId'), async ({ params, request }) => {
     await latency();
     const g = requireUser('ADMINISTRATOR');
     if (g.error) return g.error;
     const user = db.users.find((u) => u.id === Number(params.userId));
     if (!user) return problem(404, { code: 'NOT_FOUND' });
+    const body = (await readJson(request)) as Partial<UserPatch> | undefined;
+    if (body?.active !== false || Object.keys(body).length !== 1)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'active', code: body?.active === undefined ? 'REQUIRED' : 'FORMAT' }],
+      });
     if (user.id === g.user.id) return problem(409, { code: 'OWN_ACCOUNT' });
     user.active = false;
     return HttpResponse.json(toUser(user, g.user));

@@ -9,13 +9,10 @@ describe('classifyApiError', () => {
     expect(classifyApiError(err(401), { kind: 'query', path: '/projects' })).toEqual({ type: 'sign-in' });
   });
 
-  it('ignores 401 of the session check, which is the normal answer for a guest', () => {
-    expect(classifyApiError(err(401), { kind: 'query', path: '/session' })).toEqual({ type: 'none' });
-    expect(classifyApiError(err(401, 'INVALID_CREDENTIALS'), { kind: 'mutation', path: '/session' })).toEqual(
-      {
-        type: 'none',
-      },
-    );
+  it('sends the user to sign in on 401 UNAUTHENTICATED from an action too (session ended meanwhile)', () => {
+    expect(
+      classifyApiError(err(401, 'UNAUTHENTICATED'), { kind: 'mutation', path: '/verifications/1' }),
+    ).toEqual({ type: 'sign-in' });
   });
 
   it('opens the access denied page for 403 on a page load', () => {

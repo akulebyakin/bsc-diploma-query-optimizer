@@ -11,7 +11,7 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { handlers } from './handlers';
 
-type Method = 'get' | 'post' | 'delete';
+type Method = 'get' | 'post' | 'patch' | 'delete';
 interface MediaType {
   schema?: unknown;
 }
@@ -21,7 +21,7 @@ interface Response {
 }
 interface Operation {
   operationId: string;
-  /** Missing = the global requirement (session cookie); [] = open to guests. */
+  /** Missing = the global requirement (session cookie or bearer token); [] = open to guests. */
   security?: unknown[];
   responses: Record<string, Response>;
 }
@@ -72,7 +72,7 @@ function validatorFor(key: string, schema: unknown): ValidateFunction {
 }
 
 const operations = Object.entries(contract.paths).flatMap(([path, item]) =>
-  (['get', 'post', 'delete'] as const)
+  (['get', 'post', 'patch', 'delete'] as const)
     .filter((m) => item[m])
     .map((method) => ({ method, path, op: item[method]! })),
 );
@@ -92,8 +92,8 @@ interface Case {
   as?: 'developer' | 'tech.lead' | 'dba' | 'admin' | null;
   body?: unknown;
   status: number;
-  /** Requests to send first (e.g. polls), whose answers are validated too. */
-  before?: Omit<Case, 'operationId' | 'before'>[];
+  /** Requests to send first (e.g. polls), whose answers are validated too; same operation unless named. */
+  before?: (Omit<Case, 'operationId' | 'before'> & { operationId?: string })[];
 }
 
 const users = { developer: 1, 'tech.lead': 2, dba: 3, admin: 4 } as const;
@@ -102,28 +102,6 @@ const cases: Case[] = [
   // session
   { operationId: 'getSession', path: '/session', as: null, status: 204 },
   { operationId: 'getSession', path: '/session', as: 'developer', status: 200 },
-  {
-    operationId: 'signIn',
-    path: '/session',
-    as: null,
-    body: { email: 'developer@example.org', password: 'demo' },
-    status: 200,
-  },
-  {
-    operationId: 'signIn',
-    path: '/session',
-    as: null,
-    body: { email: 'developer@example.org', password: 'x' },
-    status: 401,
-  },
-  {
-    operationId: 'signIn',
-    path: '/session',
-    as: null,
-    body: { email: 'former@example.org', password: 'demo' },
-    status: 403,
-  },
-  { operationId: 'signOut', path: '/session', as: 'developer', status: 204 },
   // projects
   { operationId: 'listProjects', path: '/projects', as: 'developer', status: 200 },
   { operationId: 'listProjects', path: '/projects', as: null, status: 401 },
@@ -156,14 +134,41 @@ const cases: Case[] = [
   { operationId: 'createAccessKey', path: '/projects/1/access-key', as: 'admin', status: 201 },
   { operationId: 'createAccessKey', path: '/projects/1/access-key', as: 'tech.lead', status: 403 },
   { operationId: 'listEndpoints', path: '/projects/1/endpoints', as: 'developer', status: 200 },
+  // analyses (experiment scripts)
+  { operationId: 'getLatestAnalysis', path: '/projects/1/analyses/latest', as: 'admin', status: 404 },
+  { operationId: 'startAnalysis', path: '/projects/1/analyses', as: 'developer', status: 403 },
+  { operationId: 'startAnalysis', path: '/projects/99/analyses', as: 'admin', status: 404 },
+  { operationId: 'getLatestAnalysis', path: '/projects/99/analyses/latest', as: 'admin', status: 404 },
+  {
+    operationId: 'getLatestAnalysis',
+    path: '/projects/1/analyses/latest',
+    as: 'developer',
+    status: 200,
+    before: [{ operationId: 'startAnalysis', path: '/projects/1/analyses', as: 'admin', status: 202 }],
+  },
+  {
+    operationId: 'getLatestAnalysis',
+    path: '/projects/2/analyses/latest',
+    as: 'admin',
+    status: 200,
+    before: [{ operationId: 'startAnalysis', path: '/projects/2/analyses', as: 'admin', status: 202 }],
+  },
   // problems
   { operationId: 'listProblems', path: '/projects/1/problems?period=7d', as: 'developer', status: 200 },
   { operationId: 'listProblems', path: '/projects/99/problems', as: 'developer', status: 404 },
+  { operationId: 'listProblems', path: '/projects/1/problems?page=1&size=2', as: 'developer', status: 200 },
+  { operationId: 'listProblems', path: '/projects/1/problems?size=201', as: 'developer', status: 422 },
   { operationId: 'getProblem', path: '/problems/101', as: 'developer', status: 200 },
   { operationId: 'getProblem', path: '/problems/102', as: 'developer', status: 200 },
   { operationId: 'getProblem', path: '/problems/999', as: 'developer', status: 404 },
   // suggestions
   { operationId: 'listSuggestions', path: '/projects/1/suggestions', as: 'developer', status: 200 },
+  {
+    operationId: 'listSuggestions',
+    path: '/projects/1/suggestions?page=0&size=1',
+    as: 'developer',
+    status: 200,
+  },
   { operationId: 'getSuggestion', path: '/suggestions/201', as: 'developer', status: 200 },
   { operationId: 'getSuggestion', path: '/suggestions/999', as: 'developer', status: 404 },
   {
@@ -237,6 +242,7 @@ const cases: Case[] = [
     status: 409,
     before: [
       {
+        operationId: 'startVerification',
         path: '/suggestions/206/verifications',
         as: 'developer',
         body: { snapshotId: 1, workloadId: 'x|24h', repetitions: 10 },
@@ -245,11 +251,62 @@ const cases: Case[] = [
     ],
   },
   { operationId: 'listVerifications', path: '/projects/1/verifications', as: 'developer', status: 200 },
+  {
+    operationId: 'listVerifications',
+    path: '/projects/1/verifications?page=-1',
+    as: 'developer',
+    status: 422,
+  },
   { operationId: 'getVerification', path: '/verifications/301', as: 'developer', status: 200 },
   { operationId: 'getVerification', path: '/verifications/305', as: 'developer', status: 200 },
   { operationId: 'getVerification', path: '/verifications/999', as: 'developer', status: 404 },
-  { operationId: 'cancelVerification', path: '/verifications/301/cancel', as: 'tech.lead', status: 200 },
-  { operationId: 'cancelVerification', path: '/verifications/302/cancel', as: 'developer', status: 403 },
+  {
+    operationId: 'cancelVerification',
+    path: '/verifications/301',
+    as: 'tech.lead',
+    body: { status: 'CANCELLED' },
+    status: 409,
+  },
+  {
+    operationId: 'cancelVerification',
+    path: '/verifications/302',
+    as: 'developer',
+    body: { status: 'CANCELLED' },
+    status: 403,
+  },
+  // The mock database is reset before every case, so the verification started first gets id 1001 (src/mocks/db.ts).
+  {
+    operationId: 'cancelVerification',
+    path: '/verifications/1001',
+    as: 'developer',
+    body: { status: 'CANCELLED' },
+    status: 200,
+    before: [
+      {
+        operationId: 'startVerification',
+        path: '/suggestions/206/verifications',
+        as: 'developer',
+        body: { snapshotId: 1, workloadId: 'x|24h', repetitions: 10 },
+        status: 201,
+      },
+    ],
+  },
+  {
+    operationId: 'cancelVerification',
+    path: '/verifications/1001',
+    as: 'developer',
+    body: { status: 'DONE' },
+    status: 422,
+    before: [
+      {
+        operationId: 'startVerification',
+        path: '/suggestions/206/verifications',
+        as: 'developer',
+        body: { snapshotId: 1, workloadId: 'x|24h', repetitions: 10 },
+        status: 201,
+      },
+    ],
+  },
   { operationId: 'getVerificationResult', path: '/verifications/301/result', as: 'developer', status: 200 },
   { operationId: 'getVerificationResult', path: '/verifications/305/result', as: 'developer', status: 404 },
   // database copies
@@ -285,6 +342,8 @@ const cases: Case[] = [
   // users
   { operationId: 'listUsers', path: '/users', as: 'admin', status: 200 },
   { operationId: 'listUsers', path: '/users', as: 'developer', status: 403 },
+  { operationId: 'listUsers', path: '/users?page=1&size=2', as: 'admin', status: 200 },
+  { operationId: 'listUsers', path: '/users?size=0', as: 'admin', status: 422 },
   {
     operationId: 'addUser',
     path: '/users',
@@ -309,9 +368,11 @@ const cases: Case[] = [
     },
     status: 409,
   },
-  { operationId: 'deactivateUser', path: '/users/3/deactivate', as: 'admin', status: 200 },
-  { operationId: 'deactivateUser', path: '/users/4/deactivate', as: 'admin', status: 409 },
-  { operationId: 'deactivateUser', path: '/users/99/deactivate', as: 'admin', status: 404 },
+  { operationId: 'deactivateUser', path: '/users/3', as: 'admin', body: { active: false }, status: 200 },
+  { operationId: 'deactivateUser', path: '/users/4', as: 'admin', body: { active: false }, status: 409 },
+  { operationId: 'deactivateUser', path: '/users/99', as: 'admin', body: { active: false }, status: 404 },
+  { operationId: 'deactivateUser', path: '/users/3', as: 'developer', body: { active: false }, status: 403 },
+  { operationId: 'deactivateUser', path: '/users/3', as: 'admin', body: { active: true }, status: 422 },
   { operationId: 'listRoles', path: '/roles', as: 'developer', status: 200 },
   // unknown ids (404) for every operation with an id in the path
   { operationId: 'getConnection', path: '/projects/99/connection', as: 'developer', status: 404 },
@@ -336,7 +397,13 @@ const cases: Case[] = [
     body: { snapshotId: 1, workloadId: 'x|24h', repetitions: 10 },
     status: 404,
   },
-  { operationId: 'cancelVerification', path: '/verifications/999/cancel', as: 'developer', status: 404 },
+  {
+    operationId: 'cancelVerification',
+    path: '/verifications/999',
+    as: 'developer',
+    body: { status: 'CANCELLED' },
+    status: 404,
+  },
 ];
 
 /**
@@ -349,18 +416,7 @@ const allowedGaps: Record<string, string> = {};
  * Answers of the mock that the contract does not list yet, each with the reason. They are validated against the
  * shared response of that status. A test fails when the contract starts listing one, so the entry is removed then.
  */
-const notInContractYet: Record<string, { response: string; reason: string }> = {
-  'decide 404': { response: 'NotFound', reason: 'unknown suggestion id; the contract lists no 404 here' },
-  'startVerification 404': {
-    response: 'NotFound',
-    reason: 'unknown suggestion id; the contract lists no 404 here',
-  },
-  'cancelVerification 404': {
-    response: 'NotFound',
-    reason: 'unknown verification id; the contract lists no 404 here',
-  },
-  'deactivateUser 404': { response: 'NotFound', reason: 'unknown user id; the contract lists no 404 here' },
-};
+const notInContractYet: Record<string, { response: string; reason: string }> = {};
 
 const secured = (op: Operation) => op.security === undefined || op.security.length > 0;
 
@@ -434,7 +490,7 @@ describe('mock API against docs/api/openapi.yaml (issue #120)', () => {
   it.each(cases.map((c) => [`${c.operationId} ${c.status} (${c.path})`, c] as const))(
     '%s matches the contract',
     async (_name, c) => {
-      for (const step of c.before ?? []) await send(c.operationId, step);
+      for (const step of c.before ?? []) await send(step.operationId ?? c.operationId, step);
       await send(c.operationId, c);
     },
   );
@@ -445,7 +501,7 @@ describe('mock API against docs/api/openapi.yaml (issue #120)', () => {
       await send(operationId, {
         path: path.replace(/\{\w+\}/g, '1'),
         as: null,
-        ...(method === 'post' ? { body: {} } : {}),
+        ...(method === 'post' || method === 'patch' ? { body: {} } : {}),
         status: 401,
       });
     },

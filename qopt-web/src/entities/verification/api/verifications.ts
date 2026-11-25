@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
+  MAX_PAGE_SIZE,
   type StartVerificationRequest,
   type Verification,
+  type VerificationList,
   type VerificationOptions,
+  type VerificationPatch,
   type VerificationResult,
-  type VerificationSummary,
 } from '@/shared/api';
 
 export const verificationKeys = {
@@ -20,8 +22,13 @@ const active = (v?: Verification) => v?.status === 'QUEUED' || v?.status === 'RU
 export function useVerifications(projectId: number) {
   return useQuery({
     queryKey: verificationKeys.list(projectId),
-    queryFn: ({ signal }) =>
-      api.get<VerificationSummary[]>(`/projects/${projectId}/verifications`, { signal }),
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<VerificationList>(`/projects/${projectId}/verifications`, {
+          query: { size: MAX_PAGE_SIZE },
+          signal,
+        })
+      ).items,
     meta: { inlineErrors: true },
   });
 }
@@ -69,10 +76,14 @@ export function useStartVerification(suggestionId: number) {
   });
 }
 
+/** PATCH with status CANCELLED (ADR 0021); 409 VERIFICATION_NOT_CANCELLABLE when the job has started meanwhile. */
 export function useCancelVerification(id: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<Verification>(`/verifications/${id}/cancel`),
+    mutationFn: () => {
+      const body: VerificationPatch = { status: 'CANCELLED' };
+      return api.patch<Verification>(`/verifications/${id}`, body);
+    },
     onSuccess: (v) => client.setQueryData(verificationKeys.one(id), v),
   });
 }

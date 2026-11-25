@@ -12,9 +12,14 @@ export const accounts = {
 export type Account = keyof typeof accounts;
 export const DEMO_PASSWORD = 'demo';
 
-/** SCR-01 Sign in. */
+/**
+ * SCR-01 Sign in and, behind "Continue to sign in", the demo stand-in for the Keycloak login page (ADR 0019): the
+ * end-to-end tests run on the demo build, where the e-mail and password are entered on /demo-sign-in.
+ */
 export class SignInPage {
   readonly heading: Locator;
+  readonly continue: Locator;
+  readonly demoHeading: Locator;
   readonly email: Locator;
   readonly password: Locator;
   readonly submit: Locator;
@@ -22,6 +27,8 @@ export class SignInPage {
 
   constructor(readonly page: Page) {
     this.heading = page.getByRole('heading', { level: 1, name: 'Sign in' });
+    this.continue = page.getByRole('link', { name: 'Continue to sign in' });
+    this.demoHeading = page.getByRole('heading', { level: 1, name: 'Demo sign-in' });
     this.email = page.getByLabel('E-mail address');
     this.password = page.getByLabel('Password', { exact: true });
     this.submit = page.getByRole('button', { name: 'Sign in' });
@@ -33,7 +40,10 @@ export class SignInPage {
     await expect(this.heading).toBeVisible();
   }
 
+  /** From SCR-01: continues to the demo sign-in page and submits the account there. */
   async signIn(email: string, password: string = DEMO_PASSWORD): Promise<void> {
+    await this.continue.click();
+    await expect(this.demoHeading).toBeVisible();
     await this.email.fill(email);
     await this.password.fill(password);
     await this.submit.click();

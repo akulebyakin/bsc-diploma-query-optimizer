@@ -1,6 +1,8 @@
 /** Every address of the application in one place, so links and guards cannot drift apart. */
 export const paths = {
   signIn: '/sign-in',
+  /** Demo stand-in for the Keycloak login page (mock API builds only, ADR 0019). */
+  demoSignIn: '/demo-sign-in',
   projects: '/projects',
   problems: (projectId: number | string) => `/projects/${projectId}/problems`,
   problem: (projectId: number | string, problemId: number | string) =>

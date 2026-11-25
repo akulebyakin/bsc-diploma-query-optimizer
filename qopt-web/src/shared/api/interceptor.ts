@@ -22,10 +22,9 @@ export type ErrorAction =
  */
 export function classifyApiError(error: ApiError, context: ErrorContext): ErrorAction {
   if (error.status === 0) return { type: 'connection-lost' };
-  if (error.status === 401) {
-    // 401 of the session check means "guest"; 401 of sign-in is ERR-01 on the form.
-    return context.path === '/session' ? { type: 'none' } : { type: 'sign-in' };
-  }
+  // 401 UNAUTHENTICATED: no session or it ended (ADR 0019). The client opens SCR-01 with I-02 and keeps the page
+  // for the return; a guest's session check gets 204, not 401, so every 401 means "sign in again".
+  if (error.status === 401) return { type: 'sign-in' };
   if (error.status === 403) {
     return context.kind === 'query' ? { type: 'access-denied' } : { type: 'toast', message: ERR.ERR17 };
   }

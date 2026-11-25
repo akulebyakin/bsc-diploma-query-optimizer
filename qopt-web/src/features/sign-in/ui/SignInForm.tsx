@@ -1,28 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useSignIn } from '@/entities/session';
-import type { CurrentUser } from '@/shared/api';
-import { isApiError } from '@/shared/api';
-import { ERR } from '@/shared/config/messages';
 import { Banner, Button, TextField } from '@/shared/ui';
 import { signInSchema, type SignInValues } from '../model/schema';
 import styles from './SignInForm.module.css';
 
-function errorText(error: unknown): string | null {
-  if (!error) return null;
-  if (isApiError(error)) {
-    if (error.code === 'ACCOUNT_DEACTIVATED') return ERR.ERR02;
-    if (error.code === 'INVALID_CREDENTIALS' || error.status === 422) return ERR.ERR01;
-    if (error.status === 0) return ERR.ERR13;
-  }
-  return ERR.ERR19('not available');
+interface SignInFormProps {
+  /** Checks the account; resolves to the text of the failure banner (ERR-01, ...) or null when signed in. */
+  onSubmit: (values: SignInValues) => Promise<string | null>;
 }
 
-/** SCR-01 form: V-01..V-03 under the fields (on leaving a field and on submit), ERR-01/ERR-02 in a banner. */
-export function SignInForm({ onSignedIn }: { onSignedIn: (user: CurrentUser) => void }) {
-  const signIn = useSignIn();
+/**
+ * E-mail and password form of the demo stand-in for the Keycloak login page (ADR 0019): V-01..V-03 under the fields
+ * (on leaving a field and on submit), the failure in a focused banner. Real sign-in happens on Keycloak's page.
+ */
+export function SignInForm({ onSubmit }: SignInFormProps) {
   const banner = useRef<HTMLDivElement>(null);
+  const [failure, setFailure] = useState<{ text: string; at: number } | null>(null);
+  const [pending, setPending] = useState(false);
   const {
     register,
     handleSubmit,
@@ -33,20 +28,27 @@ export function SignInForm({ onSignedIn }: { onSignedIn: (user: CurrentUser) => 
     defaultValues: { email: '', password: '' },
   });
 
-  const failure = errorText(signIn.error);
   useEffect(() => {
     if (failure) banner.current?.focus();
-  }, [failure, signIn.failureCount, signIn.submittedAt]);
+  }, [failure]);
 
   return (
     <form
       className={styles.form}
       noValidate
-      onSubmit={handleSubmit((values) => signIn.mutate(values, { onSuccess: onSignedIn }))}
+      onSubmit={handleSubmit(async (values) => {
+        setPending(true);
+        try {
+          const text = await onSubmit(values);
+          setFailure(text ? { text, at: Date.now() } : null);
+        } finally {
+          setPending(false);
+        }
+      })}
     >
       {failure ? (
         <Banner ref={banner} tone="error">
-          {failure}
+          {failure.text}
         </Banner>
       ) : null}
       <TextField
@@ -64,7 +66,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: (user: CurrentUser) => 
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button type="submit" variant="primary" size="large" block loading={signIn.isPending}>
+      <Button type="submit" variant="primary" size="large" block loading={pending}>
         Sign in
       </Button>
     </form>
