@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import jakarta.servlet.DispatcherType;
 
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
-import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.web.ErrorPageRenderer;
 
 import org.slf4j.Logger;

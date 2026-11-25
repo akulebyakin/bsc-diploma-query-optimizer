@@ -30,7 +30,7 @@ import io.github.akulebyakin.qopt.platform.project.DuplicateProjectNameException
 import io.github.akulebyakin.qopt.platform.project.Project;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
 import io.github.akulebyakin.qopt.platform.project.RegisteredProject;
-import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.security.UserAdminService;
 import io.github.akulebyakin.qopt.platform.security.WebSliceSupport;

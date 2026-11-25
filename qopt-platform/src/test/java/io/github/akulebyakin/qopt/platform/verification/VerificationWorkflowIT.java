@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
-import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.UserAccountRepository;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
 

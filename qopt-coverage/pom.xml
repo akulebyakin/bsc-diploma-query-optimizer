@@ -15,6 +15,11 @@
   <name>qopt-coverage</name>
   <description>Aggregate JaCoCo report of all Java modules (unit and integration tests); not a library</description>
 
+  <properties>
+    <!-- no code of its own; depends on every module, the Java 25 service side included (ADR 0020) -->
+    <maven.compiler.release>25</maven.compiler.release>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>io.github.akulebyakin.qopt</groupId>
@@ -44,6 +49,16 @@
     <dependency>
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-replay</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-service-commons</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-migrate</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

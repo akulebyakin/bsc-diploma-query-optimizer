@@ -14,7 +14,8 @@
 
   <properties>
     <pit.skip>false</pit.skip>
-    <maven.compiler.release>21</maven.compiler.release>
+    <!-- service side (ADR 0020) -->
+    <maven.compiler.release>25</maven.compiler.release>
   </properties>
 
   <dependencyManagement>
@@ -37,6 +38,18 @@
     <dependency>
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-verdict</artifactId>
+    </dependency>
+    <dependency>
+      <!-- reference enums (ADR 0017) -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-service-commons</artifactId>
+    </dependency>
+    <dependency>
+      <!-- the Flyway migrations, applied by the platform at start-up until step B11 removes the platform; afterwards
+           only the qopt-migrate job applies them -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-migrate</artifactId>
+      <scope>runtime</scope>
     </dependency>
     <dependency>
       <!-- replay results (VerificationResult, Evidence) are stored by the verification repository (US4.1) -->

@@ -1,7 +1,7 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
-import io.github.akulebyakin.qopt.platform.reference.ProblemStatus;
-import io.github.akulebyakin.qopt.platform.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 
 /**
  * A detected problem as stored and listed (US5.1 data). {@code id} is null before it is stored and stays the same

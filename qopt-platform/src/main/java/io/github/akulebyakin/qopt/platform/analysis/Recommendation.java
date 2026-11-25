@@ -1,7 +1,7 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
-import io.github.akulebyakin.qopt.platform.reference.RecommendationKind;
-import io.github.akulebyakin.qopt.platform.reference.RecommendationStatus;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
 
 import java.util.List;
 
