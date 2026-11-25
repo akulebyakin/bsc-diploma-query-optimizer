@@ -1,0 +1,190 @@
+package io.github.akulebyakin.qopt.api.verification.persistence;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
+
+import io.github.akulebyakin.qopt.api.snapshot.persistence.SnapshotEntity;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
+import io.github.akulebyakin.qopt.api.user.persistence.UserAccountEntity;
+import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.generator.EventType;
+import org.hibernate.type.SqlTypes;
+
+/**
+ * Table {@code verification_run}: a replay job (US4.1, ADR 0005). The API inserts it as {@code QUEUED} and may cancel
+ * it (step B10); the worker sets the other statuses, the timings and the evidence. The composite foreign keys
+ * {@code (recommendation_id, project_id)} and {@code (snapshot_id, project_id)} are mapped by the IDs, with
+ * {@code project_id} as its own column that is never updated (ADR 0016).
+ */
+@Entity
+@Table(name = "verification_run")
+public class VerificationRunEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "project_id", nullable = false, updatable = false)
+    private Long projectId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "recommendation_id", nullable = false, updatable = false)
+    private RecommendationEntity recommendation;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "snapshot_id", nullable = false, updatable = false)
+    private SnapshotEntity snapshot;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "requested_by_user_id", updatable = false)
+    private UserAccountEntity requestedBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private VerificationStatus status;
+
+    @Generated(event = EventType.INSERT)
+    @Column(name = "requested_at", nullable = false, insertable = false, updatable = false)
+    private Instant requestedAt;
+
+    @Column(name = "started_at")
+    private Instant startedAt;
+
+    @Column(name = "finished_at")
+    private Instant finishedAt;
+
+    @Column(name = "repetitions", nullable = false, updatable = false)
+    private int repetitions;
+
+    @Column(name = "warmup_runs", nullable = false, updatable = false)
+    private int warmupRuns;
+
+    @Column(name = "order_seed", nullable = false, updatable = false)
+    private long orderSeed;
+
+    @Column(name = "synthesis_seed", nullable = false, updatable = false)
+    private long synthesisSeed;
+
+    @Column(name = "latency_ms", nullable = false, precision = 8, scale = 3, updatable = false)
+    private BigDecimal latencyMs;
+
+    @Column(name = "cpu_limit", nullable = false, precision = 5, scale = 2, updatable = false)
+    private BigDecimal cpuLimit;
+
+    @Column(name = "memory_limit_mb", nullable = false, updatable = false)
+    private int memoryLimitMb;
+
+    @Column(name = "image_digest", length = 100)
+    private String imageDigest;
+
+    @Column(name = "batch_form", length = 20)
+    private String batchForm;
+
+    @Column(name = "failure_reason")
+    private String failureReason;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "evidence", nullable = false)
+    private Map<String, Object> evidence;
+
+    protected VerificationRunEntity() {
+        // for JPA
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getProjectId() {
+        return projectId;
+    }
+
+    public RecommendationEntity getRecommendation() {
+        return recommendation;
+    }
+
+    public SnapshotEntity getSnapshot() {
+        return snapshot;
+    }
+
+    public UserAccountEntity getRequestedBy() {
+        return requestedBy;
+    }
+
+    public VerificationStatus getStatus() {
+        return status;
+    }
+
+    public Instant getRequestedAt() {
+        return requestedAt;
+    }
+
+    public Instant getStartedAt() {
+        return startedAt;
+    }
+
+    public Instant getFinishedAt() {
+        return finishedAt;
+    }
+
+    public int getRepetitions() {
+        return repetitions;
+    }
+
+    public int getWarmupRuns() {
+        return warmupRuns;
+    }
+
+    public long getOrderSeed() {
+        return orderSeed;
+    }
+
+    public long getSynthesisSeed() {
+        return synthesisSeed;
+    }
+
+    public BigDecimal getLatencyMs() {
+        return latencyMs;
+    }
+
+    public BigDecimal getCpuLimit() {
+        return cpuLimit;
+    }
+
+    public int getMemoryLimitMb() {
+        return memoryLimitMb;
+    }
+
+    public String getImageDigest() {
+        return imageDigest;
+    }
+
+    /** {@code ANY_ARRAY} or {@code IN_LIST} for N+1 replays; null otherwise. */
+    public String getBatchForm() {
+        return batchForm;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    /** Remaining replay evidence (structure in docs/database/data-dictionary.md); never null. */
+    public Map<String, Object> getEvidence() {
+        return evidence == null ? Map.of() : Map.copyOf(evidence);
+    }
+}

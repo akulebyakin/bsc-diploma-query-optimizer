@@ -1,0 +1,185 @@
+package io.github.akulebyakin.qopt.api.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemDetectionEntity;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemEntity;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemListView;
+import io.github.akulebyakin.qopt.api.project.persistence.ProjectEntity;
+import io.github.akulebyakin.qopt.api.role.persistence.RoleEntity;
+import io.github.akulebyakin.qopt.api.snapshot.persistence.SnapshotEntity;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationOverviewView;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendation;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.StatusHistoryEntity;
+import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
+import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
+import io.github.akulebyakin.qopt.api.user.persistence.UserAccountEntity;
+import io.github.akulebyakin.qopt.api.user.persistence.UserAccountMaskedView;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRunEntity;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationSummaryView;
+import io.github.akulebyakin.qopt.api.verification.persistence.VerificationVerdictEntity;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.metamodel.EntityType;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.orm.jpa.EntityManagerFactoryUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * The entities of architecture section 5 against the migrated schema with the synthetic test data. The context starts
+ * only if {@code ddl-auto=validate} accepts every mapped table and view; these tests also read rows of every entity, so
+ * that type mappings (enums, {@code char}, JSONB, arrays, inheritance) are exercised, not only declared.
+ */
+class EntityMappingIT extends AbstractApiIT {
+
+    /** Every entity of architecture section 5, the views included. */
+    static final Set<Class<?>> ENTITIES = Set.of(ProjectEntity.class, SnapshotEntity.class, UserAccountEntity.class,
+            UserAccountMaskedView.class, ProblemEntity.class, ProblemDetectionEntity.class, ProblemListView.class,
+            RecommendationEntity.class, IndexRecommendation.class, OrmFixRecommendation.class,
+            RewriteRecommendation.class, StatusHistoryEntity.class, RecommendationOverviewView.class,
+            VerificationRunEntity.class, VerificationVerdictEntity.class, VerificationSummaryView.class,
+            RoleEntity.class);
+
+    @Autowired
+    EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
+
+    @Value("${spring.jpa.hibernate.ddl-auto}")
+    String ddlAuto;
+
+    @Value("${spring.jpa.open-in-view}")
+    boolean openInView;
+
+    @Value("${spring.jpa.properties.hibernate.default_batch_fetch_size}")
+    int batchFetchSize;
+
+    @Test
+    void hibernateValidatesTheSchemaAndDoesNotChangeIt() {
+        assertThat(ddlAuto).isEqualTo("validate");
+        assertThat(openInView).isFalse();
+        assertThat(batchFetchSize).isEqualTo(50);
+    }
+
+    @Test
+    void exactlyTheEntitiesOfArchitectureSection5AreMapped() {
+        Set<Class<?>> mapped = entityManagerFactory.getMetamodel().getEntities().stream()
+                .map(EntityType::getJavaType).collect(Collectors.toSet());
+        assertThat(mapped).containsExactlyInAnyOrderElementsOf(ENTITIES);
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {ProjectEntity.class, SnapshotEntity.class, UserAccountEntity.class,
+            UserAccountMaskedView.class, ProblemEntity.class, ProblemDetectionEntity.class, ProblemListView.class,
+            IndexRecommendation.class, OrmFixRecommendation.class, RewriteRecommendation.class,
+            StatusHistoryEntity.class, RecommendationOverviewView.class, VerificationRunEntity.class,
+            VerificationVerdictEntity.class, VerificationSummaryView.class, RoleEntity.class})
+    void everyEntityReadsItsRowsAndEveryGetterWorks(Class<?> entity) {
+        int read = inTransaction(em -> {
+            List<?> rows = em.createQuery("SELECT e FROM " + entity.getSimpleName() + " e", entity).getResultList();
+            for (Object row : rows) {
+                callAllGetters(row);
+            }
+            return rows.size();
+        });
+        assertThat(read).as("rows of %s in the test data", entity.getSimpleName()).isPositive();
+    }
+
+    @Test
+    void recommendationKindsUseJoinedInheritance() {
+        long recommendations = ApiDatabase.adminJdbc().queryForObject("SELECT count(*) FROM recommendation", Long.class);
+        inTransaction(em -> {
+            List<RecommendationEntity> all = em.createQuery("SELECT r FROM RecommendationEntity r",
+                    RecommendationEntity.class).getResultList();
+            assertThat(all).hasSize((int) recommendations);
+            for (RecommendationEntity r : all) {
+                RecommendationKind expected = switch (r) {
+                    case IndexRecommendation i -> RecommendationKind.CREATE_INDEX;
+                    case OrmFixRecommendation o -> RecommendationKind.N_PLUS_ONE_FIX;
+                    case RewriteRecommendation w -> RecommendationKind.QUERY_REWRITE;
+                    default -> throw new AssertionError("unexpected subtype " + r.getClass());
+                };
+                assertThat(r.getKind()).isEqualTo(expected);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void jsonColumnsAreReadAsJavaValues() {
+        inTransaction(em -> {
+            OrmFixRecommendation fix = em.createQuery("SELECT o FROM OrmFixRecommendation o", OrmFixRecommendation.class)
+                    .setMaxResults(1).getSingleResult();
+            String json = ApiDatabase.adminJdbc().queryForObject(
+                    "SELECT orm_changes::text FROM orm_fix_recommendation WHERE recommendation_id = ?", String.class,
+                    fix.getId());
+            assertThat(fix.getOrmChanges()).isNotNull();
+            fix.getOrmChanges().forEach(change -> assertThat(json).contains(change.type()));
+            VerificationRunEntity run = em.createQuery("SELECT v FROM VerificationRunEntity v", VerificationRunEntity.class)
+                    .setMaxResults(1).getSingleResult();
+            assertThat(run.getEvidence()).isNotNull();
+            return null;
+        });
+    }
+
+    @Test
+    void maskedViewHidesNamesAndListsRoles() {
+        inTransaction(em -> {
+            UserAccountMaskedView admin = em.createQuery("SELECT u FROM UserAccountMaskedView u WHERE u.id = ?1",
+                    UserAccountMaskedView.class).setParameter(1, adminId()).getSingleResult();
+            assertThat(admin.getFullNameMasked()).isNotEqualTo("Olga Administrator").isNotBlank();
+            assertThat(admin.getEmailMasked()).isNotEqualTo("olga.admin@example.org").isNotBlank();
+            assertThat(admin.getRoles()).contains("ADMINISTRATOR");
+            UserAccountEntity account = em.find(UserAccountEntity.class, adminId());
+            assertThat(account.getRoles()).extracting(Enum::name).contains("ADMINISTRATOR");
+            return null;
+        });
+    }
+
+    private static long adminId() {
+        return ApiDatabase.adminJdbc().queryForObject(
+                "SELECT id FROM user_account WHERE email = 'olga.admin@example.org'", Long.class);
+    }
+
+    private <T> T inTransaction(java.util.function.Function<EntityManager, T> work) {
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setReadOnly(true);
+        return template.execute(status -> work.apply(
+                EntityManagerFactoryUtils.getTransactionalEntityManager(entityManagerFactory)));
+    }
+
+    private static void callAllGetters(Object row) {
+        for (Method method : row.getClass().getMethods()) {
+            boolean getter = (method.getName().startsWith("get") || method.getName().startsWith("is"))
+                    && method.getParameterCount() == 0 && !Modifier.isStatic(method.getModifiers())
+                    && method.getDeclaringClass() != Object.class;
+            if (getter) {
+                try {
+                    Object value = method.invoke(row);
+                    if (value instanceof java.util.Collection<?> c) {
+                        c.size();
+                    }
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(method + " failed", e);
+                }
+            }
+        }
+    }
+}

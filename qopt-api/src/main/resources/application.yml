@@ -1,0 +1,57 @@
+# qopt-api (ADR 0016, 0017, 0021, 0023). Every setting can be overridden by an environment variable.
+spring:
+  application:
+    name: qopt-api
+  threads:
+    virtual:
+      enabled: true          # ADR 0020
+  # The service connects as its own role and never as a superuser (docs/database/security.md). Interim: until
+  # step B3 creates the role qopt_api, QOPT_DB_API_USER is qopt_app (see README.md). No default password.
+  datasource:
+    url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
+    username: ${QOPT_DB_API_USER:qopt_app}
+    password: ${QOPT_DB_API_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate     # Flyway (qopt-migrate) owns the schema; Hibernate only checks it at start-up
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+  # migrations run in the qopt-migrate job as app_admin, never in this service
+  flyway:
+    enabled: false
+  autoconfigure:
+    # no generated in-memory user: sign-in comes with Keycloak (B7)
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+server:
+  port: ${QOPT_API_PORT:8080}
+
+management:
+  # Actuator only on the management port, which the reverse proxy does not route (ADR 0019, 0023)
+  server:
+    port: ${QOPT_API_MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # p95 alert and quantile panels (docs/backend/observability.md section 9)
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: openapi_3_1
+  swagger-ui:
+    path: /swagger-ui.html
+    version: 5.35.1                  # the swagger-ui webjar version in pom.xml
+  paths-to-match: /api/v1/**
+  # the contract lists the responses of each operation itself; no generic responses from the error handler
+  override-with-generic-response: false

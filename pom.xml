@@ -21,6 +21,7 @@
     <module>qopt-service-commons</module>
     <module>qopt-migrate</module>
     <module>qopt-ingest</module>
+    <module>qopt-api</module>
     <module>qopt-platform</module>
     <module>qopt-coverage</module>
   </modules>
