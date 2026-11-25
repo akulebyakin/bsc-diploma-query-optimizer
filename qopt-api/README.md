@@ -42,7 +42,7 @@ without a CSRF token). No session, no form or basic sign-in.
 | Variable | Default | Meaning |
 |---|---|---|
 | `QOPT_DB_URL` | `jdbc:postgresql://localhost:55433/qopt` | platform database |
-| `QOPT_DB_API_USER` | `qopt_app` | database role. **Interim value `qopt_app`** until step B3 adds the role `qopt_api`; the coordinating session switches the default after B3 is merged |
+| `QOPT_DB_API_USER` | `qopt_api` | database role, member of `svc_api` (migration V14) |
 | `QOPT_DB_API_PASSWORD` | none | password of that role; the service refuses to start without it. Until B3, the value of `QOPT_DB_APP_PASSWORD` |
 | `QOPT_API_PORT` | `8080` | API port |
 | `QOPT_API_MANAGEMENT_PORT` | `8081` | Actuator (`health`, `info`, `prometheus`); not routed by the reverse proxy |
@@ -63,6 +63,6 @@ curl http://localhost:8081/actuator/health
 ./mvnw -pl qopt-api -am verify                      # unit tests, integration tests (Docker), coverage gate 80%
 ```
 The integration tests start PostgreSQL 18.0 with Testcontainers, run `docs/database/sql/01_roles.sql`, migrate with
-the `qopt-migrate` job (test data included) and connect as `qopt_app`. `OpenApiContractIT` writes
+the `qopt-migrate` job (test data included) and connect as `qopt_api`. `OpenApiContractIT` writes
 `target/contract/openapi-diff.md`, `generated-openapi.json` and `missing-operations.txt` (operations of the contract
 not implemented yet).
