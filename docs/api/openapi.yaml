@@ -29,8 +29,11 @@ info:
     - Pagination: the growing lists (problems, suggestions, verifications, users) take optional `page` (from 0)
       and `size` (1 to 200, default 50) and answer with an envelope whose `page` object gives the position. Order is
       stable with the id as tie breaker.
-    - Errors use Problem Details (RFC 9457) with a stable `code` and, for validation, `fieldErrors`. The client maps
-      `code` to the texts of section 5.11 of the UX specification; the server never sends interface text.
+    - Errors use Problem Details (RFC 9457) with a stable `code` and, for validation, `fieldErrors`.
+      Field validation answers 422 `VALIDATION_FAILED`; a body that is not JSON at all answers 400
+      `MALFORMED_REQUEST`; an unsupported method, Accept or Content-Type answers 405, 406 or 415 with its own code.
+      The client maps `code` to the texts of section 5.11 of the UX specification; the server never sends
+      interface text.
     - Personal data: other users are shown by masked name ("D. K."), as the view `v_user_account_masked`.
     - Roles: DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR (table `role`). Rights add up (UX spec 3.3).
 servers:
@@ -688,7 +691,8 @@ components:
         status: { type: integer }
         code:
           type: string
-          enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, PROJECT_NAME_TAKEN,
+          enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
+            METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN,
             DECISION_CONFLICT, VERIFICATION_RUNNING, VERIFICATION_NOT_CANCELLABLE, NO_SNAPSHOT, NO_WORKLOAD,
             SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT,
             INTERNAL]

@@ -150,8 +150,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         String path = ex.getCause() instanceof JacksonException jackson ? jsonPath(jackson) : "";
-        List<FieldErrorItem> errors = path.isEmpty() ? List.of() : List.of(new FieldErrorItem(path, FieldErrorCode.FORMAT));
-        return withoutHeaders(problems.validationFailed(errors));
+        if (path.isEmpty()) {
+            // the body is not JSON at all: a client error in the request syntax (400), not a field validation (422)
+            return withoutHeaders(problems.create(ErrorCode.MALFORMED_REQUEST, null));
+        }
+        return withoutHeaders(problems.validationFailed(List.of(new FieldErrorItem(path, FieldErrorCode.FORMAT))));
     }
 
     /** Every other Spring MVC error: keep Spring's status, add code and reference, never leak 5xx details. */

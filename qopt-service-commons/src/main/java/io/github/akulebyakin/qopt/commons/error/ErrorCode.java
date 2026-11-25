@@ -15,6 +15,14 @@ public enum ErrorCode {
     NOT_FOUND(404),
     /** Field errors. */
     VALIDATION_FAILED(422),
+    /** Request body is not readable JSON (syntax error); field type errors stay {@link #VALIDATION_FAILED}. */
+    MALFORMED_REQUEST(400),
+    /** HTTP method not supported by the resource. */
+    METHOD_NOT_ALLOWED(405),
+    /** None of the media types in Accept can be produced. */
+    NOT_ACCEPTABLE(406),
+    /** Content-Type of the request body is not supported. */
+    UNSUPPORTED_MEDIA_TYPE(415),
     /** Project name already used in any letter case (ERR-03). */
     PROJECT_NAME_TAKEN(409),
     /** The suggestion was decided by someone else in the meantime (ERR-09). */

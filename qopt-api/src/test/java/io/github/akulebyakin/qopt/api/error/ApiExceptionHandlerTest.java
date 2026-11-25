@@ -152,10 +152,10 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
-    void unreadableBodyIsValidationFailedWithoutFields() throws Exception {
+    void unreadableBodyIsMalformedRequestWithoutFields() throws Exception {
         mvc.perform(post("/probe/body").contentType(MediaType.APPLICATION_JSON).content("{not json"))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 
@@ -164,11 +164,11 @@ class ApiExceptionHandlerTest {
         mvc.perform(delete("/probe/boom"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
                 .andExpect(jsonPath("$.reference").value(matchesPattern(REFERENCE)));
         mvc.perform(post("/probe/body").contentType(MediaType.TEXT_PLAIN).content("x"))
                 .andExpect(status().isUnsupportedMediaType())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
     }
 
     @Test

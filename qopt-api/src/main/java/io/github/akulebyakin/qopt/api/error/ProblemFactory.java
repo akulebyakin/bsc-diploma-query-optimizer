@@ -81,12 +81,16 @@ public class ProblemFactory {
                 .orElseGet(ProblemFactory::randomReference);
     }
 
-    /** Error code of a status Spring MVC chose (404, 405, 415, ...); {@code VALIDATION_FAILED} for other 4xx. */
+    /** Error code of a status Spring MVC chose (400, 404, 405, 406, 415, ...); {@code VALIDATION_FAILED} for other 4xx. */
     public static ErrorCode codeForStatus(int status) {
         return switch (status) {
+            case 400 -> ErrorCode.MALFORMED_REQUEST;
             case 401 -> ErrorCode.UNAUTHENTICATED;
             case 403 -> ErrorCode.FORBIDDEN;
             case 404 -> ErrorCode.NOT_FOUND;
+            case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
+            case 406 -> ErrorCode.NOT_ACCEPTABLE;
+            case 415 -> ErrorCode.UNSUPPORTED_MEDIA_TYPE;
             default -> status >= 500 ? ErrorCode.INTERNAL : ErrorCode.VALIDATION_FAILED;
         };
     }
