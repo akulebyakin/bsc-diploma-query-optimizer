@@ -35,8 +35,7 @@ import org.testcontainers.utility.MountableFile;
  * <p>
  * The database is set up as in production (docs/database/security.md): the container superuser runs
  * {@code docs/database/sql/01_roles.sql} once, the migration job of {@code qopt-migrate} migrates as {@code app_admin},
- * and the worker connects as {@code qopt_app}, the documented interim value of {@code QOPT_DB_WORKER_USER} until step
- * B3 adds {@code qopt_worker}. Workload rows are inserted with SQL ({@link WorkloadFixtures}), never through the ingest
+ * and the worker connects with its own role {@code qopt_worker} (member of {@code svc_worker}, migration V14). Workload rows are inserted with SQL ({@link WorkloadFixtures}), never through the ingest
  * endpoint, which is another service.
  */
 @SpringBootTest(classes = WorkerApplication.class)
@@ -44,10 +43,10 @@ import org.testcontainers.utility.MountableFile;
 public abstract class AbstractWorkerIT {
 
     public static final String DB_ADMIN_USER = "app_admin";
-    public static final String DB_APP_USER = "qopt_app";
+    public static final String DB_WORKER_USER = "qopt_worker";
     // passwords of the platform roles: random per test JVM, like the values from .env in production
     public static final String DB_ADMIN_PASSWORD = randomHex(16);
-    public static final String DB_APP_PASSWORD = randomHex(16);
+    public static final String DB_WORKER_PASSWORD = randomHex(16);
     static final String DB_REPORT_PASSWORD = randomHex(16);
 
     /** The single reference script that creates roles and database, also used by docker-compose.yml. */
@@ -83,8 +82,12 @@ public abstract class AbstractWorkerIT {
             Container.ExecResult result = POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1",
                     "-U", POSTGRES.getUsername(), "-d", "postgres",
                     "-v", "admin_password=" + DB_ADMIN_PASSWORD,
-                    "-v", "app_password=" + DB_APP_PASSWORD,
+                    "-v", "app_password=" + randomHex(16),
                     "-v", "report_password=" + DB_REPORT_PASSWORD,
+                    "-v", "api_password=" + randomHex(16),
+                    "-v", "ingest_password=" + randomHex(16),
+                    "-v", "worker_password=" + DB_WORKER_PASSWORD,
+                    "-v", "keycloak_password=" + randomHex(16),
                     "-f", "/qopt-sql/01_roles.sql");
             if (result.getExitCode() != 0) {
                 throw new IllegalStateException("01_roles.sql failed: " + result.getStderr());
@@ -109,10 +112,8 @@ public abstract class AbstractWorkerIT {
     @DynamicPropertySource
     static void infrastructure(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", AbstractWorkerIT::platformJdbcUrl);
-        registry.add("spring.datasource.username", () -> DB_APP_USER);
-        registry.add("spring.datasource.password", () -> DB_APP_PASSWORD);
-        registry.add("qopt.maintenance.owner-user", () -> DB_ADMIN_USER);
-        registry.add("qopt.maintenance.owner-password", () -> DB_ADMIN_PASSWORD);
+        registry.add("spring.datasource.username", () -> DB_WORKER_USER);
+        registry.add("spring.datasource.password", () -> DB_WORKER_PASSWORD);
         // application.properties maps spring.kafka.bootstrap-servers to it; a test can replace the broker address
         registry.add("qopt.test.kafka-bootstrap-servers", KAFKA::getBootstrapServers);
     }
@@ -176,7 +177,7 @@ public abstract class AbstractWorkerIT {
         return POSTGRES.getPassword();
     }
 
-    /** The worker's own connection ({@code qopt_app} until B3). */
+    /** The worker's own connection ({@code qopt_worker}). */
     @Autowired
     protected JdbcTemplate jdbc;
 
@@ -187,7 +188,7 @@ public abstract class AbstractWorkerIT {
 
     @BeforeEach
     void emptyTables() {
-        // as the owner: qopt_app has no TRUNCATE right. Identities are not restarted: an event left on a topic by an
+        // as the owner: qopt_worker has no TRUNCATE right. Identities are not restarted: an event left on a topic by an
         // earlier test then names rows that no longer exist and finds nothing to do.
         adminJdbc.execute("TRUNCATE statement_event, ingest_batch, project CASCADE");
     }

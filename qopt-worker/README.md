@@ -37,10 +37,10 @@ The container limits come from `qopt.replay.container.*` (`QOPT_REPLAY_CPUS`, `Q
 are recorded with every verification result.
 
 ## Database account
-The worker connects with `QOPT_DB_WORKER_USER` / `QOPT_DB_WORKER_PASSWORD`. Until step B3 adds the role `qopt_worker`,
-the documented interim value is `qopt_app`. The refresh of `mv_endpoint_daily_stats` still opens a short connection as
-the view's owner `app_admin` (`QOPT_DB_ADMIN_USER` / `QOPT_DB_ADMIN_PASSWORD`); this path is confined to
-`maintenance/EndpointStatsRefresh`, whose body becomes `SELECT refresh_endpoint_daily_stats()` once B3 is merged.
+The worker connects with `QOPT_DB_WORKER_USER` / `QOPT_DB_WORKER_PASSWORD`, by default its own role `qopt_worker`
+(member of `svc_worker`, migration V14). The materialized view `mv_endpoint_daily_stats` is refreshed through the
+`SECURITY DEFINER` function `refresh_endpoint_daily_stats()` (V15), which only `svc_worker` may call, so the worker
+never holds the `app_admin` password (`maintenance/EndpointStatsRefresh`).
 
 ## Meters and logs (ADR 0023)
 `qopt_analysis_duration_seconds{trigger}`, `qopt_verification_duration_seconds{status}`,

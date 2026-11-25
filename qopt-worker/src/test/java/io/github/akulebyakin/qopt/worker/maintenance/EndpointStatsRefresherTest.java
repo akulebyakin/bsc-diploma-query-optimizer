@@ -1,18 +1,19 @@
 package io.github.akulebyakin.qopt.worker.maintenance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 
-/** The refresh job is scheduled with the configured interval and can be switched off. No database needed. */
-// "test-only" below is a test-only value, not a real credential
+/** The refresh job is scheduled with the configured interval, can be switched off and calls the V15 function. */
 class EndpointStatsRefresherTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(SchedulingConfig.class, EndpointStatsRefresh.class, EndpointStatsRefresher.class)
-            .withPropertyValues("spring.datasource.url=jdbc:postgresql://localhost:1/none",
-                    "spring.flyway.user=app_admin", "spring.flyway.password=test-only");
+            .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+            .withUserConfiguration(SchedulingConfig.class, EndpointStatsRefresh.class, EndpointStatsRefresher.class);
 
     @Test
     void scheduledWithTheSimpleDurationFormat() {
@@ -24,5 +25,12 @@ class EndpointStatsRefresherTest {
     void canBeSwitchedOff() {
         runner.withPropertyValues("qopt.maintenance.endpoint-stats-refresh-enabled=false")
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(EndpointStatsRefresher.class));
+    }
+
+    @Test
+    void refreshCallsTheSecurityDefinerFunction() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        new EndpointStatsRefresh(jdbc).refresh();
+        verify(jdbc).execute("SELECT refresh_endpoint_daily_stats()");
     }
 }
