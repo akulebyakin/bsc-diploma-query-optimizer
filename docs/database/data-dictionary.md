@@ -97,9 +97,9 @@ Table constraints:
 
 ### verification_status
 
-**Purpose.** State of a verification job: QUEUED, RUNNING, DONE, FAILED, REFUSED.
+**Purpose.** State of a verification job: QUEUED, RUNNING, DONE, FAILED, REFUSED, CANCELLED.
 
-**Data quality.** is_active is true exactly for QUEUED and RUNNING.
+**Data quality.** is_active is true exactly for QUEUED and RUNNING; CANCELLED (V17) only from QUEUED, so a cancelled job has neither started_at nor finished_at.
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
@@ -128,18 +128,19 @@ Platform users and their roles (US7.2). Holds personal data.
 
 **Purpose.** A person who signs in to the platform.
 
-**Data quality.** E-mail unique without regard to letter case and in a valid form; full name not blank; password only as a bcrypt or Argon2id hash; updated_at and last_login_at not before created_at. Inactive users are kept (is_active = false), not deleted, so that history keeps its references.
+**Data quality.** E-mail unique without regard to letter case and in a valid form; full name not blank; password, if present, only as a bcrypt or Argon2id hash (NULL for accounts that sign in through Keycloak, ADR 0019); idp_subject unique; updated_at and last_login_at not before created_at. Inactive users are kept (is_active = false), not deleted, so that history keeps its references.
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
 | `id` | bigint | yes | PK | `identity` |  | Surrogate primary key (identity) |
 | `email` | character varying(254) | yes |  |  | `(((email)::text ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text))` | E-mail address, used as login name (personal data, masked for app_read) |
 | `full_name` | character varying(200) | yes |  |  | `((btrim((full_name)::text) <> ''::text))` | Full name (personal data, masked for app_read) |
-| `password_hash` | character varying(255) | yes |  |  | `((((password_hash)::text ~ '^(\{bcrypt\})?\$2[aby]\$(0[4-9]\|[12][0-9]\|3[01])\$[./A-Za-z0-9]{53}$'::text) OR ((password_hash)::text ~ '^(\{argon2\})?\$argon2id\$v=19\$m=[0-9]+,t=[0-9]+,p=[0-9]+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$'::text)))` | bcrypt or Argon2id hash with salt; optional Spring Security prefix {bcrypt} or {argon2} |
+| `password_hash` | character varying(255) |  |  |  | `((((password_hash)::text ~ '^(\{bcrypt\})?\$2[aby]\$(0[4-9]\|[12][0-9]\|3[01])\$[./A-Za-z0-9]{53}$'::text) OR ((password_hash)::text ~ '^(\{argon2\})?\$argon2id\$v=19\$m=[0-9]+,t=[0-9]+,p=[0-9]+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$'::text)))` | bcrypt or Argon2id hash with salt; optional Spring Security prefix {bcrypt} or {argon2}; NULL for accounts that sign in through Keycloak (V16); never readable by the services |
 | `is_active` | boolean | yes |  | `true` |  | False = user cannot sign in; row kept for history |
 | `created_at` | timestamp with time zone | yes |  | `now()` |  | When the row was created |
 | `updated_at` | timestamp with time zone | yes |  | `now()` |  | When the row was last changed (set by trigger) |
 | `last_login_at` | timestamp with time zone |  |  |  |  | Last successful sign-in |
+| `idp_subject` | uuid |  | UQ |  |  | Subject (sub claim) of the linked Keycloak user (V16); NULL until the first sign-in through Keycloak; not readable by app_read |
 
 Table constraints:
 - `user_account_check`: `CHECK ((updated_at >= created_at))`
@@ -616,7 +617,7 @@ Replay jobs, raw run times and the statistical verdict (US4.1, US4.2, US5.2, ADR
 
 **Purpose.** One replay job for one recommendation on one snapshot.
 
-**Data quality.** At most one QUEUED or RUNNING job per recommendation (partial unique index); at least 10 measured repetitions (US4.2); the times are in order; FAILED and REFUSED have a reason; DONE and FAILED have finished_at; recommendation and snapshot of the same project.
+**Data quality.** At most one QUEUED or RUNNING job per recommendation (partial unique index); a QUEUED job can be CANCELLED (V17); at least 10 measured repetitions (US4.2); the times are in order; FAILED and REFUSED have a reason; DONE and FAILED have finished_at; recommendation and snapshot of the same project.
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
@@ -653,6 +654,7 @@ Table constraints:
 
 Indexes (besides primary key and unique constraints):
 - `UNIQUE INDEX verification_run_one_active_uq ON verification_run USING btree (recommendation_id) WHERE ((status)::text = ANY ((ARRAY['QUEUED'::character varying, 'RUNNING'::character varying])::text[]))`
+- `INDEX verification_run_project_requested_idx ON verification_run USING btree (project_id, requested_at DESC)`
 - `INDEX verification_run_queue_idx ON verification_run USING btree (requested_at) WHERE ((status)::text = 'QUEUED'::text)`
 - `INDEX verification_run_recommendation_idx ON verification_run USING btree (recommendation_id, requested_at DESC)`
 - `INDEX verification_run_snapshot_idx ON verification_run USING btree (snapshot_id)`
