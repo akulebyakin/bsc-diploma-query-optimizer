@@ -1,13 +1,13 @@
-# Observability configuration (step B14, configuration part)
+# Observability configuration (step B14)
 
 Level: System. Decision: [ADR 0023](../decisions/0023-observability-stack.md). Architecture: `architecture.md`
 sections 9, 10 and 12. Plan: `implementation-plan.md`, step B14.
 
-Step B14 is split in two. This document covers the **configuration part**: the files under `deploy/` and the check
-script `scripts/ci/check-observability.sh`. The **code part** (custom meters and logging settings in the services,
-wiring into the main compose files, the CI job) follows once `qopt-api`, `qopt-ingest` and `qopt-worker` exist;
-section 9 lists what it has to deliver. Until then the stack runs, but the platform targets are down and the platform
-panels are empty.
+Step B14 is split in two. The **configuration part** is the files under `deploy/` and the check script
+`scripts/ci/check-observability.sh` (sections 1-8, verified in section 10). The **code part** (branch
+`feat/b14b-service-meters`) is the meters, management and logging settings in the three services, the monitoring
+database role and the CI job (section 11). Wiring `deploy/compose.observability.yml` into the main compose files
+belongs to B13; section 9 lists what is still open.
 
 All thresholds, retention periods and memory limits below are **proposals**. None was measured on the platform.
 
@@ -47,13 +47,20 @@ timers get `_seconds`, counters get `_total`. The services register the meters i
 |---|---|---|---|---|---|
 | `qopt_ingest_batches_total` | `qopt.ingest.batches` | counter | `result` (for example `accepted`, `rejected`) | qopt-ingest | pipeline dashboard |
 | `qopt_ingest_statements_total` | `qopt.ingest.statements` | counter | - | qopt-ingest | pipeline dashboard |
-| `qopt_analysis_duration_seconds` | `qopt.analysis.duration` | timer (`_count`, `_sum`, `_max`, `_bucket`) | - | qopt-worker | pipeline dashboard |
-| `qopt_verification_duration_seconds` | `qopt.verification.duration` | timer | - | qopt-worker | pipeline dashboard |
+| `qopt_analysis_duration_seconds` | `qopt.analysis.duration` | timer (`_count`, `_sum`, `_max`, `_bucket`) | `trigger` (`REQUESTED`, `AUTOMATIC`) | qopt-worker | pipeline dashboard |
+| `qopt_verification_duration_seconds` | `qopt.verification.duration` | timer (`_count`, `_sum`, `_max`, `_bucket`) | `status` (final status, as below) | qopt-worker | pipeline dashboard |
 | `qopt_verification_total` | `qopt.verification` | counter | `status` (API `VerificationStatus`: `DONE`, `FAILED`, `REFUSED`, `CANCELLED`), `verdict` (`IMPROVES`, `NEUTRAL`, `DEGRADES`, `INCONCLUSIVE`, or `NONE` when there is no verdict) | qopt-worker | pipeline dashboard, `QoptVerificationFailures` |
 | `qopt_verification_queue_depth` | `qopt.verification.queue.depth` | gauge | - | qopt-worker | pipeline dashboard, `QoptVerificationBacklog` |
-| `qopt_events_publish_failures_total` | `qopt.events.publish.failures` | counter | `topic` | every service that publishes | pipeline dashboard, `QoptEventPublishFailures` |
+| `qopt_events_publish_failures_total` | `qopt.events.publish.failures` | counter | `topic` | every service that publishes (qopt-ingest: `qopt.ingest.batch-received`; qopt-worker: `qopt.analysis.completed`, `qopt.verification.completed`) | pipeline dashboard, `QoptEventPublishFailures` |
 
-`NONE` as the verdict value for verifications without a verdict is a proposal of this step; the code part fixes it.
+Code part (B14): `NONE` is the verdict value for verifications without a verdict (`WorkerMetrics.NO_VERDICT`). The
+two timer tags `trigger` and `status` were added in B5; the dashboard queries sum over them (`sum by (le)`, `sum(...)`),
+so they need no change. Every series a service can produce is registered at start-up with value 0: ingest results
+`accepted`, `rejected`, `unauthorized`, `failed`; worker statuses `DONE` (with each of the four verdicts), `FAILED` and
+`REFUSED` (with `NONE`). `CANCELLED` is written by the API while a job is still queued, so the worker never counts it;
+it is a valid value of the tag but has no series yet. `qopt-api` publishes no Kafka event yet and therefore has no
+custom meter; when it starts publishing (`analysis.requested`, `verification.requested`, `project.key-rotated`), it
+registers `qopt.events.publish.failures` with the tag `topic` in the same way.
 
 ### 2.2 Standard meters used
 
@@ -70,7 +77,9 @@ timers get `_seconds`, counters get `_total`. The services register the meters i
 
 Every scrape target carries `job` and a static label `service` (`qopt-api`, `qopt-ingest`, `qopt-worker`,
 `postgres`, `prometheus`). `service` has the same values as the Loki label, so a panel and a log query select the same
-service. Prometheus adds the external label `environment` from `QOPT_ENVIRONMENT` (default `local`) to alerts.
+service. The services therefore set no meter tag `service` (no `management.metrics.tags.service`): Prometheus would
+keep the target label and rename the scraped one to `exported_service`. The scrape tests of section 11 check that no
+scraped series has a `service` label. Prometheus adds the external label `environment` from `QOPT_ENVIRONMENT` (default `local`) to alerts.
 
 ## 3. Prometheus
 
@@ -187,25 +196,17 @@ with a placeholder chat ID; `amtool template render` of the Telegram template; `
 (the file must already be formatted); JSON validity, unique UIDs and provisioned data sources of the four dashboards;
 `docker compose config` with placeholder secrets.
 
-## 9. What still needs the services (B14 code part and neighbouring steps)
+## 9. What the services deliver, and what is still open
 
-1. **Meters** (B4, B5, B6 or B14 code part): register the seven meters of section 2.1 with these names and tags.
-2. **Service settings**: `management.server.port=8081`; `management.endpoints.web.exposure.include=health,info,prometheus`;
-   `management.metrics.distribution.percentiles-histogram.http.server.requests=true` and the same for
-   `qopt.analysis.duration` and `qopt.verification.duration` (without buckets the p95 alert and the quantile panels
-   stay empty; the mean panels still work); `logging.structured.format.console=ecs`; `traceId` and `spanId` in the
-   MDC through Micrometer Tracing (ADR 0023).
-3. **Monitoring role**: a PostgreSQL login role `qopt_monitor` (member of the built-in `pg_monitor`, no access to
-   platform tables) created by the database set-up, and its password in `POSTGRES_EXPORTER_PASSWORD`. The roles are
-   documented in `docs/database/security.md`, which changes together with that set-up.
-4. **Keycloak realm** (B7): client `grafana` with roles and mapper as in section 7.
-5. **Main compose files** (B13): `include: deploy/compose.observability.yml` in the local and production files;
-   service names `qopt-api`, `qopt-ingest`, `qopt-worker`, `postgres` as used in the scrape targets (or the targets
-   change); Traefik route for Grafana in `deploy/compose.prod.yml`.
-6. **CI** (B15 or B14 code part): a job in `.github/workflows/ci.yml` that runs `scripts/ci/check-observability.sh`.
-7. **Acceptance of B14** (after the services exist): the four dashboards show data after a k6 run; a trace ID found
-   in Loki shows the same request in api and worker; stopping a service sends "service down" to a test Telegram chat
-   (screenshot in `docs/backend/deployment.md`).
+| # | Item | Status |
+|---|---|---|
+| 1 | **Meters**: the seven meters of section 2.1 with these names and tags | done (B4, B5; completed in B14, section 11) |
+| 2 | **Service settings**: `management.server.port=8081`; `management.endpoints.web.exposure.include=health,info,prometheus`; percentile histograms for `http.server.requests` in every service and for `qopt.analysis.duration`, `qopt.verification.duration` in the worker (without buckets the p95 alert and the quantile panels stay empty); `logging.structured.format.console=ecs`; `traceId` and `spanId` in the MDC through Micrometer Tracing (ADR 0023) | done, section 11 |
+| 3 | **Monitoring role** `qopt_monitor` (member of `pg_monitor`, no platform data) | done: `docs/database/sql/01_roles.sql`, `docker/db-init/01_roles.sh`, `docs/database/security.md` |
+| 4 | **Keycloak realm** (B7): client `grafana` with roles and mapper as in section 7 | open (B7) |
+| 5 | **Main compose files** (B13): `include: deploy/compose.observability.yml` in the local and production files; service names `qopt-api`, `qopt-ingest`, `qopt-worker`, `postgres` as in the scrape targets; Traefik route for Grafana in `deploy/compose.prod.yml`; `POSTGRES_EXPORTER_PASSWORD` also in the environment of the `postgres` container, so that `01_roles.sh` creates `qopt_monitor` | open (B13) |
+| 6 | **CI**: job `observability` in `.github/workflows/ci.yml` runs `scripts/ci/check-observability.sh` | done |
+| 7 | **Acceptance of B14**: the four dashboards show data after a k6 run; a trace ID found in Loki shows the same request in api and worker; stopping a service sends "service down" to a test Telegram chat (screenshot in `docs/backend/deployment.md`) | open: needs the full stack (B13) and the owner's Telegram bot |
 
 ## 10. Verification of the configuration part (2026-11-25)
 
@@ -225,3 +226,28 @@ Done in a cloud container with Docker 29.9.3 and Compose 5.7.1; records what was
   panels for meters the test doubles do not emit (GC, HikariCP, analysis) were empty, as expected.
 - Memory right after start, without platform load (`docker stats`, one sample): Grafana 84 MiB, Loki 63 MiB, Alloy
   48 MiB, Prometheus 33 MiB, Alertmanager 17 MiB, postgres_exporter 7 MiB. This says nothing about memory under load.
+
+## 11. Code part in the services (B14)
+
+| Item | qopt-api | qopt-ingest | qopt-worker |
+|---|---|---|---|
+| Management port 8081, exposure `health,info,prometheus` | `application.yml` (`QOPT_API_MANAGEMENT_PORT`) | `application.yml` (`QOPT_MANAGEMENT_PORT`) | `qopt-worker.yml` (`QOPT_WORKER_MANAGEMENT_PORT`); the main connector is off (`server.port=-1`) |
+| Custom meters (section 2.1) | none (publishes no event yet) | `IngestMetrics` | `WorkerMetrics`, `EventPublisher` |
+| Percentile histograms | `http.server.requests` | `http.server.requests` | `http.server.requests`, `qopt.analysis.duration`, `qopt.verification.duration` |
+| ECS JSON on the console, 100% sampling | defaults of `qopt-service-commons` (`ObservabilityEnvironmentPostProcessor`) | the same, also stated in `application.yml` | the same, also stated in `qopt-worker.yml` |
+| Trace context | Micrometer Tracing with the OpenTelemetry bridge; `X-Trace-Id` response header and Problem Details `reference` (`qopt-service-commons`) | the same; observation on the Kafka template and listener (`KafkaConfig`) | tracing added in B14 (`pom.xml`); observation on the Kafka template and listeners (`spring.kafka.{template,listener}.observation-enabled`), so a log line written while handling an event carries the trace ID of the producer's `traceparent` header |
+| Scrape test: every meter of section 2 that the dashboards and alerts query for the service, no `service` label | `ApiObservabilityIT` | `IngestObservabilityIT` | `WorkerObservabilityIT` (before the first job) |
+| ECS and trace ID test | `LoggingIT` | `IngestIT` | `WorkerObservabilityIT` |
+
+Changes in B14: the worker's publish failure counter had the tag `service` instead of `topic`, and the worker's timers
+had no histogram buckets, so the quantile panels of the pipeline dashboard stayed empty; the worker had no tracing;
+`qopt-ingest` set a common meter tag `service` (section 2.3). The meters and their names are otherwise unchanged.
+`jvm_gc_pause_seconds` appears only after the first collection, so the scrape tests do not require it.
+`qopt-platform` excludes the worker's tracing dependencies: it keeps its plain log format until it is removed (B11).
+
+Monitoring role: `docs/database/sql/01_roles.sql` creates `qopt_monitor` (member of `pg_monitor`, `CONNECT` on `qopt`,
+no usage of schema `public`) when the psql variable `monitor_password` is passed; `docker/db-init/01_roles.sh` passes
+`POSTGRES_EXPORTER_PASSWORD` when it is set and prints a notice otherwise. The variable is optional so that the
+existing callers of the script (tests, `docs/database/run_all.sh`, the main compose file of B13) keep working; without
+the role the exporter cannot log in and `QoptDatabaseDown` fires. `DatabasePrivilegesIT` checks the role (membership,
+database rights, no platform relation or function, a statistics query as the role, a denied table read).
