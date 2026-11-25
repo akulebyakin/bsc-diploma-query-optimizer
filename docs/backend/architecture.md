@@ -270,6 +270,9 @@ sequenceDiagram
 ```
 If the Kafka message is lost, a sweep in the worker re-reads QUEUED jobs older than the sweep interval, so the
 job is delayed, not lost. A duplicate message finds the job no longer QUEUED and does nothing.
+An `Error` during one job (for example `NoClassDefFoundError`, `StackOverflowError`) ends that job as FAILED and
+leaves the listener running; only errors that make the JVM unusable (`OutOfMemoryError`, other `VirtualMachineError`s
+except `StackOverflowError`) are thrown on (ADR 0030).
 
 ## 8. Security (ADR 0019)
 - Keycloak realm `qopt` (export in `deploy/keycloak/realm-qopt.json`, no secrets): confidential client `qopt-api`
@@ -301,7 +304,7 @@ job is delayed, not lost. A duplicate message finds the job no longer QUEUED and
 | `qopt.verification.requested` | api | worker | projectId | run a queued verification |
 | `qopt.verification.completed` | worker | api | projectId | cache eviction |
 | `qopt.project.key-rotated` | api | ingest | projectId | evict the key cache at once |
-| `*.DLT` | Spring Kafka | operators | - | messages that failed after retries |
+| `*.DLT` | Spring Kafka | operators | - | messages that failed after retries, unreadable ones and those whose handling threw an `Error` (ADR 0030) |
 
 Events are Java records in `qopt-service-commons` with `eventId`, `schemaVersion`, `occurredAt`. Publishing happens
 after commit; consumers are idempotent. Redis: sessions (api), key digest → project cache (ingest, evicted by

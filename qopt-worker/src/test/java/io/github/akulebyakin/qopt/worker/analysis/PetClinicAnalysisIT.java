@@ -306,6 +306,23 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(storedProblem.endpoint()).isNull();
     }
 
+    @Test
+    void ownerListAsTheCollectorNowSendsItIsPlannedWithItsPageSize() throws Exception {
+        // B12 defect: the collector used to mask "'\' fetch first ? rows only" as one ?, which left the page size
+        // without a placeholder; now the escape literal and the page size have one ? each
+        String collected = Rows.OWNERS_SQL + " fetch first ? rows only";
+        assertThat(Fingerprints.placeholders(collected)).isEqualTo(3);
+        String planning = Fingerprints.toPlanningSql(collected, Map.of(1, Fingerprints.PREFIX_LITERAL));
+        assertThat(planning).endsWith("like 'a%' escape E'\\\\' fetch first $1 rows only");
+        // simple query protocol, as JdbcAnalysisDatabase: the extended protocol would expect a value for $1
+        String url = ANALYSIS_URL + (ANALYSIS_URL.contains("?") ? "&" : "?") + "preferQueryMode=simple";
+        try (Connection c = DriverManager.getConnection(url, databaseUser(), databasePassword());
+             Statement s = c.createStatement()) {
+            assertThat(plan(s, "EXPLAIN (GENERIC_PLAN, FORMAT JSON) " + planning))
+                    .contains("\"Limit\"").contains("\"Seq Scan\"").contains("\"Relation Name\": \"owners\"");
+        }
+    }
+
     private static String plan(Statement s, String explain) throws Exception {
         try (ResultSet rs = s.executeQuery(explain)) {
             rs.next();

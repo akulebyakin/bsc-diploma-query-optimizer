@@ -12,8 +12,9 @@ import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
 /**
  * Batches shaped like the PetClinic spike (bench/petclinic/README.md, Hibernate SQL log in
- * bench/petclinic/raw/2026-10-29-linux/): SQL as the collector normalizes it ({@code escape '\'} and everything after it
- * is masked to one {@code ?}), one batch per request. Statement counts follow the spike: 21 and 24 statements on the
+ * bench/petclinic/raw/2026-10-29-linux/): SQL as the collector before 2026-11-25 normalized it ({@code escape '\'} and
+ * everything after it masked to one {@code ?}; the current collector keeps {@code fetch first ? rows only}, see
+ * {@code PetClinicAnalysisIT}), one batch per request. Statement counts follow the spike: 21 and 24 statements on the
  * owner list (14 and 17 repeated {@code visits}, 5 {@code pets}), 6 {@code visits} on an owner page.
  */
 final class SpikeBatches {

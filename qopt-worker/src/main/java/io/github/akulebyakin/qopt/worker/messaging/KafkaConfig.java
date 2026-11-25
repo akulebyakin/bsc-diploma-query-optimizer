@@ -20,7 +20,8 @@ import org.springframework.util.backoff.FixedBackOff;
 /**
  * Topics and error handling of the worker's listeners (ADR 0018). A record whose handling throws is retried
  * {@code qopt.worker.kafka.retries} times, then published unchanged to {@code <topic>.DLT} (same partition) and
- * skipped; an unreadable record goes there at once. A verification that fails during its replay is not such an error:
+ * skipped; an unreadable record, and a record whose handling threw an {@link Error} that the listener contained
+ * ({@link ListenerErrorException}), go there at once. A verification that fails during its replay is not such an error:
  * the job ends FAILED in the database and the record counts as handled.
  */
 @Configuration
@@ -58,7 +59,7 @@ class KafkaConfig {
                 (record, error) -> new TopicPartition(Topics.deadLetter(record.topic()), record.partition()));
         DefaultErrorHandler handler = new DefaultErrorHandler(recoverer,
                 new FixedBackOff(properties.retryInterval().toMillis(), properties.retries()));
-        handler.addNotRetryableExceptions(UnreadableEventException.class);
+        handler.addNotRetryableExceptions(UnreadableEventException.class, ListenerErrorException.class);
         return handler;
     }
 }

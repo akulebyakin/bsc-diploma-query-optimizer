@@ -19,6 +19,12 @@ Spring Boot 4 (ADR 0020). No public web endpoint: the embedded server serves onl
 - Errors: a record whose handling throws is retried `qopt.worker.kafka.retries` times (2) and then published to
   `<topic>.DLT`; an unreadable record (bad JSON, unknown schema version) goes there at once. A verification that fails
   during its replay is not such an error: the job ends FAILED in the database.
+- `Error`s (ADR 0030): Spring Kafka stops a listener container when an `Error` reaches it, so every listener contains
+  the failure of one job. A verification that throws an `Error` (for example `NoClassDefFoundError`) ends FAILED with
+  the reason; any other handler that throws one logs it, counts it in `qopt_worker_listener_errors_total{listener}` and
+  sends the record to `<topic>.DLT` at once; the listener goes on with the next record. Errors that make the JVM
+  unusable (`OutOfMemoryError`, `InternalError`, `UnknownError`; `FatalErrors`) are thrown on; the image's
+  `-XX:+ExitOnOutOfMemoryError` ends the process on out-of-memory.
 - `max.poll.records=1`; `max.poll.interval.ms` 60 min (proposal), longer than the restore bound (30 min) plus the runs.
 - Publishing happens after the result is committed; a failed publish is counted in
   `qopt_events_publish_failures_total` and not retried.

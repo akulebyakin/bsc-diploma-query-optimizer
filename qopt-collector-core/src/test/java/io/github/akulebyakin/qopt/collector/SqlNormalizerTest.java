@@ -50,6 +50,34 @@ class SqlNormalizerTest {
     }
 
     @Test
+    void hibernateEscapeLiteralKeepsTheFollowingPlaceholders() {
+        // PetClinic owner list (bench/petclinic/raw/2026-10-29-linux/spike-sh-hibernate-sql.txt): two JDBC parameters,
+        // the pattern and the page size; each needs its own ? after masking (B12 defect, REFUSED verification)
+        String list = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone"
+                + " from owners o1_0 where o1_0.last_name like ? escape '\\' fetch first ? rows only";
+        assertThat(n(list)).isEqualTo("select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,"
+                + "o1_0.telephone from owners o1_0 where o1_0.last_name like ? escape ? fetch first ? rows only");
+        // the count statement ends with the literal; unchanged
+        assertThat(n("select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\\'"))
+                .isEqualTo("select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape ?");
+        assertThat(n("where a like ? escape '\\' and b like ? escape '\\' offset ? rows"))
+                .isEqualTo("where a like ? escape ? and b like ? escape ? offset ? rows");
+        assertThat(n("where a like ? escape '\\' and city = 'Madison' limit 5"))
+                .isEqualTo("where a like ? escape ? and city = ? limit ?").doesNotContain("Madison");
+    }
+
+    @Test
+    void backslashQuoteStaysFailClosedWhenTheStandardReadingIsNotTheOnlyCompleteOne() {
+        // both readings terminate every literal, with different boundaries
+        assertThat(n("select * from t where name = 'a\\'b\\'c' and x = 1")).isEqualTo("select * from t where name = ?");
+        // neither reading is complete
+        assertThat(n("where a = '\\' and b = 'open")).isEqualTo("where a = ?");
+        // an unterminated comment or dollar quote after the literal makes the standard reading incomplete
+        assertThat(n("where a like ? escape '\\' /* 'secret")).isEqualTo("where a like ? escape ?");
+        assertThat(n("where a like ? escape '\\' and b = $$secret")).isEqualTo("where a like ? escape ?");
+    }
+
+    @Test
     void handlesPrefixedStringsAndCasts() {
         assertThat(n("select B'1010', X'1F', N'abc', U&'d\\0061t' from t")).isEqualTo("select ?, ?, ?, ? from t");
         assertThat(n("where created > '2026-01-01'::date")).isEqualTo("where created > ?::date");

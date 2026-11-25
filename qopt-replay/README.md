@@ -80,7 +80,7 @@ A placeholder followed by an operator (`? + 1`, `? || '%'`, `?::int`) is refused
 
 Sampling is deterministic: per table, the distinct tuples of the needed columns are ordered by `md5(tuple::text || ':' || seed)` and the first `parameterSets x occurrences` are taken. The order depends only on the data and the seed, not on the physical row order. Columns of one table are sampled as tuples, so values used together come from the same row.
 
-The collector masks inline literals as well, so Hibernate's `escape '\'` arrives as `escape ?`. A masked `ESCAPE` literal is restored as `'\'`: the synthesized patterns are escaped with a backslash, so the escape character belongs to the generated value. This rewrite is recorded in the statement notes.
+The collector masks inline literals as well, so Hibernate's `escape '\'` arrives as `escape ?` (and `escape '\' fetch first ? rows only` as `escape ? fetch first ? rows only`; collectors before 2026-11-25 masked the escape literal and the rest of the statement as one `?`, and such stored statements are refused with "placeholders but parameter shapes"). A masked `ESCAPE` literal is restored as `'\'`: the synthesized patterns are escaped with a backslash, so the escape character belongs to the generated value. This rewrite is recorded in the statement notes.
 
 ### Refusals
 Verification is refused (`ReplayRefusedException`) when:

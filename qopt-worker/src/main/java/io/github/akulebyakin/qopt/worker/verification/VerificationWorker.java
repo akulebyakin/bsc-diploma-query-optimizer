@@ -11,6 +11,7 @@ import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
 import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
+import io.github.akulebyakin.qopt.worker.FatalErrors;
 import io.github.akulebyakin.qopt.worker.copy.SnapshotFolder;
 
 import org.slf4j.Logger;
@@ -31,7 +32,8 @@ import org.springframework.stereotype.Component;
  *       it.</li>
  * </ul>
  * The replay runs outside any database transaction on the {@link ReplayThread}; the job ends DONE with runs and
- * verdict, REFUSED (cannot be replayed) or FAILED (error during the run), with a reason of at most
+ * verdict, REFUSED (cannot be replayed) or FAILED (exception or {@link Error} during the run; a fatal error in the
+ * sense of {@link FatalErrors} is thrown on after the job is ended), with a reason of at most
  * {@value #MAX_REASON_LENGTH} characters. One job at a time in this process. Switched off with
  * {@code qopt.verification.worker.enabled=false}.
  */
@@ -133,6 +135,14 @@ public class VerificationWorker {
         } catch (Exception e) {
             log.warn("Verification {} failed", id, e);
             status = end(() -> verifications.fail(id, reason(e)), id, VerificationStatus.FAILED);
+        } catch (Error e) {
+            // NoClassDefFoundError, StackOverflowError, ...: this job fails, the worker goes on (FatalErrors)
+            log.error("Verification {} failed with an error", id, e);
+            status = end(() -> verifications.fail(id, reason(e)), id, VerificationStatus.FAILED);
+            if (FatalErrors.isFatal(e)) {
+                // the job is ended if the database still answers, so it does not stay RUNNING; then the error goes on
+                throw e;
+            }
         }
         if (status != null) {
             notifyObservers(new VerificationObserver.Finished(id, job.projectId(), status, verdict,

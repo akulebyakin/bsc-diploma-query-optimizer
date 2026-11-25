@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,6 +50,10 @@ class MessagingUnitTest {
 
     private static ConsumerRecord<String, String> record(String topic, String value) {
         return new ConsumerRecord<>(topic, 0, 0L, "1", value);
+    }
+
+    private double listenerErrors(String listener) {
+        return meters.get(WorkerListeners.ERRORS).tag("listener", listener).counter().count();
     }
 
     private double failures() {
@@ -101,7 +106,7 @@ class MessagingUnitTest {
         ObjectProvider<VerificationWorker> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(worker);
         when(worker.run(41)).thenReturn(Optional.empty());
-        WorkerListeners listeners = new WorkerListeners(codec, provider, trigger);
+        WorkerListeners listeners = new WorkerListeners(codec, provider, trigger, meters);
 
         listeners.verificationRequested(record(Topics.VERIFICATION_REQUESTED,
                 codec.encode(VerificationRequested.of(NOW, 3, 41))));
@@ -118,10 +123,65 @@ class MessagingUnitTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void anErrorInOneRecordIsLoggedCountedAndTheNextRecordIsHandled() {
+        VerificationWorker worker = mock(VerificationWorker.class);
+        AnalysisTrigger trigger = mock(AnalysisTrigger.class);
+        ObjectProvider<VerificationWorker> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(worker);
+        when(trigger.runAutomatic(3)).thenThrow(new StackOverflowError()).thenReturn(Optional.empty());
+        when(trigger.runRequested(3)).thenThrow(new NoClassDefFoundError("org/testcontainers/Foo"))
+                .thenReturn(Optional.empty());
+        when(worker.run(41)).thenThrow(new AssertionError("unexpected")).thenReturn(Optional.empty());
+        WorkerListeners listeners = new WorkerListeners(codec, provider, trigger, meters);
+        ConsumerRecord<String, String> batch = record(Topics.INGEST_BATCH_RECEIVED,
+                codec.encode(IngestBatchReceived.of(NOW, 3, 7)));
+        ConsumerRecord<String, String> analysis = record(Topics.ANALYSIS_REQUESTED,
+                codec.encode(AnalysisRequested.of(NOW, 3)));
+        ConsumerRecord<String, String> verification = record(Topics.VERIFICATION_REQUESTED,
+                codec.encode(VerificationRequested.of(NOW, 3, 41)));
+
+        assertThatThrownBy(() -> listeners.batchReceived(batch)).isInstanceOf(ListenerErrorException.class)
+                .hasCauseInstanceOf(StackOverflowError.class)
+                .hasMessageContaining(WorkerListeners.BATCH_RECEIVED).hasMessageContaining("@0");
+        assertThatThrownBy(() -> listeners.analysisRequested(analysis)).isInstanceOf(ListenerErrorException.class)
+                .hasCauseInstanceOf(NoClassDefFoundError.class);
+        assertThatThrownBy(() -> listeners.verificationRequested(verification))
+                .isInstanceOf(ListenerErrorException.class).hasCauseInstanceOf(AssertionError.class);
+        listeners.batchReceived(batch);
+        listeners.analysisRequested(analysis);
+        listeners.verificationRequested(verification);
+
+        verify(trigger, times(2)).runAutomatic(3);
+        verify(trigger, times(2)).runRequested(3);
+        verify(worker, times(2)).run(41);
+        for (String listener : WorkerListeners.IDS) {
+            assertThat(listenerErrors(listener)).as(listener).isEqualTo(1);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void fatalErrorsAreNotContained() {
+        AnalysisTrigger trigger = mock(AnalysisTrigger.class);
+        when(trigger.runAutomatic(3)).thenThrow(new OutOfMemoryError("Java heap space"));
+        when(trigger.runRequested(3)).thenThrow(new InternalError("broken"));
+        WorkerListeners listeners = new WorkerListeners(codec, mock(ObjectProvider.class), trigger, meters);
+
+        assertThatThrownBy(() -> listeners.batchReceived(record(Topics.INGEST_BATCH_RECEIVED,
+                codec.encode(IngestBatchReceived.of(NOW, 3, 7))))).isInstanceOf(OutOfMemoryError.class);
+        assertThatThrownBy(() -> listeners.analysisRequested(record(Topics.ANALYSIS_REQUESTED,
+                codec.encode(AnalysisRequested.of(NOW, 3))))).isInstanceOf(InternalError.class);
+        // registered at start-up with 0 and not counted
+        assertThat(meters.get(WorkerListeners.ERRORS).counters()).hasSize(WorkerListeners.IDS.size())
+                .allSatisfy(c -> assertThat(c.count()).isZero());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void verificationRequestIsLeftQueuedWhenThisWorkerRunsNoVerifications() {
         ObjectProvider<VerificationWorker> provider = mock(ObjectProvider.class);
         AnalysisTrigger trigger = mock(AnalysisTrigger.class);
-        new WorkerListeners(codec, provider, trigger).verificationRequested(record(Topics.VERIFICATION_REQUESTED,
+        new WorkerListeners(codec, provider, trigger, meters).verificationRequested(record(Topics.VERIFICATION_REQUESTED,
                 codec.encode(VerificationRequested.of(NOW, 3, 41))));
         verify(provider).getIfAvailable();
         verify(trigger, never()).runRequested(eq(3L));

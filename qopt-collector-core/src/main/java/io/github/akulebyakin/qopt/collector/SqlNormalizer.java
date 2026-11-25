@@ -9,8 +9,16 @@ package io.github.akulebyakin.qopt.collector;
  * an identifier, and comments. Comments are removed because they may carry values. Double-quoted identifiers, JDBC
  * placeholders {@code ?} and positional parameters {@code $1} are kept. This is a lexer, not a parser: it does not
  * validate SQL and never throws for malformed input (an unterminated literal is replaced up to the end of the text).
- * Where the literal boundaries are ambiguous ({@code \'} inside a plain string), it fails closed and replaces
- * everything from the opening quote to the end of the statement.
+ *
+ * <p>A backslash before a quote ({@code \'}) inside a plain string has two readings: with
+ * {@code standard_conforming_strings=on} (PostgreSQL's default) the backslash is an ordinary character and the quote
+ * closes the string; with it off (or in MySQL) the backslash escapes the quote. The text is therefore lexed in both
+ * readings. When only the standard reading terminates every literal, the other one cannot be the SQL the database ran,
+ * and the standard reading is used: Hibernate's {@code like ? escape '\' fetch first ? rows only} becomes
+ * {@code like ? escape ? fetch first ? rows only}, so the placeholder after the escape literal keeps its own {@code ?}
+ * and each JDBC parameter its own placeholder. In every other case (only the escaping reading is complete, both are,
+ * or neither) the boundaries stay ambiguous and the normalizer fails closed: everything from the opening quote of the
+ * first such string to the end of the statement is replaced by one {@code ?}.
  */
 public final class SqlNormalizer {
 
@@ -21,60 +29,109 @@ public final class SqlNormalizer {
         if (sql == null || sql.isEmpty()) {
             return sql;
         }
+        Lexed standard = lex(sql, Reading.STANDARD);
+        if (!standard.backslashQuote()) {
+            return standard.text();
+        }
+        if (standard.complete() && !lex(sql, Reading.BACKSLASH_ESCAPES).complete()) {
+            return standard.text();
+        }
+        return lex(sql, Reading.FAIL_CLOSED).text();
+    }
+
+    /** How a backslash before a quote inside a plain (not {@code E''}) string is read. */
+    private enum Reading {
+        /** {@code standard_conforming_strings=on}: the backslash is an ordinary character. */
+        STANDARD,
+        /** {@code standard_conforming_strings=off} or MySQL: the backslash escapes the next character. */
+        BACKSLASH_ESCAPES,
+        /** Ambiguous: the string and the rest of the statement are replaced. */
+        FAIL_CLOSED
+    }
+
+    /**
+     * Result of one pass.
+     *
+     * @param text           the normalized text
+     * @param complete       every literal and comment was terminated before the end of the text
+     * @param backslashQuote a plain string contained {@code \'}
+     */
+    private record Lexed(String text, boolean complete, boolean backslashQuote) {
+    }
+
+    /** Scanner state of one pass: the position and what was seen. */
+    private static final class Scan {
+        final String sql;
+        final Reading reading;
+        int i;
+        boolean complete = true;
+        boolean backslashQuote;
+
+        Scan(String sql, Reading reading) {
+            this.sql = sql;
+            this.reading = reading;
+        }
+    }
+
+    private static Lexed lex(String sql, Reading reading) {
         int n = sql.length();
         StringBuilder out = new StringBuilder(n);
-        int i = 0;
-        while (i < n) {
+        Scan scan = new Scan(sql, reading);
+        while (scan.i < n) {
+            int i = scan.i;
             char c = sql.charAt(i);
             if (c == '\'') {
-                i = skipQuoted(sql, i + 1, false);
+                skipQuoted(scan, i + 1, false);
                 out.append('?');
             } else if ((c == 'E' || c == 'e') && next(sql, i) == '\'' && !identifierBefore(sql, i)) {
-                i = skipQuoted(sql, i + 2, true);
+                skipQuoted(scan, i + 2, true);
                 out.append('?');
             } else if ((c == 'B' || c == 'b' || c == 'X' || c == 'x' || c == 'N' || c == 'n')
                     && next(sql, i) == '\'' && !identifierBefore(sql, i)) {
-                i = skipQuoted(sql, i + 2, false);
+                skipQuoted(scan, i + 2, false);
                 out.append('?');
             } else if ((c == 'U' || c == 'u') && next(sql, i) == '&' && i + 2 < n && sql.charAt(i + 2) == '\''
                     && !identifierBefore(sql, i)) {
-                i = skipQuoted(sql, i + 3, false);
+                skipQuoted(scan, i + 3, false);
                 out.append('?');
             } else if (c == '"') {
                 int end = skipIdentifier(sql, i + 1);
                 out.append(sql, i, end);
-                i = end;
+                scan.i = end;
             } else if (c == '-' && next(sql, i) == '-') {
-                i = skipLineComment(sql, i + 2);
+                scan.i = skipLineComment(sql, i + 2);
                 out.append(' ');
             } else if (c == '/' && next(sql, i) == '*') {
-                i = skipBlockComment(sql, i + 2);
+                scan.i = skipBlockComment(scan, i + 2);
                 out.append(' ');
             } else if (c == '$') {
                 int tagEnd = dollarTagEnd(sql, i);
                 if (tagEnd > 0 && !identifierBefore(sql, i)) {
                     String tag = sql.substring(i, tagEnd + 1);
                     int close = sql.indexOf(tag, tagEnd + 1);
-                    i = close < 0 ? n : close + tag.length();
+                    if (close < 0) {
+                        scan.complete = false;
+                    }
+                    scan.i = close < 0 ? n : close + tag.length();
                     out.append('?');
                 } else {
                     out.append(c);
-                    i++;
+                    scan.i++;
                 }
             } else if (isDigit(c) || (c == '.' && isDigit(next(sql, i)))) {
                 if (identifierBefore(sql, i) || (i > 0 && sql.charAt(i - 1) == '$')) {
                     out.append(c);
-                    i++;
+                    scan.i++;
                 } else {
-                    i = skipNumber(sql, i);
+                    scan.i = skipNumber(sql, i);
                     out.append('?');
                 }
             } else {
                 out.append(c);
-                i++;
+                scan.i++;
             }
         }
-        return out.toString();
+        return new Lexed(out.toString(), scan.complete, scan.backslashQuote);
     }
 
     private static char next(String s, int i) {
@@ -94,28 +151,39 @@ public final class SqlNormalizer {
         return i > 0 && isIdentifierPart(s.charAt(i - 1));
     }
 
-    /** Skips a quoted string body starting after the opening quote; returns the index after the closing quote. */
-    private static int skipQuoted(String s, int i, boolean backslashEscapes) {
+    /**
+     * Skips a quoted string body starting after the opening quote and sets the position after the closing quote
+     * ({@code escapes}: an {@code E''} string, where a backslash always escapes the next character).
+     */
+    private static void skipQuoted(Scan scan, int start, boolean escapes) {
+        String s = scan.sql;
         int n = s.length();
+        int i = start;
         while (i < n) {
             char c = s.charAt(i);
-            if (backslashEscapes && c == '\\') {
+            if (c == '\\' && !escapes && next(s, i) == '\'') {
+                scan.backslashQuote = true;
+                if (scan.reading == Reading.FAIL_CLOSED) {
+                    // the quote structure is ambiguous (see the class comment): mask the rest of the statement
+                    scan.i = n;
+                    return;
+                }
+            }
+            if (c == '\\' && (escapes || scan.reading == Reading.BACKSLASH_ESCAPES)) {
                 i += 2;
-            } else if (c == '\\' && next(s, i) == '\'') {
-                // \' in a plain string: an escape under standard_conforming_strings=off or MySQL, a closing quote
-                // otherwise. The quote structure is ambiguous, so the rest of the statement is masked (fail closed).
-                return n;
             } else if (c == '\'') {
                 if (next(s, i) == '\'') {
                     i += 2;
                 } else {
-                    return i + 1;
+                    scan.i = i + 1;
+                    return;
                 }
             } else {
                 i++;
             }
         }
-        return n;
+        scan.complete = false;
+        scan.i = n;
     }
 
     private static int skipIdentifier(String s, int i) {
@@ -140,9 +208,11 @@ public final class SqlNormalizer {
     }
 
     /** PostgreSQL block comments nest. */
-    private static int skipBlockComment(String s, int i) {
+    private static int skipBlockComment(Scan scan, int start) {
+        String s = scan.sql;
         int n = s.length();
         int depth = 1;
+        int i = start;
         while (i < n) {
             if (s.charAt(i) == '/' && next(s, i) == '*') {
                 depth++;
@@ -157,6 +227,7 @@ public final class SqlNormalizer {
                 i++;
             }
         }
+        scan.complete = false;
         return n;
     }
 

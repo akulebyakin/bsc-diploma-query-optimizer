@@ -48,6 +48,38 @@ class ParameterSynthesizerPlanTest {
         assertThat(plan.descriptions().get(1)).contains("fixed value supplied by the caller");
     }
 
+    /**
+     * The PetClinic owner list (Hibernate: {@code like ? escape '\' fetch first ? rows only}, two JDBC parameters). The
+     * collector before the B12 fix masked {@code '\' fetch first ? rows only} as one {@code ?}, so the page size had no
+     * placeholder and the plan was refused for a shape count mismatch; the collector now sends one {@code ?} per
+     * parameter and one for the escape literal.
+     */
+    @Test
+    void petClinicOwnerListHasOneShapePerRealPlaceholder() {
+        List<ParamShape> shapes = List.of(text(1, LengthBucket.UP_TO_8, false, true), integer(2));
+        String collected = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone"
+                + " from owners o1_0 where o1_0.last_name like ? escape ? fetch first ? rows only";
+
+        assertThat(ColumnInference.infer(collected).bindings()).hasSize(shapes.size());
+        ParameterSynthesizer.Plan plan = ParameterSynthesizer.plan(new FocusedStatement(collected, shapes, Map.of(2, 5)),
+                SynthesisConfig.defaults());
+        assertThat(plan.sql()).endsWith("like ? escape '\\' fetch first ? rows only");
+        assertThat(plan.sources().get(0)).isInstanceOf(Source.Sampled.class);
+        assertThat(plan.sources().get(1)).isEqualTo(new Source.Fixed(5));
+        // without a page size the plan names the real reason, not a shape mismatch
+        assertThatThrownBy(() -> ParameterSynthesizer.plan(new FocusedStatement(collected, shapes),
+                SynthesisConfig.defaults()))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("$2 is a FETCH FIRST value");
+
+        // rows stored by the earlier collector keep their form and stay refused, with the reason
+        String stored = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone"
+                + " from owners o1_0 where o1_0.last_name like ? escape ?";
+        assertThatThrownBy(() -> ParameterSynthesizer.plan(new FocusedStatement(stored, shapes),
+                SynthesisConfig.defaults()))
+                .isInstanceOf(ReplayRefusedException.class)
+                .hasMessageContaining("1 placeholders but 2 parameter shapes");
+    }
+
     @Test
     void placeholderCountMustMatchShapes() {
         // a masked inline literal ("o.city = 'x'" -> "o.city = ?") gives one placeholder more than shapes

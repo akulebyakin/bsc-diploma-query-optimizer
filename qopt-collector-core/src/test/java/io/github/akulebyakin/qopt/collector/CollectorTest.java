@@ -82,6 +82,29 @@ class CollectorTest {
     }
 
     @Test
+    void petClinicOwnerListKeepsOnePlaceholderPerParameter() throws Exception {
+        // Hibernate's SQL for GET /owners?lastName=Abc (bench/petclinic/raw/2026-10-29-linux/spike-sh-hibernate-sql.txt)
+        String hibernate = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone"
+                + " from owners o1_0 where o1_0.last_name like ? escape '\\' fetch first ? rows only";
+        try (Collector collector = Collector.withSink(TestConfigs.config(100, 50, Duration.ofSeconds(30)),
+                json -> { }, events::add)) {
+            DataSource dataSource = collector.wrap(StubJdbc.dataSource());
+            try (java.sql.Connection c = dataSource.getConnection();
+                 java.sql.PreparedStatement ps = c.prepareStatement(hibernate)) {
+                ps.setString(1, "Abc%");
+                ps.setInt(2, 5);
+                ps.executeQuery().close();
+            }
+        }
+        StatementEvent event = events.get(0);
+        // the escape literal is masked to its own ?; the page size keeps its placeholder
+        assertThat(event.sql()).endsWith("where o1_0.last_name like ? escape ? fetch first ? rows only");
+        assertThat(event.params()).extracting(p -> p.index() + ":" + p.jdbcType())
+                .containsExactly("1:VARCHAR", "2:INTEGER");
+        assertThat(event.params().get(0).trailingWildcard()).isTrue();
+    }
+
+    @Test
     void groupsStatementsByRequestAndSkipsUnsampledRequests() throws Exception {
         try (Collector collector = Collector.withSink(TestConfigs.config(100, 50, Duration.ofSeconds(30)),
                 json -> { }, events::add)) {
