@@ -1,15 +1,13 @@
-# Deployment (step B13 image part, step B16 continuous deployment)
+# Deployment (step B13 images and stack, step B16 continuous deployment)
 
 Level: System. Decisions: [ADR 0025](../decisions/0025-deployment-on-hetzner-with-coolify.md) (images, registry,
 Coolify), [ADR 0017](../decisions/0017-three-services-and-a-migration-job.md) (services and the migration job).
 Architecture: `architecture.md` section 12. Plan: `implementation-plan.md`, step B13.
 
-Step B13 is done in parts. Sections 1-6 cover the **image part**: how the images are built and what was checked.
-Section 8 is the **continuous deployment and runbook of step B16**: the pipeline, the owner's one-time tasks, first
-start, backup and rollback.
-The compose stack (`docker-compose.yml` with PostgreSQL, Kafka, Redis, Keycloak and the services;
-`deploy/compose.prod.yml`; `.env.example`) and the idle memory per container follow when `qopt-api`, `qopt-ingest`
-and `qopt-worker` exist. Later steps extend this file (B14 observability screenshots, B16 the deployment pipeline).
+Step B13 was done in two parts: the **image part** (sections 1-6: how the images are built and what was checked) and
+the **stack part** (sections 7-10: `docker-compose.yml`, `deploy/compose.prod.yml`, `.env.example`, the smoke test and
+the measured idle memory). Section 11 is the **continuous deployment and runbook of step B16**: the pipeline, the
+owner's one-time tasks, first start, backup and rollback. Later steps extend this file (B14 observability screenshots).
 
 ## 1. Files
 
@@ -154,25 +152,149 @@ Java services is measured with the compose stack.
 
 ## 6. Not done yet / limitations
 
-- Images of `qopt-api`, `qopt-ingest` and `qopt-worker` (the script picks them up once their modules are in the
-  root `pom.xml`); each service must set `management.server.port=8081` and expose health on it, or override
-  `MANAGEMENT_PORT`/`HEALTHCHECK_PATH`.
-- `qopt-worker` needs the Docker socket (ADR 0017); running as uid 10001, it needs the socket's group added in the
-  compose file (`group_add`).
+- Images of `qopt-api`, `qopt-ingest` and `qopt-worker`: built since the stack part (section 9); all three serve
+  health on the management port 8081.
+- `qopt-worker` needs the Docker socket (ADR 0017); running as uid 10001, it gets the socket's group with `group_add`
+  (`DOCKER_GID`, section 7).
 - `spring-boot-jarmode-tools` stays in the image's `lib/` (Spring Boot adds it by default); removing it would need a
   `pom.xml` change.
-- No multi-architecture build; base images pinned by tag, not by digest. The push to the registry is in section 8.
-- The compose stack, the production compose file, `.env.example` and the idle memory of the Java services (rest of
-  B13).
+- No push to a registry, no multi-architecture build, base images pinned by tag, not by digest (B16).
+- The compose stack, the production compose file, `.env.example` and the idle memory: sections 7-10.
+- `scripts/docker/build-images.sh` splits `DOCKER_BUILD_ARGS` on spaces, so `MAVEN_OPTS` can carry only one property
+  through it. The images of section 9 were built with the same `docker build` commands called directly, with
+  `MAVEN_OPTS="-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=<port>"`.
+- Not checked in the stack: a restore or replay started by `qopt-worker` from inside its container through the socket
+  (needs a registered snapshot, B8); Testcontainers then reaches the copy through the Docker host's gateway address.
 
-## 8. Continuous deployment and runbook (step B16)
+## 7. Local stack (`docker-compose.yml`)
+
+| Service | Image | Memory limit | Health check | Notes |
+|---|---|---|---|---|
+| `postgres` | `postgres:18.0` | 512 MB | `pg_isready` | roles and databases `qopt`, `keycloak` from `docker/db-init/01_roles.sh` on an empty volume; `127.0.0.1:55433` |
+| `qopt-migrate` | `qopt-migrate:<tag>` (target `job`) | 384 MB | none (exits) | every service waits for `service_completed_successfully` |
+| `kafka` | `apache/kafka:4.1.1` | 768 MB | `kafka-broker-api-versions.sh` (own 64 MB heap) | KRaft, one broker and controller, heap 256 MB, plain text on the internal network only |
+| `redis` | `redis:8.2.2-alpine` | 128 MB | `redis-cli ping` | `--requirepass`, no persistence, `maxmemory 96mb`, `volatile-lru` |
+| `keycloak` | `keycloak/keycloak:26.8.2@sha256:7e66…` | 768 MB | `/health/ready` on 9000 | `start --import-realm` with `deploy/keycloak/realm-qopt.json`; `127.0.0.1:8180` |
+| `qopt-api` | `qopt-api:<tag>` | 512 MB | `:8081/actuator/health` | snapshot folder read-only |
+| `qopt-ingest` | `qopt-ingest:<tag>` | 512 MB | `:8081/actuator/health` | |
+| `qopt-worker` | `qopt-worker:<tag>` | 512 MB | `:8081/actuator/health` | Docker socket, `group_add: ${DOCKER_GID}`; snapshot folder read-only |
+| `qopt-web` | `qopt-web:<tag>` | 64 MB | `/healthz` | `QOPT_KEYCLOAK_ORIGIN` = `KC_HOSTNAME` |
+| `proxy` | `traefik:v3.6.2` | 64 MB | `traefik healthcheck --ping` | local stand-in for Coolify's Traefik, `127.0.0.1:8088`, same path rules, reads labels through the read-only socket of this project only |
+
+- **Secrets**: every password and client secret is `${VAR:?}`; compose stops with the variable's name when one is
+  missing. `scripts/docker/generate-env.sh > .env` writes random values for all of them. The Grafana client secret
+  has one name (`GRAFANA_OAUTH_CLIENT_SECRET`) for both Keycloak's realm import and Grafana; the Keycloak database
+  password is `QOPT_DB_KEYCLOAK_PASSWORD` (the standalone `deploy/keycloak/compose.keycloak.yml` keeps `KC_DB_PASSWORD`).
+- **Keycloak addresses**: `KC_HOSTNAME` (default `http://localhost:8180`) is the browser address and the issuer
+  (`…/realms/qopt`). `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`: a request to `http://keycloak:8080` from inside the network
+  gets token, key and user-info endpoints on that address while the issuer stays the browser address (checked by the
+  smoke test). `qopt-api` therefore receives both:
+
+  | Variable for B7 | Local value | Production value |
+  |---|---|---|
+  | `QOPT_KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/qopt` | `https://${QOPT_KEYCLOAK_DOMAIN}/realms/qopt` |
+  | `QOPT_KEYCLOAK_INTERNAL_URL` | `http://keycloak:8080` | `http://keycloak:8080` |
+  | `QOPT_KEYCLOAK_REALM` | `qopt` | `qopt` |
+  | `QOPT_API_CLIENT_SECRET`, `QOPT_API_ADMIN_CLIENT_SECRET` | from `.env` | from Coolify |
+  | `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` | from `.env` | from Coolify |
+  | `QOPT_PUBLIC_URL` | `http://localhost:8088` | `https://${QOPT_DOMAIN}` |
+  | `QOPT_REDIS_HOST`, `QOPT_REDIS_PASSWORD` (port default 6379) | `redis`, from `.env` | same |
+  | `QOPT_KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` | same |
+
+  These names are a proposal for B7 (running in parallel); `qopt-api`'s `application.yml` does not read them yet. In
+  the local stack the issuer URL is not reachable from inside the container, so B7 must not rely on OIDC discovery
+  from the issuer alone: configure `issuer-uri` for validation and the token, JWK set and user-info URIs on
+  `QOPT_KEYCLOAK_INTERNAL_URL`. The redirect URIs of the realm come from `QOPT_PUBLIC_URL` (`/login/oauth2/code/keycloak`,
+  post-logout `/`). Redis and Kafka names are those of `qopt-ingest` and `qopt-worker`.
+- **Routing** (`proxy`, same rules as production without the host): `/` → `qopt-web` (priority 1),
+  `/api/v1/ingest` → `qopt-ingest` (100), `/api/`, `/oauth2/`, `/login/`, `/logout` → `qopt-api` (50).
+- **Observability** (optional): `docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d`.
+  The second file only `include`s `deploy/compose.observability.yml` (B14), so Prometheus finds `qopt-api:8081`,
+  `qopt-ingest:8081`, `qopt-worker:8081` and the exporter finds `postgres`. Its variables come from the same `.env`.
+  The stack was checked with `docker compose config` only; it was not started in this step (it needs the
+  `qopt_monitor` role of B14b and a Telegram token file).
+- **Project name** `qopt`: volumes `qopt_qopt-metadata` and `qopt_kafka-data`. A database volume of the earlier
+  database-only file (named after the folder) is not reused.
+
+## 8. Production stack (`deploy/compose.prod.yml`)
+
+- Images `ghcr.io/akulebyakin/qopt-<module>:${IMAGE_TAG}`; no `build`, no published ports.
+- Traefik labels on one host `${QOPT_DOMAIN}` with TLS: `Host(...)` → `qopt-web` (priority 1);
+  `Host(...) && PathPrefix(/api/v1/ingest)` → `qopt-ingest` (100);
+  `Host(...) && (PathPrefix(/api/) || PathPrefix(/oauth2/) || PathPrefix(/login/) || Path(/logout))` → `qopt-api`
+  (50); Keycloak on `${QOPT_KEYCLOAK_DOMAIN}`, Grafana on `${QOPT_GRAFANA_DOMAIN}` (port 3000, through
+  `deploy/compose.observability.prod.yml`, merged into the include, which also sets Grafana's root URL, secure cookies
+  and Keycloak-only sign-in). Entry point and resolver default to `https` and `letsencrypt`
+  (`TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`).
+- Required (`${VAR:?}`): every secret of section 7 plus `IMAGE_TAG`, `QOPT_DOMAIN`, `QOPT_KEYCLOAK_DOMAIN`,
+  `QOPT_GRAFANA_DOMAIN`, `QOPT_SNAPSHOT_HOST_DIR`, `DOCKER_GID`, and the observability secrets. `docker compose config`
+  with an empty environment fails on the first missing variable (checked by the smoke test).
+- Same memory limits as section 7; replay containers fixed at 1 GB and 2 CPUs.
+- **Not verified against Coolify** (B16): the entry-point and certificate-resolver names of Coolify's proxy, whether
+  Coolify attaches the services to its proxy network by itself, whether it supports `include` with a list of files,
+  and whether bind mounts of repository files (`../docker/db-init`, `./keycloak/realm-qopt.json`, the observability
+  configuration) are available where Coolify runs the file. B16 checks these against the Coolify documentation and
+  the first deployment; `UNVERIFIED` until then.
+
+## 9. Smoke test (`scripts/docker/stack-smoke.sh`)
+
+Starts `docker-compose.yml` under its own project name and ports (18088 proxy, 18089 Keycloak, 18090 PostgreSQL), so a
+running development stack is untouched, with secrets from `generate-env.sh` in a private temporary folder; then
+checks: the three compose configurations (and that the production file refuses an empty environment); all images
+present; `qopt-migrate` exited 0; every other service healthy; Keycloak's issuer from the host and from inside
+`qopt-api`; routing through the proxy (`/` and a client route to `qopt-web`, `/api/v1/projects` to `qopt-api`);
+a project with a random key inserted **as `qopt_api`** (`INSERT INTO project (name, token_sha256, token_hint)` with
+`sha256(convert_to(key,'UTF8'))`, as the API service will do in B8); `POST /api/v1/ingest/batches` through the proxy
+answers 401 without the key and 202 with it; the batch row exists; `qopt-worker` writes an `analysis_run` for the
+project after the Kafka event `qopt.ingest.batch-received`. Finally `docker stats --no-stream` after an idle period,
+then `docker compose down -v`. `KEEP=1` leaves the stack running.
+
+Run on 2026-11-25 (06:46-06:50 UTC), compose files at commit `c1045da`, images built from commit `9625df2` (the image
+inputs, `qopt-*/`, `pom.xml` and the Dockerfile, are identical in both):
+`QOPT_IMAGE_TAG=9625df254bd4 IDLE_SECONDS=120 scripts/docker/stack-smoke.sh` → "all checks passed", exit 0;
+21 successful rows in `flyway_schema_history`; ingest answer `{"batchId":1,"statements":1}`.
+
+Problems found on the way: Traefik 3.5.3 could not read the containers (`client version 1.24 is too old. Minimum
+supported API version is 1.40`, Docker 29.9.3), so every route answered Traefik's 404; 3.6.2 negotiates the API
+version and works. Docker Hub answered `429 Too Many Requests` to several pulls (redis, eclipse-temurin JRE, node,
+traefik); retries after 15-30 s succeeded.
+
+## 10. Idle memory per container
+
+`docker stats --no-stream` 120 s after the smoke test's last request (stack about 3 minutes up), 2026-11-25, compose
+files at `c1045da`, images from `9625df2`. Environment: the cloud build container (Docker 29.9.3 inside a VM,
+cgroup v1), not the Hetzner VM; values on the VM may differ.
+
+| Container | Memory | Limit | Share of limit |
+|---|---|---|---|
+| `keycloak` | 608 MiB | 768 MiB | 79.2% |
+| `kafka` | 340.7 MiB | 768 MiB | 44.4% |
+| `qopt-api` | 251.8 MiB | 512 MiB | 49.2% |
+| `qopt-ingest` | 249.8 MiB | 512 MiB | 48.8% |
+| `qopt-worker` | 188.6 MiB | 512 MiB | 36.8% |
+| `postgres` | 129.1 MiB | 512 MiB | 25.2% |
+| `proxy` (Traefik, local only) | 18.1 MiB | 64 MiB | 28.3% |
+| `qopt-web` | 5.1 MiB | 64 MiB | 8.0% |
+| `redis` | 3.7 MiB | 128 MiB | 2.9% |
+| **Total** | **1,794.9 MiB** | 4,608 MiB | |
+
+Two earlier runs the same morning (60 s idle; the first with Traefik 3.5.3, which routed nothing) gave, in MiB:
+Keycloak 601-615, Kafka 338-424 (the 424 reading while the broker was still busy, 222% CPU), PostgreSQL 130,
+`qopt-api` 251-252, `qopt-ingest` 245-246, `qopt-worker` 188, proxy 14-18, `qopt-web` 4.9, Redis 3.5-4.2. Interpretation: the measured idle total (about 1.8 GB)
+is below the estimate of `architecture.md` section 12 for the same containers (PostgreSQL 0.5 + Keycloak 0.7 + Kafka
+0.8 + services 1.5 = 3.5 GB; observability, Coolify and a replay container not included). Keycloak is the container
+closest to its limit (79% idle); its first sign-ins under load (B17) should be watched before the limit is lowered or
+raised. The idle Java services use about half their limit; the heap is sized at 75% of the limit, so heap use, not
+resident memory, decides whether 512 MB holds under load (B17).
+
+## 11. Continuous deployment and runbook (step B16)
 
 Decision: [ADR 0025](../decisions/0025-deployment-on-hetzner-with-coolify.md); gates:
 [ADR 0024](../decisions/0024-quality-gates-and-dependency-scanning.md). Section 7 is left for the compose stack of
 step B13 (`docker-compose.yml`, `deploy/compose.prod.yml`). Status on 2026-11-25: the workflows are written and pass
-actionlint; they have **not run on GitHub yet** and no deployment has been made (the owner's tasks in 8.1 come first).
+actionlint; they have **not run on GitHub yet** and no deployment has been made (the owner's tasks in 11.1 come first).
 
-### 8.0 Pipeline
+### 11.0 Pipeline
 
 | File | Purpose |
 |---|---|
@@ -224,7 +346,7 @@ flowchart LR
 - **Not configured.** When `COOLIFY_URL`, `COOLIFY_TOKEN`, `COOLIFY_RESOURCE_UUID` or `PUBLIC_HOST` is missing, the
   `deploy` job writes a notice ("Deployment skipped") and ends successfully; the images are still pushed.
 
-### 8.1 Owner's one-time tasks
+### 11.1 Owner's one-time tasks
 
 These need the owner's accounts; nothing here can be done from the repository. Generate every password and secret
 with `openssl rand -hex 32` (or `-hex 16`), keep them only in Coolify (or the password manager), never in Git.
@@ -279,7 +401,7 @@ with `openssl rand -hex 32` (or `-hex 16`), keep them only in Coolify (or the pa
    |---|---|
    | Database roles (`.env.example`, `docs/database/security.md`) | `QOPT_DB_SUPERUSER_PASSWORD` (only for the first initialisation of the volume), `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, `POSTGRES_EXPORTER_PASSWORD` |
    | Keycloak (`docs/backend/keycloak.md` section 4) | `KC_DB_PASSWORD`, `KC_HOSTNAME`, `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD`, `QOPT_API_CLIENT_SECRET`, `QOPT_API_ADMIN_CLIENT_SECRET`, `QOPT_SCRIPTS_CLIENT_SECRET`, `QOPT_API_REDIRECT_URI`, `QOPT_API_POST_LOGOUT_REDIRECT_URI`, `GRAFANA_CLIENT_SECRET` / `GRAFANA_OAUTH_CLIENT_SECRET` (same value), `GRAFANA_REDIRECT_URI`, `GRAFANA_POST_LOGOUT_REDIRECT_URI` |
-   | `qopt-api` | `QOPT_OIDC_ISSUER_URI` (`https://auth.<domain>/realms/qopt`), `QOPT_KEYCLOAK_URL`, `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` (8.3), `QOPT_SCRIPTS_ACCOUNT_EMAIL` (optional), `QOPT_REDIS_PASSWORD` |
+   | `qopt-api` | `QOPT_OIDC_ISSUER_URI` (`https://auth.<domain>/realms/qopt`), `QOPT_KEYCLOAK_URL`, `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` (11.3), `QOPT_SCRIPTS_ACCOUNT_EMAIL` (optional), `QOPT_REDIS_PASSWORD` |
    | `qopt-web` | `QOPT_KEYCLOAK_ORIGIN` (`https://auth.<domain>`) |
    | Observability (`deploy/observability.env.example`) | `TELEGRAM_CHAT_ID`, `TELEGRAM_BOT_TOKEN_FILE`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_ROOT_URL` |
    | Optional | `LLM_API_KEY`, `LLM_MODEL` (assistant, off by default) |
@@ -287,15 +409,15 @@ with `openssl rand -hex 32` (or `-hex 16`), keep them only in Coolify (or the pa
 
    Mark the secrets as such in Coolify (hidden values). `QOPT_COOKIE_SECURE` stays `true`.
 
-### 8.2 First start
+### 11.2 First start
 
-1. Finish 8.1. Merge the pull request of B16 (and B13's compose files) to `main`; the `ci` run of that push starts
+1. Finish 11.1. Merge the pull request of B16 (and B13's compose files) to `main`; the `ci` run of that push starts
    `deploy.yml`. Before the Coolify secrets exist, the run only pushes images and writes the "Deployment skipped"
-   notice; take the SHA tag from its summary for `IMAGE_TAG` (8.1 step 6).
+   notice; take the SHA tag from its summary for `IMAGE_TAG` (11.1 step 6).
 2. First deployment by hand in Coolify (Deploy), to watch the logs: PostgreSQL initialises the empty volume with the
    roles (`docker/db-init/01_roles.sh`); `qopt-migrate` applies the migrations and exits with 0 (the services wait
    for it, `service_completed_successfully`); Keycloak imports the realm `qopt` once (`Strategy: IGNORE_EXISTING`);
-   `qopt-api` creates the first administrator (8.3); all services report healthy.
+   `qopt-api` creates the first administrator (11.3); all services report healthy.
 3. Check: `https://<PUBLIC_HOST>/` shows the sign-in page; sign-in through `https://auth.<domain>` works;
    `scripts/deploy/smoke-check.sh` with `PUBLIC_HOST` set passes from any machine.
 4. Ingest over the internet: run the pinned PetClinic of `bench/petclinic` with the starter pointed at
@@ -306,7 +428,7 @@ with `openssl rand -hex 32` (or `-hex 16`), keep them only in Coolify (or the pa
 6. On the first pipeline deployment, confirm the end states that `coolify-deploy.sh` waits for (`finished`, `failed`,
    `cancelled-by-user`; the OpenAPI file declares `status` without an enum) and record the result here.
 
-### 8.3 First administrator
+### 11.3 First administrator
 
 - **Platform administrator.** Set `QOPT_ADMIN_USER` (e-mail) and `QOPT_ADMIN_PASSWORD` (temporary, at least 12
   characters, not the user name) before the first start. At start-up, when no active account has `ADMINISTRATOR`,
@@ -319,7 +441,7 @@ with `openssl rand -hex 32` (or `-hex 16`), keep them only in Coolify (or the pa
   `master` (role `admin`, own strong password, two-factor authentication if wanted), sign in as that user, delete the
   temporary one, then remove `KC_BOOTSTRAP_ADMIN_PASSWORD` from Coolify (`docs/backend/keycloak.md` section 8).
 
-### 8.4 Copying a snapshot
+### 11.4 Copying a snapshot
 
 The platform never connects to a target database (ADR 0005); a DBA copies a dump file to the VM:
 
@@ -334,7 +456,7 @@ sudo install -m 0444 /tmp/petclinic-2026-11-25.dump <snapshot folder>/
 The containers run as uid 10001, so the file must be readable by that user (mode `0444` is enough). Then register the
 file as a database copy of the project in the user interface (SCR-12, role DBA).
 
-### 8.5 Backup with `pg_dump`
+### 11.5 Backup with `pg_dump`
 
 Manual for now (ADR 0025: the VM is a single point of failure). Before every deployment that adds a migration and at
 regular intervals:
@@ -351,7 +473,7 @@ needs no password with the official image's default `pg_hba.conf`. Copy the file
 database after `docs/database/sql/01_roles.sql`: `pg_restore -U app_admin -d qopt --no-owner --role=app_admin <file>`.
 Not tried on the VM yet; try a restore once on a throwaway container and record it here.
 
-### 8.6 Notes for the first runs
+### 11.6 Notes for the first runs
 
 - The deployment status values and the shape of the deploy response come from the OpenAPI file, not from a run.
   If Coolify returns no deployment UUID (for example for a resource of kind `services`), the script writes a notice
@@ -359,7 +481,7 @@ Not tried on the VM yet; try a restore once on a throwaway container and record 
 - The smoke check needs the stack to answer within 300 s after Coolify reports `finished`; the Java services have a
   health-check start period of 90 s (section 2). Raise `SMOKE_TIMEOUT` in the workflow if the first runs need more.
 
-### 8.7 Rollback
+### 11.7 Rollback
 
 1. Pick the commit whose images should run (an earlier run of `deploy.yml`, its summary shows the tag).
 2. GitHub: Actions, `rollback`, Run workflow, input `sha` (7-40 hex characters of a commit on `main`). The workflow
@@ -368,6 +490,6 @@ Not tried on the VM yet; try a restore once on a throwaway container and record 
 3. The database is not rolled back: migrations only go forward. The older `qopt-migrate` meets migrations it does not
    know; Flyway's default `ignoreMigrationPatterns=*:future` (not changed in `qopt-migrate.yml`) lets it start, but
    the older services may not match the newer schema (`ddl-auto=validate` in `qopt-api` stops it). If the commits in
-   between added a migration that is not backward compatible, restore the backup of 8.5 taken before that deployment
+   between added a migration that is not backward compatible, restore the backup of 11.5 taken before that deployment
    instead.
 4. Emergency without GitHub Actions: in Coolify set `IMAGE_TAG` to the earlier tag and press Deploy.

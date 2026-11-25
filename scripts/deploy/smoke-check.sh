@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke check of the public production URL after a deployment (ADR 0025, docs/backend/deployment.md section 8):
+# Smoke check of the public production URL after a deployment (ADR 0025, docs/backend/deployment.md section 11):
 #   GET https://${PUBLIC_HOST}/               -> 200, text/html            (qopt-web serves the SPA)
 #   GET https://${PUBLIC_HOST}/api/v1/session -> 401, application/problem+json  (Traefik routes /api to qopt-api,
 #                                                                              which refuses a guest)

@@ -121,11 +121,11 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Wave 1: B2 module skeleton, Java 25, `qopt-service-commons`, `qopt-migrate` (PR #159)
 - [x] Wave 2: B3 service roles, grants, migrations V14-V17 (PR #161)
 - [x] Wave 3: B4 `qopt-ingest` (PR #163); B5 `qopt-worker` (PR #165); B6 `qopt-api` foundation (PR #164)
-- [ ] Wave 4: B7 Keycloak security (realm PR #158, code PR #167); B13 images and compose stack (B13 image part done 2026-11-25, PR #162; stack part in progress)
+- [ ] Wave 4: B7 Keycloak security (realm PR #158, code PR #167); B13 images and compose stack (B13 image part done 2026-11-25, PR #162; stack part PR #170: `docker-compose.yml`, `deploy/compose.prod.yml`, `scripts/docker/stack-smoke.sh`)
 - [ ] Wave 5: B8 projects, copies, users; B9 problems, suggestions; B10 verifications, analyses; B14 observability (B14 configuration part done: `deploy/`, `docs/backend/observability.md`; B14 code part PR #169: service meters, histograms, worker tracing, `qopt_monitor`, CI job `observability`; acceptance with the full stack waits for B13)
 - [ ] Wave 6: B11 remove `qopt-platform`; B12 SPA on the real API, system test
 - [ ] Wave 7: B15 quality gates
-- [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation (B16 workflows and runbook written 2026-11-25: `deploy.yml`, `rollback.yml`, `docs/backend/deployment.md` section 8; not run on GitHub yet, waits for B13 compose files, B15 gates and the owner's Coolify set-up)
+- [ ] Wave 8: B16 continuous deployment; B17 load and stress test; B18 final documentation (B16 workflows and runbook written 2026-11-25: `deploy.yml`, `rollback.yml`, `docs/backend/deployment.md` section 11; not run on GitHub yet, waits for B13 compose files, B15 gates and the owner's Coolify set-up)
 - [ ] Owner: GitHub Actions billing; Coolify resource, domain, secrets, GHCR token; Telegram bot; NVD API key
 - [ ] After the review: T1 N+1 replay specs, T2 scenario documents (ADR 0026), T3 AI assistant (ADR 0027), T4 loop-closing evidence
 
