@@ -1,5 +1,8 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
+import io.github.akulebyakin.qopt.worker.analysis.Problem;
+import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;

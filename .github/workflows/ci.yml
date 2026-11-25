@@ -175,8 +175,8 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Mutation testing (verdict, replay, platform analysis)
-        run: ./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-platform -am test-compile org.pitest:pitest-maven:mutationCoverage
+      - name: Mutation testing (verdict, replay, worker analysis)
+        run: ./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-platform,qopt-worker -am test-compile org.pitest:pitest-maven:mutationCoverage
       - name: Mutation summary
         if: always()
         run: |

@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.platform.verification;
 
+import io.github.akulebyakin.qopt.worker.verification.VerificationAlreadyActiveException;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;

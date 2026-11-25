@@ -16,8 +16,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
-import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisService;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.project.Project;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;

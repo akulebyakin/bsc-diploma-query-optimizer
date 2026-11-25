@@ -18,6 +18,8 @@ import java.util.Optional;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
 import io.github.akulebyakin.qopt.platform.security.TestPlatformUsers;
 import io.github.akulebyakin.qopt.platform.security.WebSliceSupport;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisService;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

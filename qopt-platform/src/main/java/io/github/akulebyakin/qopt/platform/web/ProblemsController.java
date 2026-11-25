@@ -9,8 +9,8 @@ import java.util.Optional;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
-import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
-import io.github.akulebyakin.qopt.platform.analysis.AnalysisRun;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRun;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser.Filter;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser.Sort;

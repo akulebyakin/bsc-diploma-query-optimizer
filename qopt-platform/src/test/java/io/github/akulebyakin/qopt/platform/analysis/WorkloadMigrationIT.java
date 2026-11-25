@@ -15,6 +15,13 @@ import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisProperties;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisService;
+import io.github.akulebyakin.qopt.worker.analysis.Fingerprints;
+import io.github.akulebyakin.qopt.worker.analysis.Problem;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;

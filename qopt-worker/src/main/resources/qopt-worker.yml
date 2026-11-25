@@ -1,0 +1,103 @@
+# qopt-worker (ADR 0017). Not application.yml: qopt-platform has the plain jar on its classpath until step B11.
+# All settings can be overridden by environment variables; no default passwords.
+spring:
+  application:
+    name: qopt-worker
+  # The worker's own database account (ADR 0017). Until step B3 adds qopt_worker, the documented interim value of
+  # QOPT_DB_WORKER_USER is qopt_app (member of app_write).
+  datasource:
+    url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
+    username: ${QOPT_DB_WORKER_USER:qopt_app}
+    password: ${QOPT_DB_WORKER_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${QOPT_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: qopt-worker
+      auto-offset-reset: earliest
+      # one record per poll: a replay can take minutes (ADR 0018)
+      max-poll-records: 1
+      properties:
+        # longer than the longest replay: restore bound (qopt.replay.container.restore-timeout, 30 min) plus warm-up
+        # and measured runs; proposal, to be checked against measured replay times
+        max.poll.interval.ms: ${QOPT_KAFKA_MAX_POLL_INTERVAL_MS:3600000}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # a broker that is down must not hold a finished job for a minute; the database already has the result
+        max.block.ms: ${QOPT_KAFKA_MAX_BLOCK_MS:5000}
+    listener:
+      ack-mode: record
+  # the platform's Flyway job (qopt-migrate) owns the schema; the worker never migrates
+  flyway:
+    enabled: false
+
+# No public web endpoint (ADR 0017): the main connector is not started; the management port serves health, info and
+# Prometheus only, and is not routed by the reverse proxy.
+server:
+  port: -1
+management:
+  server:
+    port: ${QOPT_WORKER_MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    # ECS JSON lines on the console (ADR 0023)
+    format:
+      console: ecs
+    ecs:
+      service:
+        name: qopt-worker
+
+qopt:
+  worker:
+    kafka:
+      listeners-enabled: ${QOPT_WORKER_KAFKA_LISTENERS_ENABLED:true}
+      partitions: ${QOPT_KAFKA_PARTITIONS:1}
+      replicas: ${QOPT_KAFKA_REPLICAS:1}
+      retries: ${QOPT_WORKER_KAFKA_RETRIES:2}
+      retry-interval: ${QOPT_WORKER_KAFKA_RETRY_INTERVAL:1s}
+  analysis:
+    # analysis copy: the project's latest registered snapshot, restored per run (ADR 0005, amendment "wave 3");
+    # QOPT_ANALYSIS_JDBC_URL overrides it for every project (tests, a copy restored by hand)
+    restore-snapshot: ${QOPT_ANALYSIS_RESTORE_SNAPSHOT:true}
+    jdbc-url: ${QOPT_ANALYSIS_JDBC_URL:}
+    username: ${QOPT_ANALYSIS_USERNAME:}
+    password: ${QOPT_ANALYSIS_PASSWORD:}
+    n-plus-one-threshold: ${QOPT_ANALYSIS_N_PLUS_ONE_THRESHOLD:10}
+    full-scan-row-threshold: ${QOPT_ANALYSIS_FULL_SCAN_ROW_THRESHOLD:10000}
+    max-planning-time: ${QOPT_ANALYSIS_MAX_PLANNING_TIME:60s}
+    max-fingerprints: ${QOPT_ANALYSIS_MAX_FINGERPRINTS:1000}
+    # automatic analysis after ingest.batch-received at most once per interval and project (ADR 0018, proposal)
+    min-interval: ${QOPT_ANALYSIS_MIN_INTERVAL:5m}
+  # folder with the registered pg_dump files, mounted read-only (ADR 0010)
+  snapshots:
+    dir: ${QOPT_SNAPSHOT_DIR:}
+  # container of a restored copy (ADR 0005); memory 1 GB on the production VM (architecture section 12), recorded
+  # with every verification result
+  replay:
+    container:
+      cpus: ${QOPT_REPLAY_CPUS:2.0}
+      memory: ${QOPT_REPLAY_MEMORY:1GB}
+      shared-buffers: ${QOPT_REPLAY_SHARED_BUFFERS:512MB}
+      restore-timeout: ${QOPT_REPLAY_RESTORE_TIMEOUT:30m}
+  verification:
+    worker:
+      enabled: ${QOPT_VERIFICATION_WORKER_ENABLED:true}
+      # fallback sweep for jobs whose event was lost (ADR 0018): every interval, jobs queued at least min-age ago
+      poll-interval: ${QOPT_VERIFICATION_SWEEP_INTERVAL:60s}
+      min-age: ${QOPT_VERIFICATION_SWEEP_MIN_AGE:60s}
+  maintenance:
+    endpoint-stats-refresh-enabled: ${QOPT_ENDPOINT_STATS_REFRESH_ENABLED:true}
+    endpoint-stats-refresh-interval: ${QOPT_ENDPOINT_STATS_REFRESH_INTERVAL:15m}
+    # interim until step B3 (refresh_endpoint_daily_stats()): the view's owner refreshes it
+    owner-user: ${QOPT_DB_ADMIN_USER:app_admin}
+    owner-password: ${QOPT_DB_ADMIN_PASSWORD:}

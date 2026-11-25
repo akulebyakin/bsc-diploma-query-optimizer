@@ -1,5 +1,11 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRun;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisService;
+import io.github.akulebyakin.qopt.worker.analysis.Problem;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import io.github.akulebyakin.qopt.platform.verification.VerificationAlreadyActiveException;
+import io.github.akulebyakin.qopt.worker.verification.VerificationAlreadyActiveException;
 import io.github.akulebyakin.qopt.platform.verification.VerificationService;
 
 /**

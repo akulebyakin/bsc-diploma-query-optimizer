@@ -45,6 +45,7 @@ qopt-replay/         snapshot database, parameter synthesis, replay and measurem
 qopt-service-commons/ reference codes, event records, topic names, error codes shared by the services (ADR 0017)
 qopt-migrate/        Flyway migrations and the job that applies them as app_admin (ADR 0017)
 qopt-api/            JSON API service: JPA, Problem Details, springdoc checked against docs/api/openapi.yaml (B6)
+qopt-worker/         analysis and replay verification, Kafka listeners and fallback sweep (ADR 0017, 0018)
 qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification (split into services, docs/backend/)
 qopt-web/            React single page application (TypeScript, Vite), mock API from docs/api/openapi.yaml
 docs/frontend/       front-end documentation, Lighthouse reports
@@ -56,7 +57,7 @@ bench/petclinic/     PetClinic spike and end-to-end scripts
 Requirements: JDK 25 for the build (the enforcer rejects older JDKs), Docker (integration tests and the metadata
 database). Module layout and versions: ADR 0008; Java levels: ADR 0020. The libraries that run inside target
 applications (`qopt-protocol`, `qopt-collector-core`, both starters, `qopt-verdict`, `qopt-replay`) are compiled for
-Java 17 (class-file major version 61); the service side (`qopt-service-commons`, `qopt-migrate`, `qopt-platform`) for
+Java 17 (class-file major version 61); the service side (`qopt-service-commons`, `qopt-migrate`, `qopt-worker`, `qopt-platform`) for
 Java 25. A Java 17 library fails the build when one of its dependencies needs a newer runtime (enforcer rule
 `enforceBytecodeVersion`).
 

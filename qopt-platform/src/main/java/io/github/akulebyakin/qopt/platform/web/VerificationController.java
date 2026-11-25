@@ -13,7 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
-import io.github.akulebyakin.qopt.platform.verification.VerificationAlreadyActiveException;
+import io.github.akulebyakin.qopt.worker.verification.VerificationAlreadyActiveException;
 import io.github.akulebyakin.qopt.platform.verification.VerificationService;
 import io.github.akulebyakin.qopt.platform.verification.VerificationService.Action;
 
