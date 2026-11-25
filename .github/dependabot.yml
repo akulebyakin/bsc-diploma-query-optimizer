@@ -1,6 +1,8 @@
 # Version updates (ADR 0024, step B15). Security updates are a repository setting and use the same file.
 # Updates are grouped per ecosystem to keep the number of pull requests small; every pull request runs the full CI,
-# quality gates included, before it can be merged.
+# quality gates included, before it can be merged. Major versions are not proposed automatically: a major upgrade
+# (Spring Boot, React Router, ...) is a planned change with its own pull request. The Boot 3 starter must stay on the
+# Spring Boot 3 line (ADR 0008), so spring-boot3.version must never move to 4 (a major update, ignored below).
 version: 2
 updates:
   - package-ecosystem: maven
@@ -9,6 +11,9 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
     groups:
       maven-minor-and-patch:
         update-types: [minor, patch]
@@ -18,6 +23,9 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
