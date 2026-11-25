@@ -40,7 +40,7 @@
              would raise the API to 4.0, which RESTEasy 6.2 was not built for. Nothing else here uses it. -->
         <groupId>jakarta.ws.rs</groupId>
         <artifactId>jakarta.ws.rs-api</artifactId>
-        <version>3.1.0</version>
+        <version>4.0.0</version>
       </dependency>
       <dependency>
         <!-- resteasy-multipart-provider (via keycloak-admin-client) asks for 2.11.0, which lacks classes that
