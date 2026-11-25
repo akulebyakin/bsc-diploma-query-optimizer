@@ -1,0 +1,84 @@
+package io.github.akulebyakin.qopt.api.security;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
+
+/**
+ * The role rules of UX specification section 3.3, written once (ADR 0019). Each constant is a protected action of the
+ * API with the authorities that may perform it; rights add up, so a user may perform an action when any of their
+ * authorities is listed. Controllers name the action with {@link Allowed}; tests iterate this matrix.
+ *
+ * <p>Ownership rules ("own verifications") are checked by the service of the operation, after this check.
+ */
+public enum Action {
+
+    /** Read problems, suggestions, verifications, projects, connection (key hidden) and database copies. */
+    VIEW(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA, PlatformRole.ADMINISTRATOR)),
+    /** "Verify" and "Verify again" ({@code startVerification}); an administrator only if also a developer. */
+    START_VERIFICATION(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)),
+    /** "Cancel verification" ({@code cancelVerification}) of an own verification. */
+    CANCEL_OWN_VERIFICATION(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)),
+    /** "Cancel verification" of anyone's verification. */
+    CANCEL_ANY_VERIFICATION(roles(PlatformRole.TECH_LEAD)),
+    /** "Accept", "Reject", "Reopen decision" ({@code decide}). */
+    DECIDE(roles(PlatformRole.TECH_LEAD)),
+    /** "Create new key" ({@code createAccessKey}). */
+    CREATE_ACCESS_KEY(roles(PlatformRole.ADMINISTRATOR)),
+    /** "Add database copy" ({@code addSnapshot}). */
+    ADD_SNAPSHOT(roles(PlatformRole.DBA)),
+    /** "Register project" ({@code registerProject}). */
+    REGISTER_PROJECT(roles(PlatformRole.ADMINISTRATOR)),
+    /** Administration pages ({@code listUsers}, {@code addUser}, {@code PATCH /users/{id}}). */
+    MANAGE_USERS(roles(PlatformRole.ADMINISTRATOR)),
+    /** {@code startAnalysis}: administrator or the experiment script client (contract). */
+    START_ANALYSIS(with(roles(PlatformRole.ADMINISTRATOR), Roles.SCRIPT_CLIENT));
+
+    private final Set<String> authorities;
+
+    Action(Set<String> authorities) {
+        this.authorities = Collections.unmodifiableSet(authorities);
+    }
+
+    /** Authorities that may perform the action. */
+    public Set<String> authorities() {
+        return authorities;
+    }
+
+    /** True when any of the given authorities may perform the action. */
+    public boolean allows(Iterable<String> granted) {
+        for (String authority : granted) {
+            if (authorities.contains(authority)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Platform roles that may perform the action (without non-role authorities such as the script client). */
+    public Set<PlatformRole> roles() {
+        Set<PlatformRole> result = EnumSet.noneOf(PlatformRole.class);
+        for (PlatformRole role : PlatformRole.values()) {
+            if (authorities.contains(Roles.authority(role))) {
+                result.add(role);
+            }
+        }
+        return result;
+    }
+
+    private static Set<String> roles(PlatformRole... roles) {
+        Set<String> result = new LinkedHashSet<>();
+        Arrays.stream(roles).map(Roles::authority).forEach(result::add);
+        return result;
+    }
+
+    private static Set<String> with(Set<String> authorities, String extra) {
+        Set<String> result = new LinkedHashSet<>(authorities);
+        result.add(extra);
+        return result;
+    }
+}

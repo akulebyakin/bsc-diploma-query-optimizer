@@ -5,6 +5,7 @@ import java.util.List;
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.role.service.RoleService;
 import io.github.akulebyakin.qopt.api.role.web.dto.RoleInfo;
+import io.github.akulebyakin.qopt.api.security.OpenToGuests;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -36,6 +37,7 @@ public class RoleController {
     @ApiResponse(responseCode = "200", description = "Roles (reference table `role`)",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                     array = @ArraySchema(schema = @Schema(implementation = RoleInfo.class))))
+    @OpenToGuests
     @GetMapping(path = "/roles", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<RoleInfo> listRoles() {
         return RoleMapper.toInfos(roles.listRoles());

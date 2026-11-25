@@ -1,7 +1,5 @@
 package io.github.akulebyakin.qopt.api.config;
 
-import java.util.Optional;
-
 import jakarta.persistence.EntityManagerFactory;
 
 import org.springframework.context.annotation.Bean;
@@ -19,11 +17,5 @@ public class JpaConfig {
     CurrentUserJpaTransactionManager transactionManager(EntityManagerFactory entityManagerFactory,
             CurrentUserIdSource currentUser) {
         return new CurrentUserJpaTransactionManager(entityManagerFactory, currentUser);
-    }
-
-    /** No signed-in users before step B7 (Keycloak); B7 replaces this bean with one that reads the session. */
-    @Bean
-    CurrentUserIdSource currentUserIdSource() {
-        return Optional::empty;
     }
 }

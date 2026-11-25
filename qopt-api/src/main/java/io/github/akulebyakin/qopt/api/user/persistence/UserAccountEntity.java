@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.api.user.persistence;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.UUID;
 
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import jakarta.persistence.CollectionTable;
@@ -25,6 +26,8 @@ import org.hibernate.generator.EventType;
  * Table {@code user_account} with the role codes of {@code user_role} as an element collection (the only collection
  * mapping allowed by ADR 0016). Personal data: {@code email}, {@code full_name}; lists use
  * {@link UserAccountMaskedView}. The password hash is not mapped: the API never handles passwords (ADR 0019).
+ * {@code idp_subject} (migration V16) links the account to its Keycloak user. The columns written on insert are the
+ * ones the role {@code svc_api} may insert (migrations V14, V16); {@code last_login_at} is only updated.
  */
 @Entity
 @Table(name = "user_account")
@@ -51,8 +54,11 @@ public class UserAccountEntity {
     @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private Instant updatedAt;
 
-    @Column(name = "last_login_at")
+    @Column(name = "last_login_at", insertable = false)
     private Instant lastLoginAt;
+
+    @Column(name = "idp_subject", unique = true)
+    private UUID idpSubject;
 
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "user_role", joinColumns = @JoinColumn(name = "user_id"))
@@ -62,6 +68,14 @@ public class UserAccountEntity {
 
     protected UserAccountEntity() {
         // for JPA
+    }
+
+    /** New active account linked to a Keycloak user, with its roles. */
+    public UserAccountEntity(String email, String fullName, UUID idpSubject, Set<PlatformRole> roles) {
+        this.email = email;
+        this.fullName = fullName;
+        this.idpSubject = idpSubject;
+        this.roles = roles.isEmpty() ? EnumSet.noneOf(PlatformRole.class) : EnumSet.copyOf(roles);
     }
 
     public Long getId() {
@@ -90,6 +104,21 @@ public class UserAccountEntity {
 
     public Instant getLastLoginAt() {
         return lastLoginAt;
+    }
+
+    /** Subject of the linked Keycloak user, or {@code null} until the first sign-in through Keycloak. */
+    public UUID getIdpSubject() {
+        return idpSubject;
+    }
+
+    /** Links the account to a Keycloak user (once; the caller checks that no subject is linked yet). */
+    public void linkIdentity(UUID subject) {
+        this.idpSubject = subject;
+    }
+
+    /** Records a successful sign-in. */
+    public void recordSignIn(Instant at) {
+        this.lastLoginAt = at;
     }
 
     /** Role codes; lazily loaded, so read them inside the transaction or fetch them with the account. */

@@ -22,11 +22,69 @@ spring:
   flyway:
     enabled: false
   autoconfigure:
-    # no generated in-memory user: sign-in comes with Keycloak (B7)
+    # no generated in-memory user: users sign in through Keycloak (ADR 0019)
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  # Redis holds the HTTP sessions (ADR 0022); password from the environment, not reachable from outside Docker
+  data:
+    redis:
+      host: ${QOPT_REDIS_HOST:localhost}
+      port: ${QOPT_REDIS_PORT:6379}
+      password: ${QOPT_REDIS_PASSWORD:}
+  session:
+    timeout: ${QOPT_SESSION_TIMEOUT:30m}       # ADR 0022 proposal
+    data:
+      redis:
+        namespace: qopt:api:session
+        # indexed by principal name (the account id), so that user administration can end an account's sessions
+        repository-type: indexed
+  # Keycloak (ADR 0019, docs/backend/keycloak.md section 5). The issuer is the realm URL as Keycloak announces it
+  # (KC_HOSTNAME + /realms/qopt); it must be reachable from this service.
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: ${QOPT_API_CLIENT_ID:qopt-api}
+            client-secret: ${QOPT_API_CLIENT_SECRET:}
+            authorization-grant-type: authorization_code
+            scope: openid,profile,email
+        provider:
+          keycloak:
+            issuer-uri: ${QOPT_OIDC_ISSUER_URI:http://localhost:8180/realms/qopt}
+      resourceserver:
+        jwt:
+          issuer-uri: ${QOPT_OIDC_ISSUER_URI:http://localhost:8180/realms/qopt}
 
 server:
   port: ${QOPT_API_PORT:8080}
+  # behind the reverse proxy (TLS ends there): X-Forwarded-* from private addresses give the public scheme and host
+  # for the OAuth redirect URI and the post-logout redirect
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: ${QOPT_SESSION_TIMEOUT:30m}
+      cookie:
+        name: SESSION
+        http-only: true
+        secure: ${QOPT_COOKIE_SECURE:true}   # also used for the XSRF-TOKEN cookie
+        same-site: lax
+
+qopt:
+  security:
+    sign-in-page: /sign-in                    # refusals go to /sign-in?error=<code>
+    after-sign-in: /
+    after-sign-out: "{baseUrl}/"              # must equal QOPT_API_POST_LOGOUT_REDIRECT_URI in the realm
+    scripts:
+      client-id: qopt-scripts
+      account-email: ${QOPT_SCRIPTS_ACCOUNT_EMAIL:}
+    keycloak-admin:
+      server-url: ${QOPT_KEYCLOAK_URL:}
+      realm: qopt
+      client-id: qopt-api-admin
+      client-secret: ${QOPT_API_ADMIN_CLIENT_SECRET:}
+    bootstrap:
+      username: ${QOPT_ADMIN_USER:}
+      password: ${QOPT_ADMIN_PASSWORD:}
 
 management:
   # Actuator only on the management port, which the reverse proxy does not route (ADR 0019, 0023)
