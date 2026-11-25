@@ -41,7 +41,10 @@ qopt-protocol/       event contract between collector and platform
 qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
 qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
 qopt-verdict/        pure statistics and verdict (ADR 0006)
-qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification
+qopt-replay/         snapshot database, parameter synthesis, replay and measurement (ADR 0005)
+qopt-service-commons/ reference codes, event records, topic names, error codes shared by the services (ADR 0017)
+qopt-migrate/        Flyway migrations and the job that applies them as app_admin (ADR 0017)
+qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification (split into services, docs/backend/)
 qopt-web/            React single page application (TypeScript, Vite), mock API from docs/api/openapi.yaml
 docs/frontend/       front-end documentation, Lighthouse reports
 docs/api/            draft OpenAPI contract of the JSON API
@@ -49,11 +52,19 @@ bench/petclinic/     PetClinic spike and end-to-end scripts
 ```
 
 ## Build and run
-Requirements: JDK 21, Docker (integration tests and the metadata database). Module layout and versions: ADR 0008.
+Requirements: JDK 25 for the build (the enforcer rejects older JDKs), Docker (integration tests and the metadata
+database). Module layout and versions: ADR 0008; Java levels: ADR 0020. The libraries that run inside target
+applications (`qopt-protocol`, `qopt-collector-core`, both starters, `qopt-verdict`, `qopt-replay`) are compiled for
+Java 17 (class-file major version 61); the service side (`qopt-service-commons`, `qopt-migrate`, `qopt-platform`) for
+Java 25. A Java 17 library fails the build when one of its dependencies needs a newer runtime (enforcer rule
+`enforceBytecodeVersion`).
 
 ```bash
-./mvnw test                 # compile + unit tests (what CI runs)
-./mvnw verify               # + integration tests (*IT, Testcontainers, needs Docker)
+./mvnw test                 # compile + unit tests
+./mvnw verify               # + integration tests (*IT, Testcontainers, needs Docker), coverage gate, static analysis
+python3 scripts/checks/check-class-versions.py   # after a build: class-file level of every module
+# the Java 17 libraries alone on a JDK 17 (CI job libraries-jdk17); JAVA_HOME points to the JDK 17
+./mvnw -Dqopt.build.jdk='[17,)' -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay -am verify
 docker compose up -d        # metadata PostgreSQL on 127.0.0.1:55433
 ./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
 ```

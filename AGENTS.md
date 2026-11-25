@@ -28,7 +28,7 @@ Act as scientific supervisor, technical architect and critical reviewer of a Com
 
 ## Database
 The platform database is described in `docs/database/` (design, data dictionary, roles in `security.md`). Its
-structure changes only through new Flyway migrations in `qopt-platform/src/main/resources/db/migration/`; applied
+structure changes only through new Flyway migrations in `qopt-migrate/src/main/resources/db/migration/`; applied
 migrations are never edited. Migrations run as `app_admin`, the application as `qopt_app`, never as a superuser.
 Checklist for every migration that adds an object (`docs/database/security.md` section 3):
 1. Is it reference data, append-only or evidence? Then revoke the write rights of `app_write` in the same migration.

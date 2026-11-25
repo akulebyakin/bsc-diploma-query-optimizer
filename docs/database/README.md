@@ -14,7 +14,7 @@ recommendations, verification by replay, audit.
 | Data dictionary: tables, columns, types, keys, data quality | [`data-dictionary.md`](data-dictionary.md) |
 | Logical schema, main blocks, relationships, colour coding | [`schema/logical-schema.png`](schema/logical-schema.png) ([SVG](schema/logical-schema.svg), Mermaid source [`logical-schema.mmd`](schema/logical-schema.mmd)); blocks: [`schema/blocks-overview.png`](schema/blocks-overview.png) |
 | DDL script | [`sql/02_schema.sql`](sql/02_schema.sql) (tables, keys, constraints, indexes), [`sql/03_functions_triggers.sql`](sql/03_functions_triggers.sql), [`sql/04_views.sql`](sql/04_views.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
-| Migrations in Git, versioning of the structure | [`design.md` section 8](design.md#8-versioning-of-the-structure); migrations in [`qopt-platform/src/main/resources/db/migration/`](../../qopt-platform/src/main/resources/db/migration/) |
+| Migrations in Git, versioning of the structure | [`design.md` section 8](design.md#8-versioning-of-the-structure); migrations in [`qopt-migrate/src/main/resources/db/migration/`](../../qopt-migrate/src/main/resources/db/migration/) |
 | Choice of DBMS, why OLTP and no OLAP or NoSQL part | [`design.md` section 1](design.md#1-purpose-and-choice-of-database) |
 | Normalization to third normal form, relationship types | [`design.md` section 2](design.md#2-structure-and-normalization-third-normal-form) |
 | Keys, constraints, data integrity | [`design.md` section 3](design.md#3-data-integrity), constraints listed per table in the data dictionary |
@@ -69,7 +69,9 @@ docs/database/run_all.sh            # prints one "ok" line per check and "ALL CH
 
 - `run_all.sh` passes on fresh PostgreSQL 17.12 and 18.0 clusters (2026-11-23): 28 of 28 constraint cases and 9 of 9
   read-only role cases are rejected, no platform role is a superuser, a new table gets the default rights.
-- `qopt-platform` integration tests (`./mvnw verify`, Testcontainers, `postgres:18.0`):
+- Integration tests (`./mvnw verify`, Testcontainers, `postgres:18.0`); the migration-only tests are in `qopt-migrate`
+  (`SchemaMatchesDocumentationIT`, `ConstraintsIT`, `DatabasePrivilegesIT`, `ReferenceDataIT`), the others in
+  `qopt-platform`:
   - `SchemaMatchesDocumentationIT`: the Flyway migrations and the scripts in `sql/` give the same schema and the same
     privileges; any difference fails with a diff.
   - `ConstraintsIT`: the 28 cases of `sql/90_check_constraints.sql`, read from that file, as `qopt_app`.
@@ -80,5 +82,5 @@ docs/database/run_all.sh            # prints one "ok" line per check and "ALL CH
 ## Status
 
 Implemented in GitHub issues #41-#51 (label `database`). Flyway migrations `V1`-`V12` in
-`qopt-platform/src/main/resources/db/migration/` produce exactly the structure of `sql/`; the list is in
+`qopt-migrate/src/main/resources/db/migration/` produce exactly the structure of `sql/`; the list is in
 [`design.md` section 8](design.md#8-versioning-of-the-structure).

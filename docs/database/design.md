@@ -209,8 +209,9 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 
 ## 8. Versioning of the structure
 
-- The structure is created only by Flyway migrations in `qopt-platform/src/main/resources/db/migration/`, applied at
-  start-up as `app_admin`. Flyway records each version with a checksum in `flyway_schema_history` and refuses to
+- The structure is created only by Flyway migrations in `qopt-migrate/src/main/resources/db/migration/`, applied as
+  `app_admin` by the migration job `qopt-migrate` (ADR 0017; until step B11 of `docs/backend/implementation-plan.md`
+  also by `qopt-platform` at start-up). Flyway records each version with a checksum in `flyway_schema_history` and refuses to
   start if an applied migration was changed; changes go through pull requests, so the schema history is the Git
   history of that folder.
 - `V<n>__<description>` migrations are applied once and never edited; `R__reference_data.sql` is repeatable

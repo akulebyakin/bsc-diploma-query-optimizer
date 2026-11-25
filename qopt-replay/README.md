@@ -1,6 +1,6 @@
 # qopt-replay
 
-Snapshot database, parameter synthesis, workload replay and measurement protocol of ADR 0005 (`docs/decisions/0005-replay-design.md`), US4.1, and the input to the verdict of ADR 0006 (US4.2, via `qopt-verdict`). Plain Java 21, no Spring. Dependencies: `qopt-verdict`, `qopt-protocol`, PostgreSQL JDBC driver (BSD-2-Clause), Testcontainers PostgreSQL (MIT, used as a library to run the per-job container, ADR 0007).
+Snapshot database, parameter synthesis, workload replay and measurement protocol of ADR 0005 (`docs/decisions/0005-replay-design.md`), US4.1, and the input to the verdict of ADR 0006 (US4.2, via `qopt-verdict`). Plain Java 17 (ADR 0020; it was Java 21 until step B2), no Spring. Dependencies: `qopt-verdict`, `qopt-protocol`, PostgreSQL JDBC driver (BSD-2-Clause), Testcontainers PostgreSQL (MIT, used as a library to run the per-job container, ADR 0007).
 
 The module never connects to the target database. Its only input is a registered `pg_dump -Fc` file.
 

@@ -50,5 +50,5 @@ Raw output: [`k6-output-2026-11-24T0902Z.txt`](k6-output-2026-11-24T0902Z.txt); 
 
 ## Rerun
 ```bash
-scripts/testing/load/run.sh     # needs Docker and Java 21; writes a new k6-output-*.txt and summary-*.json here
+scripts/testing/load/run.sh     # needs Docker and JDK 25; writes a new k6-output-*.txt and summary-*.json here
 ```

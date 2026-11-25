@@ -2,7 +2,7 @@
 # Load test of the main read endpoints (issue #121, docs/testing/README.md). Starts a throwaway PostgreSQL 18.0
 # container set up like docker-compose.yml (roles from docs/database/sql/01_roles.sql), the platform jar with the
 # demo data on port 18080, and k6 in a container; writes the k6 summary to docs/testing/load/. Every password is
-# generated for this run only and never written to a file. Needs Docker and Java 21.
+# generated for this run only and never written to a file. Needs Docker and JDK 25.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 K6_IMAGE="grafana/k6:1.0.0"
