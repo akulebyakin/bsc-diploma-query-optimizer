@@ -8,9 +8,8 @@ the services come from migration V14 and are copied there).
 | Role | Can log in | Member of | Used by | Rights |
 |---|---|---|---|---|
 | `app_admin` | yes | - | Flyway migrations, database administrator | Owns the database, the schema and every object; creates and changes structure. NOT a superuser, cannot create roles or databases. |
-| `app_write` | no (group) | `app_read` | - | Read everything (including clear-text user data needed for sign-in) plus insert, update and delete of operational data. No structure changes, no `TRUNCATE`. |
+| `app_write` | no (group) | `app_read` | - | No rights and no members since V18 (step B11). It was the group of the removed `qopt-platform`; it is still created because the applied migrations V4_1 to V12 grant to it. |
 | `app_read` | no (group) | - | - | Read all tables and views, except: users only through the masked view (`v_user_account_masked`) and the non-personal columns of `user_account`; projects without the token digest. |
-| `qopt_app` | yes | `app_write` | The platform application at run time | Rights of `app_write` only |
 | `qopt_report` | yes | `app_read` | Support, reports, read-only tools | Rights of `app_read` only |
 | `svc_api` | no (group) | - | - | Rights of the API service (table below) |
 | `svc_ingest` | no (group) | - | - | Rights of the ingest service (table below) |
@@ -21,20 +20,19 @@ the services come from migration V14 and are copied there).
 | `keycloak` | yes | - | Keycloak server (ADR 0019) | Owns the separate database `keycloak`; no `CONNECT` on `qopt` |
 | `qopt_monitor` | yes | `pg_monitor` (built-in) | postgres_exporter (ADR 0023, step B14) | `CONNECT` on `qopt` and the statistics views of `pg_monitor`; no usage of schema `public`, so no platform table, view or function. Created only when `monitor_password` is passed to `01_roles.sql` |
 
-Privileges go only to the group roles; login roles receive membership, so a new application instance or analyst
-needs one `GRANT app_write TO ...` or `GRANT app_read TO ...`. `qopt_app` and `app_write` serve the retired
-`qopt-platform` and are removed with it (step B11 of `docs/backend/implementation-plan.md`).
+Privileges go only to the group roles; login roles receive membership, so a new service instance or analyst needs
+one `GRANT svc_... TO ...` or `GRANT app_read TO ...`. `EXECUTE` is revoked from `PUBLIC` on every function;
+`app_read` may call the masking functions, the services the functions listed below.
 
-**Exceptions inside `app_write`** (least privilege):
-- Reference tables (block 1): read only. They change only through migrations.
-- `audit_log` and `recommendation_status_history`: read only. Rows are written by `SECURITY DEFINER` triggers, so
-  the application cannot hide or rewrite history.
-- `verification_measurement`, `verification_verdict`: insert and delete (with the whole job), but no update. Evidence
-  is never edited.
-- Views: read only.
-- Functions: `EXECUTE` is revoked from `PUBLIC`; `app_write` may call the procedure `complete_analysis_run`;
-  `app_read` may call the masking functions.
-- `TEMPORARY` on the database for `app_write` (temporary tables in batch loads); `app_read` has none.
+**Removed platform role (step B11, migration V18).** The retired `qopt-platform` connected as `qopt_app`, the only
+login member of `app_write`, with read and write rights on all operational data. V18 takes every right of
+`app_write` back (tables, views, sequences, routines, the default privileges for new tables and sequences, and
+`TEMPORARY` on the database); `01_roles.sql` no longer creates `qopt_app` or grants `TEMPORARY`. A migration cannot
+drop a role (`app_admin` has no `CREATEROLE`), so on a server set up before B11 the database administrator runs
+`DROP ROLE qopt_app` once as the superuser; V18 prints a warning while the role exists, and until it is dropped it has
+only the read rights of `app_read`. The rules that `app_write` had as exceptions (reference data, history, audit and
+evidence are never changed by the application) now hold for every service: no service group has a write right on
+them (`DatabasePrivilegesIT`).
 
 **Rights of the services (V14 to V16, ADR 0017).** One group role per service, with only what that service reads
 and writes. The services get no default privileges: a migration that adds a table grants each service explicitly,
@@ -60,8 +58,8 @@ fails for a missing or extra right). None of them has `TRUNCATE`, `TEMPORARY` on
 | Functions | `mask_email`, `mask_full_name`, `current_platform_user_id` (called inside the views) | - | `complete_analysis_run`, `refresh_endpoint_daily_stats` |
 
 Consequences for the service code:
-- `SELECT ... FOR UPDATE` needs `UPDATE` on at least one column, so the worker cannot lock a `project` row as
-  `qopt-platform` does (`AnalysisRepository.saveRun`); `qopt-worker` has to serialize the analysis runs of a project
+- `SELECT ... FOR UPDATE` needs `UPDATE` on at least one column, so the worker cannot lock a `project` row as the
+  removed `qopt-platform` did (`AnalysisRepository.saveRun`); `qopt-worker` has to serialize the analysis runs of a project
   another way, for example with `pg_advisory_xact_lock(project_id)`.
 - Column-level `UPDATE` means a JPA entity of `recommendation` or `verification_run` in `qopt-api` writes only the
   status: other columns are mapped `updatable = false` (or the entity uses `@DynamicUpdate`). `password_hash` is not
@@ -71,12 +69,11 @@ Consequences for the service code:
 
 **Refresh of `mv_endpoint_daily_stats`.** Only the owner may refresh a materialized view. The `SECURITY DEFINER`
 function `refresh_endpoint_daily_stats()` (V15, owner `app_admin`, fixed `search_path`) does it; `EXECUTE` is granted
-to `svc_worker` only, so no running service holds the `app_admin` password. Until step B11 the retired
-`EndpointStatsRefresher` of `qopt-platform` still connects as `app_admin` for the same refresh.
+to `svc_worker` only, so no running service holds the `app_admin` password.
 
 ## 2. The application never runs as a superuser
 
-- `qopt_app`, `qopt_api`, `qopt_ingest` and `qopt_worker` are created with
+- `qopt_report`, `qopt_api`, `qopt_ingest` and `qopt_worker` are created with
   `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION` and own no objects, so they cannot change structure or rights.
 - The superuser is used once, to run `01_roles.sql` at database creation (`docker/db-init/01_roles.sh` in the
   database container; the integration tests do the same), never by the application.
@@ -84,16 +81,19 @@ to `svc_worker` only, so no running service holds the `app_admin` password. Unti
   environment variables, with no defaults. `01_roles.sql` stops before creating anything if one password variable is
   missing.
 - Checked by `sql/92_check_admin_and_superuser.sql`, `sql/93_check_service_roles.sql`, `DatabasePrivilegesIT` (all
-  twelve roles) and `DatabaseAccountIT` (`current_user = 'qopt_app'`, `rolsuper = false`).
+  platform roles, none a superuser) and in each service: `EntityMappingIT` (`qopt-api`), `IngestIT` (`qopt-ingest`)
+  and `EndpointStatsRefreshIT` (`qopt-worker`) check that the running service connects as its own role
+  (`current_user`); the first two also check that the role has no superuser-like attribute and cannot create tables.
 
 ## 3. New objects: how rights stay correct
 
-Default privileges for `app_admin` (`05_grants.sql`) give every new table `SELECT` to `app_read` and `INSERT`,
-`UPDATE`, `DELETE` to `app_write`, sequences to `app_write`, and make new functions not executable by `PUBLIC`
-(checked by `sql/92_check_admin_and_superuser.sql`). The service groups get nothing by default.
+Default privileges for `app_admin` (`05_grants.sql`) give every new table `SELECT` to `app_read` and make new
+functions not executable by `PUBLIC` (checked by `sql/92_check_admin_and_superuser.sql`). Nobody else gets anything
+by default: the service groups have no default privileges, and `app_write` lost its own in V18.
 
 Checklist for every migration that adds an object:
-1. Is it reference data, append-only or evidence? Then revoke the write rights of `app_write` in the same migration.
+1. Is it reference data, append-only or evidence? Then grant the services no `UPDATE` or `DELETE` on it (only the
+   triggers, which run as the owner, write history and audit).
 2. Does it contain personal data or secrets? Then revoke `SELECT` from `app_read` and grant only safe columns or a
    masked view.
 3. Is it a function? Grant `EXECUTE` explicitly to the role that needs it.
@@ -111,11 +111,11 @@ The checklist is repeated in `AGENTS.md`. `V12__grants.sql` revokes all rights o
 |---|---|---|
 | Platform user passwords (`user_account.password_hash`, nullable since V16; accounts that sign in through Keycloak have none, ADR 0019) | bcrypt (cost 10 or more; Spring Security `DelegatingPasswordEncoder` default) or Argon2id, with salt. A `CHECK` constraint accepts only these two formats, so plain text, MD5, SHA-1 or unsalted SHA-256 values are rejected by the database itself (`sql/90_check_constraints.sql`). | Hashed in the application before insert; the plain password never reaches the database. |
 | Project ingest tokens (`project.token_sha256`) | SHA-256 digest of a random 32-byte token (ADR 0007). The token is shown once at registration. | A random 256-bit token cannot be guessed, so a fast digest is sufficient and allows lookup by digest; slow password hashing is needed only for human-chosen passwords. |
-| Database role passwords | PostgreSQL SCRAM-SHA-256 verifiers (`password_encryption = scram-sha-256`), not MD5 | Environment variables `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD` and (optional, monitoring role) `POSTGRES_EXPORTER_PASSWORD`, passed to `01_roles.sql` as psql variables |
+| Database role passwords | PostgreSQL SCRAM-SHA-256 verifiers (`password_encryption = scram-sha-256`), not MD5 | Environment variables `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD` and (optional, monitoring role) `POSTGRES_EXPORTER_PASSWORD`, passed to `01_roles.sql` as psql variables |
 | Platform administrator, analysis database, LLM key | Not stored in the database | Environment variables (`.env.example`); `.env` is git-ignored |
 
 **No secrets in the repository.** `.env.example` leaves every password empty; `application.yml` and `docker-compose.yml` have
-no default passwords, and the platform and the database container refuse to start without them. The test data hold
+no default passwords, and the services and the database container refuse to start without them. The test data hold
 bcrypt hashes of discarded random values. The CI job `secret-scan` runs gitleaks 8.30.1 over the full Git history on
 every pull request and push to `main`; no leaks were found on 2026-11-23.
 
@@ -134,6 +134,6 @@ bind values: the collector replaces them before data leave the application (US1.
 | Column privileges | `app_read` can read only `id`, `is_active`, `created_at`, `updated_at`, `last_login_at` of `user_account`; reading `email`, `full_name` or `password_hash` fails with "permission denied" (`sql/91_check_read_role.sql`) |
 | Views for the user interface | `v_recommendation_overview` shows the requester masked |
 
-The application itself (role `qopt_app`, and `qopt_api` after it) reads clear-text e-mail for sign-in, for linking the
+The API service (role `qopt_api`) reads clear-text e-mail for linking the
 Keycloak account and for showing a user their own profile; every other screen and every report uses the masked
 values. `qopt_ingest` and `qopt_worker` cannot read `user_account` at all, and no service can read `password_hash`.

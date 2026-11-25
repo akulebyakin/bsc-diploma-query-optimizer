@@ -187,6 +187,6 @@ container) and `ProjectAndUserRoleMatrixIT` (every B8 operation with every role 
 for the acting user with `TestAccounts.auditActors`, the key-rotation event with `EventProbe`. Do not use Spring
 Security's
 `csrf()` request post-processor in these tests: it replaces the shared filter chain's token repository with a
-session-based one; use `SignedIn.csrfToken()`. `OpenApiContractIT` writes
-`target/contract/openapi-diff.md`, `generated-openapi.json` and `missing-operations.txt` (operations of the contract
-not implemented yet).
+session-based one; use `SignedIn.csrfToken()`. `OpenApiContractIT` compares the
+served document with the whole contract and allows no difference (step B11); it writes
+`target/contract/openapi-diff.md` (empty when they agree) and `generated-openapi.json`.

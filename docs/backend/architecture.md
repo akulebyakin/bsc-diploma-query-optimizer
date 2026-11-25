@@ -169,7 +169,8 @@ flowchart LR
     apiM -.->|"test scope: statement counting"| s4
 ```
 `qopt-service-commons` holds contracts and cross-cutting configuration only, no business logic. A shared domain
-library would couple the services; shared message contracts are like a shared OpenAPI file.
+library would couple the services; shared message contracts are like a shared OpenAPI file. The one function it
+holds, the statement fingerprint, is part of the data contract between ingest and the analysis (ADR 0029).
 
 Packages inside a service are by feature, layered inside (example `qopt-api`):
 ```

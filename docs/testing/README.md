@@ -23,11 +23,11 @@ files: [`strategy.md` section 10](strategy.md#10-criterion-map).
 |---|---|---|
 | Java unit tests (`*Test`, Surefire, no Docker) | `./mvnw test` | `qopt-*/target/surefire-reports/` |
 | Java unit + integration tests (`*IT`, Failsafe, Testcontainers), coverage gate, Checkstyle, SpotBugs | `./mvnw verify` | `qopt-*/target/failsafe-reports/`, coverage below |
-| One module only | `./mvnw verify -pl qopt-platform -am` | as above |
-| Java coverage (JaCoCo, unit and integration data merged, fails below 70% of lines per module) | part of `./mvnw verify` | per module `qopt-*/target/site/jacoco/index.html`; all modules `qopt-coverage/target/site/jacoco-aggregate/index.html` |
+| One module only | `./mvnw verify -pl qopt-api -am` | as above |
+| Java coverage (JaCoCo, unit and integration data merged, fails below 80% of lines per module) | part of `./mvnw verify` | per module `qopt-*/target/site/jacoco/index.html`; all modules `qopt-coverage/target/site/jacoco-aggregate/index.html` |
 | Property-based tests (jqwik) | part of `./mvnw test` (classes `*PropertiesTest`) | Surefire reports |
 | Mutation testing (PIT) | see [`strategy.md` section 6](strategy.md#6-mutation-testing) | `qopt-*/target/pit-reports/index.html` |
-| Contract test, backend | part of `./mvnw test` (`OpenApiContractTest`) | `qopt-platform/target/contract/backend-contract.md` |
+| Contract test, backend | part of `./mvnw verify` (`OpenApiContractIT` in `qopt-api`, no difference allowed) | `qopt-api/target/contract/openapi-diff.md` |
 | SPA lint, types, contract types | `cd qopt-web && npm run lint && npm run typecheck && npm run api:check` | console |
 | SPA component tests with coverage (Vitest, V8, fails below 70% of lines) | `cd qopt-web && npm run test:coverage` | `qopt-web/coverage/index.html`, `coverage-summary.json` |
 | SPA contract test against the mock API | part of `npm run test` (`src/mocks/contract.test.ts`) | console |

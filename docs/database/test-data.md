@@ -10,7 +10,7 @@ It is idempotent (`ON CONFLICT DO UPDATE`); in the application it is the repeata
 
 `sql/20_test_data.sql` is synthetic data for development, demonstration and tests, not production data or
 experiment results: every number is made up, names are fictional, e-mail addresses use `example.org`. `run_all.sh`
-loads it as `qopt_app`, which shows the application role has the rights it needs. In the application the same
+loads it as `app_admin`, as the migration job does. In the application the same
 statements are `db/testdata/R__test_data.sql` (kept in step by `TestDataScriptTest`), loaded only with the Spring
 profile `demo`, after all migrations and through the normal tables, so every trigger fires.
 
@@ -40,9 +40,10 @@ Scenario: two applications. `petclinic-demo` mirrors the Spring PetClinic case o
 
 ## Negative tests
 
-`sql/90_check_constraints.sql` (as `qopt_app`, 28 cases) and `sql/91_check_read_role.sql` (as `qopt_report`, 9
+`sql/90_check_constraints.sql` (as the owner `app_admin`, 24 cases) and `sql/91_check_read_role.sql` (as `qopt_report`, 9
 cases) try invalid operations and fail if any of them is accepted: plain-text, MD5 and unsalted SHA-256 passwords,
 duplicate e-mail in other letter case, rows that mix projects, out-of-range values, wrong detail type, forbidden
-status transitions, a second active verification, fewer than 10 repetitions, evidence after the verdict, and writes
-to reference data, audit log and history; for the read-only role: reading clear-text personal data, token digests,
+status transitions, a second active verification, fewer than 10 repetitions and evidence after the verdict (writes
+to reference data, audit log and history are refused by the rights of every service: `DatabasePrivilegesIT`); for
+the read-only role: reading clear-text personal data, token digests,
 any write and any structure change.

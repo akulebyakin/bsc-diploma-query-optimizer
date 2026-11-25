@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.worker.analysis;
 
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 
 import java.util.List;
 
@@ -45,6 +46,6 @@ public record Recommendation(
      */
     String key(String problemKey) {
         String ddl = CREATE_INDEX.equals(kind) && indexDdl != null ? indexDdl : "";
-        return Fingerprints.sha256(problemKey + "\n" + kind + "\n" + ddl);
+        return StatementFingerprint.sha256(problemKey + "\n" + kind + "\n" + ddl);
     }
 }

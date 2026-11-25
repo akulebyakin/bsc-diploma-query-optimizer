@@ -27,8 +27,8 @@ import org.flywaydb.core.api.migration.Context;
  * <p>
  * {@link #fingerprintText} is a frozen copy of {@code Fingerprints.normalize} of {@code qopt-platform} as it was when
  * this migration was applied, so that the migration module does not depend on application code and later changes to
- * the analysis cannot change what this migration computes. {@code V7_1FingerprintTest} in {@code qopt-platform}
- * checks that both still agree.
+ * the analysis cannot change what this migration computes. {@code V7_1FingerprintTest} checks that it still agrees
+ * with the shared {@code StatementFingerprint} of {@code qopt-service-commons}, which the services use since step B11.
  */
 public class V7_1__normalize_workload_data extends BaseJavaMigration {
 

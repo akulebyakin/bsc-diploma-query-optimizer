@@ -14,7 +14,7 @@
 # Accounts (docs/database/security.md): the container superuser is used only once, by docker/db-init/01_roles.sh on an
 # empty volume, to create the roles and the databases qopt and keycloak. qopt-migrate applies the migrations as
 # app_admin; qopt-api, qopt-ingest and qopt-worker connect as qopt_api, qopt_ingest and qopt_worker; Keycloak as
-# keycloak to its own database. The retired qopt-platform (run with ./mvnw) still connects as qopt_app.
+# keycloak to its own database.
 #
 # Every secret is a required variable (${VAR:?}): compose stops with the message when one is missing; there are no
 # default passwords. Memory limits are set per container; the Java images size the heap at 75 % of the limit
@@ -45,7 +45,6 @@ services:
       # required, no default; set them in .env (see .env.example)
       POSTGRES_PASSWORD: ${QOPT_DB_SUPERUSER_PASSWORD:?set QOPT_DB_SUPERUSER_PASSWORD in .env}
       QOPT_DB_ADMIN_PASSWORD: ${QOPT_DB_ADMIN_PASSWORD:?set QOPT_DB_ADMIN_PASSWORD in .env}
-      QOPT_DB_APP_PASSWORD: ${QOPT_DB_APP_PASSWORD:?set QOPT_DB_APP_PASSWORD in .env}
       QOPT_DB_REPORT_PASSWORD: ${QOPT_DB_REPORT_PASSWORD:?set QOPT_DB_REPORT_PASSWORD in .env}
       QOPT_DB_API_PASSWORD: ${QOPT_DB_API_PASSWORD:?set QOPT_DB_API_PASSWORD in .env}
       QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD in .env}

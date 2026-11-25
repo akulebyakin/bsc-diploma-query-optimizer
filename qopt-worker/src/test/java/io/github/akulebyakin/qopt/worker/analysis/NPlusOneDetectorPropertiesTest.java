@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.ForAll;
@@ -61,11 +63,11 @@ class NPlusOneDetectorPropertiesTest {
             Request request = trace.get(r);
             String endpoint = ENDPOINTS.get(request.endpoint());
             String root = render.apply(ROOT);
-            rows.add(new StatementRow(id++, "r" + r, endpoint, 7, root, Fingerprints.of(root), Rows.CONTROLLER));
+            rows.add(new StatementRow(id++, "r" + r, endpoint, 7, root, StatementFingerprint.of(root), Rows.CONTROLLER));
             for (int i = 0; i < request.statements().size(); i++) {
                 String sql = render.apply(POOL.get(request.statements().get(i)));
                 rows.add(new StatementRow(id++, "r" + r, endpoint, request.durations().get(i), sql,
-                        Fingerprints.of(sql), Rows.CONTROLLER));
+                        StatementFingerprint.of(sql), Rows.CONTROLLER));
             }
         }
         return rows;
@@ -119,7 +121,7 @@ class NPlusOneDetectorPropertiesTest {
             counts.forEach((statement, count) -> {
                 String sql = POOL.get(statement);
                 if (count >= threshold && sql.startsWith("select") && sql.contains("?")) {
-                    expected.computeIfAbsent(List.of(ENDPOINTS.get(request.endpoint()), Fingerprints.of(sql)),
+                    expected.computeIfAbsent(List.of(ENDPOINTS.get(request.endpoint()), StatementFingerprint.of(sql)),
                             k -> new ArrayList<>()).add(count);
                 }
             });
@@ -203,7 +205,7 @@ class NPlusOneDetectorPropertiesTest {
         for (int i = 0; i < extra; i++) {
             String sql = POOL.get(1);
             rows.add(new StatementRow(10_000 + i, null, ENDPOINTS.get(i % ENDPOINTS.size()), 5, sql,
-                    Fingerprints.of(sql), Rows.CONTROLLER));
+                    StatementFingerprint.of(sql), Rows.CONTROLLER));
         }
 
         // the extra statements only add endpoint time, so only the share may change
@@ -231,6 +233,6 @@ class NPlusOneDetectorPropertiesTest {
     @Property(seed = SEED, tries = 50)
     void renderingKeepsTheFingerprint(@ForAll long renderSeed, @ForAll @IntRange(min = 0, max = 5) int statement) {
         String sql = statement == POOL.size() ? ROOT : POOL.get(statement);
-        assertThat(Fingerprints.of(render(sql, new Random(renderSeed)))).isEqualTo(Fingerprints.of(sql));
+        assertThat(StatementFingerprint.of(render(sql, new Random(renderSeed)))).isEqualTo(StatementFingerprint.of(sql));
     }
 }

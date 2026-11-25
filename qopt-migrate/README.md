@@ -8,9 +8,9 @@ the schema is current, a failed migration ends the process with a non-zero code.
 - Migrations: `src/main/resources/db/migration/` (`V<n>__*.sql` are never edited once applied; `R__reference_data.sql`
   is repeatable) and the Java step `src/main/java/db/migration/V7_1__normalize_workload_data.java` (ADR 0028).
 - Synthetic test data for demonstrations: `src/main/resources/db/testdata/`, only with the profile `demo`.
-- Configuration: `src/main/resources/qopt-migrate.yml` (not `application.yml`, because `qopt-platform` has this module
-  on its classpath until step B11); environment variables `QOPT_DB_URL`, `QOPT_DB_ADMIN_USER`, `QOPT_DB_ADMIN_PASSWORD`.
-- Artifacts: the plain jar (migrations only, used by `qopt-platform` and later by the services' integration tests) and
+- Configuration: `src/main/resources/qopt-migrate.yml` (not `application.yml`, because the services' integration tests
+  have this module on their classpath); environment variables `QOPT_DB_URL`, `QOPT_DB_ADMIN_USER`, `QOPT_DB_ADMIN_PASSWORD`.
+- Artifacts: the plain jar (migrations only, used by the services' integration tests) and
   the executable jar with the classifier `exec`.
 
 ```bash

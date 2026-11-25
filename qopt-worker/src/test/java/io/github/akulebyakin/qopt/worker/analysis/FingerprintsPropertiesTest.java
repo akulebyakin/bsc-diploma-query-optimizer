@@ -10,6 +10,7 @@ import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.analysis.FilterPredicates.Kind;
 import io.github.akulebyakin.qopt.worker.analysis.FilterPredicates.Predicate;
 
@@ -51,9 +52,9 @@ class FingerprintsPropertiesTest {
 
     @Property(seed = SEED, tries = 300)
     void normalizationIsIdempotent(@ForAll("statements") String sql) {
-        String once = Fingerprints.normalize(sql);
-        assertThat(Fingerprints.normalize(once)).isEqualTo(once);
-        assertThat(Fingerprints.of(once)).isEqualTo(Fingerprints.of(sql)).hasSize(64);
+        String once = StatementFingerprint.normalize(sql);
+        assertThat(StatementFingerprint.normalize(once)).isEqualTo(once);
+        assertThat(StatementFingerprint.of(once)).isEqualTo(StatementFingerprint.of(sql)).hasSize(64);
     }
 
     @Property(seed = SEED, tries = 300)
@@ -75,11 +76,11 @@ class FingerprintsPropertiesTest {
             }
         }
         varied.append(random.nextBoolean() ? " " : "\t\n");
-        assertThat(Fingerprints.of(varied.toString())).isEqualTo(Fingerprints.of(sql));
+        assertThat(StatementFingerprint.of(varied.toString())).isEqualTo(StatementFingerprint.of(sql));
         // the case of a double-quoted identifier is significant
         if (sql.contains("\"Last Name\"")) {
-            assertThat(Fingerprints.of(sql.replace("\"Last Name\"", "\"last name\"")))
-                    .isNotEqualTo(Fingerprints.of(sql));
+            assertThat(StatementFingerprint.of(sql.replace("\"Last Name\"", "\"last name\"")))
+                    .isNotEqualTo(StatementFingerprint.of(sql));
         }
     }
 
@@ -89,8 +90,8 @@ class FingerprintsPropertiesTest {
         String list = "select * from visits v where v.pet_id in (%s) and v.id > ?";
         String first = list.formatted(String.join(", ", java.util.Collections.nCopies(a, "?")));
         String second = list.formatted(String.join(",", java.util.Collections.nCopies(b, "?")));
-        assertThat(Fingerprints.of(first)).isEqualTo(Fingerprints.of(second));
-        assertThat(Fingerprints.of(first)).isNotEqualTo(Fingerprints.of("select * from visits v where v.pet_id = ?"
+        assertThat(StatementFingerprint.of(first)).isEqualTo(StatementFingerprint.of(second));
+        assertThat(StatementFingerprint.of(first)).isNotEqualTo(StatementFingerprint.of("select * from visits v where v.pet_id = ?"
                 + " and v.id > ?"));
     }
 

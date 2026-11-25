@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Column;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Index;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
@@ -138,7 +139,7 @@ class AnalysisServiceScenarioTest {
     }
 
     private static FingerprintGroup group(String sql, long durationNanos) {
-        return new FingerprintGroup(Fingerprints.of(sql), "GET /owners", sql, 4, durationNanos, Rows.CONTROLLER);
+        return new FingerprintGroup(StatementFingerprint.of(sql), "GET /owners", sql, 4, durationNanos, Rows.CONTROLLER);
     }
 
     private static Column text(String name) {
@@ -389,7 +390,7 @@ class AnalysisServiceScenarioTest {
 
     @Test
     void endpointWithoutRecordedTimeGetsAZeroShare() {
-        project(List.of(), new FingerprintGroup(Fingerprints.of(FIND_BY_CITY), "GET /unknown", FIND_BY_CITY, 4,
+        project(List.of(), new FingerprintGroup(StatementFingerprint.of(FIND_BY_CITY), "GET /unknown", FIND_BY_CITY, 4,
                 250_000, Rows.CONTROLLER));
         Catalog db = new Catalog().table(new Table(5, "public", "owners", 50_000), int4("id"), text("city"));
 

@@ -69,8 +69,9 @@ class LogicScriptsTest {
     }
 
     /**
-     * 05 = the documented part of V12 (between its reset of the interim rights and Flyway's history table), then the
-     * grants of V14 (service roles), V15 (refresh function) and V16 (identity provider subject), in this order.
+     * 05 = the documented part of V12 (between its reset of the interim rights and Flyway's history table) without its
+     * statements on {@code app_write}, which V18 takes back (step B11), then the grants of V14 (service roles), V15
+     * (refresh function) and V16 (identity provider subject), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -84,8 +85,34 @@ class LogicScriptsTest {
         int split = documented.size() - later.size();
         assertThat(documented.subList(split, documented.size())).isEqualTo(later);
 
-        List<String> platform = documented.subList(0, split);
-        List<String> v12 = ReferenceDataScriptTest.statements(MIGRATIONS.resolve("V12__grants.sql"));
-        assertThat(Collections.indexOfSubList(v12, platform)).isPositive();
+        List<String> platform = joined(documented.subList(0, split));
+        List<String> v12 = joined(ReferenceDataScriptTest.statements(MIGRATIONS.resolve("V12__grants.sql")));
+        List<String> v12WithoutAppWrite = v12.stream().filter(statement -> !statement.contains("app_write")).toList();
+        assertThat(v12WithoutAppWrite).hasSizeLessThan(v12.size());
+        assertThat(Collections.indexOfSubList(v12WithoutAppWrite, platform)).isNotNegative();
+        assertThat(documented).noneMatch(line -> line.contains("app_write"));
+        // ... because V18 revokes everything V4_1 to V12 gave app_write
+        assertThat(joined(ReferenceDataScriptTest.statements(MIGRATIONS.resolve("V18__retire_platform_role.sql"))))
+                .anyMatch(st -> st.startsWith("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM app_write;"))
+                .anyMatch(st -> st.startsWith("REVOKE ALL ON ALL PROCEDURES IN SCHEMA public FROM app_write;"))
+                .anyMatch(st -> st.startsWith("ALTER DEFAULT PRIVILEGES FOR ROLE app_admin IN SCHEMA public"
+                        + " REVOKE ALL ON TABLES FROM app_write;"));
+    }
+
+    /** Lines grouped into statements: a statement ends with a line whose code before a comment ends in a semicolon. */
+    private static List<String> joined(List<String> lines) {
+        List<String> statements = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        for (String line : lines) {
+            current.append(line).append('\n');
+            if (line.replaceFirst("\\s+--.*$", "").endsWith(";")) {
+                statements.add(current.toString());
+                current.setLength(0);
+            }
+        }
+        if (!current.isEmpty()) {
+            statements.add(current.toString());
+        }
+        return statements;
     }
 }

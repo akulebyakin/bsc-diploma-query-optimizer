@@ -49,7 +49,7 @@ class SchemaMatchesDocumentationIT {
         reference.start();
         referenceAdminPassword = random();
         run("psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", reference.getUsername(), "-d", "postgres",
-                "-v", "admin_password=" + referenceAdminPassword, "-v", "app_password=" + random(),
+                "-v", "admin_password=" + referenceAdminPassword,
                 "-v", "report_password=" + random(), "-v", "api_password=" + random(),
                 "-v", "ingest_password=" + random(), "-v", "worker_password=" + random(),
                 "-v", "keycloak_password=" + random(), "-f", "/sql/01_roles.sql");

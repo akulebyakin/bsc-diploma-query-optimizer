@@ -29,32 +29,36 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 
 /**
- * Access rights of V12 and V14 to V16 (docs/database/security.md, GitHub issue #49, ADR 0017), checked as the real
- * login roles: the read-only role {@code qopt_report} ({@code sql/91_check_read_role.sql}), the application role
- * {@code qopt_app}, the service roles {@code qopt_api}, {@code qopt_ingest} and {@code qopt_worker}
+ * Access rights of V12, V14 to V16 and V18 (docs/database/security.md, GitHub issue #49, ADR 0017), checked as the
+ * real login roles: the read-only role {@code qopt_report} ({@code sql/91_check_read_role.sql}), the service roles {@code qopt_api}, {@code qopt_ingest} and {@code qopt_worker}
  * ({@code sql/93_check_service_roles.sql}), the monitoring role {@code qopt_monitor}, the superuser rule and default privileges
  * ({@code sql/92_check_admin_and_superuser.sql}), and guards that every table has an explicit access decision for the
  * platform roles and for each service. Needs Docker.
  */
 class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
 
-    /** How the two roles may use a table. */
+    /**
+     * How the read role {@code app_read} ({@code qopt_report}) may use a table. Who may write it is decided per
+     * service in {@link #SERVICE_DECISIONS}; {@code app_write}, the group of the removed qopt-platform, has no rights
+     * since V18.
+     */
     enum Access {
-        /** app_read reads it, app_write writes it: operational data. */
+        /** app_read reads it: operational data. */
         READ_WRITE,
-        /** Readable by app_read, read-only for app_write: reference data, append-only history and audit. */
+        /** app_read reads it; no service changes it: reference data, append-only history and audit. */
         READ_ONLY,
         /** Holds personal data or secrets: app_read only through masked views or non-personal columns. */
         PERSONAL,
-        /** Evidence of a verification: inserted and deleted with its job, never updated. */
+        /** Evidence of a verification: app_read reads it; inserted by the worker, never updated. */
         EVIDENCE,
         /** Used only by migrations. */
         MIGRATIONS_ONLY
     }
 
     /**
-     * The access decision for EVERY table of the schema. A migration that adds a table must add it here after
-     * following the checklist in security.md section 3; otherwise {@link #everyTableHasAnAccessDecision} fails.
+     * The access decision of the read role for EVERY table of the schema. A migration that adds a table must add it
+     * here after following the checklist in security.md section 3; otherwise {@link #everyTableHasAnAccessDecision}
+     * fails.
      */
     static final Map<String, Access> DECISIONS = new TreeMap<>(Map.ofEntries(
             Map.entry("role", Access.READ_ONLY),
@@ -212,33 +216,33 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
     @MethodSource("decisions")
     void rolesHaveExactlyTheDecidedRights(String table, Access access) {
         boolean reportSelects = privilege("qopt_report", table, "SELECT");
-        boolean appInserts = privilege("qopt_app", table, "INSERT");
-        boolean appUpdates = privilege("qopt_app", table, "UPDATE");
-        boolean appDeletes = privilege("qopt_app", table, "DELETE");
         switch (access) {
-            case READ_WRITE -> assertThat(List.of(reportSelects, appInserts, appUpdates, appDeletes))
-                    .containsOnly(true);
+            case READ_WRITE, EVIDENCE -> assertThat(reportSelects).isTrue();
             case READ_ONLY -> {
                 assertThat(reportSelects).isTrue();
-                assertThat(List.of(appInserts, appUpdates, appDeletes)).containsOnly(false);
+                // reference data, history and audit: no service writes them (the triggers write as the owner)
+                for (String group : SERVICE_GROUPS) {
+                    assertThat(List.of(privilege(group, table, "INSERT"), privilege(group, table, "UPDATE"),
+                            privilege(group, table, "DELETE"))).as(group).containsOnly(false);
+                }
             }
-            case PERSONAL -> {
-                assertThat(reportSelects).as("whole-table SELECT for the read-only role").isFalse();
-                assertThat(privilege("qopt_app", table, "SELECT")).isTrue();
-                assertThat(appInserts).isTrue();
-            }
-            case EVIDENCE -> {
-                assertThat(reportSelects).isTrue();
-                assertThat(appInserts).isTrue();
-                assertThat(appDeletes).isTrue();
-                assertThat(appUpdates).isFalse();
-            }
-            case MIGRATIONS_ONLY -> assertThat(List.of(reportSelects, appInserts, appUpdates, appDeletes,
-                    privilege("qopt_app", table, "SELECT"))).containsOnly(false);
+            case PERSONAL -> assertThat(reportSelects).as("whole-table SELECT for the read-only role").isFalse();
+            case MIGRATIONS_ONLY -> assertThat(reportSelects).isFalse();
         }
-        // nobody but the owner may empty or restructure a table
-        assertThat(privilege("qopt_app", table, "TRUNCATE")).isFalse();
+        if (access == Access.EVIDENCE) {
+            for (String group : SERVICE_GROUPS) {
+                assertThat(privilege(group, table, "UPDATE")).as(group).isFalse();
+            }
+        }
+        // the group of the removed platform has no rights at all (V18); nobody but the owner may empty a table
+        assertThat(List.of(privilege("app_write", table, "INSERT"), privilege("app_write", table, "UPDATE"),
+                privilege("app_write", table, "DELETE"), privilege("app_write", table, "TRUNCATE"),
+                privilege("app_write", table, "REFERENCES"), privilege("app_write", table, "TRIGGER")))
+                .containsOnly(false);
         assertThat(privilege("qopt_report", table, "TRUNCATE")).isFalse();
+        for (String group : SERVICE_GROUPS) {
+            assertThat(privilege(group, table, "TRUNCATE")).as(group).isFalse();
+        }
     }
 
     @Test
@@ -266,24 +270,65 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
         }
     }
 
+    /**
+     * The privilege cases that {@code sql/90_check_constraints.sql} had while it ran as the platform's role: no service
+     * may change reference data, history, audit or evidence, empty a table, refresh the materialized view directly or
+     * read Flyway's history.
+     */
     @Test
-    void applicationRoleCannotChangeReferenceDataHistoryAuditOrEvidence() {
-        for (String denied : List.of(
-                "DELETE FROM verdict WHERE code = 'NEUTRAL'",
-                "INSERT INTO role (code, name, description) VALUES ('X', 'X', 'X')",
-                "DELETE FROM audit_log",
-                "INSERT INTO audit_log (action, table_name, row_pk) VALUES ('INSERT', 'x', '1')",
-                "UPDATE recommendation_status_history SET new_status = 'ACCEPTED'",
-                "UPDATE verification_measurement SET duration_ns = 1",
-                "UPDATE verification_verdict SET ci_upper = ratio / 2",
-                "TRUNCATE statement_event",
-                "REFRESH MATERIALIZED VIEW mv_endpoint_daily_stats",
-                "SELECT * FROM flyway_schema_history")) {
-            denied(() -> jdbc.execute(denied));
+    void noServiceCanChangeReferenceDataHistoryAuditOrEvidence() {
+        for (String[] login : new String[][] {{DB_API_USER, DB_API_PASSWORD}, {DB_INGEST_USER, DB_INGEST_PASSWORD},
+                {DB_WORKER_USER, DB_WORKER_PASSWORD}}) {
+            for (String denied : List.of(
+                    "DELETE FROM verdict WHERE code = 'NEUTRAL'",
+                    "INSERT INTO role (code, name, description) VALUES ('X', 'X', 'X')",
+                    "DELETE FROM audit_log",
+                    "INSERT INTO audit_log (action, table_name, row_pk) VALUES ('INSERT', 'x', '1')",
+                    "UPDATE recommendation_status_history SET new_status = 'ACCEPTED'",
+                    "UPDATE verification_measurement SET duration_ns = 1",
+                    "UPDATE verification_verdict SET ci_upper = ratio / 2",
+                    "TRUNCATE statement_event",
+                    "REFRESH MATERIALIZED VIEW mv_endpoint_daily_stats",
+                    "SELECT * FROM flyway_schema_history")) {
+                deniedAs(login[0], login[1], denied);
+            }
         }
     }
 
-    static final List<String> PLATFORM_ROLES = List.of("app_admin", "app_read", "app_write", "qopt_app",
+    /** V18: the group of the removed qopt-platform keeps no right, no default privilege and no TEMPORARY. */
+    @Test
+    void groupOfTheRemovedPlatformHasNoRights() {
+        assertThat(adminJdbc.queryForList("""
+                SELECT c.relname FROM pg_class c
+                WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v', 'm', 'S')
+                  AND EXISTS (SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee = 'app_write'::regrole)""",
+                String.class)).as("relations with a grant to app_write").isEmpty();
+        assertThat(adminJdbc.queryForList("""
+                SELECT c.relname || '.' || a.attname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+                WHERE c.relnamespace = 'public'::regnamespace
+                  AND EXISTS (SELECT 1 FROM aclexplode(a.attacl) x WHERE x.grantee = 'app_write'::regrole)""",
+                String.class)).as("columns with a grant to app_write").isEmpty();
+        assertThat(adminJdbc.queryForList("""
+                SELECT p.oid::regprocedure::text FROM pg_proc p
+                WHERE p.pronamespace = 'public'::regnamespace
+                  AND EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 'app_write'::regrole)""",
+                String.class)).as("routines executable by app_write").isEmpty();
+        assertThat(adminJdbc.queryForList("""
+                SELECT d.defaclobjtype::text FROM pg_default_acl d
+                WHERE EXISTS (SELECT 1 FROM aclexplode(d.defaclacl) a WHERE a.grantee = 'app_write'::regrole)""",
+                String.class)).as("default privileges for app_write").isEmpty();
+        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege('app_write', 'qopt', 'TEMPORARY')",
+                Boolean.class)).isFalse();
+        assertThat(adminJdbc.queryForObject("SELECT rolcanlogin FROM pg_roles WHERE rolname = 'app_write'",
+                Boolean.class)).isFalse();
+        assertThat(adminJdbc.queryForList("""
+                SELECT u.rolname FROM pg_auth_members m JOIN pg_roles u ON u.oid = m.member
+                WHERE m.roleid = 'app_write'::regrole""", String.class)).as("members of app_write").isEmpty();
+        assertThat(adminJdbc.queryForObject("SELECT count(*) FROM pg_roles WHERE rolname = 'qopt_app'",
+                Integer.class)).as("the platform's login role is not created any more").isZero();
+    }
+
+    static final List<String> PLATFORM_ROLES = List.of("app_admin", "app_read", "app_write",
             "qopt_report", "svc_api", "svc_ingest", "svc_worker", "qopt_api", "qopt_ingest", "qopt_worker", "keycloak",
             DB_MONITOR_USER);
 
@@ -302,16 +347,14 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
         adminJdbc.execute("CREATE TABLE it_new_object (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, note text)");
         try {
             assertThat(privilege("app_read", "it_new_object", "SELECT")).isTrue();
-            assertThat(privilege("app_write", "it_new_object", "INSERT")).isTrue();
-            assertThat(privilege("app_write", "it_new_object", "UPDATE")).isTrue();
-            assertThat(privilege("app_write", "it_new_object", "DELETE")).isTrue();
             assertThat(privilege("app_read", "it_new_object", "INSERT")).isFalse();
+            assertThat(privilege("app_write", "it_new_object", "INSERT")).as("no default rights since V18").isFalse();
             assertThat(privilege("app_write", "it_new_object", "TRUNCATE")).isFalse();
             // the services get nothing by default: each migration grants them explicitly (V14)
             for (String group : SERVICE_GROUPS) {
                 assertThat(actualRights(group, "it_new_object")).as(group).isEmpty();
             }
-            jdbc.update("INSERT INTO it_new_object (note) VALUES ('sequence usable by the application')");
+            adminJdbc.update("INSERT INTO it_new_object (note) VALUES ('row of the owner')");
             assertThat(report.queryForObject("SELECT count(*) FROM it_new_object", Integer.class)).isEqualTo(1);
             // ... and the guard notices the table has no decision yet
             Set<String> tables = adminJdbc.queryForList("""
@@ -328,7 +371,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
     void newFunctionsAreNotExecutableByPublic() {
         adminJdbc.execute("CREATE FUNCTION it_new_function() RETURNS int LANGUAGE sql AS 'SELECT 1'");
         try {
-            denied(() -> jdbc.queryForObject("SELECT it_new_function()", Integer.class));
+            for (JdbcTemplate role : List.of(report, apiJdbc, ingestJdbc, workerJdbc)) {
+                denied(() -> role.queryForObject("SELECT it_new_function()", Integer.class));
+            }
         } finally {
             adminJdbc.execute("DROP FUNCTION it_new_function()");
         }
@@ -468,7 +513,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                 .isEqualTo("keycloak");
         assertThat(adminJdbc.queryForObject("SELECT has_database_privilege('keycloak', 'qopt', 'CONNECT')",
                 Boolean.class)).isFalse();
-        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege('qopt_app', 'keycloak', 'CONNECT')",
+        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege('qopt_report', 'keycloak', 'CONNECT')",
                 Boolean.class)).isFalse();
     }
 

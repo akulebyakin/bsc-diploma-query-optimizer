@@ -2,32 +2,34 @@ package io.github.akulebyakin.qopt.worker.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+
 import org.junit.jupiter.api.Test;
 
 class FingerprintsTest {
 
     @Test
     void collapsesWhitespaceCaseAndInLists() {
-        assertThat(Fingerprints.normalize("  SELECT a\n\tFROM t WHERE id IN (?, ?,?)  AND b = ? "))
+        assertThat(StatementFingerprint.normalize("  SELECT a\n\tFROM t WHERE id IN (?, ?,?)  AND b = ? "))
                 .isEqualTo("select a from t where id in (?) and b = ?");
-        assertThat(Fingerprints.of("select a from t where id in (?)"))
-                .isEqualTo(Fingerprints.of("SELECT a FROM t WHERE id IN ( ?, ?, ?, ? )"))
+        assertThat(StatementFingerprint.of("select a from t where id in (?)"))
+                .isEqualTo(StatementFingerprint.of("SELECT a FROM t WHERE id IN ( ?, ?, ?, ? )"))
                 .hasSize(64);
-        assertThat(Fingerprints.of("select a from t where id = ?"))
-                .isNotEqualTo(Fingerprints.of("select a from t where id in (?)"));
+        assertThat(StatementFingerprint.of("select a from t where id = ?"))
+                .isNotEqualTo(StatementFingerprint.of("select a from t where id in (?)"));
     }
 
     @Test
     void keepsCaseOfQuotedIdentifiers() {
-        assertThat(Fingerprints.normalize("SELECT \"MixedCase\" FROM T")).isEqualTo("select \"MixedCase\" from t");
-        assertThat(Fingerprints.of("select \"A\" from t")).isNotEqualTo(Fingerprints.of("select \"a\" from t"));
+        assertThat(StatementFingerprint.normalize("SELECT \"MixedCase\" FROM T")).isEqualTo("select \"MixedCase\" from t");
+        assertThat(StatementFingerprint.of("select \"A\" from t")).isNotEqualTo(StatementFingerprint.of("select \"a\" from t"));
     }
 
     @Test
     void listsWithLiteralsOrSubqueriesAreNotCollapsed() {
-        assertThat(Fingerprints.normalize("select 1 from t where id in (select id from u)"))
+        assertThat(StatementFingerprint.normalize("select 1 from t where id in (select id from u)"))
                 .isEqualTo("select 1 from t where id in (select id from u)");
-        assertThat(Fingerprints.normalize("select 1 from t where minin (?, ?)"))
+        assertThat(StatementFingerprint.normalize("select 1 from t where minin (?, ?)"))
                 .isEqualTo("select 1 from t where minin (?, ?)");
     }
 
@@ -115,6 +117,6 @@ class FingerprintsTest {
         // found by the SonarQube gate (rule S5998, step B15): the repeated group of the earlier pattern recursed once
         // per placeholder and threw StackOverflowError from about 1 000 of them; PostgreSQL allows 65535 parameters
         String sql = "select * from t where id in (?" + ", ?".repeat(49_999) + ")";
-        assertThat(Fingerprints.normalize(sql)).isEqualTo("select * from t where id in (?)");
+        assertThat(StatementFingerprint.normalize(sql)).isEqualTo("select * from t where id in (?)");
     }
 }

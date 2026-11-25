@@ -246,7 +246,6 @@ had no histogram buckets, so the quantile panels of the pipeline dashboard staye
 Logback is configured once per JVM, and the worker's integration tests keep several contexts cached side by side, so
 `WorkerObservabilityIT` checks the ECS setting in `qopt-worker.yml` and captures the event's log line with an appender
 of its own that uses Spring Boot's ECS encoder, in its own consumer group.
-`qopt-platform` excludes the worker's tracing dependencies: it keeps its plain log format until it is removed (B11).
 
 Monitoring role: `docs/database/sql/01_roles.sql` creates `qopt_monitor` (member of `pg_monitor`, `CONNECT` on `qopt`,
 no usage of schema `public`) when the psql variable `monitor_password` is passed; `docker/db-init/01_roles.sh` passes

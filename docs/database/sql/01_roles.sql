@@ -2,7 +2,7 @@
 -- by the init script of the database container). The services never use this script or the superuser.
 --
 -- Passwords are NOT stored in this file. They are passed as psql variables from environment variables:
---   psql -v admin_password="$QOPT_DB_ADMIN_PASSWORD" -v app_password="$QOPT_DB_APP_PASSWORD" \
+--   psql -v admin_password="$QOPT_DB_ADMIN_PASSWORD" \
 --        -v report_password="$QOPT_DB_REPORT_PASSWORD" -v api_password="$QOPT_DB_API_PASSWORD" \
 --        -v ingest_password="$QOPT_DB_INGEST_PASSWORD" -v worker_password="$QOPT_DB_WORKER_PASSWORD" \
 --        -v keycloak_password="$QOPT_DB_KEYCLOAK_PASSWORD" [-v monitor_password="$POSTGRES_EXPORTER_PASSWORD"] \
@@ -16,7 +16,6 @@ SET password_encryption = 'scram-sha-256';
 -- Every password variable is required; a missing one stops the script before anything is created.
 \set missing ''
 \if :{?admin_password} \else \set missing :missing ' admin_password' \endif
-\if :{?app_password} \else \set missing :missing ' app_password' \endif
 \if :{?report_password} \else \set missing :missing ' report_password' \endif
 \if :{?api_password} \else \set missing :missing ' api_password' \endif
 \if :{?ingest_password} \else \set missing :missing ' ingest_password' \endif
@@ -30,7 +29,9 @@ DO $$ BEGIN RAISE EXCEPTION 'every password variable is required, see the header
 
 -- Group roles (cannot log in). Privileges are granted to these groups, never to login users directly.
 CREATE ROLE app_read  NOLOGIN;                 -- read-only access, personal data only through masked views
-CREATE ROLE app_write NOLOGIN IN ROLE app_read; -- read + insert/update/delete of operational data, no DDL
+-- app_write was the group of the removed qopt-platform. It has no login member and no rights (V18); it is still
+-- created because the applied migrations V4_1 to V12 grant to it.
+CREATE ROLE app_write NOLOGIN IN ROLE app_read;
 -- One group per service (ADR 0017); their rights are granted by migration V14.
 CREATE ROLE svc_api    NOLOGIN;
 CREATE ROLE svc_ingest NOLOGIN;
@@ -39,8 +40,6 @@ CREATE ROLE svc_worker NOLOGIN;
 -- Login roles. None of them is a superuser, none can create databases or roles.
 CREATE ROLE app_admin LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'admin_password';
 COMMENT ON ROLE app_admin IS 'Owner of all schema objects; used only by Flyway migrations and by the database administrator';
-CREATE ROLE qopt_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION IN ROLE app_write PASSWORD :'app_password';
-COMMENT ON ROLE qopt_app IS 'Runtime account of the retired platform application (member of app_write); removed with qopt-platform';
 CREATE ROLE qopt_report LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION IN ROLE app_read PASSWORD :'report_password';
 COMMENT ON ROLE qopt_report IS 'Read-only account for support and reports (member of app_read)';
 CREATE ROLE qopt_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION IN ROLE svc_api PASSWORD :'api_password';
@@ -62,8 +61,7 @@ COMMENT ON ROLE qopt_monitor IS 'Login of postgres_exporter (member of pg_monito
 -- The database belongs to app_admin; since PostgreSQL 15 the public schema belongs to the database owner.
 CREATE DATABASE qopt OWNER app_admin ENCODING 'UTF8' TEMPLATE template0;
 REVOKE ALL ON DATABASE qopt FROM PUBLIC;
-GRANT CONNECT ON DATABASE qopt TO app_read;   -- app_write and both login users inherit it
-GRANT TEMPORARY ON DATABASE qopt TO app_write; -- temporary tables for batch loads and the test data script
+GRANT CONNECT ON DATABASE qopt TO app_read;   -- qopt_report inherits it
 GRANT CONNECT ON DATABASE qopt TO svc_api, svc_ingest, svc_worker; -- no TEMPORARY: the services need none
 \if :{?monitor_password}
 GRANT CONNECT ON DATABASE qopt TO qopt_monitor; -- statistics views only, through pg_monitor

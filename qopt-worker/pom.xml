@@ -12,14 +12,12 @@
   <name>qopt-worker</name>
   <description>Worker service (ADR 0017): analysis of the recorded workload and replay verification on isolated
     database copies, triggered by Kafka events (ADR 0018) with a database sweep as fallback; no public web endpoint,
-    only the management port. The plain jar is also used by qopt-platform until step B11 removes it.</description>
+    only the management port.</description>
 
   <properties>
     <pit.skip>false</pit.skip>
     <!-- service side (ADR 0020) -->
     <maven.compiler.release>25</maven.compiler.release>
-    <!-- ADR 0024 / implementation plan B5: every new service module holds 80 percent of lines -->
-    <coverage.line.minimum>0.80</coverage.line.minimum>
   </properties>
 
   <dependencyManagement>
@@ -139,7 +137,7 @@
         <groupId>org.pitest</groupId>
         <artifactId>pitest-maven</artifactId>
         <configuration>
-          <!-- the analysis logic, as measured in qopt-platform before the move (docs/testing/strategy.md section 6) -->
+          <!-- the analysis logic (docs/testing/strategy.md section 6); the fingerprint itself is in qopt-service-commons -->
           <targetClasses>
             <param>io.github.akulebyakin.qopt.worker.analysis.NPlusOneDetector*</param>
             <param>io.github.akulebyakin.qopt.worker.analysis.NPlusOneAdvisor*</param>
@@ -164,8 +162,8 @@
           <classesDirectory>${project.build.outputDirectory}</classesDirectory>
         </configuration>
       </plugin>
-      <!-- the executable jar gets the classifier "exec"; the plain jar stays the main artifact, so that qopt-platform
-           can use the analysis and verification classes until step B11 -->
+      <!-- the executable jar gets the classifier "exec" (docker/java-service.Dockerfile); the plain jar stays the main
+           artifact -->
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>

@@ -19,7 +19,7 @@ recommendations, verification by replay, audit.
 | Normalization to third normal form, relationship types | [`design.md` section 2](design.md#2-structure-and-normalization-third-normal-form) |
 | Keys, constraints, data integrity | [`design.md` section 3](design.md#3-data-integrity), constraints listed per table in the data dictionary |
 | Transactions | [`design.md` section 4](design.md#4-transactions) |
-| Roles `app_read`, `app_write`, admin, one role per service (`svc_api`, `svc_ingest`, `svc_worker`); monitoring login `qopt_monitor` (member of `pg_monitor`, no platform data); no superuser at run time; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
+| Roles `app_read` (with the empty former platform group `app_write`, V18), admin, one role per service (`svc_api`, `svc_ingest`, `svc_worker`); monitoring login `qopt_monitor` (member of `pg_monitor`, no platform data); no superuser at run time; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
 | Passwords only as modern hashes (bcrypt or Argon2id), no secrets in the repository | [`security.md` section 4](security.md#4-passwords-and-secrets) |
 | Test data and edge cases | [`test-data.md`](test-data.md), [`sql/20_test_data.sql`](sql/20_test_data.sql) |
 | Reference table scripts | [`sql/10_reference_data.sql`](sql/10_reference_data.sql) |
@@ -47,7 +47,7 @@ docs/database/
     05_grants.sql         rights and default privileges
     10_reference_data.sql fixed values (idempotent)
     20_test_data.sql      synthetic test data (run as the application role)
-    90_check_constraints.sql      28 negative tests (must be rejected)
+    90_check_constraints.sql      24 negative tests (must be rejected)
     91_check_read_role.sql        read-only role: masking and denied writes
     92_check_admin_and_superuser.sql  no superuser, default privileges for new tables
     93_check_service_roles.sql    run as each service role: allowed work and denied operations
@@ -75,14 +75,17 @@ docs/database/run_all.sh            # prints one "ok" line per check and "ALL CH
   `--recreate`): additionally 9, 7 and 7 denied cases for `qopt_api`, `qopt_ingest` and `qopt_worker`, and the worker
   refreshes `mv_endpoint_daily_stats` through `refresh_endpoint_daily_stats()`.
 - Integration tests (`./mvnw verify`, Testcontainers, `postgres:18.0`); the migration-only tests are in `qopt-migrate`
-  (`SchemaMatchesDocumentationIT`, `ConstraintsIT`, `DatabasePrivilegesIT`, `ReferenceDataIT`), the others in
-  `qopt-platform`:
+  (`SchemaMatchesDocumentationIT`, `ConstraintsIT`, `DatabasePrivilegesIT`, `DatabaseRulesIT`, `ReferenceDataIT`,
+  `WorkloadDataMigrationIT`), the others in the services:
   - `SchemaMatchesDocumentationIT`: the Flyway migrations and the scripts in `sql/` give the same schema and the same
     privileges; any difference fails with a diff.
-  - `ConstraintsIT`: the 28 cases of `sql/90_check_constraints.sql`, read from that file, as `qopt_app`.
+  - `ConstraintsIT`: the 24 cases of `sql/90_check_constraints.sql`, read from that file, as the owner `app_admin`.
   - `DatabasePrivilegesIT` (`sql/91`, `sql/92`, `sql/93`, an access decision for every table, exact rights of each
-    service role on every table and view, behaviour of the three service roles), `DatabaseLogicIT` (triggers,
-    procedure, views, masking), `TransactionsIT` (a failed batch or run stores nothing), `DemoDataIT` (test data).
+    service role on every table and view, behaviour of the three service roles, no right left for `app_write`),
+    `DatabaseRulesIT` (triggers, procedure, views, masking); `IngestTransactionsIT` (`qopt-ingest`: a refused batch
+    stores nothing, parallel batches create no duplicate shared rows); `PetClinicAnalysisIT`, `AnalysisMigrationIT`,
+    `WorkloadMigrationIT` and `VerificationIT` (`qopt-worker`: a failed run stores nothing, migrated data give the
+    same analysis, a verdict verifies the recommendation with its history row in one transaction).
 - CI job `database-scripts` runs `run_all.sh` on a throwaway `postgres:18.0`.
 
 ## Status

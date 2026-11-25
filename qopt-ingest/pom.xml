@@ -11,13 +11,11 @@
   <artifactId>qopt-ingest</artifactId>
   <name>qopt-ingest</name>
   <description>Ingest service (ADR 0017): collector endpoint POST /api/v1/ingest, project-key check, JDBC batch insert,
-    IngestBatchReceived event after commit; the plain jar also serves the platform's test fixtures until step B11</description>
+    IngestBatchReceived event after commit</description>
 
   <properties>
     <!-- service side (ADR 0020) -->
     <maven.compiler.release>25</maven.compiler.release>
-    <!-- step B4 acceptance: at least 80 percent of lines in this module (the parent's gate is 70 percent until B11) -->
-    <coverage.line.minimum>0.80</coverage.line.minimum>
   </properties>
 
   <dependencyManagement>
@@ -155,18 +153,6 @@
         <configuration>
           <classesDirectory>${project.build.outputDirectory}</classesDirectory>
         </configuration>
-      </plugin>
-      <!-- TestBatches for the qopt-platform fixtures that store batches through SQL (until step B11) -->
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-jar-plugin</artifactId>
-        <executions>
-          <execution>
-            <goals>
-              <goal>test-jar</goal>
-            </goals>
-          </execution>
-        </executions>
       </plugin>
       <!-- the executable jar gets the classifier "exec"; the plain jar stays the main artifact -->
       <plugin>

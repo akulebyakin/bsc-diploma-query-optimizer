@@ -51,9 +51,9 @@ A batch and its statements are stored in one transaction in the workload tables 
 `ingest_batch`, `statement_event` and, stored once per project and referenced, `statement_text`, `query_fingerprint`,
 `endpoint` and `code_location` (`docs/database/design.md` section 2). Shared rows are created with
 `INSERT ... ON CONFLICT DO NOTHING` in sorted key order, so parallel batches with the same SQL create no duplicates.
-The fingerprint is computed here (`StatementFingerprints`, a copy of the analysis function `Fingerprints`, so that this
-service does not depend on the analysis code); `IngestFingerprintTest` in `qopt-platform` checks that both agree and
-moves with `Fingerprints` when step B5 moves the analysis to `qopt-worker`.
+The fingerprint is computed here with `StatementFingerprint` of `qopt-service-commons`, the one implementation that the
+analysis of `qopt-worker` also uses to group statements (ADR 0029); before step B11 each service had a copy and a test
+compared them.
 
 ## Events (ADR 0018)
 - After the commit, `IngestBatchReceived {eventId, schemaVersion, occurredAt, projectId, batchId}` goes to

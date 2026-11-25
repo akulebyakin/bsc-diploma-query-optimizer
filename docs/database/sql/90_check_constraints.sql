@@ -1,6 +1,8 @@
 -- 90_check_constraints.sql - negative tests: every statement below must be REJECTED by the database.
--- Run as qopt_app after the test data. Each case runs in its own sub-transaction; the script fails if a bad row
--- is accepted. Output: one NOTICE line per case.
+-- Run as app_admin, the owner, after the test data: checks, keys and triggers hold for every role, so the owner, who
+-- has every right, shows that the rule itself rejects the row. What each service may do at all is checked per role
+-- by 93_check_service_roles.sql and DatabasePrivilegesIT. Each case runs in its own sub-transaction; the script fails
+-- if a bad row is accepted. Output: one NOTICE line per case.
 \set ON_ERROR_STOP on
 SET search_path = public;
 
@@ -75,16 +77,8 @@ SELECT pg_temp.expect_error('failed verification without reason',
 SELECT pg_temp.expect_error('measurement added after the run finished',
   $q$INSERT INTO verification_measurement (verification_run_id, sequence_no, variant, is_warmup, duration_ns, statement_count)
      SELECT id, 999, 'AFTER', false, 1000, 1 FROM verification_run WHERE status = 'DONE' LIMIT 1$q$, '23514');
-SELECT pg_temp.expect_error('edit a stored verdict (evidence is read-only)',
-  $q$UPDATE verification_verdict SET ci_upper = ratio / 2$q$, '42501');
 SELECT pg_temp.expect_error('verdict for a verification that is not running',
   $q$INSERT INTO verification_verdict (verification_run_id, verdict, ratio, ci_lower, ci_upper, welch_df, baseline_cv, harmful)
      SELECT id, 'IMPROVES', 0.5, 0.4, 0.6, 10, 0.01, false FROM verification_run WHERE status = 'QUEUED' LIMIT 1$q$, '23514');
 SELECT pg_temp.expect_error('delete SQL text still used by statements',
   $q$DELETE FROM statement_text$q$, '23503');
-SELECT pg_temp.expect_error('application changes reference data',
-  $q$DELETE FROM verdict WHERE code = 'NEUTRAL'$q$, '42501');
-SELECT pg_temp.expect_error('application edits the audit log',
-  $q$DELETE FROM audit_log$q$, '42501');
-SELECT pg_temp.expect_error('application rewrites status history',
-  $q$UPDATE recommendation_status_history SET new_status = 'ACCEPTED'$q$, '42501');

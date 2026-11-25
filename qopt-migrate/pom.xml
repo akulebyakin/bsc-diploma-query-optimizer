@@ -50,7 +50,8 @@
     </dependency>
 
     <dependency>
-      <!-- ReferenceDataIT compares the reference enums with their tables -->
+      <!-- ReferenceDataIT compares the reference enums with their tables; V7_1FingerprintTest compares the frozen
+           fingerprint copy of V7_1 with the shared StatementFingerprint (ADR 0028) -->
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-service-commons</artifactId>
       <version>${project.version}</version>
@@ -64,6 +65,11 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>net.jqwik</groupId>
+      <artifactId>jqwik</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

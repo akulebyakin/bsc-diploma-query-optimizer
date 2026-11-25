@@ -290,4 +290,19 @@ class IngestIT extends AbstractIngestIT {
         assertThat(get("/actuator/health").statusCode()).isEqualTo(401);
         assertThat(get("/").statusCode()).isEqualTo(401);
     }
+
+    /**
+     * Every service connects with its own role (ADR 0017), never as a superuser or the owner (moved from the retired
+     * platform's DatabaseAccountIT in step B11).
+     */
+    @Test
+    void serviceConnectsAsItsOwnRoleWithoutSuperuserRights() {
+        assertThat(jdbc.queryForMap("""
+                SELECT current_user::text AS role,
+                       r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolbypassrls AS powerful,
+                       has_schema_privilege('public', 'CREATE') AS creates_tables
+                FROM pg_roles r WHERE r.rolname = current_user"""))
+                .containsEntry("role", DB_INGEST_USER).containsEntry("powerful", false)
+                .containsEntry("creates_tables", false);
+    }
 }

@@ -48,8 +48,8 @@ never holds the `app_admin` password (`maintenance/EndpointStatsRefresh`).
 `qopt_events_publish_failures_total`. Logs are ECS JSON lines on the console (`logging.structured.format.console=ecs`).
 
 ## Configuration and run
-The configuration file is `qopt-worker.yml`, not `application.yml`, because `qopt-platform` has the plain jar of this
-module on its classpath until step B11 (as with `qopt-migrate`). Artifacts: the plain jar and the executable jar with
+The configuration file is `qopt-worker.yml`, not `application.yml` (a name kept from the time when `qopt-platform`, removed
+in step B11, had the plain jar of this module on its classpath). Artifacts: the plain jar and the executable jar with
 the classifier `exec`.
 
 ```bash

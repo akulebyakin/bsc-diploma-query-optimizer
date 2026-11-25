@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
@@ -142,9 +143,9 @@ public class IngestRepository {
         TreeMap<String, String> textBySha = new TreeMap<>();
         TreeMap<String, String> fingerprintSqlByHash = new TreeMap<>();
         for (StatementEvent s : statements) {
-            textBySha.putIfAbsent(StatementFingerprints.sha256(s.sql()), s.sql());
-            String fingerprintSql = StatementFingerprints.normalize(s.sql());
-            fingerprintSqlByHash.putIfAbsent(StatementFingerprints.sha256(fingerprintSql), fingerprintSql);
+            textBySha.putIfAbsent(StatementFingerprint.sha256(s.sql()), s.sql());
+            String fingerprintSql = StatementFingerprint.normalize(s.sql());
+            fingerprintSqlByHash.putIfAbsent(StatementFingerprint.sha256(fingerprintSql), fingerprintSql);
         }
         Object hashes = array("varchar", fingerprintSqlByHash.keySet().toArray());
         jdbc.update("""
@@ -155,7 +156,7 @@ public class IngestRepository {
         List<String> shas = new ArrayList<>(textBySha.keySet());
         List<String> textFingerprints = new ArrayList<>();
         for (String sql : textBySha.values()) {
-            textFingerprints.add(StatementFingerprints.of(sql));
+            textFingerprints.add(StatementFingerprint.of(sql));
         }
         Object shaArray = array("varchar", shas.toArray());
         jdbc.update("""

@@ -96,6 +96,15 @@ class VerificationIT extends AbstractVerificationIT {
         assertThat(stored.status()).isEqualTo("DONE");
         assertThat(jdbc.queryForObject("SELECT status FROM recommendation WHERE id = ?", String.class,
                 ids.recommendation())).isEqualTo("VERIFIED");
+        // verdict, DONE and VERIFIED with its history row in one transaction (V10 triggers; moved from qopt-platform
+        // DatabaseLogicIT in step B11)
+        assertThat(adminJdbc.queryForList("""
+                SELECT h.old_status, h.changed_at = v.finished_at AS same_transaction
+                FROM recommendation_status_history h JOIN verification_run v ON v.recommendation_id = h.recommendation_id
+                WHERE h.recommendation_id = ? AND h.new_status = 'VERIFIED'""", ids.recommendation()))
+                .singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("old_status", "UNVERIFIED")
+                        .containsEntry("same_transaction", true));
         assertThat(stored.imageDigest()).isEqualTo(DIGEST);
         assertThat(stored.repetitions()).isEqualTo(10);
         assertThat(stored.warmupRuns()).isEqualTo(3);

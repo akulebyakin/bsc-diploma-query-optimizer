@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Column;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Index;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
@@ -238,6 +239,6 @@ class IndexAdvisorTest {
         String cut = IndexAdvisor.ddl(new Table(1, "public", table52 + "t", 1),
                 List.of(new IndexAdvisor.IndexColumn("c", null))).split("\"")[1];
         String full = "qopt_" + table52 + "t_c_idx";
-        assertThat(cut).hasSize(63).isEqualTo(full.substring(0, 54) + "_" + Fingerprints.sha256(full).substring(0, 8));
+        assertThat(cut).hasSize(63).isEqualTo(full.substring(0, 54) + "_" + StatementFingerprint.sha256(full).substring(0, 8));
     }
 }

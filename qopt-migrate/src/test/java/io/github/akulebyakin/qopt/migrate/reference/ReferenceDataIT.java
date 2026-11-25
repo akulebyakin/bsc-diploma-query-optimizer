@@ -46,7 +46,7 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
     @ParameterizedTest(name = "{1}")
     @MethodSource("enumsAndTables")
     void javaEnumAndReferenceTableHaveTheSameCodes(Class<? extends Enum<?>> codes, String table) {
-        List<String> rows = jdbc.queryForList("SELECT code FROM " + table, String.class);
+        List<String> rows = apiJdbc.queryForList("SELECT code FROM " + table, String.class);
         List<String> constants = Arrays.stream(codes.getEnumConstants()).map(Enum::name).toList();
         assertThat(rows).containsExactlyInAnyOrderElementsOf(constants);
     }
@@ -60,12 +60,12 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
         assertThat(count("recommendation_status")).isEqualTo(4);
         assertThat(count("recommendation_status_transition")).isEqualTo(6);
         assertThat(count("verification_status")).isEqualTo(6);
-        assertThat(jdbc.queryForList("SELECT code FROM verification_status WHERE is_active", String.class))
+        assertThat(apiJdbc.queryForList("SELECT code FROM verification_status WHERE is_active", String.class))
                 .containsExactlyInAnyOrder("QUEUED", "RUNNING");
         assertThat(count("verdict")).isEqualTo(4);
-        assertThat(jdbc.queryForMap("SELECT name, is_final FROM recommendation_status WHERE code = 'ACCEPTED'"))
+        assertThat(apiJdbc.queryForMap("SELECT name, is_final FROM recommendation_status WHERE code = 'ACCEPTED'"))
                 .containsEntry("name", "Accepted").containsEntry("is_final", true);
-        assertThat(jdbc.queryForList("SELECT from_status || '>' || to_status FROM recommendation_status_transition",
+        assertThat(apiJdbc.queryForList("SELECT from_status || '>' || to_status FROM recommendation_status_transition",
                 String.class)).containsExactlyInAnyOrder("UNVERIFIED>VERIFIED", "UNVERIFIED>REJECTED",
                 "VERIFIED>ACCEPTED", "VERIFIED>REJECTED", "ACCEPTED>VERIFIED", "REJECTED>UNVERIFIED");
     }
@@ -73,11 +73,12 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
     @Test
     void unknownProblemTypeIsRejectedByTheForeignKey() {
         String token = insertProject("petclinic");
-        long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
-        long fingerprintId = jdbc.queryForObject("""
+        long projectId = apiJdbc.queryForObject("SELECT id FROM project", Long.class);
+        // the fingerprint as qopt-ingest stores it, the problem as the analysis of qopt-worker would
+        long fingerprintId = ingestJdbc.queryForObject("""
                 INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql)
                 VALUES (?, repeat('f', 64), 'select 1') RETURNING id""", Long.class, projectId);
-        assertThatThrownBy(() -> jdbc.update("""
+        assertThatThrownBy(() -> workerJdbc.update("""
                 INSERT INTO problem (project_id, problem_key, type, fingerprint_id)
                 VALUES (?, repeat('a', 64), 'UNKNOWN', ?)""", projectId, fingerprintId))
                 .rootCause().isInstanceOf(SQLException.class)
@@ -86,10 +87,12 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
     }
 
     @Test
-    void applicationAccountCannotChangeReferenceData() {
-        assertThatThrownBy(() -> jdbc.update("UPDATE verdict SET name = 'x' WHERE code = 'NEUTRAL'"))
-                .rootCause().isInstanceOf(SQLException.class)
-                .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("42501");
+    void noServiceCanChangeReferenceData() {
+        for (JdbcTemplate service : List.of(apiJdbc, ingestJdbc, workerJdbc)) {
+            assertThatThrownBy(() -> service.update("UPDATE verdict SET name = 'x' WHERE code = 'NEUTRAL'"))
+                    .rootCause().isInstanceOf(SQLException.class)
+                    .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("42501");
+        }
     }
 
     @Test

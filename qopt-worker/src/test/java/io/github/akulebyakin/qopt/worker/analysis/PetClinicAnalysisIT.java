@@ -1,14 +1,20 @@
 package io.github.akulebyakin.qopt.worker.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.testsupport.AbstractWorkerIT;
+import io.github.akulebyakin.qopt.worker.testsupport.TestBatches;
 
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
@@ -155,9 +161,9 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
     void fingerprintsAndSqlTextsAreStoredOnceAtIngest() {
         storeSpike();
         assertThat(jdbc.queryForObject("SELECT DISTINCT fingerprint FROM " + AnalysisRepository.STATEMENTS
-                + " s WHERE normalized_sql = ?", String.class, Rows.VISITS_SQL)).isEqualTo(Fingerprints.of(Rows.VISITS_SQL));
+                + " s WHERE normalized_sql = ?", String.class, Rows.VISITS_SQL)).isEqualTo(StatementFingerprint.of(Rows.VISITS_SQL));
         assertThat(jdbc.queryForObject("SELECT fingerprint_sql FROM query_fingerprint WHERE fingerprint = ?",
-                String.class, Fingerprints.of(Rows.VISITS_SQL))).isEqualTo(Fingerprints.normalize(Rows.VISITS_SQL));
+                String.class, StatementFingerprint.of(Rows.VISITS_SQL))).isEqualTo(StatementFingerprint.normalize(Rows.VISITS_SQL));
         // 3NF: each distinct SQL text once, however often it was executed
         assertThat(jdbc.queryForObject("SELECT count(*) FROM statement_text WHERE normalized_sql = ?",
                 Integer.class, Rows.VISITS_SQL)).isEqualTo(1);
@@ -230,6 +236,74 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
 
         assertThat(service.analyze(999)).isEmpty();
         assertThat(repository.projectExists(999)).isFalse();
+    }
+
+    static final List<String> ANALYSIS_TABLES = List.of("analysis_run", "problem", "problem_detection",
+            "n_plus_one_evidence", "full_scan_evidence", "recommendation", "orm_fix_recommendation",
+            "index_recommendation", "recommendation_status_history");
+
+    private static Map<String, Integer> analysisCounts() {
+        Map<String, Integer> counts = new TreeMap<>();
+        ANALYSIS_TABLES.forEach(t -> counts.put(t, adminJdbc.queryForObject("SELECT count(*) FROM " + t,
+                Integer.class)));
+        return counts;
+    }
+
+    /**
+     * Transaction boundary of an analysis run (docs/database/design.md section 4, issue #51; moved from the retired
+     * platform's TransactionsIT in step B11): a run that fails after writing problems leaves nothing of that run.
+     */
+    @Test
+    void analysisRunThatFailsAfterWritingProblemsLeavesNothingOfThatRun() {
+        long projectId = storeSpike();
+        Map<String, Integer> before = analysisCounts();
+
+        // problems and their detections are written first; the recommendation insert then fails
+        adminJdbc.execute("ALTER TABLE recommendation ADD CONSTRAINT it_reject_all CHECK (false) NOT VALID");
+        try {
+            assertThatThrownBy(() -> service.analyze(projectId)).hasStackTraceContaining("it_reject_all");
+        } finally {
+            adminJdbc.execute("ALTER TABLE recommendation DROP CONSTRAINT it_reject_all");
+        }
+        assertThat(analysisCounts()).isEqualTo(before);
+
+        // without the fault the same run stores its problems, detections and recommendations
+        analyze(projectId);
+        assertThat(analysisCounts().get("problem")).isPositive();
+        assertThat(analysisCounts().get("problem_detection")).isEqualTo(analysisCounts().get("problem"));
+        assertThat(analysisCounts().get("orm_fix_recommendation")).isPositive();
+    }
+
+    /**
+     * An N+1 fix whose parent table could not be resolved (no catalog foreign key, no parent statement) is stored with
+     * {@code parent_table = NULL} and read back unchanged (moved from the retired platform's AnalysisStorageIT).
+     */
+    @Test
+    void nPlusOneFixWithoutParentTableIsStoredAndReadBack() {
+        long projectId = fixtures.project("petclinic");
+        fixtures.batch(projectId, TestBatches.twoStatements());
+        String sql = TestBatches.VISITS_SQL;
+        Problem problem = new Problem(null, Problem.N_PLUS_ONE, Problem.OPEN, null, StatementFingerprint.of(sql), sql,
+                12, 960_000, 1.0, StatementRow.Location.UNKNOWN, new Problem.NPlusOne(null, 12, 12, 1), null);
+        Recommendation fix = new Recommendation(null, null, Recommendation.N_PLUS_ONE_FIX, Recommendation.UNVERIFIED,
+                "N+1 on ? -> visits.pet_id", null, sql, null, "no IN after-variant: test", null, "visits", "pet_id",
+                null, "? -> visits.pet_id", 16, List.of(new NPlusOneAdvisor.OrmChange("BATCH_SIZE", "@BatchSize")));
+        AnalysisRun run = new AnalysisRun(null, projectId, Instant.now(), Instant.now(), 2, 1, 10, 10_000, "SKIPPED",
+                "no analysis database", 0, 0, 0, 0, 0);
+
+        repository.saveRun(run, List.of(new AnalysisRepository.ProblemDraft(problem, List.of(fix))));
+
+        assertThat(jdbc.queryForObject("SELECT parent_table FROM orm_fix_recommendation", String.class)).isNull();
+        AnalysisRepository readModel = readModelAsOwner();
+        Recommendation stored = readModel.recommendations(projectId, null, null, null).get(0);
+        assertThat(stored.parentTable()).isNull();
+        assertThat(stored.parentSql()).isNull();
+        assertThat(stored.childTable()).isEqualTo("visits");
+        assertThat(stored.association()).isEqualTo("? -> visits.pet_id");
+        assertThat(stored.ormChanges()).containsExactlyElementsOf(fix.ormChanges());
+        Problem storedProblem = readModel.problems(projectId, null, null, null).get(0);
+        assertThat(storedProblem.nPlusOne()).isEqualTo(problem.nPlusOne());
+        assertThat(storedProblem.endpoint()).isNull();
     }
 
     private static String plan(Statement s, String explain) throws Exception {

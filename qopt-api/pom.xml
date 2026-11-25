@@ -16,8 +16,6 @@
   <properties>
     <!-- service side (ADR 0020) -->
     <maven.compiler.release>25</maven.compiler.release>
-    <!-- step B6 acceptance: at least 80 percent of lines (the parent's gate is 70 until B11) -->
-    <coverage.line.minimum>0.80</coverage.line.minimum>
     <!-- springdoc 3.2.0 is the release built and tested against Spring Boot 4.1.2 (the parent's spring-boot4.version),
          see its release notes; 3.2.1 moves to Spring Boot 4.2 and swagger-core 3 (Jackson 3) -->
     <springdoc.version>3.2.0</springdoc.version>

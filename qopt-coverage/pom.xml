@@ -76,11 +76,6 @@
       <artifactId>qopt-worker</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <dependency>
-      <groupId>io.github.akulebyakin.qopt</groupId>
-      <artifactId>qopt-platform</artifactId>
-      <version>${project.version}</version>
-    </dependency>
   </dependencies>
 
   <build>
