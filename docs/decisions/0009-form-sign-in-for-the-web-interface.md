@@ -1,6 +1,6 @@
 # ADR 0009: Form sign-in for the web interface
 
-- Status: accepted (owner, 2026-11-23, pull request #86)
+- Status: superseded by ADR 0019 (Keycloak sign-in through a backend for frontend); was accepted (owner, 2026-11-23, pull request #86)
 - Date: 2026-11-23
 - Deciders: owner
 - Amends ADR 0007 (authentication of the UI). Resolves open decision O4 of the UX specification (section 10).

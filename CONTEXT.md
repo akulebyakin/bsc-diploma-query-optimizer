@@ -1,6 +1,6 @@
 # CONTEXT (read this first)
 
-Last updated: 2026-11-24. Keep this file to one page. Details live in `docs/`.
+Last updated: 2026-11-25. Keep this file to one page. Details live in `docs/`.
 
 ## Project
 - **Author:** Andrei Kulebiakin, 5th year, Informatics, European Humanities University (EHU). Individual project.
@@ -24,7 +24,7 @@ Does a verification-based approach (replay on a DB copy with a statistical verdi
 | PR4 effect measured ad hoc, no repeated runs | BG4 | KPI2, KPI3 |
 
 ## Stack and scope (decided)
-Target apps: Java 17+, Spring Boot 3.x or 4.x, Hibernate 6 or 7, PostgreSQL. Platform: Java 21, Spring Boot 4, PostgreSQL metadata DB, Docker Compose. Collector = data source proxy with a framework-neutral core and one starter per Boot line (ADR 0004, ADR 0008). Replay = focused trace replay, SELECT-only in the MVP, snapshot restored into a fresh container per job (ADR 0005). Verdict = Welch interval on log times, ratio of geometric means, neutral margin [0.95, 1.05] (ADR 0006). Platform = Spring Boot monolith, Maven (ADR 0007); user interface = React single page application `qopt-web` against a draft JSON API (`docs/api/openapi.yaml`), mock API until the platform implements it (ADR 0011, replaces Thymeleaf + htmx). Out of scope: other languages/DBs, cross-service tracing, locking problems, automatic application of changes. See `docs/decisions/`.
+Target apps: Java 17+, Spring Boot 3.x or 4.x, Hibernate 6 or 7, PostgreSQL. Platform: Java 21, Spring Boot 4, PostgreSQL metadata DB, Docker Compose. Collector = data source proxy with a framework-neutral core and one starter per Boot line (ADR 0004, ADR 0008). Replay = focused trace replay, SELECT-only in the MVP, snapshot restored into a fresh container per job (ADR 0005). Verdict = Welch interval on log times, ratio of geometric means, neutral margin [0.95, 1.05] (ADR 0006). Platform (being rebuilt for the back-end criterion, `docs/backend/`): three Spring Boot 4 services on Java 25 (`qopt-api` with JPA, `qopt-ingest`, `qopt-worker`) and a Flyway migration job on one PostgreSQL database with a role per service, Kafka events, Keycloak sign-in through a backend for frontend, Redis, Prometheus/Grafana/Loki, deployed by CI to a Hetzner VM with Coolify (ADR 0016-0025; amends ADR 0007, supersedes ADR 0009). Libraries (protocol, collector, starters, verdict, replay) stay on Java 17. User interface = React single page application `qopt-web` against `docs/api/openapi.yaml`, mock API until the services implement it (ADR 0011, 0021). Out of scope: other languages/DBs, cross-service tracing, locking problems, automatic application of changes. See `docs/decisions/`.
 
 ## Baselines
 B1 manual top-10 by total time; B2 static recommendations (ORM rules, planner-cost index advice); B3 LLM recommendations without verification; P proposed approach (same candidate generators + verification gate).
@@ -50,3 +50,4 @@ BA block: a filled example exists (Google Doc, see `docs/thesis/README.md`); the
 - Diagrams and mockups: `docs/diagrams/`
 - Platform database (design, data dictionary, roles, reference DDL): `docs/database/`
 - Front-end (`qopt-web`, criterion map, Lighthouse): `docs/frontend/`; API contract (draft): `docs/api/openapi.yaml`
+- Back-end architecture, criterion map and implementation plan: `docs/backend/`

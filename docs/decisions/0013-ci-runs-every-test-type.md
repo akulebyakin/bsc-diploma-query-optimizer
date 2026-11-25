@@ -1,6 +1,6 @@
 # ADR 0013: CI runs every test type, including the integration tests
 
-- Status: accepted
+- Status: accepted; amended by ADR 0024 (quality gates, dependency scans, deploy job)
 - Date: 2026-11-24
 - Deciders: owner (request for the "Automated tests" criterion: "One GitHub Actions workflow that runs unit,
   integration (with Testcontainers), component and e2e tests on a clean runner"); recorded by the coding role
