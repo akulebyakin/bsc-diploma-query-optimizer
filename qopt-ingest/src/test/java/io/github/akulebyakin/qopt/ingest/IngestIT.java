@@ -1,0 +1,293 @@
+package io.github.akulebyakin.qopt.ingest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import io.github.akulebyakin.qopt.commons.events.ProjectKeyRotated;
+import io.github.akulebyakin.qopt.commons.events.Topics;
+import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
+import io.github.akulebyakin.qopt.ingest.testsupport.AbstractIngestIT;
+import io.github.akulebyakin.qopt.ingest.testsupport.EventProbe;
+import io.github.akulebyakin.qopt.ingest.testsupport.TableScanner;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
+/**
+ * Step B4 acceptance (docs/backend/implementation-plan.md): the ingest service end to end on PostgreSQL, Kafka and
+ * Redis, called over HTTP like a collector. Needs Docker.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+class IngestIT extends AbstractIngestIT {
+
+    /** How long a test waits to be sure that no (further) event was published. */
+    private static final Duration QUIET = Duration.ofSeconds(3);
+    private static final Duration TIMEOUT = Duration.ofSeconds(30);
+
+    @Autowired
+    JsonMapper json;
+
+    private String body(Object batch) {
+        return json.writeValueAsString(batch);
+    }
+
+    @Test
+    void validBatchIsStoredAndExactlyOneEventIsPublished(CapturedOutput output) {
+        String key = newKey();
+        long projectId = createProject("petclinic", key);
+
+        List<ConsumerRecord<String, String>> events;
+        long batchId;
+        try (EventProbe probe = EventProbe.open(kafkaBootstrapServers(), Topics.INGEST_BATCH_RECEIVED)) {
+            HttpResponse<String> response = ingest(key, body(TestBatches.twoStatements()));
+            assertThat(response.statusCode()).isEqualTo(202);
+            JsonNode answer = json.readTree(response.body());
+            assertThat(answer.get("statements").asInt()).isEqualTo(2);
+            batchId = answer.get("batchId").asLong();
+
+            probe.awaitAtLeast(1, TIMEOUT);
+            events = probe.pollFor(QUIET);
+        }
+
+        // rows
+        Map<String, Object> batch = adminJdbc.queryForMap("SELECT * FROM ingest_batch");
+        assertThat(batch).containsEntry("id", batchId)
+                .containsEntry("project_id", projectId)
+                .containsEntry("app_name", "petclinic")
+                .containsEntry("collector_version", "0.1.0")
+                .containsEntry("dropped_events", 3L)
+                .containsEntry("statement_count", 2)
+                .containsEntry("protocol_version", 1);
+        assertThat(count("statement_event")).isEqualTo(2);
+        Map<String, Object> owners = adminJdbc.queryForMap("""
+                SELECT e.request_id, e.duration_ns, e.batch_size, e.success, n.name AS endpoint,
+                       l.class_name, l.method_name, l.line_number, e.params->0->>'jdbcType' AS jdbc_type,
+                       e.params->0->>'trailingWildcard' AS trailing, f.fingerprint_sql,
+                       (extract(epoch FROM e.started_at) * 1000)::bigint AS started_ms
+                FROM statement_event e
+                JOIN statement_text t ON t.id = e.statement_text_id
+                JOIN query_fingerprint f ON f.id = t.fingerprint_id
+                LEFT JOIN endpoint n ON n.id = e.endpoint_id
+                LEFT JOIN code_location l ON l.id = e.code_location_id
+                WHERE t.normalized_sql = ?""", TestBatches.OWNERS_SQL);
+        assertThat(owners).containsEntry("request_id", "6f1c2a")
+                .containsEntry("duration_ns", 412_000L)
+                .containsEntry("endpoint", "GET /owners")
+                .containsEntry("class_name", "org.springframework.samples.petclinic.owner.OwnerController")
+                .containsEntry("method_name", "processFindForm")
+                .containsEntry("line_number", 112)
+                .containsEntry("jdbc_type", "VARCHAR")
+                .containsEntry("trailing", "true")
+                .containsEntry("batch_size", 1)
+                .containsEntry("success", true)
+                .containsEntry("started_ms", 1793567999120L)
+                .containsEntry("fingerprint_sql", TestBatches.OWNERS_SQL);
+
+        // exactly one event, keyed by the project, naming the stored batch
+        assertThat(events).hasSize(1);
+        ConsumerRecord<String, String> record = events.getFirst();
+        assertThat(record.key()).isEqualTo(Long.toString(projectId));
+        JsonNode event = json.readTree(record.value());
+        assertThat(event.get("projectId").asLong()).isEqualTo(projectId);
+        assertThat(event.get("batchId").asLong()).isEqualTo(batchId);
+        assertThat(event.get("schemaVersion").asInt()).isEqualTo(1);
+        assertThat(event.get("eventId").asString()).isNotBlank();
+        assertThat(record.headers().lastHeader("__TypeId__")).as("no type headers (ADR 0018)").isNull();
+        assertThat(record.headers().lastHeader("traceparent")).as("trace context (ADR 0023)").isNotNull();
+
+        // the key cache holds the digest, never the key
+        try (var connection = redis.getConnection()) {
+            Set<byte[]> keys = connection.keyCommands().keys("qopt:ingest:projectByKeyDigest::*".getBytes());
+            assertThat(keys).hasSize(1);
+            assertThat(new String(keys.iterator().next())).doesNotContain(key);
+        }
+
+        // structured log lines with counts only
+        assertThat(output.getAll()).contains("\"message\":\"Ingest batch stored: project=" + projectId)
+                .containsPattern("\"message\":\"Ingest batch stored: [^\"]*\",\"traceId\":\"[0-9a-f]{32}\"")
+                .doesNotContain("owners o1_0")
+                .doesNotContain(key);
+    }
+
+    @Test
+    void invalidKeyIs401NothingIsStoredAndNoEventIsPublished() {
+        String key = newKey();
+        createProject("petclinic", key);
+        String batch = body(TestBatches.twoStatements());
+
+        try (EventProbe probe = EventProbe.open(kafkaBootstrapServers(), Topics.INGEST_BATCH_RECEIVED)) {
+            HttpResponse<String> unknown = ingest(newKey(), batch);
+            assertThat(unknown.statusCode()).isEqualTo(401);
+            assertThat(unknown.headers().firstValue("WWW-Authenticate")).hasValue("Bearer");
+            assertThat(ingest("not-a-key", batch).statusCode()).isEqualTo(401);
+            assertThat(ingest(null, batch).statusCode()).isEqualTo(401);
+            assertThat(probe.pollFor(QUIET)).isEmpty();
+            assertThat(count("ingest_batch")).isZero();
+            assertThat(count("statement_event")).isZero();
+
+            // positive control: the probe does see an event of a valid batch
+            assertThat(ingest(key, batch).statusCode()).isEqualTo(202);
+            assertThat(probe.awaitAtLeast(1, TIMEOUT)).hasSize(1);
+        }
+    }
+
+    @Test
+    void oversizedOrMalformedBatchIs400AndNothingIsStored() {
+        String key = newKey();
+        createProject("petclinic", key);
+
+        try (EventProbe probe = EventProbe.open(kafkaBootstrapServers(), Topics.INGEST_BATCH_RECEIVED)) {
+            HttpResponse<String> tooMany = ingest(key, body(TestBatches.withStatements(51)));
+            assertThat(tooMany.statusCode()).isEqualTo(400);
+            assertThat(tooMany.body()).contains("batch has 51 statements, limit is 50");
+            String oversized = TestBatches.README_EXAMPLE.replace("\"appName\"",
+                    "\"pad\": \"" + "x".repeat(65 * 1024) + "\", \"appName\"");
+            HttpResponse<String> large = ingest(key, oversized);
+            assertThat(large.statusCode()).isEqualTo(400);
+            assertThat(large.body()).contains("request body larger than 65536 bytes");
+            assertThat(ingest(key, "{\"protocolVersion\": 1, \"statements\": [{").statusCode()).isEqualTo(400);
+            assertThat(ingest(key, TestBatches.README_EXAMPLE.replace("\"protocolVersion\": 1",
+                    "\"protocolVersion\": 99")).statusCode()).isEqualTo(400);
+            assertThat(probe.pollFor(QUIET)).isEmpty();
+        }
+        assertThat(count("ingest_batch")).isZero();
+        assertThat(count("statement_event")).isZero();
+    }
+
+    @Test
+    void rotatedKeyIsRefusedRightAfterTheEvent() throws Exception {
+        String oldKey = newKey();
+        long projectId = createProject("petclinic", oldKey);
+        String batch = body(TestBatches.twoStatements());
+        assertThat(ingest(oldKey, batch).statusCode()).isEqualTo(202); // digest now cached
+
+        String newKey = newKey();
+        replaceKey(projectId, newKey);
+        // without the event the cached digest stays valid until the TTL ends (ADR 0022); this is the window the
+        // event closes
+        assertThat(ingest(oldKey, batch).statusCode()).isEqualTo(202);
+
+        try (KafkaProducer<String, String> producer = new KafkaProducer<>(Map.of(
+                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaBootstrapServers()),
+                new StringSerializer(), new StringSerializer())) {
+            String event = json.writeValueAsString(ProjectKeyRotated.of(java.time.Instant.now(), projectId));
+            producer.send(new ProducerRecord<>(Topics.PROJECT_KEY_ROTATED, Long.toString(projectId), event)).get();
+        }
+
+        await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(100))
+                .until(() -> ingest(oldKey, batch).statusCode() == 401);
+        assertThat(ingest(newKey, batch).statusCode()).isEqualTo(202);
+        assertThat(count("ingest_batch")).isEqualTo(3);
+    }
+
+    @Test
+    void databaseFailureIs500RollsBackPublishesNothingAndLogsNoSql(CapturedOutput output) {
+        String key = newKey();
+        createProject("petclinic", key);
+        // a constraint that only the second statement's SQL text violates: the batch row is already inserted when
+        // the database rejects the text
+        adminJdbc.execute("ALTER TABLE statement_text ADD CONSTRAINT it_reject_visits"
+                + " CHECK (normalized_sql NOT LIKE '%from visits%')");
+        try (EventProbe probe = EventProbe.open(kafkaBootstrapServers(), Topics.INGEST_BATCH_RECEIVED)) {
+            HttpResponse<String> response = ingest(key, body(TestBatches.twoStatements()));
+            assertThat(response.statusCode()).isEqualTo(500);
+            assertThat(response.body()).contains("batch not stored");
+            assertThat(probe.pollFor(QUIET)).isEmpty();
+        } finally {
+            adminJdbc.execute("ALTER TABLE statement_text DROP CONSTRAINT it_reject_visits");
+        }
+        assertThat(count("ingest_batch")).isZero();
+        assertThat(count("statement_event")).isZero();
+        assertThat(count("statement_text")).isZero();
+        assertThat(count("query_fingerprint")).isZero();
+        assertThat(output.getAll()).contains("Ingest batch not stored: project=")
+                .doesNotContain("from visits")
+                .doesNotContain("it_reject_visits")
+                .doesNotContain(key);
+
+        assertThat(ingest(key, body(TestBatches.twoStatements())).statusCode()).isEqualTo(202);
+    }
+
+    /**
+     * NFR4 for this service: neither the tables nor the logs contain the project key or values that a broken or
+     * malicious client put into a request. The positive control shows that the scan finds a marker that is present.
+     * <p>
+     * Limitation: a correct collector never sends values, so the scan guards against the service itself adding or
+     * echoing them (the key, a rejected body, a parser message); the end-to-end NFR4 test with a target application
+     * stays in the collector and platform tests.
+     */
+    @Test
+    void nfr4NoKeyAndNoRawValueInTablesOrLogs(CapturedOutput output) {
+        String key = newKey();
+        createProject("petclinic", key);
+        String marker = "qopt-raw-value-7c1e";
+
+        assertThat(ingest(key, body(TestBatches.twoStatements())).statusCode()).isEqualTo(202);
+        assertThat(ingest(key, TestBatches.README_EXAMPLE).statusCode()).isEqualTo(202);
+        // a value outside the contract, a value in malformed JSON and a value in a too long field: all refused
+        assertThat(ingest(key, TestBatches.README_EXAMPLE.replace("\"isNull\": false,",
+                "\"isNull\": false, \"value\": \"" + marker + "\",")).statusCode()).isEqualTo(400);
+        assertThat(ingest(key, "{\"protocolVersion\": \"" + marker).statusCode()).isEqualTo(400);
+        assertThat(ingest(key, TestBatches.README_EXAMPLE.replace("\"GET /owners\"",
+                "\"" + marker + "x".repeat(600) + "\"")).statusCode()).isEqualTo(400);
+        assertThat(ingest(marker, TestBatches.README_EXAMPLE).statusCode()).isEqualTo(401);
+
+        TableScanner scanner = new TableScanner(adminJdbc);
+        assertThat(scanner.scannedColumns()).extracting(c -> c.table() + "." + c.column()).contains(
+                "project.name", "ingest_batch.app_name", "statement_text.normalized_sql",
+                "query_fingerprint.fingerprint_sql", "statement_event.params", "endpoint.name",
+                "code_location.class_name");
+        assertThat(scanner.scan(List.of(key, marker))).isEmpty();
+        assertThat(output.getAll()).doesNotContain(key).doesNotContain(marker)
+                .doesNotContain(TestBatches.OWNERS_SQL).doesNotContain("owners o1_0");
+
+        // positive control: a marker that is present is found
+        adminJdbc.update("UPDATE ingest_batch SET app_name = ? WHERE id = 1", marker);
+        assertThat(scanner.scan(List.of(marker))).extracting(h -> h.column().table() + "." + h.column().column())
+                .containsExactly("ingest_batch.app_name");
+    }
+
+    @Test
+    void actuatorAndMetricsAreOnTheManagementPortOnly() {
+        String key = newKey();
+        createProject("petclinic", key);
+        ingest(key, body(TestBatches.twoStatements()));
+        ingest(key, "{");
+        ingest(newKey(), "{}");
+
+        HttpResponse<String> health = management("/actuator/health");
+        assertThat(health.statusCode()).isEqualTo(200);
+        assertThat(health.body()).contains("\"status\":\"UP\"");
+        assertThat(management("/actuator/info").statusCode()).isEqualTo(200);
+        String metrics = management("/actuator/prometheus").body();
+        assertThat(metrics).containsPattern("qopt_ingest_batches_total\\{[^}]*result=\"accepted\"[^}]*\\} [1-9]")
+                .containsPattern("qopt_ingest_batches_total\\{[^}]*result=\"rejected\"[^}]*\\} [1-9]")
+                .containsPattern("qopt_ingest_batches_total\\{[^}]*result=\"unauthorized\"[^}]*\\} [1-9]")
+                .contains("qopt_ingest_batches_total{result=\"failed\"")
+                .containsPattern("qopt_ingest_statements_total\\{[^}]*\\} [1-9]")
+                .contains("qopt_events_publish_failures_total{")
+                .contains("http_server_requests_seconds_bucket");
+        // endpoints that are not exposed stay closed
+        assertThat(management("/actuator/env").statusCode()).isIn(401, 404);
+
+        // the application port serves the ingest endpoint and nothing else
+        assertThat(get("/actuator/health").statusCode()).isEqualTo(401);
+        assertThat(get("/").statusCode()).isEqualTo(401);
+    }
+}

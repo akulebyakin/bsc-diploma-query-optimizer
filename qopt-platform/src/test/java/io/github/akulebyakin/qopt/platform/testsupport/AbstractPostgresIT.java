@@ -14,10 +14,14 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.OptionalLong;
 
+import io.github.akulebyakin.qopt.ingest.batch.IngestRepository;
+import io.github.akulebyakin.qopt.platform.project.ProjectTokens;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
-import io.github.akulebyakin.qopt.protocol.Protocol;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,9 +31,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.Container;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -47,8 +52,6 @@ import org.testcontainers.utility.MountableFile;
 @SpringBootTest(properties = {
         "qopt.admin.user=" + AbstractPostgresIT.ADMIN_USER,
         "qopt.admin.password=" + AbstractPostgresIT.ADMIN_PASSWORD,
-        "qopt.ingest.max-statements=50",
-        "qopt.ingest.max-body-size=64KB",
         "qopt.maintenance.endpoint-stats-refresh-enabled=false"})
 @AutoConfigureMockMvc
 public abstract class AbstractPostgresIT {
@@ -251,6 +254,9 @@ public abstract class AbstractPostgresIT {
     @Autowired
     protected JsonMapper json;
 
+    @Autowired
+    private PlatformTransactionManager transactions;
+
     @BeforeEach
     void emptyTables() {
         // as the owner: qopt_app has no TRUNCATE right
@@ -272,12 +278,30 @@ public abstract class AbstractPostgresIT {
         return json.readTree(body).get("token").asString();
     }
 
-    protected ResultActions ingest(String token, String body) throws Exception {
-        return mvc.perform(post(Protocol.INGEST_PATH).header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+    /**
+     * Stores a batch under the project of the token, as the ingest service does: the token is checked by its digest
+     * and the batch is written by qopt-ingest's repository, through SQL as {@code qopt_app}. The ingest endpoint
+     * itself moved to qopt-ingest (step B4); its HTTP behaviour is tested there. Returns the batch id.
+     *
+     * @throws IllegalArgumentException if no project has this token
+     */
+    protected long ingest(String token, EventBatch batch) {
+        long projectId = projectOfToken(token).orElseThrow(
+                () -> new IllegalArgumentException("no project has this token"));
+        // one transaction per batch, as in the ingest service: stored completely or not at all
+        Long batchId = new TransactionTemplate(transactions).execute(
+                status -> new IngestRepository(jdbc, json).store(projectId, batch, Instant.now()));
+        return batchId;
     }
 
-    protected ResultActions ingest(String token, EventBatch batch) throws Exception {
-        return ingest(token, json.writeValueAsString(batch));
+    protected long ingest(String token, String body) {
+        return ingest(token, json.readValue(body, EventBatch.class));
+    }
+
+    /** Project id whose stored token digest matches the token (the check of qopt-ingest), or empty. */
+    protected OptionalLong projectOfToken(String token) {
+        List<Long> ids = jdbc.queryForList("SELECT id FROM project WHERE token_sha256 = ?", Long.class,
+                (Object) ProjectTokens.sha256(token));
+        return ids.isEmpty() ? OptionalLong.empty() : OptionalLong.of(ids.getFirst());
     }
 }

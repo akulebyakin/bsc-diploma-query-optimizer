@@ -22,7 +22,7 @@ class AnalysisWithoutDatabaseIT extends AbstractPostgresIT {
     void fullScanAnalysisIsSkippedAndNPlusOneStillFound() throws Exception {
         String token = registerProject("petclinic");
         SpikeBatches s = SpikeBatches.start();
-        ingest(token, SpikeBatches.ownerList(s, "req-abc", 3, 3, 3, 3, 2)).andExpect(status().isAccepted());
+        ingest(token, SpikeBatches.ownerList(s, "req-abc", 3, 3, 3, 3, 2));
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
         String base = "/api/v1/projects/" + projectId;
 

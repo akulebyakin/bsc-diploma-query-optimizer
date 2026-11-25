@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.ingest;
+package io.github.akulebyakin.qopt.ingest.batch;
 
 /** A batch that violates the contract or a limit. The message names the field, never its content. */
 public class InvalidBatchException extends RuntimeException {

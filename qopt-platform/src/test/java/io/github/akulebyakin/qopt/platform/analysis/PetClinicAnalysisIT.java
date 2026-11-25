@@ -51,10 +51,10 @@ class PetClinicAnalysisIT extends AbstractPostgresIT {
     private long ingestSpike() throws Exception {
         String token = registerProject("petclinic");
         SpikeBatches s = SpikeBatches.start();
-        ingest(token, SpikeBatches.ownerList(s, "req-abc", 3, 3, 3, 3, 2)).andExpect(status().isAccepted());
-        ingest(token, SpikeBatches.ownerList(s, "req-page3", 4, 4, 3, 3, 3)).andExpect(status().isAccepted());
-        ingest(token, SpikeBatches.ownerPage(s, "req-owner")).andExpect(status().isAccepted());
-        ingest(token, SpikeBatches.outsideRequest(s)).andExpect(status().isAccepted());
+        ingest(token, SpikeBatches.ownerList(s, "req-abc", 3, 3, 3, 3, 2));
+        ingest(token, SpikeBatches.ownerList(s, "req-page3", 4, 4, 3, 3, 3));
+        ingest(token, SpikeBatches.ownerPage(s, "req-owner"));
+        ingest(token, SpikeBatches.outsideRequest(s));
         return jdbc.queryForObject("SELECT id FROM project WHERE name = 'petclinic'", Long.class);
     }
 

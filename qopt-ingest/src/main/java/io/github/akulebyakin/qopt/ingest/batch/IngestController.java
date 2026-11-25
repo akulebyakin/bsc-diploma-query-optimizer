@@ -1,13 +1,14 @@
-package io.github.akulebyakin.qopt.platform.ingest;
+package io.github.akulebyakin.qopt.ingest.batch;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.Clock;
 import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import io.github.akulebyakin.qopt.platform.security.ProjectPrincipal;
+import io.github.akulebyakin.qopt.ingest.batch.IngestMetrics.Result;
+import io.github.akulebyakin.qopt.ingest.config.IngestProperties;
+import io.github.akulebyakin.qopt.ingest.key.ProjectPrincipal;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import tools.jackson.core.JacksonException;
@@ -36,14 +37,15 @@ class IngestController {
 
     private static final Logger log = LoggerFactory.getLogger(IngestController.class);
 
-    private final IngestRepository repository;
+    private final IngestService ingest;
+    private final IngestMetrics metrics;
     private final BatchValidator validator;
     private final ObjectReader reader;
     private final int maxBodyBytes;
-    private final Clock clock;
 
-    IngestController(IngestRepository repository, JsonMapper json, IngestProperties properties, Clock clock) {
-        this.repository = repository;
+    IngestController(IngestService ingest, IngestMetrics metrics, JsonMapper json, IngestProperties properties) {
+        this.ingest = ingest;
+        this.metrics = metrics;
         this.validator = new BatchValidator(properties.maxStatements());
         this.reader = json.readerFor(EventBatch.class)
                 .with(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
@@ -51,7 +53,6 @@ class IngestController {
                 .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         this.maxBodyBytes = (int) properties.maxBodySize().toBytes();
-        this.clock = clock;
     }
 
     @PostMapping(path = Protocol.INGEST_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -73,6 +74,7 @@ class IngestController {
             batch = reader.readValue(body);
         } catch (JacksonException e) {
             // the exception message can quote parts of the body, so only its type is logged
+            metrics.refused(Result.REJECTED);
             log.info("Ingest batch rejected: project={} malformed JSON ({})", project.projectId(),
                     e.getClass().getSimpleName());
             return ResponseEntity.badRequest().body(Map.of("error", "malformed JSON or contract violation"));
@@ -86,7 +88,8 @@ class IngestController {
             return reject(project, e.getMessage());
         }
 
-        long batchId = repository.store(project.projectId(), batch, clock.instant());
+        long batchId = ingest.store(project.projectId(), batch);
+        metrics.accepted(batch.statements().size());
         log.info("Ingest batch stored: project={} batch={} statements={} droppedEvents={}",
                 project.projectId(), batchId, batch.statements().size(), batch.droppedEvents());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
@@ -95,17 +98,20 @@ class IngestController {
 
     /**
      * A database failure should not happen for a validated batch. Its message (and that of its causes) contains
-     * the bound INSERT row, i.e. SQL text, so only the exception type is logged. The transaction is rolled back.
+     * the bound INSERT row, i.e. SQL text, so only the exception type is logged. The transaction is rolled back and
+     * no event is published.
      */
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<Map<String, Object>> storageFailed(DataAccessException e,
                                                       @AuthenticationPrincipal ProjectPrincipal project) {
+        metrics.refused(Result.FAILED);
         log.error("Ingest batch not stored: project={} database error ({})",
                 project == null ? null : project.projectId(), e.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "batch not stored"));
     }
 
-    private static ResponseEntity<Map<String, Object>> reject(ProjectPrincipal project, String reason) {
+    private ResponseEntity<Map<String, Object>> reject(ProjectPrincipal project, String reason) {
+        metrics.refused(Result.REJECTED);
         log.info("Ingest batch rejected: project={} {}", project.projectId(), reason);
         return ResponseEntity.badRequest().body(Map.of("error", reason));
     }

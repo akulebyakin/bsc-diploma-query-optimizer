@@ -1,7 +1,6 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -69,7 +68,7 @@ class WorkloadMigrationIT extends AbstractPostgresIT {
         // reference: the batches ingested and analysed by the current code
         String token = registerProject("petclinic");
         for (EventBatch batch : spikeBatches()) {
-            ingest(token, batch).andExpect(status().isAccepted());
+            ingest(token, batch);
         }
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
         analysis.analyze(projectId).orElseThrow();
@@ -114,10 +113,9 @@ class WorkloadMigrationIT extends AbstractPostgresIT {
         List<EventBatch> batches = IntStream.range(0, 8).mapToObj(i -> spikeBatches().get(i % 4)).toList();
         ExecutorService pool = Executors.newFixedThreadPool(8);
         try {
-            List<Callable<Integer>> calls = batches.stream().<Callable<Integer>>map(b -> () ->
-                    ingest(token, b).andReturn().getResponse().getStatus()).toList();
-            for (Future<Integer> result : pool.invokeAll(calls)) {
-                assertThat(result.get()).isEqualTo(202);
+            List<Callable<Long>> calls = batches.stream().<Callable<Long>>map(b -> () -> ingest(token, b)).toList();
+            for (Future<Long> result : pool.invokeAll(calls)) {
+                assertThat(result.get()).isPositive();
             }
         } finally {
             pool.shutdown();

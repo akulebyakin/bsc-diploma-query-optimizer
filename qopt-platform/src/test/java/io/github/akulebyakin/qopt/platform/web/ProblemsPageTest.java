@@ -19,8 +19,6 @@ import io.github.akulebyakin.qopt.platform.analysis.AnalysisRun;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
 import io.github.akulebyakin.qopt.platform.analysis.StatementRow;
-import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
-import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
 import io.github.akulebyakin.qopt.platform.security.UserAdminService;
 import io.github.akulebyakin.qopt.platform.verification.SnapshotService;
@@ -44,7 +42,7 @@ import org.springframework.test.web.servlet.ResultActions;
 /** SCR-05 Problems and SCR-06 Problem details (issue #60): states, filters, sort, roles and htmx fragments. */
 // "test-admin-password" is a test-only value, not a real credential
 @WebMvcTest(properties = {"qopt.admin.user=admin@example.org", "qopt.admin.password=test-admin-password"})
-@Import({WebSliceSupport.class, IngestConfig.class})
+@Import(WebSliceSupport.class)
 class ProblemsPageTest {
 
     static final String BASE = "/projects/7/problems";
@@ -60,9 +58,6 @@ class ProblemsPageTest {
 
     @MockitoBean
     ProjectService projects;
-
-    @MockitoBean
-    IngestRepository ingestRepository;
 
     @MockitoBean
     SnapshotService snapshotService;

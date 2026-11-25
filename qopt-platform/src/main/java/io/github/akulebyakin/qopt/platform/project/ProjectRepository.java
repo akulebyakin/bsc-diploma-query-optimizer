@@ -63,16 +63,6 @@ class ProjectRepository {
         return jdbc.query("SELECT id, name, created_at FROM project ORDER BY lower(name)", ProjectRepository::mapProject);
     }
 
-    /** Project id and stored digest for a token digest; the caller re-checks the digest in constant time. */
-    Optional<StoredToken> findByTokenSha256(byte[] tokenSha256) {
-        return jdbc.query("SELECT id, token_sha256 FROM project WHERE token_sha256 = ?",
-                (rs, n) -> new StoredToken(rs.getLong("id"), rs.getBytes("token_sha256")), tokenSha256)
-                .stream().findFirst();
-    }
-
-    record StoredToken(long projectId, byte[] tokenSha256) {
-    }
-
     private static Project mapProject(ResultSet rs, int rowNum) throws SQLException {
         Timestamp createdAt = rs.getTimestamp("created_at");
         return new Project(rs.getLong("id"), rs.getString("name"), createdAt.toInstant());

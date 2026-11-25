@@ -15,8 +15,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.util.List;
 import java.util.Optional;
 
-import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
-import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
 import io.github.akulebyakin.qopt.platform.security.TestPlatformUsers;
 import io.github.akulebyakin.qopt.platform.security.WebSliceSupport;
@@ -39,7 +37,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 // "test-admin-password" is a test-only value, not a real credential
 @WebMvcTest(controllers = AnalysisController.class,
         properties = {"qopt.admin.user=admin@example.org", "qopt.admin.password=test-admin-password"})
-@Import({WebSliceSupport.class, IngestConfig.class})
+@Import(WebSliceSupport.class)
 class AnalysisApiValidationTest {
 
     @Autowired
@@ -53,9 +51,6 @@ class AnalysisApiValidationTest {
 
     @MockitoBean
     ProjectService projects;
-
-    @MockitoBean
-    IngestRepository ingestRepository;
 
     private MockHttpServletResponse call(MockHttpServletRequestBuilder b) throws Exception {
         return mvc.perform(b.with(httpBasic(TestPlatformUsers.EMAIL, TestPlatformUsers.PASSWORD)))

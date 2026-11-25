@@ -3,12 +3,11 @@ package io.github.akulebyakin.qopt.platform.project;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalLong;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-/** US7.1: project registration and ingest token check. */
+/** US7.1: project registration; the ingest token check moved to the qopt-ingest service (step B4). */
 @Service
 public class ProjectService {
 
@@ -93,19 +92,5 @@ public class ProjectService {
 
     public List<Project> list() {
         return repository.findAll();
-    }
-
-    /**
-     * Returns the project id for a presented token, or empty if the token is unknown or malformed.
-     * The row is looked up by digest; the digest is then compared again in constant time.
-     */
-    public OptionalLong authenticate(String token) {
-        if (!ProjectTokens.isWellFormed(token)) {
-            return OptionalLong.empty();
-        }
-        return repository.findByTokenSha256(ProjectTokens.sha256(token))
-                .filter(stored -> ProjectTokens.matches(token, stored.tokenSha256()))
-                .map(stored -> OptionalLong.of(stored.projectId()))
-                .orElse(OptionalLong.empty());
     }
 }

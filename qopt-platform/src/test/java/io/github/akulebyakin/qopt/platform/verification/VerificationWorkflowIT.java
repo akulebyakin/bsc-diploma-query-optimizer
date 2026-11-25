@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
+import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.UserAccountRepository;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
@@ -77,7 +77,7 @@ class VerificationWorkflowIT extends AbstractPostgresIT {
     /** A project with the recorded owners statement, an index suggestion for it and the registered copy. */
     private Setup setUp(String kind, String indexDdl) throws Exception {
         String token = registerProject("shop");
-        ingest(token, TestBatches.twoStatements()).andExpect(status().isAccepted());
+        ingest(token, TestBatches.twoStatements());
         long project = jdbc.queryForObject("SELECT id FROM project", Long.class);
         long fingerprint = jdbc.queryForObject("""
                 SELECT fingerprint_id FROM statement_text WHERE normalized_sql = ?""", Long.class,

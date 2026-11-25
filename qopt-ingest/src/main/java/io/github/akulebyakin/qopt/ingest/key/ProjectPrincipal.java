@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.security;
+package io.github.akulebyakin.qopt.ingest.key;
 
 /** Authenticated collector of one project, set by {@link ProjectTokenAuthenticationFilter}. */
 public record ProjectPrincipal(long projectId) {

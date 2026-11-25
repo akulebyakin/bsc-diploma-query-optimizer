@@ -1,6 +1,6 @@
 # qopt-platform
 
-Spring Boot 4 platform (ADR 0007, ADR 0008). Implemented so far: project registration with ingest tokens (US7.1), the ingest API with storage (PLAN.md Phase 2a steps 4 and 6), and on-demand analysis with detection (US2.1, US2.2) and recommendations (US3.1, US3.2), all `UNVERIFIED` (steps 7 and 8). Verification and the UI come in later steps.
+Spring Boot 4 platform (ADR 0007, ADR 0008). Implemented so far: project registration with ingest tokens (US7.1) and on-demand analysis with detection (US2.1, US2.2) and recommendations (US3.1, US3.2), all `UNVERIFIED` (steps 7 and 8). Verification and the UI come in later steps. The ingest API (PLAN.md Phase 2a steps 4 and 6) moved to the `qopt-ingest` service in step B4 (`qopt-ingest/README.md`).
 
 ## Run
 ```bash
@@ -16,7 +16,6 @@ Flyway as `app_admin` (`QOPT_DB_ADMIN_USER`); see `docs/database/security.md`. O
 ## Access (NFR5)
 | Path | Authentication | CSRF |
 |---|---|---|
-| `POST /api/v1/ingest/batches` | `Authorization: Bearer <project token>` only; admin credentials are not accepted | off (non-browser client) |
 | everything else (`/`, `/projects`, `POST /api/v1/projects`, `/api/v1/projects/{id}/analysis`, `/problems`, `/recommendations`) | platform user with the role `ADMINISTRATOR`, HTTP Basic with e-mail and password | on |
 
 **Users (US7.2).** Users and roles are stored in `user_account` and `user_role`; sign-in is by e-mail regardless of letter case, inactive users are refused, roles become authorities `ROLE_DEVELOPER`, `ROLE_TECH_LEAD`, `ROLE_DBA`, `ROLE_ADMINISTRATOR`. Passwords are stored only as bcrypt hashes (`{bcrypt}$2a$10$...`); a `CHECK` constraint in the database rejects anything that is not bcrypt or Argon2id. At start-up, if no active administrator exists, one is created from `QOPT_ADMIN_USER` (an e-mail address) and `QOPT_ADMIN_PASSWORD`; an existing user's password is never overwritten. Every transaction made for a signed-in user starts with `SET LOCAL qopt.current_user_id` (`CurrentUserTransactionManager`), which the audit and history triggers read. `last_login_at` is written at most once a minute, because HTTP Basic authenticates every request. Only `ADMINISTRATOR` has access for now; access rules for the other roles come with the UI.
@@ -27,16 +26,8 @@ UI: open `/projects`, enter a name. The token is shown once on the result page a
 REST: `POST /api/v1/projects` with `{"name": "..."}` answers `201` with `{id, name, createdAt, token}`; `409` for a taken name, `400` for a blank name. CSRF protection is on for this endpoint, so a non-browser client first reads the CSRF token from the `/projects` form (keeping the session cookie) and sends it as `X-CSRF-TOKEN`.
 
 ## Ingest
-Contract: `qopt-protocol/README.md`. Answers:
-- `202` stored, body `{batchId, statements}`;
-- `401` missing or invalid token, nothing read or stored;
-- `400` malformed JSON, contract violation (e.g. missing `appName`, negative duration), unknown field (a field outside the contract could carry a value, NFR4), unknown `protocolVersion`, body larger than `QOPT_INGEST_MAX_BODY_SIZE` (default 8 MB) or more than `QOPT_INGEST_MAX_STATEMENTS` statements (default 5000), field longer than its column, NUL character in a string, timestamp outside 1970-01-01..9999-12-31, `lineNumber` below -1; nothing stored;
-- `415` content type other than `application/json`;
-- `500` database failure (should not happen for a validated batch); the transaction is rolled back and only the exception type is logged, because database messages contain the bound row.
-
-Memory: the body is buffered in full (up to `QOPT_INGEST_MAX_BODY_SIZE`) and then parsed into records, so one in-flight request can hold a few times that limit in heap (roughly 30-40 MB at the 8 MB default, not measured); concurrent requests are bounded only by the Tomcat thread pool (200 by default). Lower the limit or the pool if the platform runs with a small heap.
-
-A batch and its statements are stored in one transaction. Since `V7` the workload tables are in third normal form: `ingest_batch`, `statement_event` and, stored once per project and referenced, `statement_text`, `query_fingerprint`, `endpoint` and `code_location` (`docs/database/design.md` section 2). Shared rows are created with `INSERT ... ON CONFLICT DO NOTHING` in sorted key order, so parallel batches with the same SQL create no duplicates. A blank `requestId`, `endpoint`, `location.className` or `location.methodName` is rejected with `400` (the database stores a missing value as NULL and rejects blank strings). Request bodies, SQL text and parser messages are never logged; log lines carry project id, batch id and counts.
+Moved to `qopt-ingest` (step B4); see `qopt-ingest/README.md`. Tests of this module that need collected statements
+store batches through SQL with the ingest service's repository (`AbstractPostgresIT.ingest`).
 
 ## Analysis (PLAN.md Phase 2a steps 7 and 8)
 Admin JSON API, project `{id}` from registration:
@@ -90,6 +81,6 @@ false). Their assets are served from the platform itself (no CDN):
 They have no accessibility check of their own; accessibility is checked in `qopt-web`, the interface that is shipped.
 
 ## Tests
-- `*Test` (no Docker): token generation and digest, batch validation, ingest controller with mocked storage, `EndpointSecurityTest` (NFR5: every mapped endpoint is 401 without credentials). Analysis: fingerprints, N+1 rule on synthetic events (threshold 9/10/11, interleaved requests, statements outside a request, grouping), recorded EXPLAIN JSON fixtures (`src/test/resources/plans/`), filter parsing, index derivation (equality, range, prefix LIKE, existing-index skip), N+1 fix and after-variant rules, skip, failure, `PARTIAL` and no-statistics paths of the analysis, planning SQL (prefix literal, escape, comments, `??`).
-- `*IT` (Testcontainers `postgres:18.0`): registration -> ingest -> rows, invalid token -> 401 and no rows, malformed or oversized batch -> 400 and no rows, UI registration; `MetadataDbScannerIT` (NFR4 at platform level). `PetClinicAnalysisIT`: spike-shaped events, analysis database with the PetClinic tables and seeded data (`src/test/resources/petclinic/`, 20,000 owners): `visits` N+1 found, `pets` not, `owners.last_name` full scan, `text_pattern_ops` index; after applying it on the copy the plan uses the index and a re-analysis no longer reports the full scan (`NOT_DETECTED`); `@BatchSize` fix with the `IN` after-variant; ids stable across runs; fingerprints and SQL texts stored once at ingest. `WorkloadMigrationIT`: a database at V6 with the same batches in the old wide form migrates and gives the same problems and recommendations; 8 parallel ingests create no duplicate shared rows. `AnalysisWithoutDatabaseIT`: US2.2 skipped and reported.
+- `*Test` (no Docker): token generation and digest, `IngestFingerprintTest` (the fingerprint copy in qopt-ingest equals `Fingerprints`), `EndpointSecurityTest` (NFR5: every mapped endpoint is 401 without credentials). Analysis: fingerprints, N+1 rule on synthetic events (threshold 9/10/11, interleaved requests, statements outside a request, grouping), recorded EXPLAIN JSON fixtures (`src/test/resources/plans/`), filter parsing, index derivation (equality, range, prefix LIKE, existing-index skip), N+1 fix and after-variant rules, skip, failure, `PARTIAL` and no-statistics paths of the analysis, planning SQL (prefix literal, escape, comments, `??`).
+- `*IT` (Testcontainers `postgres:18.0`): `ProjectRegistrationIT` (REST and UI registration, token stored as digest); `MetadataDbScannerIT` (NFR4 at platform level). `PetClinicAnalysisIT`: spike-shaped events, analysis database with the PetClinic tables and seeded data (`src/test/resources/petclinic/`, 20,000 owners): `visits` N+1 found, `pets` not, `owners.last_name` full scan, `text_pattern_ops` index; after applying it on the copy the plan uses the index and a re-analysis no longer reports the full scan (`NOT_DETECTED`); `@BatchSize` fix with the `IN` after-variant; ids stable across runs; fingerprints and SQL texts stored once at ingest. `WorkloadMigrationIT`: a database at V6 with the same batches in the old wide form migrates and gives the same problems and recommendations; 8 parallel ingests create no duplicate shared rows. `AnalysisWithoutDatabaseIT`: US2.2 skipped and reported.
 - `testsupport.MetadataDbScanner` searches every `text`, `varchar`, `char` and `jsonb` column of the metadata database for marker strings; reuse it for the end-to-end NFR4 test.

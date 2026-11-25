@@ -1,11 +1,10 @@
 package io.github.akulebyakin.qopt.platform.testsupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 
-import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
+import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
@@ -44,7 +43,7 @@ class MetadataDbScannerIT extends AbstractPostgresIT {
     @Test
     void positiveControlMarkerInsertedDirectlyIsFound() throws Exception {
         String token = registerProject("petclinic");
-        ingest(token, TestBatches.twoStatements()).andExpect(status().isAccepted());
+        ingest(token, TestBatches.twoStatements());
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
         long batchId = jdbc.queryForObject("SELECT id FROM ingest_batch", Long.class);
 
@@ -101,9 +100,8 @@ class MetadataDbScannerIT extends AbstractPostgresIT {
                 new CodeLocation("org.springframework.samples.petclinic.owner.OwnerController", "showOwner", 160),
                 1, true);
         ingest(token, TestBatches.batch(List.of(
-                TestBatches.ownersStatement("req-1"), TestBatches.visitsStatement("req-1"), byPhone)))
-                .andExpect(status().isAccepted());
-        ingest(token, TestBatches.README_EXAMPLE).andExpect(status().isAccepted());
+                TestBatches.ownersStatement("req-1"), TestBatches.visitsStatement("req-1"), byPhone)));
+        ingest(token, TestBatches.README_EXAMPLE);
         assertThat(count("statement_event")).isEqualTo(4);
 
         List<String> markers = new java.util.ArrayList<>(RAW_VALUES);
