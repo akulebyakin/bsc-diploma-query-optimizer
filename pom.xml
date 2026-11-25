@@ -78,6 +78,20 @@
 
   <dependencyManagement>
     <dependencies>
+      <!-- Security fixes of transitive dependencies of kafka-clients (qopt-ingest, qopt-worker), found by the image
+           scan of step B15 (trivy, 2026-11-25): lz4-java 1.11.2 CVE-2026-106451 (HIGH, fixed in 1.11.4), snappy-java
+           1.1.10.7 CVE-2026-108106 and CVE-2026-93451 (HIGH, fixed in 1.1.10.9). Remove once the managed
+           kafka-clients brings these versions or newer. -->
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>1.11.4</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>1.1.10.9</version>
+      </dependency>
       <dependency>
         <groupId>io.github.akulebyakin.qopt</groupId>
         <artifactId>qopt-protocol</artifactId>
