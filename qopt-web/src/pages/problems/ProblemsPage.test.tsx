@@ -73,13 +73,13 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search problems' }), 'Repository');
     await waitFor(() => expect(new URLSearchParams(window.location.search).get('q')).toBe('Repository'));
     const q = 'repository';
-    expect(await listedTitles()).toEqual(
-      expectedTitles(
-        (p) =>
-          p.status === 'OPEN' &&
-          [p.title, p.summary, p.placeInCode ?? ''].some((t) => t.toLowerCase().includes(q)),
-      ),
+    const expected = expectedTitles(
+      (p) =>
+        p.status === 'OPEN' &&
+        [p.title, p.summary, p.placeInCode ?? ''].some((t) => t.toLowerCase().includes(q)),
     );
+    // the address changes before the filtered list renders; wait for the list itself
+    await waitFor(async () => expect(await listedTitles()).toEqual(expected));
   });
 
   it('sorts by calls, then reverses the order on a second press', async () => {
