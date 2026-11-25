@@ -1,4 +1,4 @@
-# Rollback: redeploys the images of an earlier commit (ADR 0025, docs/backend/deployment.md section 8.7).
+# Rollback: redeploys the images of an earlier commit (ADR 0025, docs/backend/deployment.md section 11.7).
 # Started by hand (Actions, rollback, Run workflow) with the commit SHA whose images should run. The images must exist
 # in ghcr.io (pushed by deploy.yml for that commit); nothing is built. Same Coolify settings as deploy.yml; here a
 # missing setting is an error, because the run was asked for.
@@ -37,7 +37,7 @@ jobs:
             if [[ -z "${!name}" ]]; then missing+=("$name"); fi
           done
           if ((${#missing[@]} > 0)); then
-            echo "::error title=Rollback not possible::not configured: ${missing[*]} (docs/backend/deployment.md section 8.1)"
+            echo "::error title=Rollback not possible::not configured: ${missing[*]} (docs/backend/deployment.md section 11.1)"
             exit 1
           fi
       - uses: actions/checkout@v4

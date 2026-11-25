@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets IMAGE_TAG on the Coolify resource of the production stack and starts a deployment through the Coolify API,
-# then waits until Coolify reports the deployment as finished (ADR 0025, docs/backend/deployment.md section 8).
+# then waits until Coolify reports the deployment as finished (ADR 0025, docs/backend/deployment.md section 11).
 # Used by .github/workflows/deploy.yml and .github/workflows/rollback.yml.
 #
 # Coolify API reference: https://coolify.io/docs/api-reference (OpenAPI file of Coolify 4:
@@ -64,7 +64,7 @@ payload="$(jq -cn --arg value "$IMAGE_TAG" '{key: "IMAGE_TAG", value: $value, is
 status="$(call PATCH "/${kind}/${COOLIFY_RESOURCE_UUID}/envs" "$payload")"
 case "$status" in
   2??) ;;
-  404) fail "IMAGE_TAG not updated (HTTP 404): the resource or its IMAGE_TAG variable does not exist; create IMAGE_TAG once in Coolify (docs/backend/deployment.md section 8.1)" ;;
+  404) fail "IMAGE_TAG not updated (HTTP 404): the resource or its IMAGE_TAG variable does not exist; create IMAGE_TAG once in Coolify (docs/backend/deployment.md section 11.1)" ;;
   *) fail "IMAGE_TAG not updated (HTTP ${status})" ;;
 esac
 
@@ -84,7 +84,7 @@ fi
 
 # The OpenAPI file declares "status" as a free string without an enum; its cancel operation names the end states
 # "finished", "failed" and "cancelled-by-user". Any other value (queued, in progress) means "wait". To be confirmed
-# on the first real deployment (docs/backend/deployment.md section 8.6).
+# on the first real deployment (docs/backend/deployment.md section 11.6).
 deadline=$((SECONDS + timeout))
 last=""
 while ((SECONDS < deadline)); do

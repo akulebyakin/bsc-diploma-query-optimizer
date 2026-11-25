@@ -1,4 +1,4 @@
-# Continuous deployment to the Hetzner VM with Coolify (ADR 0025, docs/backend/deployment.md section 8).
+# Continuous deployment to the Hetzner VM with Coolify (ADR 0025, docs/backend/deployment.md section 11).
 #
 # Gates: this workflow starts when the workflow "ci" completes, and only when that run was a push to main of this
 # repository and its conclusion is "success". The conclusion is "success" only when no ci job failed or was
@@ -110,7 +110,7 @@ jobs:
             if [[ -z "${!name}" ]]; then missing+=("$name"); fi
           done
           if ((${#missing[@]} > 0)); then
-            echo "::notice title=Deployment skipped::not configured: ${missing[*]} (docs/backend/deployment.md section 8.1). Images were pushed."
+            echo "::notice title=Deployment skipped::not configured: ${missing[*]} (docs/backend/deployment.md section 11.1). Images were pushed."
             echo "configured=false" >> "$GITHUB_OUTPUT"
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
