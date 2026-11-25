@@ -168,6 +168,7 @@ All are in `sql/03_functions_triggers.sql`.
 | `trg_audit_row` | trigger, `SECURITY DEFINER` | Change log for users, roles, projects, snapshots, recommendations, verifications | Complete even for changes made outside the application |
 | `mask_email`, `mask_full_name` | functions | Masking of personal data | Used by the masked views (`security.md`) |
 | `current_platform_user_id` | function | Reads the session setting | Shared by the triggers |
+| `refresh_endpoint_daily_stats()` | function, `SECURITY DEFINER` | Refreshes `mv_endpoint_daily_stats` (plain the first time, then `CONCURRENTLY`) | Only the owner may refresh a materialized view; the worker calls the function instead of holding the owner's password (V15, ADR 0017) |
 
 `SECURITY DEFINER` functions run with the rights of the owner `app_admin` and have a fixed `search_path`, so they
 cannot be redirected to other objects.
@@ -182,7 +183,7 @@ All are in `sql/04_views.sql`.
 | `v_verification_summary` | Comparison view (US5.2) | Median and p95 before and after (from raw runs, warm-ups excluded), speedup and its interval, verdict |
 | `v_recommendation_overview` | Recommendation list | Each recommendation with its latest verification and verdict (`LATERAL` join); requester shown masked |
 | `v_user_account_masked` | Read-only role, support | Users with masked e-mail and name (`security.md`) |
-| `mv_endpoint_daily_stats` (materialized) | Trend per endpoint and day | Aggregation over the largest table, refreshed by a scheduled job with `REFRESH MATERIALIZED VIEW CONCURRENTLY` (readers are not blocked; needs the unique index on it) |
+| `mv_endpoint_daily_stats` (materialized) | Trend per endpoint and day | Aggregation over the largest table, refreshed by a scheduled job through `refresh_endpoint_daily_stats()` with `REFRESH MATERIALIZED VIEW CONCURRENTLY` (readers are not blocked; needs the unique index on it) |
 
 ## 7. Indexes
 
@@ -199,6 +200,8 @@ follow the queries of the user stories.
 | `problem_open_endpoint_idx` | B-tree, partial (`status = 'OPEN'`) | Default filter of the problem list (US5.1) |
 | `verification_run_one_active_uq` | unique, partial | Business rule: one active job per recommendation |
 | `verification_run_queue_idx` | B-tree, partial (`status = 'QUEUED'`) | The worker picks the oldest waiting job |
+| `verification_run_project_requested_idx` | B-tree, `(project_id, requested_at DESC)` | Verification list of a project, newest first (`GET /projects/{projectId}/verifications`, V17) |
+| `user_account_idp_subject_uq` | unique constraint | Sign-in through Keycloak finds the account by its subject (V16, ADR 0019) |
 | `verification_measurement_variant_idx` | B-tree, partial (`NOT is_warmup`) | Median and p95 per variant in `v_verification_summary` |
 | `analysis_run_project_started_idx` | B-tree, descending | Latest runs of a project |
 | `audit_log_occurred_brin` | BRIN | Audit by time range |
@@ -234,3 +237,7 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 | `V11__views_and_masking.sql` | Section 6 |
 | `V12__grants.sql` | `sql/05_grants.sql` |
 | `V13__project_key_hint_and_name_case.sql` | Project names unique without regard to letter case; `project.token_hint`, `token_created_at` (issue #62) |
+| `V14__service_grants.sql` | Rights of the service roles `svc_api`, `svc_ingest`, `svc_worker` (ADR 0017); copied to `sql/05_grants.sql` |
+| `V15__refresh_function.sql` | `refresh_endpoint_daily_stats()`, executable by `svc_worker` only |
+| `V16__identity_provider_subject.sql` | `user_account.idp_subject` (unique), `password_hash` nullable (ADR 0019) |
+| `V17__verification_cancel.sql` | Index `verification_run (project_id, requested_at DESC)`; status `CANCELLED` comes through `R__reference_data.sql` |

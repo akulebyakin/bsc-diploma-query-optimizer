@@ -19,7 +19,7 @@ recommendations, verification by replay, audit.
 | Normalization to third normal form, relationship types | [`design.md` section 2](design.md#2-structure-and-normalization-third-normal-form) |
 | Keys, constraints, data integrity | [`design.md` section 3](design.md#3-data-integrity), constraints listed per table in the data dictionary |
 | Transactions | [`design.md` section 4](design.md#4-transactions) |
-| Roles `app_read`, `app_write`, admin; application not a superuser; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
+| Roles `app_read`, `app_write`, admin, one role per service (`svc_api`, `svc_ingest`, `svc_worker`); no superuser at run time; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
 | Passwords only as modern hashes (bcrypt or Argon2id), no secrets in the repository | [`security.md` section 4](security.md#4-passwords-and-secrets) |
 | Test data and edge cases | [`test-data.md`](test-data.md), [`sql/20_test_data.sql`](sql/20_test_data.sql) |
 | Reference table scripts | [`sql/10_reference_data.sql`](sql/10_reference_data.sql) |
@@ -39,7 +39,8 @@ docs/database/
   test-data.md            reference data, test data, edge cases, negative tests
   schema/                 logical schema and block overview (Mermaid source, PNG, SVG)
   sql/
-    01_roles.sql          roles and database; run once by the superuser, passwords from environment variables
+    01_roles.sql          roles and the databases qopt and keycloak; run once by the superuser, passwords from
+                          environment variables
     02_schema.sql         tables, keys, constraints, indexes
     03_functions_triggers.sql
     04_views.sql
@@ -49,6 +50,7 @@ docs/database/
     90_check_constraints.sql      28 negative tests (must be rejected)
     91_check_read_role.sql        read-only role: masking and denied writes
     92_check_admin_and_superuser.sql  no superuser, default privileges for new tables
+    93_check_service_roles.sql    run as each service role: allowed work and denied operations
   run_all.sh              builds everything on a fresh server and runs all checks
   tools/gen_data_dictionary.py
 ```
@@ -61,7 +63,7 @@ values:
 ```bash
 docker run --rm -d --name qopt-db-check -p 127.0.0.1:55499:5432 -e POSTGRES_PASSWORD="$(openssl rand -hex 16)" postgres:18.0
 export PGHOST=127.0.0.1 PGPORT=55499 PGUSER=postgres PGPASSWORD=<the superuser password chosen above>
-export QOPT_DB_ADMIN_PASSWORD=$(openssl rand -hex 16) QOPT_DB_APP_PASSWORD=$(openssl rand -hex 16) QOPT_DB_REPORT_PASSWORD=$(openssl rand -hex 16)
+for v in ADMIN APP REPORT API INGEST WORKER KEYCLOAK; do export QOPT_DB_${v}_PASSWORD=$(openssl rand -hex 16); done
 docs/database/run_all.sh            # prints one "ok" line per check and "ALL CHECKS PASSED"
 ```
 
@@ -69,18 +71,23 @@ docs/database/run_all.sh            # prints one "ok" line per check and "ALL CH
 
 - `run_all.sh` passes on fresh PostgreSQL 17.12 and 18.0 clusters (2026-11-23): 28 of 28 constraint cases and 9 of 9
   read-only role cases are rejected, no platform role is a superuser, a new table gets the default rights.
+- With the service roles (V14-V17, step B3) `run_all.sh` passes on a fresh `postgres:18.0` (2026-11-25, also with
+  `--recreate`): additionally 9, 7 and 7 denied cases for `qopt_api`, `qopt_ingest` and `qopt_worker`, and the worker
+  refreshes `mv_endpoint_daily_stats` through `refresh_endpoint_daily_stats()`.
 - Integration tests (`./mvnw verify`, Testcontainers, `postgres:18.0`); the migration-only tests are in `qopt-migrate`
   (`SchemaMatchesDocumentationIT`, `ConstraintsIT`, `DatabasePrivilegesIT`, `ReferenceDataIT`), the others in
   `qopt-platform`:
   - `SchemaMatchesDocumentationIT`: the Flyway migrations and the scripts in `sql/` give the same schema and the same
     privileges; any difference fails with a diff.
   - `ConstraintsIT`: the 28 cases of `sql/90_check_constraints.sql`, read from that file, as `qopt_app`.
-  - `DatabasePrivilegesIT` (`sql/91`, `sql/92`, an access decision for every table), `DatabaseLogicIT` (triggers,
+  - `DatabasePrivilegesIT` (`sql/91`, `sql/92`, `sql/93`, an access decision for every table, exact rights of each
+    service role on every table and view, behaviour of the three service roles), `DatabaseLogicIT` (triggers,
     procedure, views, masking), `TransactionsIT` (a failed batch or run stores nothing), `DemoDataIT` (test data).
 - CI job `database-scripts` runs `run_all.sh` on a throwaway `postgres:18.0`.
 
 ## Status
 
-Implemented in GitHub issues #41-#51 (label `database`). Flyway migrations `V1`-`V12` in
+Implemented in GitHub issues #41-#51 (label `database`) and step B3 of `docs/backend/implementation-plan.md`
+(service roles). Flyway migrations `V1`-`V17` in
 `qopt-migrate/src/main/resources/db/migration/` produce exactly the structure of `sql/`; the list is in
 [`design.md` section 8](design.md#8-versioning-of-the-structure).

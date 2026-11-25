@@ -25,7 +25,8 @@ cp .env.example .env
 
 Set every password in `.env`; there are no default passwords, and the database container and the platform refuse
 to start without them: `QOPT_DB_SUPERUSER_PASSWORD`, `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`,
-`QOPT_DB_REPORT_PASSWORD`, `QOPT_ADMIN_PASSWORD`. Generate each one locally:
+`QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`,
+`QOPT_DB_KEYCLOAK_PASSWORD`, `QOPT_ADMIN_PASSWORD`. Generate each one locally:
 
 ```bash
 openssl rand -hex 16
@@ -40,8 +41,10 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
 ### 1.3 Metadata database
-PostgreSQL 18 on `127.0.0.1:55433`. On an empty volume the container creates the roles and the database `qopt`
-once (`docker/db-init/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)).
+PostgreSQL 18 on `127.0.0.1:55433`. On an empty volume the container creates the roles and the databases `qopt` and
+`keycloak` once (`docker/db-init/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)). A
+volume created before the service roles (step B3) lacks `qopt_api`, `qopt_ingest`, `qopt_worker` and `keycloak`;
+recreate it with `docker compose down -v` (local development data only).
 
 ```bash
 docker compose up -d

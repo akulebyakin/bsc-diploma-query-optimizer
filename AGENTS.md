@@ -29,15 +29,19 @@ Act as scientific supervisor, technical architect and critical reviewer of a Com
 ## Database
 The platform database is described in `docs/database/` (design, data dictionary, roles in `security.md`). Its
 structure changes only through new Flyway migrations in `qopt-migrate/src/main/resources/db/migration/`; applied
-migrations are never edited. Migrations run as `app_admin`, the application as `qopt_app`, never as a superuser.
+migrations are never edited. Migrations run as `app_admin`, the services as `qopt_api`, `qopt_ingest`, `qopt_worker` (the retired platform as
+`qopt_app`), never as a superuser.
 Checklist for every migration that adds an object (`docs/database/security.md` section 3):
 1. Is it reference data, append-only or evidence? Then revoke the write rights of `app_write` in the same migration.
 2. Does it contain personal data or secrets? Then revoke `SELECT` from `app_read` and grant only safe columns or a
    masked view.
 3. Is it a function? Grant `EXECUTE` explicitly to the role that needs it (new functions are not executable by
    `PUBLIC`).
-4. Add the table to `DatabasePrivilegesIT.DECISIONS`; the test fails for a table without an access decision.
-5. Change `docs/database/sql/` (reference DDL), the data dictionary and the migration together;
+4. Which service reads or writes it? Grant `svc_api`, `svc_ingest`, `svc_worker` exactly that (they have no default
+   privileges).
+5. Add the table to `DatabasePrivilegesIT.DECISIONS` and `SERVICE_DECISIONS`; the test fails for a table without an
+   access decision.
+6. Change `docs/database/sql/` (reference DDL), the data dictionary and the migration together;
    `SchemaMatchesDocumentationIT` compares them.
 
 ## Commits and branches

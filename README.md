@@ -80,8 +80,9 @@ folder `QOPT_SNAPSHOT_DIR` on the platform server: copy a `pg_dump -Fc` file the
 
 Database accounts (`docs/database/security.md`): on an empty volume the container runs
 `docs/database/sql/01_roles.sql` once as the superuser (`docker/db-init/01_roles.sh`). Flyway migrations then run as
-`app_admin`, the owner of the objects, and the platform connects as `qopt_app`, which is never a superuser and cannot
-change structure. A volume created before this change has no such roles; recreate it with `docker compose down -v`
+`app_admin`, the owner of the objects; the platform connects as `qopt_app` and the services as `qopt_api`,
+`qopt_ingest` and `qopt_worker`, each with only the rights its service needs (migration V14); none is a superuser or
+can change structure. Keycloak gets its own database `keycloak`. A volume created before this change has no such roles; recreate it with `docker compose down -v`
 (it holds only local development data).
 
 ### Web interface (qopt-web)
