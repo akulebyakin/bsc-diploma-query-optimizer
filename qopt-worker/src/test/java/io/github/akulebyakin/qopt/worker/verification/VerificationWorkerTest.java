@@ -106,6 +106,37 @@ class VerificationWorkerTest {
     }
 
     @Test
+    void errorDuringTheReplayEndsTheJobAsFailedAndTheWorkerGoesOn() throws Exception {
+        when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB), Optional.of(JOB));
+        when(specs.load(41)).thenReturn(indexSpec());
+        when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
+        when(runner.run(any(), any()))
+                .thenThrow(new NoClassDefFoundError("org/testcontainers/postgresql/PostgreSQLContainer"))
+                .thenThrow(new StackOverflowError());
+
+        assertThat(worker.runOnce()).isTrue();
+        assertThat(worker.runOnce()).isTrue();
+        ArgumentCaptor<String> reason = ArgumentCaptor.forClass(String.class);
+        verify(repository, times(2)).fail(eq(41L), reason.capture());
+        assertThat(reason.getAllValues()).containsExactly(
+                "NoClassDefFoundError: org/testcontainers/postgresql/PostgreSQLContainer", "StackOverflowError");
+        assertThat(finished).extracting(VerificationObserver.Finished::status)
+                .containsExactly(VerificationStatus.FAILED, VerificationStatus.FAILED);
+    }
+
+    @Test
+    void fatalErrorEndsTheJobAndIsThrownOn() throws Exception {
+        when(repository.claim(41)).thenReturn(Optional.of(JOB));
+        when(specs.load(41)).thenReturn(indexSpec());
+        when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
+        when(runner.run(any(), any())).thenThrow(new OutOfMemoryError("Java heap space"));
+
+        assertThatThrownBy(() -> worker.run(41)).isInstanceOf(OutOfMemoryError.class);
+        verify(repository).fail(41, "OutOfMemoryError: Java heap space");
+        assertThat(finished).isEmpty();
+    }
+
+    @Test
     void unexpectedErrorEndsTheJobAsFailedWithAShortReason() throws Exception {
         when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB));
         when(specs.load(41)).thenReturn(indexSpec());

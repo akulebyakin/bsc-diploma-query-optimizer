@@ -52,6 +52,7 @@ timers get `_seconds`, counters get `_total`. The services register the meters i
 | `qopt_verification_total` | `qopt.verification` | counter | `status` (API `VerificationStatus`: `DONE`, `FAILED`, `REFUSED`, `CANCELLED`), `verdict` (`IMPROVES`, `NEUTRAL`, `DEGRADES`, `INCONCLUSIVE`, or `NONE` when there is no verdict) | qopt-worker | pipeline dashboard, `QoptVerificationFailures` |
 | `qopt_verification_queue_depth` | `qopt.verification.queue.depth` | gauge | - | qopt-worker | pipeline dashboard, `QoptVerificationBacklog` |
 | `qopt_events_publish_failures_total` | `qopt.events.publish.failures` | counter | `topic` | every service that publishes (qopt-ingest: `qopt.ingest.batch-received`; qopt-worker: `qopt.analysis.completed`, `qopt.verification.completed`) | pipeline dashboard, `QoptEventPublishFailures` |
+| `qopt_worker_listener_errors_total` | `qopt.worker.listener.errors` | counter | `listener` (`qopt-worker-verification-requested`, `qopt-worker-analysis-requested`, `qopt-worker-batch-received`) | qopt-worker | logs and Prometheus; records whose handling threw an `Error` that the listener contained (ADR 0030) |
 
 Code part (B14): `NONE` is the verdict value for verifications without a verdict (`WorkerMetrics.NO_VERDICT`). The
 two timer tags `trigger` and `status` were added in B5; the dashboard queries sum over them (`sum by (le)`, `sum(...)`),
