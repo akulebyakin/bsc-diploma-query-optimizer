@@ -1,0 +1,16 @@
+NAME                                 MEM USAGE / LIMIT   MEM %     CPU %
+alertmanager-1        13.86MiB / 64MiB    21.66%    0.09%
+alloy-1               61.04MiB / 128MiB   47.69%    4.71%
+grafana-1             79.14MiB / 192MiB   41.22%    0.14%
+kafka-1               380.6MiB / 768MiB   49.55%    9.72%
+keycloak-1            628.8MiB / 768MiB   81.87%    0.35%
+loki-1                103MiB / 256MiB     40.24%    1.06%
+postgres-1            369.8MiB / 512MiB   72.22%    12.73%
+postgres-exporter-1   7.504MiB / 32MiB    23.45%    6.22%
+prometheus-1          41.65MiB / 256MiB   16.27%    0.26%
+proxy-1               23.85MiB / 256MiB   9.32%     0.13%
+qopt-api-1            506.7MiB / 768MiB   65.98%    0.61%
+qopt-ingest-1         318MiB / 512MiB     62.11%    0.44%
+qopt-web-1            5.18MiB / 64MiB     8.09%     2.30%
+qopt-worker-1         257.6MiB / 512MiB   50.31%    5.70%
+redis-1               4.855MiB / 128MiB   3.79%     0.42%

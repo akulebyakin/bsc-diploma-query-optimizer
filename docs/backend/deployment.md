@@ -35,7 +35,7 @@ owner's one-time tasks, first start, backup and rollback. Later steps extend thi
   (dependencies, loader, snapshot dependencies, application), copied in that order, so that a code change replaces
   only the last layer (57 kB for `qopt-migrate`, against 15.2 MB of dependencies).
 - **Runtime stage** `eclipse-temurin:25.0.5.1_2-jre-alpine` (Alpine 3.24.4): user `qopt` (uid/gid 10001), no shell
-  login, no home; `JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"`, so the heap follows the
+  login, no home; `JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError"` (75 % until step B17, see section 10), so the heap follows the
   container memory limit set in the compose files; entry point `java -jar /app/app.jar`.
 - **Targets**: `service` (default) adds `HEALTHCHECK` with busybox `wget` on
   `http://127.0.0.1:${MANAGEMENT_PORT}${HEALTHCHECK_PATH}` (defaults `8081` and `/actuator/health`, both can be
@@ -175,11 +175,11 @@ Java services is measured with the compose stack.
 | `kafka` | `apache/kafka:4.1.1` | 768 MB | `kafka-broker-api-versions.sh` (own 64 MB heap) | KRaft, one broker and controller, heap 256 MB, plain text on the internal network only |
 | `redis` | `redis:8.2.2-alpine` | 128 MB | `redis-cli ping` | `--requirepass`, no persistence, `maxmemory 96mb`, `volatile-lru` |
 | `keycloak` | `keycloak/keycloak:26.8.2@sha256:7e66…` | 768 MB | `/health/ready` on 9000 | `start --import-realm` with `deploy/keycloak/realm-qopt.json`; `127.0.0.1:8180` |
-| `qopt-api` | `qopt-api:<tag>` | 512 MB | `:8081/actuator/health` | snapshot folder read-only |
+| `qopt-api` | `qopt-api:<tag>` | 768 MB (512 MB until B17) | `:8081/actuator/health` | snapshot folder read-only |
 | `qopt-ingest` | `qopt-ingest:<tag>` | 512 MB | `:8081/actuator/health` | |
 | `qopt-worker` | `qopt-worker:<tag>` | 512 MB | `:8081/actuator/health` | Docker socket, `group_add: ${DOCKER_GID}`; snapshot folder read-only |
 | `qopt-web` | `qopt-web:<tag>` | 64 MB | `/healthz` | `QOPT_KEYCLOAK_ORIGIN` = `KC_HOSTNAME` |
-| `proxy` | `traefik:v3.6.2` | 64 MB | `traefik healthcheck --ping` | local stand-in for Coolify's Traefik, `127.0.0.1:8088`, same path rules, reads labels through the read-only socket of this project only |
+| `proxy` | `traefik:v3.6.2` | 256 MB (64 MB until B17) | `traefik healthcheck --ping` | local stand-in for Coolify's Traefik, `127.0.0.1:8088`, same path rules, reads labels through the read-only socket of this project only |
 
 - **Secrets**: every password and client secret is `${VAR:?}`; compose stops with the variable's name when one is
   missing. `scripts/docker/generate-env.sh > .env` writes random values for all of them. The Grafana client secret
@@ -286,6 +286,10 @@ is below the estimate of `architecture.md` section 12 for the same containers (P
 closest to its limit (79% idle); its first sign-ins under load (B17) should be watched before the limit is lowered or
 raised. The idle Java services use about half their limit; the heap is sized at 75% of the limit, so heap use, not
 resident memory, decides whether 512 MB holds under load (B17).
+
+**Under load (B17, `docs/testing/load/README.md`):** 512 MB did not hold for `qopt-api`: the kernel killed it three
+times in 2.5 minutes at 20 concurrent clients (metaspace about 162 MiB, non-heap and native memory about 300 MiB or
+more). Since then the heap is 50 % of the limit and `qopt-api` has 768 MB; the local proxy has 256 MB.
 
 ## 11. Continuous deployment and runbook (step B16)
 

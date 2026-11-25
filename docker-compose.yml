@@ -17,7 +17,7 @@
 # keycloak to its own database.
 #
 # Every secret is a required variable (${VAR:?}): compose stops with the message when one is missing; there are no
-# default passwords. Memory limits are set per container; the Java images size the heap at 75 % of the limit
+# default passwords. Memory limits are set per container; the Java images size the heap at 50 % of the limit
 # (docker/java-service.Dockerfile). Measured idle memory: docs/backend/deployment.md.
 name: qopt
 
@@ -50,6 +50,8 @@ services:
       QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD in .env}
       QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD in .env}
       QOPT_DB_KEYCLOAK_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD in .env}
+      # optional: creates the monitoring role qopt_monitor for postgres-exporter (docker-compose.observability.yml)
+      POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:-}
     ports:
       # loopback only: ./mvnw runs of single services and psql from the host
       - "127.0.0.1:${QOPT_DB_HOST_PORT:-55433}:5432"
@@ -243,6 +245,10 @@ services:
       # first administrator, created in Keycloak and the platform when none exists (B7)
       QOPT_ADMIN_USER: ${QOPT_ADMIN_USER:?set QOPT_ADMIN_USER (e-mail of the first administrator) in .env}
       QOPT_ADMIN_PASSWORD: ${QOPT_ADMIN_PASSWORD:?set QOPT_ADMIN_PASSWORD in .env}
+      # platform account that tokens of the client qopt-scripts act as (an existing user_account e-mail; empty = none)
+      QOPT_SCRIPTS_ACCOUNT_EMAIL: ${QOPT_SCRIPTS_ACCOUNT_EMAIL:-}
+      # ADR 0020; false only for the comparison of the load test (docs/testing/load/README.md)
+      QOPT_VIRTUAL_THREADS: ${QOPT_API_VIRTUAL_THREADS:-true}
       QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
     volumes:
       # registered database copies (ADR 0010); read-only
@@ -256,7 +262,8 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          # 512M was killed by the kernel under 20 concurrent clients (load test of step B17)
+          memory: 768M
 
   # Ingest endpoint of the collector starters (ADR 0017); POST /api/v1/ingest/batches with the project key.
   qopt-ingest:
@@ -279,6 +286,8 @@ services:
       QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       QOPT_REDIS_HOST: redis
       QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD in .env}
+      # ADR 0020; false only for the comparison of the load test (docs/testing/load/README.md)
+      QOPT_VIRTUAL_THREADS: ${QOPT_INGEST_VIRTUAL_THREADS:-true}
     labels:
       traefik.enable: "true"
       traefik.http.routers.qopt-ingest.rule: PathPrefix(`/api/v1/ingest`)
@@ -379,7 +388,8 @@ services:
     deploy:
       resources:
         limits:
-          memory: 64M
+          # 64M was killed by the kernel at 100 concurrent clients (load test of step B17)
+          memory: 256M
 
 volumes:
   qopt-metadata:

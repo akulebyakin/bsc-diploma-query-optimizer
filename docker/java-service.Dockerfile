@@ -59,8 +59,10 @@ COPY --from=build /extract/layers/dependencies/ ./
 COPY --from=build /extract/layers/spring-boot-loader/ ./
 COPY --from=build /extract/layers/snapshot-dependencies/ ./
 COPY --from=build /extract/layers/application/ ./
-# heap as a share of the container memory limit (limits are set in the compose files)
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
+# heap as a share of the container memory limit (limits are set in the compose files); 50 %, because metaspace, code
+# cache and native memory of qopt-api took 300 MB and more under load (docs/testing/load/README.md, step B17): at 75 %
+# the kernel killed the container at its limit
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError"
 USER 10001:10001
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 

@@ -4,7 +4,7 @@ spring:
     name: qopt-api
   threads:
     virtual:
-      enabled: true          # ADR 0020
+      enabled: ${QOPT_VIRTUAL_THREADS:true}   # ADR 0020; false only for the comparison of step B17
   # The service connects as its own role qopt_api (member of svc_api, migration V14) and never as a superuser
   # (docs/database/security.md). No default password.
   datasource:

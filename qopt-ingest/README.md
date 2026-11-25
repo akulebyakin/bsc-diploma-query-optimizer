@@ -24,6 +24,7 @@ Redis; the full local stack comes with step B13.
 | `QOPT_KAFKA_MAX_BLOCK_MS` | `5000` | longest wait for broker metadata in a request when Kafka is down |
 | `QOPT_KAFKA_TOPIC_PARTITIONS`, `QOPT_KAFKA_TOPIC_REPLICAS` | `1`, `1` | layout of the topics this service creates if missing |
 | `QOPT_REDIS_HOST`, `QOPT_REDIS_PORT`, `QOPT_REDIS_PASSWORD`, `QOPT_REDIS_TIMEOUT` | `localhost`, `6379`, none, `2s` | Redis |
+| `QOPT_VIRTUAL_THREADS` | `true` | request handling on virtual threads (ADR 0020); `false` only for the comparison in `docs/testing/load/README.md` |
 | `QOPT_INGEST_PORT` | `8080` | HTTP port of the ingest endpoint |
 | `QOPT_MANAGEMENT_PORT` | `8081` | Actuator (`health`, `info`, `prometheus`); never routed by the reverse proxy |
 | `QOPT_INGEST_MAX_BODY_SIZE` | `8MB` | larger requests get `400` |

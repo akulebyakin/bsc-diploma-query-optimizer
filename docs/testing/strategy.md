@@ -30,7 +30,7 @@ The tests have to show three things that the thesis relies on:
 | API (web layer) | 401/403 for every role and action, validation errors, error format | Spring `@WebMvcTest`, MockMvc | part of the unit count | `./mvnw test` |
 | End-to-end | SC1, SC2, SC3, error paths, accessibility in a real browser against the demo build | Playwright 1.65, page objects | 27 | `npm run test:e2e`, CI `web` |
 | Mutation | strength of the core unit tests | PIT 1.30.2 | section 6 | on demand, CI `mutation` on `main` |
-| Load | main read endpoints under 10 concurrent clients | k6 1.0.0 | one run | locally, `docs/testing/load/` |
+| Load | ingest and API reads through the proxy under 20 concurrent clients, stress up to 400, virtual threads on and off | k6 1.0.0 | one run per mode | locally, `docs/testing/load/` |
 | Static analysis | style and defect patterns | Checkstyle 12.3.1, SpotBugs 4.9.3, ESLint 9 (zero warnings) | 0 findings | `./mvnw verify`, `npm run lint` |
 | Quality gates | overall code quality, dependency and image vulnerabilities, licences | SonarQube Community 26.10, OWASP Dependency-Check 13.0.0, npm audit, Trivy 0.76.1, license-maven-plugin 2.9.0 | section 13 | CI `sonar`, `dependency-scan`, `image-scan` |
 

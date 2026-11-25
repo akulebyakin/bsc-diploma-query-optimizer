@@ -73,6 +73,10 @@ public interface VerificationRunRepository extends Repository<VerificationRunEnt
             order by m.sequenceNo""")
     List<VerificationMeasurementEntity> findMeasuredRuns(@Param("id") long id);
 
+    /** The recommendation a job verifies; empty for an unknown job. */
+    @Query("select v.recommendation.id from VerificationRunEntity v where v.id = :id")
+    Optional<Long> findRecommendationId(@Param("id") long id);
+
     /** The queued or running job of the recommendation (at most one, unique index). */
     @Query("select v.id from VerificationRunEntity v where v.recommendation.id = :recommendationId "
             + "and v.status in :active")

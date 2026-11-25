@@ -494,6 +494,26 @@ class VerificationApiIT extends AbstractApiIT {
     }
 
     @Test
+    void aCompletionEventEvictsOnlyTheOptionsOfItsOwnSuggestion() throws Exception {
+        Suggestion other = fixtures.suggestion(project, "select o.id from owners o where o.city like ?");
+        fixtures.requests(other, 3, Duration.ofHours(1));
+        for (Suggestion s : List.of(suggestion, other)) {
+            mvc.perform(get("/api/v1/suggestions/{id}/verification-options", s.recommendationId())
+                    .with(SignedIn.as(developer, PlatformRole.DEVELOPER))).andExpect(status().isOk());
+        }
+        long otherRun = fixtures.queuedVerification(other, snapshot, developer);
+
+        // Kafka delivers at least once, and the consumer group is rebalanced whenever a test context is paused or
+        // resumed: a completion of another suggestion's verification (or a redelivered one) must not touch this entry
+        KafkaRecords.send(Topics.VERIFICATION_COMPLETED, Long.toString(project), json.writeValueAsString(
+                VerificationCompleted.of(java.time.Instant.now(), project, otherRun, VerificationStatus.CANCELLED)));
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(
+                caches.getCache(CacheConfig.RECORDED_REQUESTS).get(other.recommendationId())).isNull());
+        assertThat(caches.getCache(CacheConfig.RECORDED_REQUESTS).get(suggestion.recommendationId()))
+                .as("options of the suggestion whose verification did not complete").isNotNull();
+    }
+
+    @Test
     void anUnreadableCompletionEventGoesToTheDeadLetterTopic() {
         Map<TopicPartition, Long> mark = KafkaRecords.mark(Topics.deadLetter(Topics.VERIFICATION_COMPLETED));
         String garbage = "not an event " + PlatformFixtures.unique();
