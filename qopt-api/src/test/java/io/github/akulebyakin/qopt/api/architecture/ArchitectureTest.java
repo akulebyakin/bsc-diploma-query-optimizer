@@ -18,9 +18,13 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import io.github.akulebyakin.qopt.api.security.Allowed;
+import io.github.akulebyakin.qopt.api.security.OpenToGuests;
+import io.github.akulebyakin.qopt.api.security.Action;
 import jakarta.persistence.Entity;
 
 import org.springframework.core.env.Environment;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -45,13 +49,29 @@ class ArchitectureTest {
             // entity associations cross features (a snapshot belongs to a project), hence persistence -> persistence
             .whereLayer("Persistence").mayOnlyBeAccessedByLayers("Service", "Persistence");
 
-    /** {@code web} depends only on {@code service}, its DTOs and the shared API types, never on configuration. */
+    /**
+     * {@code web} depends only on {@code service}, its DTOs and the shared API types, never on configuration; from the
+     * security package only the access annotations ({@link Allowed}, {@link OpenToGuests}) and the matrix
+     * ({@link Action}).
+     */
     @ArchTest
     static final ArchRule webDependsOnlyOnServiceAndDto = classes().that().resideInAPackage(ROOT + ".*.web..")
-            .should().onlyDependOnClassesThat().resideInAnyPackage(
+            .should().onlyDependOnClassesThat(JavaClass.Predicates.resideInAnyPackage(
                     ROOT + ".*.web..", ROOT + ".*.service..", ROOT + ".error..", ROOT,
                     "io.github.akulebyakin.qopt.commons..", "java..", "jakarta..", "org.springframework..",
-                    "io.swagger.v3.oas.annotations..");
+                    "io.swagger.v3.oas.annotations..")
+                    .or(JavaClass.Predicates.belongToAnyOf(Allowed.class, OpenToGuests.class, Action.class)));
+
+    /**
+     * Every request handler states who may call it (ADR 0019): {@link Allowed} with an operation of the role matrix,
+     * or {@link OpenToGuests}.
+     */
+    @ArchTest
+    static final ArchRule everyHandlerDeclaresItsAccess = methods().that().areDeclaredInClassesThat()
+            .areAnnotatedWith(RestController.class)
+            .and().arePublic()
+            .and().areMetaAnnotatedWith(RequestMapping.class)
+            .should(declareAccess());
 
     /** {@code persistence} depends on nothing above it. */
     @ArchTest
@@ -115,6 +135,18 @@ class ArchitectureTest {
                 if (type.isAnnotatedWith(Entity.class)) {
                     events.add(SimpleConditionEvent.violated(method,
                             method.getFullName() + " uses entity " + type.getName()));
+                }
+            }
+        };
+    }
+
+    static ArchCondition<JavaMethod> declareAccess() {
+        return new ArchCondition<>("be annotated with @Allowed or @OpenToGuests") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                if (!method.isAnnotatedWith(Allowed.class) && !method.isAnnotatedWith(OpenToGuests.class)) {
+                    events.add(SimpleConditionEvent.violated(method,
+                            method.getFullName() + " declares neither @Allowed nor @OpenToGuests"));
                 }
             }
         };

@@ -11,17 +11,21 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Base of the integration tests: the whole service on a random port (management port random too) against the
- * migrated {@link ApiDatabase}, with tracing and metrics on as in production, MockMvc through the real filter chain and
- * the {@link StatementCounter}. All subclasses share one application context.
+ * Base of the integration tests: the whole service on {@link TestSecrets#APP_PORT} (management port random) against
+ * the migrated {@link ApiDatabase}, Keycloak with the realm export ({@link IdentityProvider}) and Redis
+ * ({@link SessionStore}), with tracing and metrics on as in production, MockMvc through the real filter chain and the
+ * {@link StatementCounter}. All subclasses share one application context.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
         properties = "management.server.port=0")
 @AutoConfigureMockMvc
 @AutoConfigureTracing
 @AutoConfigureMetrics
 @Import(StatementCountingConfig.class)
 public abstract class AbstractApiIT {
+
+    /** Platform account that tokens of the client {@code qopt-scripts} act as (created by {@link ApiDatabase}). */
+    public static final String SCRIPTS_ACCOUNT_EMAIL = ApiDatabase.SCRIPTS_ACCOUNT_EMAIL;
 
     @Autowired
     protected MockMvc mvc;
@@ -30,9 +34,40 @@ public abstract class AbstractApiIT {
     protected StatementCounter statements;
 
     @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
+    static void environment(DynamicPropertyRegistry registry) {
+        registry.add("server.port", () -> TestSecrets.APP_PORT);
+        register(registry);
+    }
+
+    /**
+     * Database, Redis and Keycloak of the test JVM; also used by the tests with their own context
+     * ({@code LoggingIT}, {@code OpenApiContractIT}).
+     */
+    public static void register(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", ApiDatabase::jdbcUrl);
         registry.add("spring.datasource.username", () -> ApiDatabase.API_USER);
         registry.add("spring.datasource.password", () -> ApiDatabase.API_PASSWORD);
+        registry.add("spring.data.redis.host", SessionStore::host);
+        registry.add("spring.data.redis.port", SessionStore::port);
+        registry.add("spring.data.redis.password", () -> SessionStore.PASSWORD);
+        registry.add("spring.security.oauth2.client.registration.keycloak.client-secret",
+                () -> IdentityProvider.API_CLIENT_SECRET);
+        registry.add("spring.security.oauth2.client.provider.keycloak.issuer-uri", IdentityProvider::issuer);
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", IdentityProvider::issuer);
+        registry.add("qopt.security.keycloak-admin.server-url", IdentityProvider::serverUrl);
+        registry.add("qopt.security.keycloak-admin.client-secret", () -> IdentityProvider.ADMIN_CLIENT_SECRET);
+        registry.add("qopt.security.scripts.account-email", () -> SCRIPTS_ACCOUNT_EMAIL);
+        registry.add("qopt.security.bootstrap.username", () -> AdminBootstrapSettings.USERNAME);
+        registry.add("qopt.security.bootstrap.password", () -> AdminBootstrapSettings.PASSWORD);
+    }
+
+    /** First-administrator settings of the test context (used only when no active administrator exists). */
+    public static final class AdminBootstrapSettings {
+
+        public static final String USERNAME = "first.admin@example.org";
+        public static final String PASSWORD = "First-Admin-" + TestSecrets.randomHex(4);
+
+        private AdminBootstrapSettings() {
+        }
     }
 }

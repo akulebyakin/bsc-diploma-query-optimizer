@@ -29,6 +29,9 @@ public final class ApiDatabase {
     public static final String ADMIN_PASSWORD = randomHex(16);
     public static final String API_PASSWORD = randomHex(16);
 
+    /** Platform account of the experiment script client (role DEVELOPER), not linked to a Keycloak user yet. */
+    public static final String SCRIPTS_ACCOUNT_EMAIL = "scripts@example.org";
+
     static final Path ROLES_SCRIPT = Path.of("..", "docs", "database", "sql", "01_roles.sql");
 
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0")
@@ -45,6 +48,11 @@ public final class ApiDatabase {
         if (exitCode != 0) {
             throw new IllegalStateException("migration job ended with exit code " + exitCode);
         }
+        JdbcTemplate admin = adminJdbc();
+        admin.update("INSERT INTO user_account (email, full_name) VALUES (?, 'Experiment Scripts')",
+                SCRIPTS_ACCOUNT_EMAIL);
+        admin.update("INSERT INTO user_role (user_id, role_code) SELECT id, 'DEVELOPER' FROM user_account "
+                + "WHERE email = ?", SCRIPTS_ACCOUNT_EMAIL);
     }
 
     private ApiDatabase() {
