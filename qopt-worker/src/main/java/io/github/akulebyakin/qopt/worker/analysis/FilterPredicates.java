@@ -35,10 +35,10 @@ public final class FilterPredicates {
 
     // (alias.)column, optionally wrapped as (column)::type, then an operator and the compared value
     private static final Pattern TERM = Pattern.compile(
-            "^\\(?(?:(\\w+)\\.)?(\\w+|\"(?:[^\"]|\"\")+\")\\)?(?:::[a-z][a-z0-9_ ]*(?:\\[\\])?)?\\s+(=|<=|>=|<|>|~~)\\s+(.+)$");
+            "^\\(?(?:(\\w+)\\.)?(\\w+|\"(?:[^\"]|\"\")++\")\\)?(?:::[a-z][a-z0-9_ ]*(?:\\[\\])?)?\\s+(=|<=|>=|<|>|~~)\\s+(.+)$");
     private static final Pattern PARAM = Pattern.compile("\\$(\\d+)");
     private static final Pattern CONSTANT = Pattern.compile(
-            "^(?:'((?:[^']|'')*)'|(-?\\d+(?:\\.\\d+)?))(?:::[a-z][a-z0-9_ ]*)?$");
+            "^(?:'((?:[^']|'')*+)'|(-?\\d+(?:\\.\\d+)?))(?:::[a-z][a-z0-9_ ]*)?$");
 
     private FilterPredicates() {
     }

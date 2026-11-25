@@ -28,4 +28,12 @@ class StatementFingerprintsTest {
         assertThat(StatementFingerprints.of("ABC")).isEqualTo(StatementFingerprints.sha256("abc"));
         assertThat(StatementFingerprints.of("select 1")).hasSize(64).matches("[0-9a-f]+");
     }
+
+    @Test
+    void collapsesAnInListWithFiftyThousandPlaceholdersWithoutStackOverflow() {
+        // found by the SonarQube gate (rule S5998, step B15): the repeated group of the earlier pattern recursed once
+        // per placeholder and threw StackOverflowError from about 1 000 of them; PostgreSQL allows 65535 parameters
+        String sql = "select * from t where id in (?" + ", ?".repeat(49_999) + ")";
+        assertThat(StatementFingerprints.normalize(sql)).isEqualTo("select * from t where id in (?)");
+    }
 }

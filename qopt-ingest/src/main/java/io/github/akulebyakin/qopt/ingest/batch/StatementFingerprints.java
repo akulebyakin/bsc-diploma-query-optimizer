@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class StatementFingerprints {
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-    private static final Pattern IN_LIST = Pattern.compile("\\bin\\s*\\(\\s*\\?(?:\\s*,\\s*\\?)*\\s*\\)");
+    private static final Pattern IN_LIST = Pattern.compile("\\bin\\s*+\\(\\s*+\\?(?:\\s*+,\\s*+\\?)*+\\s*+\\)");
 
     private StatementFingerprints() {
     }
