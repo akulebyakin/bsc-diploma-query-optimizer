@@ -209,6 +209,8 @@ services:
       QOPT_API_ADMIN_CLIENT_SECRET: ${QOPT_API_ADMIN_CLIENT_SECRET:?set QOPT_API_ADMIN_CLIENT_SECRET}
       QOPT_ADMIN_USER: ${QOPT_ADMIN_USER:?set QOPT_ADMIN_USER (e-mail of the first administrator)}
       QOPT_ADMIN_PASSWORD: ${QOPT_ADMIN_PASSWORD:?set QOPT_ADMIN_PASSWORD}
+      # platform account that tokens of the client qopt-scripts act as (optional; empty = none)
+      QOPT_SCRIPTS_ACCOUNT_EMAIL: ${QOPT_SCRIPTS_ACCOUNT_EMAIL:-}
       QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
     volumes:
       - ${QOPT_SNAPSHOT_HOST_DIR:?set QOPT_SNAPSHOT_HOST_DIR (absolute folder of the database copies on the VM)}:/srv/qopt/snapshots:ro
@@ -223,7 +225,8 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          # 512M was killed by the kernel under 20 concurrent clients (load test of step B17)
+          memory: 768M
 
   qopt-ingest:
     <<: *java-service

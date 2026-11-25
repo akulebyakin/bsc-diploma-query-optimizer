@@ -143,6 +143,7 @@ Keycloak user in again until it signs out at Keycloak or the session expires. Ba
 | `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` | none | first administrator (e-mail, temporary password) |
 | `QOPT_SCRIPTS_ACCOUNT_EMAIL` | none | platform account of the `qopt-scripts` tokens |
 | `QOPT_REDIS_HOST`, `QOPT_REDIS_PORT`, `QOPT_REDIS_PASSWORD` | `localhost`, `6379`, none | session store |
+| `QOPT_VIRTUAL_THREADS` | `true` | request handling on virtual threads (ADR 0020); `false` only for the comparison in `docs/testing/load/README.md` |
 | `QOPT_SESSION_TIMEOUT` | `30m` | session timeout (ADR 0022 proposal) |
 | `QOPT_COOKIE_SECURE` | `true` | `Secure` flag of `SESSION` and `XSRF-TOKEN` |
 | `QOPT_API_PORT` | `8080` | API port |

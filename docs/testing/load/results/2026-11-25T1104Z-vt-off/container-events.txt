@@ -1,0 +1,4 @@
+2026-11-25T11:17:38Z oom qopt-api exit=
+2026-11-25T11:17:38Z die qopt-api exit=137
+2026-11-25T11:21:16Z oom qopt-ingest exit=
+2026-11-25T11:21:17Z die qopt-ingest exit=137

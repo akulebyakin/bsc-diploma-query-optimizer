@@ -10,3 +10,6 @@ build/
 .DS_Store
 # raw interview data and consent forms must never be committed
 private/
+
+# k6 time series of the stress phases (several MB each); the break-point tables derived from them are kept
+docs/testing/load/results/**/*-series.csv.gz

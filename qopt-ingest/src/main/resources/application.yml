@@ -7,7 +7,7 @@ spring:
     banner-mode: off
   threads:
     virtual:
-      enabled: true                         # ADR 0020: request handling on virtual threads
+      enabled: ${QOPT_VIRTUAL_THREADS:true} # ADR 0020: request handling on virtual threads (false: B17 comparison)
   datasource:
     url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
     # own login role qopt_ingest, member of svc_ingest (docs/database/security.md, migration V14)

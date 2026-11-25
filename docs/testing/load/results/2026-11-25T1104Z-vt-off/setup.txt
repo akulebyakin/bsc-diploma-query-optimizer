@@ -1,0 +1,23 @@
+date_utc=2026-11-25T11:06:10Z
+commit=d65d4617a12b6543d8c4c9520f080818ab2d51af (working tree with changes)
+images_tag=ec681497cf89
+image_qopt-api=sha256:eb4457557e8cae88b424a8dbd24234eb4fdd9bd7715f6fb170bfccafa37c699f
+image_qopt-ingest=sha256:05042f1af4fcbbd37b1f09f3a0452bcffdfc4d5794e572994366a18c45d49651
+image_qopt-worker=sha256:e109dd5c390cffd80297c80b34b16fd21da90ed3da26c56c8100511c22bb0e75
+k6_image=grafana/k6:1.0.0
+virtual_threads=off (qopt-api false, qopt-ingest false)
+compose_files=-f docker-compose.yml -f docker-compose.observability.yml
+java_tool_options_qopt_api=-XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError
+phases=reads ingest stress-reads stress-ingest
+host_cpus=4 host_memory=15 GiB kernel=6.18.44-fc-v880
+cpu_model=Intel(R) Xeon(R) Processor @ 2.30GHz
+docker=29.9.3
+read_project=1 ingest_project=2 verification=1 (DONE)
+reads start 2026-11-25T11:06:13Z
+reads end 2026-11-25T11:08:53Z k6_exit=0
+ingest start 2026-11-25T11:08:58Z
+ingest end 2026-11-25T11:11:39Z k6_exit=0
+stress-reads start 2026-11-25T11:12:20Z
+stress-reads end 2026-11-25T11:17:41Z k6_exit=99
+stress-ingest start 2026-11-25T11:18:27Z
+stress-ingest end 2026-11-25T11:21:19Z k6_exit=99

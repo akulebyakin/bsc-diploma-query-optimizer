@@ -28,7 +28,7 @@ import org.springframework.data.redis.serializer.RedisSerializationContext.Seria
  * null values, lifetimes from {@link CacheProperties}:
  * <ul>
  *   <li>{@value #RECORDED_REQUESTS}: recorded-request counts of a suggestion (Verify form), evicted by
- *       {@code VerificationCompleted};</li>
+ *       {@code VerificationCompleted} of a verification of that suggestion;</li>
  *   <li>{@value #LATEST_ANALYSIS}: latest analysis of a project, evicted by {@code AnalysisCompleted};</li>
  *   <li>{@value #ROLES}: the reference table {@code role} (operation {@code listRoles}), only the lifetime.</li>
  * </ul>

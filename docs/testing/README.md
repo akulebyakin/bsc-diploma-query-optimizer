@@ -34,7 +34,7 @@ files: [`strategy.md` section 10](strategy.md#10-criterion-map).
 | SPA end-to-end tests (Playwright, page objects) | `cd qopt-web && npm run build:demo && npm run test:e2e` | `qopt-web/playwright-report/` (CI), console |
 | Everything the SPA job of CI runs | `cd qopt-web && npm run verify && npm run test:coverage` | as above |
 | System test: production images on the Docker Compose stack, Keycloak sign-in, real ingest, analysis and verification (Playwright) | `scripts/docker/build-images.sh && scripts/system/system-test.sh` (section "System test") | console; on failure `qopt-web/test-results/system/` (traces) and `qopt-web/test-results/system-logs/` (service logs) |
-| Load test of the main read endpoints (k6, local only) | `scripts/testing/load/run.sh` | `docs/testing/load/` |
+| Load and stress test of the compose stack, virtual threads on and off (k6, local only, step B17) | `scripts/testing/load/run.sh` | `docs/testing/load/` |
 | Coverage summary of the whole repository | `python3 scripts/testing/coverage-summary.py` (after the two coverage runs) | console (Markdown) |
 | Test counts per module | `python3 scripts/testing/test-summary.py` (after `./mvnw verify`) | console (Markdown) |
 | Naming rule (`*Test` / `*IT`) | `scripts/testing/check-test-names.sh` | console |
