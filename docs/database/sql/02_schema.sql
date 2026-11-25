@@ -69,20 +69,26 @@ CREATE TABLE user_account (
     id            bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email         varchar(254) NOT NULL CHECK (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
     full_name     varchar(200) NOT NULL CHECK (btrim(full_name) <> ''),
-    -- only a bcrypt or Argon2id hash, optionally with the Spring Security prefix; plain text cannot match the pattern
-    password_hash varchar(255) NOT NULL CHECK (
+    -- only a bcrypt or Argon2id hash, optionally with the Spring Security prefix; plain text cannot match the pattern;
+    -- NULL for accounts that sign in through Keycloak (ADR 0019)
+    password_hash varchar(255) CHECK (
         password_hash ~ '^(\{bcrypt\})?\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$'
         OR password_hash ~ '^(\{argon2\})?\$argon2id\$v=19\$m=[0-9]+,t=[0-9]+,p=[0-9]+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$'),
     is_active     boolean      NOT NULL DEFAULT true,
     created_at    timestamptz  NOT NULL DEFAULT now(),
     updated_at    timestamptz  NOT NULL DEFAULT now(),
     last_login_at timestamptz,
+    -- subject (sub claim) of the linked Keycloak user (ADR 0019)
+    idp_subject   uuid,
+    CONSTRAINT user_account_idp_subject_uq UNIQUE (idp_subject),
     CHECK (updated_at >= created_at),
     CHECK (last_login_at IS NULL OR last_login_at >= created_at)
 );
 -- e-mail is the login name: unique regardless of letter case
 CREATE UNIQUE INDEX user_account_email_lower_uq ON user_account (lower(email));
 COMMENT ON TABLE user_account IS 'Platform users. Personal data: email, full_name (masked for app_read)';
+COMMENT ON COLUMN user_account.idp_subject IS 'Subject (sub claim) of the linked Keycloak user; NULL until the first sign-in through Keycloak';
+COMMENT ON COLUMN user_account.password_hash IS 'Hash of a password of the retired form sign-in (ADR 0009); NULL for accounts that sign in through Keycloak';
 
 CREATE TABLE user_role (
     user_id            bigint      NOT NULL REFERENCES user_account (id) ON DELETE CASCADE,
@@ -438,6 +444,8 @@ CREATE UNIQUE INDEX verification_run_one_active_uq ON verification_run (recommen
     WHERE status IN ('QUEUED', 'RUNNING');
 CREATE INDEX verification_run_recommendation_idx ON verification_run (recommendation_id, requested_at DESC);
 CREATE INDEX verification_run_snapshot_idx ON verification_run (snapshot_id);
+-- list of a project's verifications, newest first
+CREATE INDEX verification_run_project_requested_idx ON verification_run (project_id, requested_at DESC);
 -- the job worker picks the oldest waiting job
 CREATE INDEX verification_run_queue_idx ON verification_run (requested_at) WHERE status = 'QUEUED';
 

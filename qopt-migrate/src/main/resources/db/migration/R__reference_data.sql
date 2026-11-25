@@ -49,7 +49,8 @@ INSERT INTO verification_status (code, name, description, is_active) VALUES
     ('RUNNING', 'Running', 'Snapshot container started, replay in progress', true),
     ('DONE',    'Done',    'Finished, verdict stored', false),
     ('FAILED',  'Failed',  'Stopped by an error; see failure_reason', false),
-    ('REFUSED', 'Refused', 'Not started because a precondition failed, e.g. no snapshot; see failure_reason', false)
+    ('REFUSED', 'Refused', 'Not started because a precondition failed, e.g. no snapshot; see failure_reason', false),
+    ('CANCELLED', 'Cancelled', 'Cancelled by a user while it was queued; never started', false)
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, is_active = EXCLUDED.is_active;
 
 INSERT INTO verdict (code, name, description) VALUES

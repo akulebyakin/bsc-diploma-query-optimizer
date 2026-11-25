@@ -242,3 +242,19 @@ AS $$ SELECT left(p_email, 1) || '***@' || split_part(p_email, '@', 2) $$;
 CREATE FUNCTION mask_full_name(p_name text) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
 AS $$ SELECT string_agg(left(w, 1) || '.', ' ') FROM regexp_split_to_table(btrim(p_name), '\s+') AS w $$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 9. Refresh of the daily endpoint statistics (scheduled job of qopt-worker). The view is created WITH NO DATA, so the
+--    first refresh is a plain one; later refreshes are CONCURRENTLY and do not block readers.
+-- ---------------------------------------------------------------------------------------------
+CREATE FUNCTION refresh_endpoint_daily_stats() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF (SELECT c.relispopulated FROM pg_class c WHERE c.oid = 'public.mv_endpoint_daily_stats'::regclass) THEN
+        REFRESH MATERIALIZED VIEW CONCURRENTLY mv_endpoint_daily_stats;
+    ELSE
+        REFRESH MATERIALIZED VIEW mv_endpoint_daily_stats;
+    END IF;
+END $$;
+COMMENT ON FUNCTION refresh_endpoint_daily_stats() IS 'Refreshes mv_endpoint_daily_stats as its owner; executable by svc_worker only';
