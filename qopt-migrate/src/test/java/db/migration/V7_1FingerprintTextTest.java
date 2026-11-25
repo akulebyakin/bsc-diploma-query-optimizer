@@ -2,21 +2,28 @@ package db.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** The frozen fingerprint text of V7_1 (the equality with the platform's analysis is checked in qopt-platform). */
 class V7_1FingerprintTextTest {
 
+    static Stream<Arguments> statements() {
+        return Stream.of(
+                Arguments.of("SELECT  *\n FROM Owners WHERE id = ?", "select * from owners where id = ?"),
+                Arguments.of("  select 1  ", "select 1"),
+                Arguments.of("select \"Pet\".Name from \"Pet\"", "select \"Pet\".name from \"Pet\""),
+                Arguments.of("select * from v where pet_id IN (?, ?, ?)", "select * from v where pet_id in (?)"),
+                Arguments.of("select * from v where pet_id in(?)", "select * from v where pet_id in (?)"),
+                Arguments.of("select * from v where pet_id in ( ? ,? )", "select * from v where pet_id in (?)"));
+    }
+
     @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "SELECT  *\n FROM Owners WHERE id = ?|select * from owners where id = ?",
-            "  select 1  |select 1",
-            "select \"Pet\".Name from \"Pet\"|select \"Pet\".name from \"Pet\"",
-            "select * from v where pet_id IN (?, ?, ?)|select * from v where pet_id in (?)",
-            "select * from v where pet_id in(?)|select * from v where pet_id in (?)",
-            "select * from v where pet_id in ( ? ,? )|select * from v where pet_id in (?)"})
+    @MethodSource("statements")
     void fingerprintTextCollapsesWhitespaceLowersOutsideQuotesAndShortensInLists(String sql, String expected) {
         assertThat(V7_1__normalize_workload_data.fingerprintText(sql)).isEqualTo(expected);
     }
