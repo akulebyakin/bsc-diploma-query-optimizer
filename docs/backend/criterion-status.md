@@ -1,6 +1,6 @@
 # Back-end criterion: status and evidence
 
-State of `main` on 2026-11-25 (after steps B1-B11 and B13-B16; B12 and B17 see section 3). Each row names where the
+State of `main` on 2026-11-25 (after steps B1-B16; B17 see section 3). Each row names where the
 requirement is implemented and how it was checked. "Local" means `./mvnw -B -ntp verify` on JDK 25 with Docker in a
 development container (Testcontainers), with one excluded test method (`ReplayIT#indexVariantPrefixLikeWithTextPatternOps`,
 which needs cgroup v2 limits that nested Docker does not expose). GitHub Actions has not run any job yet (billing,
@@ -43,9 +43,12 @@ Deployment and runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-
 | Quality gates, coverage ≥ 80%, deploy only if all pass | JaCoCo 80%, Checkstyle, SpotBugs, SonarQube Community in CI (`scripts/ci/sonar-gate.sh`), scans; `deploy.yml` runs only after a fully green `ci` | Sonar gate OK in the producing session of B15 (coverage 90.1%, duplication 0.3%, 0 bugs, 0 vulnerabilities) | done; CI needs billing |
 
 ## 3. Open at the time of writing
-- **B12** SPA on the real API, separate browser and back-channel Keycloak addresses, system test against the compose
-  stack: in progress.
-- **B17** load and stress test of the stack: after B12.
+- **B12** (merged, PR #191): the SPA runs on the real API; `scripts/system/system-test.sh` signs in through Keycloak,
+  opens projects and problems and runs a verification to DONE on the compose stack (producing session: 6 of 6 passed);
+  CI job `system` added (not run on GitHub yet).
+- **B17** load and stress test of the stack: in progress.
+- **Worker resilience** (in progress): an `Error` in a Kafka listener of `qopt-worker` stops that listener until a
+  restart; the `LIKE ? ESCAPE` statement of PetClinic gets two parameter shapes and its verification is refused.
 - **Owner tasks** (`deployment.md` section 11.1): GitHub Actions billing; Coolify resource from `deploy/compose.prod.yml`;
   domain or `sslip.io` name; secrets in Coolify; GHCR read token; Telegram bot and chat; `NVD_API_KEY`; review the
   ADRs accepted under delegation (0028, 0029, amendments of 0024 and 0025) and the open Dependabot pull requests.
