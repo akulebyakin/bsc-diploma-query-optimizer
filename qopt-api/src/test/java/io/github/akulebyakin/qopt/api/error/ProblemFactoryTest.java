@@ -67,8 +67,9 @@ class ProblemFactoryTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"401, UNAUTHENTICATED", "403, FORBIDDEN", "404, NOT_FOUND", "405, VALIDATION_FAILED",
-            "415, VALIDATION_FAILED", "400, VALIDATION_FAILED", "500, INTERNAL", "503, INTERNAL"})
+    @CsvSource({"401, UNAUTHENTICATED", "403, FORBIDDEN", "404, NOT_FOUND", "405, METHOD_NOT_ALLOWED",
+            "406, NOT_ACCEPTABLE", "415, UNSUPPORTED_MEDIA_TYPE", "400, MALFORMED_REQUEST", "409, VALIDATION_FAILED",
+            "500, INTERNAL", "503, INTERNAL"})
     void codeForSpringStatuses(int status, ErrorCode code) {
         assertThat(ProblemFactory.codeForStatus(status)).isEqualTo(code);
     }

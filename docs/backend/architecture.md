@@ -221,7 +221,8 @@ another feature's `persistence` package; no class outside `config` and `security
 - Errors: one `@RestControllerAdvice` (extends `ResponseEntityExceptionHandler`) returns `application/problem+json`
   (RFC 9457) with `code`, optional `fieldErrors`, and `reference` = short trace ID; 500 never carries a stack trace or
   exception message. Domain exceptions carry an `ErrorCode` enum that knows its HTTP status
-  (422 `VALIDATION_FAILED` as in the contract, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 conflicts, 500 `INTERNAL`).
+  (422 `VALIDATION_FAILED` as in the contract, 400 `MALFORMED_REQUEST` for a body that is not JSON, 401
+  `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 405/406/415 with their own codes, 409 conflicts, 500 `INTERNAL`).
 - Pagination for growing lists (problems, suggestions, verifications, users): `page` (from 0) and `size`
   (default 50, maximum 200), stable sort with the ID as tie breaker; the list envelope gains a `page` object
   (`number`, `size`, `totalElements`, `totalPages`). Additive, so the SPA keeps working.

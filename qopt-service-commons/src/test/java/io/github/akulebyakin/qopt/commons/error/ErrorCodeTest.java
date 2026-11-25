@@ -53,7 +53,8 @@ class ErrorCodeTest {
     @ParameterizedTest
     @CsvSource({
             "UNAUTHENTICATED, 401", "ACCOUNT_DEACTIVATED, 403", "FORBIDDEN, 403",
-            "NOT_FOUND, 404", "VALIDATION_FAILED, 422", "PROJECT_NAME_TAKEN, 409", "DECISION_CONFLICT, 409",
+            "NOT_FOUND, 404", "VALIDATION_FAILED, 422", "MALFORMED_REQUEST, 400", "METHOD_NOT_ALLOWED, 405",
+            "NOT_ACCEPTABLE, 406", "UNSUPPORTED_MEDIA_TYPE, 415", "PROJECT_NAME_TAKEN, 409", "DECISION_CONFLICT, 409",
             "VERIFICATION_RUNNING, 409", "VERIFICATION_NOT_CANCELLABLE, 409", "NO_SNAPSHOT, 422", "NO_WORKLOAD, 422",
             "SNAPSHOT_EXISTS, 409", "SNAPSHOT_NOT_IN_FOLDER, 422", "SNAPSHOT_FORMAT, 422", "SNAPSHOT_VERSION, 422",
             "EMAIL_TAKEN, 409", "OWN_ACCOUNT, 409", "INTERNAL, 500"})
@@ -63,7 +64,7 @@ class ErrorCodeTest {
 
     @Test
     void everyCodeHasAnHttpErrorStatus() {
-        assertThat(ErrorCode.values()).hasSize(18)
+        assertThat(ErrorCode.values()).hasSize(22)
                 .allSatisfy(c -> assertThat(c.httpStatus()).isBetween(400, 599));
     }
 }
