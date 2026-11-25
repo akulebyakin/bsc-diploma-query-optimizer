@@ -56,6 +56,7 @@ public final class SnapshotDatabase implements AutoCloseable {
     static final String ADMIN = "qopt_admin";
     static final String ANALYSIS = "qopt_analysis";
     static final String READER = "qopt_reader";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final String DUMP_IN_CONTAINER = "/tmp/qopt-snapshot.dump";
     private static final Pattern DATABASE_NAME = Pattern.compile("[a-z][a-z0-9_]{0,62}");
     private static final Pattern DUMPED_FROM = Pattern.compile("Dumped from database version: (\\S+.*)");
@@ -208,6 +209,9 @@ public final class SnapshotDatabase implements AutoCloseable {
         CompletableFuture<Container.ExecResult> future = CompletableFuture.supplyAsync(() -> {
             try {
                 return container.execInContainer(command);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
@@ -337,7 +341,7 @@ public final class SnapshotDatabase implements AutoCloseable {
 
     private static String randomSecret() {
         byte[] bytes = new byte[18];
-        new SecureRandom().nextBytes(bytes);
+        SECURE_RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
     }
 

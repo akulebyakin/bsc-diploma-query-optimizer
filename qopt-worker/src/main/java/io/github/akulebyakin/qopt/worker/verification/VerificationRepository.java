@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -84,12 +85,12 @@ public class VerificationRepository {
      */
     public long request(Request r) {
         try {
-            return jdbc.queryForObject("""
+            return Objects.requireNonNull(jdbc.queryForObject("""
                     INSERT INTO verification_run (project_id, recommendation_id, snapshot_id, requested_by_user_id,
                                                   repetitions, warmup_runs, order_seed, synthesis_seed)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
                     r.projectId(), r.recommendationId(), r.snapshotId(), r.requestedByUserId(), r.repetitions(),
-                    r.warmupRuns(), r.orderSeed(), r.synthesisSeed());
+                    r.warmupRuns(), r.orderSeed(), r.synthesisSeed()), "INSERT ... RETURNING id returned no row");
         } catch (DuplicateKeyException e) {
             if (isActiveJobViolation(e)) {
                 throw new VerificationAlreadyActiveException(r.recommendationId(), e);
@@ -104,7 +105,11 @@ public class VerificationRepository {
                 && String.valueOf(sql.getMessage()).contains("verification_run_one_active_uq");
     }
 
-    /** Claims the oldest queued job; the same as {@code claimNext(Duration.ZERO)}. */
+    /**
+     * Claims the oldest queued job; the same as {@code claimNext(Duration.ZERO)}. Transactional itself: the call
+     * below goes to {@code this}, not through the transaction proxy.
+     */
+    @Transactional
     public Optional<Claimed> claimNext() {
         return claimNext(Duration.ZERO);
     }
