@@ -119,7 +119,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Architecture, ADRs 0016-0027, implementation plan (`docs/backend/architecture.md`, `docs/backend/implementation-plan.md`) (2026-11-25)
 - [x] Wave 1: B1 contract update (PR #160)
 - [x] Wave 1: B2 module skeleton, Java 25, `qopt-service-commons`, `qopt-migrate` (PR #159)
-- [ ] Wave 2: B3 service roles, grants, migrations V14-V17
+- [ ] Wave 2: B3 service roles, grants, migrations V14-V17 (implemented on `feat/b3-service-roles`, pull request open; tick on merge)
 - [ ] Wave 3: B4 `qopt-ingest`; B5 `qopt-worker`; B6 `qopt-api` foundation
 - [ ] Wave 4: B7 Keycloak security (B7 realm part done 2026-11-25: `deploy/keycloak/`, `docs/backend/keycloak.md`); B13 images and compose stack (B13 image part done 2026-11-25: `docker/java-service.Dockerfile`, `qopt-web/Dockerfile`, `scripts/docker/build-images.sh`, `docs/backend/deployment.md`)
 - [ ] Wave 5: B8 projects, copies, users; B9 problems, suggestions; B10 verifications, analyses; B14 observability (B14 configuration part done: `deploy/`, `docs/backend/observability.md`)
