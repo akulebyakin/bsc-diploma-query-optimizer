@@ -60,10 +60,19 @@ public abstract class AbstractPostgresIT {
     public static final String DB_ADMIN_USER = "app_admin";
     public static final String DB_APP_USER = "qopt_app";
     public static final String DB_REPORT_USER = "qopt_report";
+    /** Login roles of the three services (ADR 0017), members of svc_api, svc_ingest and svc_worker. */
+    public static final String DB_API_USER = "qopt_api";
+    public static final String DB_INGEST_USER = "qopt_ingest";
+    public static final String DB_WORKER_USER = "qopt_worker";
     // passwords of the platform roles: random per test JVM, like the values from .env in production
     public static final String DB_ADMIN_PASSWORD = randomPassword();
     public static final String DB_APP_PASSWORD = randomPassword();
     public static final String DB_REPORT_PASSWORD = randomPassword();
+    public static final String DB_API_PASSWORD = randomPassword();
+    public static final String DB_INGEST_PASSWORD = randomPassword();
+    public static final String DB_WORKER_PASSWORD = randomPassword();
+    /** Owner of the separate database keycloak (ADR 0019); the tests only check that it exists. */
+    public static final String DB_KEYCLOAK_PASSWORD = randomPassword();
 
     /** The single reference script that creates roles and database, also used by docker-compose.yml. */
     static final Path ROLES_SCRIPT = Path.of("..", "docs", "database", "sql", "01_roles.sql");
@@ -89,6 +98,10 @@ public abstract class AbstractPostgresIT {
                     "-v", "admin_password=" + DB_ADMIN_PASSWORD,
                     "-v", "app_password=" + DB_APP_PASSWORD,
                     "-v", "report_password=" + DB_REPORT_PASSWORD,
+                    "-v", "api_password=" + DB_API_PASSWORD,
+                    "-v", "ingest_password=" + DB_INGEST_PASSWORD,
+                    "-v", "worker_password=" + DB_WORKER_PASSWORD,
+                    "-v", "keycloak_password=" + DB_KEYCLOAK_PASSWORD,
                     "-f", "/qopt-sql/01_roles.sql");
             if (result.getExitCode() != 0) {
                 throw new IllegalStateException("01_roles.sql failed: " + result.getStderr());
@@ -164,6 +177,7 @@ public abstract class AbstractPostgresIT {
             s.execute("REVOKE ALL ON DATABASE " + name + " FROM PUBLIC");
             s.execute("GRANT CONNECT ON DATABASE " + name + " TO app_read");
             s.execute("GRANT TEMPORARY ON DATABASE " + name + " TO app_write");
+            s.execute("GRANT CONNECT ON DATABASE " + name + " TO svc_api, svc_ingest, svc_worker");
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
