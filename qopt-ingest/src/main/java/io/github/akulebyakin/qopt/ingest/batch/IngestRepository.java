@@ -1,22 +1,17 @@
-package io.github.akulebyakin.qopt.platform.ingest;
+package io.github.akulebyakin.qopt.ingest.batch;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-import io.github.akulebyakin.qopt.platform.analysis.Fingerprints;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
@@ -41,7 +36,8 @@ public class IngestRepository {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
 
-    IngestRepository(JdbcTemplate jdbc, JsonMapper json) {
+    /** Public for the qopt-platform test fixtures, which store batches through SQL until step B11. */
+    public IngestRepository(JdbcTemplate jdbc, JsonMapper json) {
         this.jdbc = jdbc;
         this.json = json;
     }
@@ -146,9 +142,9 @@ public class IngestRepository {
         TreeMap<String, String> textBySha = new TreeMap<>();
         TreeMap<String, String> fingerprintSqlByHash = new TreeMap<>();
         for (StatementEvent s : statements) {
-            textBySha.putIfAbsent(sha256(s.sql()), s.sql());
-            String fingerprintSql = Fingerprints.normalize(s.sql());
-            fingerprintSqlByHash.putIfAbsent(sha256(fingerprintSql), fingerprintSql);
+            textBySha.putIfAbsent(StatementFingerprints.sha256(s.sql()), s.sql());
+            String fingerprintSql = StatementFingerprints.normalize(s.sql());
+            fingerprintSqlByHash.putIfAbsent(StatementFingerprints.sha256(fingerprintSql), fingerprintSql);
         }
         Object hashes = array("varchar", fingerprintSqlByHash.keySet().toArray());
         jdbc.update("""
@@ -159,7 +155,7 @@ public class IngestRepository {
         List<String> shas = new ArrayList<>(textBySha.keySet());
         List<String> textFingerprints = new ArrayList<>();
         for (String sql : textBySha.values()) {
-            textFingerprints.add(Fingerprints.of(sql));
+            textFingerprints.add(StatementFingerprints.of(sql));
         }
         Object shaArray = array("varchar", shas.toArray());
         jdbc.update("""
@@ -194,15 +190,6 @@ public class IngestRepository {
             ps.setNull(index, Types.BIGINT);
         } else {
             ps.setLong(index, value);
-        }
-    }
-
-    static String sha256(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
         }
     }
 }

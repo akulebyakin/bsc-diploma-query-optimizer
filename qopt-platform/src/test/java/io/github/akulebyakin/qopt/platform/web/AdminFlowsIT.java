@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
+import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.UserAccountRepository;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
@@ -98,19 +98,19 @@ class AdminFlowsIT extends AbstractPostgresIT {
         assertThat(connection).contains("••••" + key.substring(key.length() - 4));
 
         // data arrive: S-03 with the counts
-        ingest(key, TestBatches.twoStatements()).andExpect(status().isAccepted());
+        ingest(key, TestBatches.twoStatements());
         String statusCard = mvc.perform(get("/projects/" + id + "/settings/connection/status").session(session)
                         .param("since", "0"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(statusCard).contains("First queries received: 2 queries from");
 
-        // a new key: the old one gets 401 at once, the new one works
+        // a new key: the old one stops matching at once, the new one works (the 401 itself is tested in qopt-ingest)
         String renewed = mvc.perform(post("/projects/" + id + "/settings/connection/key").session(session).with(csrf()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String newKey = keyOf(renewed);
         assertThat(newKey).isNotEqualTo(key);
-        ingest(key, TestBatches.twoStatements()).andExpect(status().isUnauthorized());
-        ingest(newKey, TestBatches.twoStatements()).andExpect(status().isAccepted());
+        assertThat(projectOfToken(key)).isEmpty();
+        assertThat(projectOfToken(newKey)).hasValue(id);
 
         assertThat(output.getAll()).doesNotContain(key).doesNotContain(newKey);
     }

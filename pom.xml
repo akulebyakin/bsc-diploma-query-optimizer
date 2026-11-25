@@ -20,6 +20,7 @@
     <module>qopt-replay</module>
     <module>qopt-service-commons</module>
     <module>qopt-migrate</module>
+    <module>qopt-ingest</module>
     <module>qopt-platform</module>
     <module>qopt-coverage</module>
   </modules>
@@ -103,6 +104,11 @@
       <dependency>
         <groupId>io.github.akulebyakin.qopt</groupId>
         <artifactId>qopt-migrate</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.akulebyakin.qopt</groupId>
+        <artifactId>qopt-ingest</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

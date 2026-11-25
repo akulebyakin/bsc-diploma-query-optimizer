@@ -17,8 +17,6 @@ import java.util.List;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
-import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
-import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
 import io.github.akulebyakin.qopt.platform.security.UserAdminService;
 import io.github.akulebyakin.qopt.platform.verification.SnapshotService;
@@ -47,7 +45,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  */
 // "test-admin-password" is a test-only value, not a real credential
 @WebMvcTest(properties = {"qopt.admin.user=admin@example.org", "qopt.admin.password=test-admin-password"})
-@Import({WebSliceSupport.class, IngestConfig.class, VerificationPagesTest.Fake.class})
+@Import({WebSliceSupport.class, VerificationPagesTest.Fake.class})
 class VerificationPagesTest {
 
     @TestConfiguration
@@ -69,9 +67,6 @@ class VerificationPagesTest {
 
     @MockitoBean
     ProjectService projects;
-
-    @MockitoBean
-    IngestRepository ingestRepository;
 
     @MockitoBean
     SnapshotService snapshotService;

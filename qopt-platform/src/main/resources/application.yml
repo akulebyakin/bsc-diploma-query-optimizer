@@ -28,9 +28,6 @@ qopt:
   admin:
     user: ${QOPT_ADMIN_USER:}
     password: ${QOPT_ADMIN_PASSWORD:}
-  ingest:
-    max-body-size: ${QOPT_INGEST_MAX_BODY_SIZE:8MB}
-    max-statements: ${QOPT_INGEST_MAX_STATEMENTS:5000}
   # PLAN.md Phase 2a steps 7 and 8. jdbc-url must point to a copy restored from a project snapshot, never to the
   # target database (ADR 0005); without it, full-scan detection and index recommendations are skipped
   analysis:

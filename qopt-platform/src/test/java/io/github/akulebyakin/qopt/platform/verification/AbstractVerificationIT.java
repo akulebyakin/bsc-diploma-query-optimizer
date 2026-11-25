@@ -1,6 +1,5 @@
 package io.github.akulebyakin.qopt.platform.verification;
 
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -9,7 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
+import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
 import io.github.akulebyakin.qopt.replay.Evidence;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
@@ -43,7 +42,7 @@ abstract class AbstractVerificationIT extends AbstractPostgresIT {
     /** A project with one CREATE_INDEX recommendation and one registered snapshot. */
     Ids setUpProject() throws Exception {
         String token = registerProject("petclinic");
-        ingest(token, TestBatches.twoStatements()).andExpect(status().isAccepted());
+        ingest(token, TestBatches.twoStatements());
         long project = jdbc.queryForObject("SELECT id FROM project", Long.class);
         long fingerprint = jdbc.queryForObject("SELECT min(id) FROM query_fingerprint", Long.class);
         long problem = jdbc.queryForObject("""

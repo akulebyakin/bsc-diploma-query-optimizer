@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.ingest;
+package io.github.akulebyakin.qopt.ingest.batch;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

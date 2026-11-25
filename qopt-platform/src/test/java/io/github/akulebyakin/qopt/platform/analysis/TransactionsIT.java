@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -16,6 +17,7 @@ import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
 
 /**
  * Transaction boundaries (docs/database/design.md section 4, GitHub issue #51): an ingest batch is stored completely
@@ -40,7 +42,7 @@ class TransactionsIT extends AbstractPostgresIT {
     void ingestBatchWithOneInvalidStatementStoresNothing() throws Exception {
         String token = registerProject("petclinic");
         SpikeBatches s = SpikeBatches.start();
-        ingest(token, SpikeBatches.ownerPage(s, "req-1")).andExpect(status().isAccepted());
+        ingest(token, SpikeBatches.ownerPage(s, "req-1"));
         Map<String, Integer> before = counts(WORKLOAD_TABLES);
 
         // a new batch with new SQL, endpoint and location; its last statement is invalid (blank endpoint)
@@ -49,8 +51,10 @@ class TransactionsIT extends AbstractPostgresIT {
         StatementEvent last = statements.remove(statements.size() - 1);
         statements.add(new StatementEvent(last.requestId(), " ", last.startedAtEpochMillis(), last.durationNanos(),
                 last.sql(), last.params(), last.location(), last.batchSize(), last.success()));
-        ingest(token, new EventBatch(valid.protocolVersion(), valid.appName(), valid.collectorVersion(),
-                valid.sentAtEpochMillis(), 0, statements)).andExpect(status().isBadRequest());
+        // the ingest service refuses it with 400 before storing (qopt-ingest); here the database check refuses it
+        assertThatThrownBy(() -> ingest(token, new EventBatch(valid.protocolVersion(), valid.appName(),
+                valid.collectorVersion(), valid.sentAtEpochMillis(), 0, statements)))
+                .isInstanceOf(DataAccessException.class);
         assertThat(counts(WORKLOAD_TABLES)).isEqualTo(before);
 
         // the same batch rejected by the database itself after the shared rows were already written
@@ -63,8 +67,9 @@ class TransactionsIT extends AbstractPostgresIT {
             withRejected.add(new StatementEvent("req-3", rejected.endpoint(), rejected.startedAtEpochMillis(),
                     rejected.durationNanos(), "select 'only in the rejected batch' from pets where id = ?",
                     rejected.params(), rejected.location(), 1, true));
-            ingest(token, new EventBatch(valid.protocolVersion(), valid.appName(), valid.collectorVersion(),
-                    valid.sentAtEpochMillis(), 0, withRejected)).andExpect(status().isInternalServerError());
+            assertThatThrownBy(() -> ingest(token, new EventBatch(valid.protocolVersion(), valid.appName(),
+                    valid.collectorVersion(), valid.sentAtEpochMillis(), 0, withRejected)))
+                    .isInstanceOf(DataAccessException.class);
         } finally {
             adminJdbc.execute("ALTER TABLE statement_event DROP CONSTRAINT it_reject_last");
         }
@@ -77,8 +82,8 @@ class TransactionsIT extends AbstractPostgresIT {
     void analysisRunThatFailsAfterWritingProblemsLeavesNothingOfThatRun() throws Exception {
         String token = registerProject("petclinic");
         SpikeBatches s = SpikeBatches.start();
-        ingest(token, SpikeBatches.ownerList(s, "req-abc", 3, 3, 3, 3, 2)).andExpect(status().isAccepted());
-        ingest(token, SpikeBatches.ownerList(s, "req-page3", 4, 4, 3, 3, 3)).andExpect(status().isAccepted());
+        ingest(token, SpikeBatches.ownerList(s, "req-abc", 3, 3, 3, 3, 2));
+        ingest(token, SpikeBatches.ownerList(s, "req-page3", 4, 4, 3, 3, 3));
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
         Map<String, Integer> before = counts(ANALYSIS_TABLES);
 

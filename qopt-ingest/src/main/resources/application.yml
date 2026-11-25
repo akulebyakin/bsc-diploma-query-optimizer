@@ -1,0 +1,88 @@
+# qopt-ingest (ADR 0017). Every setting can be overridden by an environment variable; qopt-ingest/README.md lists them.
+# No default passwords: the service refuses to connect when QOPT_DB_INGEST_PASSWORD is not set.
+spring:
+  application:
+    name: qopt-ingest
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: true                         # ADR 0020: request handling on virtual threads
+  datasource:
+    url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
+    # Interim value until step B3 is merged: the login role qopt_ingest (member of svc_ingest) does not exist yet,
+    # so the service connects as qopt_app. After B3 the default becomes qopt_ingest.
+    username: ${QOPT_DB_INGEST_USER:qopt_app}
+    password: ${QOPT_DB_INGEST_PASSWORD:}
+    hikari:
+      # explicit: virtual threads do not add database capacity (ADR 0020)
+      maximum-pool-size: ${QOPT_DB_INGEST_POOL_SIZE:10}
+  data:
+    redis:
+      host: ${QOPT_REDIS_HOST:localhost}
+      port: ${QOPT_REDIS_PORT:6379}
+      password: ${QOPT_REDIS_PASSWORD:}
+      timeout: ${QOPT_REDIS_TIMEOUT:2s}
+  cache:
+    type: redis
+    cache-names: projectByKeyDigest
+  kafka:
+    bootstrap-servers: ${QOPT_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # a request waits at most this long for broker metadata when Kafka is down; the batch is stored anyway
+        max.block.ms: ${QOPT_KAFKA_MAX_BLOCK_MS:5000}
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+
+server:
+  port: ${QOPT_INGEST_PORT:8080}
+  tomcat:
+    # With virtual threads the thread pool no longer bounds concurrent requests; each request buffers up to
+    # max-body-size, so the connection limit keeps the bound the platform had with 200 platform threads.
+    max-connections: ${QOPT_INGEST_MAX_CONNECTIONS:200}
+
+management:
+  server:
+    port: ${QOPT_MANAGEMENT_PORT:8081}      # never routed by the reverse proxy (ADR 0023)
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  tracing:
+    sampling:
+      probability: 1.0                      # ADR 0023: every request gets a trace ID; no exporter
+  metrics:
+    tags:
+      service: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+info:
+  service: ${spring.application.name}
+
+logging:
+  structured:
+    format:
+      console: ecs                          # ADR 0023: ECS JSON lines with traceId and spanId
+
+qopt:
+  ingest:
+    max-body-size: ${QOPT_INGEST_MAX_BODY_SIZE:8MB}
+    max-statements: ${QOPT_INGEST_MAX_STATEMENTS:5000}
+    key-cache:
+      ttl: ${QOPT_INGEST_KEY_CACHE_TTL:10m}
+    topics:
+      partitions: ${QOPT_KAFKA_TOPIC_PARTITIONS:1}
+      replicas: ${QOPT_KAFKA_TOPIC_REPLICAS:1}

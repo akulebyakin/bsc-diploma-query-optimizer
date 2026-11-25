@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.ingest;
+package io.github.akulebyakin.qopt.ingest.batch;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,12 +1,11 @@
 package io.github.akulebyakin.qopt.platform.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
 import java.util.List;
 
-import io.github.akulebyakin.qopt.platform.ingest.TestBatches;
+import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.platform.testsupport.AbstractPostgresIT;
 
 import org.junit.jupiter.api.Test;
@@ -24,7 +23,7 @@ class AnalysisStorageIT extends AbstractPostgresIT {
     @Test
     void nPlusOneFixWithoutParentTableIsStoredAndReadBack() throws Exception {
         String token = registerProject("petclinic");
-        ingest(token, TestBatches.twoStatements()).andExpect(status().isAccepted());
+        ingest(token, TestBatches.twoStatements());
         long projectId = jdbc.queryForObject("SELECT id FROM project", Long.class);
         String sql = TestBatches.VISITS_SQL;
         Problem problem = new Problem(null, Problem.N_PLUS_ONE, Problem.OPEN, null, Fingerprints.of(sql), sql, 12,

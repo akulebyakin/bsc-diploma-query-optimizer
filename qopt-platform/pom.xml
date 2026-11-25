@@ -108,6 +108,35 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <!-- the ingest endpoint moved to qopt-ingest (step B4). Tests that need collected statements store batches with
+           its repository through SQL (testsupport/AbstractPostgresIT), and IngestFingerprintTest compares its
+           fingerprint copy with the analysis. Without transitive dependencies, so that Kafka and Redis
+           auto-configuration stays off the platform's test class path. Until step B11 removes the platform. -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-ingest</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <!-- TestBatches -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-ingest</artifactId>
+      <version>${project.version}</version>
+      <type>test-jar</type>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
       <scope>test</scope>

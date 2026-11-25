@@ -23,8 +23,6 @@ import java.util.TreeSet;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisService;
 import io.github.akulebyakin.qopt.platform.analysis.ProblemBrowser;
-import io.github.akulebyakin.qopt.platform.ingest.IngestConfig;
-import io.github.akulebyakin.qopt.platform.ingest.IngestRepository;
 import io.github.akulebyakin.qopt.platform.project.Project;
 import io.github.akulebyakin.qopt.platform.project.ProjectService;
 import io.github.akulebyakin.qopt.platform.project.RegisteredProject;
@@ -69,7 +67,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 // "test-admin-password" is a test-only value, not a real credential
 @WebMvcTest(properties = {"qopt.admin.user=admin@example.org", "qopt.admin.password=test-admin-password"})
-@Import({WebSliceSupport.class, IngestConfig.class})
+@Import(WebSliceSupport.class)
 class OpenApiContractTest {
 
     private static final String BASE = "/api/v1";
@@ -111,9 +109,6 @@ class OpenApiContractTest {
 
     @MockitoBean
     ProjectService projects;
-
-    @MockitoBean
-    IngestRepository ingestRepository;
 
     @MockitoBean
     SnapshotService snapshotService;
