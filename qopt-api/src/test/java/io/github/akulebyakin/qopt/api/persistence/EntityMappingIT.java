@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.api.analysis.persistence.AnalysisRunEntity;
+import io.github.akulebyakin.qopt.api.problem.persistence.FullScanEvidenceEntity;
+import io.github.akulebyakin.qopt.api.problem.persistence.NPlusOneEvidenceEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemDetectionEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemListView;
@@ -19,6 +21,7 @@ import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationOverviewView;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationStatusEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.StatusHistoryEntity;
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
@@ -56,7 +59,9 @@ class EntityMappingIT extends AbstractApiIT {
             RecommendationEntity.class, IndexRecommendation.class, OrmFixRecommendation.class,
             RewriteRecommendation.class, StatusHistoryEntity.class, RecommendationOverviewView.class,
             VerificationRunEntity.class, VerificationVerdictEntity.class, VerificationSummaryView.class,
-            RoleEntity.class, VerificationMeasurementEntity.class, AnalysisRunEntity.class);
+            RoleEntity.class, VerificationMeasurementEntity.class, AnalysisRunEntity.class,
+            // step B9: evidence of the problem detail, the status row that a decision locks
+            NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class);
 
     @Autowired
     EntityManagerFactory entityManagerFactory;
@@ -93,7 +98,8 @@ class EntityMappingIT extends AbstractApiIT {
             IndexRecommendation.class, OrmFixRecommendation.class, RewriteRecommendation.class,
             StatusHistoryEntity.class, RecommendationOverviewView.class, VerificationRunEntity.class,
             VerificationVerdictEntity.class, VerificationSummaryView.class, RoleEntity.class,
-            VerificationMeasurementEntity.class, AnalysisRunEntity.class})
+            VerificationMeasurementEntity.class, AnalysisRunEntity.class,
+            NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class})
     void everyEntityReadsItsRowsAndEveryGetterWorks(Class<?> entity) {
         int read = inTransaction(em -> {
             List<?> rows = em.createQuery("SELECT e FROM " + entity.getSimpleName() + " e", entity).getResultList();

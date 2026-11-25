@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.api.verification.web.dto;
 
 import java.util.List;
 
+import io.github.akulebyakin.qopt.api.PageInfo;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 

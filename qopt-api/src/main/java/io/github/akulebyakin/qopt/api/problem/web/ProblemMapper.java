@@ -1,0 +1,51 @@
+package io.github.akulebyakin.qopt.api.problem.web;
+
+import java.util.List;
+
+import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
+import io.github.akulebyakin.qopt.api.problem.service.ProblemItem;
+import io.github.akulebyakin.qopt.api.problem.service.ProblemPage;
+import io.github.akulebyakin.qopt.api.problem.web.dto.FullScanEvidence;
+import io.github.akulebyakin.qopt.api.problem.web.dto.NPlusOneEvidence;
+import io.github.akulebyakin.qopt.api.PageInfo;
+import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemDetail;
+import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemList;
+import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemSummary;
+import io.github.akulebyakin.qopt.api.suggestion.web.dto.Suggestion;
+
+/** Maps service records of the problem feature to the contract's DTOs (hand-written, ADR 0021). */
+final class ProblemMapper {
+
+    private ProblemMapper() {
+    }
+
+    static ProblemList toList(ProblemPage page) {
+        return new ProblemList(page.items().stream().map(ProblemMapper::toSummary).toList(), page.hasQueries(),
+                page.fullScanSkipped(), new PageInfo(page.number(), page.size(), page.totalElements(),
+                        page.totalPages()));
+    }
+
+    static ProblemSummary toSummary(ProblemItem item) {
+        return new ProblemSummary(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
+                item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt());
+    }
+
+    /** The problem with the suggestions the suggestion feature mapped. */
+    static ProblemDetail toDetail(ProblemDetails details, List<Suggestion> suggestions) {
+        ProblemItem item = details.summary();
+        return new ProblemDetail(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
+                item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
+                details.projectId(), details.query(), details.readQuery(), details.callPath(),
+                toEvidence(details.nPlusOne()), toEvidence(details.fullScan()), suggestions, null);
+    }
+
+    static NPlusOneEvidence toEvidence(ProblemDetails.NPlusOneFacts facts) {
+        return facts == null ? null : new NPlusOneEvidence(facts.repeated(), facts.queriesInRequest(),
+                facts.threshold(), facts.affectedRequests(), facts.sequence());
+    }
+
+    static FullScanEvidence toEvidence(ProblemDetails.FullScanFacts facts) {
+        return facts == null ? null : new FullScanEvidence(facts.table(), facts.tableRows(), facts.planRows(),
+                facts.filter(), null);
+    }
+}

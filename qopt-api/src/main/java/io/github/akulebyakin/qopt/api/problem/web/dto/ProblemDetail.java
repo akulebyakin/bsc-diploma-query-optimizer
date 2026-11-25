@@ -1,0 +1,49 @@
+package io.github.akulebyakin.qopt.api.problem.web.dto;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.akulebyakin.qopt.api.suggestion.web.dto.Suggestion;
+import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+/**
+ * Schema {@code ProblemDetail} of {@code docs/api/openapi.yaml} (SCR-06): the fields of {@link ProblemSummary} and the
+ * evidence with the suggestions. The contract writes it as {@code allOf} of the summary and the extra fields; the
+ * record lists all fields, which is the same schema once the {@code allOf} is resolved.
+ */
+@Schema(name = "ProblemDetail")
+public record ProblemDetail(
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, ref = "#/components/schemas/ProblemType")
+        ProblemType type,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, ref = "#/components/schemas/ProblemStatus")
+        ProblemStatus status,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String summary,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, types = {"string", "null"}) String endpoint,
+        @Schema(types = {"string", "null"}, description = "e.g. OwnerController.processFindForm()")
+        String placeInCode,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long calls,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0", maximum = "1")
+        double shareOfTime,
+        double totalDurationMs,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long projectId,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Normalized SQL without values")
+        String query,
+        boolean isReadQuery,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<String> callPath,
+        @JsonInclude(JsonInclude.Include.NON_NULL) NPlusOneEvidence nPlusOne,
+        @JsonInclude(JsonInclude.Include.NON_NULL) FullScanEvidence fullScan,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<Suggestion> suggestions,
+        @Schema(types = {"string", "null"}) String noSuggestionReason) {
+
+    public ProblemDetail {
+        callPath = List.copyOf(callPath);
+        suggestions = List.copyOf(suggestions);
+    }
+}

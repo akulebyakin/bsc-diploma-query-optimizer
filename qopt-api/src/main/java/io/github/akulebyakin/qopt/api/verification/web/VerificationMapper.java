@@ -14,7 +14,7 @@ import io.github.akulebyakin.qopt.api.verification.service.VerificationView;
 import io.github.akulebyakin.qopt.api.verification.service.WorkloadOption;
 import io.github.akulebyakin.qopt.api.verification.web.dto.ConditionsInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.MeasurementInfo;
-import io.github.akulebyakin.qopt.api.verification.web.dto.PageInfo;
+import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.SnapshotInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.StatusChangeInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.SuggestionInfo;

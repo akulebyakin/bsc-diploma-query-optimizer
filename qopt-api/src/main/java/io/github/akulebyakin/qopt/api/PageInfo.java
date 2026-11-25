@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.api.verification.web.dto;
+package io.github.akulebyakin.qopt.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
