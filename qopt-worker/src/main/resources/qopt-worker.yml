@@ -27,6 +27,11 @@ spring:
         max.block.ms: ${QOPT_KAFKA_MAX_BLOCK_MS:5000}
     listener:
       ack-mode: record
+      # trace context from the traceparent header of each record, so the worker's log lines carry the trace ID of the
+      # request that caused the event (ADR 0023)
+      observation-enabled: true
+    template:
+      observation-enabled: true
   # the platform's Flyway job (qopt-migrate) owns the schema; the worker never migrates
   flyway:
     enabled: false
@@ -46,6 +51,17 @@ management:
     health:
       probes:
         enabled: true
+  metrics:
+    distribution:
+      # buckets for the quantile panels of the pipeline dashboard (docs/backend/observability.md section 2.1)
+      percentiles-histogram:
+        http.server.requests: true
+        qopt.analysis.duration: true
+        qopt.verification.duration: true
+  # 100% sampling and ECS logs are also the defaults of qopt-service-commons; stated here for the reader
+  tracing:
+    sampling:
+      probability: 1.0
 
 logging:
   structured:

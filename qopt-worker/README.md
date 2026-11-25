@@ -67,4 +67,5 @@ ingest endpoint. Unit and property tests of the analysis logic, PIT targets as i
 `PetClinicAnalysisIT` (analysis end to end), `AnalysisCopyIT` (snapshot restore), `VerificationIT` (claims, stored
 results), `VerificationWorkflowIT` (event → real replay → DONE → `verification.completed`), `WorkerEventsIT`
 (duplicate events, automatic analysis at most once per interval, dead-letter topic, meters on the management port),
-`SweepWithoutKafkaIT` (Kafka down, the sweep runs the job).
+`WorkerObservabilityIT` (every meter of the dashboards and alerts before the first job, ECS log lines with the trace ID
+of the event's `traceparent` header), `SweepWithoutKafkaIT` (Kafka down, the sweep runs the job).

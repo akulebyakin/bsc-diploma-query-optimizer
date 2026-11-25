@@ -50,4 +50,15 @@ class WorkerMetricsTest {
         assertThat(meters.get("qopt.verification.queue.depth").gauge().value()).isEqualTo(4);
         assertThat(meters.get("qopt.verification.queue.depth").gauge().value()).isNaN();
     }
+
+    @Test
+    void everySeriesTheWorkerProducesExistsBeforeTheFirstEvent() {
+        assertThat(meters.get("qopt.analysis.duration").timers()).hasSize(AnalysisObserver.Trigger.values().length);
+        assertThat(meters.get("qopt.verification.duration").timers()).hasSize(WorkerMetrics.WORKER_STATUSES.size());
+        // DONE with each of the four verdicts, FAILED and REFUSED without a verdict
+        assertThat(meters.get("qopt.verification").counters()).hasSize(VerdictCode.values().length + 2)
+                .allSatisfy(counter -> assertThat(counter.count()).isZero());
+        assertThat(meters.get("qopt.verification").tags("status", "REFUSED", "verdict", WorkerMetrics.NO_VERDICT)
+                .counter()).isNotNull();
+    }
 }

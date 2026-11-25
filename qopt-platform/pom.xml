@@ -70,6 +70,15 @@
           <groupId>io.micrometer</groupId>
           <artifactId>micrometer-registry-prometheus</artifactId>
         </exclusion>
+        <!-- the worker's tracing (B14) would switch this application to ECS logs -->
+        <exclusion>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>io.micrometer</groupId>
+          <artifactId>micrometer-tracing-bridge-otel</artifactId>
+        </exclusion>
       </exclusions>
     </dependency>
     <dependency>
