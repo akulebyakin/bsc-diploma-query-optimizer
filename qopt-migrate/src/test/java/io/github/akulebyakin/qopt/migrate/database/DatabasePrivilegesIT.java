@@ -3,16 +3,24 @@ package io.github.akulebyakin.qopt.migrate.database;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import io.github.akulebyakin.qopt.migrate.testsupport.AbstractMigratedDatabaseIT;
 
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -21,10 +29,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 
 /**
- * Access rights of V12 (docs/database/security.md, GitHub issue #49), checked as the real login roles: the read-only
- * role {@code qopt_report} ({@code sql/91_check_read_role.sql}), the application role {@code qopt_app}, the
- * superuser rule and default privileges ({@code sql/92_check_admin_and_superuser.sql}), and a guard that every table
- * has an explicit access decision. Needs Docker.
+ * Access rights of V12 and V14 to V16 (docs/database/security.md, GitHub issue #49, ADR 0017), checked as the real
+ * login roles: the read-only role {@code qopt_report} ({@code sql/91_check_read_role.sql}), the application role
+ * {@code qopt_app}, the service roles {@code qopt_api}, {@code qopt_ingest} and {@code qopt_worker}
+ * ({@code sql/93_check_service_roles.sql}), the superuser rule and default privileges
+ * ({@code sql/92_check_admin_and_superuser.sql}), and guards that every table has an explicit access decision for the
+ * platform roles and for each service. Needs Docker.
  */
 class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
 
@@ -81,8 +91,97 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("audit_log", Access.READ_ONLY),
             Map.entry("flyway_schema_history", Access.MIGRATIONS_ONLY)));
 
+
+    /**
+     * Exact rights of one service group role on a table or view: space-separated privileges, table-level ones as
+     * {@code SELECT}, column-level ones as {@code UPDATE(col1,col2)}. Empty = no rights.
+     */
+    record Rights(String api, String ingest, String worker) {
+
+        String of(String group) {
+            return switch (group) {
+                case "svc_api" -> api;
+                case "svc_ingest" -> ingest;
+                case "svc_worker" -> worker;
+                default -> throw new IllegalArgumentException(group);
+            };
+        }
+    }
+
+    static final String READ = "SELECT";
+    static final String NONE = "";
+    static final List<String> SERVICE_GROUPS = List.of("svc_api", "svc_ingest", "svc_worker");
+
+    /**
+     * The per-service access decision (V14 to V16) for EVERY table and view of the schema. A migration that adds a
+     * table or view must add it here; otherwise {@link #everyRelationHasAServiceDecision} fails. Services get no
+     * default privileges, so a missing grant shows up as a difference in {@link #serviceRolesHaveExactlyTheDecidedRights}.
+     */
+    static final Map<String, Rights> SERVICE_DECISIONS = new TreeMap<>(Map.ofEntries(
+            Map.entry("role", new Rights(READ, READ, READ)),
+            Map.entry("problem_type", new Rights(READ, READ, READ)),
+            Map.entry("problem_status", new Rights(READ, READ, READ)),
+            Map.entry("recommendation_kind", new Rights(READ, READ, READ)),
+            Map.entry("recommendation_status", new Rights(READ, READ, READ)),
+            Map.entry("recommendation_status_transition", new Rights(READ, READ, READ)),
+            Map.entry("verification_status", new Rights(READ, READ, READ)),
+            Map.entry("verdict", new Rights(READ, READ, READ)),
+            Map.entry("user_account", new Rights(
+                    "SELECT(created_at,email,full_name,id,idp_subject,is_active,last_login_at,updated_at)"
+                            + " INSERT(email,full_name,idp_subject,is_active)"
+                            + " UPDATE(email,full_name,idp_subject,is_active,last_login_at,updated_at)",
+                    NONE, NONE)),
+            Map.entry("user_role", new Rights("SELECT INSERT DELETE", NONE, NONE)),
+            Map.entry("project", new Rights("SELECT INSERT UPDATE", "SELECT(id,token_sha256)",
+                    "SELECT(created_at,created_by_user_id,id,name,updated_at)")),
+            Map.entry("database_snapshot", new Rights("SELECT INSERT", NONE, READ)),
+            Map.entry("ingest_batch", new Rights(READ, "SELECT INSERT", READ)),
+            Map.entry("endpoint", new Rights(READ, "SELECT INSERT", READ)),
+            Map.entry("code_location", new Rights(READ, "SELECT INSERT", READ)),
+            Map.entry("query_fingerprint", new Rights(READ, "SELECT INSERT", READ)),
+            Map.entry("statement_text", new Rights(READ, "SELECT INSERT", READ)),
+            Map.entry("statement_event", new Rights(READ, "SELECT INSERT", READ)),
+            Map.entry("analysis_run", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
+            Map.entry("problem", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
+            Map.entry("problem_detection", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("n_plus_one_evidence", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("full_scan_evidence", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("recommendation", new Rights("SELECT UPDATE(status)", NONE, "SELECT INSERT UPDATE")),
+            Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
+            Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
+            Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
+            Map.entry("recommendation_status_history", new Rights(READ, NONE, NONE)),
+            Map.entry("verification_run", new Rights("SELECT INSERT UPDATE(status)", NONE,
+                    "SELECT UPDATE(batch_form,cpu_limit,evidence,failure_reason,finished_at,image_digest,latency_ms,"
+                            + "memory_limit_mb,order_seed,repetitions,started_at,status,synthesis_seed,warmup_runs)")),
+            Map.entry("verification_measurement", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("verification_verdict", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("audit_log", new Rights(NONE, NONE, NONE)),
+            Map.entry("flyway_schema_history", new Rights(NONE, NONE, NONE)),
+            Map.entry("v_user_account_masked", new Rights(READ, NONE, NONE)),
+            Map.entry("v_problem_list", new Rights(READ, NONE, NONE)),
+            Map.entry("v_verification_summary", new Rights(READ, NONE, NONE)),
+            Map.entry("v_recommendation_overview", new Rights(READ, NONE, NONE)),
+            Map.entry("mv_endpoint_daily_stats", new Rights(READ, NONE, NONE))));
+
+    /** Functions and procedures each service group may execute; every other routine is denied to all three. */
+    static final Map<String, Set<String>> SERVICE_ROUTINES = Map.of(
+            "svc_api", Set.of("mask_email(text)", "mask_full_name(text)", "current_platform_user_id()"),
+            "svc_ingest", Set.of(),
+            "svc_worker", Set.of("complete_analysis_run(bigint)", "refresh_endpoint_daily_stats()"));
+
     static final JdbcTemplate report = new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(),
             platformJdbcUrl(), DB_REPORT_USER, DB_REPORT_PASSWORD));
+
+    /** A platform database with the demo data (R__test_data.sql), for the service roles' behaviour checks. */
+    static String servicesUrl;
+
+    @BeforeAll
+    static void databaseWithTestData() {
+        servicesUrl = createPlatformDatabase("qopt_service_rights");
+        Flyway.configure().dataSource(servicesUrl, DB_ADMIN_USER, DB_ADMIN_PASSWORD)
+                .locations("classpath:db/migration", "classpath:db/testdata").load().migrate();
+    }
 
     private static void denied(Runnable call) {
         assertThatThrownBy(call::run).rootCause().isInstanceOf(SQLException.class)
@@ -184,15 +283,17 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
         }
     }
 
+    static final List<String> PLATFORM_ROLES = List.of("app_admin", "app_read", "app_write", "qopt_app",
+            "qopt_report", "svc_api", "svc_ingest", "svc_worker", "qopt_api", "qopt_ingest", "qopt_worker", "keycloak");
+
     @Test
     void noPlatformRoleIsASuperuser() {
-        List<Map<String, Object>> roles = adminJdbc.queryForList("""
-                SELECT rolname FROM pg_roles
-                WHERE rolname IN ('app_admin', 'app_read', 'app_write', 'qopt_app', 'qopt_report')
-                  AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls)""");
+        String in = PLATFORM_ROLES.stream().map(r -> "'" + r + "'").collect(Collectors.joining(", "));
+        List<Map<String, Object>> roles = adminJdbc.queryForList("SELECT rolname FROM pg_roles WHERE rolname IN ("
+                + in + ") AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication)");
         assertThat(roles).isEmpty();
-        assertThat(adminJdbc.queryForObject("SELECT count(*) FROM pg_roles WHERE rolname IN"
-                + " ('app_admin', 'app_read', 'app_write', 'qopt_app', 'qopt_report')", Integer.class)).isEqualTo(5);
+        assertThat(adminJdbc.queryForObject("SELECT count(*) FROM pg_roles WHERE rolname IN (" + in + ")",
+                Integer.class)).isEqualTo(PLATFORM_ROLES.size());
     }
 
     @Test
@@ -205,6 +306,10 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             assertThat(privilege("app_write", "it_new_object", "DELETE")).isTrue();
             assertThat(privilege("app_read", "it_new_object", "INSERT")).isFalse();
             assertThat(privilege("app_write", "it_new_object", "TRUNCATE")).isFalse();
+            // the services get nothing by default: each migration grants them explicitly (V14)
+            for (String group : SERVICE_GROUPS) {
+                assertThat(actualRights(group, "it_new_object")).as(group).isEmpty();
+            }
             jdbc.update("INSERT INTO it_new_object (note) VALUES ('sequence usable by the application')");
             assertThat(report.queryForObject("SELECT count(*) FROM it_new_object", Integer.class)).isEqualTo(1);
             // ... and the guard notices the table has no decision yet
@@ -225,6 +330,249 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             denied(() -> jdbc.queryForObject("SELECT it_new_function()", Integer.class));
         } finally {
             adminJdbc.execute("DROP FUNCTION it_new_function()");
+        }
+    }
+
+    // ------------------------------------------------------------------ service roles (V14 to V16, ADR 0017)
+
+    @Test
+    void everyRelationHasAServiceDecision() {
+        Set<String> relations = Set.copyOf(adminJdbc.queryForList("""
+                SELECT relname FROM pg_class
+                WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'v', 'm')""", String.class));
+        assertThat(relations).as("tables and views without a decision in DatabasePrivilegesIT.SERVICE_DECISIONS")
+                .isSubsetOf(SERVICE_DECISIONS.keySet());
+        assertThat(SERVICE_DECISIONS.keySet()).as("decisions for relations that no longer exist")
+                .isSubsetOf(relations);
+        assertThat(DECISIONS.keySet()).as("every table decided for the platform roles is decided for the services")
+                .isSubsetOf(SERVICE_DECISIONS.keySet());
+    }
+
+    /** Table- and column-level rights of a group role on a relation, in the notation of {@link Rights}. */
+    private static Set<String> actualRights(String group, String relation) {
+        Set<String> rights = new TreeSet<>(adminJdbc.queryForList("""
+                SELECT a.privilege_type FROM pg_class c, aclexplode(c.relacl) a
+                WHERE c.oid = ?::regclass AND a.grantee = ?::regrole""", String.class, "public." + relation, group));
+        adminJdbc.query("""
+                SELECT a.privilege_type, string_agg(att.attname, ',' ORDER BY att.attname) AS columns
+                  FROM pg_attribute att, aclexplode(att.attacl) a
+                 WHERE att.attrelid = ?::regclass AND a.grantee = ?::regrole AND att.attnum > 0
+                   AND NOT att.attisdropped
+                 GROUP BY a.privilege_type""",
+                (ResultSet rs) -> {
+                    rights.add(rs.getString(1) + "(" + rs.getString(2) + ")");
+                }, "public." + relation, group);
+        return rights;
+    }
+
+    private static Set<String> expectedRights(String decision) {
+        return decision.isBlank() ? Set.of() : new TreeSet<>(Arrays.asList(decision.trim().split("\\s+")));
+    }
+
+    static Stream<Arguments> serviceDecisions() {
+        return SERVICE_DECISIONS.entrySet().stream().flatMap(e -> SERVICE_GROUPS.stream()
+                .map(group -> Arguments.of(e.getKey(), group, e.getValue().of(group))));
+    }
+
+    @ParameterizedTest(name = "{0}: {1} {2}")
+    @MethodSource("serviceDecisions")
+    void serviceRolesHaveExactlyTheDecidedRights(String relation, String group, String decision) {
+        assertThat(actualRights(group, relation)).as("%s on %s", group, relation)
+                .containsExactlyInAnyOrderElementsOf(expectedRights(decision));
+    }
+
+    @Test
+    void serviceRolesExecuteOnlyTheDecidedRoutines() {
+        List<String> routines = adminJdbc.queryForList(
+                "SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace",
+                String.class);
+        assertThat(routines).contains("refresh_endpoint_daily_stats()");
+        for (String group : SERVICE_GROUPS) {
+            Set<String> executable = routines.stream()
+                    .filter(r -> Boolean.TRUE.equals(adminJdbc.queryForObject(
+                            "SELECT has_function_privilege(?, ?::regprocedure, 'EXECUTE')", Boolean.class, group, r)))
+                    .collect(Collectors.toSet());
+            assertThat(executable).as(group).containsExactlyInAnyOrderElementsOf(SERVICE_ROUTINES.get(group));
+        }
+    }
+
+    @Test
+    void loginRolesOfTheServicesBelongOnlyToTheirGroup() {
+        for (String[] pair : new String[][] {{"qopt_api", "svc_api"}, {"qopt_ingest", "svc_ingest"},
+                {"qopt_worker", "svc_worker"}}) {
+            assertThat(adminJdbc.queryForList("""
+                    SELECT g.rolname FROM pg_auth_members m
+                    JOIN pg_roles g ON g.oid = m.roleid JOIN pg_roles u ON u.oid = m.member
+                    WHERE u.rolname = ?""", String.class, pair[0])).as(pair[0]).containsExactly(pair[1]);
+            assertThat(adminJdbc.queryForObject("SELECT rolcanlogin FROM pg_roles WHERE rolname = ?", Boolean.class,
+                    pair[1])).as(pair[1] + " can log in").isFalse();
+        }
+        // no temporary tables for the services, no access to the Keycloak database
+        for (String role : List.of("qopt_api", "qopt_ingest", "qopt_worker")) {
+            assertThat(adminJdbc.queryForObject("SELECT has_database_privilege(?, 'qopt', 'CONNECT')",
+                    Boolean.class, role)).isTrue();
+            assertThat(adminJdbc.queryForObject("SELECT has_database_privilege(?, 'qopt', 'TEMPORARY')",
+                    Boolean.class, role)).isFalse();
+            assertThat(adminJdbc.queryForObject("SELECT has_database_privilege(?, 'keycloak', 'CONNECT')",
+                    Boolean.class, role)).isFalse();
+        }
+    }
+
+    @Test
+    void keycloakHasItsOwnDatabaseAndNoAccessToThePlatformDatabase() {
+        assertThat(adminJdbc.queryForObject(
+                "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'keycloak'", String.class))
+                .isEqualTo("keycloak");
+        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege('keycloak', 'qopt', 'CONNECT')",
+                Boolean.class)).isFalse();
+        assertThat(adminJdbc.queryForObject("SELECT has_database_privilege('qopt_app', 'keycloak', 'CONNECT')",
+                Boolean.class)).isFalse();
+    }
+
+    /**
+     * Runs statements as a login role in the database with demo data, in one transaction that is rolled back, and
+     * returns the first column of the first row of the last statement (or its update count).
+     */
+    private static Object as(String user, String password, String... statements) throws SQLException {
+        try (Connection c = DriverManager.getConnection(servicesUrl, user, password)) {
+            c.setAutoCommit(false);
+            try (Statement s = c.createStatement()) {
+                Object last = null;
+                for (String sql : statements) {
+                    if (s.execute(sql)) {
+                        try (ResultSet rs = s.getResultSet()) {
+                            last = rs.next() ? rs.getObject(1) : null;
+                        }
+                    } else {
+                        last = s.getUpdateCount();
+                    }
+                }
+                return last;
+            } finally {
+                c.rollback();
+            }
+        }
+    }
+
+    private static void deniedAs(String user, String password, String sql) {
+        assertThatThrownBy(() -> as(user, password, sql)).as("%s: %s", user, sql).isInstanceOf(SQLException.class)
+                .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("42501");
+    }
+
+    @Test
+    void ingestRoleStoresWorkloadAndCannotReadUsersOrAnalysis() throws SQLException {
+        assertThat(as(DB_INGEST_USER, DB_INGEST_PASSWORD,
+                "SELECT count(*) FROM project WHERE token_sha256 = sha256('unknown')")).isEqualTo(0L);
+        assertThat(as(DB_INGEST_USER, DB_INGEST_PASSWORD, """
+                INSERT INTO endpoint (project_id, name) SELECT id, 'GET /it' FROM project ORDER BY id LIMIT 1
+                ON CONFLICT (project_id, name) DO NOTHING RETURNING id""")).isNotNull();
+        for (String denied : List.of(
+                "SELECT count(*) FROM user_account",
+                "SELECT email FROM user_account",
+                "SELECT name FROM project",
+                "SELECT count(*) FROM problem",
+                "SELECT count(*) FROM v_problem_list",
+                "UPDATE endpoint SET name = 'x'",
+                "DELETE FROM statement_event",
+                "TRUNCATE statement_event",
+                "INSERT INTO analysis_run (project_id, started_at, finished_at, statements, requests,"
+                        + " n_plus_one_threshold, full_scan_row_threshold, full_scan_status, plans_explained,"
+                        + " plans_failed) SELECT id, now(), now(), 0, 0, 10, 10000, 'SKIPPED', 0, 0 FROM project",
+                "CALL complete_analysis_run(1)",
+                "SELECT refresh_endpoint_daily_stats()",
+                "CREATE TEMPORARY TABLE it_tmp (id int)")) {
+            deniedAs(DB_INGEST_USER, DB_INGEST_PASSWORD, denied);
+        }
+    }
+
+    @Test
+    void workerRoleRunsAVerificationToItsVerdictAndRefreshesTheStatistics() throws SQLException {
+        // claim the queued job, add a measurement, store the verdict: the triggers finish the job and mark the
+        // recommendation VERIFIED, all with the worker's rights
+        Object status = as(DB_WORKER_USER, DB_WORKER_PASSWORD,
+                "UPDATE verification_run SET status = 'RUNNING', started_at = now() WHERE status = 'QUEUED'",
+                """
+                INSERT INTO verification_measurement (verification_run_id, sequence_no, variant, is_warmup,
+                                                      duration_ns, statement_count)
+                SELECT id, 1, 'BEFORE', false, 1000, 1 FROM verification_run WHERE status = 'RUNNING'""",
+                """
+                INSERT INTO verification_verdict (verification_run_id, verdict, ratio, ci_lower, ci_upper, welch_df,
+                                                  baseline_cv, harmful)
+                SELECT id, 'IMPROVES', 0.5, 0.4, 0.6, 10, 0.01, false FROM verification_run WHERE status = 'RUNNING'
+                RETURNING verification_run_id""",
+                """
+                SELECT v.status || '/' || r.status FROM verification_run v JOIN recommendation r
+                    ON r.id = v.recommendation_id
+                WHERE v.id = (SELECT max(verification_run_id) FROM verification_verdict)""");
+        assertThat(status).isEqualTo("DONE/VERIFIED");
+        // the first refresh of the view created WITH NO DATA is a plain one, the second runs CONCURRENTLY
+        assertThat(as(DB_WORKER_USER, DB_WORKER_PASSWORD, "SELECT refresh_endpoint_daily_stats()",
+                "SELECT refresh_endpoint_daily_stats()", "SELECT 'refreshed'")).isEqualTo("refreshed");
+        // the procedure is executable: an unknown run fails with its own error, not with "permission denied"
+        assertThatThrownBy(() -> as(DB_WORKER_USER, DB_WORKER_PASSWORD, "CALL complete_analysis_run(-1)"))
+                .isInstanceOf(SQLException.class).extracting(e -> ((SQLException) e).getSQLState())
+                .isEqualTo("P0002");
+        for (String denied : List.of(
+                "UPDATE user_role SET role_code = 'DBA'",
+                "SELECT count(*) FROM user_account",
+                "SELECT token_sha256 FROM project",
+                "SELECT id FROM project ORDER BY id LIMIT 1 FOR UPDATE",
+                "UPDATE verification_run SET recommendation_id = recommendation_id",
+                "UPDATE verification_run SET requested_by_user_id = NULL",
+                "UPDATE verification_measurement SET duration_ns = 1",
+                "DELETE FROM verification_verdict",
+                "DELETE FROM problem",
+                "INSERT INTO endpoint (project_id, name) SELECT id, 'x' FROM project",
+                "INSERT INTO verification_run (project_id, recommendation_id, snapshot_id, order_seed, synthesis_seed)"
+                        + " SELECT project_id, recommendation_id, snapshot_id, 1, 1 FROM verification_run",
+                "SELECT count(*) FROM v_user_account_masked",
+                "SELECT count(*) FROM audit_log",
+                "REFRESH MATERIALIZED VIEW mv_endpoint_daily_stats",
+                "SELECT * FROM flyway_schema_history")) {
+            deniedAs(DB_WORKER_USER, DB_WORKER_PASSWORD, denied);
+        }
+    }
+
+    @Test
+    void apiRoleManagesUsersAndRequestsButNeverTouchesPasswordHashesOrResults() throws SQLException {
+        // an account created for a Keycloak user has no platform password (V16)
+        assertThat(as(DB_API_USER, DB_API_PASSWORD, """
+                INSERT INTO user_account (email, full_name, idp_subject)
+                VALUES ('kc.user@example.org', 'Keycloak User', '0b5f1c9e-3c1d-4d61-9a43-6f1e2f7d8a10')""",
+                "SELECT email || '/' || idp_subject FROM user_account WHERE email = 'kc.user@example.org'"))
+                .isEqualTo("kc.user@example.org/0b5f1c9e-3c1d-4d61-9a43-6f1e2f7d8a10");
+        // a queued verification can be cancelled; afterwards a new one of the same recommendation can be queued
+        assertThat(as(DB_API_USER, DB_API_PASSWORD,
+                "UPDATE verification_run SET status = 'CANCELLED' WHERE status = 'QUEUED'",
+                """
+                INSERT INTO verification_run (project_id, recommendation_id, snapshot_id, order_seed, synthesis_seed)
+                SELECT project_id, recommendation_id, snapshot_id, 1, 1 FROM verification_run
+                WHERE status = 'CANCELLED' RETURNING status""")).isEqualTo("QUEUED");
+        assertThat(as(DB_API_USER, DB_API_PASSWORD, "SELECT count(*) FROM v_user_account_masked")).isNotEqualTo(0L);
+        assertThat(as(DB_API_USER, DB_API_PASSWORD, "SELECT count(*) FROM v_problem_list")).isNotEqualTo(0L);
+        assertThat(as(DB_API_USER, DB_API_PASSWORD, "SELECT count(*) FROM v_recommendation_overview"))
+                .isNotEqualTo(0L);
+        for (String denied : List.of(
+                "SELECT password_hash FROM user_account",
+                "SELECT * FROM user_account",
+                "UPDATE user_account SET password_hash = NULL",
+                "DELETE FROM user_account",
+                "DELETE FROM project",
+                "UPDATE recommendation SET summary = 'x'",
+                "UPDATE verification_run SET failure_reason = 'x'",
+                "INSERT INTO verification_verdict (verification_run_id, verdict, ratio, ci_lower, ci_upper, welch_df,"
+                        + " baseline_cv, harmful) SELECT id, 'IMPROVES', 1, 1, 1, 1, 0, false FROM verification_run",
+                "INSERT INTO problem (project_id, problem_key, type, fingerprint_id)"
+                        + " SELECT project_id, repeat('a', 64), 'N_PLUS_ONE', id FROM query_fingerprint",
+                "INSERT INTO statement_event (project_id, batch_id, statement_text_id, started_at, duration_ns)"
+                        + " SELECT 1, 1, 1, now(), 1",
+                "SELECT count(*) FROM audit_log",
+                "SELECT refresh_endpoint_daily_stats()",
+                "REFRESH MATERIALIZED VIEW mv_endpoint_daily_stats",
+                "CALL complete_analysis_run(1)",
+                "TRUNCATE project",
+                "CREATE TABLE public.hack (id int)")) {
+            deniedAs(DB_API_USER, DB_API_PASSWORD, denied);
         }
     }
 }

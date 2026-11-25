@@ -26,7 +26,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 
-/** Reference tables of V5 and their rows from {@code R__reference_data.sql} (GitHub issue #43). Needs Docker. */
+/**
+ * Reference tables of V5 and their rows from {@code R__reference_data.sql} (GitHub issue #43; status {@code CANCELLED}
+ * of V17). Needs Docker.
+ */
 class ReferenceDataIT extends AbstractMigratedDatabaseIT {
 
     static Stream<Arguments> enumsAndTables() {
@@ -56,7 +59,9 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
         assertThat(count("recommendation_kind")).isEqualTo(3);
         assertThat(count("recommendation_status")).isEqualTo(4);
         assertThat(count("recommendation_status_transition")).isEqualTo(6);
-        assertThat(count("verification_status")).isEqualTo(5);
+        assertThat(count("verification_status")).isEqualTo(6);
+        assertThat(jdbc.queryForList("SELECT code FROM verification_status WHERE is_active", String.class))
+                .containsExactlyInAnyOrder("QUEUED", "RUNNING");
         assertThat(count("verdict")).isEqualTo(4);
         assertThat(jdbc.queryForMap("SELECT name, is_final FROM recommendation_status WHERE code = 'ACCEPTED'"))
                 .containsEntry("name", "Accepted").containsEntry("is_final", true);
