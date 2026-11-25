@@ -13,12 +13,14 @@ import java.util.HexFormat;
 
 import io.github.akulebyakin.qopt.migrate.MigrateApplication;
 import io.github.akulebyakin.qopt.worker.WorkerApplication;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -185,6 +187,15 @@ public abstract class AbstractWorkerIT {
     protected JsonMapper json;
 
     protected final WorkloadFixtures fixtures = new WorkloadFixtures(adminJdbc);
+
+    /**
+     * The analysis repository on the owner's connection, for the read models of the screens ({@code v_problem_list},
+     * {@code v_recommendation_overview}): those views belong to qopt-api (V14 grants them to {@code svc_api}), and the
+     * worker's role may not read them. The worker's own reads and writes use its injected repository.
+     */
+    protected AnalysisRepository readModelAsOwner() {
+        return new AnalysisRepository(adminJdbc, new DataSourceTransactionManager(adminJdbc.getDataSource()), json);
+    }
 
     @BeforeEach
     void emptyTables() {

@@ -81,7 +81,7 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(jdbc.queryForObject("SELECT snapshot_id FROM analysis_run", Long.class)).isNull();
 
         // US2.1: visits found; pets (5 repeats per page) is the known miss; owner page (6 visits) below threshold
-        List<Problem> nPlusOne = repository.problems(projectId, null, Problem.N_PLUS_ONE, null);
+        List<Problem> nPlusOne = readModelAsOwner().problems(projectId, null, Problem.N_PLUS_ONE, null);
         assertThat(nPlusOne).hasSize(1);
         Problem visits = nPlusOne.get(0);
         assertThat(visits.statementSql()).isEqualTo(Rows.VISITS_SQL);
@@ -98,7 +98,7 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(visits.shareOfEndpointTime()).isCloseTo(2.48 / 6.88, Offset.offset(1e-9));
 
         // US2.2: list and count statements scan owners (20,000 rows > 10,000); other scans use indexes
-        List<Problem> fullScans = repository.problems(projectId, null, Problem.FULL_SCAN, null);
+        List<Problem> fullScans = readModelAsOwner().problems(projectId, null, Problem.FULL_SCAN, null);
         assertThat(fullScans).hasSize(2);
         for (Problem p : fullScans) {
             assertThat(p.endpoint()).isEqualTo("GET /owners");
@@ -112,18 +112,18 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
                 .containsExactlyInAnyOrder(Rows.OWNERS_SQL, SpikeBatches.OWNERS_COUNT_SQL);
 
         // US5.1 filters
-        assertThat(repository.problems(projectId, "GET /owners/{ownerId}", null, null)).isEmpty();
-        assertThat(repository.problems(projectId, "GET /owners", null, Problem.OPEN)).hasSize(3);
+        assertThat(readModelAsOwner().problems(projectId, "GET /owners/{ownerId}", null, null)).isEmpty();
+        assertThat(readModelAsOwner().problems(projectId, "GET /owners", null, Problem.OPEN)).hasSize(3);
 
         // US3.1: text_pattern_ops, because the plain btree owners_last_name_idx already exists
-        List<Recommendation> indexes = repository.recommendations(projectId, null, Recommendation.CREATE_INDEX, null);
+        List<Recommendation> indexes = readModelAsOwner().recommendations(projectId, null, Recommendation.CREATE_INDEX, null);
         assertThat(indexes).hasSize(2).allSatisfy(r -> {
             assertThat(r.status()).isEqualTo("UNVERIFIED");
             assertThat(r.indexDdl()).isEqualTo(INDEX_DDL);
         });
 
         // US3.2: @BatchSize on the association behind visits.pet_id, IN (...) after-variant, nothing to index
-        List<Recommendation> fixes = repository.recommendations(projectId, visits.id(),
+        List<Recommendation> fixes = readModelAsOwner().recommendations(projectId, visits.id(),
                 Recommendation.N_PLUS_ONE_FIX, null);
         assertThat(fixes).hasSize(1);
         Recommendation fix = fixes.get(0);
@@ -183,9 +183,9 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
                 AnalysisRun second = analyze(projectId);
                 assertThat(second.fullScanProblems()).isZero();
                 assertThat(second.nPlusOneProblems()).isEqualTo(1);
-                assertThat(repository.problems(projectId, null, Problem.FULL_SCAN, Problem.OPEN)).isEmpty();
+                assertThat(readModelAsOwner().problems(projectId, null, Problem.FULL_SCAN, Problem.OPEN)).isEmpty();
                 // kept, with their recommendations, for the verification results that refer to them
-                assertThat(repository.problems(projectId, null, Problem.FULL_SCAN, Problem.NOT_DETECTED)).hasSize(2);
+                assertThat(readModelAsOwner().problems(projectId, null, Problem.FULL_SCAN, Problem.NOT_DETECTED)).hasSize(2);
                 // a problem found in run 1 and not in run 2 keeps its detection of run 1 (with evidence); the N+1
                 // problem found by both runs has two detections
                 assertThat(jdbc.queryForList("""
@@ -223,7 +223,7 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(count("problem")).isEqualTo(3);
         assertThat(count("recommendation")).isEqualTo(3);
         assertThat(count("analysis_run")).isEqualTo(2);
-        List<Problem> problems = repository.problems(projectId, null, null, null);
+        List<Problem> problems = readModelAsOwner().problems(projectId, null, null, null);
         assertThat(problems).hasSize(3);
         // ordered by share of endpoint time: visits N+1 (2.48 of 6.88 ms) first
         assertThat(problems.get(0).type()).isEqualTo("N_PLUS_ONE");
