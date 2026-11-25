@@ -1,0 +1,76 @@
+package io.github.akulebyakin.qopt.api.security;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
+import org.junit.jupiter.api.Test;
+
+import static io.github.akulebyakin.qopt.commons.reference.PlatformRole.ADMINISTRATOR;
+import static io.github.akulebyakin.qopt.commons.reference.PlatformRole.DBA;
+import static io.github.akulebyakin.qopt.commons.reference.PlatformRole.DEVELOPER;
+import static io.github.akulebyakin.qopt.commons.reference.PlatformRole.TECH_LEAD;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The matrix against the table of UX specification section 3.3, copied here independently, row by row (columns
+ * Developer, Tech lead, DBA, Administrator).
+ */
+class ActionTest {
+
+    static final Map<Action, Set<PlatformRole>> UX_SPEC_3_3 = Map.of(
+            // Problems, Suggestions, Verifications (view); Connection (view); Database copies (view)
+            Action.VIEW, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR),
+            // "Verify" and "Verify again": yes, yes, yes, hidden unless also Developer
+            Action.START_VERIFICATION, EnumSet.of(DEVELOPER, TECH_LEAD, DBA),
+            // "Cancel verification": own verifications, any, own, -
+            Action.CANCEL_OWN_VERIFICATION, EnumSet.of(DEVELOPER, TECH_LEAD, DBA),
+            Action.CANCEL_ANY_VERIFICATION, EnumSet.of(TECH_LEAD),
+            // Decision panel: hidden, yes, hidden, hidden
+            Action.DECIDE, EnumSet.of(TECH_LEAD),
+            // Connection: "Create new key" for the administrator only
+            Action.CREATE_ACCESS_KEY, EnumSet.of(ADMINISTRATOR),
+            // Database copies: "Add database copy" for the DBA only
+            Action.ADD_SNAPSHOT, EnumSet.of(DBA),
+            // "Register project" and Administration: administrator only
+            Action.REGISTER_PROJECT, EnumSet.of(ADMINISTRATOR),
+            Action.MANAGE_USERS, EnumSet.of(ADMINISTRATOR),
+            // contract startAnalysis: ADMINISTRATOR or the experiment script client
+            Action.START_ANALYSIS, EnumSet.of(ADMINISTRATOR));
+
+    @Test
+    void theMatrixIsTheTableOfTheUxSpecification() {
+        assertThat(UX_SPEC_3_3).containsOnlyKeys(Action.values());
+        for (Action action : Action.values()) {
+            assertThat(action.roles()).as(action.name()).isEqualTo(UX_SPEC_3_3.get(action));
+        }
+    }
+
+    @Test
+    void onlyStartAnalysisAllowsTheScriptClientWithoutRole() {
+        for (Action action : Action.values()) {
+            assertThat(action.allows(List.of(Roles.SCRIPT_CLIENT))).as(action.name())
+                    .isEqualTo(action == Action.START_ANALYSIS);
+        }
+    }
+
+    @Test
+    void rightsAddUp() {
+        assertThat(Action.DECIDE.allows(List.of(Roles.DEVELOPER, Roles.TECH_LEAD))).isTrue();
+        assertThat(Action.DECIDE.allows(List.of(Roles.DEVELOPER, Roles.DBA))).isFalse();
+        assertThat(Action.VIEW.allows(List.of())).isFalse();
+        assertThat(Action.VIEW.authorities()).containsExactly(Roles.DEVELOPER, Roles.TECH_LEAD, Roles.DBA,
+                Roles.ADMINISTRATOR);
+    }
+
+    @Test
+    void authorityNamesFollowTheSpringSecurityRolePrefix() {
+        for (PlatformRole role : PlatformRole.values()) {
+            assertThat(Roles.authority(role)).isEqualTo("ROLE_" + role.name());
+        }
+        assertThat(List.of(Roles.DEVELOPER, Roles.TECH_LEAD, Roles.DBA, Roles.ADMINISTRATOR))
+                .containsExactly("ROLE_DEVELOPER", "ROLE_TECH_LEAD", "ROLE_DBA", "ROLE_ADMINISTRATOR");
+    }
+}

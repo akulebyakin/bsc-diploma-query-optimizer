@@ -39,4 +39,16 @@ class ProblemSecurityHandlersTest {
         assertThat(response.getStatus()).isEqualTo(403);
         assertThat(response.getContentAsString()).contains("\"code\":\"FORBIDDEN\"").doesNotContain("role missing");
     }
+
+    @Test
+    void aRefusedAccountGetsItsOwnCodeAndStatus() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handlers.commence(new MockHttpServletRequest(), response, new AccountRefusedException(
+                io.github.akulebyakin.qopt.commons.error.ErrorCode.ACCOUNT_DEACTIVATED, "deactivated", null));
+
+        org.assertj.core.api.Assertions.assertThat(response.getStatus()).isEqualTo(403);
+        org.assertj.core.api.Assertions.assertThat(response.getContentAsString())
+                .contains("\"code\":\"ACCOUNT_DEACTIVATED\"").doesNotContain("deactivated\"");
+    }
 }

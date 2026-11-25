@@ -8,7 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 
-import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
+import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.github.akulebyakin.qopt.commons.observability.TraceReferences;
 
 import org.junit.jupiter.api.Test;
@@ -42,10 +42,8 @@ class LoggingIT {
     private final HttpClient http = HttpClient.newHttpClient();
 
     @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", ApiDatabase::jdbcUrl);
-        registry.add("spring.datasource.username", () -> ApiDatabase.API_USER);
-        registry.add("spring.datasource.password", () -> ApiDatabase.API_PASSWORD);
+    static void environment(DynamicPropertyRegistry registry) {
+        AbstractApiIT.register(registry);
     }
 
     @Test

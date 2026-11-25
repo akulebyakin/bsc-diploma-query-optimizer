@@ -1,13 +1,14 @@
 package io.github.akulebyakin.qopt.api.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.net.URI;
@@ -16,6 +17,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
+import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
 import io.github.akulebyakin.qopt.commons.observability.TraceReferences;
 
 import org.junit.jupiter.api.Test;
@@ -27,8 +29,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.RequestBuilder;
 
 /**
- * Interim security of B6: only {@code GET /api/v1/roles} and the management endpoints are open; everything else gets
- * 401 {@code UNAUTHENTICATED} as Problem Details. The management endpoints are served on their own port.
+ * Refusals for guests (ADR 0019): only {@code GET /api/v1/roles}, {@code GET /api/v1/session} and the management
+ * endpoints are open; any other request gets 401 {@code UNAUTHENTICATED} as Problem Details, the API documentation
+ * sends the browser to the Keycloak sign-in, and a state-changing request without CSRF token gets 403
+ * {@code FORBIDDEN}. The management endpoints are served on their own port.
  */
 class SecurityIT extends AbstractApiIT {
 
@@ -41,22 +45,47 @@ class SecurityIT extends AbstractApiIT {
     private final HttpClient http = HttpClient.newHttpClient();
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/projects", "/api/v1/session", "/api/v1/users", "/v3/api-docs",
-            "/swagger-ui.html", "/actuator/health", "/anything"})
+    @ValueSource(strings = {"/api/v1/projects", "/api/v1/users", "/api/v1/problems/1", "/actuator/health",
+            "/anything", "/logout"})
     void everyOtherGetIsRefusedWithProblemDetails(String path) throws Exception {
         expectUnauthenticated(get(path));
     }
 
     @Test
+    void aGuestSessionIsNoContentAndCreatesNoSession() throws Exception {
+        mvc.perform(get("/api/v1/session"))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().doesNotExist("SESSION"))
+                .andExpect(cookie().exists("XSRF-TOKEN"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/v3/api-docs", "/swagger-ui.html"})
+    void theApiDocumentationSendsAGuestToTheSignIn(String path) throws Exception {
+        mvc.perform(get(path))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl(SecurityConfig.SIGN_IN_PATH));
+    }
+
+    @Test
     void otherMethodsOnTheOpenPathAreRefused() throws Exception {
-        expectUnauthenticated(post("/api/v1/roles").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"));
-        expectUnauthenticated(delete("/api/v1/roles").with(csrf()));
+        expectUnauthenticated(post("/api/v1/roles").with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                .content("{}"));
+        expectUnauthenticated(delete("/api/v1/roles").with(SignedIn.csrfToken()));
     }
 
     @Test
     void stateChangingRequestsWithoutCsrfTokenAreForbidden() throws Exception {
         expectRefused(post("/api/v1/roles").contentType(MediaType.APPLICATION_JSON).content("{}"), 403, "FORBIDDEN",
                 "Forbidden");
+        expectRefused(post("/logout"), 403, "FORBIDDEN", "Forbidden");
+    }
+
+    @Test
+    void aWrongCsrfTokenIsForbidden() throws Exception {
+        expectRefused(post("/api/v1/projects").header("X-XSRF-TOKEN", "wrong")
+                .cookie(new jakarta.servlet.http.Cookie("XSRF-TOKEN", "right"))
+                .contentType(MediaType.APPLICATION_JSON).content("{}"), 403, "FORBIDDEN", "Forbidden");
     }
 
     private void expectUnauthenticated(RequestBuilder request) throws Exception {

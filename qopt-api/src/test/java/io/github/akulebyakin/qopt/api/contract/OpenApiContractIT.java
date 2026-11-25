@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
+import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.swagger.parser.OpenAPIParser;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.PathItem;
@@ -40,8 +40,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * are written to {@code target/contract/missing-operations.txt} and the test output; step B11 switches the test to
  * "no difference at all".
  *
- * <p>The security filter chain is left out ({@code addFilters = false}): until step B7 the interim chain refuses
- * {@code /v3/api-docs} like every other path; {@code SecurityIT} checks that.
+ * <p>The security filter chain is left out ({@code addFilters = false}): {@code /v3/api-docs} is served to signed-in
+ * users only, and {@code SecurityIT} checks that a guest is sent to the sign-in.
  */
 @SpringBootTest
 @AutoConfigureMockMvc(addFilters = false)
@@ -57,10 +57,8 @@ class OpenApiContractIT {
     static OpenAPI contract;
 
     @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", ApiDatabase::jdbcUrl);
-        registry.add("spring.datasource.username", () -> ApiDatabase.API_USER);
-        registry.add("spring.datasource.password", () -> ApiDatabase.API_PASSWORD);
+    static void environment(DynamicPropertyRegistry registry) {
+        AbstractApiIT.register(registry);
     }
 
     @BeforeAll
