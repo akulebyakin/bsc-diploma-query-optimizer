@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository;
-import io.github.akulebyakin.qopt.worker.maintenance.EndpointStatsRefresh;
-import io.github.akulebyakin.qopt.worker.maintenance.EndpointStatsRefresher;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.JdbcUserDetailsService;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
@@ -20,7 +18,6 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,9 +43,6 @@ class DatabaseLogicIT extends AbstractVerificationIT {
 
     @Autowired
     PlatformTransactionManager transactionManager;
-
-    @Autowired
-    Environment environment;
 
     @AfterEach
     void clearUser() {
@@ -177,14 +171,11 @@ class DatabaseLogicIT extends AbstractVerificationIT {
     }
 
     @Test
-    void materializedViewIsRefreshedByItsOwner() throws Exception {
+    void materializedViewIsNotRefreshedByTheApplicationAccount() {
         setUpProject();
-        // the application account may not refresh it; the job connects as app_admin
+        // only the owner may refresh it, and only svc_worker may call the refresh function (V15); the refresh itself
+        // is tested in qopt-worker (EndpointStatsRefreshIT)
         assertSqlState(() -> jdbc.execute("REFRESH MATERIALIZED VIEW mv_endpoint_daily_stats"), "42501");
-        EndpointStatsRefresher refresher = new EndpointStatsRefresher(new EndpointStatsRefresh(environment));
-        refresher.refresh();   // first refresh (created WITH NO DATA), then a concurrent one
-        refresher.refresh();
-        assertThat(jdbc.queryForObject("SELECT sum(statements) FROM mv_endpoint_daily_stats", Long.class))
-                .isEqualTo(jdbc.queryForObject("SELECT count(*) FROM statement_event", Long.class));
+        assertSqlState(() -> jdbc.execute("SELECT refresh_endpoint_daily_stats()"), "42501");
     }
 }

@@ -3,11 +3,10 @@
 spring:
   application:
     name: qopt-worker
-  # The worker's own database account (ADR 0017). Until step B3 adds qopt_worker, the documented interim value of
-  # QOPT_DB_WORKER_USER is qopt_app (member of app_write).
+  # The worker's own database account qopt_worker, member of svc_worker (ADR 0017, migration V14).
   datasource:
     url: ${QOPT_DB_URL:jdbc:postgresql://localhost:55433/qopt}
-    username: ${QOPT_DB_WORKER_USER:qopt_app}
+    username: ${QOPT_DB_WORKER_USER:qopt_worker}
     password: ${QOPT_DB_WORKER_PASSWORD:}
   kafka:
     bootstrap-servers: ${QOPT_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -98,6 +97,3 @@ qopt:
   maintenance:
     endpoint-stats-refresh-enabled: ${QOPT_ENDPOINT_STATS_REFRESH_ENABLED:true}
     endpoint-stats-refresh-interval: ${QOPT_ENDPOINT_STATS_REFRESH_INTERVAL:15m}
-    # interim until step B3 (refresh_endpoint_daily_stats()): the view's owner refreshes it
-    owner-user: ${QOPT_DB_ADMIN_USER:app_admin}
-    owner-password: ${QOPT_DB_ADMIN_PASSWORD:}
