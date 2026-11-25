@@ -76,6 +76,7 @@ jobs:
             qopt-*/target/checkstyle-result.xml
             qopt-*/target/spotbugsXml.xml
             qopt-platform/target/contract/
+            qopt-api/target/contract/
           if-no-files-found: warn
   libraries-jdk17:
     name: libraries on JDK 17 (unit, integration, coverage, static analysis)

@@ -44,6 +44,7 @@ qopt-verdict/        pure statistics and verdict (ADR 0006)
 qopt-replay/         snapshot database, parameter synthesis, replay and measurement (ADR 0005)
 qopt-service-commons/ reference codes, event records, topic names, error codes shared by the services (ADR 0017)
 qopt-migrate/        Flyway migrations and the job that applies them as app_admin (ADR 0017)
+qopt-api/            JSON API service: JPA, Problem Details, springdoc checked against docs/api/openapi.yaml (B6)
 qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification (split into services, docs/backend/)
 qopt-web/            React single page application (TypeScript, Vite), mock API from docs/api/openapi.yaml
 docs/frontend/       front-end documentation, Lighthouse reports
