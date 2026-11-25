@@ -115,7 +115,7 @@ class VerificationIT extends AbstractVerificationIT {
         assertThat(json.readTree(stored.evidenceJson()).at("/repetitionsPerRun").asInt()).isEqualTo(4);
 
         // medians from v_verification_summary (V11): measured runs only, percentile_cont(0.5)
-        VerificationRepository.Summary summary = verifications.summary(id).orElseThrow();
+        VerificationRepository.Summary summary = requests().summary(id).orElseThrow();
         assertThat(summary.beforeMedianNanos()).isEqualTo(median(result.wallNanos(Variant.BEFORE)));
         assertThat(summary.afterMedianNanos()).isEqualTo(median(result.wallNanos(Variant.AFTER)));
     }
