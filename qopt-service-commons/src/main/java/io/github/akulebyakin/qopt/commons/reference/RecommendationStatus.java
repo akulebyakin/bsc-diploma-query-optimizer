@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.platform.reference;
+package io.github.akulebyakin.qopt.commons.reference;
 
 /**
  * Status of a recommendation; allowed changes are in {@code recommendation_status_transition}. Codes of the reference
