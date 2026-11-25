@@ -1,6 +1,6 @@
 # ADR 0024: Quality gates and dependency scanning; deploy only when all pass
 
-- Status: accepted (owner, 2026-11-25)
+- Status: accepted (owner, 2026-11-25); amended 2026-11-25 (step B16)
 - Date: 2026-11-25
 - Deciders: owner; architecture role
 - Amends ADR 0013 (one CI workflow for all test types): adds gates and the deploy job.
@@ -42,3 +42,9 @@ Option A, plus the existing tools.
 - CI time grows (SonarQube start, Dependency-Check database); caching keeps it bounded.
 - All gates depend on GitHub Actions running; until billing is fixed, the same commands run locally
   (`./mvnw verify`, scripts in `scripts/testing/`) and results are recorded in the pull requests.
+
+## Amendment 2026-11-25 (step B16)
+"The deploy job needs every gate" is implemented with a separate workflow `deploy.yml` triggered by `workflow_run` of
+`ci` on `main`, which runs only when the `ci` run's conclusion is `success`, i.e. no gate job failed or was cancelled.
+Gate jobs must therefore never be skipped on a push to `main` (a skipped job does not fail the conclusion); the header
+of `deploy.yml` lists them.
