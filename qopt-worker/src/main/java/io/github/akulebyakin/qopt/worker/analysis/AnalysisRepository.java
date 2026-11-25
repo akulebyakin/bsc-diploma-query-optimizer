@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -317,8 +318,9 @@ public class AnalysisRepository {
 
     /** Id of a stored fingerprint; every fingerprint the analysis sees comes from stored statements. */
     private long fingerprintId(long projectId, String fingerprint) {
-        return jdbc.queryForObject("SELECT id FROM query_fingerprint WHERE project_id = ? AND fingerprint = ?",
-                Long.class, projectId, fingerprint);
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "SELECT id FROM query_fingerprint WHERE project_id = ? AND fingerprint = ?",
+                Long.class, projectId, fingerprint), "fingerprint id is null");
     }
 
     private Long endpointId(long projectId, String name) {

@@ -62,6 +62,9 @@ public class ErrorPageRenderer {
             throws IOException {
         try {
             View view = views.resolveViewName(viewName(request, status), Locale.ENGLISH);
+            if (view == null) {
+                throw new IllegalStateException("no view for status " + status);
+            }
             response.setStatus(status);
             if (request.getHeader("HX-Request") != null) {
                 response.setHeader("X-Qo-Error-Fragment", "true");
