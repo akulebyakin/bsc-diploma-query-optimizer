@@ -234,12 +234,11 @@ services:
       QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       QOPT_REDIS_HOST: redis
       QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD in .env}
-      # Keycloak (B7, docs/backend/keycloak.md section 5): issuer as the browser sees it; back-channel calls (token,
-      # keys, Admin API) go to the internal address
-      QOPT_PUBLIC_URL: ${QOPT_PUBLIC_URL:-http://localhost:8088}
-      QOPT_KEYCLOAK_ISSUER_URI: ${KC_HOSTNAME:-http://localhost:8180}/realms/qopt
-      QOPT_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      QOPT_KEYCLOAK_REALM: qopt
+      # Keycloak (B7, docs/backend/keycloak.md section 5): the issuer as the browser sees it, and the internal address
+      # for the Admin API. Known gap until step B12: token, key and user-info calls of the sign-in also use the issuer
+      # address, which a container cannot reach on localhost; B12 splits them onto the internal address.
+      QOPT_OIDC_ISSUER_URI: ${KC_HOSTNAME:-http://localhost:8180}/realms/qopt
+      QOPT_KEYCLOAK_URL: http://keycloak:8080
       QOPT_API_CLIENT_SECRET: ${QOPT_API_CLIENT_SECRET:?set QOPT_API_CLIENT_SECRET in .env}
       QOPT_API_ADMIN_CLIENT_SECRET: ${QOPT_API_ADMIN_CLIENT_SECRET:?set QOPT_API_ADMIN_CLIENT_SECRET in .env}
       # first administrator, created in Keycloak and the platform when none exists (B7)
