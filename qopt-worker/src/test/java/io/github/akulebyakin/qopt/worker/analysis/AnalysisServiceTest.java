@@ -163,6 +163,41 @@ class AnalysisServiceTest {
                 .endsWith("where o1_0.last_name like 'a%' escape E'\\\\'"));
     }
 
+    @Test
+    void snapshotOfTheCopyIsRecordedWithTheRunAndNoneByDefault() {
+        StubDatabase plain = new StubDatabase(SEQ_SCAN_PLAN);
+        assertThat(plain.snapshotId()).isNull();
+        service(plain, CONFIGURED).analyze(1);
+        verify(repository).saveRun(any(), org.mockito.ArgumentMatchers.isNull(), any());
+
+        StubDatabase restored = new StubDatabase(SEQ_SCAN_PLAN) {
+            @Override
+            public Long snapshotId() {
+                return 7L;
+            }
+        };
+        service(restored, CONFIGURED).analyze(1);
+        verify(repository).saveRun(any(), eq(7L), any());
+    }
+
+    @Test
+    void copyThatCannotBeOpenedRecordsNoSnapshot() {
+        StubDatabase failing = new StubDatabase(SEQ_SCAN_PLAN) {
+            @Override
+            public Long snapshotId() {
+                return 7L;
+            }
+
+            @Override
+            public Session open() {
+                throw new AnalysisDatabaseException("cannot restore the snapshot into an analysis copy", null);
+            }
+        };
+        service(failing, CONFIGURED).analyze(1);
+        verify(repository).saveRun(run.capture(), org.mockito.ArgumentMatchers.isNull(), any());
+        assertThat(run.getValue().fullScanNote()).startsWith("analysis database failed: cannot restore");
+    }
+
     /** Analysis database whose EXPLAIN fails (plan null) or returns {@code plan}, with an optional single table. */
     static class StubDatabase implements AnalysisDatabase {
         private final String plan;
