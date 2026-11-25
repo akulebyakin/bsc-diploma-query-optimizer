@@ -45,3 +45,42 @@ SpotBugs); job `web` runs format, ESLint, types, contract types, component tests
 build and the Playwright tests; `secret-scan` and `database-scripts` as before. Each job writes test counts and
 coverage to its summary and keeps the HTML reports as artifacts (`java-coverage-html`, `java-test-reports`,
 `web-coverage-html`, `playwright-report`).
+
+## Quality gates
+ADR 0024, step B15. Three more CI jobs; each fails the workflow when its gate fails, and the deploy job (ADR 0025,
+step B16) is meant to need all of them. Thresholds are proposals (ADR 0024).
+
+| Gate | CI job | Fails when | Local command (repository root) | Report |
+|---|---|---|---|---|
+| SonarQube quality gate on overall code | `sonar` | coverage (Sonar's lines-and-branches figure) < 80%, duplicated lines > 3%, reliability rating (bugs) or security rating (vulnerabilities) worse than A | `./mvnw verify`, then `scripts/ci/sonar-gate.sh` (starts `sonarqube:26.10.0.133078-community` in Docker when nothing answers on port 9000) | `target/sonar-gate/summary.md`, CI artifact `sonar-gate` |
+| OWASP Dependency-Check | `dependency-scan` | a Maven dependency has a vulnerability with CVSS >= 7.0 | `./mvnw -DskipTests install`, then `NVD_API_KEY=... ./mvnw org.owasp:dependency-check-maven:aggregate` | `target/dependency-check-report.html` |
+| Licence report | `dependency-scan` | a dependency has a licence outside the open-source allow list in the root `pom.xml` | `./mvnw -DskipTests install`, then `./mvnw org.codehaus.mojo:license-maven-plugin:aggregate-add-third-party` | `target/generated-sources/license/THIRD-PARTY.txt` |
+| npm audit | `dependency-scan` | a production dependency of `qopt-web` has a high or critical advisory | `cd qopt-web && npm audit --audit-level=high --omit=dev` | console |
+| Image scan (Trivy) | `image-scan` | an image built by `scripts/docker/build-images.sh` has a HIGH or CRITICAL vulnerability with a fixed version | `scripts/ci/scan-images.sh` (or with image names as arguments, without building) | `target/image-scan/<image>.txt`, CI artifact `image-scan` |
+| Version updates | Dependabot (`.github/dependabot.yml`) | - (weekly pull requests for Maven, npm, GitHub Actions and Docker base images) | - | pull requests |
+
+Notes:
+- **SonarQube** runs as a throwaway server (service container in CI). `sonar-gate.sh` replaces the default admin
+  password by a random one, switches the server to the Standard Experience mode (bugs, vulnerabilities, code smells),
+  creates an analysis token and the gate `qopt-overall` with exactly the four conditions above, makes it the default,
+  analyses with the Maven Sonar plugin and reads the gate status from `api/qualitygates/project_status`. A fresh
+  server has no history, so the conditions are on overall code, not on new code. Findings accepted after review are
+  listed in the root `pom.xml` (`sonar.issue.ignore.multicriteria`, one entry per rule and file with its reason) and
+  in [`strategy.md` section 13](strategy.md#13-quality-gates); every other bug or vulnerability fails the gate. The
+  Boot 3 starter is left out of duplicate detection only (ADR 0008: it is a deliberate per-Boot-line copy of the
+  Boot 4 starter).
+- **Dependency-Check** needs the NVD database. In CI it is cached in `~/.cache/dependency-check` between runs and
+  the NVD API key comes from the repository secret `NVD_API_KEY` (free key from NVD; without one the first download
+  is much slower). Without any data the plugin fails, so the job never passes silently. Suppressions, each with a
+  reason: `config/dependency-check/suppressions.xml` (empty).
+- **npm audit**: the gate covers the production dependencies, which are the only ones in the `qopt-web` image. The
+  full audit (development tooling included) runs in the next step and is reported without failing the job: on
+  2026-11-25 it found 10 high and 2 critical advisories, all in development tools (Vitest 3.2.7, Lighthouse 12.8.2,
+  Puppeteer 24.43.1 and their dependencies), fixed only in new major versions. Upgrading the test toolchain is a
+  separate change.
+- **Licence report**: the modules of this repository are named in `config/license/own-modules.properties` because
+  the plugin keeps reactor modules in the aggregate report; update the version there together with the project
+  version.
+- Behind a TLS-intercepting proxy, `scripts/ci/scan-images.sh` takes `TRIVY_DOCKER_ARGS` (for example
+  `--network host -e HTTPS_PROXY=... -e SSL_CERT_FILE=/ca.crt -v /path/to/ca.crt:/ca.crt:ro`) and passes
+  `DOCKER_BUILD_ARGS` to `build-images.sh` (`docs/backend/deployment.md`, section 4).

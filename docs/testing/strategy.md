@@ -30,6 +30,7 @@ The tests have to show three things that the thesis relies on:
 | Mutation | strength of the core unit tests | PIT 1.30.2 | section 6 | on demand, CI `mutation` on `main` |
 | Load | main read endpoints under 10 concurrent clients | k6 1.0.0 | one run | locally, `docs/testing/load/` |
 | Static analysis | style and defect patterns | Checkstyle 12.3.1, SpotBugs 4.9.3, ESLint 9 (zero warnings) | 0 findings | `./mvnw verify`, `npm run lint` |
+| Quality gates | overall code quality, dependency and image vulnerabilities, licences | SonarQube Community 26.10, OWASP Dependency-Check 13.0.0, npm audit, Trivy 0.76.1, license-maven-plugin 2.9.0 | section 13 | CI `sonar`, `dependency-scan`, `image-scan` |
 
 The shape is a pyramid: about 1 100 fast tests without Docker or a browser (745 Java unit, 372 component), 170
 integration tests that need Docker, and 27 browser tests. Each layer checks what the layer below cannot: the unit
@@ -170,6 +171,9 @@ Only defects with a failing test or a recorded finding and a fixing commit are l
 | 2 | The mock API answered `GET /roles` and `DELETE /session` to a guest, although the contract requires a session | SPA contract test, guest check (`contract.test.ts`) | 5211861 (PR #134) |
 | 3 | A dialog opened within 50 ms after navigation lost its focus to the page title (keyboard and screen reader users would be moved out of the dialog) | `VerificationPage.test.tsx` failed in a loaded full run; cause found in `AppShell.useFocusOnNavigate`. Not reproduced in isolation (0 of 12 stressed runs), so the fix rests on the failure output and the code | daf5c8d (PR #130) |
 | 4 | Accessibility faults: invalid `autocomplete` on the e-mail field, forms without unique names, targets under 24 px, focus lost on a fast Escape after opening the problem pane, a mislabelled landmark | `AccessibilityTest` (IBM Equal Access engine, issue #63; removed with the retired pages' check, ADR 0015) | 3a6a0fb |
+| 5 | Fingerprinting a statement with a long `IN (?, ?, ...)` list threw `StackOverflowError` (from 1 000 placeholders with the default thread stack; 20 000 with `-Xss8m`) in `qopt-ingest` and `qopt-worker`; the same recursion for long string constants and quoted identifiers in `FilterPredicates` and `NPlusOneAdvisor` | SonarQube rule S5998 (step B15); reproduced by `StatementFingerprintsTest`, `FingerprintsTest` and `FilterPredicatesTest` (50 000 placeholders, 100 000 characters), which failed before the fix | possessive quantifiers (step B15 pull request) |
+| 6 | `VerificationRepository.claimNext()` called the `@Transactional` overload on `this`, so it ran without the transaction (and without the row lock lasting until the status update) | SonarQube rule S2229 (step B15) | `@Transactional` on the overload (step B15 pull request) |
+| 7 | `lz4-java` 1.11.2 (CVE-2026-106451) and `snappy-java` 1.1.10.7 (CVE-2026-108106, CVE-2026-93451), HIGH, in the `qopt-ingest` and `qopt-worker` images through `kafka-clients` | Trivy image scan (step B15) | versions pinned in the root `pom.xml` (step B15 pull request) |
 
 ### 9.2 Defects in the tests themselves
 | # | Defect | How it showed | Fix |
@@ -239,6 +243,10 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 - **Starters at 80.3% lines**: the uncovered lines are servlet and MVC wiring that only runs inside a real web
   application; `QoptStarterIT` covers one such application per Boot line.
 - **CI not observed on GitHub**: billing blocked every job on 2026-11-24.
+- **Quality gates (step B15)**: Dependency-Check has not run yet (no NVD access in the build container; runs in CI
+  with the `NVD_API_KEY` secret). The development tooling of `qopt-web` has high and critical advisories fixed only in
+  new major versions of Vitest, Lighthouse and Puppeteer; the npm audit gate covers the production dependencies and
+  reports the rest (section 13.1). SonarQube keeps no history between CI runs (ADR 0024).
 - **Load test**: one run on one machine, everything on one host; not a capacity statement
   (`docs/testing/load/README.md`).
 - **Browsers**: e2e and accessibility tests run in Chromium only.
@@ -252,3 +260,56 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 4. Run PIT in CI on pull requests that touch the core modules (incremental analysis), with a score threshold.
 5. Add Firefox and WebKit projects to Playwright once the SPA is stable.
 6. Repeat the load test with a session cookie and a larger data set, on a separate client machine.
+
+## 13. Quality gates
+ADR 0024, step B15. How to run each gate: [`README.md`, "Quality gates"](README.md#quality-gates). Thresholds are
+proposals of ADR 0024, not measured targets.
+
+### 13.1 Measured on the clean branch
+2026-11-25, this container (Docker 29.9.3, Temurin 25.0.5.1), base commit 9625df2 plus the changes of the step B15
+pull request.
+
+| Gate | Command | Result |
+|---|---|---|
+| SonarQube gate `qopt-overall` | `./mvnw verify`, `scripts/ci/sonar-gate.sh` (SonarQube Community 26.10.0.133078, Maven Sonar plugin 5.8.0.7211) | **OK**: coverage 90.1% (lines 93.2%, branches 83.7%), duplicated lines 0.3%, 0 bugs (rating A), 0 vulnerabilities (rating A), 13 code smells, 14 651 lines of code |
+| Licence report | `./mvnw org.codehaus.mojo:license-maven-plugin:aggregate-add-third-party` | **passed**: 404 third-party artifacts (all modules, test scope included), all under an allowed open-source licence: Apache-2.0 318, MIT 23, EPL-2.0 19, BSD-3-Clause 16, dual-licensed 22 (each offers Apache-2.0, EPL-2.0, BSD or CC0 as one of its licences), BSD-2-Clause 2, MPL-2.0, MIT-0, 0BSD, CC0/public domain 1 each; none paid or proprietary |
+| npm audit (production dependencies) | `npm audit --audit-level=high --omit=dev` | **passed**: 0 vulnerabilities |
+| npm audit (all dependencies, reported only) | `npm audit --audit-level=high` | 10 high, 2 critical, 24 moderate, all in development tools (section 11) |
+| Trivy, 5 images | `scripts/ci/scan-images.sh` (Trivy 0.76.1, database of 2026-11-25 01:10 UTC) | **passed** after defect 9.1-7 was fixed: `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate`, `qopt-web` without HIGH or CRITICAL findings that have a fix; before the fix `qopt-ingest` and `qopt-worker` failed with 3 HIGH each |
+| Dependency-Check | `./mvnw org.owasp:dependency-check-maven:aggregate` | **not run here**: the network of this container refuses `services.nvd.nist.gov` and `www.cisa.gov` (HTTP 403 from the proxy), no NVD key and no cached database exist; the plugin then stops with "NoDataException: No documents exist" and fails the build. It runs in CI with the `NVD_API_KEY` secret |
+
+Coverage is above 80% on overall code with `qopt-platform` included (JaCoCo per module: `qopt-platform` 93.8% of
+lines), so no module had to be left out. Sonar's coverage combines lines and branches and is therefore lower than the
+JaCoCo line figure of the same run (94.4%).
+
+### 13.2 Each gate fails on a broken state
+Every breakage was made in the working tree, recorded and reverted; none was committed.
+
+| Gate | Breakage | Result |
+|---|---|---|
+| SonarQube | a copy of `SnapshotDatabase` as `SnapshotDatabaseCopy`, `a == b` on two strings in `Stats`, build without tests (`verify -DskipTests -Djacoco.skip`) | exit 1, gate **ERROR** on all four conditions: reliability rating E (12 bugs), security rating C (4 vulnerabilities), coverage 0.0%, duplicated lines 3.2% |
+| SonarQube | the unchanged base commit 9625df2 | exit 1, gate **ERROR**: reliability E (34 bugs), security D (13 vulnerabilities), duplicated lines 3.4%; coverage 90.1% OK. Resolved by the fixes of section 9.1 (5, 6) and the reviewed exclusions of 13.3 |
+| Licence report | `com.oracle.database.jdbc:ojdbc11` added to `qopt-verdict` | exit 1: "License: 'Oracle Free Use Terms and Conditions (FUTC)' used by 1 dependencies" |
+| npm audit | `lodash@4.17.20` added as a production dependency of `qopt-web` | exit 1: 1 high (GHSA-35jh-r3h4-6jhm and three more lodash advisories) |
+| Trivy | the images of the base commit | exit 1: `qopt-ingest`, `qopt-worker` 3 HIGH each (defect 9.1-7) |
+| Checkstyle (job `java`) | unused import in `Stats` | `./mvnw -pl qopt-verdict verify` exit 1: "You have 1 Checkstyle violation" (UnusedImports) |
+| Unit tests (job `java`) | `coefficientOfVariation` returns the value plus 0.01 | `./mvnw -pl qopt-verdict verify` exit 1: 5 failures in `VerdictRuleTest` and `WorkedExamplesTest` |
+| Dependency-Check | not shown here (no vulnerability data, see 13.1) | - |
+
+### 13.3 Findings accepted after review
+The root `pom.xml` lists each accepted finding as one rule on one file (`sonar.issue.ignore.multicriteria`), so a new
+finding of the same rule elsewhere still fails the gate.
+
+| Rule | Files | Reason |
+|---|---|---|
+| S2077 dynamically formatted SQL | `ParameterSynthesizer`, `SnapshotDatabase`, `FocusedWorkload`, `JdbcAnalysisDatabase`, `ProblemBrowser` | by design: EXPLAIN and replay of the captured application SQL on a read-only or disposable connection; identifiers quoted or matched against a fixed pattern, values bound, ORDER BY from an enum |
+| S4502 CSRF disabled, S5804 user enumeration | `qopt-ingest` `SecurityConfig` | stateless API-key service without cookies or sessions (ADR 0017); no user accounts |
+| S2254 `getRequestedSessionId` | `qopt-platform` `WebAuthenticationEntryPoint` | retired server pages (ADR 0011), removed in step B11; the id is compared, not trusted |
+| S2259 possible null dereference | `ColumnInference`, `ProblemSecurityHandlers`, `CurrentUserJpaTransactionManager` | false positives: null checked on the same pure call before, or bound by the transaction manager just before |
+| S3518 division by zero | `Stats`, `BcaBootstrap` | floating-point division, no exception in Java; inputs validated positive (`InputValidationTest`) |
+| S2142 swallowed interrupt | `BatchSender` | by design: an interrupt asks the sender to flush; it stops only when `running` is false |
+| S2095 resource not closed | `SnapshotDatabase` | the container is stopped on failure and otherwise owned and closed by the returned object |
+| S5998 regex recursion | `V7_1__normalize_workload_data` | applied migration, never edited (AGENTS.md); the same pattern was fixed where it runs on new data (defect 9.1-5) |
+| S5783 several throwing calls in a lambda | `ReplayIT` | test code: one expected failure per call |
+| duplication | `qopt-spring-boot3-starter` (left out of duplicate detection only) | ADR 0008: one starter per Spring Boot line, a deliberate copy compiled against another Spring Boot API |
+
