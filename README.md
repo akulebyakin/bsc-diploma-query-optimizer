@@ -42,11 +42,11 @@ qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
 qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
 qopt-verdict/        pure statistics and verdict (ADR 0006)
 qopt-replay/         snapshot database, parameter synthesis, replay and measurement (ADR 0005)
-qopt-service-commons/ reference codes, event records, topic names, error codes shared by the services (ADR 0017)
+qopt-service-commons/ reference codes, event records, topic names, error codes and the statement fingerprint shared by the services (ADR 0017, 0029)
 qopt-migrate/        Flyway migrations and the job that applies them as app_admin (ADR 0017)
 qopt-api/            JSON API service: JPA, Problem Details, springdoc checked against docs/api/openapi.yaml (B6)
+qopt-ingest/         collector endpoint, project-key check, batch insert, IngestBatchReceived event (ADR 0017)
 qopt-worker/         analysis and replay verification, Kafka listeners and fallback sweep (ADR 0017, 0018)
-qopt-platform/       Spring Boot 4 platform: ingest, analysis, verification (split into services, docs/backend/)
 qopt-web/            React single page application (TypeScript, Vite), mock API from docs/api/openapi.yaml
 docs/frontend/       front-end documentation, Lighthouse reports
 docs/api/            draft OpenAPI contract of the JSON API
@@ -57,8 +57,8 @@ bench/petclinic/     PetClinic spike and end-to-end scripts
 Requirements: JDK 25 for the build (the enforcer rejects older JDKs), Docker (integration tests and the metadata
 database). Module layout and versions: ADR 0008; Java levels: ADR 0020. The libraries that run inside target
 applications (`qopt-protocol`, `qopt-collector-core`, both starters, `qopt-verdict`, `qopt-replay`) are compiled for
-Java 17 (class-file major version 61); the service side (`qopt-service-commons`, `qopt-migrate`, `qopt-worker`, `qopt-platform`) for
-Java 25. A Java 17 library fails the build when one of its dependencies needs a newer runtime (enforcer rule
+Java 17 (class-file major version 61); the service side (`qopt-service-commons`, `qopt-migrate`, `qopt-api`, `qopt-ingest`, `qopt-worker`)
+for Java 25. A Java 17 library fails the build when one of its dependencies needs a newer runtime (enforcer rule
 `enforceBytecodeVersion`).
 
 ```bash
@@ -68,8 +68,7 @@ python3 scripts/checks/check-class-versions.py   # after a build: class-file lev
 # the Java 17 libraries alone on a JDK 17 (CI job libraries-jdk17); JAVA_HOME points to the JDK 17
 ./mvnw -Dqopt.build.jdk='[17,)' -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay -am verify
 scripts/docker/generate-env.sh > .env          # random secrets for the local stack (.env is git-ignored)
-docker compose up -d postgres                   # only the metadata PostgreSQL, on 127.0.0.1:55433
-./mvnw -pl qopt-platform -am spring-boot:run   # platform on http://localhost:8080
+docker compose up -d                            # the full stack, see below
 ```
 Full stack in containers (PostgreSQL, migration job, Kafka, Redis, Keycloak, `qopt-api`, `qopt-ingest`, `qopt-worker`,
 `qopt-web` behind a local Traefik on http://localhost:8088): `docker compose up -d --build`; smoke test with
@@ -81,20 +80,20 @@ Accessibility is checked in the user interface `qopt-web` (axe in Light and Dark
 Configuration comes from environment variables; see `.env.example`. Generate `.env` (git-ignored) with
 `scripts/docker/generate-env.sh > .env`, or copy `.env.example` and set every password yourself (for example
 `openssl rand -hex 24`), before `docker compose up`: there are no default passwords, and
-the platform and the database container refuse to start without them. Database copies (SCR-12) are registered from the
-folder `QOPT_SNAPSHOT_DIR` on the platform server: copy a `pg_dump -Fc` file there, then a DBA adds it by name
+the services and the database container refuse to start without them. Database copies (SCR-12) are registered from
+the folder `QOPT_SNAPSHOT_DIR` of `qopt-api` and `qopt-worker`: copy a `pg_dump -Fc` file there, then a DBA adds it by name
 (ADR 0010). CI scans the full Git history for secrets
 (gitleaks, `secret-scan` job in `.github/workflows/ci.yml`).
 
 Database accounts (`docs/database/security.md`): on an empty volume the container runs
 `docs/database/sql/01_roles.sql` once as the superuser (`docker/db-init/01_roles.sh`). Flyway migrations then run as
-`app_admin`, the owner of the objects; the platform connects as `qopt_app` and the services as `qopt_api`,
-`qopt_ingest` and `qopt_worker`, each with only the rights its service needs (migration V14); none is a superuser or
-can change structure. Keycloak gets its own database `keycloak`. A volume created before this change has no such roles; recreate it with `docker compose down -v`
+`app_admin`, the owner of the objects; the services connect as `qopt_api`, `qopt_ingest` and `qopt_worker`, each
+with only the rights its service needs (migrations V14 to V16); none is a superuser or can change structure. The role
+`qopt_app` of the removed `qopt-platform` is no longer created, and V18 takes every right from its group `app_write`. Keycloak gets its own database `keycloak`. A volume created before this change has no such roles; recreate it with `docker compose down -v`
 (it holds only local development data).
 
 ### Web interface (qopt-web)
-Requirements: Node.js 20.19 or newer. Runs without the platform: a mock API answers the draft contract with Spring
+Requirements: Node.js 20.19 or newer. Runs without the services: a mock API answers the draft contract with Spring
 PetClinic demo data (ADR 0011). Live demo: https://qopt-demo.pages.dev. Details:
 [`docs/frontend/README.md`](docs/frontend/README.md).
 
@@ -106,14 +105,14 @@ npm run verify              # format, lint, types, unit tests, build, Playwright
 
 ### Run with demo data
 ```bash
-SPRING_PROFILES_ACTIVE=demo ./mvnw -pl qopt-platform -am spring-boot:run
+SPRING_PROFILES_ACTIVE=demo QOPT_DB_ADMIN_PASSWORD=... java -jar qopt-migrate/target/qopt-migrate-0.1.0-SNAPSHOT-exec.jar
 ```
-The profile `demo` loads `docs/database/sql/20_test_data.sql` (3 projects, 5 problems, 5 recommendations, 5
-verifications, 1406 statements) into an empty database after the schema migrations. The data are synthetic: names
-are fictional, e-mail addresses use the reserved domain `example.org`, and every number is made up; they are not
-experiment results. Sign in on http://localhost:8080/login with `QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD` (the seed users'
-passwords are unknown). The web interface uses form sign-in, the `/api/**` endpoints HTTP Basic (ADR 0009).
-Without the profile the database holds only reference data. Use a separate database or volume for the demo.
+The migration job with the profile `demo` loads `docs/database/sql/20_test_data.sql` (3 projects, 5 problems, 5
+recommendations, 5 verifications, 1406 statements) into an empty database after the schema migrations
+([`qopt-migrate/README.md`](qopt-migrate/README.md)). The data are synthetic: names are fictional, e-mail addresses
+use the reserved domain `example.org`, and every number is made up; they are not experiment results. Sign-in is at
+Keycloak (ADR 0019); the seed users have no Keycloak account. Without the profile the database holds only reference
+data. Use a separate database or volume for the demo.
 
 With colima, Testcontainers needs the socket location:
 ```bash
@@ -124,8 +123,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ### Third-party assets of the user interface
 The user interface is the React single page application `qopt-web` (ADR 0011). Its dependencies, versions and
 licences are listed in [`docs/frontend/tech-stack.md`](docs/frontend/tech-stack.md); fonts and icons are served
-from the application itself (no CDN). The retired server pages that stay in `qopt-platform` until the JSON API
-replaces them, and their assets, are described in [`qopt-platform/README.md`](qopt-platform/README.md).
+from the application itself (no CDN).
 
 ## Status
 MVP implementation started 2026-11-01 (PLAN.md Phase 2a): Maven skeleton, event contract, CI. Architecture: ADR 0001-0008. The PetClinic spike is described in `bench/petclinic/README.md`.

@@ -17,6 +17,7 @@ import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
 import io.github.akulebyakin.qopt.api.error.ProblemFactory;
 import io.github.akulebyakin.qopt.api.error.ProblemFactory.FieldErrorItem;
 import io.github.akulebyakin.qopt.api.messaging.EventPublisher;
+import io.github.akulebyakin.qopt.api.problem.service.ProblemTexts;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.verification.persistence.HistoryRow;
 import io.github.akulebyakin.qopt.api.verification.persistence.LatestDone;
@@ -201,11 +202,11 @@ public class VerificationService {
                 .findFirst();
         List<StatusChangeView> history = runs.findHistory(s.id()).stream()
                 .map(VerificationService::statusChange).toList();
-        return new SuggestionView(s.id(), s.problemId(), VerificationRules.problemTitle(s.problemType(), s.endpoint()),
+        return new SuggestionView(s.id(), s.problemId(), ProblemTexts.title(s.problemType(), s.problemSql(), s.scannedTable()),
                 s.kind(), s.status(), s.title(), done.map(LatestDone::verdict).orElse(null),
                 done.map(LatestDone::speedup).orElse(null), latest.map(LatestRun::id).orElse(null),
                 done.map(LatestDone::finishedAt).orElse(null), s.change(),
-                VerificationRules.changesData(s.beforeSql()),
+                !ProblemTexts.isReadQuery(s.beforeSql()),
                 latest.filter(r -> ACTIVE.contains(r.status())).map(LatestRun::id).orElse(null), history);
     }
 

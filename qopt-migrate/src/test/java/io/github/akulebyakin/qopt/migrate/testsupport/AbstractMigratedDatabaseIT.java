@@ -21,14 +21,15 @@ import org.testcontainers.utility.MountableFile;
 /**
  * Platform database on a real PostgreSQL 18.0 (Testcontainers), set up as in production (docs/database/security.md):
  * the container superuser runs {@code docs/database/sql/01_roles.sql} once, the migration job
- * ({@link MigrateApplication}) migrates as {@code app_admin}, and tests act as the application role {@code qopt_app}
- * through {@link #jdbc}. One container is shared by all integration tests of the JVM; tables are emptied before each
- * test. No application context of a service is started: these tests check the migrations only.
+ * ({@link MigrateApplication}) migrates as {@code app_admin}, and tests act as the service that does the same thing in
+ * production ({@link #apiJdbc}, {@link #ingestJdbc}, {@link #workerJdbc}) or as the owner ({@link #adminJdbc}) where
+ * they check a rule that holds for every role. One container is shared by all integration tests of the JVM; tables
+ * are emptied before each test. No application context of a service is started: these tests check the migrations
+ * only.
  */
 public abstract class AbstractMigratedDatabaseIT {
 
     public static final String DB_ADMIN_USER = "app_admin";
-    public static final String DB_APP_USER = "qopt_app";
     public static final String DB_REPORT_USER = "qopt_report";
     /** Login roles of the three services (ADR 0017), members of svc_api, svc_ingest and svc_worker. */
     public static final String DB_API_USER = "qopt_api";
@@ -36,7 +37,6 @@ public abstract class AbstractMigratedDatabaseIT {
     public static final String DB_WORKER_USER = "qopt_worker";
     // passwords of the platform roles: random per test JVM, like the values from .env in production
     public static final String DB_ADMIN_PASSWORD = randomHex(16);
-    public static final String DB_APP_PASSWORD = randomHex(16);
     public static final String DB_REPORT_PASSWORD = randomHex(16);
     public static final String DB_API_PASSWORD = randomHex(16);
     public static final String DB_INGEST_PASSWORD = randomHex(16);
@@ -49,9 +49,6 @@ public abstract class AbstractMigratedDatabaseIT {
 
     /** Active administrator created before the tests, as a service would create it at start-up. */
     public static final String ADMIN_EMAIL = "it-admin@example.org";
-    /** A syntactically valid bcrypt hash that no password matches; the tests never sign in. */
-    static final String UNUSABLE_BCRYPT_HASH = "{bcrypt}$2a$10$" + "a".repeat(53);
-
     /** The single reference script that creates roles and database, also used by docker-compose.yml. */
     static final Path ROLES_SCRIPT = Path.of("..", "docs", "database", "sql", "01_roles.sql");
 
@@ -76,15 +73,24 @@ public abstract class AbstractMigratedDatabaseIT {
      */
     protected static final JdbcTemplate adminJdbc = adminJdbcFor(platformJdbcUrl());
 
-    /** Connection as the application role {@code qopt_app} (member of {@code app_write}). */
-    protected static final JdbcTemplate jdbc = new JdbcTemplate(
-            new SimpleDriverDataSource(new org.postgresql.Driver(), platformJdbcUrl(), DB_APP_USER, DB_APP_PASSWORD));
+    /** Connection as the login role of qopt-api ({@code qopt_api}, member of {@code svc_api}). */
+    protected static final JdbcTemplate apiJdbc = serviceJdbc(DB_API_USER, DB_API_PASSWORD);
+    /** Connection as the login role of qopt-ingest ({@code qopt_ingest}, member of {@code svc_ingest}). */
+    protected static final JdbcTemplate ingestJdbc = serviceJdbc(DB_INGEST_USER, DB_INGEST_PASSWORD);
+    /** Connection as the login role of qopt-worker ({@code qopt_worker}, member of {@code svc_worker}). */
+    protected static final JdbcTemplate workerJdbc = serviceJdbc(DB_WORKER_USER, DB_WORKER_PASSWORD);
 
     static {
-        jdbc.update("INSERT INTO user_account (email, full_name, password_hash) VALUES (?, ?, ?)", ADMIN_EMAIL,
-                "Integration Test Administrator", UNUSABLE_BCRYPT_HASH);
-        jdbc.update("INSERT INTO user_role (user_id, role_code) SELECT id, 'ADMINISTRATOR' FROM user_account"
+        // as qopt-api creates the first administrator at start-up: without a password (sign-in is at Keycloak)
+        apiJdbc.update("INSERT INTO user_account (email, full_name) VALUES (?, ?)", ADMIN_EMAIL,
+                "Integration Test Administrator");
+        apiJdbc.update("INSERT INTO user_role (user_id, role_code) SELECT id, 'ADMINISTRATOR' FROM user_account"
                 + " WHERE email = ?", ADMIN_EMAIL);
+    }
+
+    private static JdbcTemplate serviceJdbc(String user, String password) {
+        return new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), platformJdbcUrl(), user,
+                password));
     }
 
     private static String randomHex(int bytes) {
@@ -98,7 +104,6 @@ public abstract class AbstractMigratedDatabaseIT {
             Container.ExecResult result = POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1",
                     "-U", POSTGRES.getUsername(), "-d", "postgres",
                     "-v", "admin_password=" + DB_ADMIN_PASSWORD,
-                    "-v", "app_password=" + DB_APP_PASSWORD,
                     "-v", "report_password=" + DB_REPORT_PASSWORD,
                     "-v", "api_password=" + DB_API_PASSWORD,
                     "-v", "ingest_password=" + DB_INGEST_PASSWORD,
@@ -137,7 +142,6 @@ public abstract class AbstractMigratedDatabaseIT {
             s.execute("CREATE DATABASE " + name + " OWNER app_admin ENCODING 'UTF8' TEMPLATE template0");
             s.execute("REVOKE ALL ON DATABASE " + name + " FROM PUBLIC");
             s.execute("GRANT CONNECT ON DATABASE " + name + " TO app_read");
-            s.execute("GRANT TEMPORARY ON DATABASE " + name + " TO app_write");
             s.execute("GRANT CONNECT ON DATABASE " + name + " TO svc_api, svc_ingest, svc_worker");
         } catch (SQLException e) {
             throw new IllegalStateException(e);
@@ -179,23 +183,23 @@ public abstract class AbstractMigratedDatabaseIT {
 
     @BeforeEach
     void emptyTables() {
-        // as the owner: qopt_app has no TRUNCATE right
+        // as the owner: no service has the TRUNCATE right
         adminJdbc.execute("TRUNCATE statement_event, ingest_batch, project RESTART IDENTITY CASCADE");
         // users created by a test; the administrator created above stays
         adminJdbc.update("DELETE FROM user_account WHERE lower(email) <> lower(?)", ADMIN_EMAIL);
     }
 
     protected static int count(String table) {
-        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+        return adminJdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
     }
 
     /**
-     * Inserts a project as the application role, the way the API registers one (only the SHA-256 digest of the
-     * random key and its last four characters are stored), and returns the plain key.
+     * Inserts a project as {@code qopt_api}, the way the API registers one (only the SHA-256 digest of the random key
+     * and its last four characters are stored), and returns the plain key.
      */
     protected static String insertProject(String name) {
         String key = randomHex(32);
-        jdbc.update("""
+        apiJdbc.update("""
                 INSERT INTO project (name, token_sha256, token_hint, created_by_user_id)
                 SELECT ?, sha256(convert_to(?, 'UTF8')), ?, id FROM user_account WHERE email = ?""",
                 name, key, key.substring(key.length() - 4), ADMIN_EMAIL);

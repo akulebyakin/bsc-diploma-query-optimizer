@@ -164,6 +164,21 @@ class EntityMappingIT extends AbstractApiIT {
         });
     }
 
+    /**
+     * Every service connects with its own role (ADR 0017), never as a superuser or the owner (moved from the retired
+     * platform's DatabaseAccountIT in step B11).
+     */
+    @Test
+    void serviceConnectsAsItsOwnRoleWithoutSuperuserRights() {
+        Object[] row = inTransaction(em -> (Object[]) em.createNativeQuery("""
+                SELECT current_user::text, r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolbypassrls,
+                       has_schema_privilege('public', 'CREATE')
+                FROM pg_roles r WHERE r.rolname = current_user""").getSingleResult());
+        assertThat(row[0]).isEqualTo(ApiDatabase.API_USER);
+        assertThat(row[1]).isEqualTo(false);
+        assertThat(row[2]).as("may create tables").isEqualTo(false);
+    }
+
     private static long adminId() {
         return ApiDatabase.adminJdbc().queryForObject(
                 "SELECT id FROM user_account WHERE email = 'olga.admin@example.org'", Long.class);

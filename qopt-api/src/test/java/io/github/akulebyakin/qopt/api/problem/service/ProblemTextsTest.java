@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ProblemTextsTest {
 
@@ -44,5 +46,20 @@ class ProblemTextsTest {
         assertThat(ProblemTexts.isReadQuery("update owners set city = ?")).isFalse();
         assertThat(ProblemTexts.isReadQuery("selection")).isFalse();
         assertThat(ProblemTexts.isReadQuery(null)).isFalse();
+    }
+
+    /** Cases of the former {@code VerificationRules.changesData}, which the verification feature now reads from here. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "select o.id from owners o|true",
+            "  (SELECT 1)|true",
+            "WITH x AS (select 1) select * from x|true",
+            "selection_of_rows()|false",
+            "insert into owners values (?)|false",
+            "update owners set a = ?|false",
+            "with_cte|false",
+            "select|true"})
+    void onlySelectAndWithAreReadQueries(String sql, boolean read) {
+        assertThat(ProblemTexts.isReadQuery(sql)).isEqualTo(read);
     }
 }

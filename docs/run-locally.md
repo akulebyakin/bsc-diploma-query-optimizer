@@ -1,36 +1,29 @@
 # Run the project locally
 
-How to start the platform (`qopt-platform`) and the web interface (`qopt-web`) on a development machine. Short
-reference: the "Build and run" section of the root [`README.md`](../README.md); front-end details:
-[`docs/frontend/README.md`](frontend/README.md).
-
-**The two parts run independently.** `qopt-web` answers its API calls in the browser with a mock server (Mock Service
-Worker) and Spring PetClinic demo data (ADR 0011). The platform implements only part of the draft contract
-[`docs/api/openapi.yaml`](api/openapi.yaml), and the Vite development server has no proxy to it, so the web
-interface does not show data of a running platform yet.
+How to start the services (`qopt-api`, `qopt-ingest`, `qopt-worker`, with the migration job `qopt-migrate`) and the
+web interface (`qopt-web`) on a development machine. Short reference: the "Build and run" section of the root
+[`README.md`](../README.md); deployment details: [`docs/backend/deployment.md`](backend/deployment.md); front-end
+details: [`docs/frontend/README.md`](frontend/README.md). The single application `qopt-platform` that the services
+replaced was removed in step B11.
 
 ## Requirements
-- JDK 21
-- Docker (Docker Desktop or colima): metadata database, integration tests, verification job
+- JDK 25 (the build rejects older JDKs)
+- Docker (Docker Desktop or colima): the stack, the integration tests, the verification job
 - Node.js 20.19 or newer, npm 10 or newer
 
-## 1. Platform (`qopt-platform`)
+## 1. Services
 
 ### 1.1 Configuration
-Configuration comes from environment variables (`.env.example`). Create `.env` (git-ignored):
+Configuration comes from environment variables (`.env.example`). Generate `.env` (git-ignored) with random secrets:
 
 ```bash
-cp .env.example .env
+scripts/docker/generate-env.sh > .env
 ```
 
-Set every password in `.env`; there are no default passwords, and the database container and the platform refuse
-to start without them: `QOPT_DB_SUPERUSER_PASSWORD`, `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`,
-`QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`,
-`QOPT_DB_KEYCLOAK_PASSWORD`, `QOPT_ADMIN_PASSWORD`. Generate each one locally:
-
-```bash
-openssl rand -hex 16
-```
+There are no default passwords; the database container and the services refuse to start without them
+(`QOPT_DB_SUPERUSER_PASSWORD`, `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`,
+`QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, the Keycloak and Redis secrets and
+`QOPT_ADMIN_PASSWORD`; the full list is in `.env.example`).
 
 ### 1.2 colima only
 Testcontainers and the verification job need the Docker socket location:
@@ -40,63 +33,28 @@ export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 
-### 1.3 Metadata database
-PostgreSQL 18 on `127.0.0.1:55433`. On an empty volume the container creates the roles and the databases `qopt` and
-`keycloak` once (`docker/db-init/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)). A
-volume created before the service roles (step B3) lacks `qopt_api`, `qopt_ingest`, `qopt_worker` and `keycloak`;
-recreate it with `docker compose down -v` (local development data only). Since step B13 `docker-compose.yml` holds the
-whole stack and its compose project is named `qopt`, so a volume of the earlier file (project named after the folder)
-is not reused. Every secret of the stack is required even when only PostgreSQL is started; generate them once.
-
+### 1.3 Start the stack
 ```bash
-scripts/docker/generate-env.sh > .env
-docker compose up -d postgres
+docker compose up -d --build
 ```
 
-The whole stack in containers: `docker compose up -d --build` (see
-[`docs/backend/deployment.md`](backend/deployment.md)).
+PostgreSQL 18 runs on `127.0.0.1:55433`. On an empty volume the container creates the roles and the databases `qopt`
+and `keycloak` once (`docker/db-init/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)).
+The migration job applies the migrations as `app_admin`; each service connects with its own role (`qopt_api`,
+`qopt_ingest`, `qopt_worker`). A volume created before the service roles (step B3) lacks them; recreate it with
+`docker compose down -v` (local development data only). On a volume created before step B11 the role `qopt_app` of
+the removed platform still exists without rights; recreating the volume removes it.
 
-A volume created before the roles existed has no `app_admin` and `qopt_app`; recreate it (it holds only local
-development data):
+The SPA and the API are served on http://localhost:8088 (local Traefik); sign-in is at Keycloak with
+`QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD`, created as the first administrator when none exists (ADR 0019). Smoke test
+of the stack with generated secrets: `scripts/docker/stack-smoke.sh`.
 
-```bash
-docker compose down -v && docker compose up -d postgres
-```
-
-### 1.4 Start the platform
-Spring Boot does not read `.env`; export its variables into the same shell first:
-
-```bash
-set -a; source .env; set +a
-```
-
-```bash
-./mvnw -pl qopt-platform -am spring-boot:run
-```
-
-The platform listens on http://localhost:8080 (`QOPT_PORT`). At start-up Flyway runs the migrations as `app_admin`,
-the platform connects as `qopt_app`, and the first administrator is created from `QOPT_ADMIN_USER` /
-`QOPT_ADMIN_PASSWORD` when no active administrator exists.
-
-With demo data (profile `demo`, loads `docs/database/sql/20_test_data.sql` into an empty database: 3 projects,
-5 problems, 5 recommendations, 5 verifications, 1406 statements; synthetic values, not experiment results). Use a
-separate database or volume for it:
-
-```bash
-SPRING_PROFILES_ACTIVE=demo ./mvnw -pl qopt-platform -am spring-boot:run
-```
-
-### 1.5 Check
-The `/api/**` endpoints use HTTP Basic (ADR 0009):
-
-```bash
-curl -u "$QOPT_ADMIN_USER:$QOPT_ADMIN_PASSWORD" http://localhost:8080/api/v1/projects
-```
-
-The retired server pages are off (`QOPT_WEB_SERVER_PAGES_ENABLED=false`); set it to `true` in `.env` to serve them.
+Demo data (synthetic, not experiment results: 3 projects, 5 problems, 5 recommendations, 5 verifications, 1406
+statements) are loaded by the migration job with the profile `demo` into an empty database; use a separate database
+or volume for them ([`qopt-migrate/README.md`](../qopt-migrate/README.md)).
 
 ## 2. Web interface (`qopt-web`)
-No platform and no database are needed.
+With the mock API no service and no database are needed.
 
 ```bash
 cd qopt-web && npm ci

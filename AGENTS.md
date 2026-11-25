@@ -29,10 +29,10 @@ Act as scientific supervisor, technical architect and critical reviewer of a Com
 ## Database
 The platform database is described in `docs/database/` (design, data dictionary, roles in `security.md`). Its
 structure changes only through new Flyway migrations in `qopt-migrate/src/main/resources/db/migration/`; applied
-migrations are never edited. Migrations run as `app_admin`, the services as `qopt_api`, `qopt_ingest`, `qopt_worker` (the retired platform as
-`qopt_app`), never as a superuser.
+migrations are never edited. Migrations run as `app_admin`, the services as `qopt_api`, `qopt_ingest`, `qopt_worker`, never
+as a superuser (the role `qopt_app` of the removed `qopt-platform` is gone; its group `app_write` has no rights since V18).
 Checklist for every migration that adds an object (`docs/database/security.md` section 3):
-1. Is it reference data, append-only or evidence? Then revoke the write rights of `app_write` in the same migration.
+1. Is it reference data, append-only or evidence? Then grant no service `UPDATE` or `DELETE` on it.
 2. Does it contain personal data or secrets? Then revoke `SELECT` from `app_read` and grant only safe columns or a
    masked view.
 3. Is it a function? Grant `EXECUTE` explicitly to the role that needs it (new functions are not executable by

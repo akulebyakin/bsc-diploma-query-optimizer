@@ -23,7 +23,6 @@
     <module>qopt-ingest</module>
     <module>qopt-api</module>
     <module>qopt-worker</module>
-    <module>qopt-platform</module>
     <module>qopt-coverage</module>
   </modules>
 
@@ -32,7 +31,7 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <!-- Java release per module (ADR 0020). Every module sets maven.compiler.release itself: 17 for the libraries
          (qopt-protocol, qopt-collector-core, both starters, qopt-verdict, qopt-replay), 25 for the service side
-         (qopt-service-commons, qopt-migrate, qopt-platform and the services). The default is the lower level, so
+         (qopt-service-commons, qopt-migrate and the services). The default is the lower level, so
          that a module that forgets the property cannot raise a library's runtime requirement. -->
     <maven.compiler.release>17</maven.compiler.release>
     <!-- JDK that runs the build; the job that checks the libraries on JDK 17 overrides it (README, ci.yml) -->
@@ -43,7 +42,7 @@
     <spring-boot4.version>4.1.2</spring-boot4.version>
     <datasource-proxy.version>1.11.1</datasource-proxy.version>
     <commons-math3.version>3.6.1</commons-math3.version>
-    <!-- JDBC boundary mocks in qopt-replay unit tests (issue #114); the version Spring Boot manages for qopt-platform -->
+    <!-- JDBC boundary mocks in qopt-replay unit tests (issue #114); the version Spring Boot manages for the services -->
     <mockito.version>5.23.0</mockito.version>
     <junit.version>6.0.3</junit.version>
     <assertj.version>3.27.7</assertj.version>
@@ -68,7 +67,8 @@
     <pit.skip>true</pit.skip>
     <!-- coverage (issue #113): unit (*Test) and integration (*IT) data are merged per module; verify fails below the line ratio -->
     <jacoco.version>0.8.14</jacoco.version>
-    <coverage.line.minimum>0.70</coverage.line.minimum>
+    <!-- 80 percent of lines in every module (step B11; 70 percent before, with 80 already required of the services) -->
+    <coverage.line.minimum>0.80</coverage.line.minimum>
     <!-- static analysis (issue #122): both run in verify and fail the build -->
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <checkstyle.version>12.3.1</checkstyle.version>
@@ -85,7 +85,7 @@
     <sonar.cpd.exclusions>**/qopt/boot3/**</sonar.cpd.exclusions>
     <!-- Findings accepted after review, one entry per rule and file, each with its reason (docs/testing/strategy.md
          section 13). Every other bug or vulnerability fails the quality gate. -->
-    <sonar.issue.ignore.multicriteria>sql1,sql2,sql3,sql4,sql5,csrf,enum,session,nullcol,nullapi1,nullapi2,div1,div2,interrupt,container,migration,testlambda</sonar.issue.ignore.multicriteria>
+    <sonar.issue.ignore.multicriteria>sql1,sql2,sql3,sql4,csrf,enum,nullcol,nullapi1,nullapi2,div1,div2,interrupt,container,migration,testlambda</sonar.issue.ignore.multicriteria>
     <!-- by design: EXPLAIN and replay of the captured application SQL (the purpose of the product), on a read-only or disposable connection; identifiers are quoted or matched against a fixed pattern, values are bound, ORDER BY comes from an enum -->
     <sonar.issue.ignore.multicriteria.sql1.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql1.ruleKey>
     <sonar.issue.ignore.multicriteria.sql1.resourceKey>**/ParameterSynthesizer.java</sonar.issue.ignore.multicriteria.sql1.resourceKey>
@@ -95,17 +95,12 @@
     <sonar.issue.ignore.multicriteria.sql3.resourceKey>**/FocusedWorkload.java</sonar.issue.ignore.multicriteria.sql3.resourceKey>
     <sonar.issue.ignore.multicriteria.sql4.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql4.ruleKey>
     <sonar.issue.ignore.multicriteria.sql4.resourceKey>**/JdbcAnalysisDatabase.java</sonar.issue.ignore.multicriteria.sql4.resourceKey>
-    <sonar.issue.ignore.multicriteria.sql5.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql5.ruleKey>
-    <sonar.issue.ignore.multicriteria.sql5.resourceKey>**/ProblemBrowser.java</sonar.issue.ignore.multicriteria.sql5.resourceKey>
     <!-- qopt-ingest is a stateless machine-to-machine API authenticated by an API key header; no cookie or session exists, so CSRF does not apply (ADR 0017) -->
     <sonar.issue.ignore.multicriteria.csrf.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.csrf.ruleKey>
     <sonar.issue.ignore.multicriteria.csrf.resourceKey>**/ingest/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.csrf.resourceKey>
     <!-- the bean only replaces the generated default user; qopt-ingest has no user accounts to enumerate -->
     <sonar.issue.ignore.multicriteria.enum.ruleKey>java:S5804</sonar.issue.ignore.multicriteria.enum.ruleKey>
     <sonar.issue.ignore.multicriteria.enum.resourceKey>**/ingest/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.enum.resourceKey>
-    <!-- retired server pages of qopt-platform (ADR 0011), removed with the module in step B11; the session id is only compared, never trusted for authentication -->
-    <sonar.issue.ignore.multicriteria.session.ruleKey>java:S2254</sonar.issue.ignore.multicriteria.session.ruleKey>
-    <sonar.issue.ignore.multicriteria.session.resourceKey>**/platform/security/WebAuthenticationEntryPoint.java</sonar.issue.ignore.multicriteria.session.resourceKey>
     <!-- false positive: at() is a pure bounds-checked lookup and every dereference follows a null check of the same call -->
     <sonar.issue.ignore.multicriteria.nullcol.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.nullcol.ruleKey>
     <sonar.issue.ignore.multicriteria.nullcol.resourceKey>**/replay/params/ColumnInference.java</sonar.issue.ignore.multicriteria.nullcol.resourceKey>

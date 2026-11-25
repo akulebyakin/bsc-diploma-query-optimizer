@@ -30,18 +30,43 @@ class VerificationQueriesImpl implements VerificationQueries {
             return Optional.empty();
         }
         RecommendationEntity r = found.getFirst();
-        Long endpointId = r.getProblem().getEndpointId();
-        String endpoint = endpointId == null ? null : endpointName(endpointId);
+        ProblemFacts problem = problemFacts(r.getProblem().getId());
         return Optional.of(new SuggestionFacts(r.getId(), r.getProjectId(), r.getProblem().getId(),
-                r.getProblem().getType(), endpointId, r.getProblem().getFingerprintId(), r.getKind(), r.getStatus(),
-                r.getSummary(), r.getBeforeSql(), change(r), endpoint));
+                r.getProblem().getType(), r.getProblem().getEndpointId(), r.getProblem().getFingerprintId(),
+                r.getKind(), r.getStatus(), r.getSummary(), r.getBeforeSql(), change(r), problem.endpoint(),
+                problem.sql(), problem.scannedTable()));
     }
 
-    private String endpointName(long endpointId) {
-        List<?> names = entityManager.createNativeQuery("SELECT name FROM endpoint WHERE id = :id", String.class)
-                .setParameter("id", endpointId)
+    /**
+     * Endpoint name, query and scanned table of a problem in one statement: what {@code ProblemTexts.title} needs, read
+     * the way the problem and suggestion features read it ({@code v_problem_list} and the full-scan evidence of the
+     * latest detection), so that one problem has one title everywhere.
+     */
+    private ProblemFacts problemFacts(long problemId) {
+        List<?> rows = entityManager.createNativeQuery("""
+                SELECT e.name, f.fingerprint_sql, s.table_name
+                  FROM problem p
+                  JOIN query_fingerprint f ON f.id = p.fingerprint_id
+                  LEFT JOIN endpoint e ON e.id = p.endpoint_id
+                  LEFT JOIN LATERAL (SELECT d.analysis_run_id
+                                       FROM problem_detection d
+                                       JOIN analysis_run a ON a.id = d.analysis_run_id
+                                      WHERE d.problem_id = p.id
+                                      ORDER BY a.started_at DESC, a.id DESC
+                                      LIMIT 1) latest ON true
+                  LEFT JOIN full_scan_evidence s
+                         ON s.problem_id = p.id AND s.analysis_run_id = latest.analysis_run_id
+                 WHERE p.id = :id""")
+                .setParameter("id", problemId)
                 .getResultList();
-        return names.isEmpty() ? null : (String) names.getFirst();
+        if (rows.isEmpty()) {
+            return new ProblemFacts(null, null, null);
+        }
+        Object[] row = (Object[]) rows.getFirst();
+        return new ProblemFacts((String) row[0], (String) row[1], (String) row[2]);
+    }
+
+    private record ProblemFacts(String endpoint, String sql, String scannedTable) {
     }
 
     /** One line that names the change of each recommendation kind. */

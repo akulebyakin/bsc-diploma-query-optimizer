@@ -137,5 +137,5 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 - The mock API keeps its data in the browser tab: a reload resets it, two tabs do not share it.
 - The Live view (SCR-15, US6.1) and the AI assistant block (US3.4) are not built (Should stories).
 - Usability sessions (spec section 9) have not been run on this interface yet.
-- The retired Thymeleaf pages are switched off but still in `qopt-platform` (ADR 0011); they are deleted when the
-  JSON API controllers take over their end-to-end tests.
+- The server-rendered pages that the SPA replaced (ADR 0011) were deleted with `qopt-platform` in step B11; the JSON
+  API of `qopt-api` implements every operation of the contract.

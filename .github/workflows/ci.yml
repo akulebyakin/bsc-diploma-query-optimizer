@@ -37,10 +37,6 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('qopt-platform/pom.xml') }}
       - name: Test naming rule (*Test unit, *IT integration)
         run: scripts/testing/check-test-names.sh
       - name: Unit and integration tests, coverage gate, Checkstyle, SpotBugs
@@ -77,7 +73,6 @@ jobs:
             qopt-*/target/failsafe-reports/
             qopt-*/target/checkstyle-result.xml
             qopt-*/target/spotbugsXml.xml
-            qopt-platform/target/contract/
             qopt-api/target/contract/
           if-no-files-found: warn
   libraries-jdk17:
@@ -178,7 +173,7 @@ jobs:
           java-version: '25'
           cache: maven
       - name: Mutation testing (verdict, replay, worker analysis)
-        run: ./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-platform,qopt-worker -am test-compile org.pitest:pitest-maven:mutationCoverage
+        run: ./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-worker -am test-compile org.pitest:pitest-maven:mutationCoverage
       - name: Mutation summary
         if: always()
         run: |

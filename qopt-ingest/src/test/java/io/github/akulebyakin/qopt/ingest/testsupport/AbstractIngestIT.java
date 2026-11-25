@@ -74,7 +74,6 @@ public abstract class AbstractIngestIT {
             Container.ExecResult result = POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1",
                     "-U", POSTGRES.getUsername(), "-d", "postgres",
                     "-v", "admin_password=" + DB_ADMIN_PASSWORD,
-                    "-v", "app_password=" + DB_INGEST_PASSWORD,
                     "-v", "report_password=" + DB_REPORT_PASSWORD,
                     "-v", "api_password=" + randomPassword(),
                     "-v", "ingest_password=" + DB_INGEST_PASSWORD,

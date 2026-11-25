@@ -9,7 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** The frozen fingerprint text of V7_1 (the equality with the platform's analysis is checked in qopt-platform). */
+/** The frozen fingerprint text of V7_1 (the equality with the shared fingerprint is checked by V7_1FingerprintTest). */
 class V7_1FingerprintTextTest {
 
     static Stream<Arguments> statements() {

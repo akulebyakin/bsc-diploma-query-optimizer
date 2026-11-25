@@ -18,6 +18,8 @@ import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DumpFileTest {
 
@@ -60,6 +62,17 @@ class DumpFileTest {
         Files.write(folder.resolve("rel.dump"), SnapshotFolder.header("18.0"));
 
         assertThat(DumpFile.inspect(Optional.of(relative), "rel.dump").serverVersion()).isEqualTo("18.0");
+    }
+
+    /**
+     * Folders written relative to the working directory: a missing file is V-16, not a NullPointerException (found by
+     * SpotBugs in the retired platform, NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE; its test moved here in step B11).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {".", "./", "dumps/.."})
+    void aMissingFileInARelativeFolderIsNotInTheFolder(String relative) {
+        expect(Optional.of(Path.of(relative)), "no-such-copy.dump", ErrorCode.SNAPSHOT_NOT_IN_FOLDER);
+        expect(Optional.of(Path.of(relative)), "../pom.xml", ErrorCode.SNAPSHOT_NOT_IN_FOLDER);
     }
 
     @Test

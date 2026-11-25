@@ -1,8 +1,10 @@
 # Testing strategy
 
 Scope: the whole repository: the collector (`qopt-protocol`, `qopt-collector-core`, the Spring Boot 3 and 4
-starters), the statistics (`qopt-verdict`), the replay engine (`qopt-replay`), the platform (`qopt-platform`) with its
-PostgreSQL database, and the React SPA (`qopt-web`). How to run each kind of test: [`README.md`](README.md). Every
+starters), the statistics (`qopt-verdict`), the replay engine (`qopt-replay`), the services (`qopt-api`,
+`qopt-ingest`, `qopt-worker`, with `qopt-service-commons`) and the migration job (`qopt-migrate`) with their
+PostgreSQL database, and the React SPA (`qopt-web`). `qopt-platform`, the single application the services replaced,
+was removed in step B11; sections 6 to 13 keep its measurements as dated records. How to run each kind of test: [`README.md`](README.md). Every
 number in this document comes from a run recorded in section 8; nothing is estimated.
 
 ## 1. Goals
@@ -47,7 +49,7 @@ the screens.
   the build lifecycle because of its run time.
 - **Testcontainers with PostgreSQL 18.0**: the same database version and the same role setup as production
   (`docs/database/security.md`): the container superuser only runs `01_roles.sql`, Flyway migrates as `app_admin`,
-  the platform connects as `qopt_app`. An in-memory database would not have the triggers, the procedure, the
+  each service connects with its own role (`qopt_api`, `qopt_ingest`, `qopt_worker`). An in-memory database would not have the triggers, the procedure, the
   masking functions or the column rights that these tests check.
 - **Spring `@WebMvcTest` and MockMvc**: the web layer with the real security configuration but without a database,
   so the role matrix runs in seconds.
@@ -57,7 +59,8 @@ the screens.
 - **Playwright with page objects**: one browser engine (Chromium) against the production build with the mock API;
   page objects (`qopt-web/e2e/pages/`) keep the scenarios readable and the selectors in one place.
 - **k6**: a small script, runs in a container, exports a JSON summary that can be committed.
-- **JaCoCo and V8 coverage**: the native coverage of each platform; both fail the build below 70% of lines.
+- **JaCoCo and V8 coverage**: the native coverage of each runtime; JaCoCo fails the build below 80% of lines per
+  module (raised from 70% in step B11), V8 below 70%.
 - **Checkstyle, SpotBugs, ESLint**: defect patterns and consistency without reformatting the code base.
 
 ## 4. What is mocked and why
@@ -86,11 +89,12 @@ Never mocked: the class under test; the security configuration; the database in 
 ## 6. Mutation testing
 PIT 1.30.2 with the default mutators, 4 threads, `*IT` excluded. Targets: all of `qopt-verdict`; in `qopt-replay`
 the measurement, parameter and workload-SQL classes (not `snapshot` and `Verifier`, which need Docker); in
-`qopt-platform` the analysis logic (detector, advisors, fingerprints, predicates, plan parser, service), not the
-JDBC, repository and controller classes. Command:
+`qopt-worker` the analysis logic (detector, advisors, SQL rewriting, predicates, plan parser, service), not the
+JDBC, repository and controller classes; until step B5 the same classes lived in `qopt-platform`, where the results
+below were measured. Command:
 
 ```bash
-./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-platform -am test-compile org.pitest:pitest-maven:mutationCoverage
+./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-worker -am test-compile org.pitest:pitest-maven:mutationCoverage
 python3 scripts/testing/mutation-summary.py
 ```
 
@@ -194,9 +198,9 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 
 | Requirement | Implemented in | Issue / PR |
 |---|---|---|
-| Unit tests: N+1 detection | `qopt-platform/src/test/java/.../analysis/NPlusOneDetectorTest.java`, `NPlusOneDetectorPropertiesTest.java` | #114, #115 / #138, #139 |
+| Unit tests: N+1 detection | `qopt-worker/src/test/java/.../analysis/NPlusOneDetectorTest.java`, `NPlusOneDetectorPropertiesTest.java` | #114, #115 / #138, #139 |
 | Unit tests: missing index detection and index advice | `.../analysis/IndexAdvisorTest.java`, `IndexAdvisorPropertiesTest.java`, `FilterPredicatesTest.java`, `PlanParserTest.java` | #114, #115 |
-| Unit tests: suggestion generation | `.../analysis/NPlusOneAdvisorTest.java`, `IndexAdvisorTest.java`, `AnalysisServiceTest.java`, `FingerprintsTest.java`, `FingerprintsPropertiesTest.java` | #114, #115 |
+| Unit tests: suggestion generation | `.../analysis/NPlusOneAdvisorTest.java`, `IndexAdvisorTest.java`, `AnalysisServiceTest.java`, `FingerprintsTest.java`, `FingerprintsPropertiesTest.java`; `qopt-service-commons` `StatementFingerprintTest.java` | #114, #115 |
 | Unit tests: statistical validation (minimum runs, interval, verdict rules) | `qopt-verdict/src/test/java/.../verdict/` (`VerdictRuleTest`, `InputValidationTest`, `StatsTest`, `BcaBootstrapTest`, `WorkedExamplesTest`, `SimulationTest`, `DeterminismTest`, `VerdictPropertiesTest`, `StatsPropertiesTest`) | #114, #115 |
 | Unit tests: replay logic | `qopt-replay/src/test/java/.../replay/` (`MeasurementProtocolTest`, `MeasurementPropertiesTest`, `ColumnInferenceTest`, `ParameterInferencePropertiesTest`, `ParameterSynthesizerPlanTest`, `LikePatternsTest`, `NPlusOneSqlTest` and the new unit tests of #138) | #114, #115 |
 | Edge cases, FIRST, no shared state, Mockito only at boundaries | the classes above; sections 4 and 5 | #114 |
@@ -213,11 +217,11 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 | Asynchronous workflow: start a verification, reach a final status | `VerificationWorkflowIT` (DONE with verdict; REFUSED), `VerificationWorkerTest`; job: `VerificationWorker` (ADR 0012) | #119 / #131 |
 | UI component tests (forms, problems table filter and sort, interceptor, role guards, loading and error states) | `qopt-web/src/**/*.test.ts(x)` (32 files), e.g. `SignInForm.test.tsx`, `FilterBar.test.tsx`, `ProblemsTable.test.tsx`, `interceptor.test.ts`, `guards.test.tsx`, `ProblemsPage.test.tsx` | #123 / #130 |
 | Playwright e2e SC1, SC2, SC3, error path, page objects | `qopt-web/e2e/sc1-connect-application.spec.ts`, `sc2-problem-to-result.spec.ts`, `sc3-decision.spec.ts`, `errors.spec.ts`, `e2e/pages/` | #124 / #132 |
-| Contract tests against `docs/api/openapi.yaml` | `qopt-web/src/mocks/contract.test.ts` (mock API, 26 operations); `OpenApiContractTest`, `SchemaCheckTest` (backend) | #120 / #134, #133 |
+| Contract tests against `docs/api/openapi.yaml` | `qopt-web/src/mocks/contract.test.ts` (mock API, 26 operations); `OpenApiContractIT` (`qopt-api`, no difference allowed since step B11) | #120 / #134, #133 |
 | Mutation testing with PIT, score reported | PIT configuration in the root and module `pom.xml`; section 6; CI job `mutation` | #116 / #140, #137 |
 | Property-based testing with jqwik | 8 `*PropertiesTest` classes (verdict, stats, detector, advisor, fingerprints, measurement, parameter inference) | #115 / #139 |
 | Load test with saved results | `scripts/testing/load/`, `docs/testing/load/` | #121 / #136 |
-| JaCoCo >= 70% lines, CI fails below | root `pom.xml` (`jacoco-check`, `coverage.line.minimum`), `qopt-coverage/pom.xml` | #113 / #127 |
+| JaCoCo >= 80% lines per module (70% until step B11), CI fails below | root `pom.xml` (`jacoco-check`, `coverage.line.minimum`), `qopt-coverage/pom.xml` | #113 / #127 |
 | Vitest V8 >= 70% lines, CI fails below | `qopt-web/vite.config.ts` (`thresholds.lines: 70`) | #123 / #130 |
 | HTML coverage reports as CI artifacts, summary in the job output | `.github/workflows/ci.yml` (`java-coverage-html`, `web-coverage-html`, job summaries), `scripts/testing/coverage-summary.py`, `test-summary.py`, `mutation-summary.py` | #125 / #137 |
 | Linting and static analysis in CI | `config/checkstyle/checkstyle.xml`, `config/spotbugs/exclude.xml`, root `pom.xml`; `qopt-web/eslint.config.js` (`npm run lint`) | #122 / #135 |
@@ -230,16 +234,13 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 | Real defects with fixing commits | section 9 | #112 |
 
 ## 11. Known gaps and why
-- **Backend JSON API of the SPA contract**: 24 of 26 operations are not implemented (ADR 0011); the backend
-  contract test pins this state and the two divergent operations (`OpenApiContractTest.KNOWN_GAPS`). End-to-end
-  tests therefore run against the mock API, not the platform.
+- **Backend JSON API of the SPA contract**: `qopt-api` implements all 26 operations; since step B11
+  `OpenApiContractIT` allows no difference between the served contract and `docs/api/openapi.yaml`. The end-to-end
+  tests of the SPA still run against the mock API until step B12 adds the system test on the real API.
 - **N+1 suggestions are not replayed by the verification job**; they end as REFUSED with a reason (ADR 0012). The
   N+1 replay itself is tested in `ReplayIT`.
-- **Two error formats** in the existing API: `{"error": ...}` (project registration, ingest) and Spring Boot's
-  default body (analysis API). Tested as they are; unified when the SPA API is built.
 - **Not unit-tested**: `SnapshotDatabase` and the `Verifier` orchestration (need Docker; covered by `ReplayIT` and
-  `VerificationWorkflowIT`), JDBC repositories (covered by integration tests), the retired server pages beyond the
-  role matrix (ADR 0011).
+  `VerificationWorkflowIT`), JDBC repositories (covered by integration tests).
 - **Starters at 80.3% lines**: the uncovered lines are servlet and MVC wiring that only runs inside a real web
   application; `QoptStarterIT` covers one such application per Boot line.
 - **CI not observed on GitHub**: billing blocked every job on 2026-11-24.
@@ -253,8 +254,7 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 - **Screen reader and usability checks** are manual (UX issue #64, accessibility report).
 
 ## 12. Recommendations for future work
-1. Implement the SPA JSON API in the platform and run the e2e scenarios against it (Testcontainers + platform +
-   built SPA), with the backend contract test turning green operation by operation.
+1. Run the e2e scenarios against the real services (step B12) instead of the mock API.
 2. Map N+1 suggestions to `NPlusOneChange` in the verification job and extend `VerificationWorkflowIT`.
 3. Unify the API error format on Problem Details (RFC 9457), as the contract already specifies.
 4. Run PIT in CI on pull requests that touch the core modules (incremental analysis), with a score threshold.
@@ -298,13 +298,13 @@ Every breakage was made in the working tree, recorded and reverted; none was com
 
 ### 13.3 Findings accepted after review
 The root `pom.xml` lists each accepted finding as one rule on one file (`sonar.issue.ignore.multicriteria`), so a new
-finding of the same rule elsewhere still fails the gate.
+finding of the same rule elsewhere still fails the gate. Step B11 removed the two entries for deleted `qopt-platform`
+files (S2254 on `WebAuthenticationEntryPoint`, S2077 on `ProblemBrowser`).
 
 | Rule | Files | Reason |
 |---|---|---|
-| S2077 dynamically formatted SQL | `ParameterSynthesizer`, `SnapshotDatabase`, `FocusedWorkload`, `JdbcAnalysisDatabase`, `ProblemBrowser` | by design: EXPLAIN and replay of the captured application SQL on a read-only or disposable connection; identifiers quoted or matched against a fixed pattern, values bound, ORDER BY from an enum |
+| S2077 dynamically formatted SQL | `ParameterSynthesizer`, `SnapshotDatabase`, `FocusedWorkload`, `JdbcAnalysisDatabase` | by design: EXPLAIN and replay of the captured application SQL on a read-only or disposable connection; identifiers quoted or matched against a fixed pattern, values bound, ORDER BY from an enum |
 | S4502 CSRF disabled, S5804 user enumeration | `qopt-ingest` `SecurityConfig` | stateless API-key service without cookies or sessions (ADR 0017); no user accounts |
-| S2254 `getRequestedSessionId` | `qopt-platform` `WebAuthenticationEntryPoint` | retired server pages (ADR 0011), removed in step B11; the id is compared, not trusted |
 | S2259 possible null dereference | `ColumnInference`, `ProblemSecurityHandlers`, `CurrentUserJpaTransactionManager` | false positives: null checked on the same pure call before, or bound by the transaction manager just before |
 | S3518 division by zero | `Stats`, `BcaBootstrap` | floating-point division, no exception in Java; inputs validated positive (`InputValidationTest`) |
 | S2142 swallowed interrupt | `BatchSender` | by design: an interrupt asks the sender to flush; it stops only when `running` is false |

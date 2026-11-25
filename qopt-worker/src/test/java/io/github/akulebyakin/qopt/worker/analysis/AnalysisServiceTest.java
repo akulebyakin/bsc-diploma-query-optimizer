@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.ProblemDraft;
 import io.github.akulebyakin.qopt.worker.analysis.JdbcAnalysisDatabase.AnalysisDatabaseException;
@@ -53,7 +54,7 @@ class AnalysisServiceTest {
             return null;
         }).when(repository).forEachRequest(eq(1L), any());
         when(repository.fingerprintGroups(1)).thenReturn(List.of(new AnalysisRepository.FingerprintGroup(
-                Fingerprints.of(Rows.OWNERS_SQL), "GET /owners", Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER)));
+                StatementFingerprint.of(Rows.OWNERS_SQL), "GET /owners", Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER)));
     }
 
     AnalysisService service(AnalysisDatabase database, AnalysisProperties properties) {
@@ -122,11 +123,11 @@ class AnalysisServiceTest {
     void fingerprintLimitGivesAPartialRunAndTheMostExpensiveFingerprintIsPlannedFirst() {
         String cheap = "select o.id from owners o where o.city = ?";
         when(repository.fingerprintGroups(1)).thenReturn(List.of(
-                new AnalysisRepository.FingerprintGroup(Fingerprints.of(cheap), "GET /owners", cheap, 1, 10,
+                new AnalysisRepository.FingerprintGroup(StatementFingerprint.of(cheap), "GET /owners", cheap, 1, 10,
                         Rows.CONTROLLER),
-                new AnalysisRepository.FingerprintGroup(Fingerprints.of(Rows.OWNERS_SQL), "GET /owners",
+                new AnalysisRepository.FingerprintGroup(StatementFingerprint.of(Rows.OWNERS_SQL), "GET /owners",
                         Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER),
-                new AnalysisRepository.FingerprintGroup(Fingerprints.of("delete from owners where id = ?"),
+                new AnalysisRepository.FingerprintGroup(StatementFingerprint.of("delete from owners where id = ?"),
                         "GET /owners", "delete from owners where id = ?", 1, 900_000, Rows.CONTROLLER)));
         when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
         StubDatabase db = new StubDatabase(SEQ_SCAN_PLAN);

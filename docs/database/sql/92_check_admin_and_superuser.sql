@@ -5,12 +5,12 @@ SET search_path = public;
 
 -- no platform role may be a superuser or able to create roles or databases
 SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolcanlogin
-  FROM pg_roles WHERE rolname IN ('app_admin', 'app_read', 'app_write', 'qopt_app', 'qopt_report', 'svc_api',
+  FROM pg_roles WHERE rolname IN ('app_admin', 'app_read', 'app_write', 'qopt_report', 'svc_api',
                     'svc_ingest', 'svc_worker', 'qopt_api', 'qopt_ingest', 'qopt_worker', 'keycloak', 'qopt_monitor')
  ORDER BY rolname;
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('app_admin', 'app_read', 'app_write', 'qopt_app', 'qopt_report',
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('app_admin', 'app_read', 'app_write', 'qopt_report',
                     'svc_api', 'svc_ingest', 'svc_worker', 'qopt_api', 'qopt_ingest', 'qopt_worker', 'keycloak',
                     'qopt_monitor')
                AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls)) THEN
@@ -25,9 +25,7 @@ CREATE TABLE check_new_object (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KE
 DO $$
 BEGIN
     IF NOT has_table_privilege('app_read', 'check_new_object', 'SELECT')
-       OR NOT has_table_privilege('app_write', 'check_new_object', 'INSERT')
-       OR NOT has_table_privilege('app_write', 'check_new_object', 'UPDATE')
-       OR NOT has_table_privilege('app_write', 'check_new_object', 'DELETE')
+       OR has_table_privilege('app_write', 'check_new_object', 'INSERT')
        OR has_table_privilege('app_read', 'check_new_object', 'INSERT')
        OR has_table_privilege('app_write', 'check_new_object', 'TRUNCATE')
        OR has_any_column_privilege('svc_api', 'check_new_object', 'SELECT')
@@ -35,7 +33,7 @@ BEGIN
        OR has_any_column_privilege('svc_worker', 'check_new_object', 'SELECT') THEN
         RAISE EXCEPTION 'default privileges were not applied to a new table';
     END IF;
-    RAISE NOTICE 'ok   new table: app_read can SELECT, app_write can INSERT/UPDATE/DELETE, nobody else can TRUNCATE, the services get nothing until a migration grants it';
+    RAISE NOTICE 'ok   new table: app_read can SELECT, nobody else can write or TRUNCATE (app_write has no rights since V18), the services get nothing until a migration grants it';
 END $$;
 ROLLBACK;
 

@@ -75,7 +75,6 @@ public final class ApiDatabase {
             Container.ExecResult result = POSTGRES.execInContainer("psql", "-X", "-v", "ON_ERROR_STOP=1",
                     "-U", POSTGRES.getUsername(), "-d", "postgres",
                     "-v", "admin_password=" + ADMIN_PASSWORD,
-                    "-v", "app_password=" + randomHex(16),
                     "-v", "report_password=" + randomHex(16),
                     "-v", "api_password=" + API_PASSWORD,
                     "-v", "ingest_password=" + randomHex(16),

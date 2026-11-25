@@ -1,7 +1,7 @@
 -- 20_test_data.sql - synthetic test data for development and demonstration. NOT for production and NOT
 -- experiment results: all numbers are made up to show that the schema and the application work and to cover
--- edge cases (list in ../test-data.md). Run as the application account qopt_app (member of app_write) after
--- 10_reference_data.sql; this also shows that the application role can do everything it needs.
+-- edge cases (list in ../test-data.md). Run as app_admin after 10_reference_data.sql, as the migration job loads
+-- it with the demo profile (db/testdata/R__test_data.sql); every trigger fires (history, audit, checks).
 -- Names and e-mail addresses are fictional (example.org is a reserved domain). Password hashes are bcrypt hashes
 -- of random values that were thrown away: seed users cannot sign in until an administrator sets a password.
 \set ON_ERROR_STOP on

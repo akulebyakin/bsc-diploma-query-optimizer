@@ -3,6 +3,8 @@ package io.github.akulebyakin.qopt.worker.analysis;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+
 /** Synthetic statement events shaped like the PetClinic spike (bench/petclinic/README.md). */
 final class Rows {
 
@@ -19,7 +21,7 @@ final class Rows {
     private final List<StatementRow> rows = new ArrayList<>();
 
     Rows add(String requestId, String endpoint, String sql, long durationNanos) {
-        rows.add(new StatementRow(nextId++, requestId, endpoint, durationNanos, sql, Fingerprints.of(sql), CONTROLLER));
+        rows.add(new StatementRow(nextId++, requestId, endpoint, durationNanos, sql, StatementFingerprint.of(sql), CONTROLLER));
         return this;
     }
 

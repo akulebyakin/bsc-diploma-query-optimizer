@@ -1,19 +1,14 @@
 package io.github.akulebyakin.qopt.worker.analysis;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 
 /**
- * Statement fingerprints for grouping (US2.1) and the SQL rewriting the analysis needs. Input is the collector's
- * normalized SQL, in which literals are already replaced by {@code ?} (US1.4). The fingerprint text additionally
- * collapses whitespace, lower-cases everything outside double-quoted identifiers and writes every
- * {@code IN (?, ..., ?)} list as {@code in (?)}, so that statements that differ only in list length fall into one group.
+ * The SQL rewriting the analysis needs. Input is the collector's normalized SQL, in which literals are already
+ * replaced by {@code ?} (US1.4). The fingerprint used for grouping (US2.1) is part of the data contract with
+ * qopt-ingest and lives in {@link io.github.akulebyakin.qopt.commons.workload.StatementFingerprint}.
  *
  * <p>Placeholders are found by a small lexer that skips double-quoted identifiers, single-quoted strings, comments and
  * the pgjdbc escape {@code ??} (a literal {@code ?} operator).
@@ -25,31 +20,9 @@ public final class Fingerprints {
     /** Hibernate's LIKE escape character, the backslash, used for an {@code ESCAPE ?} placeholder. */
     public static final String ESCAPE_LITERAL = "E'\\\\'";
 
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-    private static final Pattern IN_LIST = Pattern.compile("\\bin\\s*+\\(\\s*+\\?(?:\\s*+,\\s*+\\?)*+\\s*+\\)");
     private static final Pattern ESCAPE_BEFORE = Pattern.compile("(?i)\\bescape\\s*$");
 
     private Fingerprints() {
-    }
-
-    /** The fingerprint text of a normalized statement. */
-    public static String normalize(String sql) {
-        String collapsed = WHITESPACE.matcher(sql.strip()).replaceAll(" ");
-        return IN_LIST.matcher(lowerOutsideQuotes(collapsed)).replaceAll("in (?)");
-    }
-
-    /** SHA-256 (hex) of the fingerprint text; stored per statement. */
-    public static String of(String sql) {
-        return sha256(normalize(sql));
-    }
-
-    static String sha256(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
-        }
     }
 
     /** Number of {@code ?} placeholders. */
@@ -163,18 +136,5 @@ public final class Fingerprints {
             }
         }
         return n;
-    }
-
-    private static String lowerOutsideQuotes(String sql) {
-        StringBuilder out = new StringBuilder(sql.length());
-        boolean quoted = false;
-        for (int i = 0; i < sql.length(); i++) {
-            char c = sql.charAt(i);
-            if (c == '"') {
-                quoted = !quoted;
-            }
-            out.append(quoted ? c : Character.toLowerCase(c));
-        }
-        return out.toString();
     }
 }

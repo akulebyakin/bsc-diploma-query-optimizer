@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Column;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Index;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
@@ -162,7 +163,7 @@ public final class IndexAdvisor {
         String indexName = name.toString().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
         if (indexName.length() > MAX_IDENTIFIER) {
             indexName = indexName.substring(0, MAX_IDENTIFIER - 9) + "_"
-                    + Fingerprints.sha256(indexName).substring(0, 8);
+                    + StatementFingerprint.sha256(indexName).substring(0, 8);
         }
         return "CREATE INDEX " + quote(indexName) + " ON " + quote(table.schema()) + "." + quote(table.name())
                 + " (" + String.join(", ", parts) + ")";

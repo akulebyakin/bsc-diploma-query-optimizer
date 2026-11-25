@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -238,7 +240,7 @@ public class AnalysisRepository {
                                                          repeat_max, repeat_median, affected_requests)
                         VALUES (?, ?, ?, ?, ?, ?)""",
                         problemId, runId, n.parentSql() == null ? null
-                                : fingerprintId(projectId, Fingerprints.of(n.parentSql())),
+                                : fingerprintId(projectId, StatementFingerprint.of(n.parentSql())),
                         n.repeatMax(), n.repeatMedian(), n.affectedRequests());
             }
             if (p.fullScan() != null) {

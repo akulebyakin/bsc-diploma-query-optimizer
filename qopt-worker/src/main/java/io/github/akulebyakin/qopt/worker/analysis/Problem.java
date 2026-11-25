@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.worker.analysis;
 
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 
 /**
  * A detected problem as stored and listed (US5.1 data). {@code id} is null before it is stored and stays the same
@@ -33,8 +34,8 @@ public record Problem(
     /** Identity across runs: SHA-256 of type, fingerprint, endpoint and, for a full scan, the table. */
     String key() {
         String table = fullScan == null ? "" : fullScan.schema() + "." + fullScan.table();
-        return Fingerprints.sha256(type + "\n" + fingerprint + "\n" + (endpoint == null ? "\u0000" : endpoint) + "\n"
-                + table);
+        return StatementFingerprint.sha256(type + "\n" + fingerprint + "\n"
+                + (endpoint == null ? "\u0000" : endpoint) + "\n" + table);
     }
 
     /** US2.1 details. */

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -171,7 +173,7 @@ class NPlusOneDetectorTest {
         }
         assertThat(NPlusOneDetector.detect(rows.list(), 10)).singleElement().satisfies(f -> {
             assertThat(f.parentSql()).isEqualTo(Rows.PETS_SQL);
-            assertThat(f.parentFingerprint()).isEqualTo(Fingerprints.of(Rows.PETS_SQL));
+            assertThat(f.parentFingerprint()).isEqualTo(StatementFingerprint.of(Rows.PETS_SQL));
         });
     }
 
@@ -179,9 +181,9 @@ class NPlusOneDetectorTest {
     void withoutEndpointTimeOrKnownLocationTheShareIsZeroAndTheLocationUnknown() {
         NPlusOneDetector detector = new NPlusOneDetector(3);
         java.util.List<StatementRow> request = new java.util.ArrayList<>();
-        request.add(new StatementRow(1, "r", "GET /x", 5, Rows.PETS_SQL, Fingerprints.of(Rows.PETS_SQL), null));
+        request.add(new StatementRow(1, "r", "GET /x", 5, Rows.PETS_SQL, StatementFingerprint.of(Rows.PETS_SQL), null));
         for (int i = 0; i < 3; i++) {
-            request.add(new StatementRow(2 + i, "r", "GET /x", 5, Rows.VISITS_SQL, Fingerprints.of(Rows.VISITS_SQL),
+            request.add(new StatementRow(2 + i, "r", "GET /x", 5, Rows.VISITS_SQL, StatementFingerprint.of(Rows.VISITS_SQL),
                     new StatementRow.Location(null, "m", 1)));
         }
         detector.acceptRequest(request);

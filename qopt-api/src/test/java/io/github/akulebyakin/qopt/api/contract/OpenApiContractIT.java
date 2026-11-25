@@ -7,8 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -34,11 +32,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Contract test of ADR 0021: the document springdoc generates from the code ({@code /v3/api-docs}) is compared with
- * {@code docs/api/openapi.yaml} by openapi-diff. Until every operation exists, the contract is first reduced to the
- * paths the service implements; the test fails on any difference in those paths (operations, parameters, request and
- * response bodies, response codes, security) and on any path the contract does not have. The operations still missing
- * are written to {@code target/contract/missing-operations.txt} and the test output; step B11 switches the test to
- * "no difference at all".
+ * the whole {@code docs/api/openapi.yaml} by openapi-diff. Since step B11 no difference at all is allowed: every
+ * contract operation is implemented, no operation exists that the contract does not have, and parameters, request and
+ * response bodies, response codes and security are the same. The rendered diff is written to
+ * {@code target/contract/openapi-diff.md} (empty when the two agree).
  *
  * <p>The security filter chain is left out ({@code addFilters = false}): {@code /v3/api-docs} is served to signed-in
  * users only, and {@code SecurityIT} checks that a guest is sent to the sign-in.
@@ -48,7 +45,6 @@ import org.springframework.test.web.servlet.MockMvc;
 class OpenApiContractIT {
 
     static final Path CONTRACT = Path.of("..", "docs", "api", "openapi.yaml");
-    static final Path MISSING_REPORT = Path.of("target", "contract", "missing-operations.txt");
     static final Path DIFF_REPORT = Path.of("target", "contract", "openapi-diff.md");
 
     @Autowired
@@ -67,21 +63,19 @@ class OpenApiContractIT {
     }
 
     @Test
-    void implementedPathsMatchTheContract() throws Exception {
+    void servedDocumentIsTheContract() throws Exception {
         String generatedJson = generatedDocument();
         OpenAPI generated = parse(generatedJson);
-        OpenAPI reducedContract = parse(Files.readString(CONTRACT));
-        reducedContract.getPaths().keySet().retainAll(generated.getPaths().keySet());
 
-        ChangedOpenApi diff = OpenApiCompare.fromSpecifications(reducedContract, generated);
+        ChangedOpenApi diff = OpenApiCompare.fromSpecifications(parse(Files.readString(CONTRACT)), generated);
         String rendered = new MarkdownRender().render(diff);
         Files.createDirectories(DIFF_REPORT.getParent());
         Files.writeString(DIFF_REPORT, rendered);
         Files.writeString(DIFF_REPORT.resolveSibling("generated-openapi.json"), generatedJson);
 
         assertThat(diff.getNewEndpoints()).as("operations that are not in the contract:%n%s", rendered).isEmpty();
-        assertThat(diff.getMissingEndpoints()).as("contract operations of implemented paths that are missing:%n%s",
-                rendered).isEmpty();
+        assertThat(diff.getMissingEndpoints()).as("contract operations that are not implemented:%n%s", rendered)
+                .isEmpty();
         assertThat(diff.isUnchanged()).as("difference to docs/api/openapi.yaml:%n%s", rendered).isTrue();
     }
 
@@ -112,22 +106,12 @@ class OpenApiContractIT {
     }
 
     @Test
-    void listsTheContractOperationsThatAreNotImplementedYet() throws Exception {
+    void everyContractOperationIsImplementedWithItsOperationId() throws Exception {
         Set<String> implemented = operations(parse(generatedDocument()));
         Set<String> all = operations(contract);
-        Set<String> missing = new TreeSet<>(all);
-        missing.removeAll(implemented);
 
-        List<String> report = new ArrayList<>();
-        report.add("# Operations of docs/api/openapi.yaml not implemented by qopt-api (" + missing.size() + " of "
-                + all.size() + ")");
-        report.addAll(missing);
-        Files.createDirectories(MISSING_REPORT.getParent());
-        Files.write(MISSING_REPORT, report);
-        System.out.println(String.join(System.lineSeparator(), report));
-
-        assertThat(implemented).contains("GET /roles listRoles");
-        assertThat(all).containsAll(implemented);
+        assertThat(all).hasSize(26);
+        assertThat(implemented).isEqualTo(all);
     }
 
     @Test

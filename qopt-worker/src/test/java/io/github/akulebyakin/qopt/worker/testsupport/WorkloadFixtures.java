@@ -8,6 +8,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HexFormat;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
@@ -69,7 +70,7 @@ public final class WorkloadFixtures {
     }
 
     private long statementText(long projectId, String sql) {
-        String fingerprintSql = Fingerprints.normalize(sql);
+        String fingerprintSql = StatementFingerprint.normalize(sql);
         admin.update("""
                 INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql) VALUES (?, ?, ?)
                 ON CONFLICT (project_id, fingerprint) DO NOTHING""", projectId, sha256(fingerprintSql), fingerprintSql);
@@ -77,7 +78,7 @@ public final class WorkloadFixtures {
                 INSERT INTO statement_text (project_id, sql_sha256, normalized_sql, fingerprint_id)
                 SELECT ?, ?, ?, id FROM query_fingerprint WHERE project_id = ? AND fingerprint = ?
                 ON CONFLICT (project_id, sql_sha256) DO NOTHING""",
-                projectId, sha256(sql), sql, projectId, Fingerprints.of(sql));
+                projectId, sha256(sql), sql, projectId, StatementFingerprint.of(sql));
         return admin.queryForObject("SELECT id FROM statement_text WHERE project_id = ? AND sql_sha256 = ?",
                 Long.class, projectId, sha256(sql));
     }

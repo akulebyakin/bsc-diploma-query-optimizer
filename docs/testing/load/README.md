@@ -1,6 +1,7 @@
 # Load test of the main read endpoints
 
-Issue #121. A small, local load test: does the platform answer its main read endpoints correctly and without errors
+Issue #121. **Historical:** measured on `qopt-platform`, which step B11 removed (see "Rerun"). A small, local load
+test: does the platform answer its main read endpoints correctly and without errors
 under a few concurrent clients, and how long do the answers take on one developer machine? It is **not** a
 performance requirement and not a benchmark; the numbers below describe this machine and this data set only.
 
@@ -49,6 +50,6 @@ Raw output: [`k6-output-2026-11-24T0902Z.txt`](k6-output-2026-11-24T0902Z.txt); 
   yet (ADR 0011). When they are, the script should target them.
 
 ## Rerun
-```bash
-scripts/testing/load/run.sh     # needs Docker and JDK 25; writes a new k6-output-*.txt and summary-*.json here
-```
+Not possible any more: the system under test, `qopt-platform`, was removed in step B11, and
+`scripts/testing/load/run.sh` now stops with a message. The results above stay as a record of that run. Step B17 of
+`docs/backend/implementation-plan.md` replaces this test with a load and stress test of the deployed services.

@@ -88,8 +88,8 @@ IMAGE_PREFIX=ghcr.io/akulebyakin/ scripts/docker/build-images.sh   # registry na
 
 The script builds an image for each module of ADR 0025 that exists: `qopt-api`, `qopt-ingest`, `qopt-worker`,
 `qopt-migrate` when the module is listed in the root `pom.xml`, and `qopt-web` when `qopt-web/Dockerfile` exists.
-Tag: the 12-character commit SHA, with `-dirty` when the working tree has uncommitted changes. `qopt-platform` is not
-built (it is removed in B11). Single images by hand:
+Tag: the 12-character commit SHA, with `-dirty` when the working tree has uncommitted changes. `qopt-platform` was
+removed in B11. Single images by hand:
 
 ```bash
 docker build -f docker/java-service.Dockerfile --target job --build-arg MODULE=qopt-migrate \
@@ -399,7 +399,7 @@ with `openssl rand -hex 32` (or `-hex 16`), keep them only in Coolify (or the pa
 
    | Group | Names |
    |---|---|
-   | Database roles (`.env.example`, `docs/database/security.md`) | `QOPT_DB_SUPERUSER_PASSWORD` (only for the first initialisation of the volume), `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_APP_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, `POSTGRES_EXPORTER_PASSWORD` |
+   | Database roles (`.env.example`, `docs/database/security.md`) | `QOPT_DB_SUPERUSER_PASSWORD` (only for the first initialisation of the volume), `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, `POSTGRES_EXPORTER_PASSWORD` |
    | Keycloak (`docs/backend/keycloak.md` section 4) | `KC_DB_PASSWORD`, `KC_HOSTNAME`, `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD`, `QOPT_API_CLIENT_SECRET`, `QOPT_API_ADMIN_CLIENT_SECRET`, `QOPT_SCRIPTS_CLIENT_SECRET`, `QOPT_API_REDIRECT_URI`, `QOPT_API_POST_LOGOUT_REDIRECT_URI`, `GRAFANA_CLIENT_SECRET` / `GRAFANA_OAUTH_CLIENT_SECRET` (same value), `GRAFANA_REDIRECT_URI`, `GRAFANA_POST_LOGOUT_REDIRECT_URI` |
    | `qopt-api` | `QOPT_OIDC_ISSUER_URI` (`https://auth.<domain>/realms/qopt`), `QOPT_KEYCLOAK_URL`, `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` (11.3), `QOPT_SCRIPTS_ACCOUNT_EMAIL` (optional), `QOPT_REDIS_PASSWORD` |
    | `qopt-web` | `QOPT_KEYCLOAK_ORIGIN` (`https://auth.<domain>`) |

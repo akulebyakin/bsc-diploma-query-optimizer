@@ -26,7 +26,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Every negative case of {@code docs/database/sql/90_check_constraints.sql} (GitHub issue #51), read from that file so
- * the two cannot drift apart, run as the application account {@code qopt_app} on a database migrated by Flyway with
+ * the two cannot drift apart, run as the owner {@code app_admin} (the rules hold for every role; what each service may
+ * do at all is {@link DatabasePrivilegesIT}'s job) on a database migrated by Flyway with
  * the demo test data. Each case runs in its own transaction, which is rolled back, and must fail with the SQLSTATE
  * the script expects. Needs Docker; no Spring context.
  */
@@ -55,15 +56,15 @@ class ConstraintsIT {
     }
 
     @Test
-    void scriptHasAllTwentyEightCases() throws IOException {
-        assertThat(cases()).hasSize(28);
+    void scriptHasAllTwentyFourCases() throws IOException {
+        assertThat(cases()).hasSize(24);
     }
 
     @ParameterizedTest(name = "{0} -> {2}")
     @MethodSource("cases")
     void caseIsRejectedWithTheExpectedSqlState(String name, String sql, String sqlState) throws SQLException {
-        try (Connection c = DriverManager.getConnection(url, AbstractMigratedDatabaseIT.DB_APP_USER,
-                AbstractMigratedDatabaseIT.DB_APP_PASSWORD)) {
+        try (Connection c = DriverManager.getConnection(url, AbstractMigratedDatabaseIT.DB_ADMIN_USER,
+                AbstractMigratedDatabaseIT.DB_ADMIN_PASSWORD)) {
             assertThat(c.createStatement().executeQuery("SELECT current_user").next()).isTrue();
             c.setAutoCommit(false);
             try (Statement s = c.createStatement()) {

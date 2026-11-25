@@ -213,8 +213,8 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 ## 8. Versioning of the structure
 
 - The structure is created only by Flyway migrations in `qopt-migrate/src/main/resources/db/migration/`, applied as
-  `app_admin` by the migration job `qopt-migrate` (ADR 0017; until step B11 of `docs/backend/implementation-plan.md`
-  also by `qopt-platform` at start-up). Flyway records each version with a checksum in `flyway_schema_history` and refuses to
+  `app_admin` by the migration job `qopt-migrate` (ADR 0017; before step B11 of `docs/backend/implementation-plan.md`
+  also by the removed `qopt-platform` at start-up). Flyway records each version with a checksum in `flyway_schema_history` and refuses to
   start if an applied migration was changed; changes go through pull requests, so the schema history is the Git
   history of that folder.
 - `V<n>__<description>` migrations are applied once and never edited; `R__reference_data.sql` is repeatable
@@ -227,7 +227,7 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 | Migration | Content |
 |---|---|
 | `V1`-`V4` | Earlier form of 6 tables (PLAN.md Phase 2a) |
-| `V4_1__app_grants.sql` | Interim grants for `qopt_app`, replaced by `V12` |
+| `V4_1__app_grants.sql` | Interim grants for `qopt_app` (role of the removed `qopt-platform`), replaced by `V12` |
 | `V5__reference_tables.sql` + `R__reference_data.sql` | Block 1; `CHECK (... IN (...))` lists replaced by foreign keys |
 | `V6__users_and_roles.sql` | Block 2, `project.created_by_user_id`, `updated_at` |
 | `V7`, `V7_1` (Java), `V7_2` | Block 4 normalized: new shared tables, rows moved in Java, old columns dropped |
@@ -241,3 +241,4 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 | `V15__refresh_function.sql` | `refresh_endpoint_daily_stats()`, executable by `svc_worker` only |
 | `V16__identity_provider_subject.sql` | `user_account.idp_subject` (unique), `password_hash` nullable (ADR 0019) |
 | `V17__verification_cancel.sql` | Index `verification_run (project_id, requested_at DESC)`; status `CANCELLED` comes through `R__reference_data.sql` |
+| `V18__retire_platform_role.sql` | Every right of `app_write`, the group of the removed `qopt-platform` role `qopt_app`, revoked, including its default privileges and `TEMPORARY` (step B11); copied to `sql/01_roles.sql` and `sql/05_grants.sql` |

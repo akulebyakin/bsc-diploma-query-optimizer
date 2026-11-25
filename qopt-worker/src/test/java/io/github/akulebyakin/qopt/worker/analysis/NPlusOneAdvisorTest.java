@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Optional;
 
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+
 import org.junit.jupiter.api.Test;
 
 class NPlusOneAdvisorTest {
 
     static NPlusOneFinding finding(String sql, String parentSql, int repeatMax) {
-        return new NPlusOneFinding("GET /owners", Fingerprints.of(sql), sql, "p", parentSql, 31, repeatMax, 15.5, 2,
+        return new NPlusOneFinding("GET /owners", StatementFingerprint.of(sql), sql, "p", parentSql, 31, repeatMax, 15.5, 2,
                 1000, 0.5, Rows.CONTROLLER);
     }
 
