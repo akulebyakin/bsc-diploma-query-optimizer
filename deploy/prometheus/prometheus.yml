@@ -1,0 +1,51 @@
+# Prometheus configuration of the observability stack (ADR 0023, docs/backend/observability.md).
+# Targets are compose service names; they resolve when this stack shares a network with the platform services.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+  external_labels:
+    environment: ${QOPT_ENVIRONMENT}
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Platform services: Actuator on the management port 8081 (never routed by the reverse proxy).
+  # The label `service` matches the Loki label of the same name, so a dashboard can switch between metrics and logs.
+  - job_name: qopt-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["qopt-api:8081"]
+        labels:
+          service: qopt-api
+  - job_name: qopt-ingest
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["qopt-ingest:8081"]
+        labels:
+          service: qopt-ingest
+  - job_name: qopt-worker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["qopt-worker:8081"]
+        labels:
+          service: qopt-worker
+
+  # PostgreSQL metrics through postgres_exporter (pg_up, connections, database size, locks).
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels:
+          service: postgres
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          service: prometheus
