@@ -399,3 +399,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/{shared/ui/CodeBlock.module.css,widgets/app-shell/TopBar.*,pages/settings/ConnectionPage.tsx}`, `qopt-web/e2e/adaptive/{checks.ts,layout.spec.ts}`, `qopt-platform/{pom.xml,README.md,src/test/...}`, `.github/workflows/ci.yml`, `docs/decisions/0015-remove-java-accessibility-test.md`, `docs/ux/{ux-specification.md,accessibility-report.md,UX_Design_Specification_Kulebiakin_Andrei.pdf}`, `docs/testing/strategy.md`, `docs/adaptive-ui/README.md`, `README.md`, `LOG.md`.
 - Next: owner merges #150-#153 in order; the live demo is redeployed from `main` after the merge.
 - Open questions: none.
+
+## 2026-11-25 - writing role (local run guide)
+- Done: owner's request for step-by-step instructions to run the backend and the frontend locally. New `docs/run-locally.md`: requirements, `.env` with generated passwords, colima socket variables, metadata database, exporting `.env` before `spring-boot:run` (Spring Boot does not read it), profile `demo`, an HTTP Basic check, `qopt-web` with the mock API and demo accounts, test commands. States that the two parts run independently: the SPA uses the mock API and the Vite server has no proxy to the platform. Linked from the root README.
+- Checked: commands and variable names against `README.md`, `.env.example`, `docker-compose.yml`, `application.yml`, `qopt-web/package.json` and `vite.config.ts`; the steps were not run end to end.
+- Files: `docs/run-locally.md`, `README.md`, `LOG.md`.
+- Next: when the platform serves the JSON API the SPA needs, add a Vite proxy and describe running both together.
+- Open questions: none.

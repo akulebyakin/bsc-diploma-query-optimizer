@@ -14,6 +14,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 
 ## Start here
 - `CONTEXT.md` - one-page summary of the project and current state
+- **[`docs/run-locally.md`](docs/run-locally.md) - how to run the platform and the web interface locally, step by step**
 - `AGENTS.md` - rules for any agent or contributor
 - `PLAN.md` - roadmap; GitHub Project: https://github.com/users/akulebyakin/projects/5
 - **`docs/ux/` - UX Design Specification (research and personas, scenarios, navigation scheme, screens with validation and error texts, visual style and components, usability test plan, accessibility checklist); start at [`docs/ux/README.md`](docs/ux/README.md)**
