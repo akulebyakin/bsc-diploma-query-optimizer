@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletResponse;
 
-import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.security.UserAdminService;
 

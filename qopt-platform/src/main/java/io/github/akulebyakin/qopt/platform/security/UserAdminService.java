@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;

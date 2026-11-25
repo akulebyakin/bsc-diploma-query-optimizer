@@ -9,7 +9,7 @@ import java.util.Map;
 
 import io.github.akulebyakin.qopt.platform.analysis.AnalysisRepository;
 import io.github.akulebyakin.qopt.platform.maintenance.EndpointStatsRefresher;
-import io.github.akulebyakin.qopt.platform.reference.PlatformRole;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.github.akulebyakin.qopt.platform.security.JdbcUserDetailsService;
 import io.github.akulebyakin.qopt.platform.security.PlatformUser;
 import io.github.akulebyakin.qopt.platform.security.UserAccountRepository;
