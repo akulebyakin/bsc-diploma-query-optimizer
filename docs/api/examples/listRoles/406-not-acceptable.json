@@ -1,0 +1,10 @@
+{
+  "summary" : "Accept asks for CSV",
+  "value" : {
+    "instance" : "/api/v1/roles",
+    "status" : 406,
+    "title" : "Not Acceptable",
+    "code" : "NOT_ACCEPTABLE",
+    "reference" : "2303-1930"
+  }
+}

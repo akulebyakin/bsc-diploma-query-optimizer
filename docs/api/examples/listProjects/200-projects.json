@@ -1,0 +1,25 @@
+{
+  "summary" : "Demo projects; every user with a role sees all of them",
+  "value" : [ {
+    "id" : 3,
+    "name" : "empty-project",
+    "queriesLast24h" : 0,
+    "openProblems" : 0,
+    "registeredAt" : "2026-11-27T18:25:23.461083Z",
+    "hasSnapshot" : false
+  }, {
+    "id" : 2,
+    "name" : "orders-service",
+    "queriesLast24h" : 0,
+    "openProblems" : 2,
+    "registeredAt" : "2026-11-27T18:25:23.461083Z",
+    "hasSnapshot" : true
+  }, {
+    "id" : 1,
+    "name" : "petclinic-demo",
+    "queriesLast24h" : 0,
+    "openProblems" : 2,
+    "registeredAt" : "2026-11-27T18:25:23.461083Z",
+    "hasSnapshot" : true
+  } ]
+}

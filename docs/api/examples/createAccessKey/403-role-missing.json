@@ -1,0 +1,10 @@
+{
+  "summary" : "Only an administrator may replace a key",
+  "value" : {
+    "instance" : "/api/v1/projects/3/access-key",
+    "status" : 403,
+    "title" : "Forbidden",
+    "code" : "FORBIDDEN",
+    "reference" : "65AA-C3DE"
+  }
+}

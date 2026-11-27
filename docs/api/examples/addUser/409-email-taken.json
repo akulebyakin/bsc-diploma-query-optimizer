@@ -1,0 +1,11 @@
+{
+  "summary" : "The e-mail exists in another letter case",
+  "value" : {
+    "detail" : "e-mail address already used",
+    "instance" : "/api/v1/users",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "EMAIL_TAKEN",
+    "reference" : "4896-BC1E"
+  }
+}

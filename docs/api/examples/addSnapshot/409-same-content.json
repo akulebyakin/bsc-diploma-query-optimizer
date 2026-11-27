@@ -1,0 +1,11 @@
+{
+  "summary" : "Another name for the same content",
+  "value" : {
+    "detail" : "the same file is already registered for the project",
+    "instance" : "/api/v1/projects/1/snapshots",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "SNAPSHOT_EXISTS",
+    "reference" : "8A04-D105"
+  }
+}

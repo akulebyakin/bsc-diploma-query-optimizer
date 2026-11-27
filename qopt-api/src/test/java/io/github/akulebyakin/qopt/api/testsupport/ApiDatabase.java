@@ -69,6 +69,46 @@ public final class ApiDatabase {
                 ADMIN_PASSWORD));
     }
 
+    /**
+     * Moves every time of the platform database by {@code now() - anchor}, so that the demo data looks to the service
+     * as it looked on the anchor day: "last 24 hours" and "last 7 days" select the same rows whatever the date of the
+     * test run. Triggers are switched off for the update (session replication role, superuser only), because the
+     * history and evidence tables refuse updates. For tests with a database of their own only
+     * ({@code ApiExamplesIT}).
+     */
+    public static void shiftTimesToAnchor(java.time.Instant anchor) {
+        JdbcTemplate superuser = new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), jdbcUrl(),
+                POSTGRES.getUsername(), POSTGRES.getPassword()));
+        superuser.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+            try (var statement = connection.createStatement()) {
+                statement.execute("SET session_replication_role = replica");
+                statement.execute("""
+                        DO $$
+                        DECLARE
+                            t record;
+                            delta interval := now() - timestamptz '%s';
+                        BEGIN
+                            -- all columns of a table in one UPDATE, so checks such as updated_at >= created_at hold
+                            FOR t IN SELECT col.table_name,
+                                            string_agg(format('%%I = %%I + $1', col.column_name, col.column_name),
+                                                       ', ') AS assignments
+                                       FROM information_schema.columns col
+                                       JOIN information_schema.tables tab
+                                         ON tab.table_schema = col.table_schema AND tab.table_name = col.table_name
+                                      WHERE col.table_schema = 'public' AND tab.table_type = 'BASE TABLE'
+                                        AND col.data_type = 'timestamp with time zone'
+                                        AND col.is_generated = 'NEVER'
+                                      GROUP BY col.table_name
+                            LOOP
+                                EXECUTE format('UPDATE public.%%I SET %%s', t.table_name, t.assignments) USING delta;
+                            END LOOP;
+                        END $$""".formatted(anchor));
+                statement.execute("SET session_replication_role = DEFAULT");
+            }
+            return null;
+        });
+    }
+
     private static void createRolesAndDatabase() {
         try {
             // passwords of the login roles created by the script

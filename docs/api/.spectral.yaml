@@ -1,6 +1,6 @@
 # Spectral ruleset of the API documentation (docs/api/strategy.md sections 5 and 6, issue #201).
 # Run: `npm run lint:spectral` in docs/api. Errors fail CI (job `api-docs`); warnings are rules that the file does not
-# meet yet and that become errors in the issue named next to them. A rule is never weakened to make the file pass.
+# meet yet. A rule is never weakened to make the file pass.
 extends:
   - spectral:oas
 
@@ -68,7 +68,7 @@ rules:
   qopt-time-property-suffix:
     description: A date-time property ends in At (waitingSince predates the rule and stays for compatibility)
     severity: error
-    given: $..properties[?(@property != 'waitingSince' && @.format == 'date-time')]~
+    given: $.components.schemas..properties[?(@ && @property != 'waitingSince' && @.format == 'date-time')]~
     then:
       function: pattern
       functionOptions: { match: 'At$' }
@@ -147,7 +147,7 @@ rules:
   # ---------------------------------------------------------------- examples
   qopt-request-example:
     description: Every request body has an example
-    severity: warn                      # error from #203
+    severity: error
     given: $.paths[*][*].requestBody.content[*]
     then:
       function: xor
@@ -155,7 +155,7 @@ rules:
 
   qopt-response-example:
     description: Every response body has an example
-    severity: warn                      # error from #203
+    severity: error
     given: $..responses[*].content[*]
     then:
       function: xor

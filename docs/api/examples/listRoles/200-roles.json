@@ -1,0 +1,20 @@
+{
+  "summary" : "The four roles; no sign-in needed",
+  "value" : [ {
+    "code" : "DEVELOPER",
+    "name" : "Developer",
+    "description" : "Views problems and recommendations of the projects, starts verification"
+  }, {
+    "code" : "TECH_LEAD",
+    "name" : "Tech lead",
+    "description" : "Developer rights plus accepting or rejecting verified recommendations"
+  }, {
+    "code" : "DBA",
+    "name" : "DBA",
+    "description" : "Developer rights plus registering database snapshots"
+  }, {
+    "code" : "ADMINISTRATOR",
+    "name" : "Administrator",
+    "description" : "Manages users, roles, projects and project tokens"
+  } ]
+}

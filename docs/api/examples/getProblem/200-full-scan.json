@@ -1,0 +1,63 @@
+{
+  "summary" : "Full scan with planner estimates and an index suggestion",
+  "value" : {
+    "id" : 1,
+    "type" : "FULL_SCAN",
+    "status" : "OPEN",
+    "title" : "Full scan of owners",
+    "summary" : "about 100,010 rows read",
+    "endpoint" : "GET /owners",
+    "placeInCode" : "OwnerController.processFindForm()",
+    "calls" : 40,
+    "shareOfTime" : 0.4802,
+    "totalDurationMs" : 385.0,
+    "lastDetectedAt" : "2026-11-21T19:33:42.833252Z",
+    "projectId" : 1,
+    "query" : "select o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?",
+    "isReadQuery" : true,
+    "callPath" : [ "OwnerController.processFindForm()" ],
+    "fullScan" : {
+      "table" : "owners",
+      "tableRows" : 100010.0,
+      "planRows" : 500.0,
+      "filter" : "((last_name)::text ~~ 'a%'::text)"
+    },
+    "suggestions" : [ {
+      "id" : 2,
+      "problemId" : 1,
+      "problemTitle" : "Full scan of owners",
+      "kind" : "CREATE_INDEX",
+      "status" : "ACCEPTED",
+      "title" : "Index on owners(last_name) for prefix search",
+      "verdict" : "IMPROVES",
+      "speedup" : 8.123476848090982,
+      "lastVerificationId" : 2,
+      "lastTestedAt" : "2026-11-27T18:25:23.461083Z",
+      "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
+      "diff" : "+CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops);",
+      "expectedEffect" : null,
+      "changesData" : false,
+      "runningVerificationId" : null,
+      "history" : [ {
+        "oldStatus" : null,
+        "newStatus" : "UNVERIFIED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "O. A.",
+        "reason" : "test data"
+      }, {
+        "oldStatus" : "UNVERIFIED",
+        "newStatus" : "VERIFIED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "D. D.",
+        "reason" : "test data"
+      }, {
+        "oldStatus" : "VERIFIED",
+        "newStatus" : "ACCEPTED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "T. L.",
+        "reason" : "verdict improves, CI below 1"
+      } ]
+    } ],
+    "noSuggestionReason" : null
+  }
+}

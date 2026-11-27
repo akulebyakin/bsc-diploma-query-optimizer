@@ -1,0 +1,39 @@
+{
+  "summary" : "Rejected; the history has a new row",
+  "value" : {
+    "id" : 1,
+    "problemId" : 3,
+    "problemTitle" : "Repeated queries on visits",
+    "kind" : "N_PLUS_ONE_FIX",
+    "status" : "REJECTED",
+    "title" : "Batch fetching for Pet.visits",
+    "verdict" : "INCONCLUSIVE",
+    "speedup" : 1.124859392575928,
+    "lastVerificationId" : 1,
+    "lastTestedAt" : "2026-11-27T18:25:23.461083Z",
+    "change" : "@BatchSize(size = 20) on Pet.visits",
+    "diff" : "+@BatchSize(size = 20)\n-select v.pet_id,v.id,v.visit_date,v.description from visits v where v.pet_id=? order by v.visit_date\n+select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date\n+CREATE INDEX qopt_visits_pet_id_idx ON public.visits (pet_id);",
+    "expectedEffect" : null,
+    "changesData" : false,
+    "runningVerificationId" : null,
+    "history" : [ {
+      "oldStatus" : "VERIFIED",
+      "newStatus" : "REJECTED",
+      "changedAt" : "2026-11-27T09:13:22.902568Z",
+      "changedBy" : "T. L.",
+      "reason" : "Batch size 20 loads too many rows on the vets page."
+    }, {
+      "oldStatus" : null,
+      "newStatus" : "UNVERIFIED",
+      "changedAt" : "2026-11-27T18:25:23.461083Z",
+      "changedBy" : "O. A.",
+      "reason" : "test data"
+    }, {
+      "oldStatus" : "UNVERIFIED",
+      "newStatus" : "VERIFIED",
+      "changedAt" : "2026-11-27T18:25:23.461083Z",
+      "changedBy" : "D. D.",
+      "reason" : "test data"
+    } ]
+  }
+}

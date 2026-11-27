@@ -1,0 +1,8 @@
+{
+  "summary" : "Reject with a reason",
+  "value" : {
+    "decision" : "REJECT",
+    "expectedStatus" : "VERIFIED",
+    "reason" : "Batch size 20 loads too many rows on the vets page."
+  }
+}

@@ -1,0 +1,375 @@
+package io.github.akulebyakin.qopt.api.contract;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
+import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
+import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
+import io.github.akulebyakin.qopt.api.testsupport.SnapshotFolder;
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/**
+ * Examples of {@code docs/api/openapi.yaml} captured from the real service (issue #203, ADR 0031). Every operation is
+ * called on the synthetic demo data ({@code docs/database/test-data.md}) for a typical case and, where the operation
+ * has one, an edge or error case. Each response must have the documented status, must validate against the contract
+ * schema with no undeclared property ({@link ContractDocument}) and must equal its file in {@code docs/api/examples}
+ * ({@link ExampleFiles}); each request body sent must equal its request example. Record the files with
+ * {@code -Dqopt.examples.record=true}.
+ *
+ * <p>Runs in its own JVM (Failsafe execution {@code api-examples}), so the database is the freshly loaded demo data,
+ * moved to {@link #ANCHOR} so that periods such as "last 7 days" select the same rows on every day. The methods run in
+ * order because later ones change data that earlier ones list.
+ */
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class ApiExamplesIT extends AbstractApiIT {
+
+    /** The day the examples describe; the demo data's times are moved so that this day is "today". */
+    static final Instant ANCHOR = Instant.parse("2026-11-27T00:00:00Z");
+    /** Hand-written examples that no request can produce on purpose; validated against their schema only. */
+    static final Map<String, String> HAND_WRITTEN = Map.of(
+            "hand-written/500-internal.json", "a 500 cannot be caused on purpose; shape from ProblemFactory");
+
+    static final ObjectMapper JSON = new ObjectMapper();
+    static final ExampleFiles EXAMPLES = new ExampleFiles();
+    static final ContractDocument CONTRACT = ContractDocument.read();
+
+    static long admin;
+    static long lead;
+    static long dba;
+    static long developer;
+    static long petclinic;
+    static long orders;
+    static long empty;
+
+    final JdbcTemplate db = ApiDatabase.adminJdbc();
+
+    @BeforeAll
+    static void demoData() {
+        ApiDatabase.shiftTimesToAnchor(ANCHOR);
+        JdbcTemplate db = ApiDatabase.adminJdbc();
+        admin = id(db, "SELECT id FROM user_account WHERE email = 'olga.admin@example.org'");
+        lead = id(db, "SELECT id FROM user_account WHERE email = 'timur.lead@example.org'");
+        dba = id(db, "SELECT id FROM user_account WHERE email = 'dina.dba@example.org'");
+        developer = id(db, "SELECT id FROM user_account WHERE email = 'Denis.Dev@Example.org'");
+        petclinic = id(db, "SELECT id FROM project WHERE name = 'petclinic-demo'");
+        orders = id(db, "SELECT id FROM project WHERE name = 'orders-service'");
+        empty = id(db, "SELECT id FROM project WHERE name = 'empty-project'");
+    }
+
+    @AfterAll
+    static void everyExampleFileIsCapturedOrListed() {
+        if (ExampleFiles.RECORD) {
+            return;
+        }
+        assertThat(ExampleFiles.onDisk()).as("example files that no request produced (stale)")
+                .containsExactlyInAnyOrderElementsOf(union(EXAMPLES.touched(), HAND_WRITTEN.keySet()));
+    }
+
+    // ---------------------------------------------------------------- session, roles, projects (read)
+
+    @Test
+    @Order(1)
+    void session() throws Exception {
+        capture("getSession", "200", "200-signed-in", "Signed-in administrator; the own name and e-mail are not masked",
+                get("/api/v1/session").with(asAdmin()));
+        capture("getSession", "204", null, null, get("/api/v1/session"));
+        capture("listRoles", "200", "200-roles", "The four roles; no sign-in needed", get("/api/v1/roles"));
+        capture("listRoles", "406", "406-not-acceptable", "Accept asks for CSV",
+                get("/api/v1/roles").accept(MediaType.valueOf("text/csv")));
+    }
+
+    @Test
+    @Order(2)
+    void projects() throws Exception {
+        capture("listProjects", "200", "200-projects", "Demo projects; every user with a role sees all of them",
+                get("/api/v1/projects").with(asDeveloper()));
+        capture("getProject", "200", "200-project", "The PetClinic demo project",
+                get("/api/v1/projects/" + petclinic).with(asDeveloper()));
+        capture("getProject", "404", "404-unknown-project", "No project with this id",
+                get("/api/v1/projects/999999").with(asDeveloper()));
+        capture("getProject", "401", "401-not-signed-in", "No session cookie and no bearer token",
+                get("/api/v1/projects/" + petclinic));
+        capture("getConnection", "200", "200-receiving", "Statements have arrived",
+                get("/api/v1/projects/" + petclinic + "/connection").with(asDeveloper()));
+        capture("getConnection", "200", "200-waiting", "Registered, nothing received yet",
+                get("/api/v1/projects/" + empty + "/connection").with(asDeveloper()));
+        capture("listEndpoints", "200", "200-endpoints", "Endpoints with recorded statements",
+                get("/api/v1/projects/" + petclinic + "/endpoints").with(asDeveloper()));
+        capture("getLatestAnalysis", "200", "200-partial", "The latest run stopped planning at its time limit",
+                get("/api/v1/projects/" + petclinic + "/analyses/latest").with(asDeveloper()));
+        capture("getLatestAnalysis", "404", "404-no-run-yet", "No analysis has run for this project",
+                get("/api/v1/projects/" + empty + "/analyses/latest").with(asDeveloper()));
+        capture("listSnapshots", "200", "200-snapshots", "One registered database copy",
+                get("/api/v1/projects/" + petclinic + "/snapshots").with(asDeveloper()));
+    }
+
+    // ---------------------------------------------------------------- problems and suggestions (read)
+
+    @Test
+    @Order(3)
+    void problems() throws Exception {
+        capture("listProblems", "200", "200-last-7-days", "Open problems of the last 7 days, largest share of time first",
+                get("/api/v1/projects/" + petclinic + "/problems?period=7d").with(asDeveloper()));
+        capture("listProblems", "200", "200-nothing-in-24h",
+                "No problem detected in the last 24 hours (the default period); hasQueries tells that data exists",
+                get("/api/v1/projects/" + petclinic + "/problems").with(asDeveloper()));
+        long nPlusOne = id(db, "SELECT p.id FROM problem p JOIN endpoint e ON e.id = p.endpoint_id "
+                + "WHERE p.type = 'N_PLUS_ONE' AND e.name = 'GET /owners/{ownerId}'");
+        long fullScan = id(db, "SELECT id FROM problem WHERE type = 'FULL_SCAN' AND project_id = " + petclinic);
+        capture("getProblem", "200", "200-n-plus-one", "N+1 problem with the sequence of a sample request",
+                get("/api/v1/problems/" + nPlusOne).with(asDeveloper()));
+        capture("getProblem", "200", "200-full-scan", "Full scan with planner estimates and an index suggestion",
+                get("/api/v1/problems/" + fullScan).with(asDeveloper()));
+    }
+
+    @Test
+    @Order(4)
+    void suggestions() throws Exception {
+        capture("listSuggestions", "200", "200-suggestions", "Suggestions of the project by id",
+                get("/api/v1/projects/" + orders + "/suggestions").with(asDeveloper()));
+        capture("listSuggestions", "200", "200-accepted-only", "Filtered by status",
+                get("/api/v1/projects/" + petclinic + "/suggestions?status=ACCEPTED").with(asDeveloper()));
+        capture("getSuggestion", "200", "200-n-plus-one-fix", "Batch fetching for an N+1 problem, tested, not decided",
+                get("/api/v1/suggestions/" + suggestion("Batch fetching for Pet.visits")).with(asDeveloper()));
+        capture("getVerificationOptions", "200", "200-options", "Workloads of the three periods and the database copy",
+                get("/api/v1/suggestions/" + suggestion("Index on owners(last_name) for prefix search")
+                        + "/verification-options").with(asDeveloper()));
+    }
+
+    @Test
+    @Order(5)
+    void verificationsRead() throws Exception {
+        capture("listVerifications", "200", "200-verifications", "Verifications of the project, newest first",
+                get("/api/v1/projects/" + orders + "/verifications").with(asDeveloper()));
+        long done = id(db, "SELECT v.id FROM verification_run v JOIN recommendation r ON r.id = v.recommendation_id "
+                + "WHERE r.summary = 'Index on owners(last_name) for prefix search'");
+        long queued = id(db, "SELECT id FROM verification_run WHERE status = 'QUEUED'");
+        capture("getVerification", "200", "200-done", "Finished with a verdict",
+                get("/api/v1/verifications/" + done).with(asDeveloper()));
+        capture("getVerificationResult", "200", "200-improves", "The index makes the query about eight times faster",
+                get("/api/v1/verifications/" + done + "/result").with(asDeveloper()));
+        capture("getVerificationResult", "404", "404-no-verdict-yet", "A queued verification has no result yet",
+                get("/api/v1/verifications/" + queued + "/result").with(asDeveloper()));
+    }
+
+    // ---------------------------------------------------------------- changes
+
+    @Test
+    @Order(10)
+    void registerProject() throws Exception {
+        String body = request("registerProject", "request-new-project", "A new project", Map.of("name",
+                "Spring PetClinic"));
+        capture("registerProject", "201", "201-registered", "The key is shown once; paste the settings into the "
+                + "application", post("/api/v1/projects").with(asAdmin()).with(SignedIn.csrfToken())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+        capture("registerProject", "409", "409-name-taken", "The name exists in another letter case",
+                post("/api/v1/projects").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"PETCLINIC-DEMO\"}"));
+        capture("registerProject", "422", "422-blank-name", "The name is blank",
+                post("/api/v1/projects").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \"}"));
+        capture("registerProject", "400", "400-not-json", "The body is not JSON",
+                post("/api/v1/projects").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":"));
+        capture("registerProject", "415", "415-not-json-media-type", "The body is sent as text/plain",
+                post("/api/v1/projects").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.TEXT_PLAIN).content("Spring PetClinic"));
+    }
+
+    @Test
+    @Order(11)
+    void accessKeyAndAnalysis() throws Exception {
+        capture("createAccessKey", "201", "201-new-key", "The old key stops working; the new one is shown once",
+                post("/api/v1/projects/" + empty + "/access-key").with(asAdmin()).with(SignedIn.csrfToken()));
+        capture("createAccessKey", "403", "403-role-missing", "Only an administrator may replace a key",
+                post("/api/v1/projects/" + empty + "/access-key").with(asDeveloper()).with(SignedIn.csrfToken()));
+        capture("startAnalysis", "202", "202-requested", "Accepted; poll the latest analysis",
+                post("/api/v1/projects/" + petclinic + "/analyses").with(asAdmin()).with(SignedIn.csrfToken()));
+    }
+
+    @Test
+    @Order(12)
+    void decide() throws Exception {
+        long id = suggestion("Batch fetching for Pet.visits");
+        String reject = request("decide", "request-reject", "Reject with a reason", Map.of("decision", "REJECT",
+                "reason", "Batch size 20 loads too many rows on the vets page.", "expectedStatus", "VERIFIED"));
+        capture("decide", "200", "200-rejected", "Rejected; the history has a new row",
+                post("/api/v1/suggestions/" + id + "/decision").with(asLead()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(reject));
+        capture("decide", "409", "409-status-changed", "The client still showed VERIFIED",
+                post("/api/v1/suggestions/" + id + "/decision").with(asLead()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(reject));
+        capture("decide", "422", "422-reason-too-short", "A rejection needs at least 10 characters of reason",
+                post("/api/v1/suggestions/" + id + "/decision").with(asLead()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REJECT\",\"reason\":\"Too slow\",\"expectedStatus\":\"REJECTED\"}"));
+    }
+
+    @Test
+    @Order(13)
+    void startAndCancelVerification() throws Exception {
+        long id = suggestion("Index on owners(last_name) for prefix search");
+        long snapshot = id(db, "SELECT id FROM database_snapshot WHERE project_id = " + petclinic);
+        String start = request("startVerification", "request-start", "Replay the load of the last 7 days 10 times",
+                Map.of("snapshotId", snapshot, "workloadId", "GET /owners|7d", "repetitions", 10));
+        MvcResult queued = capture("startVerification", "201", "201-queued", "Queued behind no other job",
+                post("/api/v1/suggestions/" + id + "/verifications").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(start));
+        capture("startVerification", "409", "409-already-running", "A job of this suggestion is still queued",
+                post("/api/v1/suggestions/" + id + "/verifications").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(start));
+        capture("startVerification", "422", "422-no-workload", "No recorded request in the last 24 hours",
+                post("/api/v1/suggestions/" + id + "/verifications").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(start.replace("GET /owners|7d", "GET /owners|24h")));
+        capture("startVerification", "403", "403-administrator-only", "An administrator without a developer role",
+                post("/api/v1/suggestions/" + id + "/verifications").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(start));
+        long verification = JSON.readTree(queued.getResponse().getContentAsString()).get("id").asLong();
+        capture("getVerification", "200", "200-queued", "Waiting for the worker",
+                get("/api/v1/verifications/" + verification).with(asDeveloper()));
+        String cancel = request("cancelVerification", "request-cancel", "Cancel", Map.of("status", "CANCELLED"));
+        capture("cancelVerification", "200", "200-cancelled", "Cancelled by the person who started it",
+                patch("/api/v1/verifications/" + verification).with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(cancel));
+        capture("cancelVerification", "409", "409-not-queued", "A cancelled job cannot be cancelled again",
+                patch("/api/v1/verifications/" + verification).with(asLead()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(cancel));
+    }
+
+    @Test
+    @Order(14)
+    void addSnapshot() throws Exception {
+        String fileName = "petclinic-2026-11-26.dump";
+        Path folder = Path.of(SnapshotFolder.path());
+        Files.write(folder.resolve(fileName), SnapshotFolder.header("18.0"));
+        Files.copy(folder.resolve(fileName), folder.resolve("petclinic-copy.dump"));
+        String body = request("addSnapshot", "request-add", "A dump file in the server folder",
+                Map.of("fileName", fileName));
+        capture("addSnapshot", "201", "201-registered", "Registered",
+                post("/api/v1/projects/" + petclinic + "/snapshots").with(asDba()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body));
+        capture("addSnapshot", "409", "409-same-content", "Another name for the same content",
+                post("/api/v1/projects/" + petclinic + "/snapshots").with(asDba()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fileName\":\"petclinic-copy.dump\"}"));
+        capture("addSnapshot", "422", "422-not-in-folder", "No such file in the server folder",
+                post("/api/v1/projects/" + petclinic + "/snapshots").with(asDba()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fileName\":\"missing.dump\"}"));
+    }
+
+    @Test
+    @Order(15)
+    void users() throws Exception {
+        capture("listUsers", "200", "200-users", "Active users first; others are masked, the caller is not",
+                get("/api/v1/users").with(asAdmin()));
+        String add = request("addUser", "request-add", "A developer with a temporary password", Map.of(
+                "email", "nora.lind@example.org", "fullName", "Nora Lind", "roles", List.of("DEVELOPER"),
+                "temporaryPassword", "example-only-temporary-password"));
+        MvcResult added = capture("addUser", "201", "201-added", "Added; shown masked like every other user",
+                post("/api/v1/users").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(add));
+        capture("addUser", "409", "409-email-taken", "The e-mail exists in another letter case",
+                post("/api/v1/users").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(add.replace("nora.lind", "Dina.DBA")));
+        long user = JSON.readTree(added.getResponse().getContentAsString()).get("id").asLong();
+        String deactivate = request("deactivateUser", "request-deactivate", "Deactivate", Map.of("active", false));
+        capture("deactivateUser", "200", "200-deactivated", "Deactivated; the user's sessions are ended",
+                patch("/api/v1/users/" + user).with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(deactivate));
+        capture("deactivateUser", "409", "409-own-account", "An administrator cannot deactivate the own account",
+                patch("/api/v1/users/" + admin).with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(deactivate));
+    }
+
+    @Test
+    @Order(20)
+    void handWrittenExamplesValidate() throws Exception {
+        JsonNode internal = JSON.readTree(ExampleFiles.ROOT.resolve("hand-written/500-internal.json").toFile());
+        assertThat(CONTRACT.check("listRoles", "500", "application/problem+json", internal.get("value"))).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /**
+     * Sends the request, checks the status, validates the body against the contract and compares it with the example
+     * {@code name} (none when {@code name} is null, e.g. 204).
+     */
+    MvcResult capture(String operationId, String status, String name, String summary,
+            MockHttpServletRequestBuilder request) throws Exception {
+        MvcResult result = mvc.perform(request).andReturn();
+        String content = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(String.valueOf(result.getResponse().getStatus())).as("%s: %s", operationId, content)
+                .isEqualTo(status);
+        JsonNode body = content.isEmpty() ? null : JSON.readTree(content);
+        String mediaType = result.getResponse().getContentType() == null ? null
+                : MediaType.parseMediaType(result.getResponse().getContentType()).getSubtype().contains("problem")
+                ? "application/problem+json" : "application/json";
+        assertThat(CONTRACT.check(operationId, status, mediaType, body)).as("%s %s against the contract: %s",
+                operationId, status, content).isEmpty();
+        if (name != null) {
+            EXAMPLES.check(operationId, name, summary, body);
+        }
+        return result;
+    }
+
+    /** Compares (or records) a request example and returns it as the JSON body to send. */
+    String request(String operationId, String name, String summary, Map<String, ?> body) throws Exception {
+        JsonNode value = JSON.valueToTree(new java.util.TreeMap<>(body));
+        EXAMPLES.check(operationId, name, summary, value);
+        return JSON.writeValueAsString(value);
+    }
+
+    long suggestion(String summary) {
+        return id(db, "SELECT id FROM recommendation WHERE summary = '" + summary.replace("'", "''") + "'");
+    }
+
+    static long id(JdbcTemplate db, String sql) {
+        return db.queryForObject(sql, Long.class);
+    }
+
+    static RequestPostProcessor asAdmin() {
+        return SignedIn.as(admin, PlatformRole.ADMINISTRATOR);
+    }
+
+    static RequestPostProcessor asLead() {
+        return SignedIn.as(lead, PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD);
+    }
+
+    static RequestPostProcessor asDba() {
+        return SignedIn.as(dba, PlatformRole.DBA);
+    }
+
+    static RequestPostProcessor asDeveloper() {
+        return SignedIn.as(developer, PlatformRole.DEVELOPER);
+    }
+
+    static java.util.Set<String> union(java.util.Set<String> a, java.util.Set<String> b) {
+        java.util.Set<String> all = new java.util.TreeSet<>(a);
+        all.addAll(b);
+        return all;
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "summary" : "No analysis has run for this project",
+  "value" : {
+    "detail" : "no analysis has run yet",
+    "instance" : "/api/v1/projects/3/analyses/latest",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "333B-33B7"
+  }
+}

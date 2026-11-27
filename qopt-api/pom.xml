@@ -19,6 +19,8 @@
     <!-- springdoc 3.2.0 is the release built and tested against Spring Boot 4.1.2 (the parent's spring-boot4.version),
          see its release notes; 3.2.1 moves to Spring Boot 4.2 and swagger-core 3 (Jackson 3) -->
     <springdoc.version>3.2.0</springdoc.version>
+    <!-- 1.5.x is the line on Jackson 2, which swagger-parser and the YAML reader of the tests use -->
+    <json-schema-validator.version>1.5.9</json-schema-validator.version>
     <swagger-ui.version>5.35.1</swagger-ui.version>
     <!-- contract test (ADR 0021): openapi-diff, Apache-2.0 -->
     <openapi-diff.version>2.1.7</openapi-diff.version>
@@ -194,6 +196,13 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <!-- validates real responses against the contract schemas (ApiExamplesIT, ADR 0031); Apache 2.0 -->
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>${json-schema-validator.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>com.github.dasniko</groupId>
       <artifactId>testcontainers-keycloak</artifactId>
       <version>${testcontainers-keycloak.version}</version>
@@ -272,6 +281,32 @@
         <configuration>
           <classesDirectory>${project.build.outputDirectory}</classesDirectory>
         </configuration>
+        <executions>
+          <execution>
+            <!-- every integration test but the examples, which need a database no other test has changed -->
+            <id>default</id>
+            <configuration>
+              <excludes>
+                <exclude>**/ApiExamplesIT.java</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <!-- ApiExamplesIT in its own JVM, so with its own fresh database and containers (docs/api/examples) -->
+            <id>api-examples</id>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+            <configuration>
+              <includes>
+                <include>**/ApiExamplesIT.java</include>
+              </includes>
+              <reportNameSuffix>api-examples</reportNameSuffix>
+              <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-api-examples.xml</summaryFile>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
