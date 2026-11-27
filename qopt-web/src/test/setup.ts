@@ -80,5 +80,7 @@ afterEach(() => {
   useToastStore.setState({ toasts: [] });
   useConnectionStore.setState({ lost: false });
   usePageErrorStore.setState({ error: null });
+  // jsdom keeps one document per file: a title set by one test must not be read by the next.
+  document.title = '';
 });
 afterAll(() => server.close());

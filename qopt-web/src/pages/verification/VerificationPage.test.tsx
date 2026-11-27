@@ -100,10 +100,23 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
 describe('VerificationPage: progress (SCR-08)', () => {
   it('shows a new verification as queued, then lets its author cancel it (C-03, I-07)', async () => {
     const user = userEvent.setup();
+    // Answer every poll with the stored state instead of advancing the demo job, so that the new verification stays
+    // queued however slowly the test runs; the cancel request still changes the stored state.
+    server.use(
+      http.get(oneUrl, ({ params }) => {
+        const stored = db.verifications.find((x) => x.id === Number(params.id));
+        return stored
+          ? HttpResponse.json(verification({ ...stored }))
+          : new HttpResponse(null, { status: 404 });
+      }),
+    );
     renderApp('/projects/1/suggestions/206/verify', { as: 'developer@example.org' });
     await user.click(await screen.findByRole('button', { name: 'Start verification' }));
     expect(await screen.findByText(/Waiting for a free worker\. 1 verification ahead\./)).toBeInTheDocument();
-    expect(document.title).toBe('Verification progress - Query Optimizer');
+    // The page sets the title in an effect after the queued state is rendered: wait for it, then check the page is
+    // still queued at that moment.
+    await waitFor(() => expect(document.title).toBe('Verification progress - Query Optimizer'));
+    expect(screen.getByText(/Waiting for a free worker\. 1 verification ahead\./)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel verification' }));
     const dialog = screen.getByRole('dialog', { name: 'Cancel this verification?' });
