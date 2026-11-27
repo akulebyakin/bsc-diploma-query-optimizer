@@ -30,8 +30,7 @@ for tool in docker openssl npx; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 2; }
 done
 
-# (the "|| true" keeps set -e from stopping the script on a clean tree, where the test is false)
-tag="${QOPT_IMAGE_TAG:-$(git rev-parse --short=12 HEAD)$([[ -n "$(git status --porcelain)" ]] && echo -dirty || true)}"
+tag="${QOPT_IMAGE_TAG:-$(git rev-parse --short=12 HEAD)$([[ -n "$(git status --porcelain)" ]] && echo -dirty)}"
 prefix="${QOPT_IMAGE_PREFIX:-}"
 base="${SYSTEM_PORT_BASE:-28088}"
 http_port=$base; kc_port=$((base + 1)); db_port=$((base + 2))
