@@ -48,19 +48,19 @@ coverage to its summary and keeps the HTML reports as artifacts (`java-coverage-
 `web-coverage-html`, `playwright-report`).
 
 ### CI on pull requests and on main
-The jobs run on self-hosted runners (label `hetzner-ci`) on a dedicated CI server, several jobs at a time. The suite
-is split like a merge train:
+The jobs run on self-hosted runners (label `hetzner-ci`) on a dedicated CI server. The suite is split like a merge
+train: a pull request gets a quick answer, and the full suite runs on every merge to `main`.
 
-| Trigger | Jobs |
+| Trigger | What runs |
 |---|---|
-| pull request (fast set) | `java`, `libraries-jdk17`, `web`, `api-docs`, `observability` |
-| push to `main` (every merge), manual run, or a pull request with the label `full-ci` (full set) | the fast set plus `system`, `mutation`, `sonar`, `dependency-scan`, `image-scan`, `secret-scan`, `database-scripts` |
+| pull request (fast set) | job `changes` reads the changed files; then only the parts they touch: `java` (compile, unit tests, Checkstyle, SpotBugs of the changed Maven modules and the modules that depend on them; the whole reactor when a build file changed), `web` (format, ESLint, types, contract types, component tests), `api-docs` (Redocly, Spectral). No integration tests, no coverage gates, no Playwright. A pull request that changes only documentation runs only `changes` |
+| push to `main` (every merge), manual run, or a pull request with the label `full-ci` (full set) | everything: `java` with integration tests (Testcontainers), the accessibility check and the coverage gate; `web` with the coverage gate, the demo build and Playwright; `api-docs`, `libraries-jdk17`, `observability`, `system`, `mutation`, `sonar`, `dependency-scan`, `image-scan`, `secret-scan`, `database-scripts` |
 
 A new push to a pull request cancels its older run; runs on `main` queue one after another and are never cancelled.
-`deploy.yml` starts only after a successful run on `main`. Job `java` keeps the integration tests in the fast set
-because the coverage gate counts them. Until a follow-up change fixes their findings, `sonar`, `dependency-scan`,
-`image-scan`, `secret-scan` and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in
-`ci.yml`): they report but do not block a merge or a deployment.
+`deploy.yml` starts only after a successful run on `main`. The label `full-ci` takes effect on the next push to the
+pull request. Until a follow-up change fixes their findings, `sonar`, `dependency-scan`, `image-scan`, `secret-scan`
+and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
+block a merge or a deployment.
 
 ## System test
 Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` runs the platform as it is deployed: the five

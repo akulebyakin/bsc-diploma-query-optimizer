@@ -16,9 +16,11 @@
 # observability: scripts/ci/check-observability.sh (promtool config, rules and rule tests, amtool, Loki, Alloy,
 #   dashboards, compose config) in the image versions of deploy/compose.observability.yml (ADR 0023, step B14).
 # Earlier decision (2026-11-01) kept integration tests out of CI; superseded by ADR 0013.
-# Split (docs/testing/README.md, "CI on pull requests and on main"): a pull request runs the fast set (java,
-# libraries-jdk17, web, api-docs, observability); a push to main (every merge), a manual run, or a pull request labelled
-# full-ci runs everything, adding system, mutation and the scans. Runs on main queue and are never cancelled; deploy.yml
+# Split (docs/testing/README.md, "CI on pull requests and on main"): a pull request runs only the fast checks of the
+# parts it touches (job changes): java compiles and runs unit tests, Checkstyle and SpotBugs of the changed modules; web
+# runs format, ESLint, types, contract types and component tests; api-docs lints the API description. A push to main
+# (every merge), a manual run, or a pull request labelled full-ci runs everything: integration tests, coverage gates,
+# Playwright, libraries-jdk17, observability, system, mutation and the scans. Runs on main queue and are never cancelled; deploy.yml
 # starts only after a successful run on main. All jobs run on the self-hosted runners labelled hetzner-ci.
 name: ci
 on:
@@ -33,8 +35,47 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # changes: decides what a run checks. A push to main, a manual run or a pull request labelled full-ci: everything
+  #   (full=true). Any other pull request: only the parts its files touch, and only the fast checks (no integration
+  #   tests, no coverage gates, no browser tests); java_modules lists the changed Maven modules (empty: whole reactor).
+  changes:
+    runs-on: [self-hosted, hetzner-ci]
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.diff.outputs.full }}
+      java: ${{ steps.diff.outputs.java }}
+      java_modules: ${{ steps.diff.outputs.java_modules }}
+      web: ${{ steps.diff.outputs.web }}
+      api: ${{ steps.diff.outputs.api }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$FULL" == true ]]; then
+            printf 'full=true\njava=true\njava_modules=\nweb=true\napi=true\n' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files="$(git diff --name-only "$BASE" HEAD)"
+          printf 'Changed files:\n%s\n' "$files"
+          has() { grep -Eq "$1" <<<"$files" && echo true || echo false; }
+          java=$([[ "$(grep -E '^qopt-' <<<"$files" | grep -Ev '^qopt-web/')" != "" || "$(has '^(pom\.xml$|\.mvn/|mvnw|config/|scripts/(testing|checks)/|\.github/workflows/ci\.yml$)')" == true ]] && echo true || echo false)
+          web=$(has '^(qopt-web/|docs/api/openapi\.yaml$|\.github/workflows/ci\.yml$)')
+          api=$(has '^(docs/api/|\.github/workflows/ci\.yml$)')
+          modules=""
+          # whole reactor when a build file changed, else only the changed modules (plus what depends on them)
+          if [[ "$(has '^(pom\.xml$|\.mvn/|mvnw|config/|\.github/workflows/ci\.yml$)')" == false ]]; then
+            modules="$(grep -Eo '^qopt-[a-z0-9-]+/' <<<"$files" | grep -v '^qopt-web/' | tr -d / | sort -u \
+              | while read -r m; do [[ -f "$m/pom.xml" ]] && echo "$m"; done | paste -sd, -)"
+          fi
+          printf 'full=false\njava=%s\njava_modules=%s\nweb=%s\napi=%s\n' "$java" "$modules" "$web" "$api" | tee -a "$GITHUB_OUTPUT"
   java:
     name: java (unit, integration, coverage, static analysis)
+    needs: changes
+    if: needs.changes.outputs.java == 'true'
     runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 45
     steps:
@@ -46,22 +87,35 @@ jobs:
           cache: maven
       - name: Test naming rule (*Test unit, *IT integration)
         run: scripts/testing/check-test-names.sh
-      - name: Unit and integration tests, coverage gate, Checkstyle, SpotBugs
-        run: ./mvnw -B -ntp verify
+      - name: Unit and integration tests, coverage gate, Checkstyle, SpotBugs (pull request - unit tests, Checkstyle, SpotBugs)
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
+          MODULES: ${{ needs.changes.outputs.java_modules }}
+        run: |
+          if [[ "$FULL" == true ]]; then
+            ./mvnw -B -ntp verify
+          else
+            # fast set: compile, unit tests, Checkstyle and SpotBugs of the changed modules; integration tests and the
+            # coverage gate run on main
+            ./mvnw -B -ntp -DskipITs -Djacoco.skip=true ${MODULES:+-pl "$MODULES" -am -amd} verify
+          fi
       - name: Class-file level per module (libraries Java 17, service side Java 25)
         run: python3 scripts/checks/check-class-versions.py
       - name: Test and coverage summary
         if: always()
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
         run: |
           {
             echo "## Java tests"
             python3 scripts/testing/test-summary.py
+            [[ "$FULL" == true ]] || exit 0
             echo
             echo "## Java coverage (JaCoCo, unit and integration tests; gate: 70 percent of lines per module)"
             python3 scripts/testing/coverage-summary.py --badges target/badges
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the coverage reports
-        if: always()
+        if: always() && needs.changes.outputs.full == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: java-coverage-html
@@ -84,6 +138,7 @@ jobs:
           if-no-files-found: warn
   libraries-jdk17:
     name: libraries on JDK 17 (unit, integration, coverage, static analysis)
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
     runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 30
     steps:
@@ -115,6 +170,8 @@ jobs:
           if-no-files-found: warn
   web:
     name: web (lint, component tests, coverage, e2e)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 20
     defaults:
@@ -136,10 +193,14 @@ jobs:
         run: npm run typecheck
       - name: Contract types match docs/api/openapi.yaml
         run: npm run api:check
+      - name: Component tests (pull request, no coverage gate)
+        if: needs.changes.outputs.full != 'true'
+        run: npm test
       - name: Component tests with V8 coverage (gate 70 percent of lines)
+        if: needs.changes.outputs.full == 'true'
         run: npm run test:coverage
       - name: Coverage summary
-        if: always()
+        if: always() && needs.changes.outputs.full == 'true'
         working-directory: .
         run: |
           {
@@ -147,21 +208,24 @@ jobs:
             python3 scripts/testing/coverage-summary.py --badges qopt-web/coverage/badges | grep -E "^\| (Part|---|qopt-web)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Demo build
+        if: needs.changes.outputs.full == 'true'
         run: npm run build:demo
       - name: End-to-end tests (Playwright, page objects)
+        if: needs.changes.outputs.full == 'true'
         # Chromium runs in the Playwright container: the self-hosted runner has no root to install its libraries
         run: ../scripts/ci/playwright-docker.sh test --project=chromium
       - name: Adaptive UI on 11 emulated devices (layout, targets, axe Light and Dark, zoom, visual snapshots)
+        if: needs.changes.outputs.full == 'true'
         run: ../scripts/ci/playwright-docker.sh test e2e/adaptive
       - name: Keep the coverage report
-        if: always()
+        if: always() && needs.changes.outputs.full == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: web-coverage-html
           path: qopt-web/coverage/
           if-no-files-found: warn
       - name: Keep the Playwright report
-        if: always()
+        if: always() && needs.changes.outputs.full == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
@@ -169,6 +233,8 @@ jobs:
           if-no-files-found: ignore
   api-docs:
     name: api-docs (Redocly, Spectral)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 10
     defaults:
@@ -274,6 +340,7 @@ jobs:
           docs/database/run_all.sh | tee run_all.log
           grep -q "ALL CHECKS PASSED" run_all.log
   observability:
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
     runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 10
     steps:
@@ -313,7 +380,7 @@ jobs:
         run: ./mvnw -B -ntp verify -Dcheckstyle.skip -Dspotbugs.skip
       - name: SonarQube analysis and quality gate
         env:
-          SONAR_HOST_URL: http://localhost:${{ job.services.sonarqube.ports[9000] }}
+          SONAR_HOST_URL: http://localhost:${{ job.services.sonarqube.ports['9000'] }}
           SONAR_START: never
         run: scripts/ci/sonar-gate.sh
       - name: Gate summary
