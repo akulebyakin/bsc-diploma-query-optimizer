@@ -653,3 +653,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/pom.xml`, `qopt-api/src/main/resources/application.yml`, `qopt-api/src/main/java/.../config/{SharedResponses,ContractSchemas}.java`, `.../security/SecurityConfig.java`, `qopt-api/src/test/java/.../contract/{OpenApiContractIT,DocumentationMetadata}.java`, `.../config/ContractCustomizersTest.java`, `.../security/SecurityIT.java`, `docs/decisions/{0021,0031}-*.md`, `docs/api/{README,strategy}.md`, `LOG.md`.
 - Next: #201 (lint), then #202-#206.
 - Open questions: none.
+
+## 2026-11-27 - architecture role (API documentation, part 2: lint)
+- Done: #201. `docs/api/package.json` (pinned `@redocly/cli` 2.77.0, `@stoplight/spectral-cli` 6.17.1), `redocly.yaml` (`recommended-strict` plus naming, example validation and unused components; `info-license` off because the repository has no licence, an owner decision), `.spectral.yaml` (custom rules: operationId, schema, property, path, path parameter, enum, tag and time-property naming; Problem Details for every 4xx/5xx; JSON for 2xx; descriptions, roles and examples as warnings until #202 and #203), `lint-tests/` (fixture and check that each custom error rule reports it). CI job `api-docs`; listed as a deploy gate in `deploy.yml`; Dependabot for `docs/api`.
+- Checked: `npm run lint` on the current file: 0 errors, 36 Redocly and 315 Spectral warnings; `npm run lint:test`: 11 of 11 rules report the fixture; `npm audit`: 0 vulnerabilities. CI YAML parses; actionlint not available in this container.
+- Files: `docs/api/{package.json,package-lock.json,redocly.yaml,.spectral.yaml,lint-tests/*,README.md,strategy.md}`, `.github/workflows/{ci,deploy}.yml`, `.github/dependabot.yml`, `LOG.md`.
+- Next: #202.
+- Open questions: licence of the repository (owner).

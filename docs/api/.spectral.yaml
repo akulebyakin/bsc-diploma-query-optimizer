@@ -1,0 +1,162 @@
+# Spectral ruleset of the API documentation (docs/api/strategy.md sections 5 and 6, issue #201).
+# Run: `npm run lint:spectral` in docs/api. Errors fail CI (job `api-docs`); warnings are rules that the file does not
+# meet yet and that become errors in the issue named next to them. A rule is never weakened to make the file pass.
+extends:
+  - spectral:oas
+
+rules:
+  # ---------------------------------------------------------------- built-in rules made stricter
+  operation-description: warn           # error from #202
+  operation-tag-defined: error
+  oas3-valid-media-example: error
+  oas3-valid-schema-example: error
+  oas3-unused-component: error
+
+  # ---------------------------------------------------------------- naming (strategy section 5)
+  qopt-operation-id-camel-case:
+    description: operationId is lowerCamelCase (verb + noun)
+    severity: error
+    given: $.paths[*][get,put,post,delete,patch].operationId
+    then:
+      function: casing
+      functionOptions: { type: camel }
+
+  qopt-schema-name-pascal-case:
+    description: Schema names are UpperCamelCase nouns
+    severity: error
+    given: $.components.schemas
+    then:
+      field: '@key'
+      function: casing
+      functionOptions: { type: pascal }
+
+  qopt-property-camel-case:
+    description: Property names are lowerCamelCase
+    severity: error
+    given: $..properties
+    then:
+      field: '@key'
+      function: casing
+      functionOptions: { type: camel }
+
+  qopt-path-segment-kebab-case:
+    description: Path segments are kebab-case nouns; parameters are {lowerCamelCase}
+    severity: error
+    given: $.paths
+    then:
+      field: '@key'
+      function: pattern
+      functionOptions:
+        match: '^(\/([a-z][a-z0-9]*(-[a-z0-9]+)*|\{[a-z][a-zA-Z0-9]*\}))+$'
+
+  qopt-path-parameter-id:
+    description: A path parameter names a resource id (<resource>Id)
+    severity: error
+    given: $..parameters[?(@.in == 'path')].name
+    then:
+      function: pattern
+      functionOptions: { match: '^[a-z][a-zA-Z0-9]*Id$' }
+
+  qopt-enum-upper-snake-case:
+    description: Values of schema enums are UPPER_SNAKE_CASE (Period keeps its display values 24h, 7d, 30d)
+    severity: error
+    given: $.components.schemas[?(@property != 'Period')]..enum[?(@ != null)]
+    then:
+      function: pattern
+      functionOptions: { match: '^[A-Z][A-Z0-9_]*$' }
+
+  qopt-time-property-suffix:
+    description: A date-time property ends in At (waitingSince predates the rule and stays for compatibility)
+    severity: error
+    given: $..properties[?(@property != 'waitingSince' && @.format == 'date-time')]~
+    then:
+      function: pattern
+      functionOptions: { match: 'At$' }
+
+  qopt-tag-lower-case:
+    description: Tags are lower-case resource names
+    severity: error
+    given: $.tags[*].name
+    then:
+      function: pattern
+      functionOptions: { match: '^[a-z]+$' }
+
+  # ---------------------------------------------------------------- errors (RFC 9457)
+  qopt-error-problem-json:
+    description: 4xx and 5xx responses are application/problem+json with the shared Problem schema
+    severity: error
+    given: $.paths[*][*].responses[?(@property >= '400' && @property < '600')].content
+    then:
+      - field: application/problem+json
+        function: truthy
+      - field: application/json
+        function: falsy
+
+  qopt-error-problem-schema:
+    description: Error bodies use the shared Problem schema
+    severity: error
+    resolved: false                     # look at the $ref itself, not at the schema it points to
+    given: $..content['application/problem+json'].schema
+    then:
+      field: $ref
+      function: pattern
+      functionOptions: { match: '#/components/schemas/Problem$' }
+
+  qopt-success-json:
+    description: Success bodies are application/json
+    severity: error
+    given: $.paths[*][*].responses[?(@property >= '200' && @property < '300')].content
+    then:
+      field: '@key'
+      function: enumeration
+      functionOptions: { values: [application/json] }
+
+  # ---------------------------------------------------------------- descriptions (strategy section 6)
+  qopt-parameter-description:
+    description: Every parameter has a description
+    severity: warn                      # error from #202
+    given: $..parameters[*]
+    then:
+      field: description
+      function: truthy
+
+  qopt-property-description:
+    description: Every schema property has a description
+    severity: warn                      # error from #202
+    given: $.components.schemas..properties[*]
+    then:
+      field: description
+      function: truthy
+
+  qopt-schema-description:
+    description: Every named schema has a description
+    severity: warn                      # error from #202
+    given: $.components.schemas[*]
+    then:
+      field: description
+      function: truthy
+
+  qopt-roles-documented:
+    description: Every operation names who may call it (x-qopt-roles, docs/api/guides/authentication.md)
+    severity: warn                      # error from #202
+    given: $.paths[*][get,put,post,delete,patch]
+    then:
+      field: x-qopt-roles
+      function: truthy
+
+  # ---------------------------------------------------------------- examples
+  qopt-request-example:
+    description: Every request body has an example
+    severity: warn                      # error from #203
+    given: $.paths[*][*].requestBody.content[*]
+    then:
+      function: xor
+      functionOptions: { properties: [example, examples] }
+
+  qopt-response-example:
+    description: Every response body has an example
+    severity: warn                      # error from #203
+    given: $..responses[*].content[*]
+    then:
+      function: xor
+      functionOptions: { properties: [example, examples] }
