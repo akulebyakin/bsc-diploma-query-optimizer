@@ -14,6 +14,8 @@ Guides, topic pages, examples and the published site are being added under epic 
 ## Contents
 - [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 26 operations.
 - [`strategy.md`](strategy.md) - tools, standards, naming, versioning, sync with the code, known gaps.
+- [`examples/`](examples/) - request and response examples, one folder per operationId, captured from the real
+  service on the demo data and checked on every build (see the strategy, section 7).
 - [`redocly.yaml`](redocly.yaml), [`.spectral.yaml`](.spectral.yaml) - lint rules; [`lint-tests/`](lint-tests/) - their
   self-test.
 

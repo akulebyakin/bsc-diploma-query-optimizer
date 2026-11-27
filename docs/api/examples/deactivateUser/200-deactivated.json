@@ -1,0 +1,11 @@
+{
+  "summary" : "Deactivated; the user's sessions are ended",
+  "value" : {
+    "id" : 8,
+    "displayName" : "N. L.",
+    "email" : "n***@example.org",
+    "roles" : [ "DEVELOPER" ],
+    "active" : false,
+    "lastSignInAt" : null
+  }
+}

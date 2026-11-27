@@ -1,0 +1,11 @@
+{
+  "summary" : "An administrator cannot deactivate the own account",
+  "value" : {
+    "detail" : "the own account cannot be deactivated",
+    "instance" : "/api/v1/users/1",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "OWN_ACCOUNT",
+    "reference" : "C706-4121"
+  }
+}

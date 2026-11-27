@@ -1,0 +1,12 @@
+{
+  "summary" : "Statements have arrived",
+  "value" : {
+    "state" : "RECEIVING",
+    "waitingSince" : "2026-11-27T18:25:23.461083Z",
+    "firstQueryAt" : "2026-11-20T19:07:47.835252Z",
+    "queries" : 1026,
+    "endpoints" : 4,
+    "tokenHint" : null,
+    "tokenCreatedAt" : "2026-11-27T18:25:23.461083Z"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "summary" : "No problem detected in the last 24 hours (the default period); hasQueries tells that data exists",
+  "value" : {
+    "items" : [ ],
+    "hasQueries" : true,
+    "fullScanSkipped" : false,
+    "page" : {
+      "number" : 0,
+      "size" : 50,
+      "totalElements" : 0,
+      "totalPages" : 0
+    }
+  }
+}

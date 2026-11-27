@@ -1,0 +1,38 @@
+{
+  "summary" : "Open problems of the last 7 days, largest share of time first",
+  "value" : {
+    "items" : [ {
+      "id" : 3,
+      "type" : "N_PLUS_ONE",
+      "status" : "OPEN",
+      "title" : "Repeated queries on visits",
+      "summary" : "12 repeated queries per request",
+      "endpoint" : "GET /owners/{ownerId}",
+      "placeInCode" : "OwnerController.showOwner()",
+      "calls" : 360,
+      "shareOfTime" : 0.8913,
+      "totalDurationMs" : 79.2,
+      "lastDetectedAt" : "2026-11-21T19:33:42.833252Z"
+    }, {
+      "id" : 1,
+      "type" : "FULL_SCAN",
+      "status" : "OPEN",
+      "title" : "Full scan of owners",
+      "summary" : "about 100,010 rows read",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm()",
+      "calls" : 40,
+      "shareOfTime" : 0.4802,
+      "totalDurationMs" : 385.0,
+      "lastDetectedAt" : "2026-11-21T19:33:42.833252Z"
+    } ],
+    "hasQueries" : true,
+    "fullScanSkipped" : false,
+    "page" : {
+      "number" : 0,
+      "size" : 50,
+      "totalElements" : 2,
+      "totalPages" : 1
+    }
+  }
+}

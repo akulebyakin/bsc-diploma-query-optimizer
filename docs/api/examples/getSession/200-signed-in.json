@@ -1,0 +1,10 @@
+{
+  "summary" : "Signed-in administrator; the own name and e-mail are not masked",
+  "value" : {
+    "id" : 1,
+    "displayName" : "O. A.",
+    "email" : "olga.admin@example.org",
+    "roles" : [ "ADMINISTRATOR" ],
+    "lastProjectId" : null
+  }
+}

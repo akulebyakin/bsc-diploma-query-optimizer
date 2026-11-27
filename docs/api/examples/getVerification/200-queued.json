@@ -1,0 +1,21 @@
+{
+  "summary" : "Waiting for the worker",
+  "value" : {
+    "id" : 6,
+    "suggestionId" : 2,
+    "suggestionTitle" : "Index on owners(last_name) for prefix search",
+    "problemId" : 1,
+    "status" : "QUEUED",
+    "requestedAt" : "2026-11-27T09:13:23.070859Z",
+    "startedAt" : null,
+    "finishedAt" : null,
+    "requestedBy" : "D. D.",
+    "repetitions" : 10,
+    "queuePosition" : 1,
+    "step" : null,
+    "run" : null,
+    "secondsLeft" : null,
+    "failureReason" : null,
+    "verdict" : null
+  }
+}

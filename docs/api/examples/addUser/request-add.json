@@ -1,0 +1,9 @@
+{
+  "summary" : "A developer with a temporary password",
+  "value" : {
+    "email" : "nora.lind@example.org",
+    "fullName" : "Nora Lind",
+    "roles" : [ "DEVELOPER" ],
+    "temporaryPassword" : "example-only-temporary-password"
+  }
+}

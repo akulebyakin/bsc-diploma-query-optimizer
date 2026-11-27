@@ -1,0 +1,8 @@
+{
+  "summary" : "Replay the load of the last 7 days 10 times",
+  "value" : {
+    "repetitions" : 10,
+    "snapshotId" : 1,
+    "workloadId" : "GET /owners|7d"
+  }
+}

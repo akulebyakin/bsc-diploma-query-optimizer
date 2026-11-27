@@ -1,0 +1,45 @@
+{
+  "summary" : "Suggestions of the project by id",
+  "value" : {
+    "items" : [ {
+      "id" : 3,
+      "problemId" : 4,
+      "problemTitle" : "Full scan of orders",
+      "kind" : "QUERY_REWRITE",
+      "status" : "UNVERIFIED",
+      "title" : "Generated, unverified: limit the order list to the latest 50 rows",
+      "verdict" : null,
+      "speedup" : null,
+      "lastVerificationId" : null,
+      "lastTestedAt" : null
+    }, {
+      "id" : 4,
+      "problemId" : 5,
+      "problemTitle" : "Repeated queries on order_items",
+      "kind" : "N_PLUS_ONE_FIX",
+      "status" : "UNVERIFIED",
+      "title" : "Fetch order items together with orders",
+      "verdict" : null,
+      "speedup" : null,
+      "lastVerificationId" : 3,
+      "lastTestedAt" : null
+    }, {
+      "id" : 5,
+      "problemId" : 4,
+      "problemTitle" : "Full scan of orders",
+      "kind" : "CREATE_INDEX",
+      "status" : "UNVERIFIED",
+      "title" : "Index on orders(customer_id, created_at)",
+      "verdict" : null,
+      "speedup" : null,
+      "lastVerificationId" : 5,
+      "lastTestedAt" : null
+    } ],
+    "page" : {
+      "number" : 0,
+      "size" : 50,
+      "totalElements" : 3,
+      "totalPages" : 1
+    }
+  }
+}

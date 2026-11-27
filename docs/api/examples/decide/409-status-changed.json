@@ -1,0 +1,14 @@
+{
+  "summary" : "The client still showed VERIFIED",
+  "value" : {
+    "detail" : "status is REJECTED, the decision expected VERIFIED",
+    "instance" : "/api/v1/suggestions/1/decision",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "DECISION_CONFLICT",
+    "reference" : "564A-BB67",
+    "currentStatus" : "REJECTED",
+    "decidedBy" : "D. D.",
+    "decidedAt" : "2026-11-27T18:25:23.461083Z"
+  }
+}

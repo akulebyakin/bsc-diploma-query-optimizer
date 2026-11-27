@@ -1,0 +1,23 @@
+{
+  "summary" : "Filtered by status",
+  "value" : {
+    "items" : [ {
+      "id" : 2,
+      "problemId" : 1,
+      "problemTitle" : "Full scan of owners",
+      "kind" : "CREATE_INDEX",
+      "status" : "ACCEPTED",
+      "title" : "Index on owners(last_name) for prefix search",
+      "verdict" : "IMPROVES",
+      "speedup" : 8.123476848090982,
+      "lastVerificationId" : 2,
+      "lastTestedAt" : "2026-11-27T18:25:23.461083Z"
+    } ],
+    "page" : {
+      "number" : 0,
+      "size" : 50,
+      "totalElements" : 1,
+      "totalPages" : 1
+    }
+  }
+}

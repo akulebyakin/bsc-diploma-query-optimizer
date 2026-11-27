@@ -597,6 +597,8 @@ export interface components {
             code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
             /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
+            /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
+            instance?: string;
             /**
              * @description Short trace id of the request, e.g. `7F3A-21C9`, also in the `X-Trace-Id` response header and the server
              *     logs; shown on SCR-14 ERR-19
@@ -1384,20 +1386,6 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                /**
-                 * @example {
-                 *       "type": "about:blank",
-                 *       "title": "Unprocessable Content",
-                 *       "status": 422,
-                 *       "code": "VALIDATION_FAILED",
-                 *       "fieldErrors": [
-                 *         {
-                 *           "field": "name",
-                 *           "code": "REQUIRED"
-                 *         }
-                 *       ]
-                 *     }
-                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -1523,11 +1511,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "name": "Spring PetClinic"
-                 *     }
-                 */
                 "application/json": components["schemas"]["RegisterProjectRequest"];
             };
         };
@@ -1538,25 +1521,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "project": {
-                     *         "id": 4,
-                     *         "name": "Spring PetClinic",
-                     *         "queriesLast24h": 0,
-                     *         "openProblems": 0,
-                     *         "registeredAt": "2026-11-24T09:12:00Z",
-                     *         "hasSnapshot": false
-                     *       },
-                     *       "accessKey": "EXAMPLE-not-a-real-key-0000000000000000003f9a",
-                     *       "settings": [
-                     *         "qopt.enabled=true",
-                     *         "qopt.token=EXAMPLE-not-a-real-key-0000000000000000003f9a",
-                     *         "qopt.collector-url=<platform address>",
-                     *         "qopt.app-packages=<base package of your application>"
-                     *       ]
-                     *     }
-                     */
                     "application/json": components["schemas"]["RegisteredProject"];
                 };
             };
@@ -1625,17 +1589,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "state": "RECEIVING",
-                     *       "waitingSince": "2026-11-24T09:12:00Z",
-                     *       "firstQueryAt": "2026-11-24T09:13:05Z",
-                     *       "queries": 1840,
-                     *       "endpoints": 6,
-                     *       "tokenHint": "3f9a",
-                     *       "tokenCreatedAt": "2026-11-24T09:12:00Z"
-                     *     }
-                     */
                     "application/json": components["schemas"]["ConnectionStatus"];
                 };
             };
@@ -1760,13 +1713,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example [
-                     *       "GET /owners",
-                     *       "GET /owners/{ownerId}",
-                     *       "GET /vets.html"
-                     *     ]
-                     */
                     "application/json": string[];
                 };
             };
@@ -1938,13 +1884,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "decision": "REJECT",
-                 *       "reason": "Batch size 20 loads too many rows on the vets page.",
-                 *       "expectedStatus": "VERIFIED"
-                 *     }
-                 */
                 "application/json": components["schemas"]["DecisionRequest"];
             };
         };
@@ -1973,17 +1912,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "code": "DECISION_CONFLICT",
-                     *       "decidedBy": "A. P.",
-                     *       "decidedAt": "2026-11-24T10:41:00Z",
-                     *       "currentStatus": "ACCEPTED"
-                     *     }
-                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -2033,13 +1961,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "snapshotId": 1,
-                 *       "workloadId": "GET /owners|24h",
-                 *       "repetitions": 10
-                 *     }
-                 */
                 "application/json": components["schemas"]["StartVerificationRequest"];
             };
         };
@@ -2165,11 +2086,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "status": "CANCELLED"
-                 *     }
-                 */
                 "application/json": components["schemas"]["VerificationPatch"];
             };
         };
@@ -2194,14 +2110,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "type": "about:blank",
-                     *       "title": "Conflict",
-                     *       "status": 409,
-                     *       "code": "VERIFICATION_NOT_CANCELLABLE"
-                     *     }
-                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
@@ -2409,11 +2317,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                /**
-                 * @example {
-                 *       "active": false
-                 *     }
-                 */
                 "application/json": components["schemas"]["UserPatch"];
             };
         };
