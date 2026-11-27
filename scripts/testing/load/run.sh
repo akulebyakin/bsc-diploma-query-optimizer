@@ -45,7 +45,14 @@ commit_line="$(git rev-parse HEAD)"
 mode="${VIRTUAL_THREADS:-on}"
 case "$mode" in on) vt=true ;; off) vt=false ;; *) echo "VIRTUAL_THREADS must be on or off" >&2; exit 2 ;; esac
 read -r -a phases <<<"${PHASES:-reads ingest stress-reads stress-ingest}"
-tag="${QOPT_IMAGE_TAG:-$(git rev-parse --short=12 HEAD)$([[ -n "$(git status --porcelain)" ]] && echo -dirty)}"
+# same tag as scripts/docker/build-images.sh; an if-block, because a failing [[ ]] in $( ) would stop set -e on a clean tree
+tag="${QOPT_IMAGE_TAG:-}"
+if [[ -z "$tag" ]]; then
+  tag="$(git rev-parse --short=12 HEAD)"
+  if [[ -n "$(git status --porcelain)" ]]; then
+    tag="${tag}-dirty"
+  fi
+fi
 prefix="${QOPT_IMAGE_PREFIX:-}"
 base="${LOAD_PORT_BASE:-38088}"
 http_port=$base; kc_port=$((base + 1)); db_port=$((base + 2)); prom_port=$((base + 3)); grafana_port=$((base + 4))
