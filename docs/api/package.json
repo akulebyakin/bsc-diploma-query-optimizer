@@ -10,7 +10,7 @@
     "lint:test": "node lint-tests/check.mjs"
   },
   "devDependencies": {
-    "@redocly/cli": "2.77.0",
+    "@redocly/cli": "2.82.0",
     "@stoplight/spectral-cli": "6.17.1"
   }
 }
