@@ -1,0 +1,10 @@
+{
+  "summary" : "Unexpected error; quote the reference when reporting it (hand-written: a 500 cannot be caused on purpose)",
+  "value" : {
+    "type" : "about:blank",
+    "title" : "Internal Server Error",
+    "status" : 500,
+    "code" : "INTERNAL",
+    "reference" : "7F3A-21C9"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "summary" : "No project with this id",
+  "value" : {
+    "detail" : "no project 999999",
+    "instance" : "/api/v1/projects/999999",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "6147-C49D"
+  }
+}

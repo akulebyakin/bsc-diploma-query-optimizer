@@ -1,0 +1,9 @@
+{
+  "summary" : "No session cookie and no bearer token",
+  "value" : {
+    "title" : "Unauthorized",
+    "status" : 401,
+    "code" : "UNAUTHENTICATED",
+    "reference" : "21CE-907C"
+  }
+}

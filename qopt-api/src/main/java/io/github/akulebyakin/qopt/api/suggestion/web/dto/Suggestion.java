@@ -30,7 +30,7 @@ public record Suggestion(
         @Schema(types = {"string", "null"}, format = "date-time") Instant lastTestedAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                 description = "Short change, e.g. @BatchSize(size = 20) on Pet.visits") String change,
-        @Schema(description = "Unified diff of the proposed change") String diff,
+        @Schema(types = {"string", "null"}) String diff,
         @Schema(types = {"string", "null"}) String expectedEffect,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                 description = "True = not a read query; Verify disabled (I-06)") boolean changesData,

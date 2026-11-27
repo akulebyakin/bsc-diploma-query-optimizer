@@ -1,8 +1,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
-import { rememberProject, useProjectId } from '@/entities/project';
+import { forgetProject, rememberProject, useProject, useProjectId } from '@/entities/project';
 import { AccessDeniedMessage, NotFoundMessage } from '@/widgets/system-message';
-import { useConnectionStore } from '@/shared/api';
+import { isApiError, useConnectionStore } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { useDevice } from '@/shared/lib/device';
 import { startKeyboardWatch } from '@/shared/lib/keyboard';
@@ -74,9 +74,14 @@ export function AppShell() {
     clearPageError(null);
   }, [location.pathname, clearPageError]);
 
+  // Only a project the platform returns is remembered; one it no longer knows (404) is forgotten, so sign-in does
+  // not keep returning to "Page not found".
+  const project = useProject(projectId);
+  const projectMissing = isApiError(project.error) && project.error.status === 404;
   useEffect(() => {
-    if (Number.isFinite(projectId)) rememberProject(projectId);
-  }, [projectId]);
+    if (project.data) rememberProject(project.data.id);
+    else if (projectMissing) forgetProject(projectId);
+  }, [project.data, projectMissing, projectId]);
 
   useEffect(() => startKeyboardWatch(), []);
 

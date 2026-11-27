@@ -1,0 +1,11 @@
+{
+  "summary" : "Added; shown masked like every other user",
+  "value" : {
+    "id" : 8,
+    "displayName" : "N. L.",
+    "email" : "n***@example.org",
+    "roles" : [ "DEVELOPER" ],
+    "active" : true,
+    "lastSignInAt" : null
+  }
+}

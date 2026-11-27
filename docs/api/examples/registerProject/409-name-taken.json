@@ -1,0 +1,12 @@
+{
+  "summary" : "The name exists in another letter case",
+  "value" : {
+    "detail" : "project name already used",
+    "instance" : "/api/v1/projects",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "PROJECT_NAME_TAKEN",
+    "reference" : "3AE9-59C8",
+    "projectName" : "PETCLINIC-DEMO"
+  }
+}

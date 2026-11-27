@@ -83,6 +83,27 @@ class OpenApiContractIT {
         assertThat(diff.isUnchanged()).as("difference to docs/api/openapi.yaml:%n%s", rendered).isTrue();
     }
 
+    /**
+     * Who may call each operation ({@code x-qopt-roles}): the contract's list is the one the code enforces with
+     * {@code @Allowed} and {@code @OpenToGuests}. Compared before the extensions are stripped.
+     */
+    @Test
+    void everyOperationNamesTheRolesTheCodeEnforces() throws Exception {
+        Map<String, Object> generated = rolesByOperation(parse(generatedDocument()));
+        Map<String, Object> documented = rolesByOperation(readContractFile());
+
+        assertThat(generated).hasSize(26);
+        assertThat(documented).isEqualTo(generated);
+    }
+
+    static Map<String, Object> rolesByOperation(OpenAPI api) {
+        Map<String, Object> roles = new java.util.TreeMap<>();
+        api.getPaths().values().forEach(item -> item.readOperations().forEach(operation -> roles.put(
+                operation.getOperationId(), operation.getExtensions() == null ? null
+                        : operation.getExtensions().get("x-qopt-roles"))));
+        return roles;
+    }
+
     /** A text or an example that only the contract has is documentation, not a difference. */
     @Test
     void documentationOnlyMetadataIsNotADifference() throws Exception {

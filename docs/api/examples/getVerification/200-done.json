@@ -1,0 +1,21 @@
+{
+  "summary" : "Finished with a verdict",
+  "value" : {
+    "id" : 2,
+    "suggestionId" : 2,
+    "suggestionTitle" : "Index on owners(last_name) for prefix search",
+    "problemId" : 1,
+    "status" : "DONE",
+    "requestedAt" : "2026-11-21T20:12:42.833252Z",
+    "startedAt" : "2026-11-21T20:12:47.833252Z",
+    "finishedAt" : "2026-11-27T18:25:23.461083Z",
+    "requestedBy" : "D. D.",
+    "repetitions" : 10,
+    "queuePosition" : null,
+    "step" : 4,
+    "run" : null,
+    "secondsLeft" : null,
+    "failureReason" : null,
+    "verdict" : "IMPROVES"
+  }
+}

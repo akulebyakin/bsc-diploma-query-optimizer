@@ -30,7 +30,8 @@ port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not 
 | Specification | OpenAPI 3.1 YAML | `docs/api/openapi.yaml` |
 | Structural contract test (code = file) | springdoc + openapi-diff | `qopt-api/.../contract/OpenApiContractIT.java` |
 | Lint and validation | Redocly CLI (`recommended-strict` and project rules), Spectral with a custom ruleset and its self-test | `redocly.yaml`, `.spectral.yaml`, `lint-tests/`; `npm run lint`; CI job `api-docs` |
-| Examples checked against real responses | integration test on the demo data | issue #203 |
+| Examples captured from real responses and checked against them | `ApiExamplesIT` (demo data, own JVM), `ExampleReferencesTest` | `docs/api/examples/`; record with `-Dqopt.examples.record=true` |
+| Real responses validated against the schemas | JSON Schema 2020-12 (networknt) and an undeclared-property check | `ContractDocument` in `qopt-api` tests |
 | Generated client types | openapi-typescript (`npm run api:check`) | `qopt-web` |
 | Mock server | Mock Service Worker, validated against the schemas (Ajv) | `qopt-web/src/mocks/` |
 | Interactive reference | Swagger UI in `qopt-api` (reviewed file and generated document) | `/swagger-ui.html` |
@@ -83,7 +84,13 @@ The lint ruleset (issue #201) enforces the rules that a tool can check.
    request (ADR 0021).
 2. `OpenApiContractIT` fails when the code's operations, parameters, schemas, status codes or security differ from the
    file (texts and examples are not compared, ADR 0031).
-3. The examples are compared with real responses of the service on the demo data (issue #203).
+3. Every example in `docs/api/examples/` is a response (or request) of the real service on the demo data, captured by
+   `ApiExamplesIT`; the test fails when a response differs from its file (times and the error `reference` are compared
+   by form), when a response does not validate against its schema or has an undeclared property, or when a file is
+   no longer produced. `ExampleReferencesTest` checks that each file is referenced from the operation and status it
+   was captured for. The demo data's times are moved to a fixed day (2026-11-27), so "last 24 hours" means the same
+   rows on every run. One example is hand-written and listed as such: the 500 response, which cannot be caused on
+   purpose.
 4. `npm run api:check` fails when the generated TypeScript types are out of date; the mock test validates every mock
    response against the schemas.
 5. Redocly and Spectral fail the build on an invalid file, wrong naming, an error body that is not Problem Details or
@@ -100,10 +107,20 @@ The lint ruleset (issue #201) enforces the rules that a tool can check.
 
 ## 9. Known gaps and limitations
 Updated as the epic progresses; each item names why it is accepted or which issue closes it.
-- openapi-diff does not compare array item schemas in OpenAPI 3.1 documents (ADR 0031); closed by validating real
-  responses against the schemas (issue #203).
+- openapi-diff does not compare array item schemas in OpenAPI 3.1 documents (ADR 0031). Closed for every captured
+  response by the schema validation in `ApiExamplesIT`, which found one undeclared member (`instance` of Problem
+  Details) that is now documented; responses that no example exercises are still covered by openapi-diff only.
 - No rate limits and no idempotency keys exist in the API; the pages say so instead of describing them (issue #205).
 - The back end is not deployed yet (owner task, `docs/backend/deployment.md` section 11.1), so there is no public
   Swagger UI link; the local stack is the sandbox until then.
+- Behaviour that the reference states plainly instead of hiding (found while documenting every field, #202):
+  `Verification.step` is 4 for DONE and null otherwise, `run` and `secondsLeft` are always null (the worker records no
+  progress); the `workloadId` of a verification is checked but not stored, and `VerificationResult.workload` is null;
+  `CurrentUser.lastProjectId` and `ProblemDetail.noSuggestionReason` are always null; `startVerification` does not
+  refuse a suggestion whose statement changes data (`changesData`), only the client disables the button. These are
+  limitations of the implementation, listed for the thesis, not documentation errors.
+- Two inconsistencies kept as they are and documented: `listSuggestions` and `listVerifications` answer an unknown
+  project with an empty page while the other project operations answer 404; a `page` so large that `page * size`
+  exceeds 2^31-1 gives 500 instead of 422 in `listProblems` and `listSuggestions` (to be fixed in the code).
 - Example data comes from the synthetic demo data set (`docs/database/test-data.md`), not from a production system:
   the values are produced by the real service, but the underlying rows are made up.

@@ -1,0 +1,14 @@
+{
+  "summary" : "The name is blank",
+  "value" : {
+    "instance" : "/api/v1/projects",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "VALIDATION_FAILED",
+    "reference" : "B955-DEFF",
+    "fieldErrors" : [ {
+      "field" : "name",
+      "code" : "REQUIRED"
+    } ]
+  }
+}
