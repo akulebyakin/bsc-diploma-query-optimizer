@@ -7,9 +7,9 @@ Epic: #199.
 ## 1. Audience and scope
 | Reader | Needs | Entry point |
 |---|---|---|
-| Developer of an experiment script or another client | Token, first call, workflow, errors | Getting Started (issue #204) |
+| Developer of an experiment script or another client | Token, first call, workflow, errors | [Getting started](guides/getting-started.md) |
 | Developer of the SPA (`qopt-web`) | Exact shapes, codes, mock | [`openapi.yaml`](openapi.yaml), generated types |
-| Operator of a monitored application | Connecting the collector to the ingest endpoint | Ingest contract (issue #205) |
+| Operator of a monitored application | Connecting the collector to the ingest endpoint | [Ingest API](reference/ingest.openapi.yaml), [Tutorial](guides/tutorial-verify-a-suggestion.md) step 2 |
 | Reviewer of the diploma | Completeness, accuracy, method | This page, [README](README.md) |
 
 Documented: the REST API of `qopt-api` under `/api/v1` (26 operations), the ingest endpoint of `qopt-ingest` and the
@@ -44,6 +44,7 @@ docs/api/
   openapi.yaml       REST API reference (source of truth, read by code and tests at this path)
   strategy.md        this page
   CHANGELOG.md       changes of the API by version
+  reference/ingest.openapi.yaml   ingest API of qopt-ingest (collector to platform)
   guides/            task-oriented pages: getting started, tutorial, authentication, overview
   reference/         topic pages: errors, pagination, long-running operations, versioning, ...; other contracts
   examples/          request and response examples captured from the real service, one folder per operationId
@@ -102,7 +103,8 @@ The lint ruleset (issue #201) enforces the rules that a tool can check.
 - The major version is in the URI (`/api/v1`). Additive changes (new optional field, new operation, new enum value
   documented as possible) stay in v1; a breaking change creates `/api/v2`, and v1 is kept until its clients moved.
 - `info.version` is the version of the document (semantic versioning: minor for additions, patch for texts).
-- Every version has an entry in `CHANGELOG.md` (issue #205).
+- Every version has an entry in [`CHANGELOG.md`](CHANGELOG.md); the rules are in
+  [Versioning](reference/versioning.md).
 - Deprecation: `deprecated: true` on the operation or field, a sentence naming the replacement, and a changelog entry.
 
 ## 9. Known gaps and limitations
@@ -110,7 +112,14 @@ Updated as the epic progresses; each item names why it is accepted or which issu
 - openapi-diff does not compare array item schemas in OpenAPI 3.1 documents (ADR 0031). Closed for every captured
   response by the schema validation in `ApiExamplesIT`, which found one undeclared member (`instance` of Problem
   Details) that is now documented; responses that no example exercises are still covered by openapi-diff only.
-- No rate limits and no idempotency keys exist in the API; the pages say so instead of describing them (issue #205).
+- No rate limits and no idempotency keys exist in the API; [Caching and rate limits](reference/caching-and-rate-limits.md)
+  and [Idempotency and concurrency](reference/idempotency-and-concurrency.md) say so and describe what exists instead.
+- The ingest contract (`reference/ingest.openapi.yaml`) is written by hand from `qopt-protocol` and `qopt-ingest` and is
+  linted, but no test compares it with the code, unlike the web API. Its errors are `{"error": "..."}`, not Problem
+  Details (Spectral rule `qopt-error-problem-json` is off for that file only). The Kafka events are described in
+  [Overview](guides/overview.md) section 5.3 from the records in `qopt-service-commons`; there is no AsyncAPI document.
+- Times in the examples come from the synthetic demo data moved to 2026-11-27; rows that the demo data dates relative to
+  its load time end up after that day, so some examples show times later than the request they belong to.
 - The back end is not deployed yet (owner task, `docs/backend/deployment.md` section 11.1), so there is no public
   Swagger UI link; the local stack is the sandbox until then.
 - Behaviour that the reference states plainly instead of hiding (found while documenting every field, #202):

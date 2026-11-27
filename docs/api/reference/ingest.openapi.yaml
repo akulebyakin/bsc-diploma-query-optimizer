@@ -1,0 +1,284 @@
+openapi: 3.1.0
+info:
+  title: Query Optimizer Platform - ingest API
+  version: 1.0.0
+  summary: Endpoint of the service qopt-ingest that receives the SQL statements recorded by the collector.
+  contact:
+    name: Query Optimizer Platform (diploma project)
+    url: https://github.com/akulebyakin/bsc-diploma-query-optimizer
+  description: |
+    Cross-service contract between the collector (`qopt-collector-core`, used by `qopt-spring-boot3-starter` and
+    `qopt-spring-boot4-starter` inside the monitored application) and the platform service `qopt-ingest`. The Java
+    records of this contract are in the module `qopt-protocol` (no dependencies; JSON field names are the record
+    component names); `docs/api/guides/overview.md` section 5 explains how it fits with the web API and the events.
+
+    This document is written by hand from `qopt-protocol` and `qopt-ingest` (`IngestController`, `BatchValidator`,
+    `SecurityConfig`); unlike the web API, no test compares it with the code. Its version is the contract version
+    (`protocolVersion` 1), not the version of the web API.
+
+    Privacy (US1.4, NFR4): `sql` has its literals replaced by `?`; bind values are never sent, only the shape of each
+    parameter (`ParamShape`). A field that carries a value would need a new ADR. The service never logs bodies, SQL
+    text or parser messages, only counts.
+
+    Errors of this endpoint are a small JSON object `{"error": "<reason>"}`, not Problem Details: the collector only
+    counts failed batches and never shows them to a person (it drops a failed batch without retrying, NFR6).
+servers:
+  - url: /
+    description: Same host as the web API; the reverse proxy routes `/api/v1/ingest` to qopt-ingest
+tags:
+  - name: ingest
+    description: Statement batches from the collector
+security:
+  - projectKey: []
+
+paths:
+  /api/v1/ingest/batches:
+    post:
+      tags: [ingest]
+      operationId: ingestBatch
+      summary: Send a batch of recorded statements
+      description: |
+        Stores one batch of statements of the project that owns the access key and publishes the event
+        `IngestBatchReceived`, which may start an automatic analysis. The key is checked before the body is read; the
+        body is read with a size limit (`QOPT_INGEST_MAX_BODY_SIZE`, default 8 MB) and validated in full before
+        anything is stored. Unknown fields are refused.
+      x-qopt-roles: [PROJECT_KEY]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventBatch' }
+            examples:
+              petclinic:
+                summary: One statement of the PetClinic owner search
+                value:
+                  protocolVersion: 1
+                  appName: petclinic
+                  collectorVersion: 0.1.0
+                  sentAtEpochMillis: 1793568000000
+                  droppedEvents: 0
+                  statements:
+                    - requestId: 6f1c2a
+                      endpoint: GET /owners
+                      startedAtEpochMillis: 1793567999120
+                      durationNanos: 412000
+                      sql: >-
+                        select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0
+                        where v1_0.pet_id=?
+                      params:
+                        - index: 1
+                          jdbcType: INTEGER
+                          isNull: false
+                          length: NOT_APPLICABLE
+                          leadingWildcard: false
+                          trailingWildcard: false
+                      location:
+                        className: org.springframework.samples.petclinic.owner.OwnerController
+                        methodName: processFindForm
+                        lineNumber: 112
+                      batchSize: 1
+                      success: true
+      responses:
+        '202':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Accepted' }
+              examples:
+                stored:
+                  summary: The batch is stored with its id
+                  value: { batchId: 5, statements: 1 }
+        '400':
+          description: |
+            Not JSON, unknown field, `protocolVersion` other than 1, a field over its limit, a blank required text, a
+            time outside 1970-9999, more statements than allowed (default 5000) or a body over the size limit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestError' }
+              examples:
+                tooManyStatements:
+                  summary: Over the statement limit
+                  value: { error: 'batch has 5001 statements, limit is 5000' }
+                malformed:
+                  summary: Not JSON or outside the contract
+                  value: { error: malformed JSON or contract violation }
+        '401':
+          description: >-
+            Missing or invalid project key; nothing is read or stored. The response has `WWW-Authenticate: Bearer`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestError' }
+              examples:
+                noKey:
+                  summary: No or unknown key
+                  value: { error: missing or invalid project token }
+        '415':
+          description: Content-Type other than `application/json`; Spring Boot's default error body
+          content:
+            application/json:
+              schema:
+                type: object
+                description: Spring Boot error attributes (`timestamp`, `status`, `error`, `path`)
+              examples:
+                wrongType:
+                  summary: Sent as text/plain
+                  value: { status: 415, error: Unsupported Media Type, path: /api/v1/ingest/batches }
+        '500':
+          description: The validated batch could not be stored (database error); nothing is stored and no event is sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestError' }
+              examples:
+                notStored:
+                  summary: Database error
+                  value: { error: batch not stored }
+
+components:
+  securitySchemes:
+    projectKey:
+      type: http
+      scheme: bearer
+      description: |
+        The project's access key from `registerProject` or `createAccessKey` of the web API, as
+        `Authorization: Bearer <access key>`. The service compares its SHA-256 digest; digests are cached for 10 minutes
+        (`QOPT_INGEST_KEY_CACHE_TTL`) and evicted when the event `ProjectKeyRotated` arrives.
+
+  schemas:
+    EventBatch:
+      type: object
+      description: One request of the collector
+      required: [protocolVersion, appName, collectorVersion, sentAtEpochMillis, droppedEvents, statements]
+      additionalProperties: false
+      properties:
+        protocolVersion:
+          type: integer
+          const: 1
+          description: 'Version of this contract'
+        appName:
+          type: string
+          maxLength: 200
+          description: 'Name of the application (`spring.application.name`); not blank'
+        collectorVersion:
+          type: string
+          maxLength: 50
+          description: 'Version of the collector; not blank'
+        sentAtEpochMillis:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'When the batch was sent, epoch milliseconds'
+        droppedEvents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Events dropped since the previous batch (queue overflow or failed send); unsampled requests are not counted
+        statements:
+          type: array
+          description: The recorded statements; at most `QOPT_INGEST_MAX_STATEMENTS` (default 5000); may be empty
+          items: { $ref: '#/components/schemas/StatementEvent' }
+    StatementEvent:
+      type: object
+      description: One executed SQL statement
+      required: [startedAtEpochMillis, durationNanos, sql, params, batchSize, success]
+      additionalProperties: false
+      properties:
+        requestId:
+          type: [string, 'null']
+          maxLength: 100
+          description: 'Id of the HTTP request; null outside a request'
+        endpoint:
+          type: [string, 'null']
+          maxLength: 500
+          description: '"METHOD route" of the request; null outside a request'
+        startedAtEpochMillis:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Start time, epoch milliseconds'
+        durationNanos:
+          type: integer
+          format: int64
+          description: 'Execution time in nanoseconds'
+        sql:
+          type: string
+          description: 'SQL text with literals replaced by `?`; not blank'
+        params:
+          type: array
+          description: 'Shape of each bind parameter'
+          items: { $ref: '#/components/schemas/ParamShape' }
+        location:
+          $ref: '#/components/schemas/CodeLocation'
+          description: 'Application frame that ran the statement; may be null'
+        batchSize:
+          type: integer
+          description: 'Rows of a JDBC batch, 1 for a single statement'
+        success:
+          type: boolean
+          description: 'False when the statement failed'
+    ParamShape:
+      type: object
+      description: Shape of one bind parameter; never its value
+      required: [index, jdbcType, isNull, length, leadingWildcard, trailingWildcard]
+      additionalProperties: false
+      properties:
+        index:
+          type: integer
+          description: 'Position of the parameter, from 1'
+        jdbcType:
+          type: string
+          maxLength: 64
+          description: 'JDBC type name, e.g. INTEGER, VARCHAR'
+        isNull:
+          type: boolean
+          description: 'True when the value was SQL NULL'
+        length:
+          type: string
+          enum: [NOT_APPLICABLE, EMPTY, UP_TO_8, UP_TO_32, UP_TO_255, LONGER]
+          description: |
+            Coarse length of a character or binary value (characters or bytes); exact lengths are not sent.
+            NOT_APPLICABLE for other types
+        leadingWildcard:
+          type: boolean
+          description: 'For LIKE patterns, whether the value starts with a wildcard'
+        trailingWildcard:
+          type: boolean
+          description: 'For LIKE patterns, whether the value ends with a wildcard'
+    CodeLocation:
+      type: [object, 'null']
+      description: Frame of the application's own code
+      required: [lineNumber]
+      additionalProperties: false
+      properties:
+        className:
+          type: [string, 'null']
+          maxLength: 500
+          description: 'Fully qualified class name'
+        methodName:
+          type: [string, 'null']
+          maxLength: 200
+          description: 'Method name'
+        lineNumber:
+          type: integer
+          minimum: -1
+          description: 'Line number; -1 when unknown'
+    Accepted:
+      type: object
+      description: Confirmation of a stored batch
+      required: [batchId, statements]
+      properties:
+        batchId:
+          type: integer
+          format: int64
+          description: 'Id of the stored batch'
+        statements:
+          type: integer
+          description: 'Statements stored'
+    IngestError:
+      type: object
+      description: Reason of a refused batch; contains field names and limits only, never SQL or values
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: 'Reason in English'

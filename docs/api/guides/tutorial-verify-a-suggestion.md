@@ -111,8 +111,8 @@ another name gives `409 SNAPSHOT_EXISTS`. (The full-scan check of the analysis u
 the operator configures on the worker, `qopt.analysis.jdbc-url`; without it full scans are not checked.)
 
 ## Step 4: run an analysis
-The worker analyses the collected statements after every batch it receives; a script can also ask for a run now, for
-example at the end of a load test. The request is asynchronous
+The worker analyses new data automatically, at most once per minimum interval per project; a script can also ask for
+a run now, for example at the end of a load test. The request is asynchronous
 ([Long-running operations](../reference/long-running-operations.md)):
 
 ```bash

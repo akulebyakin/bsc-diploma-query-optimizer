@@ -6,7 +6,7 @@
   "scripts": {
     "lint": "npm run lint:redocly && npm run lint:spectral && npm run lint:test",
     "lint:redocly": "redocly lint --format=stylish",
-    "lint:spectral": "spectral lint openapi.yaml --ruleset .spectral.yaml --fail-severity=error",
+    "lint:spectral": "spectral lint openapi.yaml reference/ingest.openapi.yaml --ruleset .spectral.yaml --fail-severity=error",
     "lint:test": "node lint-tests/check.mjs"
   },
   "devDependencies": {
