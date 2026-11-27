@@ -608,6 +608,7 @@ export const handlers = [
     if (g.error) return g.error;
     const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
     if (!s) return problem(404, { code: 'NOT_FOUND' });
+    if (s.changesData) return problem(422, { code: 'STATEMENT_CHANGES_DATA' });
     const body = (await request.json()) as StartVerificationRequest;
     const running = db.verifications.find(
       (v) => v.suggestionId === s.id && (v.status === 'QUEUED' || v.status === 'RUNNING'),

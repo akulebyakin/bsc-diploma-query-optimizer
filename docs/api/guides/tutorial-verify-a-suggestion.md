@@ -198,6 +198,7 @@ Response `201` with status `QUEUED` and its place in the worker queue
 | `409 VERIFICATION_RUNNING` | A verification of this suggestion is queued or running; `runningVerificationId` names it ([example](../examples/startVerification/409-already-running.json)) | Poll that one instead |
 | `422 NO_WORKLOAD` | No recorded request in the chosen period ([example](../examples/startVerification/422-no-workload.json)) | Choose a longer period, or use the application first |
 | `422 NO_SNAPSHOT` | The project has no database copy | Step 3 |
+| `422 STATEMENT_CHANGES_DATA` | The suggestion's statement changes data (`changesData` is true); only read queries are replayed | Choose another suggestion |
 | `403 FORBIDDEN` | The account lacks DEVELOPER, TECH_LEAD or DBA ([example](../examples/startVerification/403-administrator-only.json)) | Ask an administrator for the role |
 
 A queued verification can be cancelled with `PATCH /verifications/{verificationId}` and `{"status":"CANCELLED"}`.
