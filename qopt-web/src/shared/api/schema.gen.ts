@@ -591,7 +591,7 @@ export interface components {
              *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account |
              *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
              *     | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
-             *     | `STATEMENT_CHANGES_DATA` | 422 | The suggestion's statement is not a read query (`changesData`), so it cannot be verified |
+             *     | `STATEMENT_CHANGES_DATA` | 422 | The statement is not a read query (`changesData`); not verifiable |
              *     | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
              *     | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
              *     | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
@@ -604,8 +604,8 @@ export interface components {
             /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
             instance?: string;
             /**
-             * @description Short trace id of the request, e.g. `7F3A-21C9`, also in the `X-Trace-Id` response header and the server
-             *     logs; shown on SCR-14 ERR-19
+             * @description Short reference of the request, e.g. `7F3A-21C9`: the first eight digits of the trace id that the
+             *     `X-Trace-Id` response header and the server logs carry; shown on SCR-14 ERR-19
              */
             reference?: string;
             /** @description Only with `VALIDATION_FAILED`; left out when no single field is at fault */
@@ -2002,9 +2002,9 @@ export interface operations {
             };
             415: components["responses"]["UnsupportedMediaType"];
             /**
-             * @description Field errors (V-07 to V-09), a statement that changes data (code `STATEMENT_CHANGES_DATA`, I-06), no database
-             *     copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded requests in the period (code `NO_WORKLOAD`,
-             *     ERR-07)
+             * @description Field errors (V-07 to V-09), a statement that changes data (code `STATEMENT_CHANGES_DATA`, I-06), no
+             *     database copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded requests in the period (code
+             *     `NO_WORKLOAD`, ERR-07)
              */
             422: {
                 headers: {

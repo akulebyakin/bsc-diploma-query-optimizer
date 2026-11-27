@@ -724,3 +724,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-service-commons/.../error/ErrorCode.java`, `ErrorCodeTest.java`, `qopt-api/.../verification/{service/VerificationService,web/VerificationController}.java`, `VerificationApiIT.java`, `docs/api/{openapi.yaml,strategy.md}`, `docs/decisions/0032-refuse-verification-of-data-changing-statements.md`, `qopt-web/src/mocks/handlers.ts`, `qopt-web/src/shared/api/schema.gen.ts`, `LOG.md`.
 - Next: owner reviews the pull request.
 - Open questions: none.
+
+## 2026-11-27 - architecture role (finishing #220 on main)
+- Done: took over #220 (refuse verifying a data-changing suggestion, ADR 0032) on a branch from `main`, because it was based on `main` before #217 and the documentation PRs: resolved the conflicts in `openapi.yaml` (enum, lines within 120 characters) and `strategy.md` (kept the removal of the fixed overflow gap), raised the contract to 0.4.0 (new error code, additive) in the file and `OpenApiConfig`, and added the code to `reference/errors.md`, the tutorial's error table and `CHANGELOG.md`.
+- Checked: `npm run lint` 0 errors; `qopt-web` `api:check`, typecheck, ESLint, Prettier, 452 tests; `./mvnw -B -ntp -pl qopt-service-commons,qopt-api -am verify` BUILD SUCCESS (qopt-api 248 unit, 322 integration, 12 example tests; coverage met).
+- Files: those of #220, plus `docs/api/{openapi.yaml,strategy.md,CHANGELOG.md,reference/errors.md,guides/tutorial-verify-a-suggestion.md}`, `qopt-api/.../config/OpenApiConfig.java`, its test, `qopt-web/src/shared/api/schema.gen.ts`, `LOG.md`.
+- Next: close #220 as superseded.
+- Open questions: none.

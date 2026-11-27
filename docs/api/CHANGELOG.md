@@ -3,6 +3,12 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.4.0 - 2026-11-27
+### Added
+- Error code `STATEMENT_CHANGES_DATA` (422): `startVerification` refuses a suggestion whose statement is not a read
+  query (`changesData` is true) instead of queuing a job; before, only the web interface disabled the button (I-06).
+  Clients that fall back on the HTTP status for unknown codes need no change.
+
 ## 0.3.1 - 2026-11-27
 ### Fixed
 - `page` has the maximum 10 737 418 on every paged operation, so `page * size` cannot overflow; a larger value is a 422
