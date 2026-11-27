@@ -13,7 +13,7 @@ public final class ApiResponseTexts {
     public static final String FORBIDDEN = "Role missing (code `FORBIDDEN`); the client shows SCR-14 ERR-17";
     /** {@code components/responses/NotFound}. */
     public static final String NOT_FOUND =
-            "Unknown id or not in the user's projects (code `NOT_FOUND`); SCR-14 ERR-18";
+            "Unknown id (code `NOT_FOUND`); SCR-14 ERR-18";
     /** {@code components/responses/ValidationFailed}. */
     public static final String VALIDATION_FAILED =
             "Field errors in the body or the query parameters (code `VALIDATION_FAILED`)";

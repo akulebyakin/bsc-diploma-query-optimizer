@@ -30,8 +30,9 @@ import org.springframework.web.method.HandlerMethod;
  *       {@code FORMAT} field error);</li>
  *   <li>401 {@code UNAUTHENTICATED}: every operation; also those open to guests, because a refused bearer token is
  *       answered with 401 before the guest rule applies ({@code SecurityConfig#bearerSecurity});</li>
- *   <li>403 {@code FORBIDDEN}: every operation protected by {@link Allowed} (role missing, or the CSRF token missing
- *       on a state-changing request).</li>
+ *   <li>403: every operation; {@code FORBIDDEN} when a role of {@link Allowed} or the CSRF token of a
+ *       state-changing request is missing, {@code ACCOUNT_DEACTIVATED} for a bearer token of a deactivated account,
+ *       which also applies to the operations open to guests.</li>
  * </ul>
  * A response the controller already declares is kept. The extension {@value #ROLES_EXTENSION} lists who may call the
  * operation: role codes of {@link Allowed}, {@value #GUEST} for {@link OpenToGuests} and {@value #SCRIPT_CLIENT}
@@ -57,9 +58,7 @@ public class CommonResponses {
         Allowed allowed = handler.getMethodAnnotation(Allowed.class);
 
         responses.computeIfAbsent("401", status -> problem(ApiResponseTexts.UNAUTHORIZED));
-        if (allowed != null) {
-            responses.computeIfAbsent("403", status -> problem(ApiResponseTexts.FORBIDDEN));
-        }
+        responses.computeIfAbsent("403", status -> problem(ApiResponseTexts.FORBIDDEN));
         if (body) {
             responses.computeIfAbsent("400", status -> problem(ApiResponseTexts.MALFORMED_REQUEST));
             responses.computeIfAbsent("415", status -> problem(ApiResponseTexts.UNSUPPORTED_MEDIA_TYPE));

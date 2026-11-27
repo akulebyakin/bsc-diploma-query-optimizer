@@ -11,21 +11,21 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record VerificationResultInfo(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) VerificationInfo verification,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) SuggestionInfo suggestion,
-        String workload,
-        String snapshotName,
+        @Schema(types = {"string", "null"}) String workload,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String snapshotName,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, ref = "#/components/schemas/Verdict") VerdictCode verdict,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Geometric mean after / before") double ratio,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double ciLower,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double ciUpper,
-        @Schema(defaultValue = "0.95") double neutralLower,
-        @Schema(defaultValue = "1.05") double neutralUpper,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, defaultValue = "0.95") double neutralLower,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, defaultValue = "1.05") double neutralUpper,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double baselineCv,
-        @Schema(defaultValue = "0.1") double cvLimit,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, defaultValue = "0.1") double cvLimit,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) VariantStatsInfo before,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) VariantStatsInfo after,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<MeasurementInfo> measurements,
-        String planBefore,
-        String planAfter,
+        @Schema(types = {"string", "null"}) String planBefore,
+        @Schema(types = {"string", "null"}) String planAfter,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ConditionsInfo conditions) {
 
     public VerificationResultInfo {

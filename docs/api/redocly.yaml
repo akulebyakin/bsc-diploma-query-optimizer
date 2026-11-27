@@ -28,8 +28,8 @@ rules:
     severity: error
     allowAdditionalProperties: false
   no-invalid-schema-examples: error
-  # Every operation answers a client error; becomes an error in issue #202 (406 and the shared responses)
-  operation-4xx-response: warn
-  # Descriptions (strategy section 6); errors from issue #202 on
-  operation-description: warn
-  parameter-description: warn
+  # Every operation answers a client error (406 and the shared responses)
+  operation-4xx-response: error
+  # Descriptions (strategy section 6)
+  operation-description: error
+  parameter-description: error

@@ -159,7 +159,7 @@ class ContractCustomizersTest {
         CommonResponses.customize(open, new org.springframework.web.method.HandlerMethod(new Handlers(),
                 Handlers.class.getDeclaredMethod("open")));
 
-        assertThat(open.getResponses()).containsOnlyKeys("401", "406", "500");
+        assertThat(open.getResponses()).containsOnlyKeys("401", "403", "406", "500");
         assertThat(open.getExtensions().get(CommonResponses.ROLES_EXTENSION)).isEqualTo(java.util.List.of("GUEST"));
     }
 
