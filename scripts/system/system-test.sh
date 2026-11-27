@@ -18,6 +18,8 @@
 #   WAIT_SECONDS       how long to wait for health (default 600)
 #   KEEP=1             leave the stack running afterwards (prints how to stop it)
 #   LOG_DIR            where to save the service logs on failure (default qopt-web/test-results/system-logs)
+#   QOPT_PLAYWRIGHT    command that runs the Playwright CLI (default npx playwright; CI on the self-hosted runner:
+#                      scripts/ci/playwright-docker.sh)
 # Arguments are passed to Playwright (e.g. --headed, --grep). Exit code: that of Playwright, 1 when the stack fails.
 set -euo pipefail
 
@@ -141,4 +143,4 @@ QOPT_SYSTEM_URL="http://localhost:$http_port" \
 QOPT_SYSTEM_SNAPSHOT="$snapshot_file" \
 QOPT_ADMIN_USER="$QOPT_ADMIN_USER" \
 QOPT_ADMIN_PASSWORD="$QOPT_ADMIN_PASSWORD" \
-  npx playwright test --config e2e/system/playwright.config.ts "$@"
+  ${QOPT_PLAYWRIGHT:-npx playwright} test --config e2e/system/playwright.config.ts "$@"
