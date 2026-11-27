@@ -108,9 +108,8 @@ Updated as the epic progresses; each item names why it is accepted or which issu
 - Behaviour that the reference states plainly instead of hiding (found while documenting every field, #202):
   `Verification.step` is 4 for DONE and null otherwise, `run` and `secondsLeft` are always null (the worker records no
   progress); the `workloadId` of a verification is checked but not stored, and `VerificationResult.workload` is null;
-  `CurrentUser.lastProjectId` and `ProblemDetail.noSuggestionReason` are always null; `startVerification` does not
-  refuse a suggestion whose statement changes data (`changesData`), only the client disables the button. These are
-  limitations of the implementation, listed for the thesis, not documentation errors.
+  `CurrentUser.lastProjectId` and `ProblemDetail.noSuggestionReason` are always null. These are limitations of the
+  implementation, listed for the thesis, not documentation errors.
 - Two inconsistencies kept as they are and documented: `listSuggestions` and `listVerifications` answer an unknown
   project with an empty page while the other project operations answer 404; a `page` so large that `page * size`
   exceeds 2^31-1 gives 500 instead of 422 in `listProblems` and `listSuggestions` (to be fixed in the code).

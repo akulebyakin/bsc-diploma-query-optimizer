@@ -29,7 +29,8 @@ class ErrorCodeTest {
         String yaml = Files.readString(CONTRACT);
         int problem = yaml.indexOf("\n    Problem:\n");
         assertThat(problem).as("schema Problem in %s", CONTRACT).isPositive();
-        Matcher m = Pattern.compile("\\n        code:\\s*\\n\\s+type: string\\s*\\n\\s+enum:\\s*\\[([^\\]]*)]")
+        // the code table in the description stands between the type and the enum
+        Matcher m = Pattern.compile("\\n        code:\\s*\\n\\s+type: string\\s*\\n(?:.*\\n)*?\\s+enum:\\s*\\[([^\\]]*)]")
                 .matcher(yaml);
         assertThat(m.find(problem)).as("Problem.code enum").isTrue();
         return Arrays.stream(m.group(1).split(",")).map(String::strip).filter(s -> !s.isEmpty())
@@ -56,6 +57,7 @@ class ErrorCodeTest {
             "NOT_FOUND, 404", "VALIDATION_FAILED, 422", "MALFORMED_REQUEST, 400", "METHOD_NOT_ALLOWED, 405",
             "NOT_ACCEPTABLE, 406", "UNSUPPORTED_MEDIA_TYPE, 415", "PROJECT_NAME_TAKEN, 409", "DECISION_CONFLICT, 409",
             "VERIFICATION_RUNNING, 409", "VERIFICATION_NOT_CANCELLABLE, 409", "NO_SNAPSHOT, 422", "NO_WORKLOAD, 422",
+            "STATEMENT_CHANGES_DATA, 422",
             "SNAPSHOT_EXISTS, 409", "SNAPSHOT_NOT_IN_FOLDER, 422", "SNAPSHOT_FORMAT, 422", "SNAPSHOT_VERSION, 422",
             "EMAIL_TAKEN, 409", "OWN_ACCOUNT, 409", "INTERNAL, 500"})
     void httpStatusMatchesTheContract(ErrorCode code, int status) {
@@ -64,7 +66,7 @@ class ErrorCodeTest {
 
     @Test
     void everyCodeHasAnHttpErrorStatus() {
-        assertThat(ErrorCode.values()).hasSize(22)
+        assertThat(ErrorCode.values()).hasSize(23)
                 .allSatisfy(c -> assertThat(c.httpStatus()).isBetween(400, 599));
     }
 }

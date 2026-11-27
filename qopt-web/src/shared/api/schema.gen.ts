@@ -361,8 +361,11 @@ export interface paths {
          * Start a verification
          * @description Queues a replay job for the suggestion (SCR-07) and publishes `VerificationRequested`; the worker picks it up
          *     asynchronously. Poll `GET /verifications/{verificationId}` for the status. Checks in order: the body; the
-         *     suggestion exists (404); the project has a database copy (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that
-         *     project and `workloadId` one of the offered ids (422 `FORMAT`); the period has recorded requests
+         *     suggestion exists (404); its statement is a read query, i.e. `changesData` of the suggestion is false
+         *     (422 `STATEMENT_CHANGES_DATA`; the replay runs SELECT and WITH queries only, I-06, so the server refuses such
+         *     a suggestion instead of queuing a job, whatever the client shows); the project has a database copy
+         *     (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that project and `workloadId` one of the offered ids
+         *     (422 `FORMAT`); the period has recorded requests
          *     (422 `NO_WORKLOAD`); no other job of the suggestion is queued or running (409 `VERIFICATION_RUNNING`). The
          *     chosen workload is checked but not stored; the replay uses the recorded load of the suggestion's statement.
          */
@@ -588,13 +591,14 @@ export interface components {
              *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account |
              *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
              *     | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
+             *     | `STATEMENT_CHANGES_DATA` | 422 | The suggestion's statement is not a read query (`changesData`), so it cannot be verified |
              *     | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
              *     | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
              *     | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
              *     | `INTERNAL` | 500 | Unexpected error; see `reference` |
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
+            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
             /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
             /**
@@ -941,7 +945,7 @@ export interface components {
             diff?: string | null;
             /** @description Explanation of a query rewrite; null for other kinds */
             expectedEffect?: string | null;
-            /** @description True when the statement is not a read query (I-06); the client disables Verify */
+            /** @description True when the statement is not a read query (I-06); the client disables Verify and `startVerification` refuses the suggestion (422 `STATEMENT_CHANGES_DATA`) */
             changesData: boolean;
             /**
              * Format: int64
@@ -2077,8 +2081,9 @@ export interface operations {
             };
             415: components["responses"]["UnsupportedMediaType"];
             /**
-             * @description Field errors (V-07 to V-09), no database copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded
-             *     requests in the period (code `NO_WORKLOAD`, ERR-07)
+             * @description Field errors (V-07 to V-09), a statement that changes data (code `STATEMENT_CHANGES_DATA`, I-06), no database
+             *     copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded requests in the period (code `NO_WORKLOAD`,
+             *     ERR-07)
              */
             422: {
                 headers: {
