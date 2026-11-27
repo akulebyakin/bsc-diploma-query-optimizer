@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # the CI server qopt-ci-1 (docs/testing/README.md, "CI on pull requests and on main")
+  labels:
+    - hetzner-ci

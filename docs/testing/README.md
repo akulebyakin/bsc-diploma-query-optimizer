@@ -54,13 +54,22 @@ train: a pull request gets a quick answer, and the full suite runs on every merg
 | Trigger | What runs |
 |---|---|
 | pull request (fast set) | job `changes` reads the changed files; then only the parts they touch: `java` (compile, unit tests, Checkstyle, SpotBugs of the changed Maven modules and the modules that depend on them; the whole reactor when a build file changed), `web` (format, ESLint, types, contract types, component tests), `api-docs` (Redocly, Spectral). No integration tests, no coverage gates, no Playwright. A pull request that changes only documentation runs only `changes` |
-| push to `main` (every merge), manual run, or a pull request with the label `full-ci` (full set) | everything: `java` with integration tests (Testcontainers), the accessibility check and the coverage gate; `web` with the coverage gate, the demo build and Playwright; `api-docs`, `libraries-jdk17`, `observability`, `system`, `mutation`, `dependency-scan`, `image-scan`, `secret-scan`, `database-scripts`; plus `sonar` on `main` and manual runs only (never on a pull request): it analyses the classes, JaCoCo XML and test reports of job `java` instead of running the tests again |
+| push to `main` (every merge), manual run, or a pull request with the label `full-ci` (full set) | everything: `java` with integration tests (Testcontainers), the accessibility check and the coverage gate; `web` with the coverage gate, the demo build and Playwright; `api-docs`, `libraries-jdk17`, `observability`, `system`, `mutation`, `dependency-scan`, `image-scan`, `secret-scan`, `database-scripts`; plus the SonarQube gate on `main` and manual runs only (never on a pull request): a step of `java` right after `verify` that analyses the classes and JaCoCo XML of that build instead of running the tests again |
 
 A new push to a pull request cancels its older run; runs on `main` queue one after another and are never cancelled.
 `deploy.yml` starts only after a successful run on `main`. The label `full-ci` takes effect on the next push to the
-pull request. Until a follow-up change fixes their findings, `sonar`, `dependency-scan`, `image-scan`, `secret-scan`
+pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan`, `secret-scan`
 and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
 block a merge or a deployment.
+
+Speed on the self-hosted runner (one runner, 4 vCPU, so the jobs of a run execute one after another and the run time
+is the sum of the job times): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cache`, the NVD and Trivy databases, the
+tool cache of `setup-java`/`setup-node` and the Docker image cache between jobs, so no job uploads or downloads a
+cache. On a pull request Maven runs with `-T 1C` and without JaCoCo, integration tests and Spring Boot fat jars; when
+only some modules changed, the modules they depend on are installed first without tests (`-Dmaven.test.skip`) and only
+the changed modules and their dependants (`-pl <changed> -amd`) are tested and analysed. Vitest uses 3 forked workers
+(the thread pool does not apply the Node webstorage flag of `vite.config.ts`). Test reports are uploaded on a pull
+request only when the job fails.
 
 ## System test
 Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` runs the platform as it is deployed: the five

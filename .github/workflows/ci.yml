@@ -20,8 +20,10 @@
 # parts it touches (job changes): java compiles and runs unit tests, Checkstyle and SpotBugs of the changed modules; web
 # runs format, ESLint, types, contract types and component tests; api-docs lints the API description. A push to main
 # (every merge), a manual run, or a pull request labelled full-ci runs everything: integration tests, coverage gates,
-# Playwright, libraries-jdk17, observability, system, mutation and the scans. Runs on main queue and are never cancelled; deploy.yml
-# starts only after a successful run on main. All jobs run on the self-hosted runners labelled hetzner-ci.
+# Playwright, libraries-jdk17, observability, system, mutation, the scans and (main and manual runs) the SonarQube gate as
+# a step of java. Runs on main queue and are never cancelled; deploy.yml starts only after a successful run on main.
+# All jobs run on the self-hosted runners labelled hetzner-ci (docs/testing/README.md: what the runner keeps between
+# jobs, so no job uses the cache action).
 name: ci
 on:
   pull_request:
@@ -39,7 +41,7 @@ jobs:
   #   (full=true). Any other pull request: only the parts its files touch, and only the fast checks (no integration
   #   tests, no coverage gates, no browser tests); java_modules lists the changed Maven modules (empty: whole reactor).
   changes:
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 5
     outputs:
       full: ${{ steps.diff.outputs.full }}
@@ -73,18 +75,36 @@ jobs:
           fi
           printf 'full=false\njava=%s\njava_modules=%s\nweb=%s\napi=%s\n' "$java" "$modules" "$web" "$api" | tee -a "$GITHUB_OUTPUT"
   java:
-    name: java (unit, integration, coverage, static analysis)
+    name: java (unit, integration, coverage, static analysis, sonar)
     needs: changes
     if: needs.changes.outputs.java == 'true'
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
+    env:
+      # pull request set: no integration tests, no JaCoCo, no Spring Boot fat jars; one Maven thread per core
+      FAST_ARGS: -B -ntp -T 1C -DskipITs -Djacoco.skip=true -Dspring-boot.repackage.skip=true -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      - name: Start SonarQube (full run only; it boots while the tests run)
+        if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
+        run: |
+          # several runners may share one host: one port and one container name per runner
+          case "$RUNNER_NAME" in *-2) port=9002 ;; *-3) port=9003 ;; *) port=9001 ;; esac
+          name="qopt-sonarqube-${RUNNER_NAME}"
+          docker rm -f "$name" >/dev/null 2>&1 || true
+          docker run -d --name "$name" -p "127.0.0.1:$port:9000" \
+            -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true \
+            -e SONAR_SEARCH_JAVAADDITIONALOPTS=-Dnode.store.allow_mmap=false \
+            -e SONAR_TELEMETRY_ENABLE=false \
+            -e SONAR_WEB_JAVAOPTS=-Xmx512m -e SONAR_CE_JAVAOPTS=-Xmx768m \
+            -e 'SONAR_SEARCH_JAVAOPTS=-Xmx512m -Xms512m' \
+            sonarqube:26.10.0.133078-community >/dev/null
+          echo "SONAR_HOST_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
+          echo "SONAR_CONTAINER=$name" >> "$GITHUB_ENV"
       - name: Test naming rule (*Test unit, *IT integration)
         run: scripts/testing/check-test-names.sh
       - name: Unit and integration tests, coverage gate, Checkstyle, SpotBugs (pull request - unit tests, Checkstyle, SpotBugs)
@@ -93,12 +113,34 @@ jobs:
           MODULES: ${{ needs.changes.outputs.java_modules }}
         run: |
           if [[ "$FULL" == true ]]; then
+            # sequential: the integration tests start PostgreSQL containers, and the host has 8 GB for everything
             ./mvnw -B -ntp verify
+          elif [[ -z "$MODULES" ]]; then
+            # a build file changed: unit tests, Checkstyle and SpotBugs of the whole reactor
+            ./mvnw $FAST_ARGS verify
           else
-            # fast set: compile, unit tests, Checkstyle and SpotBugs of the changed modules; integration tests and the
-            # coverage gate run on main
-            ./mvnw -B -ntp -DskipITs -Djacoco.skip=true ${MODULES:+-pl "$MODULES" -am -amd} verify
+            # 1. modules the changed ones depend on: compiled and installed into ~/.m2, no tests and no analysis
+            ./mvnw -B -ntp -T 1C -q -pl "$MODULES" -am -Dmaven.test.skip=true -Dcheckstyle.skip=true \
+              -Dspotbugs.skip=true -Djacoco.skip=true -Dspring-boot.repackage.skip=true install
+            # 2. the changed modules and every module that depends on them: unit tests, Checkstyle, SpotBugs
+            ./mvnw $FAST_ARGS -pl "$MODULES" -amd verify
           fi
+      - name: SonarQube analysis and quality gate (reuses the classes and JaCoCo XML of the step above)
+        id: sonar
+        if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
+        # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
+        continue-on-error: true
+        env:
+          SONAR_START: never
+        run: scripts/ci/sonar-gate.sh
+      - name: Sonar gate summary
+        if: always() && needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
+        run: |
+          { echo "## SonarQube quality gate"; cat target/sonar-gate/summary.md 2>/dev/null || echo "no result"; } \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Stop SonarQube
+        if: always() && env.SONAR_CONTAINER != ''
+        run: docker rm -f "$SONAR_CONTAINER" >/dev/null 2>&1 || true
       - name: Class-file level per module (libraries Java 17, service side Java 25)
         run: python3 scripts/checks/check-class-versions.py
       - name: Test and coverage summary
@@ -114,7 +156,7 @@ jobs:
             echo "## Java coverage (JaCoCo, unit and integration tests; gate: 70 percent of lines per module)"
             python3 scripts/testing/coverage-summary.py --badges target/badges
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Keep the coverage reports
+      - name: Keep the coverage reports and the Sonar gate result
         if: always() && needs.changes.outputs.full == 'true'
         uses: actions/upload-artifact@v7
         with:
@@ -123,22 +165,11 @@ jobs:
             qopt-coverage/target/site/jacoco-aggregate/
             qopt-*/target/site/jacoco/
             target/badges/
+            target/sonar-gate/
           if-no-files-found: warn
-      - name: Keep the build output for job sonar (classes, JaCoCo XML, test reports)
-        if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: java-analysis-inputs
-          retention-days: 1
-          path: |
-            qopt-*/target/classes/
-            qopt-*/target/test-classes/
-            qopt-*/target/site/**/jacoco.xml
-            qopt-*/target/surefire-reports/
-            qopt-*/target/failsafe-reports/
-          if-no-files-found: error
       - name: Keep the test reports
-        if: always()
+        # pull requests upload only on failure: the upload costs time on every green run
+        if: failure() || (always() && needs.changes.outputs.full == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: java-test-reports
@@ -152,7 +183,7 @@ jobs:
   libraries-jdk17:
     name: libraries on JDK 17 (unit, integration, coverage, static analysis)
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -160,7 +191,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
       - name: Build and test the Java 17 libraries on JDK 17
         run: >-
           ./mvnw -B -ntp -Dqopt.build.jdk='[17,)'
@@ -185,7 +215,7 @@ jobs:
     name: web (lint, component tests, coverage, e2e)
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 20
     defaults:
       run:
@@ -195,9 +225,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: qopt-web/package-lock.json
-      - run: npm ci
+      - name: Install (npm ci from the runner's local npm cache)
+        run: npm ci --prefer-offline --no-audit --no-fund
       - name: Format
         run: npm run format:check
       - name: ESLint (zero warnings)
@@ -208,10 +237,12 @@ jobs:
         run: npm run api:check
       - name: Component tests (pull request, no coverage gate)
         if: needs.changes.outputs.full != 'true'
-        run: npm test
+        # forks, not threads: the Node webstorage flag in vite.config.ts applies to forked workers only; 3 workers on
+        # 4 cores
+        run: npm test -- --maxWorkers=3
       - name: Component tests with V8 coverage (gate 70 percent of lines)
         if: needs.changes.outputs.full == 'true'
-        run: npm run test:coverage
+        run: npm run test:coverage -- --maxWorkers=3
       - name: Coverage summary
         if: always() && needs.changes.outputs.full == 'true'
         working-directory: .
@@ -248,7 +279,7 @@ jobs:
     name: api-docs (Redocly, Spectral)
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 10
     defaults:
       run:
@@ -258,9 +289,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: docs/api/package-lock.json
-      - run: npm ci
+      - name: Install (npm ci from the runner's local npm cache)
+        run: npm ci --prefer-offline --no-audit --no-fund
       - name: Redocly lint (recommended-strict and project rules)
         run: npm run lint:redocly
       - name: Spectral lint (custom ruleset, fails on errors)
@@ -270,7 +300,7 @@ jobs:
   mutation:
     name: mutation (PIT, core logic)
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -278,7 +308,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
       - name: Mutation testing (verdict, replay, worker analysis)
         run: ./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-worker -am test-compile org.pitest:pitest-maven:mutationCoverage
       - name: Mutation summary
@@ -296,7 +325,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
     # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
     continue-on-error: true
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 5
     env:
       GITLEAKS_VERSION: 8.30.1
@@ -320,7 +349,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
     # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
     continue-on-error: true
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -354,75 +383,26 @@ jobs:
           grep -q "ALL CHECKS PASSED" run_all.log
   observability:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Check the observability configuration (Prometheus rules and rule tests, Alertmanager, Loki, Alloy, Grafana)
         run: scripts/ci/check-observability.sh
   # Quality gates (ADR 0024, step B15, docs/testing/README.md "Quality gates"). Thresholds are proposals (ADR 0024).
-  # sonar: SonarQube Community as a service container; scripts/ci/sonar-gate.sh creates a token and a custom gate on
-  #   overall code (coverage >= 80%, duplicated lines <= 3%, reliability and security rating A), runs the Maven Sonar
-  #   plugin and fails when the gate status read from the API is ERROR.
-  # sonar: main and manual runs only (never on a pull request, not even with full-ci). It analyses the classes, JaCoCo
-  #   XML and test reports of job java instead of running the tests again; the scanner cache (~/.sonar/cache) stays on
+  # The SonarQube gate is a step of job java on main and manual runs (never on a pull request): SonarQube starts as a
+  #   container at the beginning of the job, scripts/ci/sonar-gate.sh analyses the classes and JaCoCo XML right after
+  #   verify, so the tests run once and nothing is uploaded between jobs; the scanner cache (~/.sonar/cache) stays on
   #   the self-hosted runner between runs.
-  sonar:
-    name: sonar (quality gate on overall code)
-    needs: java
-    if: github.event_name != 'pull_request'
-    # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
-    continue-on-error: true
-    runs-on: [self-hosted, hetzner-ci]
-    timeout-minutes: 20
-    services:
-      sonarqube:
-        image: sonarqube:26.10.0.133078-community
-        ports:
-          - 9000
-        env:
-          SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: 'true'
-          SONAR_SEARCH_JAVAADDITIONALOPTS: -Dnode.store.allow_mmap=false
-          SONAR_TELEMETRY_ENABLE: 'false'
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-      - name: Build output of job java (classes, JaCoCo XML, test reports)
-        uses: actions/download-artifact@v7
-        with:
-          name: java-analysis-inputs
-      - name: SonarQube analysis and quality gate
-        env:
-          SONAR_HOST_URL: http://localhost:${{ job.services.sonarqube.ports['9000'] }}
-          SONAR_START: never
-        run: scripts/ci/sonar-gate.sh
-      - name: Gate summary
-        if: always()
-        run: |
-          { echo "## SonarQube quality gate"; cat target/sonar-gate/summary.md 2>/dev/null || echo "no result"; } \
-            | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Keep the gate result
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: sonar-gate
-          path: target/sonar-gate/
-          if-no-files-found: warn
-  # dependency-scan: OWASP Dependency-Check over every Maven dependency (fails at CVSS >= 7; NVD data cached between
-  #   runs), the licence report (fails on a licence outside the open-source allow list in pom.xml) and npm audit for
+  # dependency-scan: OWASP Dependency-Check over every Maven dependency (fails at CVSS >= 7; NVD data stays in
+  #   ~/.cache/dependency-check on the self-hosted runner), the licence report (fails on a licence outside the open-source allow list in pom.xml) and npm audit for
   #   qopt-web (fails on high or critical advisories).
   dependency-scan:
     name: dependency-scan (Dependency-Check, licences, npm audit)
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
     # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
     continue-on-error: true
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -430,16 +410,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Restore the vulnerability database
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/dependency-check
-          key: dependency-check-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: dependency-check-${{ runner.os }}-
       - name: Build the modules (no tests) so that the scans resolve the reactor
         run: ./mvnw -B -ntp -DskipTests -Dcheckstyle.skip -Dspotbugs.skip -Djacoco.skip install
       - name: OWASP Dependency-Check (fails at CVSS 7.0 or higher)
@@ -475,16 +448,10 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
     # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
     continue-on-error: true
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Restore the Trivy database
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/trivy
-          key: trivy-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: trivy-${{ runner.os }}-
       - name: Build and scan every image
         run: scripts/ci/scan-images.sh
       - name: Keep the scan tables
@@ -502,18 +469,16 @@ jobs:
   system:
     name: system (compose stack, Keycloak sign-in, Playwright)
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
-    runs-on: [self-hosted, hetzner-ci]
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: qopt-web/package-lock.json
       - name: Install the system test (Playwright, Chromium)
         working-directory: qopt-web
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
       - name: Build the images (qopt-migrate, qopt-api, qopt-ingest, qopt-worker, qopt-web)
         run: scripts/docker/build-images.sh
       - name: Start the stack and run the system test
