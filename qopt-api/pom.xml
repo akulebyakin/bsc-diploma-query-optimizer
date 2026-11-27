@@ -236,6 +236,20 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <!-- the reviewed contract, shown by Swagger UI next to the generated document (ADR 0031) -->
+        <directory>${project.basedir}/../docs/api</directory>
+        <targetPath>static/api-docs</targetPath>
+        <includes>
+          <include>openapi.yaml</include>
+          <include>examples/**/*.json</include>
+        </includes>
+      </resource>
+    </resources>
     <testResources>
       <testResource>
         <directory>src/test/resources</directory>

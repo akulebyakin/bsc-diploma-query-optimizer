@@ -645,3 +645,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `scripts/docker/generate-env.sh`, `README.md`, `.env.example`, `docker-compose.yml`, `docs/backend/deployment.md`, `docs/run-locally.md`, `LOG.md`.
 - Next: owner reviews and merges the pull request.
 - Open questions: none.
+
+## 2026-11-27 - architecture role (API documentation, part 1: strategy and contract test scope)
+- Done: epic #199 with a gap table against the university criterion "API documentation" and sub-issues #200-#206 (label `api-docs`). #200: ADR 0031 (texts and examples only in `docs/api/openapi.yaml`; `OpenApiContractIT` removes documentation-only metadata from both documents and compares structure); `ContractExamples` replaced by `SharedResponses` (no copies of examples in Java); Swagger UI shows the reviewed file (`/api-docs/openapi.yaml`, copied at build time) and the generated document, with the CSRF header for "Try it out"; `docs/api/README.md` and `docs/api/strategy.md`.
+- Found: openapi-diff does not compare array item schemas in OpenAPI 3.1 documents (a property removed from `RoleInfo` is not reported; one removed from `ConnectionStatus` is). Pre-existing; recorded in ADR 0031 and the strategy, closed by #203.
+- Checked: `./mvnw -B -ntp -pl qopt-api verify` on JDK 25 with Docker: 316 integration tests, 0 failures, coverage met.
+- Files: `qopt-api/pom.xml`, `qopt-api/src/main/resources/application.yml`, `qopt-api/src/main/java/.../config/{SharedResponses,ContractSchemas}.java`, `.../security/SecurityConfig.java`, `qopt-api/src/test/java/.../contract/{OpenApiContractIT,DocumentationMetadata}.java`, `.../config/ContractCustomizersTest.java`, `.../security/SecurityIT.java`, `docs/decisions/{0021,0031}-*.md`, `docs/api/{README,strategy}.md`, `LOG.md`.
+- Next: #201 (lint), then #202-#206.
+- Open questions: none.

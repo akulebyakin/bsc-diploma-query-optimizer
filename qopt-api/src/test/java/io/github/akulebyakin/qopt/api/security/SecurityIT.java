@@ -60,7 +60,7 @@ class SecurityIT extends AbstractApiIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/v3/api-docs", "/swagger-ui.html"})
+    @ValueSource(strings = {"/v3/api-docs", "/swagger-ui.html", "/api-docs/openapi.yaml"})
     void theApiDocumentationSendsAGuestToTheSignIn(String path) throws Exception {
         mvc.perform(get(path))
                 .andExpect(status().isFound())

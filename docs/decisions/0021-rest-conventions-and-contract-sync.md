@@ -1,6 +1,6 @@
 # ADR 0021: REST conventions and keeping the code and `openapi.yaml` in sync
 
-- Status: accepted (owner, 2026-11-25)
+- Status: accepted (owner, 2026-11-25); contract test scope amended by ADR 0031 (2026-11-27)
 - Date: 2026-11-25
 - Deciders: owner; architecture role
 - Amends ADR 0011 (the draft contract becomes the implemented contract).
