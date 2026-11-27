@@ -39,7 +39,7 @@ sequenceDiagram
   B->>A: GET /login/oauth2/code/keycloak?code&state
   A->>K: Token request with code, code_verifier and client secret (back channel)
   K-->>A: ID token and access token
-  A->>DB: Find the platform account by Keycloak subject or verified e-mail; active?
+  A->>DB: Find the platform account by Keycloak subject or verified e-mail, active?
   alt account active
     A-->>B: 302 to the saved page, Set-Cookie SESSION (HttpOnly, Secure, SameSite=Lax) and XSRF-TOKEN
   else unknown or deactivated

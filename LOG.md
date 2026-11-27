@@ -702,3 +702,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/api/guides/*.md`, `docs/api/{README.md,openapi.yaml}`, `qopt-api/src/test/java/.../contract/RolesTableTest.java`, `LOG.md`.
 - Next: #205 (topic pages, changelog, overview and diagrams, cross-service contracts).
 - Open questions: none.
+
+## 2026-11-27 - writing role (API documentation, part 6: topics, contracts, diagrams)
+- Done: #205. `docs/api/reference/`: `errors.md` (structure, field codes, all 22 codes with status, meaning, recovery and example, retry rules), `pagination.md` (paged and unpaged lists, offset paging and why, filters, sorting), `long-running-operations.md` (verification state diagram and sequence, polling table, analysis on demand), `idempotency-and-concurrency.md` (per-operation repeat behaviour, optimistic `expectedStatus`, queue claims), `caching-and-rate-limits.md` (HTTP caching, Redis caches with eviction and TTL, no rate limit stated, existing limits), `versioning.md` (breaking-change table, deprecation, change procedure), `ingest.openapi.yaml` (ingest API of `qopt-ingest`, linted with Redocly and Spectral); `docs/api/CHANGELOG.md` (0.1.0-draft, 0.2.0, 0.3.0 from the git history); `guides/overview.md` (system context, components and dependency map, resource model, request lifecycle with validation, authorization and error mapping, cross-service contracts with the Kafka event table).
+- Corrected: the automatic analysis runs at most once per `qopt.analysis.min-interval` per project, not after every batch (tutorial and #216's text); `LengthBucket` has six values.
+- Checked: all 10 Mermaid diagrams of `docs/api` render with mermaid-cli 11.4.2 (two had `;` in sequence messages, fixed); `npm run lint` 0 errors for both API documents.
+- Files: `docs/api/{README.md,strategy.md,CHANGELOG.md,package.json,redocly.yaml,.spectral.yaml}`, `docs/api/reference/*`, `docs/api/guides/{overview,authentication,tutorial-verify-a-suggestion}.md`, `LOG.md`.
+- Next: #206 (site, publishing, README map).
+- Open questions: none.
