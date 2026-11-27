@@ -690,3 +690,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/pom.xml`, `qopt-api/src/test/java/.../contract/{ApiExamplesIT,ContractDocument,ExampleFiles,ExampleReferencesTest}.java`, `.../testsupport/ApiDatabase.java`, `.../config/ContractSchemas.java`, `docs/api/{openapi.yaml,.spectral.yaml,README.md,strategy.md,examples/**}`, `qopt-web/src/shared/api/schema.gen.ts`, `LOG.md`.
 - Next: #204 (guides).
 - Open questions: none.
+
+## 2026-11-27 - writing role (API documentation, part 5: guides)
+- Done: #204. `docs/api/guides/getting-started.md` (token from Keycloak with client credentials, first calls, reading responses and Problem Details, TypeScript for a script and for the browser with the session cookie and CSRF header), `tutorial-verify-a-suggestion.md` (register, connect the collector, database copy, analysis, problems, verification with polling, result, decision; every response linked to its captured example; error table per step), `authentication.md` (both flows with Mermaid sequence diagrams, lifetimes from the realm file and `application.yml`, role table generated from `x-qopt-roles`, error table, security warnings). `RolesTableTest` keeps the role table equal to the contract. `Problem.reference` description corrected (it is the first eight digits of the trace id in `X-Trace-Id`).
+- Checked against code: worker analysis after every ingest batch and on request; full-scan check uses the worker's analysis database, not the registered copy; no token refresh in the session after sign-in; `qopt-ingest` answers 401 for an unknown key; sign-in refusal codes. Not run: the curl and TypeScript commands against a running stack (the bearer flow itself is covered by `BearerTokenIT`; responses come from `ApiExamplesIT`).
+- Files: `docs/api/guides/*.md`, `docs/api/{README.md,openapi.yaml}`, `qopt-api/src/test/java/.../contract/RolesTableTest.java`, `LOG.md`.
+- Next: #205 (topic pages, changelog, overview and diagrams, cross-service contracts).
+- Open questions: none.
