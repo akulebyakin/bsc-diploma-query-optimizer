@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.user;
 
+import static io.github.akulebyakin.qopt.api.testsupport.PageBounds.assertPageIsBounded;
 import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -116,6 +117,11 @@ class UsersApiIT extends AbstractApiIT {
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("size"))
                 .andExpect(jsonPath("$.fieldErrors[0].code").value("FORMAT"));
+    }
+
+    @Test
+    void aPageWhoseOffsetOverflowsIsAFieldError() throws Exception {
+        assertPageIsBounded(mvc, () -> get("/api/v1/users").with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR)));
     }
 
     @Test

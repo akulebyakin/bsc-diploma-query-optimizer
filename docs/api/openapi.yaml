@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.3.0
+  version: 0.3.1
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -970,8 +970,8 @@ components:
     Page:
       name: page
       in: query
-      description: Page number, from 0
-      schema: { type: integer, minimum: 0, default: 0 }
+      description: Page number, from 0; the maximum keeps the offset `page * size` within 2^31-1 for every `size`
+      schema: { type: integer, minimum: 0, maximum: 10737418, default: 0 }
     Size:
       name: size
       in: query

@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.problem;
 
+import static io.github.akulebyakin.qopt.api.testsupport.PageBounds.assertPageIsBounded;
 import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -136,6 +137,11 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.page.size").value(1))
                 .andExpect(jsonPath("$.page.totalElements").value(2))
                 .andExpect(jsonPath("$.page.totalPages").value(2));
+    }
+
+    @Test
+    void aPageWhoseOffsetOverflowsIsAFieldError() throws Exception {
+        assertPageIsBounded(mvc, () -> list(project.id()));
     }
 
     @Test

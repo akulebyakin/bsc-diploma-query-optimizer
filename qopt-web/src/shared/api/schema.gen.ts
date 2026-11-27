@@ -1436,7 +1436,7 @@ export interface components {
         SuggestionId: number;
         /** @description Id of the verification */
         VerificationId: number;
-        /** @description Page number, from 0 */
+        /** @description Page number, from 0; the maximum keeps the offset `page * size` within 2^31-1 for every `size` */
         Page: number;
         /** @description Items per page */
         Size: number;
@@ -1744,7 +1744,7 @@ export interface operations {
                 sort?: "share" | "calls";
                 /** @description Direction of both sort keys; the problem id ascending breaks ties */
                 order?: "asc" | "desc";
-                /** @description Page number, from 0 */
+                /** @description Page number, from 0; the maximum keeps the offset `page * size` within 2^31-1 for every `size` */
                 page?: components["parameters"]["Page"];
                 /** @description Items per page */
                 size?: components["parameters"]["Size"];
@@ -1813,7 +1813,7 @@ export interface operations {
                 kind?: components["schemas"]["SuggestionKind"];
                 /** @description Only suggestions whose latest finished verification has this verdict; untested ones are left out */
                 verdict?: components["schemas"]["Verdict"];
-                /** @description Page number, from 0 */
+                /** @description Page number, from 0; the maximum keeps the offset `page * size` within 2^31-1 for every `size` */
                 page?: components["parameters"]["Page"];
                 /** @description Items per page */
                 size?: components["parameters"]["Size"];
@@ -2015,7 +2015,7 @@ export interface operations {
     listVerifications: {
         parameters: {
             query?: {
-                /** @description Page number, from 0 */
+                /** @description Page number, from 0; the maximum keeps the offset `page * size` within 2^31-1 for every `size` */
                 page?: components["parameters"]["Page"];
                 /** @description Items per page */
                 size?: components["parameters"]["Size"];
@@ -2238,7 +2238,7 @@ export interface operations {
     listUsers: {
         parameters: {
             query?: {
-                /** @description Page number, from 0 */
+                /** @description Page number, from 0; the maximum keeps the offset `page * size` within 2^31-1 for every `size` */
                 page?: components["parameters"]["Page"];
                 /** @description Items per page */
                 size?: components["parameters"]["Size"];

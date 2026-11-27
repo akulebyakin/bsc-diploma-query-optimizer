@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.verification;
 
+import static io.github.akulebyakin.qopt.api.testsupport.PageBounds.assertPageIsBounded;
 import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -359,6 +360,12 @@ class VerificationApiIT extends AbstractApiIT {
     }
 
     // ------------------------------------------------------------------ cancel
+
+    @Test
+    void aPageWhoseOffsetOverflowsIsAFieldError() throws Exception {
+        assertPageIsBounded(mvc, () -> get("/api/v1/projects/{id}/verifications", project)
+                .with(SignedIn.as(developer, PlatformRole.DEVELOPER)));
+    }
 
     @Test
     void theRequesterCancelsTheirOwnQueuedVerification() throws Exception {

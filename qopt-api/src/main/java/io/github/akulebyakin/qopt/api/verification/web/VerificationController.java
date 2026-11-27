@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
+import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
 import io.github.akulebyakin.qopt.api.error.ProblemFactory;
@@ -119,9 +120,9 @@ public class VerificationController {
     @GetMapping(path = "/projects/{projectId}/verifications", produces = MediaType.APPLICATION_JSON_VALUE)
     public VerificationList listVerifications(@PathVariable long projectId,
             @Parameter(description = "Page number, from 0")
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageInfo.MAX_PAGE) int page,
             @Parameter(description = "Items per page")
-            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
+            @RequestParam(defaultValue = "50") @Min(1) @Max(PageInfo.MAX_SIZE) int size) {
         return VerificationMapper.toInfo(verifications.list(projectId, page, size));
     }
 

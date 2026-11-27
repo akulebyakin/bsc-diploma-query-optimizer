@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.suggestion;
 
+import static io.github.akulebyakin.qopt.api.testsupport.PageBounds.assertPageIsBounded;
 import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.closeTo;
@@ -146,6 +147,11 @@ class SuggestionsApiIT extends AbstractApiIT {
     }
 
     // ---------------------------------------------------------------- detail
+
+    @Test
+    void aPageWhoseOffsetOverflowsIsAFieldError() throws Exception {
+        assertPageIsBounded(mvc, () -> list(project.id()));
+    }
 
     @Test
     void indexSuggestionShowsTheDdlAsChangeAndDiff() throws Exception {
