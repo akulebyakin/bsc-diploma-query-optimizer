@@ -7,9 +7,9 @@ Epic: #199.
 ## 1. Audience and scope
 | Reader | Needs | Entry point |
 |---|---|---|
-| Developer of an experiment script or another client | Token, first call, workflow, errors | Getting Started (issue #204) |
+| Developer of an experiment script or another client | Token, first call, workflow, errors | [Getting started](guides/getting-started.md) |
 | Developer of the SPA (`qopt-web`) | Exact shapes, codes, mock | [`openapi.yaml`](openapi.yaml), generated types |
-| Operator of a monitored application | Connecting the collector to the ingest endpoint | Ingest contract (issue #205) |
+| Operator of a monitored application | Connecting the collector to the ingest endpoint | [Ingest API](reference/ingest.openapi.yaml), [Tutorial](guides/tutorial-verify-a-suggestion.md) step 2 |
 | Reviewer of the diploma | Completeness, accuracy, method | This page, [README](README.md) |
 
 Documented: the REST API of `qopt-api` under `/api/v1` (26 operations), the ingest endpoint of `qopt-ingest` and the
@@ -35,7 +35,8 @@ port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not 
 | Generated client types | openapi-typescript (`npm run api:check`) | `qopt-web` |
 | Mock server | Mock Service Worker, validated against the schemas (Ajv) | `qopt-web/src/mocks/` |
 | Interactive reference | Swagger UI in `qopt-api` (reviewed file and generated document) | `/swagger-ui.html` |
-| Published site | static site from the spec and the guides | issue #206 |
+| Published site | VitePress (Markdown pages, local search, Mermaid) and Redoc pages rendered by `redocly build-docs`; the build fails on a dead link | `.vitepress/config.mts`, `scripts/`; `npm run site:build`; GitHub Pages (`pages.yml`, under `/docs/`) or Cloudflare Pages (`npm run deploy:cloudflare`) |
+| Diagram check | mermaid-cli renders every Mermaid block | `npm run lint:diagrams` (CI job `api-docs`) |
 
 ## 4. Folder structure
 ```
@@ -44,6 +45,7 @@ docs/api/
   openapi.yaml       REST API reference (source of truth, read by code and tests at this path)
   strategy.md        this page
   CHANGELOG.md       changes of the API by version
+  reference/ingest.openapi.yaml   ingest API of qopt-ingest (collector to platform)
   guides/            task-oriented pages: getting started, tutorial, authentication, overview
   reference/         topic pages: errors, pagination, long-running operations, versioning, ...; other contracts
   examples/          request and response examples captured from the real service, one folder per operationId
@@ -102,7 +104,8 @@ The lint ruleset (issue #201) enforces the rules that a tool can check.
 - The major version is in the URI (`/api/v1`). Additive changes (new optional field, new operation, new enum value
   documented as possible) stay in v1; a breaking change creates `/api/v2`, and v1 is kept until its clients moved.
 - `info.version` is the version of the document (semantic versioning: minor for additions, patch for texts).
-- Every version has an entry in `CHANGELOG.md` (issue #205).
+- Every version has an entry in [`CHANGELOG.md`](CHANGELOG.md); the rules are in
+  [Versioning](reference/versioning.md).
 - Deprecation: `deprecated: true` on the operation or field, a sentence naming the replacement, and a changelog entry.
 
 ## 9. Known gaps and limitations
@@ -110,17 +113,31 @@ Updated as the epic progresses; each item names why it is accepted or which issu
 - openapi-diff does not compare array item schemas in OpenAPI 3.1 documents (ADR 0031). Closed for every captured
   response by the schema validation in `ApiExamplesIT`, which found one undeclared member (`instance` of Problem
   Details) that is now documented; responses that no example exercises are still covered by openapi-diff only.
-- No rate limits and no idempotency keys exist in the API; the pages say so instead of describing them (issue #205).
+- No rate limits and no idempotency keys exist in the API; [Caching and rate limits](reference/caching-and-rate-limits.md)
+  and [Idempotency and concurrency](reference/idempotency-and-concurrency.md) say so and describe what exists instead.
+- The ingest contract (`reference/ingest.openapi.yaml`) is written by hand from `qopt-protocol` and `qopt-ingest` and is
+  linted, but no test compares it with the code, unlike the web API. Its errors are `{"error": "..."}`, not Problem
+  Details (Spectral rule `qopt-error-problem-json` is off for that file only). The Kafka events are described in
+  [Overview](guides/overview.md) section 5.3 from the records in `qopt-service-commons`; there is no AsyncAPI document.
+- Times in the examples come from the synthetic demo data moved to 2026-11-27; rows that the demo data dates relative to
+  its load time end up after that day, so some examples show times later than the request they belong to.
 - The back end is not deployed yet (owner task, `docs/backend/deployment.md` section 11.1), so there is no public
-  Swagger UI link; the local stack is the sandbox until then.
+  Swagger UI link; the local stack is the sandbox until then. The routes for Swagger UI are in both compose files
+  (ADR 0025, amendment of 2026-11-27).
+- The site is not published yet: GitHub Pages needs working GitHub Actions and, for a private repository, a paid plan;
+  Cloudflare Pages needs the owner's account (`npm run deploy:cloudflare`). The site builds locally and in CI (artifact
+  `api-docs-site`). The rendered Redoc pages load web fonts from a CDN; without network access they fall back to
+  system fonts.
+- `npm audit` of `docs/api` reports findings in its tools, all development dependencies (esbuild of the VitePress dev
+  server; basic-ftp, extract-zip and zod of mermaid-cli's browser automation; katex in mermaid). Only mermaid's bundle
+  reaches the published pages; its katex part renders math in diagrams, which these pages do not use. Recorded on
+  2026-11-27; Dependabot proposes updates (`.github/dependabot.yml`).
 - Behaviour that the reference states plainly instead of hiding (found while documenting every field, #202):
   `Verification.step` is 4 for DONE and null otherwise, `run` and `secondsLeft` are always null (the worker records no
   progress); the `workloadId` of a verification is checked but not stored, and `VerificationResult.workload` is null;
-  `CurrentUser.lastProjectId` and `ProblemDetail.noSuggestionReason` are always null; `startVerification` does not
-  refuse a suggestion whose statement changes data (`changesData`), only the client disables the button. These are
-  limitations of the implementation, listed for the thesis, not documentation errors.
-- Two inconsistencies kept as they are and documented: `listSuggestions` and `listVerifications` answer an unknown
-  project with an empty page while the other project operations answer 404; a `page` so large that `page * size`
-  exceeds 2^31-1 gives 500 instead of 422 in `listProblems` and `listSuggestions` (to be fixed in the code).
+  `CurrentUser.lastProjectId` and `ProblemDetail.noSuggestionReason` are always null. These are limitations of the
+  implementation, listed for the thesis, not documentation errors.
+- An inconsistency kept as it is and documented: `listSuggestions` and `listVerifications` answer an unknown project
+  with an empty page while the other project operations answer 404.
 - Example data comes from the synthetic demo data set (`docs/database/test-data.md`), not from a production system:
   the values are produced by the real service, but the underlying rows are made up.

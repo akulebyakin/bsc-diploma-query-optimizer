@@ -1,0 +1,61 @@
+# Changelog of the platform API
+
+Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
+`main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
+
+## 0.4.0 - 2026-11-27
+### Added
+- Error code `STATEMENT_CHANGES_DATA` (422): `startVerification` refuses a suggestion whose statement is not a read
+  query (`changesData` is true) instead of queuing a job; before, only the web interface disabled the button (I-06).
+  Clients that fall back on the HTTP status for unknown codes need no change.
+
+## 0.3.1 - 2026-11-27
+### Fixed
+- `page` has the maximum 10 737 418 on every paged operation, so `page * size` cannot overflow; a larger value is a 422
+  `VALIDATION_FAILED` (`OUT_OF_RANGE`) instead of a 500.
+
+## 0.3.0 - 2026-11-27
+Documentation release: the reference now describes what the service does, checked against real responses (#199).
+
+### Added
+- `x-qopt-roles` on every operation: who may call it (checked against the code by `OpenApiContractIT`).
+- Responses the service always sent but the contract did not list: 400 `MALFORMED_REQUEST` and 415 on operations
+  with a body, 406 and 500 on every operation, 401 and 403 on every operation (also the guest ones, for bearer tokens),
+  422 on every operation with a path or query parameter.
+- `instance` (RFC 9457) in `Problem`; the service always sent it.
+- Examples for every request and response body, captured from the service (`docs/api/examples/`).
+- Descriptions of every operation, parameter, schema and property; the error code table.
+
+### Changed
+- `security: []` on `listRoles` (it was always open to guests).
+- Now required, because the service always sends them: `ProjectSummary.hasSnapshot`, `ProblemSummary.totalDurationMs`,
+  `ProblemDetail.isReadQuery`, `Measurement.statementCount`, `VerificationResult.snapshotName`, `neutralLower`,
+  `neutralUpper`, `cvLimit`.
+- Now nullable, because the service already sent `null`: `Suggestion.diff` (inside a verification result),
+  `VerificationResult.workload`, `planBefore`, `planAfter`. Clients that treated them as always present must handle
+  `null`.
+- `VerificationPatch` no longer declares `additionalProperties: false`: unknown members were always ignored.
+- Corrected descriptions: there is no project membership (`listProjects` returns all projects); the problem list is
+  filtered, searched and sorted by the server; `q` searches SQL, endpoint, class and method; `diff` is a list of added
+  and removed lines; duplicate database copies are detected by content.
+
+## 0.2.0 - 2026-11-25
+The contract becomes the implemented API of `qopt-api` (ADR 0021).
+
+### Added
+- `POST /projects/{projectId}/analyses` (202) and `GET /projects/{projectId}/analyses/latest` for experiment scripts.
+- Paging (`page`, `size`) and the `page` envelope on problems, suggestions, verifications and users.
+- Error codes `MALFORMED_REQUEST` (400), `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406),
+  `UNSUPPORTED_MEDIA_TYPE` (415); field validation answers 422 `VALIDATION_FAILED`.
+- Bearer tokens of the Keycloak client `qopt-scripts` (security scheme `bearer`).
+
+### Changed (breaking for the draft's clients)
+- Sign-in through Keycloak (ADR 0019): `POST /session` and `DELETE /session` were removed; the browser signs in at
+  `/oauth2/authorization/keycloak` and signs out with `POST /logout`.
+- `POST /verifications/{id}/cancel` became `PATCH /verifications/{id}` with `{"status":"CANCELLED"}`.
+- `POST /users/{id}/deactivate` became `PATCH /users/{id}` with `{"active":false}`.
+
+## 0.1.0-draft - 2026-11-24
+- First contract for the single page application, written from the screens of the UX specification (ADR 0011);
+  served by a mock only.
+- `GET /session` answers a guest with 204 instead of 401.

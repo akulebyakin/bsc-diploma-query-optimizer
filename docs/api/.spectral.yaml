@@ -160,3 +160,10 @@ rules:
     then:
       function: xor
       functionOptions: { properties: [example, examples] }
+
+overrides:
+  # The ingest contract (qopt-protocol) answers errors with {"error": "..."}, not Problem Details, and its 415 body is
+  # Spring Boot's default; documented in reference/ingest.openapi.yaml. Every other rule applies to it.
+  - files: ['reference/ingest.openapi.yaml']
+    rules:
+      qopt-error-problem-json: off

@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.api.user.web;
 
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
+import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.security.Action;
 import io.github.akulebyakin.qopt.api.security.Allowed;
 import io.github.akulebyakin.qopt.api.user.service.UserAdministration;
@@ -43,8 +44,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "users")
 public class UserController {
 
-    static final int MAX_SIZE = 200;
-
     private final UserAdministration users;
 
     public UserController(UserAdministration users) {
@@ -63,11 +62,12 @@ public class UserController {
     @Allowed(Action.MANAGE_USERS)
     @GetMapping(path = "/users", produces = MediaType.APPLICATION_JSON_VALUE)
     public UserList listUsers(
-            @Parameter(description = "Page number, from 0", schema = @Schema(type = "integer", minimum = "0", defaultValue = "0"))
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @Parameter(description = "Page number, from 0", schema = @Schema(type = "integer", minimum = "0",
+                    maximum = "" + PageInfo.MAX_PAGE, defaultValue = "0"))
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageInfo.MAX_PAGE) int page,
             @Parameter(description = "Items per page",
-                    schema = @Schema(type = "integer", minimum = "1", maximum = "200", defaultValue = "50"))
-            @RequestParam(defaultValue = "50") @Min(1) @Max(MAX_SIZE) int size) {
+                    schema = @Schema(type = "integer", minimum = "1", maximum = "" + PageInfo.MAX_SIZE, defaultValue = "50"))
+            @RequestParam(defaultValue = "50") @Min(1) @Max(PageInfo.MAX_SIZE) int size) {
         return UserMapper.toList(users.listUsers(page, size));
     }
 

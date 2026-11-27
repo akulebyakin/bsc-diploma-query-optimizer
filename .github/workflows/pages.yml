@@ -1,10 +1,11 @@
-# Static demo of qopt-web (mock API, PetClinic example data) on GitHub Pages.
+# Static demo of qopt-web (mock API, PetClinic example data) and the API documentation site (docs/api, issue #206) on
+# GitHub Pages: the demo at /bsc-diploma-query-optimizer/, the documentation at /bsc-diploma-query-optimizer/docs/.
 # Needs Pages enabled with source "GitHub Actions"; for a private repository a paid plan is required.
 name: pages
 on:
   push:
     branches: [main]
-    paths: ['qopt-web/**', 'docs/api/openapi.yaml', '.github/workflows/pages.yml']
+    paths: ['qopt-web/**', 'docs/api/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +28,14 @@ jobs:
           node-version: '22'
       - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run build:pages
+      - name: API documentation site under /docs/
+        working-directory: docs/api
+        env:
+          DOCS_BASE: /bsc-diploma-query-optimizer/docs/
+        run: |
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run site:build
+          cp -r .vitepress/dist ../../qopt-web/dist/docs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: qopt-web/dist

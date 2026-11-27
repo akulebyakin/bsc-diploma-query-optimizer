@@ -3,6 +3,8 @@
 apis:
   platform:
     root: openapi.yaml
+  ingest:
+    root: reference/ingest.openapi.yaml
 
 extends:
   - recommended-strict

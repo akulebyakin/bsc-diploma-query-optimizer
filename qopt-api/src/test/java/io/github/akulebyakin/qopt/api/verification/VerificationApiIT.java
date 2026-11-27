@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.verification;
 
+import static io.github.akulebyakin.qopt.api.testsupport.PageBounds.assertPageIsBounded;
 import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -250,6 +251,30 @@ class VerificationApiIT extends AbstractApiIT {
                 Long.class, project, withoutCopy)).isZero();
     }
 
+    @Test
+    void aSuggestionWhoseStatementChangesDataIsRefusedWithoutAJob() throws Exception {
+        Suggestion write = fixtures.suggestion(project, "update owners set city = ? where id = ?");
+        fixtures.requests(write, 4, Duration.ofHours(1));
+        Map<TopicPartition, Long> mark = KafkaRecords.mark(Topics.VERIFICATION_REQUESTED);
+
+        mvc.perform(start(write.recommendationId(), body(snapshot, "GET /owners|24h", 10), developer,
+                        PlatformRole.DEVELOPER))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("STATEMENT_CHANGES_DATA"));
+        // checked before the copy: an unknown snapshotId does not turn it into a field error
+        mvc.perform(start(write.recommendationId(), body(Long.MAX_VALUE, "GET /owners|24h", 10), techLead,
+                        PlatformRole.TECH_LEAD))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("STATEMENT_CHANGES_DATA"));
+
+        assertThat(fixtures.admin().queryForObject(
+                "SELECT count(*) FROM verification_run WHERE recommendation_id = ?", Long.class,
+                write.recommendationId())).isZero();
+        assertThat(KafkaRecords.after(Topics.VERIFICATION_REQUESTED, mark, 1, Duration.ofSeconds(3)).stream()
+                .map(r -> json.readTree(r.value()).get("projectId").asLong()))
+                .as("no event for a refused start").doesNotContain(project);
+    }
+
     private void expectFieldError(String body, String field, String code) throws Exception {
         mvc.perform(start(suggestion.recommendationId(), body, developer, PlatformRole.DEVELOPER))
                 .andExpect(status().isUnprocessableContent())
@@ -359,6 +384,12 @@ class VerificationApiIT extends AbstractApiIT {
     }
 
     // ------------------------------------------------------------------ cancel
+
+    @Test
+    void aPageWhoseOffsetOverflowsIsAFieldError() throws Exception {
+        assertPageIsBounded(mvc, () -> get("/api/v1/projects/{id}/verifications", project)
+                .with(SignedIn.as(developer, PlatformRole.DEVELOPER)));
+    }
 
     @Test
     void theRequesterCancelsTheirOwnQueuedVerification() throws Exception {

@@ -6,11 +6,21 @@
   "scripts": {
     "lint": "npm run lint:redocly && npm run lint:spectral && npm run lint:test",
     "lint:redocly": "redocly lint --format=stylish",
-    "lint:spectral": "spectral lint openapi.yaml --ruleset .spectral.yaml --fail-severity=error",
-    "lint:test": "node lint-tests/check.mjs"
+    "lint:spectral": "spectral lint openapi.yaml reference/ingest.openapi.yaml --ruleset .spectral.yaml --fail-severity=error",
+    "lint:test": "node lint-tests/check.mjs",
+    "site:reference": "node scripts/build-reference.mjs",
+    "site:build": "npm run site:reference && vitepress build .",
+    "site:dev": "npm run site:reference && vitepress dev .",
+    "site:preview": "vitepress preview .",
+    "lint:diagrams": "node scripts/check-diagrams.mjs",
+    "deploy:cloudflare": "npm run site:build && npx -y wrangler@4.20.0 pages deploy .vitepress/dist --project-name qopt-api-docs --branch main --commit-dirty=true"
   },
   "devDependencies": {
+    "@mermaid-js/mermaid-cli": "11.4.2",
     "@redocly/cli": "2.77.0",
-    "@stoplight/spectral-cli": "6.17.1"
+    "@stoplight/spectral-cli": "6.17.1",
+    "mermaid": "11.17.2",
+    "vitepress": "1.6.4",
+    "vitepress-plugin-mermaid": "2.0.17"
   }
 }
