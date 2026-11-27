@@ -95,7 +95,8 @@ public class VerificationService {
     /**
      * Queues a verification of the suggestion for the signed-in user.
      *
-     * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code NO_SNAPSHOT} when the project has no
+     * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code STATEMENT_CHANGES_DATA} when its
+     *                      statement is not a read query (I-06), {@code NO_SNAPSHOT} when the project has no
      *                      database copy, {@code VALIDATION_FAILED} for a copy or workload that does not belong to the
      *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period, and
      *                      {@code VERIFICATION_RUNNING} (with {@code runningVerificationId}) when one is active
@@ -117,6 +118,10 @@ public class VerificationService {
 
     private VerificationView queue(long suggestionId, StartRequest request) {
         SuggestionFacts suggestion = suggestion(suggestionId);
+        if (!ProblemTexts.isReadQuery(suggestion.beforeSql())) {
+            // the same rule as SuggestionDetails.changesData, which disables Verify in the client (I-06)
+            throw new ApiException(ErrorCode.STATEMENT_CHANGES_DATA, "the suggestion's statement is not a read query");
+        }
         List<SnapshotRow> snapshots = runs.findSnapshots(suggestion.projectId());
         if (snapshots.isEmpty()) {
             throw new ApiException(ErrorCode.NO_SNAPSHOT, "the project has no database copy");
