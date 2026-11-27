@@ -33,8 +33,7 @@ import org.springframework.core.annotation.Order;
  * {@code VerificationStatus}; the Java enums of {@code qopt-service-commons} have database names, e.g.
  * {@link RecommendationKind}) and {@code Problem}, the RFC 9457 body of every error response, with the codes of
  * {@link ErrorCode} and {@link FieldErrorCode}. A schema that is already present is kept. One concern per customizer:
- * the notation is rewritten by {@link ContractShape}, examples and shared responses are set by
- * {@link ContractExamples}.
+ * the notation is rewritten by {@link ContractShape}, shared responses are referenced by {@link SharedResponses}.
  */
 @Configuration(proxyBeanMethods = false)
 public class ContractSchemas {

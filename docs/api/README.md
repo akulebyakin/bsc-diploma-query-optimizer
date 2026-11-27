@@ -1,0 +1,20 @@
+# Query Optimizer Platform API documentation
+
+The platform finds inefficient SQL in a Spring application, suggests fixes and verifies them by replaying the recorded
+load on a copy of the database. This folder documents its HTTP API.
+
+## Start here
+| I want to | Read |
+|---|---|
+| Understand how the documentation is organised and kept correct | [Strategy](strategy.md) |
+| Look up an operation, a field or a status code | [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1); Swagger UI at `/swagger-ui.html` of `qopt-api` |
+
+Guides, topic pages, examples and the published site are being added under epic #199; this table grows with them.
+
+## Contents
+- [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 26 operations.
+- [`strategy.md`](strategy.md) - tools, standards, naming, versioning, sync with the code, known gaps.
+
+Related: REST conventions and contract sync ([ADR 0021](../decisions/0021-rest-conventions-and-contract-sync.md)),
+documentation metadata and examples ([ADR 0031](../decisions/0031-api-documentation-metadata-and-examples.md)),
+back-end architecture ([`docs/backend/architecture.md`](../backend/architecture.md)).
