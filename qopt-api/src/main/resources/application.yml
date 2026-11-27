@@ -133,6 +133,15 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     version: 5.35.1                  # the swagger-ui webjar version in pom.xml
+    # the reviewed contract with its texts and examples first, the document generated from the code second (ADR 0031)
+    urls:
+      - name: Contract (docs/api/openapi.yaml)
+        url: /api-docs/openapi.yaml
+      - name: Generated from the code
+        url: /v3/api-docs
+    urls-primary-name: Contract (docs/api/openapi.yaml)
+    csrf:
+      enabled: true                  # "Try it out" sends X-XSRF-TOKEN from the XSRF-TOKEN cookie
   paths-to-match: /api/v1/**
   # the contract lists the responses of each operation itself; no generic responses from the error handler
   override-with-generic-response: false

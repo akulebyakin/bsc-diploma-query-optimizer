@@ -1,0 +1,43 @@
+# Deliberately wrong document: every rule of .spectral.yaml that is an error must report it (lint-tests/check.mjs).
+openapi: 3.1.0
+info: { title: Violations, version: 0.0.0, description: Fixture, contact: { name: test } }
+servers: [{ url: /api/v1 }]
+tags:
+  - { name: Things, description: Upper-case tag }
+paths:
+  /Things_list/{thing}:
+    get:
+      tags: [Things]
+      operationId: List_things
+      summary: List
+      description: List
+      parameters:
+        - { name: thing, in: path, required: true, description: Not an id name, schema: { type: string } }
+      responses:
+        '200':
+          description: ok
+          content:
+            text/plain:
+              schema: { type: string }
+              example: x
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/bad_schema' }
+              example: { Wrong_name: 1, created: '2026-01-01T00:00:00Z', state: lower }
+        '409':
+          description: conflict
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/bad_schema' }
+              example: { Wrong_name: 1, created: '2026-01-01T00:00:00Z', state: lower }
+components:
+  schemas:
+    bad_schema:
+      type: object
+      description: Badly named
+      properties:
+        Wrong_name: { type: integer, description: Not camel case }
+        created: { type: string, format: date-time, description: No At suffix }
+        state: { type: string, enum: [lower], description: Lower-case enum }

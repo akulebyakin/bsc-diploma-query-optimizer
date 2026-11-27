@@ -6,6 +6,7 @@
 # (a skipped job counts as passed in the run conclusion):
 #   java, libraries-jdk17, web, mutation, secret-scan, database-scripts   (today)
 #   sonar, dependency-scan, image-scan                                     (added by step B15, ADR 0024)
+#   api-docs                                                               (issue #201)
 # A workflow_run trigger is read from the default branch only, so this file takes effect once it is on main.
 # TODO(ci-scans): sonar, dependency-scan, image-scan, secret-scan and database-scripts run with continue-on-error for
 # now (docs/testing/README.md, "CI on pull requests and on main"), so today they do not gate a deployment.
