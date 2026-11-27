@@ -600,8 +600,8 @@ export interface components {
             /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
             instance?: string;
             /**
-             * @description Short trace id of the request, e.g. `7F3A-21C9`, also in the `X-Trace-Id` response header and the server
-             *     logs; shown on SCR-14 ERR-19
+             * @description Short reference of the request, e.g. `7F3A-21C9`: the first eight digits of the trace id that the
+             *     `X-Trace-Id` response header and the server logs carry; shown on SCR-14 ERR-19
              */
             reference?: string;
             /** @description Only with `VALIDATION_FAILED`; left out when no single field is at fault */
