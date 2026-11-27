@@ -29,7 +29,7 @@ port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not 
 |---|---|---|
 | Specification | OpenAPI 3.1 YAML | `docs/api/openapi.yaml` |
 | Structural contract test (code = file) | springdoc + openapi-diff | `qopt-api/.../contract/OpenApiContractIT.java` |
-| Lint and validation | Redocly CLI, Spectral with a custom ruleset | issue #201 |
+| Lint and validation | Redocly CLI (`recommended-strict` and project rules), Spectral with a custom ruleset and its self-test | `redocly.yaml`, `.spectral.yaml`, `lint-tests/`; `npm run lint`; CI job `api-docs` |
 | Examples checked against real responses | integration test on the demo data | issue #203 |
 | Generated client types | openapi-typescript (`npm run api:check`) | `qopt-web` |
 | Mock server | Mock Service Worker, validated against the schemas (Ajv) | `qopt-web/src/mocks/` |
@@ -86,8 +86,10 @@ The lint ruleset (issue #201) enforces the rules that a tool can check.
 3. The examples are compared with real responses of the service on the demo data (issue #203).
 4. `npm run api:check` fails when the generated TypeScript types are out of date; the mock test validates every mock
    response against the schemas.
-5. Redocly and Spectral fail the build on an invalid file, a missing description, example or error response
-   (issue #201).
+5. Redocly and Spectral fail the build on an invalid file, wrong naming, an error body that is not Problem Details or
+   an example that does not match its schema; the rules for descriptions, roles and examples start as warnings and
+   become errors in the pull requests that complete them (#202, #203). `lint-tests/check.mjs` proves that every custom
+   error rule reports a deliberately wrong document.
 
 ## 8. Versioning
 - The major version is in the URI (`/api/v1`). Additive changes (new optional field, new operation, new enum value
