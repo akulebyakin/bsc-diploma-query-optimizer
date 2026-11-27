@@ -2,7 +2,7 @@
 # PostgreSQL 18, the migration job, Kafka (KRaft), Redis, Keycloak, qopt-api, qopt-ingest, qopt-worker, qopt-web and a
 # local reverse proxy (Traefik) that routes one origin the way Traefik does in production (deploy/compose.prod.yml).
 #
-#   scripts/docker/generate-env.sh > .env      # random secrets, never committed (.env is git-ignored)
+#   scripts/docker/generate-env.sh > .env.new && mv .env.new .env   # random secrets, never committed
 #   docker compose up -d --build               # or build with scripts/docker/build-images.sh and set QOPT_IMAGE_TAG
 #   open http://localhost:8088                 # SPA and API on one origin; Keycloak on http://localhost:8180
 #   docker compose up -d postgres              # only the database, for ./mvnw runs of a single service
