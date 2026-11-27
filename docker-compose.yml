@@ -255,7 +255,7 @@ services:
       - ${QOPT_SNAPSHOT_HOST_DIR:-./docker/snapshots}:/srv/qopt/snapshots:ro
     labels:
       traefik.enable: "true"
-      traefik.http.routers.qopt-api.rule: PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`)
+      traefik.http.routers.qopt-api.rule: PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`) || PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/api-docs/`)
       traefik.http.routers.qopt-api.priority: "50"
       traefik.http.routers.qopt-api.entrypoints: web
       traefik.http.services.qopt-api.loadbalancer.server.port: "8080"

@@ -16,7 +16,9 @@ load on a copy of the database. This folder documents its HTTP API.
 | Understand how the documentation is organised and kept correct | [Strategy](strategy.md) |
 | Look up an operation, a field or a status code | [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1); Swagger UI at `/swagger-ui.html` of `qopt-api` |
 
-The published site is being added under epic #199 (#206).
+The same pages as a site (navigation, search, rendered reference, diagrams): `npm ci && npm run site:build` in
+`docs/api`, then `npm run site:preview`; published by the Pages workflow under `/docs/` or to Cloudflare Pages
+([strategy](strategy.md), section 3). Swagger UI: `/swagger-ui.html` of `qopt-api` (signed-in users).
 
 ## Contents
 - [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 26 operations.
@@ -41,6 +43,10 @@ cd docs/api && npm ci
 
 ```bash
 npm run lint
+```
+
+```bash
+npm run site:build
 ```
 
 Related: REST conventions and contract sync ([ADR 0021](../decisions/0021-rest-conventions-and-contract-sync.md)),

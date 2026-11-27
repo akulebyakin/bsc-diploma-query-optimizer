@@ -7,6 +7,7 @@
 #     /                              -> qopt-web      (priority 1)
 #     /api/v1/ingest                 -> qopt-ingest   (priority 100)
 #     /api/**, /oauth2/**, /login/**, /logout -> qopt-api (priority 50)
+#     /swagger-ui*, /v3/api-docs*, /api-docs/** -> qopt-api (Swagger UI and the contract, signed-in users; ADR 0031)
 #   Keycloak on ${QOPT_KEYCLOAK_DOMAIN}, Grafana on ${QOPT_GRAFANA_DOMAIN} (observability include below);
 # - every secret and every host-specific value is required (${VAR:?}); Coolify holds the values.
 #
@@ -218,7 +219,7 @@ services:
       - ${QOPT_SNAPSHOT_HOST_DIR:?set QOPT_SNAPSHOT_HOST_DIR (absolute folder of the database copies on the VM)}:/srv/qopt/snapshots:ro
     labels:
       traefik.enable: "true"
-      traefik.http.routers.qopt-api.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && (PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`))
+      traefik.http.routers.qopt-api.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && (PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`) || PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/api-docs/`))
       traefik.http.routers.qopt-api.priority: "50"
       traefik.http.routers.qopt-api.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
       traefik.http.routers.qopt-api.tls: "true"

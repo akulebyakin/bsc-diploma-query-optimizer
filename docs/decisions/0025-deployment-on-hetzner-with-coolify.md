@@ -1,6 +1,6 @@
 # ADR 0025: Deployment - Docker images in GitHub Container Registry, Hetzner VM with Coolify
 
-- Status: accepted (owner, 2026-11-25); amended 2026-11-25 (step B16)
+- Status: accepted (owner, 2026-11-25); amended 2026-11-25 (step B16) and 2026-11-27 (issue #206)
 - Date: 2026-11-25
 - Deciders: owner; architecture role
 
@@ -60,3 +60,11 @@ Option A.
 - The deployment is its own workflow (`.github/workflows/deploy.yml`) started by `workflow_run` of `ci` on `main`
   with conclusion `success`; see the amendment of ADR 0024. Rollback: `.github/workflows/rollback.yml`.
 - Images stay private in GHCR; Coolify pulls them with a read-only token (the repository is private).
+
+## Amendment 2026-11-27 (API documentation, issue #206)
+- Traefik also routes `/swagger-ui*`, `/v3/api-docs*` and `/api-docs/**` to `qopt-api`, so Swagger UI with the
+  reviewed contract (ADR 0031) is available at `https://<QOPT_DOMAIN>/swagger-ui.html` after a deployment. These paths
+  stay behind sign-in (`SecurityConfig.DOCUMENTATION_PATHS`); a guest is sent to the Keycloak sign-in.
+- The static documentation site of `docs/api` is published with the SPA demo by `.github/workflows/pages.yml` (under
+  `/docs/`) or uploaded to Cloudflare Pages by `npm run deploy:cloudflare` in `docs/api`; it is not part of the
+  production stack.
