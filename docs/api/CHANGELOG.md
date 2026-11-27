@@ -3,6 +3,11 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.3.1 - 2026-11-27
+### Fixed
+- `page` has the maximum 10 737 418 on every paged operation, so `page * size` cannot overflow; a larger value is a 422
+  `VALIDATION_FAILED` (`OUT_OF_RANGE`) instead of a 500.
+
 ## 0.3.0 - 2026-11-27
 Documentation release: the reference now describes what the service does, checked against real responses (#199).
 

@@ -35,7 +35,8 @@ port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not 
 | Generated client types | openapi-typescript (`npm run api:check`) | `qopt-web` |
 | Mock server | Mock Service Worker, validated against the schemas (Ajv) | `qopt-web/src/mocks/` |
 | Interactive reference | Swagger UI in `qopt-api` (reviewed file and generated document) | `/swagger-ui.html` |
-| Published site | static site from the spec and the guides | issue #206 |
+| Published site | VitePress (Markdown pages, local search, Mermaid) and Redoc pages rendered by `redocly build-docs`; the build fails on a dead link | `.vitepress/config.mts`, `scripts/`; `npm run site:build`; GitHub Pages (`pages.yml`, under `/docs/`) or Cloudflare Pages (`npm run deploy:cloudflare`) |
+| Diagram check | mermaid-cli renders every Mermaid block | `npm run lint:diagrams` (CI job `api-docs`) |
 
 ## 4. Folder structure
 ```
@@ -121,7 +122,16 @@ Updated as the epic progresses; each item names why it is accepted or which issu
 - Times in the examples come from the synthetic demo data moved to 2026-11-27; rows that the demo data dates relative to
   its load time end up after that day, so some examples show times later than the request they belong to.
 - The back end is not deployed yet (owner task, `docs/backend/deployment.md` section 11.1), so there is no public
-  Swagger UI link; the local stack is the sandbox until then.
+  Swagger UI link; the local stack is the sandbox until then. The routes for Swagger UI are in both compose files
+  (ADR 0025, amendment of 2026-11-27).
+- The site is not published yet: GitHub Pages needs working GitHub Actions and, for a private repository, a paid plan;
+  Cloudflare Pages needs the owner's account (`npm run deploy:cloudflare`). The site builds locally and in CI (artifact
+  `api-docs-site`). The rendered Redoc pages load web fonts from a CDN; without network access they fall back to
+  system fonts.
+- `npm audit` of `docs/api` reports findings in its tools, all development dependencies (esbuild of the VitePress dev
+  server; basic-ftp, extract-zip and zod of mermaid-cli's browser automation; katex in mermaid). Only mermaid's bundle
+  reaches the published pages; its katex part renders math in diagrams, which these pages do not use. Recorded on
+  2026-11-27; Dependabot proposes updates (`.github/dependabot.yml`).
 - Behaviour that the reference states plainly instead of hiding (found while documenting every field, #202):
   `Verification.step` is 4 for DONE and null otherwise, `run` and `secondsLeft` are always null (the worker records no
   progress); the `workloadId` of a verification is checked but not stored, and `VerificationResult.workload` is null;

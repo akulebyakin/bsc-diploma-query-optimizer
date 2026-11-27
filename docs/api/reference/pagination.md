@@ -50,8 +50,8 @@ offset paging a row inserted or deleted between two page requests can shift the 
 order with the id as tie breaker keeps the shift predictable. A cursor (keyset) API would avoid it; if lists grow, it can be
 added as a new, optional parameter without breaking v1 (see [Versioning](versioning.md)).
 
-**Known limitation.** A `page` so large that `page * size` exceeds 2 147 483 647 is answered with 500 instead of 422 in
-`listProblems` and `listSuggestions` (recorded in [strategy](../strategy.md), section 9).
+**Upper bound of `page`.** `page` is at most 10 737 418, so that the offset `page * size` stays within 2^31-1 for
+every `size`; a larger value is a 422 with `OUT_OF_RANGE` (since 0.3.1).
 
 ## 3. Filtering
 Filters are query parameters, combined with AND; a missing or blank filter is not applied. Values are exact and

@@ -24,7 +24,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments
 - **`docs/frontend/` - the React single page application `qopt-web`: how to run and test it, architecture, user flows, API usage, tech stack, Lighthouse results, and where each part of the Front-end criterion is implemented; start at [`docs/frontend/README.md`](docs/frontend/README.md)**
 - **`docs/adaptive-ui/` - the adaptive interface: breakpoints shared by Figma and code, layouts and navigation per device class (watch, phone, tablet, desktop, 4K, ultrawide, foldable), device detection, display settings, tests on 11 emulated devices, and where each part of the Adaptive UI criterion is in Figma and in the code; start at [`docs/adaptive-ui/README.md`](docs/adaptive-ui/README.md)**
-- `docs/api/openapi.yaml` - draft JSON API contract between `qopt-web` and the platform (ADR 0011)
+- **`docs/api/` - API documentation: OpenAPI reference checked against the code and real responses, guides (getting started, tutorial, authentication, overview with diagrams), topic pages, changelog, strategy; start at [`docs/api/README.md`](docs/api/README.md), criterion map in [API documentation](#api-documentation) below**
 - **`docs/database/` - database design (data dictionary, logical schema, DDL, roles, test data, indexes, views, triggers, masking); start at [`docs/database/README.md`](docs/database/README.md)**
 
 ## Layout
@@ -49,7 +49,7 @@ qopt-ingest/         collector endpoint, project-key check, batch insert, Ingest
 qopt-worker/         analysis and replay verification, Kafka listeners and fallback sweep (ADR 0017, 0018)
 qopt-web/            React single page application (TypeScript, Vite), mock API from docs/api/openapi.yaml
 docs/frontend/       front-end documentation, Lighthouse reports
-docs/api/            draft OpenAPI contract of the JSON API
+docs/api/            API documentation: openapi.yaml, guides/, reference/, examples/, changelog, site build
 bench/petclinic/     PetClinic spike and end-to-end scripts
 ```
 
@@ -124,6 +124,33 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 The user interface is the React single page application `qopt-web` (ADR 0011). Its dependencies, versions and
 licences are listed in [`docs/frontend/tech-stack.md`](docs/frontend/tech-stack.md); fonts and icons are served
 from the application itself (no CDN).
+
+## API documentation
+| What | Where |
+|---|---|
+| Start page of the documentation | [`docs/api/README.md`](docs/api/README.md) |
+| Published site (guides, rendered reference, search, diagrams) | built by `cd docs/api && npm ci && npm run site:build` (output `docs/api/.vitepress/dist`); published to GitHub Pages under `/docs/` by [`pages.yml`](.github/workflows/pages.yml) once Actions run, or to Cloudflare Pages with `npm run deploy:cloudflare` (owner's account) |
+| Swagger UI | `qopt-api` at `/swagger-ui.html` (signed-in users): locally http://localhost:8088/swagger-ui.html, after the deployment `https://<QOPT_DOMAIN>/swagger-ui.html` |
+| Run the platform for the examples | [`docs/run-locally.md`](docs/run-locally.md); without a back end: `cd qopt-web && npm run dev` (mock API from the same contract) |
+| Check the documentation | `cd docs/api && npm run lint` (Redocly, Spectral, ruleset self-test), `npm run lint:diagrams`; `./mvnw -pl qopt-api verify` (contract, examples, roles tests) |
+
+Criterion "API documentation" (epic #199): requirement and evidence.
+
+| Requirement | Evidence |
+|---|---|
+| Structured reference: endpoints, parameters, request and response formats, authentication, errors | [`docs/api/openapi.yaml`](docs/api/openapi.yaml): 26 operations with descriptions of every parameter and field, every status the service sends, roles (`x-qopt-roles`), security schemes |
+| Industry-standard specification, validated, version-controlled | OpenAPI 3.1; Redocly CLI (`recommended-strict`) and Spectral with a custom ruleset ([`redocly.yaml`](docs/api/redocly.yaml), [`.spectral.yaml`](docs/api/.spectral.yaml), self-test [`lint-tests/`](docs/api/lint-tests/)); CI job `api-docs` |
+| Examples for every endpoint, typical and edge cases, from real usage | [`docs/api/examples/`](docs/api/examples/): 58 requests and responses captured from the service on the demo data and compared on every build (`ApiExamplesIT`, `ExampleReferencesTest`); one hand-written 500, marked |
+| Status codes, error messages, data models | `Problem` schema with the code table; [`reference/errors.md`](docs/api/reference/errors.md); responses validated against the schemas (`ContractDocument`) |
+| Getting Started and integration tutorial | [`guides/getting-started.md`](docs/api/guides/getting-started.md), [`guides/tutorial-verify-a-suggestion.md`](docs/api/guides/tutorial-verify-a-suggestion.md) |
+| Architecture overview: context, request flow, modules | [`guides/overview.md`](docs/api/guides/overview.md) |
+| Developer-accessible format | Markdown in the repository and the static site (row above); Swagger UI in `qopt-api` |
+| Documentation strategy, naming, versioning, formatting, known gaps | [`docs/api/strategy.md`](docs/api/strategy.md); ADR 0021, 0031 |
+| Consistent structure (reference, guides, examples, schemas) | `docs/api/{guides,reference,examples}/`, schemas in `components/schemas` ([strategy](docs/api/strategy.md), section 4); naming checked by Spectral |
+| Comprehensive system: conceptual guides, tutorials, onboarding, release notes, versioning | guides above, [`CHANGELOG.md`](docs/api/CHANGELOG.md), [`reference/versioning.md`](docs/api/reference/versioning.md) |
+| Advanced topics | [pagination](docs/api/reference/pagination.md), [long-running operations](docs/api/reference/long-running-operations.md), [idempotency and concurrency](docs/api/reference/idempotency-and-concurrency.md), [caching and rate limits](docs/api/reference/caching-and-rate-limits.md), [authentication deep dive](docs/api/guides/authentication.md), [error taxonomy](docs/api/reference/errors.md), [versioning](docs/api/reference/versioning.md) |
+| Diagrams and service interactions, cross-service contracts | 10 Mermaid diagrams (context, components, resource model, request lifecycle, sign-in, token, verification state and sequence, concurrent decisions); [ingest API](docs/api/reference/ingest.openapi.yaml) and the Kafka event table ([overview](docs/api/guides/overview.md), section 5) |
+| Advanced tooling | lint (Redocly, Spectral), contract test code against spec (`OpenApiContractIT`, openapi-diff, roles), examples generated from real responses, schema validation of real responses, mock server (`qopt-web`, MSW, validated against the spec), generated TypeScript types, rendered diagrams checked in CI |
 
 ## Status
 MVP implementation started 2026-11-01 (PLAN.md Phase 2a): Maven skeleton, event contract, CI. Architecture: ADR 0001-0008. The PetClinic spike is described in `bench/petclinic/README.md`.
