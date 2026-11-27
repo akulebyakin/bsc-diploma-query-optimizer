@@ -6,6 +6,9 @@ load on a copy of the database. This folder documents its HTTP API.
 ## Start here
 | I want to | Read |
 |---|---|
+| Make a first call in ten minutes | [Getting started](guides/getting-started.md) |
+| Go through a real workflow end to end | [Tutorial: from a connected application to a verified decision](guides/tutorial-verify-a-suggestion.md) |
+| Understand sign-in, tokens, sessions, roles and security warnings | [Authentication and authorization](guides/authentication.md) |
 | Understand how the documentation is organised and kept correct | [Strategy](strategy.md) |
 | Look up an operation, a field or a status code | [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1); Swagger UI at `/swagger-ui.html` of `qopt-api` |
 
@@ -13,6 +16,8 @@ Guides, topic pages, examples and the published site are being added under epic 
 
 ## Contents
 - [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 26 operations.
+- [`guides/`](guides/) - [getting started](guides/getting-started.md),
+  [tutorial](guides/tutorial-verify-a-suggestion.md), [authentication and authorization](guides/authentication.md).
 - [`strategy.md`](strategy.md) - tools, standards, naming, versioning, sync with the code, known gaps.
 - [`examples/`](examples/) - request and response examples, one folder per operationId, captured from the real
   service on the demo data and checked on every build (see the strategy, section 7).
