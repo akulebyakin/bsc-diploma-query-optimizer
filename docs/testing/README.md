@@ -47,6 +47,21 @@ build and the Playwright tests; `secret-scan` and `database-scripts` as before. 
 coverage to its summary and keeps the HTML reports as artifacts (`java-coverage-html`, `java-test-reports`,
 `web-coverage-html`, `playwright-report`).
 
+### CI on pull requests and on main
+The jobs run on self-hosted runners (label `hetzner-ci`) on a dedicated CI server, several jobs at a time. The suite
+is split like a merge train:
+
+| Trigger | Jobs |
+|---|---|
+| pull request (fast set) | `java`, `libraries-jdk17`, `web`, `observability` |
+| push to `main` (every merge), manual run, or a pull request with the label `full-ci` (full set) | the fast set plus `system`, `mutation`, `sonar`, `dependency-scan`, `image-scan`, `secret-scan`, `database-scripts` |
+
+A new push to a pull request cancels its older run; runs on `main` queue one after another and are never cancelled.
+`deploy.yml` starts only after a successful run on `main`. Job `java` keeps the integration tests in the fast set
+because the coverage gate counts them. Until a follow-up change fixes their findings, `sonar`, `dependency-scan`,
+`image-scan`, `secret-scan` and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in
+`ci.yml`): they report but do not block a merge or a deployment.
+
 ## System test
 Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` runs the platform as it is deployed: the five
 production images on `docker-compose.yml` (own project name, ports 28088 proxy, 28089 Keycloak, 28090 PostgreSQL,
