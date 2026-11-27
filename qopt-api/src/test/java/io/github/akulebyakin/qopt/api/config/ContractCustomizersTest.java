@@ -130,6 +130,39 @@ class ContractCustomizersTest {
         SharedResponses.shareResponses(api, new Operation().operationId("other"));
     }
 
+    static class Handlers {
+        @io.github.akulebyakin.qopt.api.security.Allowed(io.github.akulebyakin.qopt.api.security.Action.START_ANALYSIS)
+        void protectedWithBody() {
+        }
+
+        @io.github.akulebyakin.qopt.api.security.OpenToGuests
+        void open() {
+        }
+    }
+
+    @Test
+    void commonResponsesAndRolesFollowTheKindOfOperation() throws Exception {
+        Operation withBody = new Operation()
+                .requestBody(new io.swagger.v3.oas.models.parameters.RequestBody().content(new Content()))
+                .responses(new ApiResponses().addApiResponse("422", new ApiResponse().description("own text")));
+        CommonResponses.customize(withBody, new org.springframework.web.method.HandlerMethod(new Handlers(),
+                Handlers.class.getDeclaredMethod("protectedWithBody")));
+
+        assertThat(withBody.getResponses()).containsOnlyKeys("400", "401", "403", "406", "415", "422", "500");
+        assertThat(withBody.getResponses().get("422").getDescription()).isEqualTo("own text");
+        assertThat(withBody.getResponses().get("415").getDescription())
+                .isEqualTo(ApiResponseTexts.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(withBody.getExtensions().get(CommonResponses.ROLES_EXTENSION))
+                .isEqualTo(java.util.List.of("ADMINISTRATOR", "SCRIPT_CLIENT"));
+
+        Operation open = new Operation();
+        CommonResponses.customize(open, new org.springframework.web.method.HandlerMethod(new Handlers(),
+                Handlers.class.getDeclaredMethod("open")));
+
+        assertThat(open.getResponses()).containsOnlyKeys("401", "406", "500");
+        assertThat(open.getExtensions().get(CommonResponses.ROLES_EXTENSION)).isEqualTo(java.util.List.of("GUEST"));
+    }
+
     private static Content problem() {
         return new Content().addMediaType(ApiResponseTexts.PROBLEM_JSON,
                 new MediaType().schema(new Schema<>().$ref(ApiResponseTexts.PROBLEM_SCHEMA)));

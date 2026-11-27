@@ -14,8 +14,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The shared responses of {@code docs/api/openapi.yaml} on the generated document (ADR 0021): a response whose
- * description is that of a shared response of the contract ({@code Unauthorized}, {@code Forbidden},
- * {@code NotFound}, {@code ValidationFailed}) becomes a reference to that response in {@code components/responses},
+ * description is that of a shared response of the contract ({@link #SHARED}) becomes a reference to that response in {@code components/responses},
  * as in the contract. Examples and texts are written only in the contract file (ADR 0031); the description serves
  * here as a marker.
  */
@@ -27,7 +26,11 @@ public class SharedResponses {
             "Unauthorized", ApiResponseTexts.UNAUTHORIZED,
             "Forbidden", ApiResponseTexts.FORBIDDEN,
             "NotFound", ApiResponseTexts.NOT_FOUND,
-            "ValidationFailed", ApiResponseTexts.VALIDATION_FAILED);
+            "ValidationFailed", ApiResponseTexts.VALIDATION_FAILED,
+            "MalformedRequest", ApiResponseTexts.MALFORMED_REQUEST,
+            "NotAcceptable", ApiResponseTexts.NOT_ACCEPTABLE,
+            "UnsupportedMediaType", ApiResponseTexts.UNSUPPORTED_MEDIA_TYPE,
+            "InternalError", ApiResponseTexts.INTERNAL_ERROR);
 
     @Bean
     OpenApiCustomizer sharedResponsesCustomizer() {
