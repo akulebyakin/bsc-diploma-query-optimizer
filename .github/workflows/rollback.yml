@@ -19,7 +19,7 @@ concurrency:
 jobs:
   rollback:
     name: redeploy an earlier commit
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 30
     permissions:
       contents: read

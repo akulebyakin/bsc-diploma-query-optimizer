@@ -28,7 +28,7 @@ concurrency:
 jobs:
   java:
     name: java (unit, integration, coverage, static analysis)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -77,7 +77,7 @@ jobs:
           if-no-files-found: warn
   libraries-jdk17:
     name: libraries on JDK 17 (unit, integration, coverage, static analysis)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: warn
   web:
     name: web (lint, component tests, coverage, e2e)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 20
     defaults:
       run:
@@ -163,7 +163,7 @@ jobs:
   mutation:
     name: mutation (PIT, core logic)
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -186,7 +186,7 @@ jobs:
           path: qopt-*/target/pit-reports/
           if-no-files-found: warn
   secret-scan:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 5
     env:
       GITLEAKS_VERSION: 8.30.1
@@ -207,7 +207,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner .
   database-scripts:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -231,7 +231,7 @@ jobs:
           docs/database/run_all.sh | tee run_all.log
           grep -q "ALL CHECKS PASSED" run_all.log
   observability:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -243,7 +243,7 @@ jobs:
   #   plugin and fails when the gate status read from the API is ERROR.
   sonar:
     name: sonar (quality gate on overall code)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 60
     services:
       sonarqube:
@@ -287,7 +287,7 @@ jobs:
   #   qopt-web (fails on high or critical advisories).
   dependency-scan:
     name: dependency-scan (Dependency-Check, licences, npm audit)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -337,7 +337,7 @@ jobs:
   #   CRITICAL findings that have a fix.
   image-scan:
     name: image-scan (Trivy)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -363,7 +363,7 @@ jobs:
   #   starts the stack under its own project name, runs the test and tears the stack down; service logs on failure.
   system:
     name: system (compose stack, Keycloak sign-in, Playwright)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
