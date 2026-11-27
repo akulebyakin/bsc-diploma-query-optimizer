@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.api.suggestion.web;
 
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
+import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.security.Action;
 import io.github.akulebyakin.qopt.api.security.Allowed;
 import io.github.akulebyakin.qopt.api.suggestion.service.DecisionCommand;
@@ -70,9 +71,9 @@ public class SuggestionController {
             @Parameter(schema = @Schema(ref = "#/components/schemas/Verdict"))
             @RequestParam(required = false) VerdictCode verdict,
             @Parameter(description = "Page number, from 0")
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageInfo.MAX_PAGE) int page,
             @Parameter(description = "Items per page")
-            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
+            @RequestParam(defaultValue = "50") @Min(1) @Max(PageInfo.MAX_SIZE) int size) {
         return SuggestionMapper.toList(suggestions.listSuggestions(projectId, status, kind, verdict, page, size));
     }
 

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
+import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemFilter;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemDetail;
@@ -84,9 +85,9 @@ public class ProblemController {
             @Parameter(schema = @Schema(type = "string", allowableValues = {"asc", "desc"}, defaultValue = "desc"))
             @RequestParam(defaultValue = "desc") String order,
             @Parameter(description = "Page number, from 0")
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(PageInfo.MAX_PAGE) int page,
             @Parameter(description = "Items per page")
-            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
+            @RequestParam(defaultValue = "50") @Min(1) @Max(PageInfo.MAX_SIZE) int size) {
         String statusValue = QueryValues.oneOf("status", status, List.of("OPEN", "NOT_DETECTED", "ALL"));
         ProblemFilter filter = new ProblemFilter(QueryValues.blankToNull(endpoint), type,
                 "ALL".equals(statusValue) ? null : ProblemStatus.valueOf(statusValue),
