@@ -2,12 +2,14 @@
 #
 # Gates: this workflow starts when the workflow "ci" completes, and only when that run was a push to main of this
 # repository and its conclusion is "success". The conclusion is "success" only when no ci job failed or was
-# cancelled, so every ci job is a gate. Jobs of ci.yml that must exist and must not be skipped on a push to main
-# (a skipped job counts as passed in the run conclusion):
-#   java, libraries-jdk17, web, mutation, secret-scan, database-scripts   (today)
-#   sonar, dependency-scan, image-scan                                     (added by step B15, ADR 0024)
-#   api-docs                                                               (issue #201)
+# cancelled, so every ci job that runs on a push to main is a gate (a skipped job counts as passed):
+#   java (with the SonarQube step), web, api-docs, system, observability, secret-scan, database-scripts, and
+#   libraries-jdk17 when the push changed a Java 17 library or a build file.
+# mutation, dependency-scan and image-scan run nightly and on manual runs only (docs/testing/README.md, "CI on pull
+# requests and on main"); a nightly failure does not stop a deployment, it is seen in the nightly run.
 # A workflow_run trigger is read from the default branch only, so this file takes effect once it is on main.
+# TODO(ci-scans): the SonarQube step of java, dependency-scan, image-scan, secret-scan and database-scripts run with continue-on-error for
+# now (docs/testing/README.md, "CI on pull requests and on main"), so today they do not gate a deployment.
 #
 # Jobs:
 #   images  builds qopt-api, qopt-ingest, qopt-worker, qopt-migrate and qopt-web with scripts/docker/build-images.sh
@@ -41,7 +43,7 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 60
     permissions:
       contents: read
@@ -95,7 +97,7 @@ jobs:
   deploy:
     name: deploy to Coolify and smoke check
     needs: images
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 30
     steps:
       - name: Check the deployment settings

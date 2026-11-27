@@ -47,6 +47,33 @@ build and the Playwright tests; `secret-scan` and `database-scripts` as before. 
 coverage to its summary and keeps the HTML reports as artifacts (`java-coverage-html`, `java-test-reports`,
 `web-coverage-html`, `playwright-report`).
 
+### CI on pull requests and on main
+The jobs run on self-hosted runners (label `hetzner-ci`) on a dedicated CI server. The suite is split like a merge
+train: a pull request gets a quick answer, and the full suite runs on every merge to `main`.
+
+| Trigger | What runs |
+|---|---|
+| pull request (fast set) | job `changes` reads the changed files; then only the parts they touch: `java` (compile, unit tests, Checkstyle, SpotBugs of the changed Maven modules and the modules that depend on them; the whole reactor when a build file changed), `web` (format, ESLint, types, contract types, component tests), `api-docs` (Redocly, Spectral). No integration tests, no coverage gates, no Playwright. A pull request that changes only documentation runs only `changes` |
+| push to `main` (every merge) or a pull request with the label `full-ci` (main set) | `java` with integration tests (Testcontainers), the accessibility check and the coverage gate; `web` with the coverage gate, the demo build and Playwright (project `chromium`); `api-docs`, `observability`, `system`, `secret-scan`, `database-scripts`; `libraries-jdk17` only when a Java 17 library (`qopt-protocol`, `qopt-collector-core`, both starters, `qopt-verdict`, `qopt-replay`) or a build file changed; plus the SonarQube gate on `main` only (never on a pull request): a step of `java` right after `verify` that analyses the classes and JaCoCo XML of that build instead of running the tests again |
+| nightly schedule (02:30 UTC, on `main`) and manual run (full set) | the main set, `libraries-jdk17` always, and the nightly set: `mutation`, the adaptive UI on 11 emulated devices, `dependency-scan`, `image-scan`. A nightly run does not deploy (`deploy.yml` reacts to push runs only) |
+
+A new push to a pull request cancels its older run; runs on `main` queue one after another and are never cancelled.
+The heavy jobs (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) wait for `java` and `web` and are
+skipped when one of them fails, so a broken build stops early and the runner takes the fast jobs first.
+`deploy.yml` starts only after a successful run on `main`. The label `full-ci` takes effect on the next push to the
+pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan`, `secret-scan`
+and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
+block a merge or a deployment.
+
+Speed on the self-hosted runner (one runner, 4 vCPU, so the jobs of a run execute one after another and the run time
+is the sum of the job times): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cache`, the NVD and Trivy databases, the
+tool cache of `setup-java`/`setup-node` and the Docker image cache between jobs, so no job uploads or downloads a
+cache. On a pull request Maven runs with `-T 1C` and without JaCoCo, integration tests and Spring Boot fat jars; when
+only some modules changed, the modules they depend on are installed first without tests (`-Dmaven.test.skip`) and only
+the changed modules and their dependants (`-pl <changed> -amd`) are tested and analysed. Vitest uses 3 forked workers
+(the thread pool does not apply the Node webstorage flag of `vite.config.ts`). Test reports are uploaded on a pull
+request only when the job fails.
+
 ## System test
 Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` runs the platform as it is deployed: the five
 production images on `docker-compose.yml` (own project name, ports 28088 proxy, 28089 Keycloak, 28090 PostgreSQL,
