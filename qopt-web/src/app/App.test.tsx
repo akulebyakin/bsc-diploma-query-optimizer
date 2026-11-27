@@ -144,6 +144,31 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
     expect(window.location.pathname).toBe('/projects/1/problems');
   });
 
+  it('opens the project list after sign-in when the user has no project yet (empty platform)', async () => {
+    server.use(
+      http.get('*/api/v1/session', () =>
+        HttpResponse.json({
+          id: 1,
+          displayName: 'A. D.',
+          email: 'admin@example.org',
+          roles: ['ADMINISTRATOR'],
+          lastProjectId: null,
+        }),
+      ),
+      http.get('*/api/v1/projects', () => HttpResponse.json([])),
+    );
+    renderApp('/', { as: 'admin@example.org' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/projects');
+    expect(localStorage.getItem('qopt.lastProject')).toBeNull();
+  });
+
+  it('forgets a remembered project that no longer exists', async () => {
+    localStorage.setItem('qopt.lastProject', '999');
+    renderApp('/projects/999/problems', { as: 'developer@example.org' });
+    await waitFor(() => expect(localStorage.getItem('qopt.lastProject')).toBeNull());
+  });
+
   it('shows "Page not found" for an unknown address inside the shell', async () => {
     renderApp('/no-such-page', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { lastProject, useProjectId } from '@/entities/project';
+import { homeProject, useProjectId } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { paths } from '@/shared/config/routes';
 import type { IconName } from '@/shared/ui';
@@ -16,21 +16,23 @@ export interface NavItem {
  * The five destinations of the main navigation (3.2), the same on every device class (ADR 0014). Administration
  * is in the list only for the Administrator (3.3), so it is hidden on every navigation pattern.
  */
-export function useNavItems(): { items: NavItem[]; projectId: number } {
+export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   const user = useCurrentUser();
   const routeProject = useProjectId();
-  const projectId = Number.isFinite(routeProject) ? routeProject : (lastProject() ?? 1);
+  const projectId = Number.isFinite(routeProject) ? routeProject : homeProject(user?.lastProjectId);
+  // Without a project (empty platform) the project sections lead to the project list (SCR-02).
+  const inProject = (to: (id: number) => string) => (projectId === null ? paths.projects : to(projectId));
   const items: NavItem[] = [
-    { to: paths.problems(projectId), label: 'Problems', shortLabel: 'Problems', icon: 'circle-alert' },
-    { to: paths.suggestions(projectId), label: 'Suggestions', shortLabel: 'Suggestions', icon: 'lightbulb' },
+    { to: inProject(paths.problems), label: 'Problems', shortLabel: 'Problems', icon: 'circle-alert' },
+    { to: inProject(paths.suggestions), label: 'Suggestions', shortLabel: 'Suggestions', icon: 'lightbulb' },
     {
-      to: paths.verifications(projectId),
+      to: inProject(paths.verifications),
       label: 'Verifications',
       shortLabel: 'Verifications',
       icon: 'flask-conical',
     },
     {
-      to: `/projects/${projectId}/settings`,
+      to: inProject((id) => `/projects/${id}/settings`),
       label: 'Project settings',
       shortLabel: 'Settings',
       icon: 'sliders-horizontal',
