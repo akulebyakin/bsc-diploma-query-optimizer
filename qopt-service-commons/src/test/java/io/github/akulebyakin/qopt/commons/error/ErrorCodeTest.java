@@ -29,8 +29,9 @@ class ErrorCodeTest {
         String yaml = Files.readString(CONTRACT);
         int problem = yaml.indexOf("\n    Problem:\n");
         assertThat(problem).as("schema Problem in %s", CONTRACT).isPositive();
-        Matcher m = Pattern.compile("\\n        code:\\s*\\n\\s+type: string\\s*\\n\\s+enum:\\s*\\[([^\\]]*)]")
-                .matcher(yaml);
+        // code: type, then an optional description block, then the enum (it may wrap over several lines)
+        Matcher m = Pattern.compile("\\n        code:\\s*\\n\\s+type: string\\s*\\n"
+                + "(?s:.*?)\\n\\s+enum:\\s*\\[([^\\]]*)]").matcher(yaml);
         assertThat(m.find(problem)).as("Problem.code enum").isTrue();
         return Arrays.stream(m.group(1).split(",")).map(String::strip).filter(s -> !s.isEmpty())
                 .collect(Collectors.toCollection(TreeSet::new));
