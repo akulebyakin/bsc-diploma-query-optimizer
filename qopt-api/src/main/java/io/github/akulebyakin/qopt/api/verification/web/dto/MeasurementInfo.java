@@ -8,5 +8,5 @@ public record MeasurementInfo(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int sequenceNo,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"BEFORE", "AFTER"}) String variant,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double durationMs,
-        int statementCount) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int statementCount) {
 }

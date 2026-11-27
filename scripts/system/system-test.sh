@@ -28,7 +28,14 @@ for tool in docker openssl npx; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 2; }
 done
 
-tag="${QOPT_IMAGE_TAG:-$(git rev-parse --short=12 HEAD)$([[ -n "$(git status --porcelain)" ]] && echo -dirty)}"
+# same tag as scripts/docker/build-images.sh; an if-block, because a failing [[ ]] in $( ) would stop set -e on a clean tree
+tag="${QOPT_IMAGE_TAG:-}"
+if [[ -z "$tag" ]]; then
+  tag="$(git rev-parse --short=12 HEAD)"
+  if [[ -n "$(git status --porcelain)" ]]; then
+    tag="${tag}-dirty"
+  fi
+fi
 prefix="${QOPT_IMAGE_PREFIX:-}"
 base="${SYSTEM_PORT_BASE:-28088}"
 http_port=$base; kc_port=$((base + 1)); db_port=$((base + 2))

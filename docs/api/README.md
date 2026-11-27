@@ -14,6 +14,17 @@ Guides, topic pages, examples and the published site are being added under epic 
 ## Contents
 - [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 26 operations.
 - [`strategy.md`](strategy.md) - tools, standards, naming, versioning, sync with the code, known gaps.
+- [`redocly.yaml`](redocly.yaml), [`.spectral.yaml`](.spectral.yaml) - lint rules; [`lint-tests/`](lint-tests/) - their
+  self-test.
+
+## Check the documentation locally
+```bash
+cd docs/api && npm ci
+```
+
+```bash
+npm run lint
+```
 
 Related: REST conventions and contract sync ([ADR 0021](../decisions/0021-rest-conventions-and-contract-sync.md)),
 documentation metadata and examples ([ADR 0031](../decisions/0031-api-documentation-metadata-and-examples.md)),

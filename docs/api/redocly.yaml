@@ -1,0 +1,35 @@
+# Redocly CLI configuration of the API documentation (docs/api/strategy.md, issue #201).
+# `npm run lint` in docs/api runs this and Spectral (.spectral.yaml); CI job `api-docs` fails on any error.
+apis:
+  platform:
+    root: openapi.yaml
+
+extends:
+  - recommended-strict
+
+rules:
+  # The repository has no licence yet; choosing one is the owner's decision, not a documentation fix.
+  info-license: off
+  info-license-strict: off
+  # Structure and naming (strategy section 5)
+  paths-kebab-case: error
+  no-path-trailing-slash: error
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-operationId-url-safe: error
+  operation-summary: error
+  operation-tag-defined: error
+  tag-description: error
+  tags-alphabetical: off
+  security-defined: error
+  no-unused-components: error
+  # Examples must match their schemas (strategy section 6)
+  no-invalid-media-type-examples:
+    severity: error
+    allowAdditionalProperties: false
+  no-invalid-schema-examples: error
+  # Every operation answers a client error (406 and the shared responses)
+  operation-4xx-response: error
+  # Descriptions (strategy section 6)
+  operation-description: error
+  parameter-description: error

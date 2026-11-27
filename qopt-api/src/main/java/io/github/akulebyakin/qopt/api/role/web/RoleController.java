@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.springframework.http.MediaType;
@@ -33,6 +34,7 @@ public class RoleController {
         this.roles = roles;
     }
 
+    @SecurityRequirements
     @Operation(operationId = "listRoles", summary = "Roles")
     @ApiResponse(responseCode = "200", description = "Roles (reference table `role`)",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,

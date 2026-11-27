@@ -30,12 +30,12 @@ public record ProblemDetail(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long calls,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0", maximum = "1")
         double shareOfTime,
-        double totalDurationMs,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long projectId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Normalized SQL without values")
         String query,
-        boolean isReadQuery,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isReadQuery,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<String> callPath,
         @JsonInclude(JsonInclude.Include.NON_NULL) NPlusOneEvidence nPlusOne,
         @JsonInclude(JsonInclude.Include.NON_NULL) FullScanEvidence fullScan,

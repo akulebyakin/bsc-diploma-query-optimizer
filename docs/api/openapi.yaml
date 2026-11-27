@@ -1,63 +1,70 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.2.0
-  summary: JSON API used by the single page application (qopt-web).
+  version: 0.3.0
+  summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
+  contact:
+    name: Query Optimizer Platform (diploma project)
+    url: https://github.com/akulebyakin/bsc-diploma-query-optimizer
   description: |
-    **Status: implemented.** This contract was written from the screens of the UX specification
-    (`docs/ux/ux-specification.md`) and the data dictionary (`docs/database/data-dictionary.md`). Every operation is
-    implemented by the service `qopt-api` against the platform database (ADR 0021); `OpenApiContractIT` fails when
-    the document generated from the code differs from this file. The single page application uses the real API in
-    production and a mock server (Mock Service Worker) built from this file in tests and the static demo. Changes are
-    made here first, then in the mock, the client and the server.
+    The platform collects the SQL statements of a Spring application, detects inefficient ones (N+1 queries, full
+    table scans), suggests fixes and verifies a fix by replaying the recorded load on a copy of the database.
+    This document describes the HTTP API of the service `qopt-api` under `/api/v1`. Guides, topic pages and the
+    changelog are in `docs/api/` (start with `docs/api/README.md`).
 
-    Conventions
-    - Base path `/api/v1`. JSON in UTF-8. Times are ISO 8601 with offset. Durations of queries in milliseconds
-      (numbers with decimals); the database stores nanoseconds.
-    - Authentication (ADR 0019): the API service is the OAuth 2.0 client of Keycloak (backend for frontend); tokens
-      never reach the browser. These addresses are outside `/api/v1` and are not operations of this contract:
-      - Sign in: the browser navigates to `/oauth2/authorization/keycloak` (full page load). After the Keycloak
-        login the service sets the `SESSION` cookie and returns the browser to the single page application, which
-        opens the page it saved before leaving. When the platform refuses a Keycloak account (unknown or
-        deactivated), the browser is returned to `/sign-in?error=<code>`, e.g. `error=ACCOUNT_DEACTIVATED` (ERR-02).
-      - Sign out: `POST /logout` as a form submission (full page load) with the CSRF token in the `_csrf` field;
-        the service ends the session and the Keycloak session (OIDC RP-initiated logout) and returns the browser
-        to the single page application.
-      - `GET /session` tells whether a session exists. Any other request under `/api/v1` without a session gets
-        401 with code `UNAUTHENTICATED`; the client then opens its sign-in page (SCR-01, I-02).
-      State-changing requests carry the CSRF token from the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header.
-      Experiment scripts use `Authorization: Bearer <JWT>` with a token of the Keycloak client `qopt-scripts`
-      (security scheme `bearer`) instead of the session cookie. A client never stores passwords or keys.
-    - Pagination: the growing lists (problems, suggestions, verifications, users) take optional `page` (from 0)
-      and `size` (1 to 200, default 50) and answer with an envelope whose `page` object gives the position. Order is
-      stable with the id as tie breaker.
-    - Errors use Problem Details (RFC 9457) with a stable `code` and, for validation, `fieldErrors`.
-      Field validation answers 422 `VALIDATION_FAILED`; a body that is not JSON at all answers 400
-      `MALFORMED_REQUEST`; an unsupported method, Accept or Content-Type answers 405, 406 or 415 with its own code.
-      The client maps `code` to the texts of section 5.11 of the UX specification; the server never sends
-      interface text.
-    - Personal data: other users are shown by masked name ("D. K."), as the view `v_user_account_masked`.
-    - Roles: DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR (table `role`). Rights add up (UX spec 3.3).
+    **Status: implemented.** Every operation is implemented by `qopt-api` against the platform database. The file is
+    the source of truth (ADR 0021): `OpenApiContractIT` fails when the code's paths, parameters, schemas, status codes,
+    security or roles (`x-qopt-roles`) differ from it; texts and examples are written only here (ADR 0031).
+
+    ## Conventions
+    - JSON in UTF-8. Times are ISO 8601 instants in UTC (`2026-11-24T09:12:00Z`). Durations of queries are in
+      milliseconds with decimals.
+    - Unknown members of a request body are ignored, except in `UserPatch`, which refuses them.
+    - Lists that can grow (problems, suggestions, verifications, users) are paged with `page` (from 0) and `size`
+      (1 to 200, default 50) and answer with an envelope whose `page` object gives the position. A page past the end
+      has no items. The other lists (projects, endpoints, snapshots, roles) are short and unpaged.
+    - Errors are Problem Details (RFC 9457, `application/problem+json`) with a stable `code`; see the `Problem`
+      schema for every code. Field validation answers 422 `VALIDATION_FAILED` with `fieldErrors`.
+
+    ## Authentication (ADR 0019)
+    Two ways, both backed by Keycloak (realm `qopt`):
+    - **Browser (session cookie).** `qopt-api` is the OAuth 2.0 client of Keycloak (backend for frontend, authorization
+      code with PKCE); tokens never reach the browser. The browser opens `/oauth2/authorization/keycloak` (full page
+      load); after the Keycloak login the service sets the `SESSION` cookie. A refused account is returned to
+      `/sign-in?error=<code>`, e.g. `ACCOUNT_DEACTIVATED`. Sign-out is `POST /logout` as a form with the CSRF token in
+      `_csrf`. State-changing requests carry the value of the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header,
+      otherwise 403 `FORBIDDEN`. These addresses are outside `/api/v1` and are not operations of this document.
+    - **Scripts (bearer token).** `Authorization: Bearer <access-token>` with a token of the Keycloak client
+      `qopt-scripts` (client credentials). The token's account must be an active platform account. With a bearer
+      header, every operation needs a valid token, also the two that are open to guests.
+
+    Authorization is in the platform database, not in the token: each operation lists in `x-qopt-roles` the roles
+    that may call it (`GUEST` = no sign-in needed, `SCRIPT_CLIENT` = any token of `qopt-scripts`). Rights add up.
+    There is no project membership: every user with a role sees every project.
+
+    ## Personal data
+    Other users appear by masked name ("D. K.") and masked e-mail (`d***@example.org`); only the caller's own row is
+    shown in full.
 servers:
   - url: /api/v1
     description: Same origin as the single page application
 tags:
   - name: session
-    description: Current user; sign-in and sign-out are outside the API (see the description above)
+    description: The signed-in user. Sign-in and sign-out are browser navigations outside the API.
   - name: projects
-    description: Connected applications (table `project`), SCR-02 to SCR-04
-  - name: problems
-    description: Detected problems (tables `problem`, `problem_detection`, evidence tables), SCR-05, SCR-06
-  - name: suggestions
-    description: Recommendations and decisions (tables `recommendation*`), SCR-09, SCR-10
-  - name: verifications
-    description: Replay jobs and results (tables `verification_*`), SCR-07 to SCR-09, SCR-11
-  - name: snapshots
-    description: Database copies (table `database_snapshot`), SCR-12
-  - name: users
-    description: Users and roles (tables `user_account`, `user_role`, `role`), SCR-13
+    description: Connected applications and their access keys (screens SCR-02 to SCR-04)
   - name: analyses
-    description: Analysis runs (table `analysis_run`) on demand, for experiment scripts
+    description: Analysis runs on demand, used by experiment scripts
+  - name: problems
+    description: Detected problems with their evidence (SCR-05, SCR-06)
+  - name: suggestions
+    description: Suggested fixes and decisions about them (SCR-09, SCR-10)
+  - name: verifications
+    description: Replay jobs that measure a suggestion, and their results (SCR-07 to SCR-09, SCR-11)
+  - name: snapshots
+    description: Database copies (pg_dump files) used by the replay and the analysis (SCR-12)
+  - name: users
+    description: User accounts and roles (SCR-13)
 
 security:
   - session: []
@@ -68,9 +75,13 @@ paths:
     get:
       tags: [session]
       operationId: getSession
-      summary: Current user
-      description: Asked once when the application starts. A guest is the normal case, not an error, so it gets 204.
+      summary: Get the signed-in user
+      description: |
+        Tells whether a session exists and who is signed in; the single page application asks once when it starts.
+        A guest is the normal case, not an error, so it gets 204. The account is read from the database on every call,
+        so a role change is visible at once; an account deactivated since sign-in also gets 204.
       security: []
+      x-qopt-roles: [GUEST]
       responses:
         '200':
           description: Signed in
@@ -78,12 +89,19 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CurrentUser' }
         '204':
-          description: Not signed in (guest); the client shows SCR-01
+          description: Not signed in (guest); the client shows its sign-in page (SCR-01)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /projects:
     get:
       tags: [projects]
       operationId: listProjects
-      summary: Projects the user belongs to (SCR-02)
+      summary: List projects
+      description: All registered projects with their list figures, ordered by name ignoring case, then id. Not paged.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Projects
@@ -93,10 +111,18 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ProjectSummary' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '500': { $ref: '#/components/responses/InternalError' }
     post:
       tags: [projects]
       operationId: registerProject
-      summary: Register a project and get its access key once (SCR-03, ADMINISTRATOR)
+      summary: Register a project
+      description: |
+        Creates a project with a new access key and returns the plain key once, with the four collector settings to
+        paste into the monitored application. Surrounding spaces of the name are removed; a name that is already used
+        in any letter case is refused. The response carries `Location` and `Cache-Control: no-store`.
+      x-qopt-roles: [ADMINISTRATOR]
       requestBody:
         required: true
         content:
@@ -110,28 +136,40 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RegisteredProject' }
               example:
-                project: { id: 3, name: Spring PetClinic, queriesLast24h: 0, openProblems: 0, registeredAt: '2026-11-24T09:12:00Z' }
-                accessKey: qopt_EXAMPLE-NOT-A-REAL-KEY-3f9a
+                project:
+                  id: 4
+                  name: Spring PetClinic
+                  queriesLast24h: 0
+                  openProblems: 0
+                  registeredAt: '2026-11-24T09:12:00Z'
+                  hasSnapshot: false
+                accessKey: EXAMPLE-not-a-real-key-0000000000000000003f9a
                 settings:
                   - qopt.enabled=true
-                  - qopt.token=<access key>
-                  - qopt.collector-url=https://qopt.example.org
-                  - qopt.app-packages=org.springframework.samples.petclinic
+                  - qopt.token=EXAMPLE-not-a-real-key-0000000000000000003f9a
+                  - qopt.collector-url=<platform address>
+                  - qopt.app-packages=<base package of your application>
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
-          description: 'Name already used in any letter case (code `PROJECT_NAME_TAKEN`, ERR-03)'
+          description: Name already used in any letter case (code `PROJECT_NAME_TAKEN` with `projectName`, ERR-03)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [projects]
       operationId: getProject
-      summary: One project
+      summary: Get a project
+      description: One project with the same figures as in the project list.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Project
@@ -139,14 +177,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectSummary' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/connection:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [projects]
       operationId: getConnection
-      summary: Connection status, polled every 5 seconds by SCR-04
+      summary: Get the connection status
+      description: |
+        Whether the collector of the application has sent statements, and how many. The single page application
+        polls it every 5 seconds after registration (SCR-04). Computed on every call, not cached. The counts cover all
+        statements ever received for the project, with any key.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Status
@@ -162,14 +209,22 @@ paths:
                 tokenHint: 3f9a
                 tokenCreatedAt: '2026-11-24T09:12:00Z'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/access-key:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
       tags: [projects]
       operationId: createAccessKey
-      summary: Replace the access key; the old one stops working at once (C-02, ADMINISTRATOR)
+      summary: Replace the access key
+      description: |
+        Creates a new access key and returns it once (`Cache-Control: no-store`); the old key stops working (C-02).
+        The event `ProjectKeyRotated` tells `qopt-ingest` to drop its cached digest of the old key. No request body.
+      x-qopt-roles: [ADMINISTRATOR]
       responses:
         '201':
           description: New key, shown once
@@ -179,16 +234,22 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/analyses:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
       tags: [analyses]
       operationId: startAnalysis
-      summary: Request an analysis of the collected queries (ADMINISTRATOR or the experiment script client)
+      summary: Request an analysis
       description: |
-        The analysis runs asynchronously in the worker (ADR 0018); poll `GET /projects/{projectId}/analyses/latest`
-        until a run newer than `requestedAt` appears.
+        Asks the worker to analyse the collected statements of the project now (event `AnalysisRequested`, ADR 0018).
+        Nothing is stored by this call and it is answered at once; the analysis runs asynchronously. Poll
+        `GET /projects/{projectId}/analyses/latest` until a run with `startedAt` after `requestedAt` appears. Allowed
+        for administrators and for any token of the experiment script client.
+      x-qopt-roles: [ADMINISTRATOR, SCRIPT_CLIENT]
       responses:
         '202':
           description: Accepted; the analysis is requested
@@ -198,13 +259,20 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/analyses/latest:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [analyses]
       operationId: getLatestAnalysis
-      summary: Summary of the latest analysis run of the project
+      summary: Get the latest analysis run
+      description: |
+        The newest finished analysis run of the project. Cached per project until the next run completes, at most
+        5 minutes.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Latest analysis
@@ -212,21 +280,28 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AnalysisSummary' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: Unknown project, or no analysis has run yet (code `NOT_FOUND`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/endpoints:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [problems]
       operationId: listEndpoints
-      summary: Endpoints with collected queries, for the Endpoint filter
+      summary: List endpoints
+      description: >-
+        Names of all endpoints with recorded statements ("METHOD route"), sorted by name, for the Endpoint filter.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
-          description: Endpoints, e.g. "GET /owners"
+          description: Endpoint names
           content:
             application/json:
               schema:
@@ -234,42 +309,82 @@ paths:
                 items: { type: string }
               example: ['GET /owners', 'GET /owners/{ownerId}', 'GET /vets.html']
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/problems:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [problems]
       operationId: listProblems
-      summary: Problems of the latest analysis (SCR-05)
-      description: Filtering, search and sorting are also done by the client on the returned page (at most a few
-        hundred rows per project in the MVP); the parameters let the server do it when lists grow.
+      summary: List problems
+      description: |
+        Problems of the project, each with the figures of the latest analysis run that detected it (SCR-05). Filtering,
+        search, sorting and paging are done by the server. `period` is always applied: a problem last detected more
+        than 30 days ago is not listed.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       parameters:
-        - { name: endpoint, in: query, schema: { type: string } }
-        - { name: type, in: query, schema: { $ref: '#/components/schemas/ProblemType' } }
-        - { name: status, in: query, schema: { type: string, enum: [OPEN, NOT_DETECTED, ALL], default: OPEN } }
-        - { name: period, in: query, schema: { $ref: '#/components/schemas/Period' } }
-        - { name: q, in: query, description: 'Search in title, place in code and query text', schema: { type: string } }
-        - { name: sort, in: query, schema: { type: string, enum: [share, calls], default: share } }
-        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
+        - name: endpoint
+          in: query
+          description: Only problems of this endpoint, compared exactly ("GET /owners"); blank means all
+          schema: { type: string }
+        - name: type
+          in: query
+          description: Only problems of this type
+          schema: { $ref: '#/components/schemas/ProblemType' }
+        - name: status
+          in: query
+          description: Only problems with this status; ALL turns the filter off
+          schema: { type: string, enum: [OPEN, NOT_DETECTED, ALL], default: OPEN }
+        - name: period
+          in: query
+          description: Only problems detected within this period before the request
+          schema: { $ref: '#/components/schemas/Period' }
+        - name: q
+          in: query
+          description: |
+            Case-insensitive substring search in the normalized SQL, the endpoint name, the class name and the method
+            name; blank means no search
+          schema: { type: string }
+        - name: sort
+          in: query
+          description: Sort key; `share` sorts by share of time, then calls, `calls` by calls, then share of time
+          schema: { type: string, enum: [share, calls], default: share }
+        - name: order
+          in: query
+          description: Direction of both sort keys; the problem id ascending breaks ties
+          schema: { type: string, enum: [asc, desc], default: desc }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
         '200':
-          description: Problems
+          description: One page of problems
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProblemList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /problems/{problemId}:
-    parameters: [{ name: problemId, in: path, required: true, schema: { type: integer, format: int64 } }]
+    parameters:
+      - name: problemId
+        in: path
+        required: true
+        description: Id of the problem
+        schema: { type: integer, format: int64 }
     get:
       tags: [problems]
       operationId: getProblem
-      summary: Problem details with suggestions (SCR-06)
+      summary: Get a problem
+      description: A problem with its evidence and all its suggestions, each with its status history (SCR-06).
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Problem
@@ -277,35 +392,57 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProblemDetail' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/suggestions:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [suggestions]
       operationId: listSuggestions
-      summary: Suggestions (SCR-10)
+      summary: List suggestions
+      description: |
+        Suggestions of the project ordered by id (SCR-10). Every filter is optional and exact. An unknown project gives
+        an empty page, not 404.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       parameters:
-        - { name: status, in: query, schema: { $ref: '#/components/schemas/SuggestionStatus' } }
-        - { name: kind, in: query, schema: { $ref: '#/components/schemas/SuggestionKind' } }
-        - { name: verdict, in: query, schema: { $ref: '#/components/schemas/Verdict' } }
+        - name: status
+          in: query
+          description: Only suggestions with this status
+          schema: { $ref: '#/components/schemas/SuggestionStatus' }
+        - name: kind
+          in: query
+          description: Only suggestions of this kind
+          schema: { $ref: '#/components/schemas/SuggestionKind' }
+        - name: verdict
+          in: query
+          description: Only suggestions whose latest finished verification has this verdict; untested ones are left out
+          schema: { $ref: '#/components/schemas/Verdict' }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
         '200':
-          description: Suggestions
+          description: One page of suggestions
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SuggestionList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /suggestions/{suggestionId}:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     get:
       tags: [suggestions]
       operationId: getSuggestion
-      summary: One suggestion with its history
+      summary: Get a suggestion
+      description: One suggestion with its proposed change and status history.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Suggestion
@@ -313,34 +450,51 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Suggestion' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /suggestions/{suggestionId}/decision:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     post:
       tags: [suggestions]
       operationId: decide
-      summary: Accept, reject or reopen (SCR-09, TECH_LEAD)
+      summary: Accept, reject or reopen a suggestion
       description: |
-        `expectedStatus` is the status the client showed; when it differs from the stored status, nothing is
-        written and 409 `DECISION_CONFLICT` is returned (ERR-09). ACCEPT is allowed only for the verdict IMPROVES
-        (I-08); REJECT needs a reason of 10 to 500 characters (V-10, V-11).
+        Records a decision of a tech lead (SCR-09). `expectedStatus` is the status the client showed; concurrent
+        decisions on one suggestion are serialised, and when the stored status differs nothing is written and 409
+        `DECISION_CONFLICT` is returned (ERR-09). The same code is returned when the decision would not change the
+        status or the transition is not allowed. ACCEPT needs the verdict IMPROVES from the latest finished
+        verification (I-08), otherwise 422 `VALIDATION_FAILED` without `fieldErrors`. REJECT needs a reason of 10 to
+        500 characters (V-10, V-11). The status history gets a new row with the user and the reason.
+      x-qopt-roles: [TECH_LEAD]
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/DecisionRequest' }
-            example: { decision: REJECT, reason: Batch size 20 loads too many rows on the vets page., expectedStatus: VERIFIED }
+            example:
+              decision: REJECT
+              reason: Batch size 20 loads too many rows on the vets page.
+              expectedStatus: VERIFIED
       responses:
         '200':
-          description: Stored; the history has a new row
+          description: Stored; the suggestion with its new status and history row
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Suggestion' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
-          description: Someone else decided meanwhile (code `DECISION_CONFLICT`)
+          description: |
+            The stored status differs from `expectedStatus`, the decision would not change it, or the transition is not
+            allowed (code `DECISION_CONFLICT` with `currentStatus`, `decidedAt` and, for a change by a user,
+            `decidedBy`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -352,15 +506,21 @@ paths:
                 decidedBy: A. P.
                 decidedAt: '2026-11-24T10:41:00Z'
                 currentStatus: ACCEPTED
-        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /suggestions/{suggestionId}/verification-options:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     get:
       tags: [verifications]
       operationId: getVerificationOptions
-      summary: Prefilled values for the Verify form (SCR-07)
+      summary: Get the options of the Verify form
+      description: |
+        Prefilled values for starting a verification (SCR-07): the three workload periods with their request counts,
+        the project's database copies and the repetition limits. Request counts are cached per suggestion for at most
+        5 minutes; database copies are read fresh.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Options
@@ -368,14 +528,26 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VerificationOptions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /suggestions/{suggestionId}/verifications:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     post:
       tags: [verifications]
       operationId: startVerification
-      summary: Start a verification (SCR-07; DEVELOPER, TECH_LEAD or DBA)
+      summary: Start a verification
+      description: |
+        Queues a replay job for the suggestion (SCR-07) and publishes `VerificationRequested`; the worker picks it up
+        asynchronously. Poll `GET /verifications/{verificationId}` for the status. Checks in order: the body; the
+        suggestion exists (404); the project has a database copy (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that
+        project and `workloadId` one of the offered ids (422 `FORMAT`); the period has recorded requests
+        (422 `NO_WORKLOAD`); no other job of the suggestion is queued or running (409 `VERIFICATION_RUNNING`). The
+        chosen workload is checked but not stored; the replay uses the recorded load of the suggestion's statement.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
       requestBody:
         required: true
         content:
@@ -388,18 +560,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Verification' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: Role missing (code `FORBIDDEN`, ERR-08)
+          description: Role missing, e.g. an administrator who is not also a developer (code `FORBIDDEN`, ERR-08)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
           description: Already queued or running (code `VERIFICATION_RUNNING` with `runningVerificationId`, ERR-06)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422':
           description: |
             Field errors (V-07 to V-09), no database copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded
@@ -407,31 +582,39 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/verifications:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [verifications]
       operationId: listVerifications
-      summary: Verifications (SCR-11)
+      summary: List verifications
+      description: Verifications of the project, newest first (SCR-11). An unknown project gives an empty page, not 404.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       parameters:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
         '200':
-          description: Verifications, newest first
+          description: One page of verifications, newest first
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VerificationList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /verifications/{verificationId}:
     parameters: [{ $ref: '#/components/parameters/VerificationId' }]
     get:
       tags: [verifications]
       operationId: getVerification
-      summary: Status and progress, polled every 5 seconds (SCR-08)
+      summary: Get a verification
+      description: Status of a verification, read from the database on every call; polled every 5 seconds by SCR-08.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Verification
@@ -439,15 +622,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Verification' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
     patch:
       tags: [verifications]
       operationId: cancelVerification
-      summary: Cancel a queued verification (C-03)
+      summary: Cancel a queued verification
       description: |
-        The only change allowed is the status `CANCELLED` (ADR 0021). Only a QUEUED job can be cancelled; a job that
-        has started gives 409 `VERIFICATION_NOT_CANCELLABLE`. The person who started the verification or a
-        TECH_LEAD may cancel it (UX spec 3.3); others get 403.
+        The only change allowed is the status `CANCELLED` (ADR 0021, C-03). Only a QUEUED job can be cancelled; the
+        change is a compare-and-set, so a job the worker started meanwhile gives 409 `VERIFICATION_NOT_CANCELLABLE`.
+        The person who started the verification or a tech lead may cancel it (UX spec 3.3); others get 403.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
       requestBody:
         required: true
         content:
@@ -460,23 +648,31 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Verification' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
           description: The verification is no longer queued (code `VERIFICATION_NOT_CANCELLABLE`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
               example: { type: about:blank, title: Conflict, status: 409, code: VERIFICATION_NOT_CANCELLABLE }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /verifications/{verificationId}/result:
     parameters: [{ $ref: '#/components/parameters/VerificationId' }]
     get:
       tags: [verifications]
       operationId: getVerificationResult
-      summary: Verdict, numbers and evidence of a finished verification (SCR-09)
+      summary: Get the result of a verification
+      description: |
+        Verdict, statistics, measurements, plans and conditions of a finished verification (SCR-09). A verification
+        without a verdict (any status but DONE) gives 404.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Result
@@ -484,14 +680,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VerificationResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/snapshots:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
       tags: [snapshots]
       operationId: listSnapshots
-      summary: Database copies (SCR-12)
+      summary: List database copies
+      description: Database copies of the project, newest first, and whether the server folder is configured (SCR-12).
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
           description: Database copies
@@ -499,61 +701,96 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SnapshotList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
     post:
       tags: [snapshots]
       operationId: addSnapshot
-      summary: Register a pg_dump file from the server folder (DBA; ADR 0010)
+      summary: Register a database copy
+      description: |
+        Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010);
+        nothing is uploaded. The service checks the file name and the custom-format archive header, hashes the file
+        and stores its name, size, server version and SHA-256. Checks in order: project exists (404); folder
+        configured, name `^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$` and a regular file in the folder (422
+        `SNAPSHOT_NOT_IN_FOLDER`); custom-format archive (422 `SNAPSHOT_FORMAT`); PostgreSQL major version 9 to 18
+        (422 `SNAPSHOT_VERSION`); the same content not yet registered in the project (409 `SNAPSHOT_EXISTS`).
+      x-qopt-roles: [DBA]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              description: The file to register
               required: [fileName]
               properties:
-                fileName: { type: string, maxLength: 255 }
+                fileName:
+                  type: string
+                  maxLength: 255
+                  description: Name of the file directly inside the server folder, without a path; not blank
       responses:
         '201':
           description: Registered
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Snapshot' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
-          description: Same file already registered (code `SNAPSHOT_EXISTS`, ERR-14)
+          description: >-
+            A file with the same content (SHA-256) is already registered in the project (code `SNAPSHOT_EXISTS`, ERR-14)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422':
-          description: 'Not found in the folder (V-16), not a custom-format dump (V-12), unsupported version (ERR-15)'
+          description: |
+            Field errors, file not in the folder or folder not configured (code `SNAPSHOT_NOT_IN_FOLDER`, V-16), not a
+            custom-format dump (code `SNAPSHOT_FORMAT`, V-12) or unsupported server version (code `SNAPSHOT_VERSION`,
+            ERR-15)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /users:
     get:
       tags: [users]
       operationId: listUsers
-      summary: Users (SCR-13, ADMINISTRATOR)
+      summary: List users
+      description: >-
+        User accounts, active first, then by id (SCR-13). Other users are masked; the caller's own row is not.
+      x-qopt-roles: [ADMINISTRATOR]
       parameters:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
         '200':
-          description: Users
+          description: One page of users
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
     post:
       tags: [users]
       operationId: addUser
-      summary: Add a user (ADMINISTRATOR)
+      summary: Add a user
+      description: |
+        Creates the Keycloak account (enabled, e-mail as user name and marked verified, temporary password that must
+        be changed at the first sign-in) and the platform account with its roles. If the platform insert fails, the
+        Keycloak account is deleted again. The password goes to Keycloak only and is never stored or logged by the
+        platform; Keycloak's password policy may refuse it (422 `FORMAT` on `temporaryPassword`).
+      x-qopt-roles: [ADMINISTRATOR]
       requestBody:
         required: true
         content:
@@ -561,26 +798,39 @@ paths:
             schema: { $ref: '#/components/schemas/AddUserRequest' }
       responses:
         '201':
-          description: Added
+          description: Added; the user as shown to the caller (masked)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
-          description: E-mail used in any letter case (code `EMAIL_TAKEN`, ERR-16)
+          description: E-mail used in any letter case in the platform or in Keycloak (code `EMAIL_TAKEN`, ERR-16)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /users/{userId}:
-    parameters: [{ name: userId, in: path, required: true, schema: { type: integer, format: int64 } }]
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        description: Id of the user account
+        schema: { type: integer, format: int64 }
     patch:
       tags: [users]
       operationId: deactivateUser
-      summary: Deactivate a user (C-05, ADMINISTRATOR; not the own account, I-09)
-      description: The only change allowed is `active` set to false (ADR 0021).
+      summary: Deactivate a user
+      description: |
+        The only change allowed is `active` set to false (ADR 0021, C-05). Disables the Keycloak account and the
+        platform account in one step and then ends all sessions of the user. An inactive account is returned
+        unchanged. An administrator cannot deactivate the own account (I-09, 409 `OWN_ACCOUNT`).
+      x-qopt-roles: [ADMINISTRATOR]
       requestBody:
         required: true
         content:
@@ -589,33 +839,44 @@ paths:
             example: { active: false }
       responses:
         '200':
-          description: Deactivated
+          description: Deactivated; the user as shown to the caller (masked)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
           description: Own account (code `OWN_ACCOUNT`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /roles:
     get:
       tags: [users]
       operationId: listRoles
-      summary: Roles
+      summary: List roles
+      description: The four roles with their names and descriptions, in the order of the role table. Open to guests.
+      security: []
+      x-qopt-roles: [GUEST]
       responses:
         '200':
-          description: Roles (reference table `role`)
+          description: Roles
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/RoleInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
 components:
   securitySchemes:
@@ -623,28 +884,35 @@ components:
       type: apiKey
       in: cookie
       name: SESSION
-      description: Session cookie (HttpOnly, Secure, SameSite=Lax) set after the Keycloak sign-in (ADR 0019).
+      description: |
+        Session cookie (HttpOnly, Secure, SameSite=Lax) set by `qopt-api` after the Keycloak sign-in (ADR 0019).
+        State-changing requests also need the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie.
     bearer:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token issued by Keycloak (realm `qopt`, client `qopt-scripts`) for experiment scripts.
+      description: |
+        Access token issued by Keycloak (realm `qopt`) to the client `qopt-scripts` with the client credentials grant,
+        for experiment scripts. Its service account must be linked to an active platform account.
 
   parameters:
     ProjectId:
       name: projectId
       in: path
       required: true
+      description: Id of the project
       schema: { type: integer, format: int64 }
     SuggestionId:
       name: suggestionId
       in: path
       required: true
+      description: Id of the suggestion
       schema: { type: integer, format: int64 }
     VerificationId:
       name: verificationId
       in: path
       required: true
+      description: Id of the verification
       schema: { type: integer, format: int64 }
     Page:
       name: page
@@ -659,22 +927,28 @@ components:
 
   responses:
     Unauthorized:
-      description: Not signed in or session ended (code `UNAUTHENTICATED`); the client opens SCR-01 with I-02
+      description: |
+        Not signed in, session ended, or a bearer token that is missing, expired or not issued to `qopt-scripts`
+        (code `UNAUTHENTICATED`); the client opens its sign-in page (SCR-01, I-02)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: Role missing (code `FORBIDDEN`); the client shows SCR-14 ERR-17
+      description: |
+        Role missing or CSRF token missing on a state-changing request (code `FORBIDDEN`, SCR-14 ERR-17), or a bearer
+        token of a deactivated account (code `ACCOUNT_DEACTIVATED`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     NotFound:
-      description: Unknown id or not in the user's projects (code `NOT_FOUND`); SCR-14 ERR-18
+      description: Unknown id (code `NOT_FOUND`, SCR-14 ERR-18)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     ValidationFailed:
-      description: Field errors in the body or the query parameters (code `VALIDATION_FAILED`)
+      description: |
+        Field errors in the body or in the path or query parameters, including a path id that is not a number
+        (code `VALIDATION_FAILED` with `fieldErrors`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -684,417 +958,1031 @@ components:
             status: 422
             code: VALIDATION_FAILED
             fieldErrors: [{ field: name, code: REQUIRED }]
+    MalformedRequest:
+      description: The body is not JSON at all (code `MALFORMED_REQUEST`); a JSON value of the wrong type is a 422
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotAcceptable:
+      description: The `Accept` header excludes `application/json` (code `NOT_ACCEPTABLE`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: The `Content-Type` of the body is not `application/json` (code `UNSUPPORTED_MEDIA_TYPE`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InternalError:
+      description: |
+        Unexpected server error (code `INTERNAL`). The body has no exception text; quote `reference` when reporting it,
+        it is the trace id in the server logs.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
 
   schemas:
     Problem:
       type: object
-      description: RFC 9457 Problem Details with a stable code
+      description: RFC 9457 Problem Details with a stable code. The HTTP status is fixed per code.
       required: [status, code]
       properties:
-        type: { type: string }
-        title: { type: string }
-        status: { type: integer }
+        type:
+          type: string
+          description: 'RFC 9457 problem type; always `about:blank`'
+        title:
+          type: string
+          description: 'HTTP reason phrase of the status, e.g. "Conflict"'
+        status:
+          type: integer
+          description: 'HTTP status code, repeated in the body'
         code:
           type: string
+          description: |
+            Stable error code; the client maps it to its own text. The server never sends interface text.
+
+            | Code | Status | Meaning |
+            |---|---|---|
+            | `UNAUTHENTICATED` | 401 | Not signed in, session ended, or bearer token refused |
+            | `ACCOUNT_DEACTIVATED` | 403 | The account was deactivated |
+            | `FORBIDDEN` | 403 | Role missing, not the own verification, or CSRF token missing |
+            | `NOT_FOUND` | 404 | Unknown id, or no such resource yet |
+            | `METHOD_NOT_ALLOWED` | 405 | Method not supported by the resource |
+            | `NOT_ACCEPTABLE` | 406 | `Accept` excludes JSON |
+            | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not `application/json` |
+            | `MALFORMED_REQUEST` | 400 | Body is not JSON |
+            | `VALIDATION_FAILED` | 422 | Field errors, see `fieldErrors` |
+            | `PROJECT_NAME_TAKEN` | 409 | Project name used in any letter case |
+            | `DECISION_CONFLICT` | 409 | Status changed meanwhile, or the decision does not apply |
+            | `VERIFICATION_RUNNING` | 409 | A verification of the suggestion is queued or running |
+            | `VERIFICATION_NOT_CANCELLABLE` | 409 | The verification is no longer queued |
+            | `SNAPSHOT_EXISTS` | 409 | The same dump content is already registered |
+            | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
+            | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account |
+            | `NO_SNAPSHOT` | 422 | The project has no database copy |
+            | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
+            | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
+            | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
+            | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
+            | `INTERNAL` | 500 | Unexpected error; see `reference` |
           enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
             METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN,
             DECISION_CONFLICT, VERIFICATION_RUNNING, VERIFICATION_NOT_CANCELLABLE, NO_SNAPSHOT, NO_WORKLOAD,
             SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT,
             INTERNAL]
-        detail: { type: string }
-        reference: { type: string, description: 'Reference shown on SCR-14 ERR-19, e.g. 7F3A-21C9' }
+        detail:
+          type: string
+          description: Optional short technical text for developers; never interface text or personal data
+        reference:
+          type: string
+          description: |
+            Short trace id of the request, e.g. `7F3A-21C9`, also in the `X-Trace-Id` response header and the server
+            logs; shown on SCR-14 ERR-19
         fieldErrors:
           type: array
+          description: Only with `VALIDATION_FAILED`; left out when no single field is at fault
           items:
             type: object
+            description: One invalid field
             required: [field, code]
             properties:
-              field: { type: string }
-              code: { type: string, enum: [REQUIRED, FORMAT, TOO_LONG, TOO_SHORT, OUT_OF_RANGE] }
-        runningVerificationId: { type: integer, format: int64 }
-        decidedBy: { type: string }
-        decidedAt: { type: string, format: date-time }
-        currentStatus: { $ref: '#/components/schemas/SuggestionStatus' }
-        projectName: { type: string }
+              field:
+                type: string
+                description: Path of the body property (`a.b[0].c`) or name of the path or query parameter
+              code:
+                type: string
+                description: |
+                  `REQUIRED` missing or blank; `FORMAT` wrong type, value or form; `TOO_LONG` / `TOO_SHORT` length
+                  outside the limits; `OUT_OF_RANGE` number outside the limits
+                enum: [REQUIRED, FORMAT, TOO_LONG, TOO_SHORT, OUT_OF_RANGE]
+        runningVerificationId:
+          type: integer
+          format: int64
+          description: With `VERIFICATION_RUNNING`, the id of the queued or running verification
+        decidedBy:
+          type: string
+          description: With `DECISION_CONFLICT`, masked name of the user who made the last status change
+        decidedAt:
+          type: string
+          format: date-time
+          description: With `DECISION_CONFLICT`, time of the last status change
+        currentStatus:
+          $ref: '#/components/schemas/SuggestionStatus'
+          description: With `DECISION_CONFLICT`, the stored status of the suggestion
+        projectName:
+          type: string
+          description: With `PROJECT_NAME_TAKEN`, the requested name after removing surrounding spaces
 
     Role:
       type: string
+      description: |
+        Platform role (table `role`). DEVELOPER reads and verifies, TECH_LEAD also decides, DBA registers database
+        copies, ADMINISTRATOR manages projects, keys and users. Rights add up.
       enum: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
     RoleInfo:
       type: object
+      description: A role with its display texts
       required: [code, name, description]
       properties:
-        code: { $ref: '#/components/schemas/Role' }
-        name: { type: string }
-        description: { type: string }
+        code:
+          $ref: '#/components/schemas/Role'
+          description: 'Role code'
+        name:
+          type: string
+          description: 'Display name of the role'
+        description:
+          type: string
+          description: 'What the role may do'
 
     PageInfo:
       type: object
       description: Position of a returned page in the whole list
       required: [number, size, totalElements, totalPages]
       properties:
-        number: { type: integer, minimum: 0 }
-        size: { type: integer, minimum: 1, maximum: 200 }
-        totalElements: { type: integer, format: int64, minimum: 0 }
-        totalPages: { type: integer, minimum: 0 }
+        number:
+          type: integer
+          minimum: 0
+          description: 'Page number as requested, from 0'
+        size:
+          type: integer
+          minimum: 1
+          maximum: 200
+          description: 'Page size as requested'
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Number of items that match the filters'
+        totalPages:
+          type: integer
+          minimum: 0
+          description: 'Number of pages: totalElements / size, rounded up'
     CurrentUser:
       type: object
+      description: The signed-in user
       required: [id, displayName, email, roles]
       properties:
-        id: { type: integer, format: int64 }
-        displayName: { type: string, description: 'Masked name, e.g. "A. P."' }
-        email: { type: string }
-        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
-        lastProjectId: { type: [integer, 'null'], format: int64 }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the user account'
+        displayName:
+          type: string
+          description: 'Masked name: first letter of each word, e.g. "A. P."'
+        email:
+          type: string
+          description: 'E-mail address of the account, not masked'
+        roles:
+          type: array
+          description: Current roles, in alphabetical order
+          items: { $ref: '#/components/schemas/Role' }
+        lastProjectId:
+          type: [integer, 'null']
+          format: int64
+          description: Reserved for the last opened project; always null (not stored yet)
 
     ProjectSummary:
       type: object
-      required: [id, name, queriesLast24h, openProblems, registeredAt]
+      description: A connected application with its list figures
+      required: [id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot]
       properties:
-        id: { type: integer, format: int64 }
-        name: { type: string, maxLength: 100 }
-        queriesLast24h: { type: integer }
-        openProblems: { type: integer }
-        registeredAt: { type: string, format: date-time }
-        hasSnapshot: { type: boolean }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the project'
+        name:
+          type: string
+          maxLength: 100
+          description: 'Name, unique in any letter case'
+        queriesLast24h:
+          type: integer
+          description: 'Statements received whose start time is within the last 24 hours'
+        openProblems:
+          type: integer
+          description: 'Problems with status OPEN'
+        registeredAt:
+          type: string
+          format: date-time
+          description: 'When the project was registered'
+        hasSnapshot:
+          type: boolean
+          description: 'True when at least one database copy is registered'
     RegisterProjectRequest:
       type: object
+      description: A new project
       required: [name]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Name of the project; not blank, surrounding spaces are removed
     RegisteredProject:
       type: object
+      description: A project with its new access key, shown once
       required: [project, accessKey, settings]
       properties:
-        project: { $ref: '#/components/schemas/ProjectSummary' }
-        accessKey: { type: string, description: 'Plain access key, returned once and never stored' }
-        settings: { type: array, items: { type: string } }
+        project:
+          $ref: '#/components/schemas/ProjectSummary'
+          description: 'The project'
+        accessKey:
+          type: string
+          description: |
+            Plain access key, returned only here: 32 random bytes in base64url without padding (43 characters). The
+            platform stores its SHA-256 digest and last four characters. Treat it as a secret.
+        settings:
+          type: array
+          description: |
+            The four collector properties for the monitored application, in this order: `qopt.enabled=true`,
+            `qopt.token=<access key>`, `qopt.collector-url=<public address of the platform>` (`<platform address>`
+            when the server does not know it) and `qopt.app-packages=<base package of your application>`
+          items: { type: string }
     ConnectionStatus:
       type: object
+      description: Whether the collector of the application is sending statements
       required: [state, waitingSince, queries, endpoints, tokenCreatedAt]
       properties:
-        state: { type: string, enum: [WAITING, RECEIVING] }
-        waitingSince: { type: string, format: date-time }
-        firstQueryAt: { type: [string, 'null'], format: date-time }
-        queries: { type: integer }
-        endpoints: { type: integer }
-        tokenHint: { type: [string, 'null'], description: Last 4 characters of the key }
-        tokenCreatedAt: { type: string, format: date-time }
+        state:
+          type: string
+          enum: [WAITING, RECEIVING]
+          description: RECEIVING once any statement was received for the project, with any key; WAITING before
+        waitingSince:
+          type: string
+          format: date-time
+          description: 'Creation time of the current key; equals tokenCreatedAt'
+        firstQueryAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Start of the earliest received statement; null before'
+        queries:
+          type: integer
+          description: 'All statements received for the project'
+        endpoints:
+          type: integer
+          description: 'Distinct endpoints recorded for the project'
+        tokenHint:
+          type: [string, 'null']
+          description: 'Last 4 characters of the current key; null for keys created before it was stored'
+        tokenCreatedAt:
+          type: string
+          format: date-time
+          description: 'When the current key was created'
 
     ProblemType:
       type: string
+      description: >-
+        N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table
       enum: [N_PLUS_ONE, FULL_SCAN]
     ProblemStatus:
       type: string
+      description: OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
       enum: [OPEN, NOT_DETECTED]
     Period:
       type: string
+      description: The last 24 hours, 7 days or 30 days before the request
       enum: [24h, 7d, 30d]
       default: 24h
     ProblemSummary:
       type: object
-      required: [id, type, status, title, summary, endpoint, calls, shareOfTime, lastDetectedAt]
+      description: One row of the problem list, with the figures of the latest analysis run that detected the problem
+      required: [id, type, status, title, summary, endpoint, calls, shareOfTime, totalDurationMs, lastDetectedAt]
       properties:
-        id: { type: integer, format: int64 }
-        type: { $ref: '#/components/schemas/ProblemType' }
-        status: { $ref: '#/components/schemas/ProblemStatus' }
-        title: { type: string }
-        summary: { type: string }
-        endpoint: { type: [string, 'null'] }
-        placeInCode: { type: [string, 'null'], description: 'e.g. OwnerController.processFindForm()' }
-        calls: { type: integer }
-        shareOfTime: { type: number, minimum: 0, maximum: 1 }
-        totalDurationMs: { type: number }
-        lastDetectedAt: { type: string, format: date-time }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the problem'
+        type:
+          $ref: '#/components/schemas/ProblemType'
+          description: 'Kind of problem'
+        status:
+          $ref: '#/components/schemas/ProblemStatus'
+          description: 'Detection status'
+        title:
+          type: string
+          description: 'Built by the server, e.g. "Repeated queries on pets" or "Full scan of owners"'
+        summary:
+          type: string
+          description: 'Built by the server, e.g. "11 repeated queries per request"'
+        endpoint:
+          type: [string, 'null']
+          description: '"METHOD route" of the requests that ran the statement; null outside a request'
+        placeInCode:
+          type: [string, 'null']
+          description: 'Recorded application frame, e.g. OwnerController.processFindForm(); null when none'
+        calls:
+          type: integer
+          description: 'Executions of the statement counted by that run'
+        shareOfTime:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: 'Share of the endpoint''s database time taken by the statement'
+        totalDurationMs:
+          type: number
+          description: 'Sum of the statement''s execution times in that run, in milliseconds'
+        lastDetectedAt:
+          type: string
+          format: date-time
+          description: 'When an analysis last detected the problem'
     ProblemList:
       type: object
+      description: One page of problems with the state of the project's data
       required: [items, hasQueries, fullScanSkipped]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/ProblemSummary' } }
-        hasQueries: { type: boolean, description: False = nothing collected yet (E-03) }
-        fullScanSkipped: { type: boolean, description: True = latest analysis had no database copy (I-03) }
-        page: { $ref: '#/components/schemas/PageInfo' }
+        items:
+          type: array
+          description: 'Problems of the page'
+          items: { $ref: '#/components/schemas/ProblemSummary' }
+        hasQueries:
+          type: boolean
+          description: 'False when no statement was ever received for the project (E-03)'
+        fullScanSkipped:
+          type: boolean
+          description: >-
+            True when the latest analysis could not check full scans because no analysis database was available (I-03)
+        page:
+          $ref: '#/components/schemas/PageInfo'
+          description: 'Position of the page'
     ProblemDetail:
+      description: A problem with its query, evidence and suggestions
       allOf:
         - $ref: '#/components/schemas/ProblemSummary'
         - type: object
-          required: [projectId, query, callPath, suggestions]
+          required: [projectId, query, isReadQuery, callPath, suggestions]
           properties:
-            projectId: { type: integer, format: int64 }
-            query: { type: string, description: Normalized SQL without values }
-            isReadQuery: { type: boolean }
-            callPath: { type: array, items: { type: string } }
-            nPlusOne: { $ref: '#/components/schemas/NPlusOneEvidence' }
-            fullScan: { $ref: '#/components/schemas/FullScanEvidence' }
-            suggestions: { type: array, items: { $ref: '#/components/schemas/Suggestion' } }
-            noSuggestionReason: { type: [string, 'null'] }
+            projectId:
+              type: integer
+              format: int64
+              description: 'Id of the project'
+            query:
+              type: string
+              description: 'Normalized SQL of the statement, without values'
+            isReadQuery:
+              type: boolean
+              description: 'True when the statement starts with SELECT or WITH'
+            callPath:
+              type: array
+              description: 'Place in code as one entry, or empty'
+              items: { type: string }
+            nPlusOne:
+              $ref: '#/components/schemas/NPlusOneEvidence'
+              description: 'Present only for N_PLUS_ONE problems'
+            fullScan:
+              $ref: '#/components/schemas/FullScanEvidence'
+              description: 'Present only for FULL_SCAN problems with evidence'
+            suggestions:
+              type: array
+              description: 'All suggestions of the problem, by id'
+              items: { $ref: '#/components/schemas/Suggestion' }
+            noSuggestionReason:
+              type: [string, 'null']
+              description: 'Reserved; always null'
     NPlusOneEvidence:
       type: object
+      description: Evidence of an N+1 problem from a sample request of the same endpoint
       required: [repeated, queriesInRequest, threshold, sequence]
       properties:
-        repeated: { type: integer }
-        queriesInRequest: { type: integer }
-        threshold: { type: integer }
-        affectedRequests: { type: integer }
+        repeated:
+          type: integer
+          description: 'Largest number of executions of the statement in one request'
+        queriesInRequest:
+          type: integer
+          description: 'Statements in the sample request; 0 when no request was recorded'
+        threshold:
+          type: integer
+          description: 'Repeats per request that make an N+1 problem in the detecting run'
+        affectedRequests:
+          type: integer
+          description: 'Requests that showed the pattern; left out when unknown'
         sequence:
           type: array
-          description: One entry per query of a typical request, true = repeated query
+          description: >-
+            One entry per statement of the sample request in execution order, true = the repeated statement; at most 200
           items: { type: boolean }
     FullScanEvidence:
       type: object
+      description: Planner estimates of a sequential scan, from EXPLAIN on a database copy
       required: [table, tableRows, planRows]
       properties:
-        table: { type: string }
-        tableRows: { type: number }
-        planRows: { type: number }
-        filter: { type: [string, 'null'] }
-        plan: { type: string }
+        table:
+          type: string
+          description: 'Scanned table, without schema'
+        tableRows:
+          type: number
+          description: 'Estimated rows of the table'
+        planRows:
+          type: number
+          description: 'Estimated rows returned by the scan'
+        filter:
+          type: [string, 'null']
+          description: 'Filter condition of the scan; null when none'
+        plan:
+          type: string
+          description: 'Reserved; not sent'
 
     SuggestionKind:
       type: string
+      description: >-
+        CREATE_INDEX = add an index; N_PLUS_ONE_FIX = change the ORM mapping or query; QUERY_REWRITE = rewrite the SQL
       enum: [CREATE_INDEX, N_PLUS_ONE_FIX, QUERY_REWRITE]
     SuggestionStatus:
       type: string
-      description: 'UNVERIFIED = "Not tested", VERIFIED = "Tested"'
+      description: |
+        UNVERIFIED = "Not tested", VERIFIED = "Tested". Allowed changes: UNVERIFIED to VERIFIED or REJECTED, VERIFIED to
+        ACCEPTED or REJECTED, ACCEPTED to VERIFIED, REJECTED to UNVERIFIED
       enum: [UNVERIFIED, VERIFIED, ACCEPTED, REJECTED]
     Verdict:
       type: string
+      description: |
+        Outcome of a verification (ADR 0006): IMPROVES, NEUTRAL or DEGRADES from the confidence interval of the time
+        ratio against the neutral zone; INCONCLUSIVE when the interval is too wide or the baseline too noisy
       enum: [IMPROVES, NEUTRAL, DEGRADES, INCONCLUSIVE]
     StatusChange:
       type: object
+      description: One row of the status history, oldest first
       required: [newStatus, changedAt]
       properties:
-        oldStatus: { oneOf: [{ $ref: '#/components/schemas/SuggestionStatus' }, { type: 'null' }] }
-        newStatus: { $ref: '#/components/schemas/SuggestionStatus' }
-        changedAt: { type: string, format: date-time }
-        changedBy: { type: [string, 'null'], description: Masked name; null = system }
-        reason: { type: [string, 'null'] }
+        oldStatus:
+          description: Status before; null for the first row
+          oneOf: [{ $ref: '#/components/schemas/SuggestionStatus' }, { type: 'null' }]
+        newStatus:
+          $ref: '#/components/schemas/SuggestionStatus'
+          description: 'Status after'
+        changedAt:
+          type: string
+          format: date-time
+          description: 'When the status changed'
+        changedBy:
+          type: [string, 'null']
+          description: 'Masked name of the user; null = the system'
+        reason:
+          type: [string, 'null']
+          description: 'Reason given with the decision; null when none'
     SuggestionSummary:
       type: object
+      description: One row of the suggestion list
       required: [id, problemId, problemTitle, kind, status, title]
       properties:
-        id: { type: integer, format: int64 }
-        problemId: { type: integer, format: int64 }
-        problemTitle: { type: string }
-        kind: { $ref: '#/components/schemas/SuggestionKind' }
-        status: { $ref: '#/components/schemas/SuggestionStatus' }
-        title: { type: string }
-        verdict: { oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }] }
-        speedup: { type: [number, 'null'] }
-        lastVerificationId: { type: [integer, 'null'], format: int64 }
-        lastTestedAt: { type: [string, 'null'], format: date-time }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the suggestion'
+        problemId:
+          type: integer
+          format: int64
+          description: 'Id of the problem it fixes'
+        problemTitle:
+          type: string
+          description: 'Title of that problem'
+        kind:
+          $ref: '#/components/schemas/SuggestionKind'
+          description: 'Kind of change'
+        status:
+          $ref: '#/components/schemas/SuggestionStatus'
+          description: 'Current status'
+        title:
+          type: string
+          description: 'One-line summary of the suggestion'
+        verdict:
+          description: Verdict of the latest finished verification; null when never tested
+          oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }]
+        speedup:
+          type: [number, 'null']
+          description: 'Time before / after of that verification; above 1 = faster'
+        lastVerificationId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Newest verification in any status; null when none'
+        lastTestedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When the latest finished verification ended'
     SuggestionList:
       type: object
+      description: One page of suggestions
       required: [items]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/SuggestionSummary' } }
-        page: { $ref: '#/components/schemas/PageInfo' }
+        items:
+          type: array
+          description: 'Suggestions of the page'
+          items: { $ref: '#/components/schemas/SuggestionSummary' }
+        page:
+          $ref: '#/components/schemas/PageInfo'
+          description: 'Position of the page'
     Suggestion:
+      description: A suggestion with its proposed change and history
       allOf:
         - $ref: '#/components/schemas/SuggestionSummary'
         - type: object
           required: [change, changesData, history]
           properties:
-            change: { type: string, description: 'Short change, e.g. @BatchSize(size = 20) on Pet.visits' }
-            diff: { type: string, description: Unified diff of the proposed change }
-            expectedEffect: { type: [string, 'null'] }
-            changesData: { type: boolean, description: True = not a read query; Verify disabled (I-06) }
-            runningVerificationId: { type: [integer, 'null'], format: int64 }
-            history: { type: array, items: { $ref: '#/components/schemas/StatusChange' } }
+            change:
+              type: string
+              description: 'The change in one line, e.g. "@BatchSize(size = 20) on Pet.visits" or the index DDL'
+            diff:
+              type: [string, 'null']
+              description: |
+                Lines added (`+`) and removed (`-`) by the change, without file headers; may be empty. Null inside a
+                verification result
+            expectedEffect:
+              type: [string, 'null']
+              description: 'Explanation of a query rewrite; null for other kinds'
+            changesData:
+              type: boolean
+              description: 'True when the statement is not a read query (I-06); the client disables Verify'
+            runningVerificationId:
+              type: [integer, 'null']
+              format: int64
+              description: 'Id of a queued or running verification; null when none'
+            history:
+              type: array
+              description: 'Status history, oldest first'
+              items: { $ref: '#/components/schemas/StatusChange' }
     DecisionRequest:
       type: object
+      description: A decision about a suggestion
       required: [decision, expectedStatus]
       properties:
-        decision: { type: string, enum: [ACCEPT, REJECT, REOPEN] }
-        reason: { type: string, maxLength: 500 }
-        expectedStatus: { $ref: '#/components/schemas/SuggestionStatus' }
+        decision:
+          type: string
+          enum: [ACCEPT, REJECT, REOPEN]
+          description: >-
+            ACCEPT sets ACCEPTED; REJECT sets REJECTED; REOPEN sets VERIFIED from ACCEPTED and UNVERIFIED otherwise
+        reason:
+          type: string
+          maxLength: 500
+          description: Required for REJECT with at least 10 characters after trimming; optional otherwise
+        expectedStatus:
+          $ref: '#/components/schemas/SuggestionStatus'
+          description: 'The status the client showed'
 
     Workload:
       type: object
+      description: Recorded requests that a verification can be based on
       required: [id, label, requests]
       properties:
-        id: { type: string }
-        label: { type: string }
-        requests: { type: integer }
+        id:
+          type: string
+          description: '`<endpoint>|<period>`, e.g. `GET /owners|24h`'
+        label:
+          type: string
+          description: 'Display text, e.g. "Recorded requests of GET /owners, last 24 hours"'
+        requests:
+          type: integer
+          description: 'Recorded requests of the endpoint in the period that ran the statement'
     VerificationOptions:
       type: object
+      description: Values for the Verify form
       required: [workloads, snapshots, defaultRepetitions, minRepetitions, maxRepetitions]
       properties:
-        workloads: { type: array, items: { $ref: '#/components/schemas/Workload' } }
-        snapshots: { type: array, items: { $ref: '#/components/schemas/Snapshot' } }
-        defaultRepetitions: { type: integer, default: 10 }
-        minRepetitions: { type: integer, default: 10 }
-        maxRepetitions: { type: integer, default: 50 }
+        workloads:
+          type: array
+          description: 'Always three: 24h, 7d and 30d, also with 0 requests'
+          items: { $ref: '#/components/schemas/Workload' }
+        snapshots:
+          type: array
+          description: 'Database copies of the project, newest first'
+          items: { $ref: '#/components/schemas/Snapshot' }
+        defaultRepetitions:
+          type: integer
+          default: 10
+          description: 'Proposed measured runs per variant'
+        minRepetitions:
+          type: integer
+          default: 10
+          description: 'Smallest allowed value'
+        maxRepetitions:
+          type: integer
+          default: 50
+          description: 'Largest allowed value'
     StartVerificationRequest:
       type: object
+      description: A verification to start
       required: [snapshotId, workloadId, repetitions]
       properties:
-        snapshotId: { type: integer, format: int64 }
-        workloadId: { type: string }
-        repetitions: { type: integer, minimum: 10, maximum: 50 }
+        snapshotId:
+          type: integer
+          format: int64
+          description: 'Database copy of the suggestion''s project to replay on'
+        workloadId:
+          type: string
+          description: 'One of the workload ids of the verification options, exactly'
+        repetitions:
+          type: integer
+          minimum: 10
+          maximum: 50
+          description: 'Measured runs per variant'
     VerificationStatus:
       type: string
+      description: |
+        QUEUED waits for the worker; RUNNING is being replayed; DONE has a verdict; FAILED stopped with an error;
+        REFUSED could not be replayed; CANCELLED was cancelled while queued
       enum: [QUEUED, RUNNING, DONE, FAILED, REFUSED, CANCELLED]
     Verification:
       type: object
+      description: A replay job and its state
       required: [id, suggestionId, suggestionTitle, problemId, status, requestedAt, repetitions]
       properties:
-        id: { type: integer, format: int64 }
-        suggestionId: { type: integer, format: int64 }
-        suggestionTitle: { type: string }
-        problemId: { type: integer, format: int64 }
-        status: { $ref: '#/components/schemas/VerificationStatus' }
-        requestedAt: { type: string, format: date-time }
-        startedAt: { type: [string, 'null'], format: date-time }
-        finishedAt: { type: [string, 'null'], format: date-time }
-        requestedBy: { type: [string, 'null'] }
-        repetitions: { type: integer }
-        queuePosition: { type: [integer, 'null'] }
-        step: { type: [integer, 'null'], minimum: 1, maximum: 4 }
-        run: { type: [integer, 'null'] }
-        secondsLeft: { type: [integer, 'null'] }
-        failureReason: { type: [string, 'null'] }
-        verdict: { oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }] }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the verification'
+        suggestionId:
+          type: integer
+          format: int64
+          description: 'Id of the verified suggestion'
+        suggestionTitle:
+          type: string
+          description: 'Summary of that suggestion'
+        problemId:
+          type: integer
+          format: int64
+          description: 'Id of its problem'
+        status:
+          $ref: '#/components/schemas/VerificationStatus'
+          description: 'Current status'
+        requestedAt:
+          type: string
+          format: date-time
+          description: 'When it was requested'
+        startedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When the worker started it; null before'
+        finishedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When it ended; null before and for CANCELLED'
+        requestedBy:
+          type: [string, 'null']
+          description: 'Masked name of the requesting user'
+        repetitions:
+          type: integer
+          description: 'Measured runs per variant'
+        queuePosition:
+          type: [integer, 'null']
+          description: 'Only for QUEUED: position in the worker queue of all projects, 1 = next'
+        step:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 4
+          description: 'Progress step of SCR-08; 4 when DONE, null otherwise (finer progress is not reported yet)'
+        run:
+          type: [integer, 'null']
+          description: 'Reserved for the current run; always null'
+        secondsLeft:
+          type: [integer, 'null']
+          description: 'Reserved for the remaining time; always null'
+        failureReason:
+          type: [string, 'null']
+          description: 'Reason for FAILED or REFUSED; null otherwise'
+        verdict:
+          description: Verdict once DONE; null otherwise
+          oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }]
     VerificationSummary:
       type: object
+      description: One row of the verification list
       required: [id, suggestionId, suggestionTitle, status, requestedAt]
       properties:
-        id: { type: integer, format: int64 }
-        suggestionId: { type: integer, format: int64 }
-        suggestionTitle: { type: string }
-        status: { $ref: '#/components/schemas/VerificationStatus' }
-        verdict: { oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }] }
-        requestedBy: { type: [string, 'null'] }
-        requestedAt: { type: string, format: date-time }
-        durationSeconds: { type: [integer, 'null'] }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the verification'
+        suggestionId:
+          type: integer
+          format: int64
+          description: 'Id of the verified suggestion'
+        suggestionTitle:
+          type: string
+          description: 'Summary of that suggestion'
+        status:
+          $ref: '#/components/schemas/VerificationStatus'
+          description: 'Current status'
+        verdict:
+          description: Verdict once DONE; null otherwise
+          oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }]
+        requestedBy:
+          type: [string, 'null']
+          description: 'Masked name of the requesting user'
+        requestedAt:
+          type: string
+          format: date-time
+          description: 'When it was requested'
+        durationSeconds:
+          type: [integer, 'null']
+          description: 'Seconds from start to end, rounded; null until both are known'
     VerificationList:
       type: object
+      description: One page of verifications, newest first
       required: [items]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/VerificationSummary' } }
-        page: { $ref: '#/components/schemas/PageInfo' }
+        items:
+          type: array
+          description: 'Verifications of the page'
+          items: { $ref: '#/components/schemas/VerificationSummary' }
+        page:
+          $ref: '#/components/schemas/PageInfo'
+          description: 'Position of the page'
     VerificationPatch:
       type: object
+      description: The change to a verification; other members are ignored
       required: [status]
-      additionalProperties: false
       properties:
-        status: { type: string, enum: [CANCELLED] }
+        status:
+          type: string
+          enum: [CANCELLED]
+          description: 'New status; only CANCELLED is accepted'
     Measurement:
       type: object
-      required: [sequenceNo, variant, durationMs]
+      description: One measured run (warm-up runs are left out)
+      required: [sequenceNo, variant, durationMs, statementCount]
       properties:
-        sequenceNo: { type: integer }
-        variant: { type: string, enum: [BEFORE, AFTER] }
-        durationMs: { type: number }
-        statementCount: { type: integer }
+        sequenceNo:
+          type: integer
+          description: 'Position in the randomized interleaved order'
+        variant:
+          type: string
+          enum: [BEFORE, AFTER]
+          description: 'Without or with the change'
+        durationMs:
+          type: number
+          description: 'Run time in milliseconds'
+        statementCount:
+          type: integer
+          description: 'Statements (round trips) in the run'
     VerificationResult:
       type: object
-      required: [verification, suggestion, verdict, ratio, ciLower, ciUpper, baselineCv, before, after, measurements, conditions]
+      description: Verdict and evidence of a finished verification
+      required: [verification, suggestion, snapshotName, verdict, ratio, ciLower, ciUpper, neutralLower, neutralUpper,
+        baselineCv, cvLimit, before, after, measurements, conditions]
       properties:
-        verification: { $ref: '#/components/schemas/Verification' }
-        suggestion: { $ref: '#/components/schemas/Suggestion' }
-        workload: { type: string }
-        snapshotName: { type: string }
-        verdict: { $ref: '#/components/schemas/Verdict' }
-        ratio: { type: number, description: Geometric mean after / before }
-        ciLower: { type: number }
-        ciUpper: { type: number }
-        neutralLower: { type: number, default: 0.95 }
-        neutralUpper: { type: number, default: 1.05 }
-        baselineCv: { type: number }
-        cvLimit: { type: number, default: 0.1 }
-        before: { $ref: '#/components/schemas/VariantStats' }
-        after: { $ref: '#/components/schemas/VariantStats' }
-        measurements: { type: array, items: { $ref: '#/components/schemas/Measurement' } }
-        planBefore: { type: string }
-        planAfter: { type: string }
+        verification:
+          $ref: '#/components/schemas/Verification'
+          description: 'The verification'
+        suggestion:
+          $ref: '#/components/schemas/Suggestion'
+          description: >-
+            The suggestion; `diff` and `expectedEffect` are null here, verdict fields are those of its latest test
+        workload:
+          type: [string, 'null']
+          description: 'Reserved for the chosen workload; always null (not stored)'
+        snapshotName:
+          type: string
+          description: 'File name of the database copy used, without `.dump`'
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+          description: 'The verdict'
+        ratio:
+          type: number
+          description: 'Geometric mean time after / before; below 1 = faster'
+        ciLower:
+          type: number
+          description: 'Lower bound of the 95 % confidence interval of ratio'
+        ciUpper:
+          type: number
+          description: 'Upper bound of the 95 % confidence interval of ratio'
+        neutralLower:
+          type: number
+          default: 0.95
+          description: 'Lower bound of the neutral zone'
+        neutralUpper:
+          type: number
+          default: 1.05
+          description: 'Upper bound of the neutral zone'
+        baselineCv:
+          type: number
+          description: 'Coefficient of variation of the BEFORE runs'
+        cvLimit:
+          type: number
+          default: 0.1
+          description: 'Largest baseline variation that allows a decided verdict'
+        before:
+          $ref: '#/components/schemas/VariantStats'
+          description: 'Statistics without the change'
+        after:
+          $ref: '#/components/schemas/VariantStats'
+          description: 'Statistics with the change'
+        measurements:
+          type: array
+          description: 'Measured runs by sequenceNo'
+          items: { $ref: '#/components/schemas/Measurement' }
+        planBefore:
+          type: [string, 'null']
+          description: 'EXPLAIN (FORMAT JSON) before the change; null when not recorded'
+        planAfter:
+          type: [string, 'null']
+          description: 'EXPLAIN (FORMAT JSON) after the change; null when not recorded'
         conditions:
           type: object
+          description: Conditions of the replay, for reproducibility
           required: [warmupRuns, cpuLimit, memoryLimitMb, latencyMs, orderSeed, synthesisSeed]
           properties:
-            warmupRuns: { type: integer }
-            cpuLimit: { type: number }
-            memoryLimitMb: { type: integer }
-            latencyMs: { type: number }
-            orderSeed: { type: integer, format: int64 }
-            synthesisSeed: { type: integer, format: int64 }
-            imageDigest: { type: [string, 'null'] }
+            warmupRuns:
+              type: integer
+              description: 'Discarded runs per variant'
+            cpuLimit:
+              type: number
+              description: 'CPU limit of the database copy container'
+            memoryLimitMb:
+              type: integer
+              description: 'Memory limit of that container in MB'
+            latencyMs:
+              type: number
+              description: 'Latency added per statement, a model of the network'
+            orderSeed:
+              type: integer
+              format: int64
+              description: 'Seed of the interleaved order'
+            synthesisSeed:
+              type: integer
+              format: int64
+              description: 'Seed of the parameter synthesis'
+            imageDigest:
+              type: [string, 'null']
+              description: 'Digest of the PostgreSQL image; null when not recorded'
     VariantStats:
       type: object
+      description: Statistics of the measured runs of one variant; 0 when there are none
       required: [medianMs, p95Ms, queriesPerRequest]
       properties:
-        medianMs: { type: number }
-        p95Ms: { type: number }
-        queriesPerRequest: { type: number }
+        medianMs:
+          type: number
+          description: 'Median run time in milliseconds'
+        p95Ms:
+          type: number
+          description: '95th percentile of run time in milliseconds'
+        queriesPerRequest:
+          type: number
+          description: 'Average statements per run'
 
     Snapshot:
       type: object
+      description: A registered database copy
       required: [id, fileName, serverVersion, sizeBytes, registeredAt]
       properties:
-        id: { type: integer, format: int64 }
-        fileName: { type: string }
-        serverVersion: { type: string }
-        sizeBytes: { type: integer, format: int64 }
-        registeredAt: { type: string, format: date-time }
-        registeredBy: { type: [string, 'null'] }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the database copy'
+        fileName:
+          type: string
+          description: 'File name in the server folder'
+        serverVersion:
+          type: string
+          description: 'PostgreSQL version the dump came from, e.g. "18" or "9.6"'
+        sizeBytes:
+          type: integer
+          format: int64
+          description: 'Size of the file in bytes'
+        registeredAt:
+          type: string
+          format: date-time
+          description: 'When it was registered'
+        registeredBy:
+          type: [string, 'null']
+          description: 'Masked name of the user who registered it'
     SnapshotList:
       type: object
+      description: Database copies of a project
       required: [items, folderConfigured]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/Snapshot' } }
-        folderConfigured: { type: boolean, description: False = I-10 and no "Add database copy" }
+        items:
+          type: array
+          description: 'Copies, newest first'
+          items: { $ref: '#/components/schemas/Snapshot' }
+        folderConfigured:
+          type: boolean
+          description: 'False when the server folder is not configured (I-10); no copy can be added'
 
     User:
       type: object
+      description: A user account as shown to an administrator
       required: [id, displayName, email, roles, active]
       properties:
-        id: { type: integer, format: int64 }
-        displayName: { type: string }
-        email: { type: string, description: Masked for others than administrators }
-        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
-        active: { type: boolean }
-        lastSignInAt: { type: [string, 'null'], format: date-time }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the account'
+        displayName:
+          type: string
+          description: 'Masked name ("A. P."); full name on the caller''s own row'
+        email:
+          type: string
+          description: 'Masked e-mail (`a***@example.org`); full address on the caller''s own row'
+        roles:
+          type: array
+          description: 'Roles, in the order DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR'
+          items: { $ref: '#/components/schemas/Role' }
+        active:
+          type: boolean
+          description: 'False when deactivated'
+        lastSignInAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Last sign-in; null when never'
     UserList:
       type: object
+      description: One page of users, active first
       required: [items]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/User' } }
-        page: { $ref: '#/components/schemas/PageInfo' }
+        items:
+          type: array
+          description: 'Users of the page'
+          items: { $ref: '#/components/schemas/User' }
+        page:
+          $ref: '#/components/schemas/PageInfo'
+          description: 'Position of the page'
     UserPatch:
       type: object
+      description: The change to a user; any other member is refused
       required: [active]
       additionalProperties: false
       properties:
-        active: { type: boolean, const: false }
+        active:
+          type: boolean
+          const: false
+          description: 'Must be false (deactivate)'
     AddUserRequest:
       type: object
+      description: A new user
       required: [email, fullName, roles, temporaryPassword]
       properties:
-        email: { type: string, format: email, maxLength: 254 }
-        fullName: { type: string, minLength: 1, maxLength: 200 }
-        roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
-        temporaryPassword: { type: string, minLength: 12, writeOnly: true }
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: 'E-mail address and Keycloak user name; unique in any letter case'
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 'Full name; the last word becomes the family name'
+        roles:
+          type: array
+          minItems: 1
+          description: 'At least one role; duplicates are ignored'
+          items: { $ref: '#/components/schemas/Role' }
+        temporaryPassword:
+          type: string
+          minLength: 12
+          writeOnly: true
+          description: First password, sent only to Keycloak, which asks for a new one at the first sign-in
 
     AnalysisRequested:
       type: object
+      description: Confirmation of an analysis request
       required: [projectId, requestedAt]
       properties:
-        projectId: { type: integer, format: int64 }
-        requestedAt: { type: string, format: date-time }
+        projectId:
+          type: integer
+          format: int64
+          description: 'Id of the project'
+        requestedAt:
+          type: string
+          format: date-time
+          description: 'When the request was accepted; compare with startedAt of the next run'
     AnalysisSummary:
       type: object
-      description: A finished analysis run (table `analysis_run`) with the number of problems it detected
+      description: A finished analysis run with the number of problems it detected
       required: [id, projectId, startedAt, finishedAt, statements, requests, fullScanStatus, problemsDetected]
       properties:
-        id: { type: integer, format: int64 }
-        projectId: { type: integer, format: int64 }
-        snapshotId: { type: [integer, 'null'], format: int64, description: Database copy used for the plans }
-        startedAt: { type: string, format: date-time }
-        finishedAt: { type: string, format: date-time }
-        statements: { type: integer, format: int64, minimum: 0, description: Statements analyzed }
-        requests: { type: integer, format: int64, minimum: 0, description: Requests analyzed }
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the run'
+        projectId:
+          type: integer
+          format: int64
+          description: 'Id of the project'
+        snapshotId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Database copy used for the plans; null when none'
+        startedAt:
+          type: string
+          format: date-time
+          description: 'When the run started'
+        finishedAt:
+          type: string
+          format: date-time
+          description: 'When it finished'
+        statements:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Statements analyzed'
+        requests:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Requests analyzed'
         fullScanStatus:
           type: string
           enum: [DONE, PARTIAL, SKIPPED]
-          description: SKIPPED = no database copy, so full scans were not checked (I-03)
-        problemsDetected: { type: integer, minimum: 0 }
+          description: |
+            DONE = all candidate statements were planned; PARTIAL = the time or fingerprint limit stopped planning;
+            SKIPPED = no analysis database was available, so full scans were not checked (I-03)
+        problemsDetected:
+          type: integer
+          minimum: 0
+          description: 'Problems detected by this run'

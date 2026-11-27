@@ -29,7 +29,7 @@ port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not 
 |---|---|---|
 | Specification | OpenAPI 3.1 YAML | `docs/api/openapi.yaml` |
 | Structural contract test (code = file) | springdoc + openapi-diff | `qopt-api/.../contract/OpenApiContractIT.java` |
-| Lint and validation | Redocly CLI, Spectral with a custom ruleset | issue #201 |
+| Lint and validation | Redocly CLI (`recommended-strict` and project rules), Spectral with a custom ruleset and its self-test | `redocly.yaml`, `.spectral.yaml`, `lint-tests/`; `npm run lint`; CI job `api-docs` |
 | Examples checked against real responses | integration test on the demo data | issue #203 |
 | Generated client types | openapi-typescript (`npm run api:check`) | `qopt-web` |
 | Mock server | Mock Service Worker, validated against the schemas (Ajv) | `qopt-web/src/mocks/` |
@@ -86,8 +86,10 @@ The lint ruleset (issue #201) enforces the rules that a tool can check.
 3. The examples are compared with real responses of the service on the demo data (issue #203).
 4. `npm run api:check` fails when the generated TypeScript types are out of date; the mock test validates every mock
    response against the schemas.
-5. Redocly and Spectral fail the build on an invalid file, a missing description, example or error response
-   (issue #201).
+5. Redocly and Spectral fail the build on an invalid file, wrong naming, an error body that is not Problem Details or
+   an example that does not match its schema; the rules for descriptions, roles and examples start as warnings and
+   become errors in the pull requests that complete them (#202, #203). `lint-tests/check.mjs` proves that every custom
+   error rule reports a deliberately wrong document.
 
 ## 8. Versioning
 - The major version is in the URI (`/api/v1`). Additive changes (new optional field, new operation, new enum value
@@ -103,5 +105,14 @@ Updated as the epic progresses; each item names why it is accepted or which issu
 - No rate limits and no idempotency keys exist in the API; the pages say so instead of describing them (issue #205).
 - The back end is not deployed yet (owner task, `docs/backend/deployment.md` section 11.1), so there is no public
   Swagger UI link; the local stack is the sandbox until then.
+- Behaviour that the reference states plainly instead of hiding (found while documenting every field, #202):
+  `Verification.step` is 4 for DONE and null otherwise, `run` and `secondsLeft` are always null (the worker records no
+  progress); the `workloadId` of a verification is checked but not stored, and `VerificationResult.workload` is null;
+  `CurrentUser.lastProjectId` and `ProblemDetail.noSuggestionReason` are always null; `startVerification` does not
+  refuse a suggestion whose statement changes data (`changesData`), only the client disables the button. These are
+  limitations of the implementation, listed for the thesis, not documentation errors.
+- Two inconsistencies kept as they are and documented: `listSuggestions` and `listVerifications` answer an unknown
+  project with an empty page while the other project operations answer 404; a `page` so large that `page * size`
+  exceeds 2^31-1 gives 500 instead of 422 in `listProblems` and `listSuggestions` (to be fixed in the code).
 - Example data comes from the synthetic demo data set (`docs/database/test-data.md`), not from a production system:
   the values are produced by the real service, but the underlying rows are made up.

@@ -72,7 +72,7 @@ export function VerificationResultView({
                     <td className={tableStyles.num}>{m.sequenceNo}</td>
                     <td>{m.variant === 'BEFORE' ? 'Before' : 'After'}</td>
                     <td className={tableStyles.num}>{m.durationMs.toFixed(2)}</td>
-                    <td className={tableStyles.num}>{m.statementCount ?? '-'}</td>
+                    <td className={tableStyles.num}>{m.statementCount}</td>
                   </tr>
                 ))}
               </tbody>

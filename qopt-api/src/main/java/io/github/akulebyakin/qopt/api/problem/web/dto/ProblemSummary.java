@@ -22,6 +22,6 @@ public record ProblemSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long calls,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0", maximum = "1")
         double shareOfTime,
-        double totalDurationMs,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt) {
 }
