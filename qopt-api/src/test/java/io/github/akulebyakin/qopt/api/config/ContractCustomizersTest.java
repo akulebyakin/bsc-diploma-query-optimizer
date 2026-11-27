@@ -23,7 +23,6 @@ import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
-import io.swagger.v3.oas.models.parameters.RequestBody;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 
@@ -111,31 +110,24 @@ class ContractCustomizersTest {
     }
 
     @Test
-    void examplesAndSharedResponsesOfTheContractAreSet() {
+    void sharedResponsesOfTheContractAreReferenced() {
         ApiResponses responses = new ApiResponses()
                 .addApiResponse("409", new ApiResponse().description("conflict").content(problem()))
                 .addApiResponse("422", new ApiResponse().description(ApiResponseTexts.VALIDATION_FAILED)
                         .content(problem()))
                 .addApiResponse("200", new ApiResponse().description("ok"));
-        Operation cancel = new Operation().operationId("cancelVerification")
-                .requestBody(new RequestBody().content(new Content().addMediaType("application/json",
-                        new MediaType())))
-                .responses(responses);
+        Operation cancel = new Operation().operationId("cancelVerification").responses(responses);
         OpenAPI api = new OpenAPI().components(new Components())
                 .paths(new Paths().addPathItem("/v/{id}", new PathItem().patch(cancel)));
 
-        ContractExamples.customize(api);
+        SharedResponses.customize(api);
 
-        assertThat(cancel.getRequestBody().getContent().get("application/json").getExample())
-                .isEqualTo(Map.of("status", "CANCELLED"));
-        assertThat(responses.get("409").getContent().get(ApiResponseTexts.PROBLEM_JSON).getExample())
-                .isEqualTo(ContractExamples.RESPONSES.get("cancelVerification").get("409"));
+        assertThat(responses.get("409").get$ref()).isNull();
         assertThat(responses.get("422").get$ref()).isEqualTo("#/components/responses/ValidationFailed");
-        assertThat(api.getComponents().getResponses().get("ValidationFailed").getContent()
-                .get(ApiResponseTexts.PROBLEM_JSON).getExample()).isEqualTo(ContractExamples.VALIDATION_FAILED);
+        assertThat(api.getComponents().getResponses()).containsOnlyKeys("ValidationFailed");
         assertThat(responses.get("200").getDescription()).isEqualTo("ok");
-        ContractExamples.customize(new OpenAPI());
-        ContractExamples.customize(new Operation().operationId("other"));
+        SharedResponses.customize(new OpenAPI());
+        SharedResponses.shareResponses(api, new Operation().operationId("other"));
     }
 
     private static Content problem() {

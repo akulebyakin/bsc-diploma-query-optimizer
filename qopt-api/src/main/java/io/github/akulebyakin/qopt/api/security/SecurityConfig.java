@@ -58,7 +58,7 @@ public class SecurityConfig {
     /** Operations that answer without sign-in (marked {@link OpenToGuests}). */
     static final String[] GUEST_PATHS = {ApiPaths.V1 + "/session", ApiPaths.V1 + "/roles"};
     static final String[] DOCUMENTATION_PATHS = {"/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html",
-        "/swagger-ui/**"};
+        "/swagger-ui/**", "/api-docs/**"};
     static final String API_PATHS = "/api/**";
 
     private static final String BEARER_PREFIX = "bearer ";
