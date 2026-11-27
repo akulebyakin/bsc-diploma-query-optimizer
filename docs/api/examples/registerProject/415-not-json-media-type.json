@@ -1,0 +1,10 @@
+{
+  "summary" : "The body is sent as text/plain",
+  "value" : {
+    "instance" : "/api/v1/projects",
+    "status" : 415,
+    "title" : "Unsupported Media Type",
+    "code" : "UNSUPPORTED_MEDIA_TYPE",
+    "reference" : "7DB4-72D3"
+  }
+}

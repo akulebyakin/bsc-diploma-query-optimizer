@@ -1,0 +1,29 @@
+{
+  "summary" : "Workloads of the three periods and the database copy",
+  "value" : {
+    "workloads" : [ {
+      "id" : "GET /owners|24h",
+      "label" : "Recorded requests of GET /owners, last 24 hours",
+      "requests" : 0
+    }, {
+      "id" : "GET /owners|7d",
+      "label" : "Recorded requests of GET /owners, last 7 days",
+      "requests" : 40
+    }, {
+      "id" : "GET /owners|30d",
+      "label" : "Recorded requests of GET /owners, last 30 days",
+      "requests" : 40
+    } ],
+    "snapshots" : [ {
+      "id" : 1,
+      "fileName" : "petclinic-2026-11-01.dump",
+      "serverVersion" : "18.0",
+      "sizeBytes" : 52428800,
+      "registeredAt" : "2026-11-07T18:25:23.461083Z",
+      "registeredBy" : "D. B."
+    } ],
+    "defaultRepetitions" : 10,
+    "minRepetitions" : 10,
+    "maxRepetitions" : 50
+  }
+}

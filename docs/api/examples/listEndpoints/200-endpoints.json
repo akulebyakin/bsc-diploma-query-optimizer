@@ -1,0 +1,4 @@
+{
+  "summary" : "Endpoints with recorded statements",
+  "value" : [ "GET /owners", "GET /owners/{ownerId}", "GET /vets.html", "POST /owners/new" ]
+}

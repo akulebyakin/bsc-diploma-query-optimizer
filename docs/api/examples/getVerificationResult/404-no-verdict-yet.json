@@ -1,0 +1,11 @@
+{
+  "summary" : "A queued verification has no result yet",
+  "value" : {
+    "detail" : "the verification has no result",
+    "instance" : "/api/v1/verifications/5/result",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "6BD1-EAE8"
+  }
+}

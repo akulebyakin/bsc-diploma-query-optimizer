@@ -1,0 +1,12 @@
+{
+  "summary" : "Registered, nothing received yet",
+  "value" : {
+    "state" : "WAITING",
+    "waitingSince" : "2026-11-27T18:25:23.461083Z",
+    "firstQueryAt" : null,
+    "queries" : 0,
+    "endpoints" : 0,
+    "tokenHint" : null,
+    "tokenCreatedAt" : "2026-11-27T18:25:23.461083Z"
+  }
+}

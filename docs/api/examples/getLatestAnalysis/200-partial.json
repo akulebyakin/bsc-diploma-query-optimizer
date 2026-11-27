@@ -1,0 +1,14 @@
+{
+  "summary" : "The latest run stopped planning at its time limit",
+  "value" : {
+    "id" : 1,
+    "projectId" : 1,
+    "snapshotId" : 1,
+    "startedAt" : "2026-11-21T19:32:42.833252Z",
+    "finishedAt" : "2026-11-21T19:33:42.833252Z",
+    "statements" : 1026,
+    "requests" : 74,
+    "fullScanStatus" : "PARTIAL",
+    "problemsDetected" : 2
+  }
+}

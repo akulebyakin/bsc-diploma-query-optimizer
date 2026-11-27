@@ -1,0 +1,12 @@
+{
+  "summary" : "A job of this suggestion is still queued",
+  "value" : {
+    "detail" : "a verification of the suggestion is active",
+    "instance" : "/api/v1/suggestions/2/verifications",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "VERIFICATION_RUNNING",
+    "reference" : "E4EF-E66E",
+    "runningVerificationId" : 6
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "summary" : "A cancelled job cannot be cancelled again",
+  "value" : {
+    "detail" : "the verification is CANCELLED",
+    "instance" : "/api/v1/verifications/6",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "VERIFICATION_NOT_CANCELLABLE",
+    "reference" : "0DCA-0E9D"
+  }
+}

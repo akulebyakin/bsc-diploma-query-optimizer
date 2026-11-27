@@ -1,0 +1,58 @@
+{
+  "summary" : "N+1 problem with the sequence of a sample request",
+  "value" : {
+    "id" : 3,
+    "type" : "N_PLUS_ONE",
+    "status" : "OPEN",
+    "title" : "Repeated queries on visits",
+    "summary" : "12 repeated queries per request",
+    "endpoint" : "GET /owners/{ownerId}",
+    "placeInCode" : "OwnerController.showOwner()",
+    "calls" : 360,
+    "shareOfTime" : 0.8913,
+    "totalDurationMs" : 79.2,
+    "lastDetectedAt" : "2026-11-21T19:33:42.833252Z",
+    "projectId" : 1,
+    "query" : "select v.pet_id,v.id,v.visit_date,v.description from visits v where v.pet_id=? order by v.visit_date",
+    "isReadQuery" : true,
+    "callPath" : [ "OwnerController.showOwner()" ],
+    "nPlusOne" : {
+      "repeated" : 12,
+      "queriesInRequest" : 13,
+      "threshold" : 10,
+      "affectedRequests" : 30,
+      "sequence" : [ false, true, true, true, true, true, true, true, true, true, true, true, true ]
+    },
+    "suggestions" : [ {
+      "id" : 1,
+      "problemId" : 3,
+      "problemTitle" : "Repeated queries on visits",
+      "kind" : "N_PLUS_ONE_FIX",
+      "status" : "VERIFIED",
+      "title" : "Batch fetching for Pet.visits",
+      "verdict" : "INCONCLUSIVE",
+      "speedup" : 1.124859392575928,
+      "lastVerificationId" : 1,
+      "lastTestedAt" : "2026-11-27T18:25:23.461083Z",
+      "change" : "@BatchSize(size = 20) on Pet.visits",
+      "diff" : "+@BatchSize(size = 20)\n-select v.pet_id,v.id,v.visit_date,v.description from visits v where v.pet_id=? order by v.visit_date\n+select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date\n+CREATE INDEX qopt_visits_pet_id_idx ON public.visits (pet_id);",
+      "expectedEffect" : null,
+      "changesData" : false,
+      "runningVerificationId" : null,
+      "history" : [ {
+        "oldStatus" : null,
+        "newStatus" : "UNVERIFIED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "O. A.",
+        "reason" : "test data"
+      }, {
+        "oldStatus" : "UNVERIFIED",
+        "newStatus" : "VERIFIED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "D. D.",
+        "reason" : "test data"
+      } ]
+    } ],
+    "noSuggestionReason" : null
+  }
+}

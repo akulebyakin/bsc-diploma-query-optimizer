@@ -88,6 +88,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CurrentUser' }
+              examples:
+                200-signed-in: { $ref: ./examples/getSession/200-signed-in.json }
         '204':
           description: Not signed in (guest); the client shows its sign-in page (SCR-01)
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -110,6 +112,8 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/ProjectSummary' }
+              examples:
+                200-projects: { $ref: ./examples/listProjects/200-projects.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
@@ -128,27 +132,16 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/RegisterProjectRequest' }
-            example: { name: Spring PetClinic }
+            examples:
+              new-project: { $ref: ./examples/registerProject/request-new-project.json }
       responses:
         '201':
           description: Registered. The access key is in this response only; the platform keeps its SHA-256 digest.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RegisteredProject' }
-              example:
-                project:
-                  id: 4
-                  name: Spring PetClinic
-                  queriesLast24h: 0
-                  openProblems: 0
-                  registeredAt: '2026-11-24T09:12:00Z'
-                  hasSnapshot: false
-                accessKey: EXAMPLE-not-a-real-key-0000000000000000003f9a
-                settings:
-                  - qopt.enabled=true
-                  - qopt.token=EXAMPLE-not-a-real-key-0000000000000000003f9a
-                  - qopt.collector-url=<platform address>
-                  - qopt.app-packages=<base package of your application>
+              examples:
+                201-registered: { $ref: ./examples/registerProject/201-registered.json }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -158,6 +151,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-name-taken: { $ref: ./examples/registerProject/409-name-taken.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -176,6 +171,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectSummary' }
+              examples:
+                200-project: { $ref: ./examples/getProject/200-project.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -200,14 +197,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectionStatus' }
-              example:
-                state: RECEIVING
-                waitingSince: '2026-11-24T09:12:00Z'
-                firstQueryAt: '2026-11-24T09:13:05Z'
-                queries: 1840
-                endpoints: 6
-                tokenHint: 3f9a
-                tokenCreatedAt: '2026-11-24T09:12:00Z'
+              examples:
+                200-receiving: { $ref: ./examples/getConnection/200-receiving.json }
+                200-waiting: { $ref: ./examples/getConnection/200-waiting.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -231,6 +223,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RegisteredProject' }
+              examples:
+                201-new-key: { $ref: ./examples/createAccessKey/201-new-key.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -256,6 +250,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnalysisRequested' }
+              examples:
+                202-requested: { $ref: ./examples/startAnalysis/202-requested.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -279,6 +275,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnalysisSummary' }
+              examples:
+                200-partial: { $ref: ./examples/getLatestAnalysis/200-partial.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -286,6 +284,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                404-no-run-yet: { $ref: ./examples/getLatestAnalysis/404-no-run-yet.json }
         '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -307,7 +307,8 @@ paths:
               schema:
                 type: array
                 items: { type: string }
-              example: ['GET /owners', 'GET /owners/{ownerId}', 'GET /vets.html']
+              examples:
+                200-endpoints: { $ref: ./examples/listEndpoints/200-endpoints.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -365,6 +366,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProblemList' }
+              examples:
+                200-last-7-days: { $ref: ./examples/listProblems/200-last-7-days.json }
+                200-nothing-in-24h: { $ref: ./examples/listProblems/200-nothing-in-24h.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -391,6 +395,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProblemDetail' }
+              examples:
+                200-full-scan: { $ref: ./examples/getProblem/200-full-scan.json }
+                200-n-plus-one: { $ref: ./examples/getProblem/200-n-plus-one.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -429,6 +436,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SuggestionList' }
+              examples:
+                200-accepted-only: { $ref: ./examples/listSuggestions/200-accepted-only.json }
+                200-suggestions: { $ref: ./examples/listSuggestions/200-suggestions.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
@@ -449,6 +459,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Suggestion' }
+              examples:
+                200-n-plus-one-fix: { $ref: ./examples/getSuggestion/200-n-plus-one-fix.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -475,16 +487,16 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/DecisionRequest' }
-            example:
-              decision: REJECT
-              reason: Batch size 20 loads too many rows on the vets page.
-              expectedStatus: VERIFIED
+            examples:
+              reject: { $ref: ./examples/decide/request-reject.json }
       responses:
         '200':
           description: Stored; the suggestion with its new status and history row
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Suggestion' }
+              examples:
+                200-rejected: { $ref: ./examples/decide/200-rejected.json }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -498,14 +510,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-              example:
-                type: about:blank
-                title: Conflict
-                status: 409
-                code: DECISION_CONFLICT
-                decidedBy: A. P.
-                decidedAt: '2026-11-24T10:41:00Z'
-                currentStatus: ACCEPTED
+              examples:
+                409-status-changed: { $ref: ./examples/decide/409-status-changed.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -527,6 +533,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VerificationOptions' }
+              examples:
+                200-options: { $ref: ./examples/getVerificationOptions/200-options.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -553,13 +561,16 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/StartVerificationRequest' }
-            example: { snapshotId: 1, workloadId: 'GET /owners|24h', repetitions: 10 }
+            examples:
+              start: { $ref: ./examples/startVerification/request-start.json }
       responses:
         '201':
           description: Queued
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Verification' }
+              examples:
+                201-queued: { $ref: ./examples/startVerification/201-queued.json }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
@@ -567,6 +578,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                403-administrator-only: { $ref: ./examples/startVerification/403-administrator-only.json }
         '404': { $ref: '#/components/responses/NotFound' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
         '409':
@@ -574,6 +587,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-already-running: { $ref: ./examples/startVerification/409-already-running.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422':
           description: |
@@ -582,6 +597,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-no-workload: { $ref: ./examples/startVerification/422-no-workload.json }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /projects/{projectId}/verifications:
@@ -601,6 +618,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VerificationList' }
+              examples:
+                200-verifications: { $ref: ./examples/listVerifications/200-verifications.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
@@ -621,6 +640,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Verification' }
+              examples:
+                200-done: { $ref: ./examples/getVerification/200-done.json }
+                200-queued: { $ref: ./examples/getVerification/200-queued.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -641,13 +663,16 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/VerificationPatch' }
-            example: { status: CANCELLED }
+            examples:
+              cancel: { $ref: ./examples/cancelVerification/request-cancel.json }
       responses:
         '200':
           description: Cancelled
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Verification' }
+              examples:
+                200-cancelled: { $ref: ./examples/cancelVerification/200-cancelled.json }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -658,7 +683,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
-              example: { type: about:blank, title: Conflict, status: 409, code: VERIFICATION_NOT_CANCELLABLE }
+              examples:
+                409-not-queued: { $ref: ./examples/cancelVerification/409-not-queued.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -679,6 +705,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VerificationResult' }
+              examples:
+                200-improves: { $ref: ./examples/getVerificationResult/200-improves.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -700,6 +728,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SnapshotList' }
+              examples:
+                200-snapshots: { $ref: ./examples/listSnapshots/200-snapshots.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -731,12 +761,16 @@ paths:
                   type: string
                   maxLength: 255
                   description: Name of the file directly inside the server folder, without a path; not blank
+            examples:
+              add: { $ref: ./examples/addSnapshot/request-add.json }
       responses:
         '201':
           description: Registered
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Snapshot' }
+              examples:
+                201-registered: { $ref: ./examples/addSnapshot/201-registered.json }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -748,6 +782,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-same-content: { $ref: ./examples/addSnapshot/409-same-content.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422':
           description: |
@@ -757,6 +793,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-not-in-folder: { $ref: ./examples/addSnapshot/422-not-in-folder.json }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /users:
@@ -776,6 +814,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UserList' }
+              examples:
+                200-users: { $ref: ./examples/listUsers/200-users.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
@@ -796,12 +836,16 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/AddUserRequest' }
+            examples:
+              add: { $ref: ./examples/addUser/request-add.json }
       responses:
         '201':
           description: Added; the user as shown to the caller (masked)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+              examples:
+                201-added: { $ref: ./examples/addUser/201-added.json }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -811,6 +855,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-email-taken: { $ref: ./examples/addUser/409-email-taken.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -836,13 +882,16 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UserPatch' }
-            example: { active: false }
+            examples:
+              deactivate: { $ref: ./examples/deactivateUser/request-deactivate.json }
       responses:
         '200':
           description: Deactivated; the user as shown to the caller (masked)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+              examples:
+                200-deactivated: { $ref: ./examples/deactivateUser/200-deactivated.json }
         '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -853,6 +902,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-own-account: { $ref: ./examples/deactivateUser/409-own-account.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -873,6 +924,8 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/RoleInfo' }
+              examples:
+                200-roles: { $ref: ./examples/listRoles/200-roles.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
@@ -933,6 +986,8 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            getProject-401-not-signed-in: { $ref: ./examples/getProject/401-not-signed-in.json }
     Forbidden:
       description: |
         Role missing or CSRF token missing on a state-changing request (code `FORBIDDEN`, SCR-14 ERR-17), or a bearer
@@ -940,11 +995,16 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            createAccessKey-403-role-missing: { $ref: ./examples/createAccessKey/403-role-missing.json }
     NotFound:
       description: Unknown id (code `NOT_FOUND`, SCR-14 ERR-18)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            getProject-404-unknown-project: { $ref: ./examples/getProject/404-unknown-project.json }
+            getVerificationResult-404-no-verdict-yet: { $ref: ./examples/getVerificationResult/404-no-verdict-yet.json }
     ValidationFailed:
       description: |
         Field errors in the body or in the path or query parameters, including a path id that is not a number
@@ -952,27 +1012,30 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
-          example:
-            type: about:blank
-            title: Unprocessable Content
-            status: 422
-            code: VALIDATION_FAILED
-            fieldErrors: [{ field: name, code: REQUIRED }]
+          examples:
+            decide-422-reason-too-short: { $ref: ./examples/decide/422-reason-too-short.json }
+            registerProject-422-blank-name: { $ref: ./examples/registerProject/422-blank-name.json }
     MalformedRequest:
       description: The body is not JSON at all (code `MALFORMED_REQUEST`); a JSON value of the wrong type is a 422
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            registerProject-400-not-json: { $ref: ./examples/registerProject/400-not-json.json }
     NotAcceptable:
       description: The `Accept` header excludes `application/json` (code `NOT_ACCEPTABLE`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            listRoles-406-not-acceptable: { $ref: ./examples/listRoles/406-not-acceptable.json }
     UnsupportedMediaType:
       description: The `Content-Type` of the body is not `application/json` (code `UNSUPPORTED_MEDIA_TYPE`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            registerProject-415-not-json-media-type: { $ref: ./examples/registerProject/415-not-json-media-type.json }
     InternalError:
       description: |
         Unexpected server error (code `INTERNAL`). The body has no exception text; quote `reference` when reporting it,
@@ -980,6 +1043,8 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            500-internal: { $ref: ./examples/hand-written/500-internal.json }
 
   schemas:
     Problem:
@@ -1026,18 +1091,20 @@ components:
             | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
             | `INTERNAL` | 500 | Unexpected error; see `reference` |
           enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
-            METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN,
-            DECISION_CONFLICT, VERIFICATION_RUNNING, VERIFICATION_NOT_CANCELLABLE, NO_SNAPSHOT, NO_WORKLOAD,
-            SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT,
-            INTERNAL]
+                METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN, DECISION_CONFLICT,
+                VERIFICATION_RUNNING, VERIFICATION_NOT_CANCELLABLE, NO_SNAPSHOT, NO_WORKLOAD, SNAPSHOT_EXISTS,
+                SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT, INTERNAL]
         detail:
           type: string
           description: Optional short technical text for developers; never interface text or personal data
+        instance:
+          type: string
+          description: RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999`
         reference:
           type: string
           description: |
-            Short trace id of the request, e.g. `7F3A-21C9`, also in the `X-Trace-Id` response header and the server
-            logs; shown on SCR-14 ERR-19
+            Short reference of the request, e.g. `7F3A-21C9`: the first eight digits of the trace id that the
+            `X-Trace-Id` response header and the server logs carry; shown on SCR-14 ERR-19
         fieldErrors:
           type: array
           description: Only with `VALIDATION_FAILED`; left out when no single field is at fault
@@ -1714,7 +1781,7 @@ components:
       type: object
       description: Verdict and evidence of a finished verification
       required: [verification, suggestion, snapshotName, verdict, ratio, ciLower, ciUpper, neutralLower, neutralUpper,
-        baselineCv, cvLimit, before, after, measurements, conditions]
+            baselineCv, cvLimit, before, after, measurements, conditions]
       properties:
         verification:
           $ref: '#/components/schemas/Verification'

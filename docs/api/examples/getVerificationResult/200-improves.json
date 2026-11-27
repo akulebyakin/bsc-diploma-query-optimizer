@@ -1,0 +1,191 @@
+{
+  "summary" : "The index makes the query about eight times faster",
+  "value" : {
+    "verification" : {
+      "id" : 2,
+      "suggestionId" : 2,
+      "suggestionTitle" : "Index on owners(last_name) for prefix search",
+      "problemId" : 1,
+      "status" : "DONE",
+      "requestedAt" : "2026-11-21T20:12:42.833252Z",
+      "startedAt" : "2026-11-21T20:12:47.833252Z",
+      "finishedAt" : "2026-11-27T18:25:23.461083Z",
+      "requestedBy" : "D. D.",
+      "repetitions" : 10,
+      "queuePosition" : null,
+      "step" : 4,
+      "run" : null,
+      "secondsLeft" : null,
+      "failureReason" : null,
+      "verdict" : "IMPROVES"
+    },
+    "suggestion" : {
+      "id" : 2,
+      "problemId" : 1,
+      "problemTitle" : "Full scan of owners",
+      "kind" : "CREATE_INDEX",
+      "status" : "ACCEPTED",
+      "title" : "Index on owners(last_name) for prefix search",
+      "verdict" : "IMPROVES",
+      "speedup" : 8.123476848090982,
+      "lastVerificationId" : 2,
+      "lastTestedAt" : "2026-11-27T18:25:23.461083Z",
+      "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
+      "diff" : null,
+      "expectedEffect" : null,
+      "changesData" : false,
+      "runningVerificationId" : null,
+      "history" : [ {
+        "oldStatus" : null,
+        "newStatus" : "UNVERIFIED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "O. A.",
+        "reason" : "test data"
+      }, {
+        "oldStatus" : "UNVERIFIED",
+        "newStatus" : "VERIFIED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "D. D.",
+        "reason" : "test data"
+      }, {
+        "oldStatus" : "VERIFIED",
+        "newStatus" : "ACCEPTED",
+        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedBy" : "T. L.",
+        "reason" : "verdict improves, CI below 1"
+      } ]
+    },
+    "workload" : null,
+    "snapshotName" : "petclinic-2026-11-01",
+    "verdict" : "IMPROVES",
+    "ratio" : 0.1231,
+    "ciLower" : 0.1184,
+    "ciUpper" : 0.128,
+    "neutralLower" : 0.95,
+    "neutralUpper" : 1.05,
+    "baselineCv" : 0.0402,
+    "cvLimit" : 0.1,
+    "before" : {
+      "medianMs" : 97.4,
+      "p95Ms" : 102.395,
+      "queriesPerRequest" : 2.0
+    },
+    "after" : {
+      "medianMs" : 11.75,
+      "p95Ms" : 12.4325,
+      "queriesPerRequest" : 2.0
+    },
+    "measurements" : [ {
+      "sequenceNo" : 7,
+      "variant" : "BEFORE",
+      "durationMs" : 92.9,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 8,
+      "variant" : "AFTER",
+      "durationMs" : 11.45,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 9,
+      "variant" : "BEFORE",
+      "durationMs" : 96.5,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 10,
+      "variant" : "AFTER",
+      "durationMs" : 11.15,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 11,
+      "variant" : "BEFORE",
+      "durationMs" : 100.1,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 12,
+      "variant" : "AFTER",
+      "durationMs" : 12.5,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 13,
+      "variant" : "BEFORE",
+      "durationMs" : 92.0,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 14,
+      "variant" : "AFTER",
+      "durationMs" : 12.2,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 15,
+      "variant" : "BEFORE",
+      "durationMs" : 95.6,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 16,
+      "variant" : "AFTER",
+      "durationMs" : 11.9,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 17,
+      "variant" : "BEFORE",
+      "durationMs" : 99.2,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 18,
+      "variant" : "AFTER",
+      "durationMs" : 11.6,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 19,
+      "variant" : "BEFORE",
+      "durationMs" : 102.8,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 20,
+      "variant" : "AFTER",
+      "durationMs" : 11.3,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 21,
+      "variant" : "BEFORE",
+      "durationMs" : 94.7,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 22,
+      "variant" : "AFTER",
+      "durationMs" : 11.0,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 23,
+      "variant" : "BEFORE",
+      "durationMs" : 98.3,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 24,
+      "variant" : "AFTER",
+      "durationMs" : 12.35,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 25,
+      "variant" : "BEFORE",
+      "durationMs" : 101.9,
+      "statementCount" : 2
+    }, {
+      "sequenceNo" : 26,
+      "variant" : "AFTER",
+      "durationMs" : 12.05,
+      "statementCount" : 2
+    } ],
+    "planBefore" : null,
+    "planAfter" : null,
+    "conditions" : {
+      "warmupRuns" : 3,
+      "cpuLimit" : 2.0,
+      "memoryLimitMb" : 2048,
+      "latencyMs" : 0.0,
+      "orderSeed" : 1042,
+      "synthesisSeed" : 1007,
+      "imageDigest" : "sha256:f6c987b5cac0c0c46603014925a538121f3e01077eb99c76fcad5008b543d140"
+    }
+  }
+}

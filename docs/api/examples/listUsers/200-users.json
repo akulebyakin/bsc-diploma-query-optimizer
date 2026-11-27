@@ -1,0 +1,61 @@
+{
+  "summary" : "Active users first; others are masked, the caller is not",
+  "value" : {
+    "items" : [ {
+      "id" : 1,
+      "displayName" : "Olga Administrator",
+      "email" : "olga.admin@example.org",
+      "roles" : [ "ADMINISTRATOR" ],
+      "active" : true,
+      "lastSignInAt" : "2026-11-27T17:25:23.461083Z"
+    }, {
+      "id" : 2,
+      "displayName" : "T. L.",
+      "email" : "t***@example.org",
+      "roles" : [ "DEVELOPER", "TECH_LEAD" ],
+      "active" : true,
+      "lastSignInAt" : "2026-11-25T18:25:23.461083Z"
+    }, {
+      "id" : 3,
+      "displayName" : "D. B.",
+      "email" : "d***@example.org",
+      "roles" : [ "DBA" ],
+      "active" : true,
+      "lastSignInAt" : null
+    }, {
+      "id" : 4,
+      "displayName" : "D. D.",
+      "email" : "D***@Example.org",
+      "roles" : [ "DEVELOPER" ],
+      "active" : true,
+      "lastSignInAt" : "2026-11-27T15:25:23.461083Z"
+    }, {
+      "id" : 6,
+      "displayName" : "N. V. D. B.",
+      "email" : "n***@example.org",
+      "roles" : [ ],
+      "active" : true,
+      "lastSignInAt" : null
+    }, {
+      "id" : 7,
+      "displayName" : "E. S.",
+      "email" : "s***@example.org",
+      "roles" : [ "DEVELOPER" ],
+      "active" : true,
+      "lastSignInAt" : null
+    }, {
+      "id" : 5,
+      "displayName" : "I. F.",
+      "email" : "i***@example.org",
+      "roles" : [ "DEVELOPER" ],
+      "active" : false,
+      "lastSignInAt" : "2026-08-29T18:25:23.461083Z"
+    } ],
+    "page" : {
+      "number" : 0,
+      "size" : 50,
+      "totalElements" : 7,
+      "totalPages" : 1
+    }
+  }
+}

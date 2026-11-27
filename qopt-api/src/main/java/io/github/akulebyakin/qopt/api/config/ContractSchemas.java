@@ -76,6 +76,7 @@ public class ContractSchemas {
                 .addProperty("status", new IntegerSchema().format(null))
                 .addProperty("code", codes(ErrorCode.values()))
                 .addProperty("detail", new StringSchema())
+                .addProperty("instance", new StringSchema())
                 .addProperty("reference", new StringSchema()
                         .description("Reference shown on SCR-14 ERR-19, e.g. 7F3A-21C9"))
                 .addProperty("fieldErrors", new ArraySchema().items(fieldError))

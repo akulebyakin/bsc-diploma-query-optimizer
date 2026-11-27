@@ -1,0 +1,11 @@
+{
+  "summary" : "No recorded request in the last 24 hours",
+  "value" : {
+    "detail" : "no recorded requests in the period",
+    "instance" : "/api/v1/suggestions/2/verifications",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "NO_WORKLOAD",
+    "reference" : "A1DC-71C6"
+  }
+}

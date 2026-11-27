@@ -1,0 +1,10 @@
+{
+  "summary" : "An administrator without a developer role",
+  "value" : {
+    "instance" : "/api/v1/suggestions/2/verifications",
+    "status" : 403,
+    "title" : "Forbidden",
+    "code" : "FORBIDDEN",
+    "reference" : "9DEE-63AF"
+  }
+}

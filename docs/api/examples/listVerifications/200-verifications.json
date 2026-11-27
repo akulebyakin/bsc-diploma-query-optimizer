@@ -1,0 +1,39 @@
+{
+  "summary" : "Verifications of the project, newest first",
+  "value" : {
+    "items" : [ {
+      "id" : 5,
+      "suggestionId" : 5,
+      "suggestionTitle" : "Index on orders(customer_id, created_at)",
+      "status" : "QUEUED",
+      "verdict" : null,
+      "requestedBy" : "D. B.",
+      "requestedAt" : "2026-11-27T18:25:23.461083Z",
+      "durationSeconds" : null
+    }, {
+      "id" : 3,
+      "suggestionId" : 4,
+      "suggestionTitle" : "Fetch order items together with orders",
+      "status" : "REFUSED",
+      "verdict" : null,
+      "requestedBy" : "D. D.",
+      "requestedAt" : "2026-11-21T21:22:42.833252Z",
+      "durationSeconds" : null
+    }, {
+      "id" : 4,
+      "suggestionId" : 5,
+      "suggestionTitle" : "Index on orders(customer_id, created_at)",
+      "status" : "FAILED",
+      "verdict" : null,
+      "requestedBy" : "D. B.",
+      "requestedAt" : "2026-11-21T21:12:42.833252Z",
+      "durationSeconds" : 127
+    } ],
+    "page" : {
+      "number" : 0,
+      "size" : 50,
+      "totalElements" : 3,
+      "totalPages" : 1
+    }
+  }
+}

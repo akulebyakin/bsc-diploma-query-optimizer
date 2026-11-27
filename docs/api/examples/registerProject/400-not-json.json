@@ -1,0 +1,10 @@
+{
+  "summary" : "The body is not JSON",
+  "value" : {
+    "instance" : "/api/v1/projects",
+    "status" : 400,
+    "title" : "Bad Request",
+    "code" : "MALFORMED_REQUEST",
+    "reference" : "18ED-FB49"
+  }
+}
