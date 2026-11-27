@@ -53,7 +53,7 @@ is split like a merge train:
 
 | Trigger | Jobs |
 |---|---|
-| pull request (fast set) | `java`, `libraries-jdk17`, `web`, `observability` |
+| pull request (fast set) | `java`, `libraries-jdk17`, `web`, `api-docs`, `observability` |
 | push to `main` (every merge), manual run, or a pull request with the label `full-ci` (full set) | the fast set plus `system`, `mutation`, `sonar`, `dependency-scan`, `image-scan`, `secret-scan`, `database-scripts` |
 
 A new push to a pull request cancels its older run; runs on `main` queue one after another and are never cancelled.

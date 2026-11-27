@@ -17,7 +17,7 @@
 #   dashboards, compose config) in the image versions of deploy/compose.observability.yml (ADR 0023, step B14).
 # Earlier decision (2026-11-01) kept integration tests out of CI; superseded by ADR 0013.
 # Split (docs/testing/README.md, "CI on pull requests and on main"): a pull request runs the fast set (java,
-# libraries-jdk17, web, observability); a push to main (every merge), a manual run, or a pull request labelled
+# libraries-jdk17, web, api-docs, observability); a push to main (every merge), a manual run, or a pull request labelled
 # full-ci runs everything, adding system, mutation and the scans. Runs on main queue and are never cancelled; deploy.yml
 # starts only after a successful run on main. All jobs run on the self-hosted runners labelled hetzner-ci.
 name: ci
@@ -169,7 +169,7 @@ jobs:
           if-no-files-found: ignore
   api-docs:
     name: api-docs (Redocly, Spectral)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, hetzner-ci]
     timeout-minutes: 10
     defaults:
       run:
