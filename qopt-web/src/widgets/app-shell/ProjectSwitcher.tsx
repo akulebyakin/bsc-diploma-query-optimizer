@@ -7,7 +7,7 @@ import { Icon } from '@/shared/ui';
 import styles from './ProjectSwitcher.module.css';
 
 /** Project switcher (3.2): switching keeps the same section; Esc closes; "All projects" opens SCR-02. */
-export function ProjectSwitcher({ projectId }: { projectId: number }) {
+export function ProjectSwitcher({ projectId }: { projectId: number | null }) {
   const { data: projects } = useProjects();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
