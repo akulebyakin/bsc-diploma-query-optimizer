@@ -124,6 +124,19 @@ jobs:
             qopt-*/target/site/jacoco/
             target/badges/
           if-no-files-found: warn
+      - name: Keep the build output for job sonar (classes, JaCoCo XML, test reports)
+        if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-analysis-inputs
+          retention-days: 1
+          path: |
+            qopt-*/target/classes/
+            qopt-*/target/test-classes/
+            qopt-*/target/site/**/jacoco.xml
+            qopt-*/target/surefire-reports/
+            qopt-*/target/failsafe-reports/
+          if-no-files-found: error
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -351,13 +364,17 @@ jobs:
   # sonar: SonarQube Community as a service container; scripts/ci/sonar-gate.sh creates a token and a custom gate on
   #   overall code (coverage >= 80%, duplicated lines <= 3%, reliability and security rating A), runs the Maven Sonar
   #   plugin and fails when the gate status read from the API is ERROR.
+  # sonar: main and manual runs only (never on a pull request, not even with full-ci). It analyses the classes, JaCoCo
+  #   XML and test reports of job java instead of running the tests again; the scanner cache (~/.sonar/cache) stays on
+  #   the self-hosted runner between runs.
   sonar:
     name: sonar (quality gate on overall code)
-    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+    needs: java
+    if: github.event_name != 'pull_request'
     # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
     continue-on-error: true
     runs-on: [self-hosted, hetzner-ci]
-    timeout-minutes: 60
+    timeout-minutes: 20
     services:
       sonarqube:
         image: sonarqube:26.10.0.133078-community
@@ -376,8 +393,10 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Tests and coverage reports for the analysis (Checkstyle and SpotBugs run in job java)
-        run: ./mvnw -B -ntp verify -Dcheckstyle.skip -Dspotbugs.skip
+      - name: Build output of job java (classes, JaCoCo XML, test reports)
+        uses: actions/download-artifact@v7
+        with:
+          name: java-analysis-inputs
       - name: SonarQube analysis and quality gate
         env:
           SONAR_HOST_URL: http://localhost:${{ job.services.sonarqube.ports['9000'] }}
