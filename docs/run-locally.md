@@ -22,8 +22,11 @@ scripts/docker/generate-env.sh > .env
 
 There are no default passwords; the database container and the services refuse to start without them
 (`QOPT_DB_SUPERUSER_PASSWORD`, `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`,
-`QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, the Keycloak and Redis secrets and
-`QOPT_ADMIN_PASSWORD`; the full list is in `.env.example`).
+`QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, the Keycloak and Redis secrets,
+`QOPT_ADMIN_PASSWORD` and the observability secrets `GRAFANA_ADMIN_PASSWORD`, `POSTGRES_EXPORTER_PASSWORD`; the full
+list is in `.env.example`). The script also sets `QOPT_ADMIN_USER` (default `admin@example.org`, override it in the
+environment of the script) and `DOCKER_GID`, the group of `/var/run/docker.sock` that `qopt-worker` joins to start
+replay containers.
 
 ### 1.2 colima only
 Testcontainers and the verification job need the Docker socket location:
@@ -45,13 +48,61 @@ The migration job applies the migrations as `app_admin`; each service connects w
 `docker compose down -v` (local development data only). On a volume created before step B11 the role `qopt_app` of
 the removed platform still exists without rights; recreating the volume removes it.
 
-The SPA and the API are served on http://localhost:8088 (local Traefik); sign-in is at Keycloak with
-`QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD`, created as the first administrator when none exists (ADR 0019). Smoke test
-of the stack with generated secrets: `scripts/docker/stack-smoke.sh`.
+Addresses (all bound to `127.0.0.1`; ports can be changed in `.env`):
 
-Demo data (synthetic, not experiment results: 3 projects, 5 problems, 5 recommendations, 5 verifications, 1406
-statements) are loaded by the migration job with the profile `demo` into an empty database; use a separate database
-or volume for them ([`qopt-migrate/README.md`](../qopt-migrate/README.md)).
+| Address | What | Variable |
+|---|---|---|
+| http://localhost:8088 | SPA and API on one origin (local Traefik, same path rules as production) | `QOPT_HTTP_PORT` |
+| http://localhost:8180 | Keycloak; admin console with `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | `KC_HTTP_PORT` |
+| `127.0.0.1:55433` | PostgreSQL | `QOPT_DB_HOST_PORT` |
+
+Sign in on http://localhost:8088 at Keycloak with `QOPT_ADMIN_USER` and the temporary password `QOPT_ADMIN_PASSWORD`;
+the account is created as the first administrator when none exists, and Keycloak asks for a new password (ADR 0019).
+
+The first start builds the images and waits for the migration job, Kafka and Keycloak; it takes a few minutes.
+Status, logs and shutdown:
+
+```bash
+docker compose ps
+```
+
+```bash
+docker compose logs -f qopt-api
+```
+
+```bash
+docker compose down        # add -v to delete the database volume as well
+```
+
+Smoke test of the stack with generated secrets (starts, checks, tears down): `scripts/docker/stack-smoke.sh`.
+
+To run a single service with `./mvnw` or `java -jar` against a local database, start only PostgreSQL:
+`docker compose up -d postgres`; the variables each service needs are in its README (`qopt-api/`, `qopt-ingest/`,
+`qopt-worker/`, `qopt-migrate/`).
+
+### 1.4 Demo data
+Synthetic data, not experiment results (3 projects, 5 problems, 5 recommendations, 5 verifications, 1406
+statements): the migration job with the profile `demo` loads `docs/database/sql/20_test_data.sql` into an empty
+database after the schema migrations. After a build (`./mvnw package`), with the database running:
+
+```bash
+SPRING_PROFILES_ACTIVE=demo QOPT_DB_ADMIN_PASSWORD=... java -jar qopt-migrate/target/qopt-migrate-0.1.0-SNAPSHOT-exec.jar
+```
+
+Use a separate database or volume for them ([`qopt-migrate/README.md`](../qopt-migrate/README.md)). The seed users
+have no Keycloak account; sign in with the first administrator.
+
+### 1.5 Observability (optional)
+Prometheus, Alertmanager, Grafana, Loki, Alloy and `postgres_exporter`, on the same network as the services
+([`docs/backend/observability.md`](backend/observability.md)):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+```
+
+Grafana on http://localhost:3000 (`GRAFANA_ADMIN_PASSWORD`), Prometheus on http://localhost:9090, Alertmanager on
+http://localhost:9093. Alerts to Telegram need `TELEGRAM_CHAT_ID` and `TELEGRAM_BOT_TOKEN_FILE`; the generated
+placeholders are enough to start the stack.
 
 ## 2. Web interface (`qopt-web`)
 With the mock API no service and no database are needed.

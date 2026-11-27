@@ -631,3 +631,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - State: steps B1-B17 merged; all 26 contract operations on the real database; three services, Kafka, Redis, Keycloak, observability, quality gates, deploy and rollback workflows written. Nothing has run on GitHub Actions and nothing is deployed.
 - Next (owner): `docs/backend/deployment.md` section 11.1; review of ADR 0028, 0029, 0030 and the amendments of 0024 and 0025; Dependabot pull requests. Next (thesis): T1-T4 of the implementation plan; the FETCH FIRST parameter of the owner list.
 - Open questions: none.
+
+## 2026-11-27 - writing role (local run guide on the services)
+- Done: owner's request to bring `docs/run-locally.md` in line with `main` after steps B11-B17. The guide already described the services; added the addresses of the local stack (8088, Keycloak 8180 with its admin console, PostgreSQL 55433) and their port variables, the first administrator's password change, status, logs and shutdown commands, running a single service against `docker compose up -d postgres`, the demo data command of `qopt-migrate`, the optional observability stack (Grafana 3000, Prometheus 9090, Alertmanager 9093), and what `generate-env.sh` sets besides secrets (`QOPT_ADMIN_USER`, `DOCKER_GID`, exporter and Grafana passwords).
+- Checked: against `docker-compose.yml`, `docker-compose.observability.yml`, `deploy/compose.observability.yml`, `.env.example`, `scripts/docker/generate-env.sh`, `qopt-migrate/pom.xml` and `qopt-migrate.yml`, `qopt-web/package.json`, `docs/backend/deployment.md`; the stack was not started.
+- Files: `docs/run-locally.md`, `LOG.md`.
+- Next: owner reviews and merges the branch `docs/run-locally-services`.
+- Open questions: none.
