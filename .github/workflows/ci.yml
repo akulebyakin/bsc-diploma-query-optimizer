@@ -222,6 +222,9 @@ jobs:
           # throwaway server; every password is generated for this run only
           PGPASSWORD="$(openssl rand -hex 16)"
           export PGPASSWORD PGHOST=127.0.0.1 PGPORT=55499 PGUSER=postgres
+          # the self-hosted runner keeps Docker state between runs: drop a container left by an earlier run
+          docker rm -f qopt-db-check >/dev/null 2>&1 || true
+          trap 'docker rm -f qopt-db-check >/dev/null 2>&1 || true' EXIT
           docker run -d --name qopt-db-check -p 127.0.0.1:55499:5432 -e POSTGRES_PASSWORD="$PGPASSWORD" postgres:18.0
           for _ in $(seq 1 60); do pg_isready -q && break; sleep 1; done
           QOPT_DB_ADMIN_PASSWORD="$(openssl rand -hex 16)"
