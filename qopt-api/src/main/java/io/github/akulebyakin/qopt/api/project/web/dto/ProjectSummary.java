@@ -16,5 +16,5 @@ public record ProjectSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long queriesLast24h,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long openProblems,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime registeredAt,
-        boolean hasSnapshot) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasSnapshot) {
 }

@@ -17,6 +17,7 @@ const row = (p: Partial<ProblemSummary> & { id: number }): ProblemSummary => ({
   placeInCode: null,
   calls: 1,
   shareOfTime: 0.1,
+  totalDurationMs: 10,
   lastDetectedAt: '2026-11-24T08:00:00Z',
   ...p,
 });

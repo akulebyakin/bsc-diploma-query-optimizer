@@ -12,8 +12,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Current user
-         * @description Asked once when the application starts. A guest is the normal case, not an error, so it gets 204.
+         * Get the signed-in user
+         * @description Tells whether a session exists and who is signed in; the single page application asks once when it starts.
+         *     A guest is the normal case, not an error, so it gets 204. The account is read from the database on every call,
+         *     so a role change is visible at once; an account deactivated since sign-in also gets 204.
          */
         get: operations["getSession"];
         put?: never;
@@ -31,10 +33,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Projects the user belongs to (SCR-02) */
+        /**
+         * List projects
+         * @description All registered projects with their list figures, ordered by name ignoring case, then id. Not paged.
+         */
         get: operations["listProjects"];
         put?: never;
-        /** Register a project and get its access key once (SCR-03, ADMINISTRATOR) */
+        /**
+         * Register a project
+         * @description Creates a project with a new access key and returns the plain key once, with the four collector settings to
+         *     paste into the monitored application. Surrounding spaces of the name are removed; a name that is already used
+         *     in any letter case is refused. The response carries `Location` and `Cache-Control: no-store`.
+         */
         post: operations["registerProject"];
         delete?: never;
         options?: never;
@@ -47,11 +57,15 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
-        /** One project */
+        /**
+         * Get a project
+         * @description One project with the same figures as in the project list.
+         */
         get: operations["getProject"];
         put?: never;
         post?: never;
@@ -66,11 +80,17 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
-        /** Connection status, polled every 5 seconds by SCR-04 */
+        /**
+         * Get the connection status
+         * @description Whether the collector of the application has sent statements, and how many. The single page application
+         *     polls it every 5 seconds after registration (SCR-04). Computed on every call, not cached. The counts cover all
+         *     statements ever received for the project, with any key.
+         */
         get: operations["getConnection"];
         put?: never;
         post?: never;
@@ -85,13 +105,18 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** Replace the access key; the old one stops working at once (C-02, ADMINISTRATOR) */
+        /**
+         * Replace the access key
+         * @description Creates a new access key and returns it once (`Cache-Control: no-store`); the old key stops working (C-02).
+         *     The event `ProjectKeyRotated` tells `qopt-ingest` to drop its cached digest of the old key. No request body.
+         */
         post: operations["createAccessKey"];
         delete?: never;
         options?: never;
@@ -104,6 +129,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -111,9 +137,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Request an analysis of the collected queries (ADMINISTRATOR or the experiment script client)
-         * @description The analysis runs asynchronously in the worker (ADR 0018); poll `GET /projects/{projectId}/analyses/latest`
-         *     until a run newer than `requestedAt` appears.
+         * Request an analysis
+         * @description Asks the worker to analyse the collected statements of the project now (event `AnalysisRequested`, ADR 0018).
+         *     Nothing is stored by this call and it is answered at once; the analysis runs asynchronously. Poll
+         *     `GET /projects/{projectId}/analyses/latest` until a run with `startedAt` after `requestedAt` appears. Allowed
+         *     for administrators and for any token of the experiment script client.
          */
         post: operations["startAnalysis"];
         delete?: never;
@@ -127,11 +155,16 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
-        /** Summary of the latest analysis run of the project */
+        /**
+         * Get the latest analysis run
+         * @description The newest finished analysis run of the project. Cached per project until the next run completes, at most
+         *     5 minutes.
+         */
         get: operations["getLatestAnalysis"];
         put?: never;
         post?: never;
@@ -146,11 +179,15 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
-        /** Endpoints with collected queries, for the Endpoint filter */
+        /**
+         * List endpoints
+         * @description Names of all endpoints with recorded statements ("METHOD route"), sorted by name, for the Endpoint filter.
+         */
         get: operations["listEndpoints"];
         put?: never;
         post?: never;
@@ -165,13 +202,16 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
         /**
-         * Problems of the latest analysis (SCR-05)
-         * @description Filtering, search and sorting are also done by the client on the returned page (at most a few hundred rows per project in the MVP); the parameters let the server do it when lists grow.
+         * List problems
+         * @description Problems of the project, each with the figures of the latest analysis run that detected it (SCR-05). Filtering,
+         *     search, sorting and paging are done by the server. `period` is always applied: a problem last detected more
+         *     than 30 days ago is not listed.
          */
         get: operations["listProblems"];
         put?: never;
@@ -187,11 +227,15 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the problem */
                 problemId: number;
             };
             cookie?: never;
         };
-        /** Problem details with suggestions (SCR-06) */
+        /**
+         * Get a problem
+         * @description A problem with its evidence and all its suggestions, each with its status history (SCR-06).
+         */
         get: operations["getProblem"];
         put?: never;
         post?: never;
@@ -206,11 +250,16 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
-        /** Suggestions (SCR-10) */
+        /**
+         * List suggestions
+         * @description Suggestions of the project ordered by id (SCR-10). Every filter is optional and exact. An unknown project gives
+         *     an empty page, not 404.
+         */
         get: operations["listSuggestions"];
         put?: never;
         post?: never;
@@ -225,11 +274,15 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
         };
-        /** One suggestion with its history */
+        /**
+         * Get a suggestion
+         * @description One suggestion with its proposed change and status history.
+         */
         get: operations["getSuggestion"];
         put?: never;
         post?: never;
@@ -244,6 +297,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
@@ -251,10 +305,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Accept, reject or reopen (SCR-09, TECH_LEAD)
-         * @description `expectedStatus` is the status the client showed; when it differs from the stored status, nothing is
-         *     written and 409 `DECISION_CONFLICT` is returned (ERR-09). ACCEPT is allowed only for the verdict IMPROVES
-         *     (I-08); REJECT needs a reason of 10 to 500 characters (V-10, V-11).
+         * Accept, reject or reopen a suggestion
+         * @description Records a decision of a tech lead (SCR-09). `expectedStatus` is the status the client showed; concurrent
+         *     decisions on one suggestion are serialised, and when the stored status differs nothing is written and 409
+         *     `DECISION_CONFLICT` is returned (ERR-09). The same code is returned when the decision would not change the
+         *     status or the transition is not allowed. ACCEPT needs the verdict IMPROVES from the latest finished
+         *     verification (I-08), otherwise 422 `VALIDATION_FAILED` without `fieldErrors`. REJECT needs a reason of 10 to
+         *     500 characters (V-10, V-11). The status history gets a new row with the user and the reason.
          */
         post: operations["decide"];
         delete?: never;
@@ -268,11 +325,17 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
         };
-        /** Prefilled values for the Verify form (SCR-07) */
+        /**
+         * Get the options of the Verify form
+         * @description Prefilled values for starting a verification (SCR-07): the three workload periods with their request counts,
+         *     the project's database copies and the repetition limits. Request counts are cached per suggestion for at most
+         *     5 minutes; database copies are read fresh.
+         */
         get: operations["getVerificationOptions"];
         put?: never;
         post?: never;
@@ -287,13 +350,22 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** Start a verification (SCR-07; DEVELOPER, TECH_LEAD or DBA) */
+        /**
+         * Start a verification
+         * @description Queues a replay job for the suggestion (SCR-07) and publishes `VerificationRequested`; the worker picks it up
+         *     asynchronously. Poll `GET /verifications/{verificationId}` for the status. Checks in order: the body; the
+         *     suggestion exists (404); the project has a database copy (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that
+         *     project and `workloadId` one of the offered ids (422 `FORMAT`); the period has recorded requests
+         *     (422 `NO_WORKLOAD`); no other job of the suggestion is queued or running (409 `VERIFICATION_RUNNING`). The
+         *     chosen workload is checked but not stored; the replay uses the recorded load of the suggestion's statement.
+         */
         post: operations["startVerification"];
         delete?: never;
         options?: never;
@@ -306,11 +378,15 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
-        /** Verifications (SCR-11) */
+        /**
+         * List verifications
+         * @description Verifications of the project, newest first (SCR-11). An unknown project gives an empty page, not 404.
+         */
         get: operations["listVerifications"];
         put?: never;
         post?: never;
@@ -325,11 +401,15 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the verification */
                 verificationId: components["parameters"]["VerificationId"];
             };
             cookie?: never;
         };
-        /** Status and progress, polled every 5 seconds (SCR-08) */
+        /**
+         * Get a verification
+         * @description Status of a verification, read from the database on every call; polled every 5 seconds by SCR-08.
+         */
         get: operations["getVerification"];
         put?: never;
         post?: never;
@@ -337,10 +417,10 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Cancel a queued verification (C-03)
-         * @description The only change allowed is the status `CANCELLED` (ADR 0021). Only a QUEUED job can be cancelled; a job that
-         *     has started gives 409 `VERIFICATION_NOT_CANCELLABLE`. The person who started the verification or a
-         *     TECH_LEAD may cancel it (UX spec 3.3); others get 403.
+         * Cancel a queued verification
+         * @description The only change allowed is the status `CANCELLED` (ADR 0021, C-03). Only a QUEUED job can be cancelled; the
+         *     change is a compare-and-set, so a job the worker started meanwhile gives 409 `VERIFICATION_NOT_CANCELLABLE`.
+         *     The person who started the verification or a tech lead may cancel it (UX spec 3.3); others get 403.
          */
         patch: operations["cancelVerification"];
         trace?: never;
@@ -350,11 +430,16 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the verification */
                 verificationId: components["parameters"]["VerificationId"];
             };
             cookie?: never;
         };
-        /** Verdict, numbers and evidence of a finished verification (SCR-09) */
+        /**
+         * Get the result of a verification
+         * @description Verdict, statistics, measurements, plans and conditions of a finished verification (SCR-09). A verification
+         *     without a verdict (any status but DONE) gives 404.
+         */
         get: operations["getVerificationResult"];
         put?: never;
         post?: never;
@@ -369,14 +454,26 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
-        /** Database copies (SCR-12) */
+        /**
+         * List database copies
+         * @description Database copies of the project, newest first, and whether the server folder is configured (SCR-12).
+         */
         get: operations["listSnapshots"];
         put?: never;
-        /** Register a pg_dump file from the server folder (DBA; ADR 0010) */
+        /**
+         * Register a database copy
+         * @description Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010);
+         *     nothing is uploaded. The service checks the file name and the custom-format archive header, hashes the file
+         *     and stores its name, size, server version and SHA-256. Checks in order: project exists (404); folder
+         *     configured, name `^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$` and a regular file in the folder (422
+         *     `SNAPSHOT_NOT_IN_FOLDER`); custom-format archive (422 `SNAPSHOT_FORMAT`); PostgreSQL major version 9 to 18
+         *     (422 `SNAPSHOT_VERSION`); the same content not yet registered in the project (409 `SNAPSHOT_EXISTS`).
+         */
         post: operations["addSnapshot"];
         delete?: never;
         options?: never;
@@ -391,10 +488,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Users (SCR-13, ADMINISTRATOR) */
+        /**
+         * List users
+         * @description User accounts, active first, then by id (SCR-13). Other users are masked; the caller's own row is not.
+         */
         get: operations["listUsers"];
         put?: never;
-        /** Add a user (ADMINISTRATOR) */
+        /**
+         * Add a user
+         * @description Creates the Keycloak account (enabled, e-mail as user name and marked verified, temporary password that must
+         *     be changed at the first sign-in) and the platform account with its roles. If the platform insert fails, the
+         *     Keycloak account is deleted again. The password goes to Keycloak only and is never stored or logged by the
+         *     platform; Keycloak's password policy may refuse it (422 `FORMAT` on `temporaryPassword`).
+         */
         post: operations["addUser"];
         delete?: never;
         options?: never;
@@ -407,6 +513,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the user account */
                 userId: number;
             };
             cookie?: never;
@@ -418,8 +525,10 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Deactivate a user (C-05, ADMINISTRATOR; not the own account, I-09)
-         * @description The only change allowed is `active` set to false (ADR 0021).
+         * Deactivate a user
+         * @description The only change allowed is `active` set to false (ADR 0021, C-05). Disables the Keycloak account and the
+         *     platform account in one step and then ends all sessions of the user. An inactive account is returned
+         *     unchanged. An administrator cannot deactivate the own account (I-09, 409 `OWN_ACCOUNT`).
          */
         patch: operations["deactivateUser"];
         trace?: never;
@@ -431,7 +540,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Roles */
+        /**
+         * List roles
+         * @description The four roles with their names and descriptions, in the order of the role table. Open to guests.
+         */
         get: operations["listRoles"];
         put?: never;
         post?: never;
@@ -445,379 +557,769 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description RFC 9457 Problem Details with a stable code */
+        /** @description RFC 9457 Problem Details with a stable code. The HTTP status is fixed per code. */
         Problem: {
+            /** @description RFC 9457 problem type; always `about:blank` */
             type?: string;
+            /** @description HTTP reason phrase of the status, e.g. "Conflict" */
             title?: string;
+            /** @description HTTP status code, repeated in the body */
             status: number;
-            /** @enum {string} */
+            /**
+             * @description Stable error code; the client maps it to its own text. The server never sends interface text.
+             *
+             *     | Code | Status | Meaning |
+             *     |---|---|---|
+             *     | `UNAUTHENTICATED` | 401 | Not signed in, session ended, or bearer token refused |
+             *     | `ACCOUNT_DEACTIVATED` | 403 | The account was deactivated |
+             *     | `FORBIDDEN` | 403 | Role missing, not the own verification, or CSRF token missing |
+             *     | `NOT_FOUND` | 404 | Unknown id, or no such resource yet |
+             *     | `METHOD_NOT_ALLOWED` | 405 | Method not supported by the resource |
+             *     | `NOT_ACCEPTABLE` | 406 | `Accept` excludes JSON |
+             *     | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not `application/json` |
+             *     | `MALFORMED_REQUEST` | 400 | Body is not JSON |
+             *     | `VALIDATION_FAILED` | 422 | Field errors, see `fieldErrors` |
+             *     | `PROJECT_NAME_TAKEN` | 409 | Project name used in any letter case |
+             *     | `DECISION_CONFLICT` | 409 | Status changed meanwhile, or the decision does not apply |
+             *     | `VERIFICATION_RUNNING` | 409 | A verification of the suggestion is queued or running |
+             *     | `VERIFICATION_NOT_CANCELLABLE` | 409 | The verification is no longer queued |
+             *     | `SNAPSHOT_EXISTS` | 409 | The same dump content is already registered |
+             *     | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
+             *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account |
+             *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
+             *     | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
+             *     | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
+             *     | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
+             *     | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
+             *     | `INTERNAL` | 500 | Unexpected error; see `reference` |
+             * @enum {string}
+             */
             code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
+            /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
-            /** @description Reference shown on SCR-14 ERR-19, e.g. 7F3A-21C9 */
+            /**
+             * @description Short trace id of the request, e.g. `7F3A-21C9`, also in the `X-Trace-Id` response header and the server
+             *     logs; shown on SCR-14 ERR-19
+             */
             reference?: string;
+            /** @description Only with `VALIDATION_FAILED`; left out when no single field is at fault */
             fieldErrors?: {
+                /** @description Path of the body property (`a.b[0].c`) or name of the path or query parameter */
                 field: string;
-                /** @enum {string} */
+                /**
+                 * @description `REQUIRED` missing or blank; `FORMAT` wrong type, value or form; `TOO_LONG` / `TOO_SHORT` length
+                 *     outside the limits; `OUT_OF_RANGE` number outside the limits
+                 * @enum {string}
+                 */
                 code: "REQUIRED" | "FORMAT" | "TOO_LONG" | "TOO_SHORT" | "OUT_OF_RANGE";
             }[];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description With `VERIFICATION_RUNNING`, the id of the queued or running verification
+             */
             runningVerificationId?: number;
+            /** @description With `DECISION_CONFLICT`, masked name of the user who made the last status change */
             decidedBy?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description With `DECISION_CONFLICT`, time of the last status change
+             */
             decidedAt?: string;
+            /** @description With `DECISION_CONFLICT`, the stored status of the suggestion */
             currentStatus?: components["schemas"]["SuggestionStatus"];
+            /** @description With `PROJECT_NAME_TAKEN`, the requested name after removing surrounding spaces */
             projectName?: string;
         };
-        /** @enum {string} */
+        /**
+         * @description Platform role (table `role`). DEVELOPER reads and verifies, TECH_LEAD also decides, DBA registers database
+         *     copies, ADMINISTRATOR manages projects, keys and users. Rights add up.
+         * @enum {string}
+         */
         Role: "DEVELOPER" | "TECH_LEAD" | "DBA" | "ADMINISTRATOR";
+        /** @description A role with its display texts */
         RoleInfo: {
+            /** @description Role code */
             code: components["schemas"]["Role"];
+            /** @description Display name of the role */
             name: string;
+            /** @description What the role may do */
             description: string;
         };
         /** @description Position of a returned page in the whole list */
         PageInfo: {
+            /** @description Page number as requested, from 0 */
             number: number;
+            /** @description Page size as requested */
             size: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Number of items that match the filters
+             */
             totalElements: number;
+            /** @description Number of pages: totalElements / size, rounded up */
             totalPages: number;
         };
+        /** @description The signed-in user */
         CurrentUser: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the user account
+             */
             id: number;
-            /** @description Masked name, e.g. "A. P." */
+            /** @description Masked name: first letter of each word, e.g. "A. P." */
             displayName: string;
+            /** @description E-mail address of the account, not masked */
             email: string;
+            /** @description Current roles, in alphabetical order */
             roles: components["schemas"]["Role"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Reserved for the last opened project; always null (not stored yet)
+             */
             lastProjectId?: number | null;
         };
+        /** @description A connected application with its list figures */
         ProjectSummary: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the project
+             */
             id: number;
+            /** @description Name, unique in any letter case */
             name: string;
+            /** @description Statements received whose start time is within the last 24 hours */
             queriesLast24h: number;
+            /** @description Problems with status OPEN */
             openProblems: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the project was registered
+             */
             registeredAt: string;
-            hasSnapshot?: boolean;
+            /** @description True when at least one database copy is registered */
+            hasSnapshot: boolean;
         };
+        /** @description A new project */
         RegisterProjectRequest: {
+            /** @description Name of the project; not blank, surrounding spaces are removed */
             name: string;
         };
+        /** @description A project with its new access key, shown once */
         RegisteredProject: {
+            /** @description The project */
             project: components["schemas"]["ProjectSummary"];
-            /** @description Plain access key, returned once and never stored */
+            /**
+             * @description Plain access key, returned only here: 32 random bytes in base64url without padding (43 characters). The
+             *     platform stores its SHA-256 digest and last four characters. Treat it as a secret.
+             */
             accessKey: string;
+            /**
+             * @description The four collector properties for the monitored application, in this order: `qopt.enabled=true`,
+             *     `qopt.token=<access key>`, `qopt.collector-url=<public address of the platform>` (`<platform address>`
+             *     when the server does not know it) and `qopt.app-packages=<base package of your application>`
+             */
             settings: string[];
         };
+        /** @description Whether the collector of the application is sending statements */
         ConnectionStatus: {
-            /** @enum {string} */
+            /**
+             * @description RECEIVING once any statement was received for the project, with any key; WAITING before
+             * @enum {string}
+             */
             state: "WAITING" | "RECEIVING";
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Creation time of the current key; equals tokenCreatedAt
+             */
             waitingSince: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Start of the earliest received statement; null before
+             */
             firstQueryAt?: string | null;
+            /** @description All statements received for the project */
             queries: number;
+            /** @description Distinct endpoints recorded for the project */
             endpoints: number;
-            /** @description Last 4 characters of the key */
+            /** @description Last 4 characters of the current key; null for keys created before it was stored */
             tokenHint?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the current key was created
+             */
             tokenCreatedAt: string;
         };
-        /** @enum {string} */
+        /**
+         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table
+         * @enum {string}
+         */
         ProblemType: "N_PLUS_ONE" | "FULL_SCAN";
-        /** @enum {string} */
+        /**
+         * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
+         * @enum {string}
+         */
         ProblemStatus: "OPEN" | "NOT_DETECTED";
         /**
+         * @description The last 24 hours, 7 days or 30 days before the request
          * @default 24h
          * @enum {string}
          */
         Period: "24h" | "7d" | "30d";
+        /** @description One row of the problem list, with the figures of the latest analysis run that detected the problem */
         ProblemSummary: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the problem
+             */
             id: number;
+            /** @description Kind of problem */
             type: components["schemas"]["ProblemType"];
+            /** @description Detection status */
             status: components["schemas"]["ProblemStatus"];
+            /** @description Built by the server, e.g. "Repeated queries on pets" or "Full scan of owners" */
             title: string;
+            /** @description Built by the server, e.g. "11 repeated queries per request" */
             summary: string;
+            /** @description "METHOD route" of the requests that ran the statement; null outside a request */
             endpoint: string | null;
-            /** @description e.g. OwnerController.processFindForm() */
+            /** @description Recorded application frame, e.g. OwnerController.processFindForm(); null when none */
             placeInCode?: string | null;
+            /** @description Executions of the statement counted by that run */
             calls: number;
+            /** @description Share of the endpoint's database time taken by the statement */
             shareOfTime: number;
-            totalDurationMs?: number;
-            /** Format: date-time */
+            /** @description Sum of the statement's execution times in that run, in milliseconds */
+            totalDurationMs: number;
+            /**
+             * Format: date-time
+             * @description When an analysis last detected the problem
+             */
             lastDetectedAt: string;
         };
+        /** @description One page of problems with the state of the project's data */
         ProblemList: {
+            /** @description Problems of the page */
             items: components["schemas"]["ProblemSummary"][];
-            /** @description False = nothing collected yet (E-03) */
+            /** @description False when no statement was ever received for the project (E-03) */
             hasQueries: boolean;
-            /** @description True = latest analysis had no database copy (I-03) */
+            /** @description True when the latest analysis could not check full scans because no analysis database was available (I-03) */
             fullScanSkipped: boolean;
+            /** @description Position of the page */
             page?: components["schemas"]["PageInfo"];
         };
+        /** @description A problem with its query, evidence and suggestions */
         ProblemDetail: components["schemas"]["ProblemSummary"] & {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the project
+             */
             projectId: number;
-            /** @description Normalized SQL without values */
+            /** @description Normalized SQL of the statement, without values */
             query: string;
-            isReadQuery?: boolean;
+            /** @description True when the statement starts with SELECT or WITH */
+            isReadQuery: boolean;
+            /** @description Place in code as one entry, or empty */
             callPath: string[];
+            /** @description Present only for N_PLUS_ONE problems */
             nPlusOne?: components["schemas"]["NPlusOneEvidence"];
+            /** @description Present only for FULL_SCAN problems with evidence */
             fullScan?: components["schemas"]["FullScanEvidence"];
+            /** @description All suggestions of the problem, by id */
             suggestions: components["schemas"]["Suggestion"][];
+            /** @description Reserved; always null */
             noSuggestionReason?: string | null;
         };
+        /** @description Evidence of an N+1 problem from a sample request of the same endpoint */
         NPlusOneEvidence: {
+            /** @description Largest number of executions of the statement in one request */
             repeated: number;
+            /** @description Statements in the sample request; 0 when no request was recorded */
             queriesInRequest: number;
+            /** @description Repeats per request that make an N+1 problem in the detecting run */
             threshold: number;
+            /** @description Requests that showed the pattern; left out when unknown */
             affectedRequests?: number;
-            /** @description One entry per query of a typical request, true = repeated query */
+            /** @description One entry per statement of the sample request in execution order, true = the repeated statement; at most 200 */
             sequence: boolean[];
         };
+        /** @description Planner estimates of a sequential scan, from EXPLAIN on a database copy */
         FullScanEvidence: {
+            /** @description Scanned table, without schema */
             table: string;
+            /** @description Estimated rows of the table */
             tableRows: number;
+            /** @description Estimated rows returned by the scan */
             planRows: number;
+            /** @description Filter condition of the scan; null when none */
             filter?: string | null;
+            /** @description Reserved; not sent */
             plan?: string;
         };
-        /** @enum {string} */
+        /**
+         * @description CREATE_INDEX = add an index; N_PLUS_ONE_FIX = change the ORM mapping or query; QUERY_REWRITE = rewrite the SQL
+         * @enum {string}
+         */
         SuggestionKind: "CREATE_INDEX" | "N_PLUS_ONE_FIX" | "QUERY_REWRITE";
         /**
-         * @description UNVERIFIED = "Not tested", VERIFIED = "Tested"
+         * @description UNVERIFIED = "Not tested", VERIFIED = "Tested". Allowed changes: UNVERIFIED to VERIFIED or REJECTED, VERIFIED to
+         *     ACCEPTED or REJECTED, ACCEPTED to VERIFIED, REJECTED to UNVERIFIED
          * @enum {string}
          */
         SuggestionStatus: "UNVERIFIED" | "VERIFIED" | "ACCEPTED" | "REJECTED";
-        /** @enum {string} */
+        /**
+         * @description Outcome of a verification (ADR 0006): IMPROVES, NEUTRAL or DEGRADES from the confidence interval of the time
+         *     ratio against the neutral zone; INCONCLUSIVE when the interval is too wide or the baseline too noisy
+         * @enum {string}
+         */
         Verdict: "IMPROVES" | "NEUTRAL" | "DEGRADES" | "INCONCLUSIVE";
+        /** @description One row of the status history, oldest first */
         StatusChange: {
+            /** @description Status before; null for the first row */
             oldStatus?: components["schemas"]["SuggestionStatus"] | null;
+            /** @description Status after */
             newStatus: components["schemas"]["SuggestionStatus"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the status changed
+             */
             changedAt: string;
-            /** @description Masked name; null = system */
+            /** @description Masked name of the user; null = the system */
             changedBy?: string | null;
+            /** @description Reason given with the decision; null when none */
             reason?: string | null;
         };
+        /** @description One row of the suggestion list */
         SuggestionSummary: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the suggestion
+             */
             id: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the problem it fixes
+             */
             problemId: number;
+            /** @description Title of that problem */
             problemTitle: string;
+            /** @description Kind of change */
             kind: components["schemas"]["SuggestionKind"];
+            /** @description Current status */
             status: components["schemas"]["SuggestionStatus"];
+            /** @description One-line summary of the suggestion */
             title: string;
+            /** @description Verdict of the latest finished verification; null when never tested */
             verdict?: components["schemas"]["Verdict"] | null;
+            /** @description Time before / after of that verification; above 1 = faster */
             speedup?: number | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Newest verification in any status; null when none
+             */
             lastVerificationId?: number | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the latest finished verification ended
+             */
             lastTestedAt?: string | null;
         };
+        /** @description One page of suggestions */
         SuggestionList: {
+            /** @description Suggestions of the page */
             items: components["schemas"]["SuggestionSummary"][];
+            /** @description Position of the page */
             page?: components["schemas"]["PageInfo"];
         };
+        /** @description A suggestion with its proposed change and history */
         Suggestion: components["schemas"]["SuggestionSummary"] & {
-            /** @description Short change, e.g. @BatchSize(size = 20) on Pet.visits */
+            /** @description The change in one line, e.g. "@BatchSize(size = 20) on Pet.visits" or the index DDL */
             change: string;
-            /** @description Unified diff of the proposed change */
-            diff?: string;
+            /**
+             * @description Lines added (`+`) and removed (`-`) by the change, without file headers; may be empty. Null inside a
+             *     verification result
+             */
+            diff?: string | null;
+            /** @description Explanation of a query rewrite; null for other kinds */
             expectedEffect?: string | null;
-            /** @description True = not a read query; Verify disabled (I-06) */
+            /** @description True when the statement is not a read query (I-06); the client disables Verify */
             changesData: boolean;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of a queued or running verification; null when none
+             */
             runningVerificationId?: number | null;
+            /** @description Status history, oldest first */
             history: components["schemas"]["StatusChange"][];
         };
+        /** @description A decision about a suggestion */
         DecisionRequest: {
-            /** @enum {string} */
+            /**
+             * @description ACCEPT sets ACCEPTED; REJECT sets REJECTED; REOPEN sets VERIFIED from ACCEPTED and UNVERIFIED otherwise
+             * @enum {string}
+             */
             decision: "ACCEPT" | "REJECT" | "REOPEN";
+            /** @description Required for REJECT with at least 10 characters after trimming; optional otherwise */
             reason?: string;
+            /** @description The status the client showed */
             expectedStatus: components["schemas"]["SuggestionStatus"];
         };
+        /** @description Recorded requests that a verification can be based on */
         Workload: {
+            /** @description `<endpoint>|<period>`, e.g. `GET /owners|24h` */
             id: string;
+            /** @description Display text, e.g. "Recorded requests of GET /owners, last 24 hours" */
             label: string;
+            /** @description Recorded requests of the endpoint in the period that ran the statement */
             requests: number;
         };
+        /** @description Values for the Verify form */
         VerificationOptions: {
+            /** @description Always three: 24h, 7d and 30d, also with 0 requests */
             workloads: components["schemas"]["Workload"][];
+            /** @description Database copies of the project, newest first */
             snapshots: components["schemas"]["Snapshot"][];
-            /** @default 10 */
+            /**
+             * @description Proposed measured runs per variant
+             * @default 10
+             */
             defaultRepetitions: number;
-            /** @default 10 */
+            /**
+             * @description Smallest allowed value
+             * @default 10
+             */
             minRepetitions: number;
-            /** @default 50 */
+            /**
+             * @description Largest allowed value
+             * @default 50
+             */
             maxRepetitions: number;
         };
+        /** @description A verification to start */
         StartVerificationRequest: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Database copy of the suggestion's project to replay on
+             */
             snapshotId: number;
+            /** @description One of the workload ids of the verification options, exactly */
             workloadId: string;
+            /** @description Measured runs per variant */
             repetitions: number;
         };
-        /** @enum {string} */
+        /**
+         * @description QUEUED waits for the worker; RUNNING is being replayed; DONE has a verdict; FAILED stopped with an error;
+         *     REFUSED could not be replayed; CANCELLED was cancelled while queued
+         * @enum {string}
+         */
         VerificationStatus: "QUEUED" | "RUNNING" | "DONE" | "FAILED" | "REFUSED" | "CANCELLED";
+        /** @description A replay job and its state */
         Verification: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the verification
+             */
             id: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the verified suggestion
+             */
             suggestionId: number;
+            /** @description Summary of that suggestion */
             suggestionTitle: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of its problem
+             */
             problemId: number;
+            /** @description Current status */
             status: components["schemas"]["VerificationStatus"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was requested
+             */
             requestedAt: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the worker started it; null before
+             */
             startedAt?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it ended; null before and for CANCELLED
+             */
             finishedAt?: string | null;
+            /** @description Masked name of the requesting user */
             requestedBy?: string | null;
+            /** @description Measured runs per variant */
             repetitions: number;
+            /** @description Only for QUEUED: position in the worker queue of all projects, 1 = next */
             queuePosition?: number | null;
+            /** @description Progress step of SCR-08; 4 when DONE, null otherwise (finer progress is not reported yet) */
             step?: number | null;
+            /** @description Reserved for the current run; always null */
             run?: number | null;
+            /** @description Reserved for the remaining time; always null */
             secondsLeft?: number | null;
+            /** @description Reason for FAILED or REFUSED; null otherwise */
             failureReason?: string | null;
+            /** @description Verdict once DONE; null otherwise */
             verdict?: components["schemas"]["Verdict"] | null;
         };
+        /** @description One row of the verification list */
         VerificationSummary: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the verification
+             */
             id: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the verified suggestion
+             */
             suggestionId: number;
+            /** @description Summary of that suggestion */
             suggestionTitle: string;
+            /** @description Current status */
             status: components["schemas"]["VerificationStatus"];
+            /** @description Verdict once DONE; null otherwise */
             verdict?: components["schemas"]["Verdict"] | null;
+            /** @description Masked name of the requesting user */
             requestedBy?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was requested
+             */
             requestedAt: string;
+            /** @description Seconds from start to end, rounded; null until both are known */
             durationSeconds?: number | null;
         };
+        /** @description One page of verifications, newest first */
         VerificationList: {
+            /** @description Verifications of the page */
             items: components["schemas"]["VerificationSummary"][];
+            /** @description Position of the page */
             page?: components["schemas"]["PageInfo"];
         };
+        /** @description The change to a verification; other members are ignored */
         VerificationPatch: {
-            /** @enum {string} */
+            /**
+             * @description New status; only CANCELLED is accepted
+             * @enum {string}
+             */
             status: "CANCELLED";
         };
+        /** @description One measured run (warm-up runs are left out) */
         Measurement: {
+            /** @description Position in the randomized interleaved order */
             sequenceNo: number;
-            /** @enum {string} */
+            /**
+             * @description Without or with the change
+             * @enum {string}
+             */
             variant: "BEFORE" | "AFTER";
+            /** @description Run time in milliseconds */
             durationMs: number;
-            statementCount?: number;
+            /** @description Statements (round trips) in the run */
+            statementCount: number;
         };
+        /** @description Verdict and evidence of a finished verification */
         VerificationResult: {
+            /** @description The verification */
             verification: components["schemas"]["Verification"];
+            /** @description The suggestion; `diff` and `expectedEffect` are null here, verdict fields are those of its latest test */
             suggestion: components["schemas"]["Suggestion"];
-            workload?: string;
-            snapshotName?: string;
+            /** @description Reserved for the chosen workload; always null (not stored) */
+            workload?: string | null;
+            /** @description File name of the database copy used, without `.dump` */
+            snapshotName: string;
+            /** @description The verdict */
             verdict: components["schemas"]["Verdict"];
-            /** @description Geometric mean after / before */
+            /** @description Geometric mean time after / before; below 1 = faster */
             ratio: number;
+            /** @description Lower bound of the 95 % confidence interval of ratio */
             ciLower: number;
+            /** @description Upper bound of the 95 % confidence interval of ratio */
             ciUpper: number;
-            /** @default 0.95 */
+            /**
+             * @description Lower bound of the neutral zone
+             * @default 0.95
+             */
             neutralLower: number;
-            /** @default 1.05 */
+            /**
+             * @description Upper bound of the neutral zone
+             * @default 1.05
+             */
             neutralUpper: number;
+            /** @description Coefficient of variation of the BEFORE runs */
             baselineCv: number;
-            /** @default 0.1 */
+            /**
+             * @description Largest baseline variation that allows a decided verdict
+             * @default 0.1
+             */
             cvLimit: number;
+            /** @description Statistics without the change */
             before: components["schemas"]["VariantStats"];
+            /** @description Statistics with the change */
             after: components["schemas"]["VariantStats"];
+            /** @description Measured runs by sequenceNo */
             measurements: components["schemas"]["Measurement"][];
-            planBefore?: string;
-            planAfter?: string;
+            /** @description EXPLAIN (FORMAT JSON) before the change; null when not recorded */
+            planBefore?: string | null;
+            /** @description EXPLAIN (FORMAT JSON) after the change; null when not recorded */
+            planAfter?: string | null;
+            /** @description Conditions of the replay, for reproducibility */
             conditions: {
+                /** @description Discarded runs per variant */
                 warmupRuns: number;
+                /** @description CPU limit of the database copy container */
                 cpuLimit: number;
+                /** @description Memory limit of that container in MB */
                 memoryLimitMb: number;
+                /** @description Latency added per statement, a model of the network */
                 latencyMs: number;
-                /** Format: int64 */
+                /**
+                 * Format: int64
+                 * @description Seed of the interleaved order
+                 */
                 orderSeed: number;
-                /** Format: int64 */
+                /**
+                 * Format: int64
+                 * @description Seed of the parameter synthesis
+                 */
                 synthesisSeed: number;
+                /** @description Digest of the PostgreSQL image; null when not recorded */
                 imageDigest?: string | null;
             };
         };
+        /** @description Statistics of the measured runs of one variant; 0 when there are none */
         VariantStats: {
+            /** @description Median run time in milliseconds */
             medianMs: number;
+            /** @description 95th percentile of run time in milliseconds */
             p95Ms: number;
+            /** @description Average statements per run */
             queriesPerRequest: number;
         };
+        /** @description A registered database copy */
         Snapshot: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the database copy
+             */
             id: number;
+            /** @description File name in the server folder */
             fileName: string;
+            /** @description PostgreSQL version the dump came from, e.g. "18" or "9.6" */
             serverVersion: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Size of the file in bytes
+             */
             sizeBytes: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was registered
+             */
             registeredAt: string;
+            /** @description Masked name of the user who registered it */
             registeredBy?: string | null;
         };
+        /** @description Database copies of a project */
         SnapshotList: {
+            /** @description Copies, newest first */
             items: components["schemas"]["Snapshot"][];
-            /** @description False = I-10 and no "Add database copy" */
+            /** @description False when the server folder is not configured (I-10); no copy can be added */
             folderConfigured: boolean;
         };
+        /** @description A user account as shown to an administrator */
         User: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the account
+             */
             id: number;
+            /** @description Masked name ("A. P."); full name on the caller's own row */
             displayName: string;
-            /** @description Masked for others than administrators */
+            /** @description Masked e-mail (`a***@example.org`); full address on the caller's own row */
             email: string;
+            /** @description Roles, in the order DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR */
             roles: components["schemas"]["Role"][];
+            /** @description False when deactivated */
             active: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Last sign-in; null when never
+             */
             lastSignInAt?: string | null;
         };
+        /** @description One page of users, active first */
         UserList: {
+            /** @description Users of the page */
             items: components["schemas"]["User"][];
+            /** @description Position of the page */
             page?: components["schemas"]["PageInfo"];
         };
+        /** @description The change to a user; any other member is refused */
         UserPatch: {
-            /** @constant */
+            /**
+             * @description Must be false (deactivate)
+             * @constant
+             */
             active: false;
         };
+        /** @description A new user */
         AddUserRequest: {
-            /** Format: email */
+            /**
+             * Format: email
+             * @description E-mail address and Keycloak user name; unique in any letter case
+             */
             email: string;
+            /** @description Full name; the last word becomes the family name */
             fullName: string;
+            /** @description At least one role; duplicates are ignored */
             roles: components["schemas"]["Role"][];
+            /** @description First password, sent only to Keycloak, which asks for a new one at the first sign-in */
             temporaryPassword: string;
         };
+        /** @description Confirmation of an analysis request */
         AnalysisRequested: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the project
+             */
             projectId: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the request was accepted; compare with startedAt of the next run
+             */
             requestedAt: string;
         };
-        /** @description A finished analysis run (table `analysis_run`) with the number of problems it detected */
+        /** @description A finished analysis run with the number of problems it detected */
         AnalysisSummary: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the run
+             */
             id: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Id of the project
+             */
             projectId: number;
             /**
              * Format: int64
-             * @description Database copy used for the plans
+             * @description Database copy used for the plans; null when none
              */
             snapshotId?: number | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the run started
+             */
             startedAt: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it finished
+             */
             finishedAt: string;
             /**
              * Format: int64
@@ -830,15 +1332,20 @@ export interface components {
              */
             requests: number;
             /**
-             * @description SKIPPED = no database copy, so full scans were not checked (I-03)
+             * @description DONE = all candidate statements were planned; PARTIAL = the time or fingerprint limit stopped planning;
+             *     SKIPPED = no analysis database was available, so full scans were not checked (I-03)
              * @enum {string}
              */
             fullScanStatus: "DONE" | "PARTIAL" | "SKIPPED";
+            /** @description Problems detected by this run */
             problemsDetected: number;
         };
     };
     responses: {
-        /** @description Not signed in or session ended (code `UNAUTHENTICATED`); the client opens SCR-01 with I-02 */
+        /**
+         * @description Not signed in, session ended, or a bearer token that is missing, expired or not issued to `qopt-scripts`
+         *     (code `UNAUTHENTICATED`); the client opens its sign-in page (SCR-01, I-02)
+         */
         Unauthorized: {
             headers: {
                 [name: string]: unknown;
@@ -847,7 +1354,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Role missing (code `FORBIDDEN`); the client shows SCR-14 ERR-17 */
+        /**
+         * @description Role missing or CSRF token missing on a state-changing request (code `FORBIDDEN`, SCR-14 ERR-17), or a bearer
+         *     token of a deactivated account (code `ACCOUNT_DEACTIVATED`)
+         */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -856,7 +1366,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Unknown id or not in the user's projects (code `NOT_FOUND`); SCR-14 ERR-18 */
+        /** @description Unknown id (code `NOT_FOUND`, SCR-14 ERR-18) */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -865,7 +1375,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Field errors in the body or the query parameters (code `VALIDATION_FAILED`) */
+        /**
+         * @description Field errors in the body or in the path or query parameters, including a path id that is not a number
+         *     (code `VALIDATION_FAILED` with `fieldErrors`)
+         */
         ValidationFailed: {
             headers: {
                 [name: string]: unknown;
@@ -888,10 +1401,52 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The body is not JSON at all (code `MALFORMED_REQUEST`); a JSON value of the wrong type is a 422 */
+        MalformedRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The `Accept` header excludes `application/json` (code `NOT_ACCEPTABLE`) */
+        NotAcceptable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The `Content-Type` of the body is not `application/json` (code `UNSUPPORTED_MEDIA_TYPE`) */
+        UnsupportedMediaType: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Unexpected server error (code `INTERNAL`). The body has no exception text; quote `reference` when reporting it,
+         *     it is the trace id in the server logs.
+         */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
+        /** @description Id of the project */
         ProjectId: number;
+        /** @description Id of the suggestion */
         SuggestionId: number;
+        /** @description Id of the verification */
         VerificationId: number;
         /** @description Page number, from 0 */
         Page: number;
@@ -922,13 +1477,17 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentUser"];
                 };
             };
-            /** @description Not signed in (guest); the client shows SCR-01 */
+            /** @description Not signed in (guest); the client shows its sign-in page (SCR-01) */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            500: components["responses"]["InternalError"];
         };
     };
     listProjects: {
@@ -950,6 +1509,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            500: components["responses"]["InternalError"];
         };
     };
     registerProject: {
@@ -979,27 +1541,30 @@ export interface operations {
                     /**
                      * @example {
                      *       "project": {
-                     *         "id": 3,
+                     *         "id": 4,
                      *         "name": "Spring PetClinic",
                      *         "queriesLast24h": 0,
                      *         "openProblems": 0,
-                     *         "registeredAt": "2026-11-24T09:12:00Z"
+                     *         "registeredAt": "2026-11-24T09:12:00Z",
+                     *         "hasSnapshot": false
                      *       },
-                     *       "accessKey": "qopt_EXAMPLE-NOT-A-REAL-KEY-3f9a",
+                     *       "accessKey": "EXAMPLE-not-a-real-key-0000000000000000003f9a",
                      *       "settings": [
                      *         "qopt.enabled=true",
-                     *         "qopt.token=<access key>",
-                     *         "qopt.collector-url=https://qopt.example.org",
-                     *         "qopt.app-packages=org.springframework.samples.petclinic"
+                     *         "qopt.token=EXAMPLE-not-a-real-key-0000000000000000003f9a",
+                     *         "qopt.collector-url=<platform address>",
+                     *         "qopt.app-packages=<base package of your application>"
                      *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["RegisteredProject"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Name already used in any letter case (code `PROJECT_NAME_TAKEN`, ERR-03) */
+            406: components["responses"]["NotAcceptable"];
+            /** @description Name already used in any letter case (code `PROJECT_NAME_TAKEN` with `projectName`, ERR-03) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1008,7 +1573,9 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getProject: {
@@ -1016,6 +1583,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -1032,7 +1600,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getConnection: {
@@ -1040,6 +1612,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -1067,7 +1640,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     createAccessKey: {
@@ -1075,6 +1652,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -1093,6 +1671,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     startAnalysis: {
@@ -1100,6 +1681,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -1118,6 +1700,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getLatestAnalysis: {
@@ -1125,6 +1710,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -1141,6 +1727,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             /** @description Unknown project, or no analysis has run yet (code `NOT_FOUND`) */
             404: {
                 headers: {
@@ -1150,6 +1737,9 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     listEndpoints: {
@@ -1157,13 +1747,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Endpoints, e.g. "GET /owners" */
+            /** @description Endpoint names */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1180,19 +1771,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     listProblems: {
         parameters: {
             query?: {
+                /** @description Only problems of this endpoint, compared exactly ("GET /owners"); blank means all */
                 endpoint?: string;
+                /** @description Only problems of this type */
                 type?: components["schemas"]["ProblemType"];
+                /** @description Only problems with this status; ALL turns the filter off */
                 status?: "OPEN" | "NOT_DETECTED" | "ALL";
+                /** @description Only problems detected within this period before the request */
                 period?: components["schemas"]["Period"];
-                /** @description Search in title, place in code and query text */
+                /**
+                 * @description Case-insensitive substring search in the normalized SQL, the endpoint name, the class name and the method
+                 *     name; blank means no search
+                 */
                 q?: string;
+                /** @description Sort key; `share` sorts by share of time, then calls, `calls` by calls, then share of time */
                 sort?: "share" | "calls";
+                /** @description Direction of both sort keys; the problem id ascending breaks ties */
                 order?: "asc" | "desc";
                 /** @description Page number, from 0 */
                 page?: components["parameters"]["Page"];
@@ -1201,13 +1805,14 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Problems */
+            /** @description One page of problems */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1217,8 +1822,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getProblem: {
@@ -1226,6 +1834,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the problem */
                 problemId: number;
             };
             cookie?: never;
@@ -1242,14 +1851,21 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     listSuggestions: {
         parameters: {
             query?: {
+                /** @description Only suggestions with this status */
                 status?: components["schemas"]["SuggestionStatus"];
+                /** @description Only suggestions of this kind */
                 kind?: components["schemas"]["SuggestionKind"];
+                /** @description Only suggestions whose latest finished verification has this verdict; untested ones are left out */
                 verdict?: components["schemas"]["Verdict"];
                 /** @description Page number, from 0 */
                 page?: components["parameters"]["Page"];
@@ -1258,13 +1874,14 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Suggestions */
+            /** @description One page of suggestions */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1274,7 +1891,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getSuggestion: {
@@ -1282,6 +1902,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
@@ -1298,7 +1919,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     decide: {
@@ -1306,6 +1931,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
@@ -1323,7 +1949,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Stored; the history has a new row */
+            /** @description Stored; the suggestion with its new status and history row */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1332,10 +1958,16 @@ export interface operations {
                     "application/json": components["schemas"]["Suggestion"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Someone else decided meanwhile (code `DECISION_CONFLICT`) */
+            406: components["responses"]["NotAcceptable"];
+            /**
+             * @description The stored status differs from `expectedStatus`, the decision would not change it, or the transition is not
+             *     allowed (code `DECISION_CONFLICT` with `currentStatus`, `decidedAt` and, for a change by a user,
+             *     `decidedBy`)
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1355,7 +1987,9 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getVerificationOptions: {
@@ -1363,6 +1997,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
@@ -1379,7 +2014,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     startVerification: {
@@ -1387,6 +2026,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the suggestion */
                 suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
@@ -1413,8 +2053,9 @@ export interface operations {
                     "application/json": components["schemas"]["Verification"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description Role missing (code `FORBIDDEN`, ERR-08) */
+            /** @description Role missing, e.g. an administrator who is not also a developer (code `FORBIDDEN`, ERR-08) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1424,6 +2065,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
             /** @description Already queued or running (code `VERIFICATION_RUNNING` with `runningVerificationId`, ERR-06) */
             409: {
                 headers: {
@@ -1433,6 +2075,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            415: components["responses"]["UnsupportedMediaType"];
             /**
              * @description Field errors (V-07 to V-09), no database copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded
              *     requests in the period (code `NO_WORKLOAD`, ERR-07)
@@ -1445,6 +2088,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            500: components["responses"]["InternalError"];
         };
     };
     listVerifications: {
@@ -1457,13 +2101,14 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Verifications, newest first */
+            /** @description One page of verifications, newest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1473,7 +2118,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getVerification: {
@@ -1481,6 +2129,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the verification */
                 verificationId: components["parameters"]["VerificationId"];
             };
             cookie?: never;
@@ -1497,7 +2146,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     cancelVerification: {
@@ -1505,6 +2158,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the verification */
                 verificationId: components["parameters"]["VerificationId"];
             };
             cookie?: never;
@@ -1529,9 +2183,11 @@ export interface operations {
                     "application/json": components["schemas"]["Verification"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
             /** @description The verification is no longer queued (code `VERIFICATION_NOT_CANCELLABLE`) */
             409: {
                 headers: {
@@ -1549,7 +2205,9 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     getVerificationResult: {
@@ -1557,6 +2215,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the verification */
                 verificationId: components["parameters"]["VerificationId"];
             };
             cookie?: never;
@@ -1573,7 +2232,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     listSnapshots: {
@@ -1581,6 +2244,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -1597,7 +2261,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     addSnapshot: {
@@ -1605,6 +2273,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
             };
             cookie?: never;
@@ -1612,6 +2281,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Name of the file directly inside the server folder, without a path; not blank */
                     fileName: string;
                 };
             };
@@ -1626,10 +2296,12 @@ export interface operations {
                     "application/json": components["schemas"]["Snapshot"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Same file already registered (code `SNAPSHOT_EXISTS`, ERR-14) */
+            406: components["responses"]["NotAcceptable"];
+            /** @description A file with the same content (SHA-256) is already registered in the project (code `SNAPSHOT_EXISTS`, ERR-14) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1638,7 +2310,12 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not found in the folder (V-16), not a custom-format dump (V-12), unsupported version (ERR-15) */
+            415: components["responses"]["UnsupportedMediaType"];
+            /**
+             * @description Field errors, file not in the folder or folder not configured (code `SNAPSHOT_NOT_IN_FOLDER`, V-16), not a
+             *     custom-format dump (code `SNAPSHOT_FORMAT`, V-12) or unsupported server version (code `SNAPSHOT_VERSION`,
+             *     ERR-15)
+             */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1647,6 +2324,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            500: components["responses"]["InternalError"];
         };
     };
     listUsers: {
@@ -1663,7 +2341,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Users */
+            /** @description One page of users */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1674,7 +2352,9 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     addUser: {
@@ -1690,7 +2370,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Added */
+            /** @description Added; the user as shown to the caller (masked) */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1699,9 +2379,11 @@ export interface operations {
                     "application/json": components["schemas"]["User"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description E-mail used in any letter case (code `EMAIL_TAKEN`, ERR-16) */
+            406: components["responses"]["NotAcceptable"];
+            /** @description E-mail used in any letter case in the platform or in Keycloak (code `EMAIL_TAKEN`, ERR-16) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1710,7 +2392,9 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     deactivateUser: {
@@ -1718,6 +2402,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Id of the user account */
                 userId: number;
             };
             cookie?: never;
@@ -1733,7 +2418,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Deactivated */
+            /** @description Deactivated; the user as shown to the caller (masked) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1742,9 +2427,11 @@ export interface operations {
                     "application/json": components["schemas"]["User"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
             /** @description Own account (code `OWN_ACCOUNT`) */
             409: {
                 headers: {
@@ -1754,7 +2441,9 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
         };
     };
     listRoles: {
@@ -1766,7 +2455,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Roles (reference table `role`) */
+            /** @description Roles */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1775,6 +2464,10 @@ export interface operations {
                     "application/json": components["schemas"]["RoleInfo"][];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            500: components["responses"]["InternalError"];
         };
     };
 }

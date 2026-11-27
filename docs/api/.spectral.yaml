@@ -6,7 +6,7 @@ extends:
 
 rules:
   # ---------------------------------------------------------------- built-in rules made stricter
-  operation-description: warn           # error from #202
+  operation-description: error
   operation-tag-defined: error
   oas3-valid-media-example: error
   oas3-valid-schema-example: error
@@ -114,7 +114,7 @@ rules:
   # ---------------------------------------------------------------- descriptions (strategy section 6)
   qopt-parameter-description:
     description: Every parameter has a description
-    severity: warn                      # error from #202
+    severity: error
     given: $..parameters[*]
     then:
       field: description
@@ -122,7 +122,7 @@ rules:
 
   qopt-property-description:
     description: Every schema property has a description
-    severity: warn                      # error from #202
+    severity: error
     given: $.components.schemas..properties[*]
     then:
       field: description
@@ -130,7 +130,7 @@ rules:
 
   qopt-schema-description:
     description: Every named schema has a description
-    severity: warn                      # error from #202
+    severity: error
     given: $.components.schemas[*]
     then:
       field: description
@@ -138,7 +138,7 @@ rules:
 
   qopt-roles-documented:
     description: Every operation names who may call it (x-qopt-roles, docs/api/guides/authentication.md)
-    severity: warn                      # error from #202
+    severity: error
     given: $.paths[*][get,put,post,delete,patch]
     then:
       field: x-qopt-roles
