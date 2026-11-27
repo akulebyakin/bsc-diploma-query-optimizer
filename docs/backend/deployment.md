@@ -182,7 +182,7 @@ Java services is measured with the compose stack.
 | `proxy` | `traefik:v3.6.2` | 256 MB (64 MB until B17) | `traefik healthcheck --ping` | local stand-in for Coolify's Traefik, `127.0.0.1:8088`, same path rules, reads labels through the read-only socket of this project only |
 
 - **Secrets**: every password and client secret is `${VAR:?}`; compose stops with the variable's name when one is
-  missing. `scripts/docker/generate-env.sh > .env` writes random values for all of them. The Grafana client secret
+  missing. `scripts/docker/generate-env.sh > .env.new && mv .env.new .env` writes random values for all of them. The Grafana client secret
   has one name (`GRAFANA_OAUTH_CLIENT_SECRET`) for both Keycloak's realm import and Grafana; the Keycloak database
   password is `QOPT_DB_KEYCLOAK_PASSWORD` (the standalone `deploy/keycloak/compose.keycloak.yml` keeps `KC_DB_PASSWORD`).
 - **Keycloak addresses**: `KC_HOSTNAME` (default `http://localhost:8180`) is the browser address and the issuer

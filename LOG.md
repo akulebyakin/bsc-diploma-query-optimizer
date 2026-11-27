@@ -638,3 +638,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/run-locally.md`, `LOG.md`.
 - Next: owner reviews and merges the branch `docs/run-locally-services`.
 - Open questions: none.
+
+## 2026-11-27 - coding role (generate-env.sh on colima)
+- Done: found while starting the local stack on macOS with colima: `scripts/docker/generate-env.sh` read `DOCKER_GID` with `stat` on the host's `/var/run/docker.sock`, which does not exist there, so `set -e` stopped it after the header, and `> .env` had already emptied the file. The script now reads the group inside a container (the pinned Redis image of `docker-compose.yml`, `--network none`, socket mounted read-only), which is the group `qopt-worker` sees with Linux, Docker Desktop and colima; the host file is the fallback; when neither works it exits 1 with a message on stderr and prints nothing. The documented command is now `generate-env.sh > .env.new && mv .env.new .env` (README, `.env.example`, `docker-compose.yml`, `docs/backend/deployment.md`, `docs/run-locally.md`).
+- Checked: on colima the script prints `DOCKER_GID=991` (the group inside the VM) and all 21 variables; `DOCKER_GID=1234` is kept; with an unreachable daemon it exits 1 with empty stdout and the safe redirect keeps the old file; `bash -n` and `shellcheck` clean. Not run on Linux CI or Docker Desktop.
+- Files: `scripts/docker/generate-env.sh`, `README.md`, `.env.example`, `docker-compose.yml`, `docs/backend/deployment.md`, `docs/run-locally.md`, `LOG.md`.
+- Next: owner reviews and merges the pull request.
+- Open questions: none.

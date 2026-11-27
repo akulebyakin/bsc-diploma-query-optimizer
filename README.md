@@ -67,7 +67,7 @@ for Java 25. A Java 17 library fails the build when one of its dependencies need
 python3 scripts/checks/check-class-versions.py   # after a build: class-file level of every module
 # the Java 17 libraries alone on a JDK 17 (CI job libraries-jdk17); JAVA_HOME points to the JDK 17
 ./mvnw -Dqopt.build.jdk='[17,)' -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay -am verify
-scripts/docker/generate-env.sh > .env          # random secrets for the local stack (.env is git-ignored)
+scripts/docker/generate-env.sh > .env.new && mv .env.new .env   # random secrets for the local stack (git-ignored)
 docker compose up -d                            # the full stack, see below
 ```
 Full stack in containers (PostgreSQL, migration job, Kafka, Redis, Keycloak, `qopt-api`, `qopt-ingest`, `qopt-worker`,
@@ -78,7 +78,7 @@ Accessibility is checked in the user interface `qopt-web` (axe in Light and Dark
 `docs/ux/accessibility-report.md`.
 
 Configuration comes from environment variables; see `.env.example`. Generate `.env` (git-ignored) with
-`scripts/docker/generate-env.sh > .env`, or copy `.env.example` and set every password yourself (for example
+`scripts/docker/generate-env.sh > .env.new && mv .env.new .env`, or copy `.env.example` and set every password yourself (for example
 `openssl rand -hex 24`), before `docker compose up`: there are no default passwords, and
 the services and the database container refuse to start without them. Database copies (SCR-12) are registered from
 the folder `QOPT_SNAPSHOT_DIR` of `qopt-api` and `qopt-worker`: copy a `pg_dump -Fc` file there, then a DBA adds it by name

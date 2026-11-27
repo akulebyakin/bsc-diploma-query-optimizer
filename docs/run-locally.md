@@ -17,8 +17,12 @@ replaced was removed in step B11.
 Configuration comes from environment variables (`.env.example`). Generate `.env` (git-ignored) with random secrets:
 
 ```bash
-scripts/docker/generate-env.sh > .env
+scripts/docker/generate-env.sh > .env.new && mv .env.new .env
 ```
+
+The temporary file keeps a working `.env` when the script fails: the shell empties the target of `>` before the
+script runs. The script reads the group of the Docker socket inside a container, as `qopt-worker` sees it, so it also
+works with Docker Desktop and colima, where the socket is in a virtual machine; set `DOCKER_GID` yourself to skip that.
 
 There are no default passwords; the database container and the services refuse to start without them
 (`QOPT_DB_SUPERUSER_PASSWORD`, `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`,

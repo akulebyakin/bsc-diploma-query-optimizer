@@ -1,18 +1,44 @@
 #!/usr/bin/env bash
 # Prints an env file for docker-compose.yml with a fresh random value for every secret of .env.example
-# (docs/backend/deployment.md). Nothing is written to the repository; redirect the output yourself:
+# (docs/backend/deployment.md). Nothing is written to the repository; redirect the output yourself, through a
+# temporary file, so that a failed run does not leave an empty .env (the shell truncates the target before the
+# script starts):
 #
-#   scripts/docker/generate-env.sh > .env          # .env is git-ignored
+#   scripts/docker/generate-env.sh > .env.new && mv .env.new .env      # .env is git-ignored
 #
-# Environment: QOPT_ADMIN_USER (default admin@example.org), DOCKER_GID (default: group of /var/run/docker.sock),
-# TELEGRAM_CHAT_ID / TELEGRAM_BOT_TOKEN_FILE (only needed with docker-compose.observability.yml; placeholders if unset).
+# Environment: QOPT_ADMIN_USER (default admin@example.org), DOCKER_GID (default: group of the Docker socket as the
+# containers see it, see below), TELEGRAM_CHAT_ID / TELEGRAM_BOT_TOKEN_FILE (only needed with
+# docker-compose.observability.yml; placeholders if unset).
 set -euo pipefail
 
 secret() { openssl rand -hex 24; }
 
+# qopt-worker mounts /var/run/docker.sock of the Docker daemon and joins its group (group_add: ${DOCKER_GID}). With
+# Docker Desktop or colima the daemon runs in a virtual machine: that socket is not the host file (on macOS with
+# colima there is no /var/run/docker.sock at all), so the group is read inside a container, where the worker sees it.
+# The probe uses the Redis image of docker-compose.yml, which the stack pulls anyway. The host file is the fallback
+# when Docker cannot run the probe.
+probe_image="redis:8.2.2-alpine"
+
+socket_gid() {
+  local gid=""
+  if command -v docker > /dev/null 2>&1; then
+    gid="$(docker run --rm --network none --entrypoint stat -v /var/run/docker.sock:/var/run/docker.sock:ro \
+      "$probe_image" -c %g /var/run/docker.sock 2> /dev/null || true)"
+  fi
+  if [[ ! "$gid" =~ ^[0-9]+$ && -S /var/run/docker.sock ]]; then
+    gid="$(stat -c %g /var/run/docker.sock 2> /dev/null || stat -f %g /var/run/docker.sock 2> /dev/null || true)"
+  fi
+  [[ "$gid" =~ ^[0-9]+$ ]] && echo "$gid"
+}
+
 docker_gid="${DOCKER_GID:-}"
 if [[ -z "$docker_gid" ]]; then
-  docker_gid="$(stat -c %g /var/run/docker.sock 2>/dev/null || stat -f %g /var/run/docker.sock)"
+  if ! docker_gid="$(socket_gid)"; then
+    echo "generate-env.sh: cannot find the group id of the Docker socket; start Docker (or colima) and retry," \
+      "or set it yourself: DOCKER_GID=<gid> scripts/docker/generate-env.sh" >&2
+    exit 1
+  fi
 fi
 
 cat <<ENV
