@@ -740,3 +740,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `.github/workflows/{ci,deploy,pages,rollback}.yml`, `.github/actionlint.yaml`, `docs/testing/README.md`, `qopt-web/src/shared/api/schema.gen.ts`, `LOG.md`.
 - Next: owner merges #198; second CI server with a second runner (jobs then run in parallel); optionally `-T 2` for the full Java set (qopt-api and qopt-worker are independent) once memory headroom is measured.
 - Open questions: secret-scan, dependency-scan and image-scan fail on the self-hosted runner (non-blocking, `TODO(ci-scans)`); follow-up pull request.
+
+## 2026-11-27 - coding role (two Maven threads for the full Java set)
+- Done: job `java`, full set (push to main, label `full-ci`, nightly, manual), runs `./mvnw -B -ntp -T 2 verify` instead of a sequential `verify`; `qopt-ingest`, `qopt-api` and `qopt-worker` (independent of each other) now overlap. The step samples used memory, available memory and the container count every 10 s (`target/ci-memory.log`) and prints the peak in the job summary. SonarQube still starts at the beginning of the job: the measured headroom did not call for moving it after `verify`.
+- Measured (manual run 45986473667 on the branch, SonarQube running at the same time, the worst case for memory): `verify` 13 min 34 s (before 18 min 49 s, run 45976223440), java job 15 min 48 s (before 20 min 46 s); peak 6409 MB used, 1341 MB available, 9 containers; no Testcontainers start failure, no kernel OOM kill (the only `OutOfMemoryError` in the log is thrown on purpose by `VerificationWorkerTest`). Pull request run with `full-ci` (no SonarQube): `verify` 12 min 2 s, java job 12 min 26 s. All tests pass.
+- Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
+- Next: owner reviews and merges the pull request; watch the peak line on later main runs, since 1.3 GB of headroom is the margin for growth of the test suites.
+- Open questions: none.
