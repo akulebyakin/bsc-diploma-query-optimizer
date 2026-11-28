@@ -88,7 +88,13 @@ class ChangeValidationTest {
         assertThat(new SynthesisConfig(1, 0, 0).parameterSets()).isEqualTo(1);
         assertThatThrownBy(() -> new SynthesisConfig(0, 0, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new SynthesisConfig(1, 0, -1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new SynthesisConfig(1, 0, 0, 0, 0, 1)).hasMessage("rowLimit must be at least 1");
+        assertThatThrownBy(() -> new SynthesisConfig(1, 0, 0, 1, -1, 1)).hasMessage("rowOffset must not be negative");
+        assertThatThrownBy(() -> new SynthesisConfig(1, 0, 0, 1, 0, 0)).hasMessage("arrayElements must be at least 1");
         SynthesisConfig d = SynthesisConfig.defaults();
+        assertThat(List.of(d.rowLimit(), d.rowOffset(), d.arrayElements())).containsExactly(20, 0, 16);
+        SynthesisConfig custom = new SynthesisConfig(2, 3, 4, 5, 6, 7);
+        assertThat(custom.withSeed(8).withParameterSets(9)).isEqualTo(new SynthesisConfig(9, 8, 4, 5, 6, 7));
         assertThat(d.withParameterSets(4).parameterSets()).isEqualTo(4);
         assertThat(d.withSeed(9).seed()).isEqualTo(9);
         assertThat(d.withParameterSets(4).withSeed(9).withParameterSets(10).withSeed(SynthesisConfig.DEFAULT_SEED))

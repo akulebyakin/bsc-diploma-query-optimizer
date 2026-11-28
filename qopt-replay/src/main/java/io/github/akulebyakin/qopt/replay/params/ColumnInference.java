@@ -12,7 +12,8 @@ import java.util.Set;
  *
  * <p>Supported predicates, with aliases resolved from {@code FROM} and {@code JOIN}:
  * {@code col = ?}, {@code col <op> ?} for {@code < > <= >= <> !=}, {@code ? = col}, {@code col [not] like|ilike ?},
- * {@code col [not] between ? and ?}, {@code col [not] in (?, ...)}; and the pagination clauses {@code LIMIT ?},
+ * {@code col [not] between ? and ?}, {@code col [not] in (?, ...)}, {@code col = any (?)} with one array parameter (the
+ * form Hibernate uses on PostgreSQL for batch loads and multi-valued parameters); and the pagination clauses {@code LIMIT ?},
  * {@code OFFSET ?}, {@code FETCH FIRST|NEXT ? ROWS}. Everything else, for example a function or cast around the column,
  * arithmetic, an unqualified column with several tables, or an alias bound to two tables, is {@link
  * ParameterBinding.Unresolved}: the caller must refuse verification rather than guess.
@@ -128,6 +129,13 @@ public final class ColumnInference {
         if (next != null && next.kind() == SqlToken.Kind.OPERATOR && COMPARISONS.contains(next.text())
                 && (prev.is("(") || PREDICATE_STARTS.contains(prev.text().toLowerCase()))) {
             return new ParameterBinding.Column(index, scope.resolve(nameStartingAt(t, p + 2)), operatorOf(next.text()), 0);
+        }
+        if (prev.is("(") && at(t, p - 2) != null && at(t, p - 2).isKeyword("any") && next != null && next.is(")")) {
+            SqlToken op = at(t, p - 3);
+            if (op == null || op.kind() != SqlToken.Kind.OPERATOR || !"=".equals(op.text())) {
+                throw new Unresolvable("ANY (?) without '=' before it");
+            }
+            return new ParameterBinding.Column(index, scope.resolve(nameEndingAt(t, p - 4)), ParameterBinding.Operator.ANY, 0);
         }
         if (prev.is("(") || prev.is(",")) {
             return inList(t, p, index, scope);
