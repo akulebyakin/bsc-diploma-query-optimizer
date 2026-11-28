@@ -760,3 +760,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-replay/src/main/java/.../params/{SynthesisConfig,SqlArray,ParameterBinding,ColumnInference,ParameterSynthesizer}.java`, `.../workload/NPlusOneWorkload.java`, replay tests above, `qopt-worker/.../verification/VerificationRepository.java`, `VerificationIT.java`, `qopt-replay/README.md`, `docs/decisions/0005-replay-design.md`, `PLAN.md`, `LOG.md`.
 - Next: owner reviews the pull request and reruns the verification; then E2E-3 (parameter shape from the latest execution only).
 - Open questions: none.
+
+## 2026-11-28 - coding role (defect E2E-3: parameter shapes from the latest execution only)
+- Done: branch `fix/replay-shapes-most-frequent`. Cause: `ReplaySpecs` took `statement_event.params` of the newest execution of the statement (`ORDER BY e.id DESC LIMIT 1`), so one atypical last request (an empty search with a match-all pattern, a NULL, a leading wildcard that is refused) decided what a verification measured. Now one grouped query picks the combination of shapes that the most recorded executions had, the newest on a tie; `ReplaySpec` carries `shapeExecutions` and `recordedExecutions`, and the stored evidence has `shapes` (executions with these shapes, recorded executions, the rule). ADR 0012 amendment.
+- Tests: `ReplaySpecsIT` (three prefix searches win over a later match-all and a later "contains" search; a tie goes to the newest shapes; no recorded execution gives no shapes); `VerificationWorkerTest` updated for the new `storeResult` call.
+- Checked: `./mvnw -pl qopt-worker clean install` BUILD SUCCESS (184 unit, 37 integration tests counted by the last summaries, coverage gate, Checkstyle, SpotBugs).
+- Not done, stated in the ADR: a statement split between several shape groups is measured with the dominant group only; the workload period of the request is not stored with the job, so all recorded executions count.
+- Files: `qopt-worker/.../verification/{ReplaySpec,ReplaySpecs,VerificationRepository,VerificationWorker}.java`, `ReplaySpecsIT.java`, `VerificationWorkerTest.java`, `docs/decisions/0012-verification-job-as-a-scheduled-worker.md`, `PLAN.md`, `LOG.md`.
+- Next: E2E-4 to E2E-7 (UI and texts); they need the report (branch `docs/e2e-petclinic-test`), which is not on the remote.
+- Open questions: none.
