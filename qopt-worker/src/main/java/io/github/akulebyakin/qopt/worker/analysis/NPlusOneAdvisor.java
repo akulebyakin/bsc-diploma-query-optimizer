@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
+
 /**
  * US3.2: an ORM-level fix for an N+1 finding, derived from the SQL text. The child table and foreign key column come
  * from the repeated statement's {@code where alias.fk = ?}; the parent table from the foreign key in the analysis
@@ -14,6 +16,9 @@ import java.util.regex.Pattern;
  * visible in SQL, so the association is named by table and foreign key (the cut-order fallback of PLAN.md). The SQL
  * after-variant replaces {@code alias.fk = ?} with an {@code IN} list (ADR 0005), written with the marker
  * {@value #IDS_MARKER} that {@link #expand} turns into {@code n} placeholders.
+ *
+ * <p>The ORM changes follow the shared contract {@link OrmChange} (ADR 0033): the target is the association, the
+ * snippet only code that can be pasted; the explanation of where each snippet goes is in the summary.
  */
 public final class NPlusOneAdvisor {
 
@@ -31,10 +36,6 @@ public final class NPlusOneAdvisor {
     // what may follow "where fk = ?" for a safe IN rewrite: nothing, or an ORDER BY without row limits
     private static final Pattern SAFE_TAIL = Pattern.compile("^\\s*(?:order\\s+by\\s+[^?]*)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern ROW_LIMIT = Pattern.compile("\\b(?:limit|offset|fetch)\\b", Pattern.CASE_INSENSITIVE);
-
-    /** One ORM change; {@code kind} is {@code BATCH_SIZE}, {@code DEFAULT_BATCH_FETCH_SIZE} or {@code JOIN_FETCH}. */
-    public record OrmChange(String kind, String text) {
-    }
 
     /** Everything a later verification needs, plus the text shown to the developer. */
     public record Fix(String childTable, String fkColumn, String parentTable, String association, int batchSize,
@@ -103,18 +104,20 @@ public final class NPlusOneAdvisor {
         String association = (parentTable == null ? "?" : parentTable) + " -> " + childTable + "." + fkColumn;
         String location = location(finding.location());
 
+        String parent = parentTable == null ? "(parent)" : parentTable;
         List<OrmChange> changes = new ArrayList<>();
-        changes.add(new OrmChange("BATCH_SIZE", "Annotate the collection of " + childTable
-                + " rows mapped by foreign key " + childTable + "." + fkColumn + " on the entity of table "
-                + (parentTable == null ? "(parent)" : parentTable) + " with @BatchSize(size = " + batchSize + ")"));
-        changes.add(new OrmChange("DEFAULT_BATCH_FETCH_SIZE",
-                "Or set spring.jpa.properties.hibernate.default_batch_fetch_size=" + batchSize
-                        + " to batch all lazy and eager collection loads"));
-        changes.add(new OrmChange("JOIN_FETCH", "Or load the association with JOIN FETCH (or an entity graph) in the"
-                + " query run at " + location + ", so that " + childTable + " rows are read with their parent rows"));
+        changes.add(new OrmChange(OrmChange.BATCH_SIZE, association, "@BatchSize(size = " + batchSize + ")"));
+        changes.add(new OrmChange(OrmChange.DEFAULT_BATCH_FETCH_SIZE, association,
+                "spring.jpa.properties.hibernate.default_batch_fetch_size=" + batchSize));
+        // JPQL names entities and attributes; the worker knows only tables, so the parent table stands for the
+        // alias of the parent entity and the child table for its collection (said in the summary)
+        changes.add(new OrmChange(OrmChange.JOIN_FETCH, association,
+                "left join fetch " + (parentTable == null ? "parent" : parentTable) + "." + childTable));
         String summary = "N+1 on " + association + ": up to " + finding.repeatMax() + " statements per request at "
-                + location + "; batch the loads with @BatchSize(size = " + batchSize + ")"
-                + " (entity association not inferred from SQL; named by table and foreign key)";
+                + location + "; batch the loads with @BatchSize(size = " + batchSize + ") on the " + childTable
+                + " collection of the " + parent + " entity, or with hibernate.default_batch_fetch_size, or read them"
+                + " by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign"
+                + " key)";
         return Optional.of(new Fix(childTable, fkColumn, parentTable, association, batchSize, finding.sql(), afterSql,
                 afterNote, finding.parentSql(), List.copyOf(changes), summary));
     }

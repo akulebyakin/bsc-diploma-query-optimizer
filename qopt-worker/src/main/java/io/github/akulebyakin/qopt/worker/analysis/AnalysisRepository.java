@@ -13,9 +13,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -50,7 +52,8 @@ public class AnalysisRepository {
              LEFT JOIN code_location l ON l.id = e.code_location_id)""";
 
     private static final int CHUNK = 1000;
-    private static final TypeReference<List<NPlusOneAdvisor.OrmChange>> ORM_CHANGES = new TypeReference<>() {
+    // the shared contract of orm_changes (ADR 0033); strict like qopt-api, so that a drift of the format fails here too
+    private static final TypeReference<List<OrmChange>> ORM_CHANGES = new TypeReference<>() {
     };
 
     private final JdbcTemplate jdbc;
@@ -444,7 +447,8 @@ public class AnalysisRepository {
                 rs.getString("parent_sql"),
                 rs.getString("child_table"), rs.getString("fk_column"), rs.getString("parent_table"),
                 rs.getString("association"), batch,
-                orm == null ? null : json.readValue(orm, ORM_CHANGES));
+                orm == null ? null : json.readerFor(ORM_CHANGES)
+                        .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(orm));
     }
 
     /** Location from three consecutive columns (class, method, line). */

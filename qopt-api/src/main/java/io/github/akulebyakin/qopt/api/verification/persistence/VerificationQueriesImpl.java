@@ -5,11 +5,11 @@ import java.util.Optional;
 
 import io.github.akulebyakin.qopt.api.snapshot.persistence.SnapshotEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
-import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmChange;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendation;
 import io.github.akulebyakin.qopt.api.user.persistence.UserAccountEntity;
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 

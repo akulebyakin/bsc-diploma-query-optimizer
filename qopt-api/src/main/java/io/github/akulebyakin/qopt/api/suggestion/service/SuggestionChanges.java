@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
-import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmChange;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendation;
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 
 /**
  * The proposed change of a suggestion as text, from the columns of its kind table (ported from the platform's

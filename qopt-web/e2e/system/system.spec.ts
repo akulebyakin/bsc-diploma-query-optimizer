@@ -166,6 +166,36 @@ test('projects and problems show the analysed data', async () => {
   }
 });
 
+test('the N+1 suggestion written by the worker opens and can be verified', async () => {
+  // defect E2E-1 (docs/testing/e2e-petclinic-2026-11-27): every N+1 suggestion stored by the worker answered 500
+  // on these operations, so the problem pane was empty and the Verify page blank
+  const api = SessionApi.of(page);
+  const list = await api.get<{ items: { id: number }[] }>(`/projects/${project.id}/problems?type=N_PLUS_ONE`);
+  expect(list.items).toHaveLength(1);
+  const problem = await api.get<ProblemDetail & { suggestions: { id: number; kind: string }[] }>(
+    `/problems/${list.items[0].id}`,
+  );
+  const suggestionId = problem.suggestions.find((s) => s.kind === 'N_PLUS_ONE_FIX')?.id;
+  expect(suggestionId, 'N+1 suggestion of the problem').toBeDefined();
+  const suggestion = await api.get<{ change: string; diff: string }>(`/suggestions/${suggestionId}`);
+  // the change and the diff are code (ADR 0033): snippets, the statement and its after-variant; no prose
+  expect(suggestion.change).toBe('@BatchSize(size = 32) on pets -> visits.pet_id');
+  expect(suggestion.diff.split('\n').slice(0, 3)).toEqual([
+    '+@BatchSize(size = 32)',
+    '+spring.jpa.properties.hibernate.default_batch_fetch_size=32',
+    '+left join fetch pets.visits',
+  ]);
+  await api.get(`/suggestions/${suggestionId}/verification-options`);
+
+  // the same in the SPA: the problem shows the suggestion, and its Verify form opens
+  await page.goto(`/projects/${project.id}/problems/${problem.id}?view=full`);
+  const details = ProblemDetails.fullPage(page, problem.title);
+  await expect(details.title).toBeVisible();
+  await expect(details.root).toContainText('@BatchSize(size = 32) on pets -> visits.pet_id');
+  await details.verify.click();
+  await expect(new VerifyPage(page).heading).toBeVisible();
+});
+
 test('a verification of the index suggestion reaches a final status', async () => {
   test.skip(!systemEnv.snapshotFile, 'needs a database copy (QOPT_SYSTEM_SNAPSHOT)');
   // Of the two full scans on owners, the count statement: its recorded parameter shapes match its placeholders.

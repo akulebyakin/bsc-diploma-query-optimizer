@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.testsupport.AbstractWorkerIT;
 import io.github.akulebyakin.qopt.worker.testsupport.TestBatches;
@@ -144,8 +145,8 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(fix.afterSqlTemplate()).contains("where v1_0.pet_id in ({ids}) order by");
         assertThat(fix.afterSqlNote()).isNull();
         assertThat(fix.indexDdl()).isNull(); // visits_pet_id_idx exists
-        assertThat(fix.ormChanges().get(0).kind()).isEqualTo("BATCH_SIZE");
-        assertThat(fix.ormChanges().get(0).text()).contains("@BatchSize(size = 32)").contains("visits.pet_id");
+        assertThat(fix.ormChanges().get(0)).isEqualTo(
+                new OrmChange(OrmChange.BATCH_SIZE, "pets -> visits.pet_id", "@BatchSize(size = 32)"));
         assertThat(fix.summary()).contains("OwnerController.processFindForm():112");
 
         assertThat(repository.latestRun(projectId)).hasValueSatisfying(r ->
@@ -287,7 +288,7 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
                 12, 960_000, 1.0, StatementRow.Location.UNKNOWN, new Problem.NPlusOne(null, 12, 12, 1), null);
         Recommendation fix = new Recommendation(null, null, Recommendation.N_PLUS_ONE_FIX, Recommendation.UNVERIFIED,
                 "N+1 on ? -> visits.pet_id", null, sql, null, "no IN after-variant: test", null, "visits", "pet_id",
-                null, "? -> visits.pet_id", 16, List.of(new NPlusOneAdvisor.OrmChange("BATCH_SIZE", "@BatchSize")));
+                null, "? -> visits.pet_id", 16, List.of(new OrmChange("BATCH_SIZE", "? -> visits.pet_id", "@BatchSize(size = 16)")));
         AnalysisRun run = new AnalysisRun(null, projectId, Instant.now(), Instant.now(), 2, 1, 10, 10_000, "SKIPPED",
                 "no analysis database", 0, 0, 0, 0, 0);
 

@@ -28,6 +28,9 @@ public final class ApiDatabase {
     // random per test JVM, like the values from .env in production
     public static final String ADMIN_PASSWORD = randomHex(16);
     public static final String API_PASSWORD = randomHex(16);
+    /** Runtime role of qopt-worker, for tests that write with worker code ({@code WorkerWrittenNPlusOneIT}). */
+    public static final String WORKER_USER = "qopt_worker";
+    static final String WORKER_PASSWORD = randomHex(16);
 
     /** Platform account of the experiment script client (role DEVELOPER), not linked to a Keycloak user yet. */
     public static final String SCRIPTS_ACCOUNT_EMAIL = "scripts@example.org";
@@ -67,6 +70,11 @@ public final class ApiDatabase {
     public static JdbcTemplate adminJdbc() {
         return new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(), jdbcUrl(), ADMIN_USER,
                 ADMIN_PASSWORD));
+    }
+
+    /** Connection as {@code qopt_worker} (member of {@code svc_worker}), with the rights of qopt-worker. */
+    public static javax.sql.DataSource workerDataSource() {
+        return new SimpleDriverDataSource(new org.postgresql.Driver(), jdbcUrl(), WORKER_USER, WORKER_PASSWORD);
     }
 
     /**
@@ -118,7 +126,7 @@ public final class ApiDatabase {
                     "-v", "report_password=" + randomHex(16),
                     "-v", "api_password=" + API_PASSWORD,
                     "-v", "ingest_password=" + randomHex(16),
-                    "-v", "worker_password=" + randomHex(16),
+                    "-v", "worker_password=" + WORKER_PASSWORD,
                     "-v", "keycloak_password=" + randomHex(16),
                     "-f", "/qopt-sql/01_roles.sql");
             if (result.getExitCode() != 0) {

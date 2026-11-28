@@ -7,10 +7,10 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
-import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmChange;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendation;
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 
 import org.junit.jupiter.api.Test;
 

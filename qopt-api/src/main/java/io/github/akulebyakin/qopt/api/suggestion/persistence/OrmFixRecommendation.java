@@ -2,6 +2,8 @@ package io.github.akulebyakin.qopt.api.suggestion.persistence;
 
 import java.util.List;
 
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;

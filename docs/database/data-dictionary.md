@@ -553,12 +553,12 @@ Triggers: `index_recommendation_kind`
 
 **Purpose.** Fix for an N+1 problem; one-to-one with recommendation.
 
-**Data quality.** Only for kind N_PLUS_ONE_FIX (trigger); either an after-variant or a note why none exists; orm_changes is a JSON array of objects with type, target and snippet.
+**Data quality.** Only for kind N_PLUS_ONE_FIX (trigger); either an after-variant or a note why none exists; orm_changes is a JSON array of objects with type (BATCH_SIZE, DEFAULT_BATCH_FETCH_SIZE or JOIN_FETCH), target and snippet, written by qopt-worker and read by qopt-api through one shared record (ADR 0033); the snippet is code that can be pasted, never prose. V19 converted the elements {kind, text} that the worker wrote before (defect E2E-1).
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
 | `recommendation_id` | bigint | yes | PK, FK → recommendation(id) |  |  | Recommendation |
-| `association` | character varying(300) |  |  |  |  | Entity association, e.g. Pet.visits; NULL if not resolved |
+| `association` | character varying(300) |  |  |  |  | Association of the fix; qopt-worker names it by table and foreign key, e.g. pets -> visits.pet_id (? for an unknown parent table), because entity names are not visible in SQL; the demo data use the entity form, e.g. Pet.visits; NULL if not resolved |
 | `parent_table` | character varying(63) |  |  |  |  | Table of the parent entity; NULL if not resolved (no catalog foreign key on the analysis copy and no parent statement) |
 | `child_table` | character varying(63) | yes |  |  |  | Table of the repeated statement |
 | `fk_column` | character varying(63) | yes |  |  |  | Foreign key column of the child table |
@@ -566,7 +566,7 @@ Triggers: `index_recommendation_kind`
 | `after_sql_template` | text |  |  |  |  | SQL the proposed ORM change would emit (after side of the replay) |
 | `after_sql_note` | text |  |  |  |  | Why no after-variant was generated |
 | `supporting_index_ddl` | text |  |  |  | `((supporting_index_ddl ~* '^CREATE (UNIQUE )?INDEX '::text))` | Index on the foreign key if none exists |
-| `orm_changes` | jsonb | yes |  | `'[]'::jsonb` | `((jsonb_typeof(orm_changes) = 'array'::text))` | JSON array of proposed ORM changes: objects {type, target, snippet} |
+| `orm_changes` | jsonb | yes |  | `'[]'::jsonb` | `((jsonb_typeof(orm_changes) = 'array'::text))` | JSON array of proposed ORM changes: objects {type, target, snippet}; target as in association; snippet only code, e.g. @BatchSize(size = 32), spring.jpa.properties.hibernate.default_batch_fetch_size=32 or left join fetch pets.visits (qopt-api shows it as the change and the diff) |
 
 Table constraints:
 - `orm_fix_recommendation_check`: `CHECK (((after_sql_template IS NOT NULL) OR (after_sql_note IS NOT NULL)))`
