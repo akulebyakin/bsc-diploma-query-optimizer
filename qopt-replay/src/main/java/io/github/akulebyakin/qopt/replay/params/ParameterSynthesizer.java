@@ -80,6 +80,10 @@ public final class ParameterSynthesizer {
             // Java 17 (ADR 0020): no pattern matching in switch; the sealed interface leaves Column as the last case
             if (binding instanceof ParameterBinding.Unresolved u) {
                 throw new ReplayRefusedException("parameter $" + index + " cannot be inferred: " + u.reason());
+            } else if (binding instanceof ParameterBinding.Pagination p && shape.isNull()) {
+                // LIMIT NULL means no limit: replay what was captured, not the configured row limit
+                sources.add(new Source.Null(sqlType(shape.jdbcType())));
+                descriptions.add(p + ": NULL as captured");
             } else if (binding instanceof ParameterBinding.Pagination p) {
                 boolean offset = "OFFSET".equals(p.clause());
                 int value = offset ? config.rowOffset() : config.rowLimit();
@@ -93,7 +97,7 @@ public final class ParameterSynthesizer {
                     descriptions.add(c + ": NULL as captured");
                 } else if (c.operator() == ParameterBinding.Operator.ANY) {
                     sources.add(new Source.Sampled(c, -1));
-                    descriptions.add(c + ": array of " + config.arrayElements() + " distinct sampled values"
+                    descriptions.add(c + ": array of " + config.arrayElements() + " sampled values"
                             + " (arrayElements of the synthesis settings)");
                 } else if (c.operator() == ParameterBinding.Operator.LIKE) {
                     if (shape.leadingWildcard()) {
@@ -210,7 +214,7 @@ public final class ParameterSynthesizer {
                     for (int k = 0; k < elements.length; k++) {
                         elements[k] = rows.get((first + k) % rows.size())[column];
                     }
-                    values[s][i] = new SqlArray(types.get(column), elements);
+                    values[s][i] = array(connection, types.get(column), elements);
                     continue;
                 }
                 Object v = rows.get(first % rows.size())[column];
@@ -257,6 +261,19 @@ public final class ParameterSynthesizer {
         } else {
             ps.setObject(index, value);
         }
+    }
+
+    /**
+     * The array value; the driver must accept its element type now, so that a type it cannot build (an enum or domain
+     * it does not resolve) refuses the verification here instead of failing the workload later.
+     */
+    private static SqlArray array(Connection connection, String elementType, Object[] elements) {
+        try {
+            connection.createArrayOf(elementType, elements);
+        } catch (SQLException e) {
+            throw new ReplayRefusedException("cannot bind an array of " + elementType + ": " + e.getMessage(), e);
+        }
+        return new SqlArray(elementType, elements);
     }
 
     /**

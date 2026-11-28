@@ -260,6 +260,23 @@ class ParameterSynthesizerSamplingTest {
     }
 
     @Test
+    void anArrayTypeTheDriverCannotBuildRefusesTheVerification() throws SQLException {
+        String sql = "select * from pets p where p.kind = any (?)";
+        String sample = sampleSql("\"pets\"", "\"kind\"");
+        Snapshot db = new Snapshot().answer(sample, new Object[] {"cat"});
+        java.sql.ResultSetMetaData meta = mock(java.sql.ResultSetMetaData.class);
+        when(meta.getColumnTypeName(1)).thenReturn("pet_kind");
+        when(db.statement(sample).executeQuery().getMetaData()).thenReturn(meta);
+        when(db.connection.createArrayOf(org.mockito.ArgumentMatchers.eq("pet_kind"), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new SQLException("unknown type"));
+        ParamShape array = new ParamShape(1, "ARRAY", false, LengthBucket.NOT_APPLICABLE, false, false);
+
+        assertThatThrownBy(() -> ParameterSynthesizer.synthesize(db.connection,
+                new FocusedStatement(sql, List.of(array)), new SynthesisConfig(1, 1, 3, 20, 0, 2)))
+                .isInstanceOf(ReplayRefusedException.class).hasMessage("cannot bind an array of pet_kind: unknown type");
+    }
+
+    @Test
     void sqlArrayIsAValueWithAStableText() {
         SqlArray a = new SqlArray("int8", new Object[] {1L, 2L});
         Object[] elements = a.elements();

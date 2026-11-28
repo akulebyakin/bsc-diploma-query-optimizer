@@ -43,6 +43,10 @@ class ParameterSynthesizerPlanTest {
                 .containsExactly(new Source.Fixed(40), new Source.Fixed(5));
         assertThat(ParameterSynthesizer.plan(new FocusedStatement("select * from owners o where o.id = ? limit ?",
                 List.of(integer(1), integer(2))), other).sources().get(1)).isEqualTo(new Source.Fixed(5));
+        // LIMIT NULL (no limit) is replayed as captured, not with the configured row limit
+        ParamShape nullLimit = new ParamShape(2, "INTEGER", true, LengthBucket.NOT_APPLICABLE, false, false);
+        assertThat(ParameterSynthesizer.plan(new FocusedStatement("select * from owners o where o.id = ? limit ?",
+                List.of(integer(1), nullLimit)), other).sources().get(1)).isEqualTo(new Source.Null(Types.INTEGER));
     }
 
     /** Defect E2E-2: {@code col = any (?)} is sampled as an array of {@code arrayElements} values. */
@@ -53,7 +57,7 @@ class ParameterSynthesizerPlanTest {
         ParameterSynthesizer.Plan plan = ParameterSynthesizer.plan(st, SynthesisConfig.defaults());
         assertThat(plan.sources()).containsExactly(new Source.Sampled(new ParameterBinding.Column(1,
                 new ColumnRef(null, "visits", "pet_id"), ParameterBinding.Operator.ANY, 0), -1));
-        assertThat(plan.descriptions().get(0)).isEqualTo("$1: visits.pet_id ANY: array of 16 distinct sampled values"
+        assertThat(plan.descriptions().get(0)).isEqualTo("$1: visits.pet_id ANY: array of 16 sampled values"
                 + " (arrayElements of the synthesis settings)");
         ParamShape nullArray = new ParamShape(1, "ARRAY", true, LengthBucket.NOT_APPLICABLE, false, false);
         assertThat(ParameterSynthesizer.plan(new FocusedStatement(st.sql(), List.of(nullArray)),

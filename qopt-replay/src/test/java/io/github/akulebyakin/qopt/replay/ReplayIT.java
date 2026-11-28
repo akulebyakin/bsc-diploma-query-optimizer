@@ -196,7 +196,7 @@ class ReplayIT {
                     "$2: OFFSET: fixed 0 (rowOffset of the synthesis settings; the collector records no values)",
                     "$3: FETCH FIRST: fixed 20 (rowLimit of the synthesis settings; the collector records no values)");
             assertThat(e.statements().get(1).bindings()).containsExactly(
-                    "$1: owners.city ANY: array of 16 distinct sampled values (arrayElements of the synthesis settings)");
+                    "$1: owners.city ANY: array of 16 sampled values (arrayElements of the synthesis settings)");
             assertThat(e.statements().get(2).bindings()).hasSize(2);
             assertThat(r.measured(Variant.BEFORE)).hasSize(10);
             assertThat(r.measured(Variant.AFTER)).hasSize(10);
