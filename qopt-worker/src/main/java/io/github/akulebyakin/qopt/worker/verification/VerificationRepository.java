@@ -157,6 +157,14 @@ public class VerificationRepository {
      */
     @Transactional
     public void storeResult(long verificationId, VerificationResult result, String batchForm) {
+        storeResult(verificationId, result, batchForm, null);
+    }
+
+    /**
+     * As {@link #storeResult(long, VerificationResult, String)}, recording in the evidence how representative the
+     * replayed parameter shapes were ({@code shapes}: executions with these shapes of all recorded ones).
+     */
+    public void storeResult(long verificationId, VerificationResult result, String batchForm, ReplaySpec spec) {
         Evidence e = result.evidence();
         int updated = jdbc.update("""
                 UPDATE verification_run
@@ -168,7 +176,7 @@ public class VerificationRepository {
                 BigDecimal.valueOf(e.measurement().latencyPerStatementNanos()).movePointLeft(6)
                         .setScale(3, RoundingMode.HALF_UP),
                 BigDecimal.valueOf(e.snapshot().cpusRequested()).setScale(2, RoundingMode.HALF_UP),
-                (int) (e.snapshot().memoryRequested() / MIB), imageDigest(e), batchForm, evidenceJson(result),
+                (int) (e.snapshot().memoryRequested() / MIB), imageDigest(e), batchForm, evidenceJson(result, spec),
                 verificationId);
         if (updated != 1) {
             throw new IllegalStateException("verification " + verificationId + " is not running");
@@ -287,6 +295,10 @@ public class VerificationRepository {
      * section 3.4).
      */
     String evidenceJson(VerificationResult result) {
+        return evidenceJson(result, null);
+    }
+
+    String evidenceJson(VerificationResult result, ReplaySpec spec) {
         Evidence e = result.evidence();
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("kind", result.kind().name());
@@ -300,6 +312,11 @@ public class VerificationRepository {
         evidence.put("synthesis", Map.of("parameterSets", e.synthesis().parameterSets(),
                 "likePrefixLength", e.synthesis().likePrefixLength(), "rowLimit", e.synthesis().rowLimit(),
                 "rowOffset", e.synthesis().rowOffset(), "arrayElements", e.synthesis().arrayElements()));
+        if (spec != null && spec.shapes() != null) {
+            evidence.put("shapes", Map.of("executions", spec.shapeExecutions(),
+                    "recordedExecutions", spec.recordedExecutions(),
+                    "rule", "most frequent combination of parameter shapes of the statement; the newest on a tie"));
+        }
         evidence.put("repetitionsPerRun", e.repetitions());
         evidence.put("calibrationNanos", e.calibrationNanos());
         evidence.put("order", e.order());
