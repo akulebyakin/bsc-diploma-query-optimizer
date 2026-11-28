@@ -88,6 +88,11 @@ Chromium against the reverse proxy. Seed data come only through the platform's o
 - statements arrive as collector batches shaped like the PetClinic spike (`e2e/system/support/petclinic.ts`, the
   statements of qopt-worker's `PetClinicAnalysisIT`) sent to the real ingest endpoint with the project key.
 
+The N+1 suggestion that the worker stores for these statements is read through the API (problem, suggestion with
+its change and diff, verification options) and opened in the SPA up to the Verify form (defect E2E-1, ADR 0033). The
+same contract runs in every Java integration test run without the compose stack: `WorkerWrittenNPlusOneIT` in
+`qopt-api` stores the suggestion with the worker's own analysis code and reads it through the API.
+
 Options: `QOPT_IMAGE_TAG` (default: the commit, as `build-images.sh` tags), `KEEP=1` (leave the stack running),
 `SYSTEM_PORT_BASE`, `QOPT_CHROMIUM_PATH` (an installed Chromium instead of Playwright's download). Arguments go to
 Playwright, e.g. `scripts/system/system-test.sh --grep sign-out`. CI job `system` runs the same script after
