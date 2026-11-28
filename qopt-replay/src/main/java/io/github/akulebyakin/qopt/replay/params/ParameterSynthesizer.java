@@ -28,7 +28,9 @@ import java.util.Map;
  * {@code md5(tuple::text || ':' || seed)} and the first {@code parameterSets x occurrences} are taken. The order depends
  * only on the data and the seed, not on the physical row order or {@code setseed}. Columns of one table are sampled as
  * tuples, so values used together in one statement come from the same row. A {@code BETWEEN} pair is ordered by the
- * database ({@code min}, {@code max} under the column's type and collation).
+ * database ({@code min}, {@code max} under the column's type and collation). The array of {@code col = any (?)} takes
+ * {@link SynthesisConfig#arrayElements} consecutive tuples of the same order. Pagination values have no column and are
+ * fixed by {@link SynthesisConfig#rowLimit} and {@link SynthesisConfig#rowOffset}.
  */
 public final class ParameterSynthesizer {
 
@@ -79,13 +81,20 @@ public final class ParameterSynthesizer {
             if (binding instanceof ParameterBinding.Unresolved u) {
                 throw new ReplayRefusedException("parameter $" + index + " cannot be inferred: " + u.reason());
             } else if (binding instanceof ParameterBinding.Pagination p) {
-                throw new ReplayRefusedException("parameter $" + index + " is a " + p.clause()
-                        + " value with no column to sample from; supply a fixed value");
+                boolean offset = "OFFSET".equals(p.clause());
+                int value = offset ? config.rowOffset() : config.rowLimit();
+                sources.add(new Source.Fixed(value));
+                descriptions.add(p + ": fixed " + value + " (" + (offset ? "rowOffset" : "rowLimit")
+                        + " of the synthesis settings; the collector records no values)");
             } else {
                 ParameterBinding.Column c = (ParameterBinding.Column) binding;
                 if (shape.isNull()) {
                     sources.add(new Source.Null(sqlType(shape.jdbcType())));
                     descriptions.add(c + ": NULL as captured");
+                } else if (c.operator() == ParameterBinding.Operator.ANY) {
+                    sources.add(new Source.Sampled(c, -1));
+                    descriptions.add(c + ": array of " + config.arrayElements() + " distinct sampled values"
+                            + " (arrayElements of the synthesis settings)");
                 } else if (c.operator() == ParameterBinding.Operator.LIKE) {
                     if (shape.leadingWildcard()) {
                         throw new ReplayRefusedException("parameter $" + index
@@ -130,17 +139,19 @@ public final class ParameterSynthesizer {
         }
         List<String> notes = new ArrayList<>(plan.notes());
         for (List<Integer> params : byTable.values()) {
-            sampleTable(connection, plan, params, sets, config.seed(), values, notes);
+            sampleTable(connection, plan, params, config, values, notes);
         }
         orderBetweenPairs(connection, plan, values);
         List<Object[]> parameterSets = new ArrayList<>(List.of(values));
         return new SynthesizedStatement(plan.sql(), parameterSets, plan.descriptions(), notes, digest(values));
     }
 
-    private static void sampleTable(Connection connection, Plan plan, List<Integer> params, int sets, long seed,
+    private static void sampleTable(Connection connection, Plan plan, List<Integer> params, SynthesisConfig config,
                                     Object[][] values, List<String> notes) throws SQLException {
+        int sets = config.parameterSets();
         List<String> columns = new ArrayList<>();
         int occurrences = 1;
+        boolean arrays = false;
         ColumnRef any = null;
         for (int i : params) {
             ParameterBinding.Column b = ((Source.Sampled) plan.sources().get(i)).binding();
@@ -148,7 +159,9 @@ public final class ParameterSynthesizer {
             if (!columns.contains(b.column().quotedColumn())) {
                 columns.add(b.column().quotedColumn());
             }
-            occurrences = Math.max(occurrences, b.occurrence() + 1);
+            boolean array = b.operator() == ParameterBinding.Operator.ANY;
+            arrays |= array;
+            occurrences = Math.max(occurrences, b.occurrence() + (array ? config.arrayElements() : 1));
         }
         String list = String.join(", ", columns);
         String notNull = String.join(" and ", columns.stream().map(c -> c + " is not null").toList());
@@ -156,10 +169,17 @@ public final class ParameterSynthesizer {
                 + notNull + ") d order by md5(d::text || ?), d::text limit ?";
         int wanted = sets * occurrences;
         List<Object[]> rows = new ArrayList<>();
+        List<String> types = new ArrayList<>();
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setString(1, ":" + seed);
+            ps.setString(1, ":" + config.seed());
             ps.setInt(2, wanted);
             try (ResultSet rs = ps.executeQuery()) {
+                if (arrays) {
+                    // element types for createArrayOf, as PostgreSQL names them (int4, varchar, ...)
+                    for (int c = 1; c <= columns.size(); c++) {
+                        types.add(arrayElementType(rs.getMetaData().getColumnTypeName(c)));
+                    }
+                }
                 while (rs.next()) {
                     Object[] row = new Object[columns.size()];
                     for (int c = 0; c < row.length; c++) {
@@ -183,8 +203,17 @@ public final class ParameterSynthesizer {
         for (int s = 0; s < sets; s++) {
             for (int i : params) {
                 Source.Sampled src = (Source.Sampled) plan.sources().get(i);
-                Object[] row = rows.get((s * occurrences + src.binding().occurrence()) % rows.size());
-                Object v = row[columns.indexOf(src.binding().column().quotedColumn())];
+                int column = columns.indexOf(src.binding().column().quotedColumn());
+                int first = s * occurrences + src.binding().occurrence();
+                if (src.binding().operator() == ParameterBinding.Operator.ANY) {
+                    Object[] elements = new Object[config.arrayElements()];
+                    for (int k = 0; k < elements.length; k++) {
+                        elements[k] = rows.get((first + k) % rows.size())[column];
+                    }
+                    values[s][i] = new SqlArray(types.get(column), elements);
+                    continue;
+                }
+                Object v = rows.get(first % rows.size())[column];
                 if (src.binding().operator() == ParameterBinding.Operator.LIKE) {
                     String text = String.valueOf(v);
                     v = src.likePrefix() < 0 ? LikePatterns.escape(text) : LikePatterns.prefixPattern(text, src.likePrefix());
@@ -223,9 +252,25 @@ public final class ParameterSynthesizer {
     public static void bind(PreparedStatement ps, int index, Object value) throws SQLException {
         if (value instanceof SqlNull nul) {
             ps.setNull(index, nul.sqlType());
+        } else if (value instanceof SqlArray array) {
+            ps.setArray(index, ps.getConnection().createArrayOf(array.elementType(), array.elements()));
         } else {
             ps.setObject(index, value);
         }
+    }
+
+    /**
+     * Element type for {@code Connection.createArrayOf} from a column type as pgjdbc reports it: lower case, and the
+     * serial pseudo-types, which {@code createArrayOf} does not accept, as their integer types.
+     */
+    public static String arrayElementType(String columnType) {
+        String type = columnType.toLowerCase(java.util.Locale.ROOT);
+        return switch (type) {
+            case "serial" -> "int4";
+            case "bigserial" -> "int8";
+            case "smallserial" -> "int2";
+            default -> type;
+        };
     }
 
     static int sqlType(String jdbcType) {

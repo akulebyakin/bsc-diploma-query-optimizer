@@ -27,13 +27,37 @@ class ParameterSynthesizerPlanTest {
         return new ParamShape(index, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false);
     }
 
+    /** Defect E2E-2: pagination values come from the synthesis settings (offset 0, row limit 20), not a refusal. */
     @Test
-    void paginationWithoutFixedValueIsRefused() {
+    void paginationWithoutFixedValueUsesTheConfiguredOffsetAndRowLimit() {
         FocusedStatement st = new FocusedStatement(OWNER_SEARCH,
                 List.of(text(1, LengthBucket.UP_TO_8, false, true), integer(2), integer(3)));
-        assertThatThrownBy(() -> ParameterSynthesizer.plan(st, SynthesisConfig.defaults()))
-                .isInstanceOf(ReplayRefusedException.class)
-                .hasMessageContaining("$2 is a OFFSET value").hasMessageContaining("supply a fixed value");
+        ParameterSynthesizer.Plan plan = ParameterSynthesizer.plan(st, SynthesisConfig.defaults());
+        assertThat(plan.sources().subList(1, 3)).containsExactly(new Source.Fixed(0), new Source.Fixed(20));
+        assertThat(plan.descriptions().get(1)).isEqualTo("$2: OFFSET: fixed 0 (rowOffset of the synthesis settings;"
+                + " the collector records no values)");
+        assertThat(plan.descriptions().get(2)).startsWith("$3: FETCH FIRST: fixed 20 (rowLimit");
+
+        SynthesisConfig other = new SynthesisConfig(10, 1, 3, 5, 40, 16);
+        assertThat(ParameterSynthesizer.plan(st, other).sources().subList(1, 3))
+                .containsExactly(new Source.Fixed(40), new Source.Fixed(5));
+        assertThat(ParameterSynthesizer.plan(new FocusedStatement("select * from owners o where o.id = ? limit ?",
+                List.of(integer(1), integer(2))), other).sources().get(1)).isEqualTo(new Source.Fixed(5));
+    }
+
+    /** Defect E2E-2: {@code col = any (?)} is sampled as an array of {@code arrayElements} values. */
+    @Test
+    void anyArrayIsSampledFromItsColumn() {
+        FocusedStatement st = new FocusedStatement("select v1_0.pet_id,v1_0.id from visits v1_0 where v1_0.pet_id = any (?)",
+                List.of(new ParamShape(1, "ARRAY", false, LengthBucket.NOT_APPLICABLE, false, false)));
+        ParameterSynthesizer.Plan plan = ParameterSynthesizer.plan(st, SynthesisConfig.defaults());
+        assertThat(plan.sources()).containsExactly(new Source.Sampled(new ParameterBinding.Column(1,
+                new ColumnRef(null, "visits", "pet_id"), ParameterBinding.Operator.ANY, 0), -1));
+        assertThat(plan.descriptions().get(0)).isEqualTo("$1: visits.pet_id ANY: array of 16 distinct sampled values"
+                + " (arrayElements of the synthesis settings)");
+        ParamShape nullArray = new ParamShape(1, "ARRAY", true, LengthBucket.NOT_APPLICABLE, false, false);
+        assertThat(ParameterSynthesizer.plan(new FocusedStatement(st.sql(), List.of(nullArray)),
+                SynthesisConfig.defaults()).sources()).containsExactly(new Source.Null(Types.ARRAY));
     }
 
     @Test
@@ -66,10 +90,9 @@ class ParameterSynthesizerPlanTest {
         assertThat(plan.sql()).endsWith("like ? escape '\\' fetch first ? rows only");
         assertThat(plan.sources().get(0)).isInstanceOf(Source.Sampled.class);
         assertThat(plan.sources().get(1)).isEqualTo(new Source.Fixed(5));
-        // without a page size the plan names the real reason, not a shape mismatch
-        assertThatThrownBy(() -> ParameterSynthesizer.plan(new FocusedStatement(collected, shapes),
-                SynthesisConfig.defaults()))
-                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("$2 is a FETCH FIRST value");
+        // without a page size from the caller, the configured row limit is used (defect E2E-2)
+        assertThat(ParameterSynthesizer.plan(new FocusedStatement(collected, shapes), SynthesisConfig.defaults())
+                .sources().get(1)).isEqualTo(new Source.Fixed(20));
 
         // rows stored by the earlier collector keep their form and stay refused, with the reason
         String stored = "select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone"

@@ -223,6 +223,55 @@ class ParameterSynthesizerSamplingTest {
         verify(ps).setObject(2, 5L);
     }
 
+    /**
+     * Defect E2E-2: {@code col = any (?)} gets {@code arrayElements} consecutive tuples of the sampling order per set,
+     * typed by the column as pgjdbc names it; it is bound as a JDBC array created on the statement's connection.
+     */
+    @Test
+    void anAnyArrayTakesArrayElementsRowsPerSetAndIsBoundAsAnArray() throws SQLException {
+        String sql = "select * from visits v where v.pet_id = any (?) and v.description = ?";
+        String sample = sampleSql("\"visits\"", "\"pet_id\"", "\"description\"");
+        Object[][] rows = new Object[8][];
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = new Object[] {100 + i, "d" + i};
+        }
+        Snapshot db = new Snapshot().answer(sample, rows);
+        java.sql.ResultSetMetaData meta = mock(java.sql.ResultSetMetaData.class);
+        when(meta.getColumnTypeName(1)).thenReturn("serial");
+        when(meta.getColumnTypeName(2)).thenReturn("VARCHAR");
+        when(db.statement(sample).executeQuery().getMetaData()).thenReturn(meta);
+        ParamShape array = new ParamShape(1, "ARRAY", false, LengthBucket.NOT_APPLICABLE, false, false);
+
+        SynthesizedStatement s = ParameterSynthesizer.synthesize(db.connection,
+                new FocusedStatement(sql, List.of(array, text(2, false))), new SynthesisConfig(2, 1, 3, 20, 0, 3));
+
+        // 2 sets x (3 array elements); the equality takes the first tuple of each set's slice
+        verify(db.statement(sample)).setInt(2, 6);
+        assertThat(s.parameterSets()).containsExactly(
+                new Object[] {new SqlArray("int4", new Object[] {100, 101, 102}), "d0"},
+                new Object[] {new SqlArray("int4", new Object[] {103, 104, 105}), "d3"});
+
+        PreparedStatement ps = mock(PreparedStatement.class);
+        java.sql.Array jdbcArray = mock(java.sql.Array.class);
+        when(ps.getConnection()).thenReturn(db.connection);
+        when(db.connection.createArrayOf("int4", new Object[] {100, 101, 102})).thenReturn(jdbcArray);
+        ParameterSynthesizer.bind(ps, 1, s.parameterSets().get(0)[0]);
+        verify(ps).setArray(1, jdbcArray);
+    }
+
+    @Test
+    void sqlArrayIsAValueWithAStableText() {
+        SqlArray a = new SqlArray("int8", new Object[] {1L, 2L});
+        Object[] elements = a.elements();
+        elements[0] = 9L;
+        assertThat(a).isEqualTo(new SqlArray("int8", new Object[] {1L, 2L})).hasSameHashCodeAs(
+                new SqlArray("int8", new Object[] {1L, 2L})).hasToString("int8[][1, 2]");
+        assertThat(a).isNotEqualTo(new SqlArray("int4", new Object[] {1L, 2L})).isNotEqualTo("int8[][1, 2]");
+        assertThat(ParameterSynthesizer.arrayElementType("BIGSERIAL")).isEqualTo("int8");
+        assertThat(ParameterSynthesizer.arrayElementType("smallserial")).isEqualTo("int2");
+        assertThat(ParameterSynthesizer.arrayElementType("text")).isEqualTo("text");
+    }
+
     @Test
     void sqlTypeFallsBackToOtherForANameThatIsNotAJdbcType() {
         assertThat(ParameterSynthesizer.sqlType("VARCHAR")).isEqualTo(Types.VARCHAR);

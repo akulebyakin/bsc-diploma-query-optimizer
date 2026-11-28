@@ -6,7 +6,7 @@ public sealed interface ParameterBinding {
     int index();
 
     /** Predicate operator class around a placeholder; it decides how a value is synthesized. */
-    enum Operator { EQUALS, COMPARISON, BETWEEN, IN, LIKE }
+    enum Operator { EQUALS, COMPARISON, BETWEEN, IN, LIKE, ANY }
 
     /**
      * The placeholder is compared with a column.
@@ -20,7 +20,10 @@ public sealed interface ParameterBinding {
         }
     }
 
-    /** {@code LIMIT ?}, {@code OFFSET ?} or {@code FETCH FIRST ? ROWS}: no column to sample from; needs a fixed value. */
+    /**
+     * {@code LIMIT ?}, {@code OFFSET ?} or {@code FETCH FIRST ? ROWS}: no column to sample from; the value comes from
+     * {@link SynthesisConfig} unless the caller supplies one.
+     */
     record Pagination(int index, String clause) implements ParameterBinding {
         @Override
         public String toString() {
