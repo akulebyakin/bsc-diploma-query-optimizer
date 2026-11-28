@@ -31,7 +31,7 @@ test('SC2: open a problem and see the verification result', async ({ page }) => 
       'The change makes the query faster, and the measurements are consistent enough to be sure.',
     ),
   ).toBeVisible();
-  await expect(result.inSummary('4.6x faster')).toBeVisible();
+  await expect(result.inSummary('4.5x faster')).toBeVisible();
   await expect(result.runsChart).toHaveAccessibleName(/10 runs before the change, median 14.2 ms/);
   await expect(result.certaintyChart).toHaveAccessibleName(
     /Ratio after to before 0.22, 95% range 0.21 to 0.23/,
