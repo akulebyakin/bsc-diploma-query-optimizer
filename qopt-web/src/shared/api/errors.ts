@@ -38,3 +38,9 @@ export function codeForStatus(status: number): ErrorCode {
 export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError;
 }
+
+/** Reference of a server error (5xx) to quote to the administrator; undefined for any other failure. */
+export function serverErrorReference(value: unknown): string | undefined {
+  if (!isApiError(value) || value.status < 500) return undefined;
+  return value.problem.reference ?? 'not available';
+}

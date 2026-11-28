@@ -2,15 +2,20 @@ import { ERR } from '@/shared/config/messages';
 import { Banner } from './Banner';
 import { Button } from './Button';
 
-/** ERR-11 in place of a list: plain reason and "Try again"; filters and input stay (section 7). */
+/**
+ * ERR-11 in place of a list or detail: plain reason and "Try again"; filters and input stay (section 7). With the
+ * reference of a server error it shows ERR-19 instead, so the user can quote the reference to an administrator.
+ */
 export function InlineError({
   noun,
   onRetry,
   retrying,
+  reference,
 }: {
   noun: string;
   onRetry: () => void;
   retrying?: boolean;
+  reference?: string;
 }) {
   return (
     <Banner
@@ -21,7 +26,7 @@ export function InlineError({
         </Button>
       }
     >
-      {ERR.ERR11(noun)}
+      {reference ? ERR.ERR19(reference) : ERR.ERR11(noun)}
     </Banner>
   );
 }
