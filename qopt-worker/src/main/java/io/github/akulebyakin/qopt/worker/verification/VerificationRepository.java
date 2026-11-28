@@ -296,8 +296,10 @@ public class VerificationRepository {
         evidence.put("measurement", Map.of("minRunNanos", e.measurement().minRunNanos(),
                 "maxRepetitions", e.measurement().maxRepetitions(),
                 "latencyPerStatementNanos", e.measurement().latencyPerStatementNanos()));
+        // rowLimit, rowOffset and arrayElements: the values used where the collector records none (ADR 0005, E2E-2)
         evidence.put("synthesis", Map.of("parameterSets", e.synthesis().parameterSets(),
-                "likePrefixLength", e.synthesis().likePrefixLength()));
+                "likePrefixLength", e.synthesis().likePrefixLength(), "rowLimit", e.synthesis().rowLimit(),
+                "rowOffset", e.synthesis().rowOffset(), "arrayElements", e.synthesis().arrayElements()));
         evidence.put("repetitionsPerRun", e.repetitions());
         evidence.put("calibrationNanos", e.calibrationNanos());
         evidence.put("order", e.order());
