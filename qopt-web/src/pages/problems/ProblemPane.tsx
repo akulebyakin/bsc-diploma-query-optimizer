@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip, useProblem } from '@/entities/problem';
 import { useProjectId } from '@/entities/project';
+import { serverErrorReference } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { useEscape } from '@/shared/lib/use-escape';
-import { IconButton, PageHeader, SkeletonBlock } from '@/shared/ui';
+import { IconButton, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import { ProblemDetails } from '@/widgets/problem-details';
 import styles from './ProblemsPage.module.css';
 
@@ -73,6 +74,13 @@ export function ProblemPane() {
           showChips={false}
           split={device.panes === 3}
         />
+      ) : problem.isError ? (
+        <InlineError
+          noun="problem"
+          reference={serverErrorReference(problem.error)}
+          onRetry={() => void problem.refetch()}
+          retrying={problem.isFetching}
+        />
       ) : skeleton ? (
         <SkeletonBlock lines={8} label="Loading the problem" />
       ) : null}
@@ -100,6 +108,13 @@ export function ProblemFullPage({
       />
       {problem.data ? (
         <ProblemDetails problem={problem.data} projectId={projectId} headingLevel={1} />
+      ) : problem.isError ? (
+        <InlineError
+          noun="problem"
+          reference={serverErrorReference(problem.error)}
+          onRetry={() => void problem.refetch()}
+          retrying={problem.isFetching}
+        />
       ) : skeleton ? (
         <SkeletonBlock lines={8} label="Loading the problem" />
       ) : null}

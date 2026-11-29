@@ -30,8 +30,9 @@ export function VerificationResultView({
   result: VerificationResult;
   projectId: number;
 }) {
-  // Speedup of the typical duration (median before / median after), as in the spec example 14.2 -> 3.1 ms = 4.6x.
-  const speedup = r.before.medianMs / r.after.medianMs;
+  // Speedup = inverse of the ratio of geometric means: the value the 95% range and the verdict refer to, and the
+  // speedup the suggestion list shows. The ratio of medians can differ (E2E-7 of the PetClinic test: 7.9x vs 7.6x).
+  const speedup = 1 / r.ratio;
   const v = verdicts[r.verdict];
   return (
     <div className={styles.layout}>
@@ -95,7 +96,7 @@ export function VerificationResultView({
               <dt>Database copy</dt>
               <dd>{r.snapshotName}</dd>
               <dt>Workload</dt>
-              <dd>{r.workload}</dd>
+              <dd>{r.workload ?? 'Recorded requests of the query'}</dd>
               <dt>Warm-up runs per variant</dt>
               <dd>{r.conditions.warmupRuns}</dd>
               <dt>CPU limit</dt>
@@ -134,7 +135,7 @@ export function VerificationResultView({
             after={formatMs(r.after.p95Ms)}
             before={formatMs(r.before.p95Ms)}
           />
-          <MetricRow label="Speedup" after={formatSpeedup(speedup)} />
+          <MetricRow label="Speedup (geometric mean)" after={formatSpeedup(speedup)} />
           <MetricRow
             label="Queries per request"
             after={String(r.after.queriesPerRequest)}

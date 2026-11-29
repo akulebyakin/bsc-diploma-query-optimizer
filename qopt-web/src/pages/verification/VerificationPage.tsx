@@ -3,11 +3,15 @@ import { useParams } from 'react-router';
 import { useProjectId } from '@/entities/project';
 import { verdicts } from '@/entities/suggestion';
 import { useVerification, useVerificationResult, VerificationStatusChip } from '@/entities/verification';
+import { serverErrorReference } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { PageHeader, SkeletonBlock } from '@/shared/ui';
+import { InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import { VerificationProgress } from '@/widgets/verification-progress';
 import { VerificationResultView } from '@/widgets/verification-result';
+
+/** The API does not store the chosen workload (always null); the replay uses the recorded requests of the query. */
+export const WORKLOAD_FALLBACK = 'recorded requests of the query';
 
 /** SCR-08 while queued or running, SCR-09 when finished; the switch happens in place and is announced. */
 export function VerificationPage() {
@@ -20,6 +24,7 @@ export function VerificationPage() {
   const wasActive = useRef(false);
   const [announce, setAnnounce] = useState('');
   const v = verification.data;
+  const failed = verification.isError ? verification : result.isError ? result : null;
 
   useEffect(() => {
     if (v?.status === 'QUEUED' || v?.status === 'RUNNING') wasActive.current = true;
@@ -41,7 +46,7 @@ export function VerificationPage() {
         title={title}
         subtitle={
           done && result.data
-            ? `Fix: ${result.data.suggestion.change}. Workload: ${result.data.workload} on database copy ${result.data.snapshotName}.`
+            ? `Fix: ${result.data.suggestion.change}. Workload: ${result.data.workload ?? WORKLOAD_FALLBACK} on database copy ${result.data.snapshotName}.`
             : undefined
         }
         breadcrumbs={[
@@ -54,6 +59,13 @@ export function VerificationPage() {
         <VerificationResultView result={result.data} projectId={projectId} />
       ) : v && !done ? (
         <VerificationProgress verification={v} projectId={projectId} />
+      ) : failed ? (
+        <InlineError
+          noun={failed === verification ? 'verification' : 'verification result'}
+          reference={serverErrorReference(failed.error)}
+          onRetry={() => void failed.refetch()}
+          retrying={failed.isFetching}
+        />
       ) : skeleton ? (
         <SkeletonBlock lines={8} label="Loading the verification" />
       ) : null}

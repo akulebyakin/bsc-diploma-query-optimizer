@@ -127,6 +127,21 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     );
   });
 
+  it('shows ERR-19 with the reference in the pane when the problem fails to load (E2E-4)', async () => {
+    server.use(
+      http.get('*/api/v1/problems/:id', () =>
+        HttpResponse.json({ status: 500, code: 'INTERNAL', reference: 'F9E2-C033' }, { status: 500 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems/105', { as: 'developer@example.org' });
+    const pane = await screen.findByRole('complementary', { name: 'Problem details' });
+    expect(await within(pane).findByText(ERR.ERR19('F9E2-C033'))).toBeInTheDocument();
+    server.resetHandlers();
+    await user.click(within(pane).getByRole('button', { name: 'Try again' }));
+    expect(await within(pane).findByRole('heading', { level: 2 })).toBeInTheDocument();
+  });
+
   it('shows ERR-11 in place with "Try again" and loads the list on retry', async () => {
     server.use(
       http.get(problemsUrl, () =>

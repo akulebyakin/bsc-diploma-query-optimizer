@@ -572,9 +572,9 @@ visible together without scrolling. The left column holds the two charts and the
 
 | Block | Content (example) | Result of interaction |
 |---|---|---|
-| Header | Breadcrumb "Verifications / Load visits in batches"; title "Verification result"; verdict chip "Improves" (icon + text); line "Fix: @BatchSize on Pet.visits. Workload: GET /owners on database copy petclinic-copy." | - |
+| Header | Breadcrumb "Verifications / Load visits in batches"; title "Verification result"; verdict chip "Improves" (icon + text); line "Fix: @BatchSize on Pet.visits. Workload: GET /owners on database copy petclinic-copy." While the API does not store the chosen workload (`workload` is null), the line reads "Workload: recorded requests of the query". | - |
 | Verdict explanation (one sentence, summary column) | Improves: "The change makes the query faster, and the measurements are consistent enough to be sure." | See verdict texts below |
-| Metric rows (summary column) | Typical duration (median) 14.2 ms -> 3.1 ms; Worst case (95th percentile) 15.1 ms -> 3.4 ms; Speedup 4.6x faster; Queries per request 21 -> 8 | - |
+| Metric rows (summary column) | Typical duration (median) 14.2 ms -> 3.1 ms; Worst case (95th percentile) 15.1 ms -> 3.4 ms; Speedup (geometric mean) 4.6x faster, the inverse of the ratio that the 95% range refers to, so it can differ slightly from the ratio of the medians; Queries per request 21 -> 8 | - |
 | Duration of each run (chart) | Dots per run, before and after, median line; text alternative = the runs table | - |
 | How certain the result is (chart) | Ratio after/before 0.22, "95% range 0.21 to 0.23", band "No meaningful effect" 0.95-1.05 shaded; checks "10 + 10 runs", "Baseline variation 3% (limit 10%)" | "What does this mean?" expands a 3-line explanation |
 | Details (collapsed sections) | Measured runs (table, ms); Execution plans before and after side by side (US5.3); Conditions of the run (copy, seeds, CPU, memory, image) | Each section expands in place; state kept in the URL |
@@ -684,7 +684,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-02 | SCR-01 | "Your session has ended. Sign in again to continue where you left off." |
 | I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies." |
 | I-04 | SCR-04 after 60 s | "No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector." |
-| I-05 | SCR-06 | "No suggestion could be generated for this problem: {reason}. The query and its execution plan are shown above." |
+| I-05 | SCR-06 | "No suggestion could be generated for this problem: {reason}. The query is shown above." |
 | I-06 | SCR-06 | "Verification covers read queries in this release." (next to a disabled "Verify") |
 | I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
 | I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |

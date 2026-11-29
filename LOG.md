@@ -769,3 +769,21 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-worker/.../verification/{ReplaySpec,ReplaySpecs,VerificationRepository,VerificationWorker}.java`, `ReplaySpecsIT.java`, `VerificationWorkerTest.java`, `docs/decisions/0012-verification-job-as-a-scheduled-worker.md`, `PLAN.md`, `LOG.md`.
 - Next: E2E-4 to E2E-7 (UI and texts); they need the report (branch `docs/e2e-petclinic-test`), which is not on the remote.
 - Open questions: none.
+
+## 2026-11-28 - coding role (defects E2E-4, E2E-5 and E2E-7: UI states and texts)
+- Done: branch `fix/ui-error-state-and-texts`, `qopt-web` and the UX specification only.
+  - E2E-4: the problem pane, the full problem page, the Verify page and the verification page had no error branch, so a failed load left them empty. They now show an error banner with "Try again". For a server error (5xx) the banner shows ERR-19 with the `reference`, as a failed action already does; other failures show ERR-11. Helper `serverErrorReference` in `shared/api`; `InlineError` takes an optional `reference`. List pages are unchanged (ERR-11, as section 7 of the specification says).
+  - E2E-5: the API always sends `workload: null` (contract: not stored). The header and "Conditions of the run" now say "recorded requests of the query". The mock now sends null as the API does, so the tests see the real case.
+  - E2E-7:
+    - I-05 no longer claims an execution plan is shown above (it is shown only for full scans with a plan).
+    - The connection page breadcrumb falls back to "Project", not "the application", while the project loads.
+    - The result page speedup is now 1 / ratio of geometric means, labelled "Speedup (geometric mean)". Before, it was the ratio of medians, which differed from both the 95% range and the speedup column of the suggestion list (7.9x against 7.6x in the PetClinic test). The specification (I-05, SCR-09 header and metric rows) was changed in the same commit.
+- Tests: new Vitest cases for the pane, Verify page (suggestion and options) and result errors with the reference, for the workload text and for the speedup label and value (mock 0.22 -> 4.5x). The Playwright expectation in `sc2-problem-to-result.spec.ts` is now 4.5x.
+- Checked:
+  - `qopt-web`: `vitest run` (39 files, 457 tests), ESLint, `tsc -b`, Prettier, `build:demo`;
+  - Playwright `sc2-problem-to-result.spec.ts` (2 passed).
+- Not checked: the owner's live stack.
+- Not done: E2E-6 (duplicate index suggestions). A recommendation belongs to exactly one problem (`recommendation.problem_id`, key from problem key + kind + change), so collapsing identical DDL across problems changes the data model and how a verification picks its statement. It needs an ADR and the owner's choice first: group in the read model, or one recommendation per DDL linked to several problems.
+- Files: `qopt-web/src/shared/{api/errors.ts,api/index.ts,ui/InlineError.tsx,config/messages.ts}`, `qopt-web/src/pages/{problems/ProblemPane.tsx,verify/VerifyPage.tsx,verification/VerificationPage.tsx,settings/ConnectionPage.tsx}` and tests, `qopt-web/src/widgets/verification-result/VerificationResultView.tsx`, `qopt-web/src/mocks/handlers.ts`, `qopt-web/e2e/sc2-problem-to-result.spec.ts`, `docs/ux/ux-specification.md`, `PLAN.md`, `LOG.md`.
+- Next: owner reviews the pull request; the decision and ADR for E2E-6; the test report itself (branch `docs/e2e-petclinic-test`) is still not on the remote.
+- Open questions: E2E-6, grouping in the read model or linking one recommendation to several problems.
