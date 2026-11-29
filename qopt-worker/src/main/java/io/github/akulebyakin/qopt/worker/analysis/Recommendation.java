@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.worker.analysis;
 
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 
 import java.util.List;
@@ -34,7 +35,7 @@ public record Recommendation(
         String parentTable,
         String association,
         Integer batchSize,
-        List<NPlusOneAdvisor.OrmChange> ormChanges) {
+        List<OrmChange> ormChanges) {
 
     public static final String CREATE_INDEX = RecommendationKind.CREATE_INDEX.name();
     public static final String N_PLUS_ONE_FIX = RecommendationKind.N_PLUS_ONE_FIX.name();

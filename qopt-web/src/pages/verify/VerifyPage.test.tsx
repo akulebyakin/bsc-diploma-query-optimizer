@@ -33,6 +33,27 @@ describe('VerifyPage (SCR-07, SC2.3, SC2.4)', () => {
     );
   });
 
+  it('shows ERR-19 with the reference when the suggestion fails to load (E2E-4)', async () => {
+    server.use(
+      http.get('*/api/v1/suggestions/:id', () =>
+        HttpResponse.json({ status: 500, code: 'INTERNAL', reference: 'F9E2-C033' }, { status: 500 }),
+      ),
+    );
+    await openVerify();
+    expect(await screen.findByText(ERR.ERR19('F9E2-C033'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('shows ERR-19 when the verification options fail to load (E2E-4)', async () => {
+    server.use(
+      http.get('*/api/v1/suggestions/:id/verification-options', () =>
+        HttpResponse.json({ status: 500, code: 'INTERNAL', reference: 'AB12-CD34' }, { status: 500 }),
+      ),
+    );
+    await openVerify();
+    expect(await screen.findByText(ERR.ERR19('AB12-CD34'))).toBeInTheDocument();
+  });
+
   it('updates "What happens" with the number of runs', async () => {
     const user = await openVerify();
     const card = await screen.findByRole('region', { name: 'What happens' });

@@ -91,6 +91,6 @@ docs/database/run_all.sh            # prints one "ok" line per check and "ALL CH
 ## Status
 
 Implemented in GitHub issues #41-#51 (label `database`) and step B3 of `docs/backend/implementation-plan.md`
-(service roles). Flyway migrations `V1`-`V17` in
+(service roles). Flyway migrations `V1`-`V19` in
 `qopt-migrate/src/main/resources/db/migration/` produce exactly the structure of `sql/`; the list is in
 [`design.md` section 8](design.md#8-versioning-of-the-structure).

@@ -77,7 +77,7 @@ class VerificationWorkerTest {
         when(runner.run(indexSpec(), Path.of("/srv/copies/shop.dump"))).thenReturn(result);
 
         assertThat(worker.runOnce()).isTrue();
-        verify(repository).storeResult(41, result, null);
+        verify(repository).storeResult(41, result, null, indexSpec());
         verify(repository, never()).fail(anyLong(), anyString());
         verify(repository, never()).refuse(anyLong(), anyString());
     }
@@ -91,7 +91,7 @@ class VerificationWorkerTest {
 
         assertThat(worker.runOnce()).isTrue();
         verify(repository).refuse(41, "statement is not a SELECT");
-        verify(repository, never()).storeResult(anyLong(), any(), any());
+        verify(repository, never()).storeResult(anyLong(), any(), any(), any());
     }
 
     @Test
@@ -158,7 +158,7 @@ class VerificationWorkerTest {
         when(snapshots.folder()).thenReturn(Optional.of(Path.of("/srv/copies")));
         when(runner.run(any(), any())).thenReturn(result);
         org.mockito.Mockito.doThrow(new IllegalStateException("verification 41 is not running"))
-                .when(repository).storeResult(41, result, null);
+                .when(repository).storeResult(41, result, null, indexSpec());
 
         worker.runOnce();
         verify(repository).fail(41, "IllegalStateException: verification 41 is not running");
@@ -263,7 +263,7 @@ class VerificationWorkerTest {
         when(runner.run(any(), any())).thenReturn(result);
 
         assertThat(worker.run(41)).contains(VerificationStatus.DONE);
-        verify(repository).storeResult(41, result, null);
+        verify(repository).storeResult(41, result, null, indexSpec());
         verify(repository, never()).claimNext(any());
     }
 

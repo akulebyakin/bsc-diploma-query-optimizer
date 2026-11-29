@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.replay.workload;
 
 import io.github.akulebyakin.qopt.replay.measure.RoundTripMeter;
+import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
 import io.github.akulebyakin.qopt.replay.params.SynthesizedStatement;
 
 import java.nio.charset.StandardCharsets;
@@ -16,8 +17,6 @@ import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,9 +46,6 @@ public final class NPlusOneWorkload implements Workload {
     private static final Pattern IN_LIST = Pattern.compile("(?i)\\bin\\s*\\(\\s*\\?\\s*\\)");
     private static final Pattern ANY_ARRAY = Pattern.compile("(?i)=\\s*any\\s*\\(\\s*\\?\\s*\\)");
     private static final Pattern EQ_PLACEHOLDER = Pattern.compile("\\s*=\\s*\\?");
-    /** pgjdbc reports serial columns by their pseudo-type name, which {@code createArrayOf} does not accept. */
-    private static final Map<String, String> ARRAY_ELEMENT_TYPES = Map.of(
-            "serial", "int4", "bigserial", "int8", "smallserial", "int2");
 
     private final SynthesizedStatement parent;
     private final String keyColumn;
@@ -183,8 +179,7 @@ public final class NPlusOneWorkload implements Workload {
     }
 
     private static Array array(Connection connection, Keys keys) throws SQLException {
-        String type = keys.sqlType().toLowerCase(Locale.ROOT);
-        return connection.createArrayOf(ARRAY_ELEMENT_TYPES.getOrDefault(type, type), keys.values().toArray());
+        return connection.createArrayOf(ParameterSynthesizer.arrayElementType(keys.sqlType()), keys.values().toArray());
     }
 
     private static void bindKeys(PreparedStatement ps, Keys keys) throws SQLException {

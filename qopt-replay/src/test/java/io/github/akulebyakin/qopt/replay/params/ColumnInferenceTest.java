@@ -37,6 +37,18 @@ class ColumnInferenceTest {
         assertThat(s.notes()).isEmpty();
     }
 
+    /** Defect E2E-2: Hibernate's batch form on PostgreSQL, one array parameter compared with {@code = any}. */
+    @Test
+    void petClinicVisitsBatchStatementWithAnyArray() {
+        InferredStatement s = ColumnInference.infer("select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description"
+                + " from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date");
+        assertThat(s.bindings()).containsExactly(new Column(1, new ColumnRef(null, "visits", "pet_id"), Operator.ANY, 0));
+        assertThat(ColumnInference.infer("select * from owners o where o.id=any(?) and o.city = ? limit ?").bindings())
+                .containsExactly(new Column(1, new ColumnRef(null, "owners", "id"), Operator.ANY, 0),
+                        new Column(2, new ColumnRef(null, "owners", "city"), Operator.EQUALS, 0),
+                        new Pagination(3, "LIMIT"));
+    }
+
     @Test
     void joinAliasesBetweenAndInList() {
         InferredStatement s = ColumnInference.infer("select p.id from pets p join owners as o on o.id = p.owner_id "
@@ -87,7 +99,9 @@ class ColumnInferenceTest {
             "select * from owners o where o.id = coalesce(?, 1)",
             "select * from owners o where o.id in (?, 1)",
             "select * from (select * from owners) d where d.id = ?",
-            "select * from owners o where o.id = any(?)",
+            "select * from owners o where o.id <> any(?)",
+            "select * from owners o where any(?) = o.id",
+            "select * from owners o where o.id = any(array[?, 2])",
             "select * from owners o where o.last_name like '%' || ?",
             "select * from owners o where o.last_name like ? || '%'",
             "select * from owners o where o.id = ? + 1",

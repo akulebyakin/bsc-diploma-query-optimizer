@@ -3,9 +3,10 @@ import { useProjectId } from '@/entities/project';
 import { SuggestionStatusChip, suggestionKinds, useSuggestion } from '@/entities/suggestion';
 import { useVerificationOptions } from '@/entities/verification';
 import { VerifyForm } from '@/features/start-verification';
+import { serverErrorReference } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { Chip, CodeBlock, PageHeader, SkeletonBlock } from '@/shared/ui';
+import { Chip, CodeBlock, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import styles from './VerifyPage.module.css';
 
 /** SCR-07 Verify suggestion: start a fair test with as little input as possible (SC2.3). */
@@ -16,6 +17,7 @@ export function VerifyPage() {
   const options = useVerificationOptions(suggestionId);
   const skeleton = useDelayedFlag(suggestion.isPending || options.isPending);
   const s = suggestion.data;
+  const failed = suggestion.isError ? suggestion : options.isError ? options : null;
   const problemHref = s ? paths.problem(projectId, s.problemId) : paths.problems(projectId);
 
   return (
@@ -50,6 +52,13 @@ export function VerifyPage() {
             options={options.data}
           />
         </>
+      ) : failed ? (
+        <InlineError
+          noun={failed === suggestion ? 'suggestion' : 'verification options'}
+          reference={serverErrorReference(failed.error)}
+          onRetry={() => void failed.refetch()}
+          retrying={failed.isFetching}
+        />
       ) : skeleton ? (
         <SkeletonBlock lines={8} label="Loading the suggestion" />
       ) : null}

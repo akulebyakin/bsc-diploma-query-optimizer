@@ -43,7 +43,9 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Verification result' })).toBeInTheDocument();
     const summary = await screen.findByRole('complementary', { name: 'Summary and decision' });
     expect(within(summary).getAllByText('Improves')[0]).toBeInTheDocument();
-    expect(within(summary).getByText('4.6x faster')).toBeInTheDocument();
+    // Speedup is 1 / ratio of geometric means (1 / 0.22), not the ratio of medians 14.2 / 3.1 (E2E-7).
+    expect(within(summary).getByText('4.5x faster')).toBeInTheDocument();
+    expect(within(summary).getByText('Speedup (geometric mean)')).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: /10 runs before the change, median 14.2 ms/ }),
     ).toBeInTheDocument();
@@ -56,6 +58,24 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(within(runs).getAllByRole('row')).toHaveLength(21);
     expect(screen.getByText('Conditions of the run')).toBeInTheDocument();
     expect(document.title).toBe('Verification result - Query Optimizer');
+  });
+
+  it('names the recorded requests as the workload when the API sends none (E2E-5)', async () => {
+    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+    expect(
+      await screen.findByText(/Workload: recorded requests of the query on database copy/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Workload: null/)).not.toBeInTheDocument();
+  });
+
+  it('shows ERR-19 with the reference when the result fails to load (E2E-4)', async () => {
+    server.use(
+      http.get('*/api/v1/verifications/:id/result', () =>
+        HttpResponse.json({ status: 500, code: 'INTERNAL', reference: 'F9E2-C033' }, { status: 500 }),
+      ),
+    );
+    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+    expect(await screen.findByText(ERR.ERR19('F9E2-C033'))).toBeInTheDocument();
   });
 
   it('offers "Verify again with more runs" for an inconclusive result and blocks Accept', async () => {

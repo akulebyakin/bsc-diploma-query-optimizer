@@ -130,7 +130,7 @@ use `jsonb`, each with a fixed, documented structure and a `CHECK` on the top-le
 | Column | Structure | Why not separate tables |
 |---|---|---|
 | `statement_event.params` | Array of parameter shapes defined by the collector contract (`qopt-protocol`, `ParamShape`): type, length bucket, prefix flag. Never values (US1.4). | Read only as a whole by parameter synthesis (ADR 0005); one row per parameter would multiply the largest table by the parameter count with no query that filters by a single parameter. |
-| `orm_fix_recommendation.orm_changes` | Array of objects `{type, target, snippet}`, e.g. `{"type":"BATCH_SIZE","target":"Pet.visits","snippet":"@BatchSize(size = 20)"}`. | Displayed as a list; never filtered or joined. |
+| `orm_fix_recommendation.orm_changes` | Array of objects `{type, target, snippet}`, e.g. `{"type":"BATCH_SIZE","target":"pets -> visits.pet_id","snippet":"@BatchSize(size = 32)"}`; `snippet` is code only. Written by `qopt-worker` and read by `qopt-api` through the shared record `OrmChange` in `qopt-service-commons` (ADR 0033). | Displayed as a list; never filtered or joined. |
 | `verification_run.evidence` | Object built by `VerificationRepository` from the `Evidence` and `VerificationResult` of `qopt-replay`: the change, server settings, snapshot and container details, measurement and synthesis settings, the statements and workload of both variants, execution plans and timestamps. | Archived evidence of a finished job (ADR 0005), shown as a whole. Every queried value (seeds, latency, limits, image digest, raw times, verdict) has its own column or table. |
 
 ## 4. Transactions
@@ -242,3 +242,4 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 | `V16__identity_provider_subject.sql` | `user_account.idp_subject` (unique), `password_hash` nullable (ADR 0019) |
 | `V17__verification_cancel.sql` | Index `verification_run (project_id, requested_at DESC)`; status `CANCELLED` comes through `R__reference_data.sql` |
 | `V18__retire_platform_role.sql` | Every right of `app_write`, the group of the removed `qopt-platform` role `qopt_app`, revoked, including its default privileges and `TEMPORARY` (step B11); copied to `sql/01_roles.sql` and `sql/05_grants.sql` |
+| `V19__orm_changes_documented_format.sql` | Data only: elements `{kind, text}` of `orm_fix_recommendation.orm_changes`, written by `qopt-worker` before the fix of defect E2E-1, rewritten to `{type, target, snippet}` from the row's columns (ADR 0033); no object, right or structure changes, so `sql/` is unchanged |

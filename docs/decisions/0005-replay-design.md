@@ -93,3 +93,20 @@ Report: `bench/petclinic/results/batchsize-20261101-224050.txt`. `GET /owners?la
 - This is accepted for the MVP because the replay is SELECT-only and every run is rolled back, so durability cost is never part of a measured run. It only shortens the restore and the cloning of variant databases.
 - Write workloads (US4.4, index write overhead) must revisit this setting, because `fsync` changes the cost of writes and commits.
 - All settings are recorded with every result.
+
+## Amendment 2026-11-28: values the collector does not record (defect E2E-2)
+The manual end-to-end test on Spring PetClinic (2026-11-27) found verifications of index suggestions REFUSED for two statement forms that Hibernate emits on PostgreSQL:
+- `... offset ? rows fetch first ? rows only` (paging): the synthesis refused a pagination parameter unless the caller supplied a value, and the worker never did;
+- `col = any (?)` with one array parameter (batch loads, multi-valued parameters): the column inference did not recognise the form.
+
+The collector records parameter shapes, never values (ADR 0004, NFR4), so neither the page size and offset nor the number of array elements of the captured execution is known. Options were (A) fixed, documented values in the synthesis settings, or (B) let the collector send small integer values for pagination and an array-cardinality bucket, which touches NFR4, the protocol, both starters and ingest. The owner chose A on 2026-11-28.
+
+Decision:
+- `SynthesisConfig` gains `rowLimit` (default 20, Spring Data's default page size) for `LIMIT ?` and `FETCH FIRST|NEXT ? ROWS`, `rowOffset` (default 0, the first page) for `OFFSET ?`, and `arrayElements` (default 16) for `col = any (?)`. A value from `FocusedStatement.fixedValues` still wins.
+- `col = any (?)` (only with `=`) is related to its column and gets `arrayElements` consecutive tuples of the deterministic sampling order, bound with `createArrayOf` and the column's type (serial types as their integer types).
+- Both variants run with the same values; the three settings are part of `evidence.synthesis` and each parameter's description names where its value came from.
+
+Consequences and limitations:
+- Such statements are now replayed instead of refused. The measured effect holds for the configured values, not necessarily for the application's real page size or batch size; deeper pages (large offsets) are not measured.
+- 16 array elements is a convention, not a measurement: the PetClinic `@BatchSize` check above saw arrays of one owner's pet ids (about 4) without padding. For a statement whose real arrays are small, the replay overstates the work per statement on both variants.
+- Option B stays possible later; it would need its own decision because it relaxes "no values" for pagination parameters.

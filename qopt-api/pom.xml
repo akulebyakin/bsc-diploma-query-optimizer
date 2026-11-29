@@ -181,6 +181,19 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <!-- the worker's analysis classes only (plain jar, no transitive dependencies): WorkerWrittenNPlusOneIT stores
+           an N+1 suggestion with worker code and reads it through this service (defect E2E-1, ADR 0033) -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-worker</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-postgresql</artifactId>
       <scope>test</scope>

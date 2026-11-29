@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Optional;
 
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 
 import org.junit.jupiter.api.Test;
@@ -29,10 +30,41 @@ class NPlusOneAdvisorTest {
         assertThat(fix.afterSqlTemplate()).isEqualTo("select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description"
                 + " from visits v1_0 where v1_0.pet_id in ({ids}) order by v1_0.visit_date");
         assertThat(NPlusOneAdvisor.expand(fix.afterSqlTemplate(), 3)).contains("where v1_0.pet_id in (?, ?, ?) order");
-        assertThat(fix.ormChanges()).extracting(NPlusOneAdvisor.OrmChange::kind)
-                .containsExactly("BATCH_SIZE", "DEFAULT_BATCH_FETCH_SIZE", "JOIN_FETCH");
-        assertThat(fix.ormChanges().get(0).text()).contains("@BatchSize(size = 32)").contains("visits.pet_id");
-        assertThat(fix.ormChanges().get(2).text()).contains("OwnerController.processFindForm():112");
+        assertThat(fix.ormChanges()).containsExactly(
+                new OrmChange("BATCH_SIZE", "pets -> visits.pet_id", "@BatchSize(size = 32)"),
+                new OrmChange("DEFAULT_BATCH_FETCH_SIZE", "pets -> visits.pet_id",
+                        "spring.jpa.properties.hibernate.default_batch_fetch_size=32"),
+                new OrmChange("JOIN_FETCH", "pets -> visits.pet_id", "left join fetch pets.visits"));
+        // the explanation of where each snippet goes is in the summary, not in the snippets
+        assertThat(fix.summary()).isEqualTo("N+1 on pets -> visits.pet_id: up to 17 statements per request at"
+                + " OwnerController.processFindForm():112; batch the loads with @BatchSize(size = 32) on the visits"
+                + " collection of the pets entity, or with hibernate.default_batch_fetch_size, or read them by JOIN"
+                + " FETCH in that query (entity association not inferred from SQL; named by table and foreign key)");
+    }
+
+    /**
+     * Defect E2E-1: qopt-api shows the first snippet as the change and every snippet as an added line of the diff, so a
+     * snippet is code that can be pasted, never prose, and every change names its target.
+     */
+    @Test
+    void snippetsAreCodeAndEveryChangeHasATarget() {
+        for (Optional<String> referenced : java.util.List.of(Optional.<String>empty(), Optional.of("pets"))) {
+            for (String parentSql : java.util.Arrays.asList(Rows.PETS_SQL, null)) {
+                NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.advise(finding(Rows.VISITS_SQL, parentSql, 40), referenced)
+                        .orElseThrow();
+                assertThat(fix.ormChanges()).extracting(OrmChange::type).containsExactly(OrmChange.BATCH_SIZE,
+                        OrmChange.DEFAULT_BATCH_FETCH_SIZE, OrmChange.JOIN_FETCH);
+                assertThat(fix.ormChanges()).allSatisfy(change -> {
+                    assertThat(change.target()).isEqualTo(fix.association());
+                    assertThat(change.snippet()).isNotBlank().doesNotContain("\n")
+                            .doesNotStartWith("Or ").doesNotStartWith("Annotate").doesNotContain(" rows ");
+                });
+                assertThat(fix.ormChanges().get(0).snippet()).matches("@BatchSize\\(size = \\d+\\)");
+                assertThat(fix.ormChanges().get(1).snippet())
+                        .matches("spring\\.jpa\\.properties\\.hibernate\\.default_batch_fetch_size=\\d+");
+                assertThat(fix.ormChanges().get(2).snippet()).matches("left join fetch \\w+\\.\\w+");
+            }
+        }
     }
 
     @Test
@@ -113,8 +145,9 @@ class NPlusOneAdvisorTest {
                 10), Optional.empty()).orElseThrow();
         assertThat(fix.parentTable()).isNull();
         assertThat(fix.association()).isEqualTo("? -> visits.pet_id");
-        assertThat(fix.ormChanges().get(0).text()).isEqualTo("Annotate the collection of visits rows mapped by"
-                + " foreign key visits.pet_id on the entity of table (parent) with @BatchSize(size = 16)");
+        assertThat(fix.ormChanges()).extracting(OrmChange::target).containsOnly("? -> visits.pet_id");
+        assertThat(fix.ormChanges().get(2).snippet()).isEqualTo("left join fetch parent.visits");
+        assertThat(fix.summary()).contains("on the visits collection of the (parent) entity,");
         assertThat(fix.summary()).startsWith("N+1 on ? -> visits.pet_id: up to 10 statements per request at"
                 + " OwnerController.processFindForm():112;");
     }
@@ -149,15 +182,16 @@ class NPlusOneAdvisorTest {
     @Test
     void codeLocationText() {
         String sql = "select * from visits v where v.pet_id = ?";
-        java.util.function.Function<StatementRow.Location, String> joinFetch = location -> NPlusOneAdvisor.advise(
+        java.util.function.Function<StatementRow.Location, String> summary = location -> NPlusOneAdvisor.advise(
                 new NPlusOneFinding("GET /", "f", sql, "p", null, 10, 10, 10, 1, 1, 1.0, location), Optional.empty())
-                .orElseThrow().ormChanges().get(2).text();
-        assertThat(joinFetch.apply(new StatementRow.Location("Repo", "load", 0))).contains("at Repo.load():0,");
-        assertThat(joinFetch.apply(new StatementRow.Location("a.b.Repo", "load", -1))).contains("at Repo.load(),");
-        assertThat(joinFetch.apply(new StatementRow.Location("a.b.Repo", "load", null))).contains("at Repo.load(),");
-        assertThat(joinFetch.apply(new StatementRow.Location(null, "load", 3)))
-                .contains("at an unknown code location,");
-        assertThat(joinFetch.apply(null)).contains("at an unknown code location,");
+                .orElseThrow().summary();
+        assertThat(summary.apply(new StatementRow.Location("Repo", "load", 0))).contains("at Repo.load():0;");
+        assertThat(summary.apply(new StatementRow.Location("a.b.Repo", "load", -1))).contains("at Repo.load();");
+        assertThat(summary.apply(new StatementRow.Location("a.b.Repo", "load", null)))
+                .contains("at Repo.load();");
+        assertThat(summary.apply(new StatementRow.Location(null, "load", 3)))
+                .contains("at an unknown code location;");
+        assertThat(summary.apply(null)).contains("at an unknown code location;");
     }
 
     @Test

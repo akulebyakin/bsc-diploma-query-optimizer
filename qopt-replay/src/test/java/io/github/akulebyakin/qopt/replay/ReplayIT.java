@@ -165,6 +165,46 @@ class ReplayIT {
         }
     }
 
+    /**
+     * Defect E2E-2 of the PetClinic end-to-end test: statements with {@code offset ? rows fetch first ? rows only} and
+     * with {@code col = any (?)} are replayed without values from the caller. Pagination takes the configured offset
+     * and row limit, the array is sampled from its column (here a text column and a serial key) and bound as a SQL
+     * array; the same values run on both variants.
+     */
+    @Test
+    void indexVariantWithPaginationAndAnyArrayNeedsNoValuesFromTheCaller() throws Exception {
+        ParamShape array = new ParamShape(1, "ARRAY", false, LengthBucket.NOT_APPLICABLE, false, false);
+        IndexChange change = new IndexChange("create index owners_city on owners (city)", List.of(
+                new FocusedStatement(OWNER_SEARCH, List.of(
+                        new ParamShape(1, "VARCHAR", false, LengthBucket.UP_TO_8, false, true),
+                        new ParamShape(2, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false),
+                        new ParamShape(3, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false))),
+                new FocusedStatement("select o1_0.id,o1_0.city from owners o1_0 where o1_0.city = any (?)",
+                        List.of(array)),
+                new FocusedStatement("select o1_0.id,o1_0.city from owners o1_0 where o1_0.id = any (?)"
+                        + " fetch first ? rows only", List.of(array,
+                        new ParamShape(2, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false)))));
+
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            VerificationResult r = new Verifier(snapshot, MeasurementConfig.defaults(),
+                    SynthesisConfig.defaults().withParameterSets(3), VerdictConfig.defaults()).verifyIndex(change);
+            print("index pagination and any", r);
+
+            Evidence e = r.evidence();
+            assertThat(e.statements()).hasSize(3).allSatisfy(s -> assertThat(s.fixedValues()).isEmpty());
+            assertThat(e.statements().get(0).bindings()).contains(
+                    "$2: OFFSET: fixed 0 (rowOffset of the synthesis settings; the collector records no values)",
+                    "$3: FETCH FIRST: fixed 20 (rowLimit of the synthesis settings; the collector records no values)");
+            assertThat(e.statements().get(1).bindings()).containsExactly(
+                    "$1: owners.city ANY: array of 16 sampled values (arrayElements of the synthesis settings)");
+            assertThat(e.statements().get(2).bindings()).hasSize(2);
+            assertThat(r.measured(Variant.BEFORE)).hasSize(10);
+            assertThat(r.measured(Variant.AFTER)).hasSize(10);
+            assertThat(e.beforeWorkload().rows()).isEqualTo(e.afterWorkload().rows()).isPositive();
+            assertThat(e.afterPlans().get(1).json()).contains("owners_city");
+        }
+    }
+
     @Test
     void nPlusOneVariantReadsTheSameIdsWithFewerStatements() throws Exception {
         NPlusOneChange change = NPlusOneChange.batchFetch(

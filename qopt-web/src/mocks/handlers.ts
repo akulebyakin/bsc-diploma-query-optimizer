@@ -720,7 +720,8 @@ export const handlers = [
     const result: VerificationResult = {
       verification: toVerification(v),
       suggestion,
-      workload: v.workload,
+      // The API does not store the chosen workload and always sends null (openapi.yaml, VerificationResult).
+      workload: null,
       snapshotName:
         (db.snapshots[v.projectId] ?? [])
           .find((x) => x.id === v.snapshotId)

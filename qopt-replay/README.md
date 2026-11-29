@@ -69,12 +69,16 @@ Input: normalized SQL with `?` and one `ParamShape` per bind parameter.
 | Predicate | Value |
 |---|---|
 | `col = ?`, `? = col`, `col IN (?, ...)` | sampled value of the column |
+| `col = any (?)` (one array parameter; Hibernate's form on PostgreSQL for batch loads) | SQL array of `arrayElements` (default 16) values of the column, consecutive tuples of the sampling order, bound with `createArrayOf` and the column's type |
 | `col < ? `, `>`, `<=`, `>=`, `<>`, `!=` | sampled value of the column |
 | `col BETWEEN ? AND ?` | two sampled values, put in order by the database (`min`, `max` under the column's type and collation) |
 | `col LIKE ?` / `ILIKE`, shape with trailing `%` | escaped prefix of a sampled value + `%`; the prefix length is `likePrefixLength` (default 3) clamped to the shape's length bucket |
 | `col LIKE ?`, shape without wildcards | escaped sampled value |
 | shape `isNull` | `NULL` as captured |
-| `LIMIT ?`, `OFFSET ?`, `FETCH FIRST ? ROWS` | only from `FocusedStatement.fixedValues`, recorded as caller-supplied |
+| `LIMIT ?`, `FETCH FIRST ? ROWS` | `rowLimit` (default 20, Spring Data's default page size), unless `FocusedStatement.fixedValues` has a value |
+| `OFFSET ?` | `rowOffset` (default 0, the first page), unless `FocusedStatement.fixedValues` has a value |
+
+The collector records no values (NFR4), so the row limit, the offset and the array size cannot be taken from the captured execution; they are settings of `SynthesisConfig`, the same for both variants and recorded with the result (ADR 0005 amendment of 2026-11-28, defect E2E-2). The measured effect therefore holds for those values, not necessarily for the page or batch size the application used.
 
 A placeholder followed by an operator (`? + 1`, `? || '%'`, `?::int`) is refused.
 
@@ -84,8 +88,7 @@ The collector masks inline literals as well, so Hibernate's `escape '\'` arrives
 
 ### Refusals
 Verification is refused (`ReplayRefusedException`) when:
-- a placeholder is not in one of the forms above (a function or cast around the column, arithmetic, `ANY(?)`, a function argument, a derived table alias, an unknown alias, an unqualified column with several tables, an alias bound to two different tables);
-- a pagination value has no fixed value;
+- a placeholder is not in one of the forms above (a function or cast around the column, arithmetic, `ANY(?)` with an operator other than `=`, an array constructor, a function argument, a derived table alias, an unknown alias, an unqualified column with several tables, an alias bound to two different tables);
 - a LIKE shape has a leading wildcard;
 - the number of placeholders differs from the number of shapes (another inline literal was masked and cannot be restored);
 - the sampled column has no non-null value on the snapshot, or the workload fails on the snapshot;
@@ -132,7 +135,7 @@ History:
 | `verdict` | `VerdictResult` of `qopt-verdict` (ratio, Welch CI, speedup, baseline CV, medians, p95, bootstrap check) |
 | `evidence.snapshot` | image reference, image id, repository digests (contain the pin), container id, requested CPU and memory limits, the limits in the Docker host configuration and in the container's cgroup (`cpu.max`, `memory.max`), shm size, snapshot SHA-256 (host and container agree) and size, versions the dump was taken from and written by, `version()`, settings from `pg_settings` (`jit`, `autovacuum`, `shared_buffers`, `work_mem`, `effective_cache_size`, `random_page_cost`, `max_parallel_workers_per_gather`, `fsync`, `synchronous_commit`, `default_statistics_target`, `plan_cache_mode`, `server_version`), template collation, JDBC driver version, `prepareThreshold`, JVM vendor and version, container notes |
 | `evidence.measurement` | warm-ups, measured runs, order seed, per-statement latency, minimum run time, maximum repetitions |
-| `evidence.synthesis` | parameter sets, synthesis seed, LIKE prefix length |
+| `evidence.synthesis` | parameter sets, synthesis seed, LIKE prefix length, row limit, offset and array size |
 | `evidence.repetitions`, `calibrationNanos`, `order` | calibration result and the measured order |
 | `evidence.beforeDatabase`, `afterDatabase`, `change` | variant database names, the DDL or the before/after SQL of the N+1 fix |
 | `evidence.statements` | per replayed statement: executable SQL, number of parameter sets, how each parameter was obtained, rewrites and caveats, SHA-256 of the synthesized values, caller-supplied fixed values (e.g. offset, page size) |
@@ -150,7 +153,7 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
 ./mvnw -pl qopt-replay -am verify    # plus ReplayIT on Docker
 ```
 - `ColumnInferenceTest`: PetClinic statements (owner search with masked `escape ?` and paging, visits child statement), joins, aliases, `BETWEEN`, `IN`, reversed comparisons, schema-qualified and quoted names; 16 refusal cases, including operators after the placeholder.
-- `ParameterSynthesizerPlanTest`, `LikePatternsTest`: refusals (pagination without value, placeholder/shape mismatch, unresolved, leading wildcard, non-contiguous shapes), fixed values, NULL shapes, prefix lengths per bucket, escaping.
+- `ParameterSynthesizerPlanTest`, `LikePatternsTest`: refusals (placeholder/shape mismatch, unresolved, leading wildcard, non-contiguous shapes), fixed values, configured pagination values, `= any (?)` arrays, NULL shapes, prefix lengths per bucket, escaping.
 - `MeasurementProtocolTest`: n < 10 rejected, ADR defaults, interleaving deterministic for a seed and balanced per pair, repetition calibration, calibration from warm-ups instead of the cold first execution, cap and short-median notes, latency accounting (real clock and fake clock), effective latency, the runner's phases and order with fake executors.
 - `NPlusOneSqlTest`: the `= any (?)` template matches the captured Hibernate SQL, `IN (?)` expansion, exact `=` required, input validation of the change records including the indexed-table check.
 - `ReplayIT` (about 30 s, see the smoke note for measured times): a PetClinic-shaped database (`src/test/resources/petclinic-shaped.sql`: PetClinic tables and indexes, 60,000 seeded owners, 2-4 pets each, 0-6 visits per pet) is generated in a throwaway container and dumped with `pg_dump -Fc`; each test works from that file only, in its own snapshot container.
@@ -159,6 +162,7 @@ TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
     - Evidence: digest pin, Docker and cgroup limits, host and container hash, dump versions, settings including `fsync` and `plan_cache_mode`, collation `en_US.utf8`, `prepareThreshold`, driver and JVM versions, fixed values, order from the seed.
     - Plans and indexes: the before plan has a Seq Scan, the after plan uses the new index, and the index exists only in the after database.
     - The analysis copy is read-only.
+  - Index without values from the caller (defect E2E-2): the owner search with `offset ? rows fetch first ? rows only`, `owners.city = any (?)` and `owners.id = any (?) fetch first ? rows only`, index on `owners (city)`; the evidence names the configured offset, row limit and array size, and both variants read the same rows.
   - N+1: pets of one owner, visits per pet, latency 0.2 ms, run once with the default `= any (?)` form and once with `IN (...)`.
     - Asserts: more than one child statement before and exactly one after; the same child-id digest and rows in both forms.
     - Also: statement counts per run, injected and waited latency per run, and plan labels.

@@ -35,3 +35,6 @@ in `VerificationWorkflowIT`).
   form); this stays in PLAN.md step 9.
 - A job stuck in RUNNING after a crash of the platform is not reclaimed automatically (no lease or heartbeat).
 - Moving the worker to its own process later (option B) needs no schema change: it uses the same repository calls.
+
+## Amendment 2026-11-28: which parameter shapes are replayed (defect E2E-3)
+The manual end-to-end test on Spring PetClinic (2026-11-27) showed that the parameter shapes of the *latest* execution decide what a verification measures. One atypical last request then decides: an empty search (`%`, a match-all pattern), a NULL, or a leading wildcard (refused). The shapes now come from the combination that the most recorded executions of the statement had, the newest on a tie (`ReplaySpecs`, one grouped query over `statement_event.params`). The evidence records under `shapes` how many executions had these shapes and how many were recorded, so a result built on a minority shape is visible. Still open: a statement whose executions are split between several shape groups is measured with the dominant group only, and the workload period chosen in the request is not stored with the job, so all recorded executions count.

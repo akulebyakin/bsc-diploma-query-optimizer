@@ -121,7 +121,7 @@ public class VerificationWorker {
                     "no folder for database copies is set on the server (QOPT_SNAPSHOT_DIR)"));
             Path file = copies.resolve(spec.snapshotFile());
             VerificationResult result = replayThread.call(() -> runner.run(spec, file));
-            verifications.storeResult(id, result, null);
+            verifications.storeResult(id, result, null, spec);
             status = VerificationStatus.DONE;
             verdict = verdictCode(result);
             log.info("Verification {} done", id);
