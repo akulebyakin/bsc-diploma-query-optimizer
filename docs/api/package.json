@@ -16,8 +16,8 @@
     "deploy:cloudflare": "npm run site:build && npx -y wrangler@4.20.0 pages deploy .vitepress/dist --project-name qopt-api-docs --branch main --commit-dirty=true"
   },
   "devDependencies": {
-    "@mermaid-js/mermaid-cli": "11.4.2",
-    "@redocly/cli": "2.77.0",
+    "@mermaid-js/mermaid-cli": "11.17.1",
+    "@redocly/cli": "2.82.0",
     "@stoplight/spectral-cli": "6.17.1",
     "mermaid": "11.17.2",
     "vitepress": "1.6.4",
