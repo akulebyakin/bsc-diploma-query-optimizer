@@ -70,7 +70,11 @@ is the sum of the job times): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cach
 tool cache of `setup-java`/`setup-node` and the Docker image cache between jobs, so no job uploads or downloads a
 cache. On a pull request Maven runs with `-T 1C` and without JaCoCo, integration tests and Spring Boot fat jars; when
 only some modules changed, the modules they depend on are installed first without tests (`-Dmaven.test.skip`) and only
-the changed modules and their dependants (`-pl <changed> -amd`) are tested and analysed. Vitest uses 3 forked workers
+the changed modules and their dependants (`-pl <changed> -amd`) are tested and analysed. The full Java set runs
+`verify` with `-T 2`: `qopt-ingest`, `qopt-api` and `qopt-worker` do not depend on each other, so their integration
+tests (one PostgreSQL container each) overlap; this cut `verify` from 18 min 49 s to 13 min 34 s with SonarQube running
+alongside. The step samples the used memory every 10 s and prints the peak in the job summary (6.4 GB of 8 GB, 1.3 GB
+still available, in the first run); with more threads or a larger SonarQube heap, check that line first. Vitest uses 3 forked workers
 (the thread pool does not apply the Node webstorage flag of `vite.config.ts`). Test reports are uploaded on a pull
 request only when the job fails.
 

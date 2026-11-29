@@ -139,8 +139,21 @@ jobs:
           MODULES: ${{ needs.changes.outputs.java_modules }}
         run: |
           if [[ "$FULL" == true ]]; then
-            # sequential: the integration tests start PostgreSQL containers, and the host has 8 GB for everything
-            ./mvnw -B -ntp verify
+            # two modules at a time: qopt-ingest, qopt-api and qopt-worker do not depend on each other, so their
+            # integration tests (one PostgreSQL container each) overlap; the host has 8 GB for this, SonarQube and
+            # Docker, so the used memory is sampled every 10 s and its peak printed for later tuning
+            mkdir -p target
+            ( while sleep 10; do
+                echo "$(date -u +%T) $(free -m | awk '/^Mem:/ {print $3, $7}') $(docker ps -q | wc -l)"
+              done ) > target/ci-memory.log &
+            sampler=$!
+            status=0
+            ./mvnw -B -ntp -T 2 verify || status=$?
+            kill "$sampler" 2>/dev/null || true
+            sort -k2 -n target/ci-memory.log | tail -1 \
+              | awk '{print "peak used memory: " $2 " MB (available " $3 " MB, containers " $4 ") at " $1}' \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit "$status"
           elif [[ -z "$MODULES" ]]; then
             # a build file changed: unit tests, Checkstyle and SpotBugs of the whole reactor
             ./mvnw $FAST_ARGS verify
