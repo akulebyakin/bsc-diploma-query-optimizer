@@ -103,7 +103,8 @@ class LogicScriptsTest {
         assertThat(services.body()).as("V14 holds only grants").isEmpty();
         List<String> later = concat(services.grants(), parts("V15__refresh_function.sql").grants(),
                 parts("V16__identity_provider_subject.sql").grants(),
-                parts("V20__one_index_recommendation_per_ddl.sql").grants());
+                parts("V20__one_index_recommendation_per_ddl.sql").grants(),
+                parts("V22__assistant_answers.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();
