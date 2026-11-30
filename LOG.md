@@ -937,6 +937,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
   If not, the same variables go into the cloud environment's settings (owner).
 - Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
+
+## 2026-11-30 - coding role (attribution check on a hosted runner)
+- Done: the job of `.github/workflows/attribution.yml` runs on `ubuntu-latest` instead of the self-hosted runners; it
+  takes seconds and its status waited 10-20 min behind full CI runs. Public repository, so hosted minutes are free.
+- Files: `.github/workflows/attribution.yml`, `docs/testing/README.md`, `LOG.md`.
+
 ## 2026-11-30 - coding role (CI on main: secret-scan and system)
 - Found: since the merges of 2026-11-25 every run on `main` was red in two jobs that the changes did not touch. `secret-scan` (gitleaks over the whole history) reported 26 findings, 13 distinct, all checked: access tokens in `setup_data` of the k6 summaries of the load test (issued by the Keycloak of a deleted throwaway stack, expired), and `generic-api-key` matches on `qopt-api:8081/actuator/prometheus`, an image tag `qopt-api:2bd47805aef1`, `keycloak-db:5432/keycloak` and the fixed test subject in `DatabasePrivilegesIT`. `system` failed with "Bind for 127.0.0.1:28190 failed: port is already allocated": a stack of a stopped run (no teardown) still held the port block of runner 2.
 - Done: branch `fix/ci-secret-scan-and-system-port`.

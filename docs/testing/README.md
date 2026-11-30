@@ -82,7 +82,8 @@ request only when the job fails.
 
 ### Attribution check
 
-Every pull request gets the commit status `attribution` from `.github/workflows/attribution.yml` (ADR 0039): it fails
+Every pull request gets the commit status `attribution` from `.github/workflows/attribution.yml` (ADR 0039; the only
+job on a GitHub-hosted runner, so the status does not wait behind CI on the self-hosted runners): it fails
 when the title, description, a commit (author, committer, message), a comment or review, or an added line carries
 attribution to an AI tool (AGENTS.md, "Commits and branches"). The AI-use statement in `docs/thesis/` and the files
 under `docs/university/` are exempt. Branch protection of `main` requires the status, so such a pull request cannot be
