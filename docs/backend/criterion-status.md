@@ -36,7 +36,7 @@ Runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-0037.
 | CI/CD: image, registry, deploy with secrets | images from `docker/java-service.Dockerfile` and `qopt-web/Dockerfile`, pushed to GHCR, deployed through the Coolify API | `deploy` job: build and push succeed; Coolify step not configured | registry: done, CI; deploy: **owner task** |
 | Several independently deployable services | `qopt-api`, `qopt-ingest`, `qopt-worker` + `qopt-migrate` job (ADR 0017), one database role each | `DatabasePrivilegesIT`, separate images | done, CI |
 | Message queue | Kafka (ADR 0018): batch, analysis, verification, key-rotation topics and dead-letter topics | `IngestIT`, `WorkerEventsIT`, verification ITs | done, CI |
-| Caching (Redis) | sessions, ingest key cache, role and verification-option caches (ADR 0022) | `IngestIT` (rotated key refused at once), cache tests | done, CI (`IngestIT` failed once on `main`, section 3) |
+| Caching (Redis) | sessions, ingest key cache, role and verification-option caches (ADR 0022) | `IngestIT` (rotated key refused at once), cache tests | done, CI (`IngestIT` has a timing-dependent row count, section 3) |
 | Prometheus + Grafana | meters in every service; four dashboards in `deploy/grafana/dashboards` | `*ObservabilityIT`, job `observability` | done, CI; live dashboards after deployment |
 | Centralised logs | Loki + Alloy (`deploy/loki`, `deploy/alloy`) | job `observability` | done, CI |
 | Correlation-ID tracing | Micrometer Tracing (OpenTelemetry bridge), `traceparent` over HTTP and Kafka, `X-Trace-Id`, `reference` in errors | worker observability IT, API Kafka header IT | done, CI |
@@ -46,10 +46,17 @@ Runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-0037.
 ## 3. Open
 - **Done since the first version:** CI runs on the self-hosted runner (the billing block is gone); B12 system test
   in CI; B17 load and stress test (`docs/testing/load/README.md` section 1, one run per mode); ADR 0030, 0035, 0037.
-- **The last three finished `ci` runs on `main` failed (2026-11-30):** job `system` on `622baa2` and `afa52aa`;
-  job `java` on `610c9b5`, where `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` failed
-  ([run 46386449398](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/46386449398)).
-  Not yet analysed; a red `ci` stops `deploy`.
+- **The last three finished `ci` runs on `main` failed (2026-11-30); analysed, neither cause is in the product code:**
+  - `system` (`622baa2`, `afa52aa`): every `system` job on the second runner `hetzner-ci-2` has failed since its
+    first run on 2026-11-29 with `Bind for 127.0.0.1:28190 failed: port is already allocated`. The runner uses port
+    base 28188 (`ci.yml`, step "Start the stack"), and the PostgreSQL port 28190 is held by something else on the
+    shared host; on `hetzner-ci` the same job passes. Fix: free the port on the host, or let the script pick free
+    ports (the system test does not need the PostgreSQL port on the host).
+  - `java` (`610c9b5`): `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` expects exactly 3 `ingest_batch` rows, but
+    its `await()` polls with the old key, and every poll that comes before the key-rotation event is consumed is
+    accepted (202) and writes one more row ([run 46386449398](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/46386449398):
+    4 rows). A timing-dependent test, not a defect in the cache eviction; fix: compare the row count before and
+    after the last ingest instead of the absolute number.
 - **Findings to fix before the gates can block (`TODO(ci-scans)`):** SonarQube bugs and vulnerabilities, 26 gitleaks
   findings (#235), 2 Trivy HIGH, Dependency-Check without an NVD key.
 - **Thesis-level limit:** the PetClinic owner list is still refused by the replay: the collector records parameter
