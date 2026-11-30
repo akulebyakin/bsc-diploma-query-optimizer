@@ -824,4 +824,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Trade-off: a failing `java` no longer skips the heavy jobs; the run still fails and deploy still waits for it.
 - Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
 - Next: measure a full run on two runners (estimate ~16-18 min, before ~33 min of summed job time) and the PR run.
+- First full run of this PR (46376033464): `java` failed in `QoptStarterIT` (boot3) on `doesNotContainPattern("(?<![0-9])4111")`:
+  the stub collector got the random port 41117 and its URL is in the start-up log. Flaky test, not the runner; both
+  starter ITs now mask `collector.url()` before the marker checks.
 - Open: the new server starts with empty `~/.m2` and npm cache, so its first runs are slower than steady state.
