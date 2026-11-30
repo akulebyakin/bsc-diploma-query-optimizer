@@ -37,7 +37,8 @@ class ProblemsApiIT extends AbstractApiIT {
     static final String OWNERS_SQL = "select o.id from owners o where o.last_name like ?";
 
     static final int LIST_STATEMENTS = 4;
-    static final int DETAIL_STATEMENTS = 7;
+    // plus one for the further problems of the suggestions (ADR 0034)
+    static final int DETAIL_STATEMENTS = 8;
 
     static long userId;
     static Project project;

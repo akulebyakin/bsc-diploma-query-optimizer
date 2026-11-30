@@ -14,6 +14,10 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
+      # jqwik stays on 1.9.x: the 1.10 line prints a message addressed to automated agents into every test log
+      # (pin and reason in pom.xml, jqwik.version)
+      - dependency-name: 'net.jqwik:*'
+        versions: ['>= 1.10.0']
     groups:
       maven-minor-and-patch:
         update-types: [minor, patch]

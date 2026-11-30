@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.api.user.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import io.github.akulebyakin.qopt.api.error.ApiException;
@@ -37,6 +38,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *       fails, the Keycloak user is deleted again (compensation), so no identity without an account is left.</li>
  *   <li>{@link #deactivate} disables the account and its Keycloak user and ends its sessions; the own account cannot
  *       be deactivated (I-09).</li>
+ *   <li>{@link #setRoles} replaces the roles and, when they changed, ends the sessions, which keep the authorities of
+ *       their sign-in; the own account keeps ADMINISTRATOR (ADR 0038).</li>
  * </ul>
  * Writes run in transactions of {@code CurrentUserJpaTransactionManager}, so the audit rows name the acting
  * administrator. Log lines carry ids only.
@@ -133,7 +136,7 @@ public class UserAdministration {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
-                        endSessions(userId);
+                        endSessions(userId, "deactivated");
                     }
                 });
             }
@@ -143,18 +146,49 @@ public class UserAdministration {
     }
 
     /**
-     * Ends the sessions of a deactivated account. The deactivation is committed at this point. If Redis fails, the
-     * existing sessions keep their authorities until their timeout (the account and the Keycloak user are disabled,
-     * so no new sign-in succeeds); the failure is logged as an error for the operator instead of failing the request
-     * whose change is already stored.
+     * Replaces the roles of a user (operation {@code setUserRoles}, ADR 0038). When the set changed, the user's
+     * sessions end after the commit, so that a browser signs in again with the new roles; a bearer token gets them on
+     * its next request. The same set again writes nothing.
+     *
+     * @throws ApiException {@code NOT_FOUND} for an unknown id, {@code OWN_ACCOUNT} when the viewer's own account would
+     *                      lose ADMINISTRATOR
      */
-    void endSessions(long userId) {
+    public UserView setRoles(long userId, Set<PlatformRole> roles) {
+        long viewer = viewer();
+        if (userId == viewer && !roles.contains(PlatformRole.ADMINISTRATOR)) {
+            requireExists(userId);
+            throw new ApiException(ErrorCode.OWN_ACCOUNT, "the own account cannot lose the role ADMINISTRATOR");
+        }
+        UserRow row = transaction.execute(status -> {
+            UserAccountEntity account = accounts.findById(userId).orElseThrow(() -> notFound(userId));
+            if (account.replaceRoles(roles)) {
+                accounts.flush();
+                log.info("Roles of user {} changed", userId);
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        endSessions(userId, "roles changed");
+                    }
+                });
+            }
+            return accounts.findRow(userId, viewer).orElseThrow();
+        });
+        return toView(row);
+    }
+
+    /**
+     * Ends the sessions of an account after a deactivation or a role change, which is committed at this point. If
+     * Redis fails, the existing sessions keep their authorities until their timeout (after a deactivation no new
+     * sign-in succeeds); the failure is logged as an error for the operator instead of failing the request whose
+     * change is already stored.
+     */
+    void endSessions(long userId, String change) {
         try {
             int ended = sessions.endAll(userId);
-            log.info("User {} deactivated, {} session(s) ended", userId, ended);
+            log.info("User {} {}, {} session(s) ended", userId, change, ended);
         } catch (RuntimeException e) {
-            log.error("User {} deactivated, but the sessions could not be ended ({}); they end with their timeout",
-                    userId, e.getClass().getSimpleName());
+            log.error("User {} {}, but the sessions could not be ended ({}); they end with their timeout",
+                    userId, change, e.getClass().getSimpleName());
         }
     }
 

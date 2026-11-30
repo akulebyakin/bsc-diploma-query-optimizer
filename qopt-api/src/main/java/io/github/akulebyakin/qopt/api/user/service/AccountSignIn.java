@@ -19,8 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>the account whose {@code idp_subject} is the token's subject;</li>
  *   <li>otherwise, once, the account with the same e-mail, only when Keycloak marks the e-mail verified and the
  *       account is not linked to another subject yet; the subject is stored, so later sign-ins use step 1;</li>
- *   <li>otherwise, for the experiment script client only, the account configured as its platform user, linked the
- *       same way (a service account has no e-mail);</li>
+ *   <li>otherwise, for the experiment script client only, the account configured as its platform user (a service
+ *       account has no e-mail). The operator names it, so it is used even when a person's Keycloak user is linked to
+ *       it, as every account added with {@code addUser} is (ADR 0037); such a link is kept, an unlinked account is
+ *       linked to the service account as in step 2;</li>
  *   <li>otherwise the identity is refused ({@code UNAUTHENTICATED}); a deactivated account is refused with
  *       {@code ACCOUNT_DEACTIVATED} and is neither linked nor marked as signed in.</li>
  * </ol>
@@ -54,7 +56,7 @@ public class AccountSignIn {
     public SignedInAccount signIn(IdentityClaims claims, String fallbackEmail, Instant issuedAt) {
         UserAccountEntity account = accounts.findByIdpSubject(claims.subject())
                 .or(() -> linkable(claims.verifiedEmail(), claims))
-                .or(() -> linkable(fallbackEmail, claims))
+                .or(() -> scriptAccount(fallbackEmail))
                 .orElseThrow(() -> new AccountRefusal(ErrorCode.UNAUTHENTICATED,
                         "no platform account for subject " + claims.subject()));
         if (!account.isActive()) {
@@ -70,6 +72,14 @@ public class AccountSignIn {
             account.recordSignIn(clock.instant());
         }
         return new SignedInAccount(account.getId(), account.getRoles());
+    }
+
+    /** The script client's configured account, whatever it is linked to (ADR 0037). */
+    private Optional<UserAccountEntity> scriptAccount(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return accounts.findByEmailIgnoringCase(email);
     }
 
     private Optional<UserAccountEntity> linkable(String email, IdentityClaims claims) {

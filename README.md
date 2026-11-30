@@ -138,7 +138,7 @@ Criterion "API documentation" (epic #199): requirement and evidence.
 
 | Requirement | Evidence |
 |---|---|
-| Structured reference: endpoints, parameters, request and response formats, authentication, errors | [`docs/api/openapi.yaml`](docs/api/openapi.yaml): 26 operations with descriptions of every parameter and field, every status the service sends, roles (`x-qopt-roles`), security schemes |
+| Structured reference: endpoints, parameters, request and response formats, authentication, errors | [`docs/api/openapi.yaml`](docs/api/openapi.yaml): 27 operations with descriptions of every parameter and field, every status the service sends, roles (`x-qopt-roles`), security schemes |
 | Industry-standard specification, validated, version-controlled | OpenAPI 3.1; Redocly CLI (`recommended-strict`) and Spectral with a custom ruleset ([`redocly.yaml`](docs/api/redocly.yaml), [`.spectral.yaml`](docs/api/.spectral.yaml), self-test [`lint-tests/`](docs/api/lint-tests/)); CI job `api-docs` |
 | Examples for every endpoint, typical and edge cases, from real usage | [`docs/api/examples/`](docs/api/examples/): 58 requests and responses captured from the service on the demo data and compared on every build (`ApiExamplesIT`, `ExampleReferencesTest`); one hand-written 500, marked |
 | Status codes, error messages, data models | `Problem` schema with the code table; [`reference/errors.md`](docs/api/reference/errors.md); responses validated against the schemas (`ContractDocument`) |

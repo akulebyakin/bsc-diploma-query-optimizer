@@ -69,8 +69,25 @@ class ChangeValidationTest {
         assertThatThrownBy(() -> new NPlusOneChange(parent, "id", "select v.id from visits v where v.a = ? and v.b = ?",
                 "select v.id from visits v where v.pet_id in (?)", BatchForm.IN_LIST))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("exactly one placeholder");
-        assertThatThrownBy(() -> new NPlusOneChange(parent, null, CHILD, CHILD, BatchForm.IN_LIST))
-                .isInstanceOf(NullPointerException.class).hasMessageContaining("parentKeyColumn");
+        assertThatThrownBy(() -> new NPlusOneChange(parent, (String) null, CHILD, CHILD, BatchForm.IN_LIST))
+                .isInstanceOf(NullPointerException.class).hasMessageContaining("label");
+        assertThatThrownBy(() -> NPlusOneChange.batchFetch(parent, NPlusOneChange.ParentKey.label("id"), CHILD,
+                BatchForm.ANY_ARRAY, -1))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("batch size");
+    }
+
+    @Test
+    void parentKeyIsALabelOrAForeignKey() {
+        assertThat(NPlusOneChange.ParentKey.label("id")).hasToString("id");
+        assertThat(NPlusOneChange.ParentKey.foreignKey("visits", "pet_id", null))
+                .hasToString("column referenced by visits.pet_id");
+        assertThatThrownBy(() -> new NPlusOneChange.ParentKey(null, "visits", null, "pets"))
+                .isInstanceOf(IllegalArgumentException.class);
+        FocusedStatement parent = new FocusedStatement("select p.id from pets p where p.owner_id = ?", List.of());
+        NPlusOneChange change = NPlusOneChange.batchFetch(parent,
+                NPlusOneChange.ParentKey.foreignKey("visits", "pet_id", "pets"), CHILD, BatchForm.ANY_ARRAY, 32);
+        assertThat(change.batchSize()).isEqualTo(32);
+        assertThat(change.batchSqlTemplate()).contains("= any (?)");
     }
 
     @Test

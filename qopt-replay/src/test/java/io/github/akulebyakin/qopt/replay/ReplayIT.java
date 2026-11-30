@@ -248,6 +248,45 @@ class ReplayIT {
     }
 
     @Test
+    void nPlusOneParentKeyFromTheForeignKeyWhenLabelsRepeatAndBatchesOfTheGivenSize() throws Exception {
+        // the statement PetClinic's Hibernate sends for the pets of an owner: two columns are labelled "id"
+        String petsWithTypes = "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name"
+                + " from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name";
+        FocusedStatement parent = new FocusedStatement(petsWithTypes,
+                List.of(new ParamShape(1, "INTEGER", false, LengthBucket.NOT_APPLICABLE, false, false)));
+        NPlusOneChange change = NPlusOneChange.batchFetch(parent,
+                NPlusOneChange.ParentKey.foreignKey("visits", "pet_id", "pets"), VISITS_OF_PET,
+                NPlusOneWorkload.BatchForm.ANY_ARRAY, 2);
+        MeasurementConfig config = MeasurementConfig.defaults();
+        SynthesisConfig synthesis = SynthesisConfig.defaults().withParameterSets(4);
+
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            VerificationResult r = new Verifier(snapshot, config, synthesis, VerdictConfig.defaults()).verifyNPlusOne(change);
+            print("n+1 foreign key", r);
+
+            WorkloadStats before = r.evidence().beforeWorkload();
+            WorkloadStats after = r.evidence().afterWorkload();
+            assertThat(r.evidence().notes()).contains(
+                    "child id read from parent column pets.id (foreign key visits.pet_id in the copy)");
+            // the pet ids, not the type ids: both variants read the same ids and rows, and the visits are found
+            assertThat(before.keysDigest()).isEqualTo(after.keysDigest());
+            assertThat(before.rows()).isEqualTo(after.rows());
+            assertThat(before.childStatements()).isGreaterThan(after.childStatements());
+            // at most two ids per batch statement: at least half as many batches as child statements before
+            assertThat(after.childStatements() * 2).isGreaterThanOrEqualTo(before.childStatements());
+            assertThat(r.evidence().change()).contains("ANY_ARRAY, at most 2 ids per statement");
+
+            // a table without a foreign key or primary key leaves the id column unknown: refused before measuring
+            NPlusOneChange unknown = NPlusOneChange.batchFetch(parent,
+                    NPlusOneChange.ParentKey.foreignKey("visits", "description", null), VISITS_OF_PET,
+                    NPlusOneWorkload.BatchForm.ANY_ARRAY, 0);
+            assertThatThrownBy(() -> new Verifier(snapshot, config, synthesis, VerdictConfig.defaults())
+                    .verifyNPlusOne(unknown)).isInstanceOf(ReplayRefusedException.class)
+                    .hasMessageContaining("no foreign key on visits.description");
+        }
+    }
+
+    @Test
     void rollbackKeepsVariantDataAndChangesDieWithTheContainer() throws Exception {
         String containerId;
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {

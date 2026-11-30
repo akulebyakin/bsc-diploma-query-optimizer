@@ -816,6 +816,95 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: T1 and T4, then the two defects, then T2 and T3.
 - Open questions: whether the BA document was sent by 2026-10-30; the item in `PLAN.md` is still open.
 
+## 2026-11-30 - coding role (T1: replay of N+1 suggestions)
+- Done: branch `feat/n-plus-one-replay`, ADR 0035. The verification job no longer refuses `N_PLUS_ONE_FIX`:
+  - `SnapshotReplayRunner` maps the stored fix to `Verifier.verifyNPlusOne`: child statement = `before_sql`; parent statement = most frequent text and shapes of the parent fingerprint of the problem's latest detection (`ReplaySpecs`); batch statement = the stored `IN ({ids})` template as `= any (?)`, the form Hibernate sends for `@BatchSize` on PostgreSQL; batch size = `orm_fix_recommendation.batch_size`. Refused with the worker's own note when it stored no after-variant, and when no parent statement was recorded.
+  - `qopt-replay`: `NPlusOneChange.ParentKey` (label or foreign key); the foreign key is resolved on the copy (referenced column, else the parent table's single-column primary key, else refused) and the id is read by table and column from the result metadata, because PetClinic's pets statement returns `p1_0.id` and `t1_0.id`. `NPlusOneWorkload` sends batches of at most the batch size.
+  - Latency: the worker now applies `verification_run.latency_ms` (it used 0 and ignored the column shown under "Conditions"); `qopt-api` stores `qopt.verification.n-plus-one-latency-ms` (`QOPT_VERIFICATION_N_PLUS_ONE_LATENCY_MS`, default 0) for N+1 suggestions and 0 for index suggestions.
+  - Evidence: `batch_form` = `ANY_ARRAY`; `evidence.nPlusOne` (batch form and size, latency per statement, representativeness of the parent statement, replayed requests, statements per request before and after).
+  - "Queries per request" (`VariantStats.queriesPerRequest`) is per replayed request (one workload execution divided by its parameter sets); before it was the average per measured run, which grew with the repetitions. Contract 0.5.1 (text only), CHANGELOG; the SPA formats the value with at most one decimal.
+- Tests: `WorkloadExecutionTest` (batches of the given size in both forms, key column by table with repeated labels), `ChangeValidationTest`, `ReplayIT.nPlusOneParentKeyFromTheForeignKeyWhenLabelsRepeatAndBatchesOfTheGivenSize` (PostgreSQL 18), `SnapshotReplayRunnerTest` (mapping and refusals), worker `NPlusOneVerificationIT` (the spike-shaped PetClinic owner list stored as ingest stores it, the worker's analysis writes the fix, the job replays it on a dump of the same database to DONE with `ANY_ARRAY`, latency 0.2 ms applied, 1 + pets statements per request before and 2 after, same ids and rows), `VerificationRulesTest` (statements per request), `WorkerWrittenNPlusOneIT` and `VerificationApiIT` (stored latency per kind), `format.test.ts`.
+- Observed, not a result: with latency 0 in this container the first replay of the pets/visits pair (4 owners, batches of 2) was INCONCLUSIVE (ratio 0.86, interval 0.70-1.05, baseline variation 17.5 %); the existing ReplayIT case with 0.2 ms per statement was IMPROVES (ratio 0.73). The N+1 effect depends on the latency model; ADR 0035 and the evidence say which one was used.
+- Files: `qopt-replay/src/main/java/.../{NPlusOneChange,Verifier}.java`, `.../workload/NPlusOneWorkload.java`, replay tests, `qopt-replay/README.md`, `qopt-worker/.../verification/{ReplaySpec,ReplaySpecs,SnapshotReplayRunner,VerificationRepository,VerificationWorker}.java`, worker tests, `qopt-api/.../verification/{persistence/QueuedRun,persistence/VerificationRunEntity,service/VerificationService}.java`, `qopt-api/.../config/OpenApiConfig.java`, `application.yml`, API tests, `docs/api/{openapi.yaml,CHANGELOG.md}`, `qopt-web/src/{shared/lib/format.ts,shared/lib/format.test.ts,widgets/verification-result/VerificationResultView.tsx,shared/api/schema.gen.ts}`, `docs/decisions/0035-replay-of-n-plus-one-suggestions.md`, `docs/database/design.md`, `PLAN.md`, `LOG.md`.
+- Next: T4 (loop-closing evidence per problem type). Owner: rerun the N+1 verification of D1 on the local stack (it should be DONE now) and note the latency setting used.
+- Open questions: which per-statement latency the evaluation (Exp. 2) should use; no measured value of the owner's deployment exists.
+## 2026-11-30 - coding role (defect E2E-6: one index suggestion for several problems)
+- Done: branch `fix/one-recommendation-per-index`. The owner chose option B on 2026-11-30: one recommendation per index, linked to every problem it addresses, not grouping in the read model (ADR 0034).
+  - Database, `V20__one_index_recommendation_per_ddl.sql`:
+    - new table `recommendation_problem` (append-only: `svc_worker` SELECT, INSERT; `svc_api` SELECT);
+    - new column `recommendation.merged_into_id`;
+    - `svc_worker`'s table-wide UPDATE on `recommendation` becomes column UPDATE (problem_id, summary, before_sql, status), so no service can set `merged_into_id`;
+    - `v_recommendation_overview` gets `merged_into_id`;
+    - existing copies are merged: one survivor per project and DDL (decided first, then verified, then the oldest), the others keep their evidence and point to the survivor;
+    - the survivor and every single index recommendation get the new key `sha256("CREATE_INDEX\n" + DDL)`.
+    - Reference DDL, grants, the data dictionary (regenerated) and `DatabasePrivilegesIT` were changed with it.
+  - Worker: the key of a `CREATE_INDEX` recommendation no longer contains the problem key. `saveRun` stores one recommendation per DDL with the most expensive problem of the run as primary (its statement is the replayed `before_sql`) and links the other problems. The primary problem and the statement move together when the order changes.
+  - API, contract 0.5.0:
+    - `problemIds` on `SuggestionSummary` and `Suggestion`;
+    - `mergedIntoId` on `Suggestion`;
+    - a problem lists its own and its linked suggestions;
+    - merged duplicates are left out of lists and problems, but still open by id;
+    - `startVerification` and `decide` answer 409 `SUGGESTION_MERGED` for a merged duplicate (new code in `ErrorCode`, contract, errors page, changelog);
+    - each read of suggestions sends one more statement (the links), still a constant number.
+  - Web:
+    - the suggestion card says "Also addresses N other problems" with links;
+    - the suggestion list adds "and N more" to the problem;
+    - the result page of a merged duplicate shows I-12 with a link instead of the decision panel;
+    - the UX specification (SCR-06, SCR-10, I-12) was changed with it.
+- Tests:
+  - `IndexRecommendationMergeMigrationIT`: V19 -> V20, decided survivor, verified-then-oldest rule, links, keys, other kinds untouched;
+  - `PetClinicAnalysisIT`: new test for one index and two problems, with the primary moving on rerun; the spike now has 2 recommendations instead of 3, because both owner scans share one index;
+  - `OneIndexSuggestionApiIT`: list, both problems, 409 for a merged duplicate;
+  - statement counts, `EntityMappingIT` and the unit tests were updated;
+  - examples: only the new fields were added to the recorded files, and times and references were kept;
+  - new Vitest cases for the card and the merged result.
+- Checked:
+  - `./mvnw -pl qopt-service-commons,qopt-migrate install` with the migration ITs, `DatabasePrivilegesIT` and `SchemaMatchesDocumentationIT`;
+  - `./mvnw -pl qopt-worker verify` (184 unit, 38 integration tests, coverage);
+  - `./mvnw -pl qopt-api verify` (249 unit, 330 integration, 12 example tests). In one of the runs `PlatformSessionsIT.endsEverySessionOfTheAccountAndNoOther` failed once (204 instead of 200); alone it passed 3 of 3 runs. It does not touch suggestions; recorded as flaky;
+  - `docs/database/run_all.sh` on PostgreSQL 18: all checks passed;
+  - `qopt-web`: Vitest, ESLint, `tsc -b`, Prettier, `api:check`, Playwright on the demo build (199 passed).
+- Not checked: the owner's live stack. After V20 the local project 2 keeps suggestion 6 (ACCEPTED) and merges 5 into it; project 3 keeps 12 (VERIFIED) and merges 7, 8 and 11; projects 1 and 3 merge their duplicate owner indexes.
+- Limitation (ADR 0034): a verification replays only the statement of the primary problem.
+- Files: `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `qopt-migrate/.../V20__one_index_recommendation_per_ddl.sql`, `IndexRecommendationMergeMigrationIT.java`, `DatabasePrivilegesIT.java`, `docs/database/{sql/02_schema.sql,sql/04_views.sql,sql/05_grants.sql,data-dictionary.md,tools/gen_data_dictionary.py}`, `qopt-worker/.../analysis/{Recommendation,AnalysisRepository}.java`, `PetClinicAnalysisIT.java`, `qopt-service-commons/.../error/ErrorCode.java` and test, `qopt-api` suggestion and verification packages with their tests, `docs/api/{openapi.yaml,CHANGELOG.md,reference/errors.md,examples/}`, `docs/backend/architecture.md`, `qopt-web/src/...` (card, details, list, result view, messages, mocks, schema) and tests, `docs/ux/ux-specification.md`, `PLAN.md`, `LOG.md`.
+- Next: the owner reviews the pull request and applies V20 locally. Thesis: state the single-statement replay as a limitation.
+- Open questions: none.
+
+## 2026-11-30 - review role (review and merge of the open pull requests)
+- Done: merged #229 and #230 (Dependabot, CI green), #231 (E2E report; screenshots checked: access keys blurred or shown as the last four characters, names as initials, passwords only in `private/`), #232 (plan; `LOG.md` conflict resolved). #228: CI `java` failed in `LogicScriptsTest`; fixed on the branch together with two more failures found by running the integration tests: `05_grants.sql` appends the grants of V20 like those of V15 and V16 (the in-place edit broke the rule that the script holds the migrations' grants), `LogicScriptsTest` expects 04 = V11 with the overview of V20, `DatabaseRulesIT` no longer writes `kind` as the worker (V20 narrowed its UPDATE), `EntityMappingIT` creates its own linked problem instead of depending on `OneIndexSuggestionApiIT` running first.
+- Checked: `./mvnw -pl qopt-service-commons,qopt-migrate,qopt-worker,qopt-api install`: commons 101, migrate 13 + 235, worker 184 + 38, api 249 + 330 tests; the only failures were `EntityMappingIT` (fixed, rerun green) and `ReplayIT.indexVariantPrefixLikeWithTextPatternOps` (cgroup v1 of this container, known).
+- Not merged: #211 (Maven group update): moves jqwik to 1.10, against the pin in `pom.xml`, and Spring Boot to 4.2 with springdoc 3.2.1 (Jackson 3 in swagger-core); needs its own branch and the full CI set.
+- Files: `docs/database/sql/{04_views,05_grants}.sql`, `LogicScriptsTest.java`, `DatabaseRulesIT.java`, `EntityMappingIT.java`, `PLAN.md`, `LOG.md`.
+- Next: owner decides on #211 (ignore jqwik 1.10 in `.github/dependabot.yml`, separate Spring Boot 4.2 upgrade).
+- Open questions: none.
+
+## 2026-11-30 - coding role (scripts account added by an administrator was refused)
+- Found while running T4 end to end: the setup of `docs/api/guides/getting-started.md` (an administrator adds a user, its e-mail goes into `QOPT_SCRIPTS_ACCOUNT_EMAIL`) cannot work. `addUser` links the new account to its own Keycloak user at once, and `AccountSignIn` took the scripts account only while it was unlinked, so every bearer call answered 401 ("linked to another subject"). Only an account written by SQL worked, which is what `BearerTokenIT` used.
+- Done: branch `fix/scripts-account-created-by-api`, ADR 0037. For tokens issued to `qopt-scripts`, the configured account is used whatever its link; an existing link is kept, an unlinked account is still linked to the service account on first use. Browser sign-in is unchanged. `authentication.md` sequence diagram text updated.
+- Tests: `AccountSignInTest` (linked account used, link kept), `BearerTokenIT.aScriptTokenActsAsItsAccountAlsoWhenAPersonIsLinkedToIt` (Keycloak); full `qopt-api` verify (see pull request).
+- Files: `qopt-api/.../user/service/AccountSignIn.java`, `AccountSignInTest.java`, `BearerTokenIT.java`, `docs/api/guides/authentication.md`, `docs/decisions/0037-scripts-account-linked-to-a-person.md`, `PLAN.md`, `LOG.md`.
+- Next: T4 continues with this fix merged into its branch.
+- Open questions: none.
+
+## 2026-11-30 - coding role (item 3: role changes for an existing user)
+- Done: branch `feat/change-user-roles`, ADR 0038, contract 0.6.0. New operation `setUserRoles` (`PUT /users/{userId}/roles`, `{"roles": [...]}`), ADMINISTRATOR only; `PATCH /users/{userId}` stays deactivation only, so its clients need no change. Rules: at least one role (V-14); the own account keeps ADMINISTRATOR (409 `OWN_ACCOUNT`); the same set again writes nothing; when the set changes, the user's sessions end after commit (a session keeps the authorities of its sign-in), a bearer token gets the new roles on its next request. No migration: `qopt_api` already had `INSERT` and `DELETE` on `user_role`, and the audit trigger records each change with the acting administrator.
+- SPA: "Change roles" on every row of SCR-13, dialog with the role checkboxes preselected, I-13 and I-14 (UX specification), mock handler, `put` in the API client.
+- Tests: `UserAdministrationTest` (change and sessions, same set, own account, unknown id), `UsersApiIT` (replacement and audit rows, own account, validation, 404, 403 for other roles), `ProjectAndUserRoleMatrixIT` (new row), `OpenApiContractIT` (27 operations), `RolesTableTest` (now reads PUT and DELETE rows), `ApiExamplesIT` (two captured examples), SPA `UsersPage.test.tsx` and the mock contract test.
+- Files: `qopt-api/.../user/{persistence/UserAccountEntity,service/UserAdministration,web/UserController,web/dto/UserRolesRequest}.java`, `OpenApiConfig.java`, API tests, `qopt-service-commons/.../error/ErrorCode.java`, `docs/api/{openapi.yaml,CHANGELOG.md,README.md,strategy.md,examples/setUserRoles/*,guides/authentication.md,guides/overview.md,reference/errors.md}`, `qopt-web/src/{shared/api/client.ts,shared/api/types.ts,shared/api/schema.gen.ts,shared/config/messages.ts,entities/user/*,features/manage-users/*,pages/admin/*,mocks/handlers.ts,mocks/contract.test.ts}`, `docs/ux/ux-specification.md`, `docs/decisions/0038-changing-the-roles-of-a-user.md`, operation counts in `README.md`, `CONTEXT.md`, `docs/backend/criterion-status.md`, `docs/testing/strategy.md`, `PLAN.md`, `LOG.md`.
+- Next: item 4 (no-suggestion reason for a leading-wildcard LIKE).
+- Open questions: none.
+## 2026-11-30 - review role (T4: loop-closing evidence on PetClinic)
+- Done: branch `feat/loop-closing-evidence`. `docs/experiments/loop-closing/`: scripts (`platform.sh` starts the compose infrastructure and the services from their jars, `petclinic.sh` builds PetClinic `500158f` with the starter and loads the scaled data, `load.sh` the request mix of the manual test, `loop.sh` every step through the web API with the `qopt-scripts` token), raw results per step and run, and the report (`README.md`, experiment template).
+- Results (2026-11-30, one cloud container, 4 CPUs):
+  - full scan: 2 problems, 1 index suggestion, IMPROVES with 20 runs (ratio 0.0187, 0.0172-0.0203, variation 5.3 %), accepted, index created, new copy, both problems NOT_DETECTED;
+  - N+1 at latency 0: INCONCLUSIVE three times (20, 20 and 40 runs; ratios 0.62, 0.71, 0.68 with intervals below 0.85; baseline variation 13.7-42.2 % above the 10 % limit); not accepted, not applied;
+  - N+1 at the 0.2 ms model: IMPROVES with 20 runs (ratio 0.56, 0.52-0.60, variation 9.2 %), accepted, batch size 32 applied, NOT_DETECTED after the 2-minute window. Queries per request 4.0 to 2.0.
+- Found and fixed on the way (separate commits, ADRs): every analysis read all recorded statements, so a fixed N+1 never became NOT_DETECTED (analysis window, ADR 0036, `QOPT_ANALYSIS_WINDOW`, default 24 h as a proposal); the documented scripts account was refused with 401 (ADR 0037, PR 237).
+- Tests: `PetClinicAnalysisIT.aFixedNPlusOneIsNotDetectedOnceItsStatementsLeaveTheAnalysisWindow`, `AnalysisPropertiesTest`; worker and API unit tests adapted to the window; full `qopt-worker` and `qopt-api` verify (see pull request).
+- Files: `qopt-worker/.../analysis/{AnalysisProperties,AnalysisRepository,AnalysisService}.java`, `qopt-worker.yml`, worker tests, `WorkerWrittenNPlusOneIT.java`, `docs/decisions/0036-analysis-window.md`, `docs/experiments/loop-closing/**`, `PLAN.md`, `LOG.md`.
+- Next: item 3 (role changes for an existing user).
+- Open questions: which per-statement latency Exp. 2 uses (no measured value exists); the 24 h default of the analysis window is a proposal.
+
 ## 2026-11-30 - coding role (CI on two self-hosted runners)
 - Done: a second runner (`hetzner-ci-2`, separate server, same label) is online. The heavy jobs of `ci.yml`
   (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) now need only `changes` instead of

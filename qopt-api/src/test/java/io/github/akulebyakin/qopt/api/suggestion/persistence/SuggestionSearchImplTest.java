@@ -18,7 +18,7 @@ class SuggestionSearchImplTest {
     void withoutFiltersOnlyTheProject() {
         Map<String, Object> parameters = new LinkedHashMap<>();
         assertThat(SuggestionSearchImpl.where(new SuggestionCriteria(3, null, null, null, 0, 50), parameters))
-                .isEqualTo(" where o.projectId = :projectId");
+                .isEqualTo(" where o.projectId = :projectId and o.mergedIntoId is null");
         assertThat(parameters).containsOnlyKeys("projectId");
     }
 

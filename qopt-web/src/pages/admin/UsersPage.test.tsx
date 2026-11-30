@@ -67,6 +67,56 @@ describe('UsersPage (SCR-13)', () => {
     expect(db.users.find((u) => u.email === 'dba@example.org')?.active).toBe(true);
   });
 
+  it('changes the roles of another user, preselected with the current ones (ADR 0038)', async () => {
+    const { user, table } = await openUsers();
+    const row = within(table)
+      .getAllByRole('row')
+      .find((r) => r.textContent.includes('dba@example.org'))!;
+    await user.click(within(row).getByRole('button', { name: /^Change roles of/ }));
+    const dialog = screen.getByRole('dialog', { name: /^Change roles of/ });
+    expect(within(dialog).getByRole('checkbox', { name: 'DBA' })).toBeChecked();
+    expect(dialog).toHaveTextContent(I.I14);
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Tech lead' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save roles' }));
+    expect(await screen.findByText('Roles changed.')).toBeInTheDocument();
+    expect(db.users.find((u) => u.email === 'dba@example.org')?.roles).toEqual(
+      expect.arrayContaining(['DBA', 'TECH_LEAD']),
+    );
+  });
+
+  it('asks for at least one role (V-14) and keeps Administrator on the own account (I-13)', async () => {
+    const { user, table } = await openUsers();
+    const own = within(table)
+      .getAllByRole('row')
+      .find((r) => r.textContent.includes('admin@example.org'))!;
+    await user.click(within(own).getByRole('button', { name: /^Change roles of/ }));
+    const dialog = screen.getByRole('dialog', { name: /^Change roles of/ });
+    expect(dialog).toHaveTextContent(I.I13);
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Administrator' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save roles' }));
+    expect(await within(dialog).findByText(V.V14)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'DBA' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save roles' }));
+    expect(await within(dialog).findAllByText(I.I13)).toHaveLength(2);
+    expect(db.users.find((u) => u.email === 'admin@example.org')?.roles).toContain('ADMINISTRATOR');
+  });
+
+  it('shows the server refusal for the own account as I-13', async () => {
+    server.use(
+      http.put(`${usersUrl}/:id/roles`, () =>
+        HttpResponse.json({ status: 409, code: 'OWN_ACCOUNT' }, { status: 409 }),
+      ),
+    );
+    const { user, table } = await openUsers();
+    const row = within(table)
+      .getAllByRole('row')
+      .find((r) => r.textContent.includes('dba@example.org'))!;
+    await user.click(within(row).getByRole('button', { name: /^Change roles of/ }));
+    const dialog = screen.getByRole('dialog', { name: /^Change roles of/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Save roles' }));
+    expect(await within(dialog).findByText(I.I13)).toBeInTheDocument();
+  });
+
   it('shows ERR-11 with "Try again" when the users cannot be loaded', async () => {
     server.use(
       http.get(usersUrl, () => HttpResponse.json({ status: 500, code: 'INTERNAL' }, { status: 500 })),

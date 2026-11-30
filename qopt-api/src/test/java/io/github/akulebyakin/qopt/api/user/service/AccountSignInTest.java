@@ -86,6 +86,20 @@ class AccountSignInTest {
     }
 
     @Test
+    void theScriptClientUsesItsConfiguredAccountEvenWhenAPersonIsLinkedToItAndKeepsThatLink() {
+        // every account added with addUser is linked to its own Keycloak user at once (ADR 0037)
+        UUID person = UUID.fromString("77777777-7777-7777-7777-777777777777");
+        UserAccountEntity account = account(6, true, person, null);
+        when(accounts.findByIdpSubject(SUBJECT)).thenReturn(Optional.empty());
+        when(accounts.findByEmailIgnoringCase("scripts@example.org")).thenReturn(Optional.of(account));
+
+        SignedInAccount result = signIn.signIn(new IdentityClaims(SUBJECT, null, false), "scripts@example.org", NOW);
+
+        assertThat(result.id()).isEqualTo(6);
+        assertThat(account.getIdpSubject()).isEqualTo(person);
+    }
+
+    @Test
     void aDeactivatedAccountIsRefusedAndNotTouched() {
         UserAccountEntity account = account(5, false, null, null);
         when(accounts.findByIdpSubject(SUBJECT)).thenReturn(Optional.empty());

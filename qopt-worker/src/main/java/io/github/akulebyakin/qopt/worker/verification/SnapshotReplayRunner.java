@@ -4,9 +4,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
 import io.github.akulebyakin.qopt.replay.FocusedStatement;
 import io.github.akulebyakin.qopt.replay.IndexChange;
+import io.github.akulebyakin.qopt.replay.NPlusOneChange;
 import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
 import io.github.akulebyakin.qopt.replay.Verifier;
@@ -14,19 +14,32 @@ import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
 import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
 import io.github.akulebyakin.qopt.replay.snapshot.ContainerSettings;
 import io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase;
+import io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload.BatchForm;
 import io.github.akulebyakin.qopt.verdict.VerdictConfig;
+import io.github.akulebyakin.qopt.worker.analysis.NPlusOneAdvisor;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
 import io.github.akulebyakin.qopt.worker.copy.CopyContainerProperties;
 
 import org.springframework.stereotype.Component;
 
 /**
- * Replays an index suggestion with qopt-replay: the copy is restored into a fresh container with the configured
- * limits ({@code qopt.replay.container.*}, defaults of ADR 0005), the recorded statement runs before and after the
- * index with the request's runs and seeds, and qopt-verdict decides (ADR 0006). Other kinds are refused until their
- * mapping to a replay exists (PLAN.md step 9).
+ * Replays a suggestion with qopt-replay: the copy is restored into a fresh container with the configured limits
+ * ({@code qopt.replay.container.*}, defaults of ADR 0005), the workload runs before and after the change with the
+ * request's runs, seeds and per-statement latency, and qopt-verdict decides (ADR 0006).
+ *
+ * <ul>
+ *   <li>{@code CREATE_INDEX}: the recorded statement before and after the index.</li>
+ *   <li>{@code N_PLUS_ONE_FIX} (ADR 0035): the recorded parent statement, then one child statement per id it
+ *   returns (before) or batch statements of the form Hibernate emits for {@code @BatchSize} on PostgreSQL,
+ *   {@code = any (?)} with at most the fix's batch size of ids each (after).</li>
+ * </ul>
+ * Other kinds are refused.
  */
 @Component
 class SnapshotReplayRunner implements ReplayRunner {
+
+    /** The form of the batch statement: Hibernate 6.6 and 7 send {@code = any (?)} on PostgreSQL. */
+    static final BatchForm N_PLUS_ONE_BATCH_FORM = BatchForm.ANY_ARRAY;
 
     private final ContainerSettings container;
 
@@ -36,27 +49,82 @@ class SnapshotReplayRunner implements ReplayRunner {
 
     @Override
     public VerificationResult run(ReplaySpec spec, Path snapshotFile) throws Exception {
-        if (!Recommendation.CREATE_INDEX.equals(spec.kind())) {
-            throw new ReplayRefusedException("the verification job replays index suggestions only; "
-                    + spec.kind() + " is not supported yet");
+        if (Recommendation.CREATE_INDEX.equals(spec.kind())) {
+            return runIndex(spec, snapshotFile);
         }
+        if (Recommendation.N_PLUS_ONE_FIX.equals(spec.kind())) {
+            return runNPlusOne(spec, snapshotFile);
+        }
+        throw new ReplayRefusedException("the verification job replays index and N+1 suggestions only; "
+                + spec.kind() + " is not supported yet");
+    }
+
+    private VerificationResult runIndex(ReplaySpec spec, Path snapshotFile) throws Exception {
         if (spec.indexDdl() == null || spec.indexDdl().isBlank()) {
             throw new ReplayRefusedException("the suggestion has no CREATE INDEX statement");
         }
         if (spec.beforeSql() == null || spec.shapes() == null) {
             throw new ReplayRefusedException("no recorded execution of the suggestion's statement");
         }
-        if (!Files.isRegularFile(snapshotFile)) {
-            throw new ReplayRefusedException("database copy file not found: " + snapshotFile.getFileName());
-        }
+        requireFile(snapshotFile);
         IndexChange change = new IndexChange(spec.indexDdl(),
                 List.of(new FocusedStatement(spec.beforeSql(), spec.shapes())));
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
+            return verifier(snapshot, spec).verifyIndex(change);
+        }
+    }
+
+    private VerificationResult runNPlusOne(ReplaySpec spec, Path snapshotFile) throws Exception {
+        NPlusOneChange change = nPlusOneChange(spec);
+        requireFile(snapshotFile);
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
+            return verifier(snapshot, spec).verifyNPlusOne(change);
+        }
+    }
+
+    /**
+     * The replayable form of a stored N+1 fix; refused when the worker found the {@code IN} rewrite unsafe (the
+     * stored note says why) or when no parent statement was recorded.
+     */
+    static NPlusOneChange nPlusOneChange(ReplaySpec spec) {
+        ReplaySpec.NPlusOne fix = spec.nPlusOne();
+        if (fix == null) {
+            throw new ReplayRefusedException("the N+1 suggestion has no stored fix");
+        }
+        if (spec.beforeSql() == null) {
+            throw new ReplayRefusedException("no recorded execution of the suggestion's statement");
+        }
+        if (fix.afterSqlTemplate() == null) {
+            throw new ReplayRefusedException(fix.afterSqlNote() == null ? "the N+1 suggestion has no batch statement"
+                    : fix.afterSqlNote());
+        }
+        if (fix.parentSql() == null || fix.parentShapes() == null) {
+            throw new ReplayRefusedException("no recorded parent statement of the repeated statement: the N+1 replay"
+                    + " runs the parent statement to read the ids");
+        }
+        String marker = " in (" + NPlusOneAdvisor.IDS_MARKER + ")";
+        int at = fix.afterSqlTemplate().indexOf(marker);
+        if (at < 0) {
+            throw new ReplayRefusedException("the stored batch statement has no " + marker.strip() + " list");
+        }
+        String batch = fix.afterSqlTemplate().substring(0, at) + " = any (?)"
+                + fix.afterSqlTemplate().substring(at + marker.length());
+        return new NPlusOneChange(new FocusedStatement(fix.parentSql(), fix.parentShapes()),
+                NPlusOneChange.ParentKey.foreignKey(fix.childTable(), fix.fkColumn(), fix.parentTable()),
+                spec.beforeSql(), batch, N_PLUS_ONE_BATCH_FORM, fix.batchSize() == null ? 0 : fix.batchSize());
+    }
+
+    private static Verifier verifier(SnapshotDatabase snapshot, ReplaySpec spec) {
         MeasurementConfig defaults = MeasurementConfig.defaults();
         MeasurementConfig measurement = new MeasurementConfig(spec.warmupRuns(), spec.repetitions(), spec.orderSeed(),
-                defaults.latencyPerStatementNanos(), defaults.minRunNanos(), defaults.maxRepetitions());
+                spec.latencyNanos(), defaults.minRunNanos(), defaults.maxRepetitions());
         SynthesisConfig synthesis = SynthesisConfig.defaults().withSeed(spec.synthesisSeed());
-        try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
-            return new Verifier(snapshot, measurement, synthesis, VerdictConfig.defaults()).verifyIndex(change);
+        return new Verifier(snapshot, measurement, synthesis, VerdictConfig.defaults());
+    }
+
+    private static void requireFile(Path snapshotFile) {
+        if (!Files.isRegularFile(snapshotFile)) {
+            throw new ReplayRefusedException("database copy file not found: " + snapshotFile.getFileName());
         }
     }
 }

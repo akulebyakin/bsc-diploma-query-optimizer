@@ -56,7 +56,9 @@
         "changedAt" : "2026-11-27T18:25:23.461083Z",
         "changedBy" : "T. L.",
         "reason" : "verdict improves, CI below 1"
-      } ]
+      } ],
+      "problemIds" : [ 1 ],
+      "mergedIntoId" : null
     } ],
     "noSuggestionReason" : null
   }

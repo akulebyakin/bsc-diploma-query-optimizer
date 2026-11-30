@@ -217,7 +217,7 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 | Asynchronous workflow: start a verification, reach a final status | `VerificationWorkflowIT` (DONE with verdict; REFUSED), `VerificationWorkerTest`; job: `VerificationWorker` (ADR 0012) | #119 / #131 |
 | UI component tests (forms, problems table filter and sort, interceptor, role guards, loading and error states) | `qopt-web/src/**/*.test.ts(x)` (32 files), e.g. `SignInForm.test.tsx`, `FilterBar.test.tsx`, `ProblemsTable.test.tsx`, `interceptor.test.ts`, `guards.test.tsx`, `ProblemsPage.test.tsx` | #123 / #130 |
 | Playwright e2e SC1, SC2, SC3, error path, page objects | `qopt-web/e2e/sc1-connect-application.spec.ts`, `sc2-problem-to-result.spec.ts`, `sc3-decision.spec.ts`, `errors.spec.ts`, `e2e/pages/` | #124 / #132 |
-| Contract tests against `docs/api/openapi.yaml` | `qopt-web/src/mocks/contract.test.ts` (mock API, 26 operations); `OpenApiContractIT` (`qopt-api`, no difference allowed since step B11) | #120 / #134, #133 |
+| Contract tests against `docs/api/openapi.yaml` | `qopt-web/src/mocks/contract.test.ts` (mock API, 27 operations); `OpenApiContractIT` (`qopt-api`, no difference allowed since step B11) | #120 / #134, #133 |
 | Mutation testing with PIT, score reported | PIT configuration in the root and module `pom.xml`; section 6; CI job `mutation` | #116 / #140, #137 |
 | Property-based testing with jqwik | 8 `*PropertiesTest` classes (verdict, stats, detector, advisor, fingerprints, measurement, parameter inference) | #115 / #139 |
 | Load test with saved results | `scripts/testing/load/`, `docs/testing/load/` | #121 / #136 |
@@ -234,7 +234,7 @@ The university criterion "Automated tests: unit and integration tests, coverage 
 | Real defects with fixing commits | section 9 | #112 |
 
 ## 11. Known gaps and why
-- **Backend JSON API of the SPA contract**: `qopt-api` implements all 26 operations; since step B11
+- **Backend JSON API of the SPA contract**: `qopt-api` implements all 27 operations; since step B11
   `OpenApiContractIT` allows no difference between the served contract and `docs/api/openapi.yaml`. The end-to-end
   tests of the SPA still run against the mock API until step B12 adds the system test on the real API.
 - **N+1 suggestions are not replayed by the verification job**; they end as REFUSED with a reason (ADR 0012). The

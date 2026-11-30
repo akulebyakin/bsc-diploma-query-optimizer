@@ -4,7 +4,7 @@
     "id" : 8,
     "displayName" : "N. L.",
     "email" : "n***@example.org",
-    "roles" : [ "DEVELOPER" ],
+    "roles" : [ "DEVELOPER", "TECH_LEAD" ],
     "active" : false,
     "lastSignInAt" : null
   }

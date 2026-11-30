@@ -71,7 +71,7 @@ sequenceDiagram
   S->>A: GET /api/v1/projects, Authorization: Bearer access_token
   A->>K: JWK set (cached) to check the signature
   A->>A: Check issuer, expiry and azp = qopt-scripts
-  A->>DB: Account of QOPT_SCRIPTS_ACCOUNT_EMAIL (linked to the service account on first use), active?
+  A->>DB: Account of QOPT_SCRIPTS_ACCOUNT_EMAIL (also if a person is linked to it), active?
   A-->>S: 200, or 401 UNAUTHENTICATED / 403 ACCOUNT_DEACTIVATED
 ```
 
@@ -127,6 +127,7 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | `listUsers` | `GET /users` | - | - | - | - | yes |
 | `addUser` | `POST /users` | - | - | - | - | yes |
 | `deactivateUser` | `PATCH /users/{userId}` | - | - | - | - | yes |
+| `setUserRoles` | `PUT /users/{userId}/roles` | - | - | - | - | yes |
 | `listRoles` | `GET /roles` | yes | yes | yes | yes | yes |
 
 ¹ Also allowed for any token of the client `qopt-scripts` (experiment scripts), whatever the roles of its account.
@@ -135,6 +136,8 @@ Rules beyond the role:
 - `cancelVerification`: DEVELOPER and DBA may cancel only verifications they started; TECH_LEAD may cancel any.
 - `decide`: ACCEPT needs the verdict IMPROVES.
 - `deactivateUser`: not the own account.
+- `setUserRoles`: the own account keeps ADMINISTRATOR; the user's sessions end when the roles change, so the new
+  roles apply from the next sign-in (a bearer token gets them on its next request).
 - A user without any role gets 403 `FORBIDDEN` everywhere except the guest operations.
 
 ## 6. Errors of authentication and authorization

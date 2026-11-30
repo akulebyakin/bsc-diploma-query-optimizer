@@ -41,6 +41,6 @@ class OpenApiConfigTest {
         assertThat(api.getComponents().getSchemas().get("Role").getEnum())
                 .containsExactly("DEVELOPER", "TECH_LEAD", "DBA", "ADMINISTRATOR");
         assertThat(api.getSecurity()).hasSize(2);
-        assertThat(api.getInfo().getVersion()).isEqualTo("0.4.0");
+        assertThat(api.getInfo().getVersion()).isEqualTo("0.6.0");
     }
 }

@@ -18,6 +18,8 @@ import io.github.akulebyakin.qopt.verdict.VerdictConfig;
 import io.github.akulebyakin.qopt.verdict.VerdictResult;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
@@ -88,22 +90,79 @@ public final class Verifier {
         snapshot.createVariant(names[0]);
         snapshot.createVariant(names[1]);
         try (Connection before = snapshot.connect(names[0]); Connection after = snapshot.connect(names[1])) {
+            List<String> notes = new ArrayList<>();
+            NPlusOneWorkload.KeyColumn key = keyColumn(before, change.parentKey(), notes);
             SynthesizedStatement parent = ParameterSynthesizer.synthesize(before, change.parent(), synthesis);
-            Workload w0 = new NPlusOneWorkload(parent, change.parentKeyColumn(), change.childSql(),
-                    change.batchSqlTemplate(), change.batchForm(), NPlusOneWorkload.Mode.BEFORE);
-            Workload w1 = new NPlusOneWorkload(parent, change.parentKeyColumn(), change.childSql(),
-                    change.batchSqlTemplate(), change.batchForm(), NPlusOneWorkload.Mode.AFTER);
+            Workload w0 = new NPlusOneWorkload(parent, key, change.childSql(), change.batchSqlTemplate(),
+                    change.batchForm(), change.batchSize(), NPlusOneWorkload.Mode.BEFORE);
+            Workload w1 = new NPlusOneWorkload(parent, key, change.childSql(), change.batchSqlTemplate(),
+                    change.batchForm(), change.batchSize(), NPlusOneWorkload.Mode.AFTER);
             String description = "before: one child statement per parent row: " + change.childSql()
-                    + " | after (" + change.batchForm() + "): one statement per parent execution: "
+                    + " | after (" + change.batchForm()
+                    + (change.batchSize() > 0 ? ", at most " + change.batchSize() + " ids per statement" : "")
+                    + "): one statement per parent execution" + (change.batchSize() > 0 ? " and batch" : "") + ": "
                     + change.batchSqlTemplate();
             return measure(VerificationResult.Kind.N_PLUS_ONE, names, before, w0, after, w1, description,
                     List.of(evidenceOf(parent, change.parent())),
-                    new ArrayList<>(), started, (b, a) -> {
+                    notes, started, (b, a) -> {
                         if (!b.keysDigest().equals(a.keysDigest()) || b.rows() != a.rows()) {
                             throw new IllegalStateException("N+1 variants read different ids or rows: " + b + " vs " + a);
                         }
                     });
         }
+    }
+
+    /**
+     * The parent result column with the child id. For a foreign key: the column it references in the copy's catalog;
+     * without a foreign key, the single-column primary key of the parent table; otherwise the replay is refused.
+     */
+    static NPlusOneWorkload.KeyColumn keyColumn(Connection c, NPlusOneChange.ParentKey key, List<String> notes)
+            throws SQLException {
+        if (key.label() != null) {
+            return NPlusOneWorkload.KeyColumn.label(key.label());
+        }
+        try (PreparedStatement ps = c.prepareStatement("""
+                select pt.relname, pa.attname
+                from pg_constraint k
+                join pg_class ct on ct.oid = k.conrelid
+                join pg_attribute ca on ca.attrelid = k.conrelid and ca.attnum = k.conkey[1]
+                join pg_class pt on pt.oid = k.confrelid
+                join pg_attribute pa on pa.attrelid = k.confrelid and pa.attnum = k.confkey[1]
+                where k.contype = 'f' and cardinality(k.conkey) = 1 and pg_table_is_visible(ct.oid)
+                  and ct.relname = ? and ca.attname = ?
+                order by k.oid""")) {
+            ps.setString(1, key.childTable());
+            ps.setString(2, key.fkColumn());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    NPlusOneWorkload.KeyColumn column = new NPlusOneWorkload.KeyColumn(rs.getString(1), rs.getString(2));
+                    notes.add("child id read from parent column " + column + " (foreign key " + key.childTable() + "."
+                            + key.fkColumn() + " in the copy)");
+                    return column;
+                }
+            }
+        }
+        if (key.parentTable() != null) {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    select a.attname
+                    from pg_index i
+                    join pg_class t on t.oid = i.indrelid
+                    join pg_attribute a on a.attrelid = t.oid and a.attnum = i.indkey[0]
+                    where i.indisprimary and i.indnkeyatts = 1 and pg_table_is_visible(t.oid) and t.relname = ?""")) {
+                ps.setString(1, key.parentTable());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        NPlusOneWorkload.KeyColumn column = new NPlusOneWorkload.KeyColumn(key.parentTable(), rs.getString(1));
+                        notes.add("child id read from parent column " + column + " (primary key of " + key.parentTable()
+                                + "; the copy has no foreign key on " + key.childTable() + "." + key.fkColumn() + ")");
+                        return column;
+                    }
+                }
+            }
+        }
+        throw new ReplayRefusedException("the copy has no foreign key on " + key.childTable() + "." + key.fkColumn()
+                + (key.parentTable() == null ? "" : " and no single-column primary key on " + key.parentTable())
+                + ", so the parent column holding the child ids is unknown");
     }
 
     private interface ProbeCheck {

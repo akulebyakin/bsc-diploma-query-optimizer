@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.api.security;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -67,7 +68,9 @@ class ProjectAndUserRoleMatrixIT extends AbstractApiIT {
                                 + "\"roles\":[\"DEVELOPER\"],\"temporaryPassword\":\"Matrix-" + UUID.randomUUID()
                                 + "\"}")),
                 new Operation("deactivateUser", Action.MANAGE_USERS,
-                        () -> json(patch("/api/v1/users/" + UNKNOWN), "{\"active\":false}")));
+                        () -> json(patch("/api/v1/users/" + UNKNOWN), "{\"active\":false}")),
+                new Operation("setUserRoles", Action.MANAGE_USERS,
+                        () -> json(put("/api/v1/users/" + UNKNOWN + "/roles"), "{\"roles\":[\"DBA\"]}")));
     }
 
     static Stream<Arguments> matrix() {

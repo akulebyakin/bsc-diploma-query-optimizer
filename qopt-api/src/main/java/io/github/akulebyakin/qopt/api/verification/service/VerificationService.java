@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.verification.service;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -32,8 +33,10 @@ import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRow;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRunRepository;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.events.VerificationRequested;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
@@ -59,6 +62,8 @@ public class VerificationService {
     static final String ONE_ACTIVE_INDEX = "verification_run_one_active_uq";
     static final Set<VerificationStatus> ACTIVE = EnumSet.of(VerificationStatus.QUEUED, VerificationStatus.RUNNING);
     private static final double NANOS_PER_MILLI = 1_000_000.0;
+    /** Largest value of {@code verification_run.latency_ms} ({@code numeric(8,3)}). */
+    static final BigDecimal MAX_LATENCY_MS = new BigDecimal("99999.999");
 
     private final VerificationRunRepository runs;
     private final RecordedRequestsCounter recordedRequests;
@@ -68,9 +73,21 @@ public class VerificationService {
     private final TransactionTemplate writing;
     private final TransactionTemplate reading;
     private final SecureRandom random = new SecureRandom();
+    private final BigDecimal nPlusOneLatencyMs;
 
+    /**
+     * @param nPlusOneLatencyMs latency per replayed statement for N+1 suggestions
+     *                          ({@code qopt.verification.n-plus-one-latency-ms}, default 0: only the round trip to
+     *                          the copy's container counts; ADR 0035). Index suggestions are replayed without one.
+     */
     public VerificationService(VerificationRunRepository runs, RecordedRequestsCounter recordedRequests,
-            EventPublisher events, CurrentUser currentUser, Clock clock, PlatformTransactionManager transactions) {
+            EventPublisher events, CurrentUser currentUser, Clock clock, PlatformTransactionManager transactions,
+            @Value("${qopt.verification.n-plus-one-latency-ms:0}") BigDecimal nPlusOneLatencyMs) {
+        if (nPlusOneLatencyMs.signum() < 0 || nPlusOneLatencyMs.compareTo(MAX_LATENCY_MS) > 0) {
+            throw new IllegalArgumentException("qopt.verification.n-plus-one-latency-ms must be between 0 and "
+                    + MAX_LATENCY_MS);
+        }
+        this.nPlusOneLatencyMs = nPlusOneLatencyMs;
         this.runs = runs;
         this.recordedRequests = recordedRequests;
         this.events = events;
@@ -95,7 +112,8 @@ public class VerificationService {
     /**
      * Queues a verification of the suggestion for the signed-in user.
      *
-     * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code STATEMENT_CHANGES_DATA} when its
+     * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code SUGGESTION_MERGED} for a duplicate
+     *                      merged into another suggestion (ADR 0034), {@code STATEMENT_CHANGES_DATA} when its
      *                      statement is not a read query (I-06), {@code NO_SNAPSHOT} when the project has no
      *                      database copy, {@code VALIDATION_FAILED} for a copy or workload that does not belong to the
      *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period, and
@@ -118,6 +136,11 @@ public class VerificationService {
 
     private VerificationView queue(long suggestionId, StartRequest request) {
         SuggestionFacts suggestion = suggestion(suggestionId);
+        if (suggestion.mergedIntoId() != null) {
+            // the same refusal as a decision on it (DecisionService); verify the survivor instead (ADR 0034)
+            throw new ApiException(ErrorCode.SUGGESTION_MERGED,
+                    "suggestion " + suggestionId + " was merged into suggestion " + suggestion.mergedIntoId());
+        }
         if (!ProblemTexts.isReadQuery(suggestion.beforeSql())) {
             // the same rule as SuggestionDetails.changesData, which disables Verify in the client (I-06)
             throw new ApiException(ErrorCode.STATEMENT_CHANGES_DATA, "the suggestion's statement is not a read query");
@@ -136,7 +159,8 @@ public class VerificationService {
         }
         long id = runs.queue(new QueuedRun(suggestion.projectId(), suggestion.id(), request.snapshotId(),
                 currentUser.id().orElse(null), request.repetitions(), VerificationRules.WARMUP_RUNS,
-                random.nextLong(), random.nextLong()));
+                random.nextLong(), random.nextLong(),
+                suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX ? nPlusOneLatencyMs : BigDecimal.ZERO));
         events.publishAfterCommit(VerificationRequested.of(clock.instant(), suggestion.projectId(), id));
         return view(row(id));
     }
@@ -192,8 +216,10 @@ public class VerificationService {
                 facts.verdict(), value(facts.ratio()), value(facts.ciLower()), value(facts.ciUpper()),
                 VerificationRules.NEUTRAL_LOWER, VerificationRules.NEUTRAL_UPPER, value(facts.baselineCv()),
                 VerificationRules.CV_LIMIT,
-                stats(facts.beforeMedianNs(), facts.beforeP95Ns(), facts.beforeAvgStatements()),
-                stats(facts.afterMedianNs(), facts.afterP95Ns(), facts.afterAvgStatements()),
+                stats(facts.beforeMedianNs(), facts.beforeP95Ns(),
+                        statementsPerRequest(facts.evidence(), "beforeWorkload", facts.beforeAvgStatements())),
+                stats(facts.afterMedianNs(), facts.afterP95Ns(),
+                        statementsPerRequest(facts.evidence(), "afterWorkload", facts.afterAvgStatements())),
                 measurements, Plans.first(facts.evidence(), "beforePlans"),
                 Plans.first(facts.evidence(), "afterPlans"),
                 new RunConditions(facts.warmupRuns(), facts.cpuLimit().doubleValue(), facts.memoryLimitMb(),
@@ -212,7 +238,8 @@ public class VerificationService {
                 done.map(LatestDone::speedup).orElse(null), latest.map(LatestRun::id).orElse(null),
                 done.map(LatestDone::finishedAt).orElse(null), s.change(),
                 !ProblemTexts.isReadQuery(s.beforeSql()),
-                latest.filter(r -> ACTIVE.contains(r.status())).map(LatestRun::id).orElse(null), history);
+                latest.filter(r -> ACTIVE.contains(r.status())).map(LatestRun::id).orElse(null), history,
+                s.problemIds(), s.mergedIntoId());
     }
 
     private SuggestionFacts suggestion(long suggestionId) {
@@ -259,6 +286,23 @@ public class VerificationService {
     private static MeasurementView measurement(VerificationMeasurementEntity m) {
         return new MeasurementView(m.getSequenceNo(), m.getVariant(), m.getDurationNs() / NANOS_PER_MILLI,
                 m.getStatementCount());
+    }
+
+    /**
+     * Statements one replayed request sends: the statements of one execution of the variant's workload divided by
+     * its parameter sets (one parameter set of the replayed, or for an N+1 the parent, statement stands for one
+     * request). A measured run repeats the workload, so its own count is a multiple of this (ADR 0035). Falls back to
+     * the average statements per measured run when the evidence lacks these keys.
+     */
+    static Number statementsPerRequest(Map<String, Object> evidence, String workloadKey, Number perRun) {
+        if (evidence != null && evidence.get(workloadKey) instanceof Map<?, ?> workload
+                && workload.get("statements") instanceof Number statements
+                && evidence.get("statements") instanceof List<?> replayed && !replayed.isEmpty()
+                && replayed.get(0) instanceof Map<?, ?> first
+                && first.get("parameterSets") instanceof Number sets && sets.intValue() > 0) {
+            return statements.doubleValue() / sets.intValue();
+        }
+        return perRun;
     }
 
     static VariantStats stats(Double medianNs, Double p95Ns, Number statements) {

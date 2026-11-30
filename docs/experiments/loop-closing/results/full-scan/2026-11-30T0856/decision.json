@@ -1,0 +1,18 @@
+{
+  "id": 6,
+  "status": "ACCEPTED",
+  "history": [
+    {
+      "oldStatus": null,
+      "newStatus": "UNVERIFIED"
+    },
+    {
+      "oldStatus": "UNVERIFIED",
+      "newStatus": "VERIFIED"
+    },
+    {
+      "oldStatus": "VERIFIED",
+      "newStatus": "ACCEPTED"
+    }
+  ]
+}

@@ -167,6 +167,61 @@ class UserAdministrationTest {
     }
 
     @Test
+    void changedRolesAreStoredAndTheSessionsEndAfterCommit() {
+        UserAccountEntity account = new UserAccountEntity("a@example.org", "A B", SUBJECT, Set.of(PlatformRole.DBA));
+        when(accounts.findById(20L)).thenReturn(Optional.of(account));
+        when(accounts.findRow(20L, 1L)).thenReturn(Optional.of(
+                new UserRow(20L, "A. B.", "a***@example.org", true, null, List.of("DEVELOPER", "TECH_LEAD"))));
+
+        UserView view = users.setRoles(20L, Set.of(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD));
+
+        assertThat(account.getRoles()).containsExactlyInAnyOrder(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD);
+        verify(sessions).endAll(20L);
+        verify(keycloak, never()).setEnabled(any(), org.mockito.ArgumentMatchers.anyBoolean());
+        assertThat(transactions.commits()).isEqualTo(1);
+        assertThat(view.roles()).containsExactly(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD);
+    }
+
+    @Test
+    void theSameRolesAgainChangeNothingAndKeepTheSessions() {
+        UserAccountEntity account = new UserAccountEntity("a@example.org", "A B", SUBJECT, Set.of(PlatformRole.DBA));
+        when(accounts.findById(20L)).thenReturn(Optional.of(account));
+        when(accounts.findRow(20L, 1L)).thenReturn(Optional.of(
+                new UserRow(20L, "A. B.", "a***@example.org", true, null, List.of("DBA"))));
+
+        users.setRoles(20L, Set.of(PlatformRole.DBA));
+
+        verify(accounts, never()).flush();
+        verify(sessions, never()).endAll(anyLong());
+    }
+
+    @Test
+    void theOwnAccountKeepsAdministratorButMayChangeItsOtherRoles() {
+        UserAccountEntity own = new UserAccountEntity("o@example.org", "O W", SUBJECT,
+                Set.of(PlatformRole.ADMINISTRATOR));
+        when(accounts.existsById(1L)).thenReturn(true);
+        when(accounts.findById(1L)).thenReturn(Optional.of(own));
+        when(accounts.findRow(1L, 1L)).thenReturn(Optional.of(
+                new UserRow(1L, "O. W.", "o@example.org", true, null, List.of("ADMINISTRATOR", "DBA"))));
+
+        assertThatThrownBy(() -> users.setRoles(1L, Set.of(PlatformRole.DEVELOPER)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.OWN_ACCOUNT));
+        assertThat(own.getRoles()).containsExactly(PlatformRole.ADMINISTRATOR);
+
+        users.setRoles(1L, Set.of(PlatformRole.ADMINISTRATOR, PlatformRole.DBA));
+        assertThat(own.getRoles()).containsExactlyInAnyOrder(PlatformRole.ADMINISTRATOR, PlatformRole.DBA);
+    }
+
+    @Test
+    void rolesOfAnUnknownUserAreNotFoundAndAnEmptySetIsRefusedByTheEntity() {
+        when(accounts.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> users.setRoles(99L, Set.of(PlatformRole.DBA)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+        UserAccountEntity account = new UserAccountEntity("a@example.org", "A B", SUBJECT, Set.of(PlatformRole.DBA));
+        assertThatThrownBy(() -> account.replaceRoles(Set.of())).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aRedisFailureWhileEndingSessionsDoesNotFailTheCommittedDeactivation() {
         UserAccountEntity account = new UserAccountEntity("a@example.org", "A B", null, Set.of(PlatformRole.DBA));
         when(accounts.findById(20L)).thenReturn(Optional.of(account));

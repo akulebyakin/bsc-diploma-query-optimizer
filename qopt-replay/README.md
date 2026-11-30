@@ -102,6 +102,8 @@ Verification is refused (`ReplayRefusedException`) when:
   - Default batch form: `fk = any (?)` with one SQL array parameter (`createArrayOf` with the key column's type). This is what Hibernate 6.6.29 emits for `@BatchSize` on the pinned PetClinic (ADR 0005 amendment, `bench/petclinic/results/batchsize-20261101-224050.txt`).
   - `BatchForm.IN_LIST` gives `IN (?, ..., ?)` instead.
   - `NPlusOneChange.batchFetch` derives the template from the child statement, whose id predicate must be exactly `= ?`. An explicit template can be given.
+  - Batch size (`NPlusOneChange.batchSize`, ADR 0035): the ids of one parent execution go in consecutive batch statements of at most that many ids, as `@BatchSize(size = n)` limits a batch; 0 sends all of them in one statement. The ids and their digest do not depend on the batching.
+  - Parent key (`NPlusOneChange.ParentKey`): a column label, or the child table and foreign key column. The foreign key form is resolved on the copy before the replay: the column the single-column foreign key references, or without one the single-column primary key of the parent table, otherwise the verification is refused. The id is read from the first result column whose table and column (JDBC metadata) match, so a repeated label (`p1_0.id`, `t1_0.id`) does not pick the wrong column. The resolution is a note in the evidence.
   - Both variants must read the same ids and the same number of rows; otherwise the verification fails.
 
 ## Measurement protocol (`measure`)
@@ -177,6 +179,7 @@ From ADR 0005, plus those of this implementation:
 - Sampling weights distinct values equally, not by their frequency: a value that occurs in half the rows is as likely to be chosen as a value that occurs once.
 - The N+1 after-variant is an SQL-level equivalent. Its default form matches the SQL Hibernate 6.6.29 emits for `@BatchSize` on PetClinic, but Hibernate hydration is not measured, and other fixes (`JOIN FETCH`, other ORMs or versions) can emit different SQL.
 - N+1 child ids come from the parent result on the snapshot, so the child statement count follows the snapshot data, not the counts captured in the application.
+- The unit of an N+1 replay is one parent execution. A request that runs the parent statement several times (PetClinic's owner list runs the pets statement once per owner) is replayed as several requests, and Hibernate may put ids of several parent executions into one batch, which the replay does not (ADR 0035).
 - The per-statement latency is a model of network cost, not a measurement; it changes the N+1 effect size and is stored with the result. Parking overshoots the deadline (recorded as waited latency).
 - Runs are rolled back: commit cost is not measured. SELECT-only replay ignores the write overhead of an index (US4.4, Should).
 - Column inference is a lexer with simple rules, not a SQL parser; nested scopes are flattened. Anything outside the supported forms is refused, not guessed.

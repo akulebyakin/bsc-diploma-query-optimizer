@@ -26,6 +26,9 @@ public class RecommendationStatusEntity {
     @Column(name = "status", nullable = false, length = 20)
     private RecommendationStatus status;
 
+    @Column(name = "merged_into_id", insertable = false, updatable = false)
+    private Long mergedIntoId;
+
     protected RecommendationStatusEntity() {
         // for JPA
     }
@@ -36,6 +39,11 @@ public class RecommendationStatusEntity {
 
     public RecommendationStatus getStatus() {
         return status;
+    }
+
+    /** Survivor this duplicate was merged into (V20, ADR 0034); null for a current recommendation. */
+    public Long getMergedIntoId() {
+        return mergedIntoId;
     }
 
     /**

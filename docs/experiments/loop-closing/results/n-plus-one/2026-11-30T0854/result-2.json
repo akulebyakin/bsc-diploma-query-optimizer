@@ -1,0 +1,28 @@
+{
+  "verdict": "INCONCLUSIVE",
+  "ratio": 0.679807994392247,
+  "ciLower": 0.5455672640550802,
+  "ciUpper": 0.8470796172861136,
+  "baselineCv": 0.4216425542380881,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 67.571328,
+    "p95Ms": 106.71546439999995,
+    "queriesPerRequest": 3.9
+  },
+  "after": {
+    "medianMs": 44.029303,
+    "p95Ms": 62.33879459999999,
+    "queriesPerRequest": 2.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": -6135667371200507775,
+    "synthesisSeed": 6463195783694801752,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c"
+  },
+  "measuredRuns": 80
+}

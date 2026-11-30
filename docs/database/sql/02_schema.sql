@@ -341,7 +341,7 @@ CREATE TABLE recommendation (
     id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id         bigint      NOT NULL,
     problem_id         bigint      NOT NULL,
-    -- SHA-256 of problem key, kind and proposed change: identity of a recommendation across runs
+    -- SHA-256 identity across runs: of kind and DDL for CREATE_INDEX (ADR 0034), else of problem key, kind and change
     recommendation_key char(64)    NOT NULL CHECK (recommendation_key ~ '^[0-9a-f]{64}$'),
     kind               varchar(20) NOT NULL REFERENCES recommendation_kind (code),
     status             varchar(20) NOT NULL DEFAULT 'UNVERIFIED' REFERENCES recommendation_status (code),
@@ -350,13 +350,20 @@ CREATE TABLE recommendation (
     before_sql         text        NOT NULL,  -- statement that verification replays on the "before" side
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now(),
+    -- survivor a duplicate index recommendation was merged into by V20 (ADR 0034); NULL = current
+    merged_into_id     bigint,
     CONSTRAINT recommendation_key_uq UNIQUE (project_id, recommendation_key),
     CONSTRAINT recommendation_id_project_uq UNIQUE (id, project_id),
     CONSTRAINT recommendation_problem_fk FOREIGN KEY (problem_id, project_id)
         REFERENCES problem (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT recommendation_merged_into_fk FOREIGN KEY (merged_into_id, project_id)
+        REFERENCES recommendation (id, project_id),
+    CONSTRAINT recommendation_merged_into_other CHECK (merged_into_id <> id),
     CHECK (updated_at >= created_at)
 );
 CREATE INDEX recommendation_problem_idx ON recommendation (problem_id);
+COMMENT ON COLUMN recommendation.merged_into_id IS
+    'Survivor this duplicate index recommendation was merged into by V20 (ADR 0034); NULL for a current recommendation';
 CREATE INDEX recommendation_project_status_idx ON recommendation (project_id, status);
 
 CREATE TABLE index_recommendation (
@@ -389,6 +396,23 @@ CREATE TABLE rewrite_recommendation (
     explanation       text
 );
 COMMENT ON TABLE rewrite_recommendation IS 'Query rewrite proposal (US3.3, US3.4); one-to-one with recommendation';
+
+-- Further problems one recommendation addresses besides its primary problem recommendation.problem_id (ADR 0034):
+-- the same index for several statement forms or endpoints. Append-only, written by the worker.
+CREATE TABLE recommendation_problem (
+    recommendation_id bigint      NOT NULL,
+    problem_id        bigint      NOT NULL,
+    project_id        bigint      NOT NULL,
+    linked_at         timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT recommendation_problem_pk PRIMARY KEY (recommendation_id, problem_id),
+    CONSTRAINT recommendation_problem_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
+        REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT recommendation_problem_problem_fk FOREIGN KEY (problem_id, project_id)
+        REFERENCES problem (id, project_id) ON DELETE CASCADE
+);
+CREATE INDEX recommendation_problem_problem_idx ON recommendation_problem (problem_id);
+COMMENT ON TABLE recommendation_problem IS
+    'Further problems one recommendation addresses besides its primary problem (ADR 0034); append-only';
 
 CREATE TABLE recommendation_status_history (
     id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
