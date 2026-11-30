@@ -904,3 +904,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-worker/.../analysis/{AnalysisProperties,AnalysisRepository,AnalysisService}.java`, `qopt-worker.yml`, worker tests, `WorkerWrittenNPlusOneIT.java`, `docs/decisions/0036-analysis-window.md`, `docs/experiments/loop-closing/**`, `PLAN.md`, `LOG.md`.
 - Next: item 3 (role changes for an existing user).
 - Open questions: which per-statement latency Exp. 2 uses (no measured value exists); the 24 h default of the analysis window is a proposal.
+
+## 2026-11-30 - coding role (CI on main: secret-scan and system)
+- Found: since the merges of 2026-11-25 every run on `main` was red in two jobs that the changes did not touch. `secret-scan` (gitleaks over the whole history) reported 26 findings, 13 distinct, all checked: access tokens in `setup_data` of the k6 summaries of the load test (issued by the Keycloak of a deleted throwaway stack, expired), and `generic-api-key` matches on `qopt-api:8081/actuator/prometheus`, an image tag `qopt-api:2bd47805aef1`, `keycloak-db:5432/keycloak` and the fixed test subject in `DatabasePrivilegesIT`. `system` failed with "Bind for 127.0.0.1:28190 failed: port is already allocated": a stack of a stopped run (no teardown) still held the port block of runner 2.
+- Done: branch `fix/ci-secret-scan-and-system-port`.
+  - `.gitleaks.toml`: default rules plus two allowlists, each limited to one rule: the JWTs only in the two load-test commits and only in `*-summary.json` of the results; the four `generic-api-key` matches by their exact text.
+  - `setup_data` removed from the 7 committed summaries (only that block; the rest of each JSON compared equal); `scripts/testing/load/run.sh` drops it from every new summary.
+  - `secret-scan` is blocking now (no `continue-on-error`); `ci.yml`, `deploy.yml` and `docs/testing/README.md` say so.
+  - `scripts/system/system-test.sh` first removes any `qopt-system-*` stack that publishes one of the runner's ports (containers, volumes, network) and stops with a clear message when another container holds one.
+- Checked: `gitleaks git` and `gitleaks dir` with the new config: no leaks. The cleanup on a simulated stale stack on port 28190 (removed with its volume and network) and on a foreign container (stops, exit 1). `bash -n` and shellcheck (no new finding). The `system` job itself runs only on `main` or with the label `full-ci`.
+- Not changed: `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` failed once on `main` (run of PR 237) and passes otherwise; not investigated here.
+- Files: `.gitleaks.toml`, `.github/workflows/{ci,deploy}.yml`, `docs/testing/README.md`, `docs/testing/load/results/**/*-summary.json` (7), `scripts/testing/load/run.sh`, `scripts/system/system-test.sh`, `LOG.md`.
+- Next: watch the first run on `main` after the merge.
+- Open questions: none.
