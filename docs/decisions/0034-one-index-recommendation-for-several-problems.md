@@ -1,6 +1,7 @@
 # ADR 0034: One index recommendation addresses several problems
 
 - Status: accepted (coding role, task E2E-6; the owner chose option B on 2026-11-30 and reviews it with the pull request)
+- Amended by ADR 0041: the primary problem is chosen among the problems whose statement a verification can replay
 - Date: 2026-11-30
 
 ## Context

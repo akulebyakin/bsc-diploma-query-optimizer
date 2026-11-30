@@ -221,11 +221,5 @@
             },
             "value": 0
         }
-    },
-    "setup_data": {
-        "token": {
-            "at": 1795602570943,
-            "value": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJ6ZU5GY1JIU3o3bUZkUzBncmdncWRVcWljM3BHNFVjdTktdThsYmV2d0NFIn0.eyJleHAiOjE3OTU2MDI4NzAsImlhdCI6MTc5NTYwMjU3MCwianRpIjoidHJydGNjOjk2MGNkODZkLTQ2N2UtYTU0NS1iMjI0LWJiOTM3NjRkNTJlMyIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6MzgwODkvcmVhbG1zL3FvcHQiLCJzdWIiOiJkYTVhNWNkNS0yOWQyLTQ2ZGMtYTg3MS02OTQ3NmRmYzMxMmQiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJxb3B0LXNjcmlwdHMiLCJhY3IiOiIxIiwic2NvcGUiOiIiLCJjbGllbnRIb3N0IjoiMTcyLjE4LjAuMSIsImNsaWVudEFkZHJlc3MiOiIxNzIuMTguMC4xIiwiY2xpZW50X2lkIjoicW9wdC1zY3JpcHRzIn0.PRDWc-ubgcq8z7n5tPXYOLD5__2CkteumK-1Px45zeuRwHry-FAhWVSNzMGQEZitpKhn0g3e2LYqNiH2r4YjJ5rz-jn72omy3VmFuGl9oSYG5pLxDyM0VDRwL9W5-CIUDkuYVqTehwVu-xFXwEPnD3IdmW5oMBl8u9fRCuZ3M7N0SJqAmJgrXbD0YCeAsgsPsVkJhTnXvXzpdd0B9B4U6R42I6jx3bzWplnAru2snny_ZTLdFrj6ut3mtRo8_J7fzBWsJKKNlY_HVzyDeE9HIsaKKV1yq3GJ9tILoQIrPq3IJgsLXMxrBAOKoQO4E7jrxA8vA3lxmGbIKKiUDmSitQ"
-        }
     }
 }
