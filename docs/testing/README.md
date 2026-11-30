@@ -42,10 +42,13 @@ fast answer; the full suite runs on every merge to `main`.
 | Nightly (02:30 UTC) and manual | all of the above plus `libraries-jdk17`, `mutation`, adaptive UI on 11 devices, `dependency-scan`, `image-scan` |
 
 - A new push cancels the older PR run; runs on `main` queue and are never cancelled.
-- Heavy jobs wait for `java` and `web` and are skipped if either fails. `deploy.yml` runs only after a green run on `main`.
-- SonarQube, `dependency-scan`, `image-scan`, `secret-scan` and `database-scripts` currently run with
-  `continue-on-error` (`TODO(ci-scans)` in `ci.yml`): they report but do not block.
-- Speed: the runner keeps Maven, npm, Sonar, NVD, Trivy and Docker caches between jobs. PRs build with `-T 1C`
+- Every job needs only `changes`: with two runners (`hetzner-ci`, `hetzner-ci-2`) the heavy jobs run alongside `java`;
+  a red `java` still fails the run. `deploy.yml` runs only after a green run on `main`.
+- SonarQube, `dependency-scan`, `image-scan` and `database-scripts` currently run with `continue-on-error`
+  (`TODO(ci-scans)` in `ci.yml`): they report but do not block.
+- `secret-scan` blocks. History findings that were checked and are not secrets (expired load-test tokens, host names
+  with a port, an image tag, a test subject) are allowlisted one by one in `.gitleaks.toml`.
+- Speed: each runner keeps Maven, npm, Sonar, NVD, Trivy and Docker caches between jobs. PRs build with `-T 1C`
   without JaCoCo and integration tests; the full Java set runs with `-T 2` (18 min 49 s → 13 min 34 s, peak memory
   6.4 of 8 GB, printed in the job summary).
 - Each job writes test counts and coverage to its summary; HTML reports are kept as artifacts (on a PR only on failure).
@@ -73,6 +76,8 @@ The test reads the resulting N+1 suggestion through the API and opens it in the 
 
 Options: `QOPT_IMAGE_TAG`, `KEEP=1` (leave the stack running), `SYSTEM_PORT_BASE`, `QOPT_CHROMIUM_PATH`; other
 arguments go to Playwright (e.g. `--grep sign-out`).
+Before starting, the script removes any stale `qopt-system-*` stack that still holds one of its ports (a stopped run
+that never reached teardown) and stops if another container holds one.
 
 ## Quality gates
 ADR 0024, step B15. Thresholds are proposals. See the note on `continue-on-error` above.

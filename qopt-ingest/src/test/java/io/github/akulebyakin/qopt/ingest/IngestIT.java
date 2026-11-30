@@ -190,10 +190,14 @@ class IngestIT extends AbstractIngestIT {
             producer.send(new ProducerRecord<>(Topics.PROJECT_KEY_ROTATED, Long.toString(projectId), event)).get();
         }
 
+        // every poll that comes before the event is consumed is still accepted and stores a batch, so the number of
+        // rows after the wait depends on timing; only the last two steps are counted
         await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(100))
                 .until(() -> ingest(oldKey, batch).statusCode() == 401);
+        int before = count("ingest_batch");
+        assertThat(ingest(oldKey, batch).statusCode()).isEqualTo(401);
         assertThat(ingest(newKey, batch).statusCode()).isEqualTo(202);
-        assertThat(count("ingest_batch")).isEqualTo(3);
+        assertThat(count("ingest_batch")).isEqualTo(before + 1);
     }
 
     @Test

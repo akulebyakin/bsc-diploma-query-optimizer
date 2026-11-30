@@ -13,7 +13,7 @@
     "site:dev": "npm run site:reference && vitepress dev .",
     "site:preview": "vitepress preview .",
     "lint:diagrams": "node scripts/check-diagrams.mjs",
-    "deploy:cloudflare": "npm run site:build && npx -y wrangler@4.20.0 pages deploy .vitepress/dist --project-name qopt-api-docs --branch main --commit-dirty=true"
+    "deploy:cloudflare": "npm run site:build && npx -y wrangler@4.169.1 pages deploy .vitepress/dist --project-name qopt-api-docs --branch main --commit-dirty=true"
   },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "11.17.1",
