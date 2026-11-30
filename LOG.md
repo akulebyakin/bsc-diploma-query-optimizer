@@ -925,3 +925,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: after the merge, branch protection of `main` requires the status `attribution`; open pull requests need a
   manual run (workflow `attribution`, input `pr`) or a new push to get the status.
 - Open: `main` has ten older commits whose author is an AI tool; they stay (no history rewrite).
+
+## 2026-11-30 - coding role (git identity of agent sessions)
+- Found: the commits with an AI tool as author and committer (since 2026-11-25, UTC timestamps, SSH-signed and shown as
+  verified for that tool's GitHub account) come from cloud agent sessions, not from the local machine: the local git
+  config and every local worktree use the owner's identity.
+- Done: shared `.claude/settings.json` with `attribution` switched off (commit trailer, pull request footer, session
+  link) and `env` setting `GIT_AUTHOR_*`/`GIT_COMMITTER_*` to the owner's GitHub no-reply address; rule added to
+  AGENTS.md. On the owner's request the nine commits of open pull request #241 were rewritten to the owner's identity
+  (same tree, messages and dates) and the footer was removed from its description; older commits on `main` stay.
+- Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
+  If not, the same variables go into the cloud environment's settings (owner).
+- Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
