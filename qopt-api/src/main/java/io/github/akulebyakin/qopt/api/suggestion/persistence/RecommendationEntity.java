@@ -68,6 +68,9 @@ public abstract class RecommendationEntity {
     @Column(name = "before_sql", nullable = false, updatable = false)
     private String beforeSql;
 
+    @Column(name = "merged_into_id", insertable = false, updatable = false)
+    private Long mergedIntoId;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -114,6 +117,11 @@ public abstract class RecommendationEntity {
 
     public String getBeforeSql() {
         return beforeSql;
+    }
+
+    /** Survivor this duplicate was merged into (V20, ADR 0034); null for a current recommendation. */
+    public Long getMergedIntoId() {
+        return mergedIntoId;
     }
 
     public Instant getCreatedAt() {

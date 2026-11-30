@@ -586,6 +586,7 @@ export interface components {
              *     | `DECISION_CONFLICT` | 409 | Status changed meanwhile, or the decision does not apply |
              *     | `VERIFICATION_RUNNING` | 409 | A verification of the suggestion is queued or running |
              *     | `VERIFICATION_NOT_CANCELLABLE` | 409 | The verification is no longer queued |
+             *     | `SUGGESTION_MERGED` | 409 | The suggestion is a duplicate merged into another (`mergedIntoId`) |
              *     | `SNAPSHOT_EXISTS` | 409 | The same dump content is already registered |
              *     | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
              *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account |
@@ -598,7 +599,7 @@ export interface components {
              *     | `INTERNAL` | 500 | Unexpected error; see `reference` |
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
+            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
             /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
             /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
@@ -928,6 +929,8 @@ export interface components {
              * @description When the latest finished verification ended
              */
             lastTestedAt?: string | null;
+            /** @description Every problem the suggestion addresses, the primary problem (`problemId`, whose statement a verification replays) first. An index suggestion can address several problems: the same index for several statement forms or endpoints (ADR 0034) */
+            problemIds: number[];
         };
         /** @description One page of suggestions */
         SuggestionList: {
@@ -956,6 +959,11 @@ export interface components {
             runningVerificationId?: number | null;
             /** @description Status history, oldest first */
             history: components["schemas"]["StatusChange"][];
+            /**
+             * Format: int64
+             * @description Suggestion this duplicate was merged into (index suggestions proposed once per problem before ADR 0034); null for a current suggestion. A merged suggestion is not listed; verifying or deciding it gives 409 `SUGGESTION_MERGED`
+             */
+            mergedIntoId?: number | null;
         };
         /** @description A decision about a suggestion */
         DecisionRequest: {
@@ -1909,7 +1917,7 @@ export interface operations {
             /**
              * @description The stored status differs from `expectedStatus`, the decision would not change it, or the transition is not
              *     allowed (code `DECISION_CONFLICT` with `currentStatus`, `decidedAt` and, for a change by a user,
-             *     `decidedBy`)
+             *     `decidedBy`), or the suggestion is a duplicate merged into another (code `SUGGESTION_MERGED`)
              */
             409: {
                 headers: {
@@ -1991,7 +1999,10 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             406: components["responses"]["NotAcceptable"];
-            /** @description Already queued or running (code `VERIFICATION_RUNNING` with `runningVerificationId`, ERR-06) */
+            /**
+             * @description Already queued or running (code `VERIFICATION_RUNNING` with `runningVerificationId`, ERR-06), or the
+             *     suggestion is a duplicate merged into another (code `SUGGESTION_MERGED`; verify `mergedIntoId` instead)
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

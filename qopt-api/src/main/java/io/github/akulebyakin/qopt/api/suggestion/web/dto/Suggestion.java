@@ -35,9 +35,16 @@ public record Suggestion(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                 description = "True = not a read query; Verify disabled (I-06)") boolean changesData,
         @Schema(types = {"integer", "null"}, format = "int64") Long runningVerificationId,
-        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<StatusChange> history) {
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<StatusChange> history,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Every problem the suggestion addresses, the primary problem (problemId) first"),
+                schema = @Schema(format = "int64")) List<Long> problemIds,
+        @Schema(types = {"integer", "null"}, format = "int64",
+                description = "Suggestion this duplicate was merged into; null for a current suggestion")
+        Long mergedIntoId) {
 
     public Suggestion {
         history = List.copyOf(history);
+        problemIds = List.copyOf(problemIds);
     }
 }

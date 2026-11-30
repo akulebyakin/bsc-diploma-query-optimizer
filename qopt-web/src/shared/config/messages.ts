@@ -65,6 +65,8 @@ export const I = {
   I08: 'Only suggestions with the verdict "Improves" can be accepted.',
   I09: 'You cannot deactivate your own account.',
   I10: 'Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR.',
+  /** A duplicate index suggestion merged into another one by migration V20 (ADR 0034). */
+  I12: 'This suggestion was merged into another suggestion with the same index. Verify and decide that one.',
   /** Watch class, under 320 px (ADR 0014): a read-only status view. */
   I11: 'Status only. Open on a larger screen to act.',
 } as const;

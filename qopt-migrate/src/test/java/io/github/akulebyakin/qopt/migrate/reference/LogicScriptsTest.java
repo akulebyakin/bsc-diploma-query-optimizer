@@ -61,17 +61,40 @@ class LogicScriptsTest {
                 parts("V15__refresh_function.sql").body()));
     }
 
+    /**
+     * 04 = the body of V11, with its {@code v_recommendation_overview} replaced by the redefinition of V20 (which adds
+     * {@code merged_into_id}, ADR 0034); V20 writes it as {@code CREATE OR REPLACE VIEW}, 04 creates it.
+     */
     @Test
-    void viewsScriptHoldsTheBodyOfV11() throws IOException {
+    void viewsScriptHoldsTheBodyOfV11WithTheOverviewOfV20() throws IOException {
         List<String> documented = docs("04_views.sql");
         assertThat(documented).isNotEmpty().noneMatch(l -> l.matches("^(GRANT|REVOKE) .*"));
-        assertThat(documented).isEqualTo(parts("V11__views_and_masking.sql").body());
+        List<String> v11 = parts("V11__views_and_masking.sql").body();
+        List<String> overview = new ArrayList<>(
+                statement(parts("V20__one_index_recommendation_per_ddl.sql").body(),
+                        "CREATE OR REPLACE VIEW v_recommendation_overview AS"));
+        overview.set(0, "CREATE VIEW v_recommendation_overview AS");
+        List<String> old = statement(v11, "CREATE VIEW v_recommendation_overview AS");
+        int start = Collections.indexOfSubList(v11, old);
+        List<String> expected = concat(v11.subList(0, start), overview, v11.subList(start + old.size(), v11.size()));
+        assertThat(documented).isEqualTo(expected);
+    }
+
+    /** The lines of the statement that starts with {@code firstLine}, up to the line that ends in a semicolon. */
+    private static List<String> statement(List<String> lines, String firstLine) {
+        int start = lines.indexOf(firstLine);
+        assertThat(start).as("statement " + firstLine).isNotNegative();
+        int end = start;
+        while (!lines.get(end).endsWith(";")) {
+            end++;
+        }
+        return lines.subList(start, end + 1);
     }
 
     /**
      * 05 = the documented part of V12 (between its reset of the interim rights and Flyway's history table) without its
      * statements on {@code app_write}, which V18 takes back (step B11), then the grants of V14 (service roles), V15
-     * (refresh function) and V16 (identity provider subject), in this order.
+     * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -79,7 +102,8 @@ class LogicScriptsTest {
         Parts services = parts("V14__service_grants.sql");
         assertThat(services.body()).as("V14 holds only grants").isEmpty();
         List<String> later = concat(services.grants(), parts("V15__refresh_function.sql").grants(),
-                parts("V16__identity_provider_subject.sql").grants());
+                parts("V16__identity_provider_subject.sql").grants(),
+                parts("V20__one_index_recommendation_per_ddl.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

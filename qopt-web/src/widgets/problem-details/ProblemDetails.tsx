@@ -114,6 +114,7 @@ export function ProblemDetails({
               key={s.id}
               suggestion={s}
               projectId={projectId}
+              problemId={p.id}
               primary={i === 0}
               headingLevel={headingLevel === 1 ? 3 : 4}
             />

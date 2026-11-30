@@ -56,7 +56,7 @@ class VerificationMapperTest {
         SuggestionView suggestion = new SuggestionView(3, 2, "Full scan of owners",
                 RecommendationKind.CREATE_INDEX, RecommendationStatus.VERIFIED, "Index", VerdictCode.IMPROVES, 10.0,
                 7L, T, "CREATE INDEX ...", false, null, List.of(new StatusChangeView(RecommendationStatus.UNVERIFIED,
-                RecommendationStatus.VERIFIED, T, null, null)));
+                RecommendationStatus.VERIFIED, T, null, null)), List.of(2L, 5L), null);
         VerificationResultInfo info = VerificationMapper.toInfo(new VerificationResultView(view(), suggestion, "copy",
                 VerdictCode.IMPROVES, 0.1, 0.09, 0.11, 0.95, 1.05, 0.03, 0.1, new VariantStats(100, 110, 2),
                 new VariantStats(10, 11, 2), List.of(new MeasurementView(7, "BEFORE", 100, 2)), "[]", null,

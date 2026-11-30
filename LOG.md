@@ -822,9 +822,58 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   - `qopt-replay`: `NPlusOneChange.ParentKey` (label or foreign key); the foreign key is resolved on the copy (referenced column, else the parent table's single-column primary key, else refused) and the id is read by table and column from the result metadata, because PetClinic's pets statement returns `p1_0.id` and `t1_0.id`. `NPlusOneWorkload` sends batches of at most the batch size.
   - Latency: the worker now applies `verification_run.latency_ms` (it used 0 and ignored the column shown under "Conditions"); `qopt-api` stores `qopt.verification.n-plus-one-latency-ms` (`QOPT_VERIFICATION_N_PLUS_ONE_LATENCY_MS`, default 0) for N+1 suggestions and 0 for index suggestions.
   - Evidence: `batch_form` = `ANY_ARRAY`; `evidence.nPlusOne` (batch form and size, latency per statement, representativeness of the parent statement, replayed requests, statements per request before and after).
-  - "Queries per request" (`VariantStats.queriesPerRequest`) is per replayed request (one workload execution divided by its parameter sets); before it was the average per measured run, which grew with the repetitions. Contract 0.4.1 (text only), CHANGELOG; the SPA formats the value with at most one decimal.
+  - "Queries per request" (`VariantStats.queriesPerRequest`) is per replayed request (one workload execution divided by its parameter sets); before it was the average per measured run, which grew with the repetitions. Contract 0.5.1 (text only), CHANGELOG; the SPA formats the value with at most one decimal.
 - Tests: `WorkloadExecutionTest` (batches of the given size in both forms, key column by table with repeated labels), `ChangeValidationTest`, `ReplayIT.nPlusOneParentKeyFromTheForeignKeyWhenLabelsRepeatAndBatchesOfTheGivenSize` (PostgreSQL 18), `SnapshotReplayRunnerTest` (mapping and refusals), worker `NPlusOneVerificationIT` (the spike-shaped PetClinic owner list stored as ingest stores it, the worker's analysis writes the fix, the job replays it on a dump of the same database to DONE with `ANY_ARRAY`, latency 0.2 ms applied, 1 + pets statements per request before and 2 after, same ids and rows), `VerificationRulesTest` (statements per request), `WorkerWrittenNPlusOneIT` and `VerificationApiIT` (stored latency per kind), `format.test.ts`.
 - Observed, not a result: with latency 0 in this container the first replay of the pets/visits pair (4 owners, batches of 2) was INCONCLUSIVE (ratio 0.86, interval 0.70-1.05, baseline variation 17.5 %); the existing ReplayIT case with 0.2 ms per statement was IMPROVES (ratio 0.73). The N+1 effect depends on the latency model; ADR 0035 and the evidence say which one was used.
 - Files: `qopt-replay/src/main/java/.../{NPlusOneChange,Verifier}.java`, `.../workload/NPlusOneWorkload.java`, replay tests, `qopt-replay/README.md`, `qopt-worker/.../verification/{ReplaySpec,ReplaySpecs,SnapshotReplayRunner,VerificationRepository,VerificationWorker}.java`, worker tests, `qopt-api/.../verification/{persistence/QueuedRun,persistence/VerificationRunEntity,service/VerificationService}.java`, `qopt-api/.../config/OpenApiConfig.java`, `application.yml`, API tests, `docs/api/{openapi.yaml,CHANGELOG.md}`, `qopt-web/src/{shared/lib/format.ts,shared/lib/format.test.ts,widgets/verification-result/VerificationResultView.tsx,shared/api/schema.gen.ts}`, `docs/decisions/0035-replay-of-n-plus-one-suggestions.md`, `docs/database/design.md`, `PLAN.md`, `LOG.md`.
 - Next: T4 (loop-closing evidence per problem type). Owner: rerun the N+1 verification of D1 on the local stack (it should be DONE now) and note the latency setting used.
 - Open questions: which per-statement latency the evaluation (Exp. 2) should use; no measured value of the owner's deployment exists.
+## 2026-11-30 - coding role (defect E2E-6: one index suggestion for several problems)
+- Done: branch `fix/one-recommendation-per-index`. The owner chose option B on 2026-11-30: one recommendation per index, linked to every problem it addresses, not grouping in the read model (ADR 0034).
+  - Database, `V20__one_index_recommendation_per_ddl.sql`:
+    - new table `recommendation_problem` (append-only: `svc_worker` SELECT, INSERT; `svc_api` SELECT);
+    - new column `recommendation.merged_into_id`;
+    - `svc_worker`'s table-wide UPDATE on `recommendation` becomes column UPDATE (problem_id, summary, before_sql, status), so no service can set `merged_into_id`;
+    - `v_recommendation_overview` gets `merged_into_id`;
+    - existing copies are merged: one survivor per project and DDL (decided first, then verified, then the oldest), the others keep their evidence and point to the survivor;
+    - the survivor and every single index recommendation get the new key `sha256("CREATE_INDEX\n" + DDL)`.
+    - Reference DDL, grants, the data dictionary (regenerated) and `DatabasePrivilegesIT` were changed with it.
+  - Worker: the key of a `CREATE_INDEX` recommendation no longer contains the problem key. `saveRun` stores one recommendation per DDL with the most expensive problem of the run as primary (its statement is the replayed `before_sql`) and links the other problems. The primary problem and the statement move together when the order changes.
+  - API, contract 0.5.0:
+    - `problemIds` on `SuggestionSummary` and `Suggestion`;
+    - `mergedIntoId` on `Suggestion`;
+    - a problem lists its own and its linked suggestions;
+    - merged duplicates are left out of lists and problems, but still open by id;
+    - `startVerification` and `decide` answer 409 `SUGGESTION_MERGED` for a merged duplicate (new code in `ErrorCode`, contract, errors page, changelog);
+    - each read of suggestions sends one more statement (the links), still a constant number.
+  - Web:
+    - the suggestion card says "Also addresses N other problems" with links;
+    - the suggestion list adds "and N more" to the problem;
+    - the result page of a merged duplicate shows I-12 with a link instead of the decision panel;
+    - the UX specification (SCR-06, SCR-10, I-12) was changed with it.
+- Tests:
+  - `IndexRecommendationMergeMigrationIT`: V19 -> V20, decided survivor, verified-then-oldest rule, links, keys, other kinds untouched;
+  - `PetClinicAnalysisIT`: new test for one index and two problems, with the primary moving on rerun; the spike now has 2 recommendations instead of 3, because both owner scans share one index;
+  - `OneIndexSuggestionApiIT`: list, both problems, 409 for a merged duplicate;
+  - statement counts, `EntityMappingIT` and the unit tests were updated;
+  - examples: only the new fields were added to the recorded files, and times and references were kept;
+  - new Vitest cases for the card and the merged result.
+- Checked:
+  - `./mvnw -pl qopt-service-commons,qopt-migrate install` with the migration ITs, `DatabasePrivilegesIT` and `SchemaMatchesDocumentationIT`;
+  - `./mvnw -pl qopt-worker verify` (184 unit, 38 integration tests, coverage);
+  - `./mvnw -pl qopt-api verify` (249 unit, 330 integration, 12 example tests). In one of the runs `PlatformSessionsIT.endsEverySessionOfTheAccountAndNoOther` failed once (204 instead of 200); alone it passed 3 of 3 runs. It does not touch suggestions; recorded as flaky;
+  - `docs/database/run_all.sh` on PostgreSQL 18: all checks passed;
+  - `qopt-web`: Vitest, ESLint, `tsc -b`, Prettier, `api:check`, Playwright on the demo build (199 passed).
+- Not checked: the owner's live stack. After V20 the local project 2 keeps suggestion 6 (ACCEPTED) and merges 5 into it; project 3 keeps 12 (VERIFIED) and merges 7, 8 and 11; projects 1 and 3 merge their duplicate owner indexes.
+- Limitation (ADR 0034): a verification replays only the statement of the primary problem.
+- Files: `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `qopt-migrate/.../V20__one_index_recommendation_per_ddl.sql`, `IndexRecommendationMergeMigrationIT.java`, `DatabasePrivilegesIT.java`, `docs/database/{sql/02_schema.sql,sql/04_views.sql,sql/05_grants.sql,data-dictionary.md,tools/gen_data_dictionary.py}`, `qopt-worker/.../analysis/{Recommendation,AnalysisRepository}.java`, `PetClinicAnalysisIT.java`, `qopt-service-commons/.../error/ErrorCode.java` and test, `qopt-api` suggestion and verification packages with their tests, `docs/api/{openapi.yaml,CHANGELOG.md,reference/errors.md,examples/}`, `docs/backend/architecture.md`, `qopt-web/src/...` (card, details, list, result view, messages, mocks, schema) and tests, `docs/ux/ux-specification.md`, `PLAN.md`, `LOG.md`.
+- Next: the owner reviews the pull request and applies V20 locally. Thesis: state the single-statement replay as a limitation.
+- Open questions: none.
+
+## 2026-11-30 - review role (review and merge of the open pull requests)
+- Done: merged #229 and #230 (Dependabot, CI green), #231 (E2E report; screenshots checked: access keys blurred or shown as the last four characters, names as initials, passwords only in `private/`), #232 (plan; `LOG.md` conflict resolved). #228: CI `java` failed in `LogicScriptsTest`; fixed on the branch together with two more failures found by running the integration tests: `05_grants.sql` appends the grants of V20 like those of V15 and V16 (the in-place edit broke the rule that the script holds the migrations' grants), `LogicScriptsTest` expects 04 = V11 with the overview of V20, `DatabaseRulesIT` no longer writes `kind` as the worker (V20 narrowed its UPDATE), `EntityMappingIT` creates its own linked problem instead of depending on `OneIndexSuggestionApiIT` running first.
+- Checked: `./mvnw -pl qopt-service-commons,qopt-migrate,qopt-worker,qopt-api install`: commons 101, migrate 13 + 235, worker 184 + 38, api 249 + 330 tests; the only failures were `EntityMappingIT` (fixed, rerun green) and `ReplayIT.indexVariantPrefixLikeWithTextPatternOps` (cgroup v1 of this container, known).
+- Not merged: #211 (Maven group update): moves jqwik to 1.10, against the pin in `pom.xml`, and Spring Boot to 4.2 with springdoc 3.2.1 (Jackson 3 in swagger-core); needs its own branch and the full CI set.
+- Files: `docs/database/sql/{04_views,05_grants}.sql`, `LogicScriptsTest.java`, `DatabaseRulesIT.java`, `EntityMappingIT.java`, `PLAN.md`, `LOG.md`.
+- Next: owner decides on #211 (ignore jqwik 1.10 in `.github/dependabot.yml`, separate Spring Boot 4.2 upgrade).
+- Open questions: none.

@@ -112,7 +112,8 @@ public class VerificationService {
     /**
      * Queues a verification of the suggestion for the signed-in user.
      *
-     * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code STATEMENT_CHANGES_DATA} when its
+     * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code SUGGESTION_MERGED} for a duplicate
+     *                      merged into another suggestion (ADR 0034), {@code STATEMENT_CHANGES_DATA} when its
      *                      statement is not a read query (I-06), {@code NO_SNAPSHOT} when the project has no
      *                      database copy, {@code VALIDATION_FAILED} for a copy or workload that does not belong to the
      *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period, and
@@ -135,6 +136,11 @@ public class VerificationService {
 
     private VerificationView queue(long suggestionId, StartRequest request) {
         SuggestionFacts suggestion = suggestion(suggestionId);
+        if (suggestion.mergedIntoId() != null) {
+            // the same refusal as a decision on it (DecisionService); verify the survivor instead (ADR 0034)
+            throw new ApiException(ErrorCode.SUGGESTION_MERGED,
+                    "suggestion " + suggestionId + " was merged into suggestion " + suggestion.mergedIntoId());
+        }
         if (!ProblemTexts.isReadQuery(suggestion.beforeSql())) {
             // the same rule as SuggestionDetails.changesData, which disables Verify in the client (I-06)
             throw new ApiException(ErrorCode.STATEMENT_CHANGES_DATA, "the suggestion's statement is not a read query");
@@ -232,7 +238,8 @@ public class VerificationService {
                 done.map(LatestDone::speedup).orElse(null), latest.map(LatestRun::id).orElse(null),
                 done.map(LatestDone::finishedAt).orElse(null), s.change(),
                 !ProblemTexts.isReadQuery(s.beforeSql()),
-                latest.filter(r -> ACTIVE.contains(r.status())).map(LatestRun::id).orElse(null), history);
+                latest.filter(r -> ACTIVE.contains(r.status())).map(LatestRun::id).orElse(null), history,
+                s.problemIds(), s.mergedIntoId());
     }
 
     private SuggestionFacts suggestion(long suggestionId) {

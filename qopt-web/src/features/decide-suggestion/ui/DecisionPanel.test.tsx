@@ -19,6 +19,7 @@ const shown: Suggestion = {
   change: '@BatchSize(size = 20) on Pet.visits',
   changesData: false,
   history: [],
+  problemIds: [101],
 };
 
 describe('DecisionPanel (SCR-09, SC3)', () => {

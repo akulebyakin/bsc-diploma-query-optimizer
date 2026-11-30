@@ -92,7 +92,7 @@ Latency per statement:
   each variant.
 - **"Queries per request" (option B)** in `GET /verifications/{id}/result`, falling back to the average per run for
   results whose evidence lacks the keys (none written by this worker version). No field changes; the contract text of
-  `VariantStats.queriesPerRequest` says what the number is (contract 0.4.1).
+  `VariantStats.queriesPerRequest` says what the number is (contract 0.5.1).
 
 ## Consequences
 - N+1 suggestions get a verdict from the same protocol and statistics as index suggestions (US4.1); the

@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.verification.persistence;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,10 +32,18 @@ class VerificationQueriesImpl implements VerificationQueries {
         }
         RecommendationEntity r = found.getFirst();
         ProblemFacts problem = problemFacts(r.getProblem().getId());
+        List<Long> problemIds = new ArrayList<>(List.of(r.getProblem().getId()));
+        entityManager.createQuery("""
+                select l.id.problemId from RecommendationProblemEntity l
+                where l.id.recommendationId = :id order by l.id.problemId""", Long.class)
+                .setParameter("id", recommendationId)
+                .getResultList().stream()
+                .filter(id -> !problemIds.contains(id))
+                .forEach(problemIds::add);
         return Optional.of(new SuggestionFacts(r.getId(), r.getProjectId(), r.getProblem().getId(),
                 r.getProblem().getType(), r.getProblem().getEndpointId(), r.getProblem().getFingerprintId(),
                 r.getKind(), r.getStatus(), r.getSummary(), r.getBeforeSql(), change(r), problem.endpoint(),
-                problem.sql(), problem.scannedTable()));
+                problem.sql(), problem.scannedTable(), problemIds, r.getMergedIntoId()));
     }
 
     /**

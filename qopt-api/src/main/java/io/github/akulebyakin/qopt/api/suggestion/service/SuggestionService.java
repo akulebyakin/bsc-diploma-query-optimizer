@@ -11,6 +11,7 @@ import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemTexts;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.FinishedVerification;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.HistoryRow;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.LinkedProblem;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationOverviewView;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.SuggestionCriteria;
@@ -47,8 +48,9 @@ public class SuggestionService {
         Page<SuggestionRow> rows = suggestions.search(new SuggestionCriteria(projectId, status, kind, verdict, page,
                 size));
         Map<Long, FinishedVerification> finished = latestFinished(ids(rows.getContent()));
+        Map<Long, List<Long>> linked = linkedProblems(ids(rows.getContent()));
         List<SuggestionItem> items = rows.getContent().stream()
-                .map(row -> summary(row, finished.get(row.overview().getRecommendationId())))
+                .map(row -> summary(row, finished.get(row.overview().getRecommendationId()), linked))
                 .toList();
         return new SuggestionPage(items, page, size, rows.getTotalElements(), rows.getTotalPages());
     }
@@ -79,9 +81,16 @@ public class SuggestionService {
         return new ApiException(ErrorCode.NOT_FOUND, "suggestion " + suggestionId + " does not exist");
     }
 
+    /** 409 for a duplicate merged into another suggestion (V20, ADR 0034); the detail names the survivor. */
+    public static ApiException merged(long suggestionId, long survivorId) {
+        return new ApiException(ErrorCode.SUGGESTION_MERGED,
+                "suggestion " + suggestionId + " was merged into suggestion " + survivorId);
+    }
+
     private List<SuggestionDetails> details(List<SuggestionRow> rows) {
         List<Long> ids = ids(rows);
         Map<Long, FinishedVerification> finished = latestFinished(ids);
+        Map<Long, List<Long>> linked = linkedProblems(ids);
         Map<Long, List<StatusChangeEntry>> history = new HashMap<>();
         for (HistoryRow change : suggestions.history(ids)) {
             history.computeIfAbsent(change.recommendationId(), id -> new ArrayList<>())
@@ -93,7 +102,7 @@ public class SuggestionService {
             RecommendationEntity recommendation = row.recommendation();
             boolean active = overview.getVerificationStatus() == VerificationStatus.QUEUED
                     || overview.getVerificationStatus() == VerificationStatus.RUNNING;
-            return new SuggestionDetails(summary(row, finished.get(overview.getRecommendationId())),
+            return new SuggestionDetails(summary(row, finished.get(overview.getRecommendationId()), linked),
                     SuggestionChanges.change(recommendation), SuggestionChanges.diff(recommendation),
                     SuggestionChanges.expectedEffect(recommendation),
                     !ProblemTexts.isReadQuery(recommendation.getBeforeSql()),
@@ -112,14 +121,30 @@ public class SuggestionService {
         return latest;
     }
 
-    static SuggestionItem summary(SuggestionRow row, FinishedVerification finished) {
+    /** Further problems per suggestion (ADR 0034), in problem id order. */
+    private Map<Long, List<Long>> linkedProblems(Collection<Long> ids) {
+        Map<Long, List<Long>> linked = new HashMap<>();
+        for (LinkedProblem link : suggestions.linkedProblems(ids)) {
+            linked.computeIfAbsent(link.recommendationId(), id -> new ArrayList<>()).add(link.problemId());
+        }
+        return linked;
+    }
+
+    static SuggestionItem summary(SuggestionRow row, FinishedVerification finished, Map<Long, List<Long>> linked) {
         RecommendationOverviewView overview = row.overview();
+        List<Long> problemIds = new ArrayList<>();
+        problemIds.add(overview.getProblemId());
+        // the primary problem can also be linked from a run in which another problem was the primary one
+        linked.getOrDefault(overview.getRecommendationId(), List.of()).stream()
+                .filter(id -> !problemIds.contains(id))
+                .forEach(problemIds::add);
         String problemTitle = ProblemTexts.title(overview.getProblemType(), row.problemSql(), row.scannedTable());
         return new SuggestionItem(overview.getRecommendationId(), overview.getProblemId(), problemTitle,
                 overview.getKind(), overview.getStatus(), overview.getSummary(),
                 finished == null ? null : finished.verdict(),
                 finished == null || finished.ratio() <= 0 ? null : 1 / finished.ratio(),
-                overview.getVerificationRunId(), finished == null ? null : finished.finishedAt());
+                overview.getVerificationRunId(), finished == null ? null : finished.finishedAt(), problemIds,
+                overview.getMergedIntoId());
     }
 
     private static List<Long> ids(List<SuggestionRow> rows) {

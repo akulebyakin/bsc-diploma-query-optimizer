@@ -75,8 +75,11 @@ class SuggestionSearchImpl implements SuggestionSearch {
 
     @Override
     public List<SuggestionRow> findRowsOfProblem(long problemId) {
-        return entityManager.createQuery(SELECT_DETAIL + " where o.problemId = :problemId order by o.recommendationId",
-                        SuggestionRow.class)
+        // its own suggestions and the index suggestions it is linked to; merged duplicates are left out (ADR 0034)
+        return entityManager.createQuery(SELECT_DETAIL + " where o.mergedIntoId is null and (o.problemId = :problemId"
+                        + " or exists (select 1 from RecommendationProblemEntity l"
+                        + " where l.id.recommendationId = o.recommendationId and l.id.problemId = :problemId))"
+                        + " order by o.recommendationId", SuggestionRow.class)
                 .setParameter("problemId", problemId)
                 .getResultList();
     }
@@ -110,8 +113,22 @@ class SuggestionSearchImpl implements SuggestionSearch {
                 .getResultList();
     }
 
+    @Override
+    public List<LinkedProblem> linkedProblems(Collection<Long> recommendationIds) {
+        if (recommendationIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery("select new " + LinkedProblem.class.getName()
+                        + "(l.id.recommendationId, l.id.problemId)"
+                        + " from RecommendationProblemEntity l where l.id.recommendationId in :ids"
+                        + " order by l.id.problemId", LinkedProblem.class)
+                .setParameter("ids", recommendationIds)
+                .getResultList();
+    }
+
     static String where(SuggestionCriteria criteria, Map<String, Object> parameters) {
-        StringBuilder where = new StringBuilder(" where o.projectId = :projectId");
+        // merged duplicates are not listed (ADR 0034); their detail still opens by id
+        StringBuilder where = new StringBuilder(" where o.projectId = :projectId and o.mergedIntoId is null");
         parameters.put("projectId", criteria.projectId());
         if (criteria.status() != null) {
             where.append(" and o.status = :status");

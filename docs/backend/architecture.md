@@ -193,7 +193,8 @@ another feature's `persistence` package; no class outside `config` and `security
   discriminator `kind` (`IndexRecommendation`, `OrmFixRecommendation`, `RewriteRecommendation`),
   `StatusHistoryEntity` (`@Immutable`), `VerificationRunEntity`, `VerificationVerdictEntity` (`@Immutable`, `@MapsId`),
   `RoleEntity` (`@Immutable`); step B10 added the read-only `VerificationMeasurementEntity` and `AnalysisRunEntity`
-  (`@Immutable`), step B8 the read-only `EndpointEntity` (names for the endpoint filter). JSONB columns through
+  (`@Immutable`), step B8 the read-only `EndpointEntity` (names for the endpoint filter), ADR 0034 the read-only
+  `RecommendationProblemEntity` (further problems of an index suggestion, `@EmbeddedId`). JSONB columns through
   `@JdbcTypeCode(SqlTypes.JSON)`.
 - Reference codes are Java enums in `qopt-service-commons`; `ReferenceDataIT` checks that each enum equals its table.
 - Lists read the existing views (`v_problem_list`, `v_recommendation_overview`, `v_verification_summary`,

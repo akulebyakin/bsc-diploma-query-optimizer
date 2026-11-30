@@ -11,7 +11,8 @@
       "verdict" : "IMPROVES",
       "speedup" : 8.123476848090982,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2026-11-27T18:25:23.461083Z"
+      "lastTestedAt" : "2026-11-27T18:25:23.461083Z",
+      "problemIds" : [ 1 ]
     } ],
     "page" : {
       "number" : 0,

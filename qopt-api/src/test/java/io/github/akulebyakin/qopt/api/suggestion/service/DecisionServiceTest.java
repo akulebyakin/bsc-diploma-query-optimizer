@@ -44,6 +44,7 @@ class DecisionServiceTest {
         repository = mock(SuggestionRepository.class);
         reader = mock(SuggestionService.class);
         row = mock(RecommendationStatusEntity.class);
+        when(row.getMergedIntoId()).thenReturn(null);
         service = new DecisionService(repository, reader);
         when(repository.lockById(ID)).thenReturn(Optional.of(row));
         when(repository.history(List.of(ID))).thenReturn(List.of(
