@@ -937,3 +937,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
   If not, the same variables go into the cloud environment's settings (owner).
 - Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
+
+## 2026-11-30 - coding role (deploy tool version)
+- Done: the live demo was redeployed from `main` (dc3691f); the two older Cloudflare Pages deployments of `qopt-demo` (a32d3ca0, 68e09210) were deleted at the owner's request (ce20bb6d was already gone). Wrangler 4.20.0 has no command to delete deployments, so both `deploy:cloudflare` scripts (`qopt-web`, `docs/api`) now pin wrangler 4.169.1.
+- Checked: `npm run deploy:cloudflare` in `qopt-web` with 4.169.1 deployed the demo (ce21b86a, the same files as before); the flags `--project-name`, `--branch` and `--commit-dirty` are unchanged. The API docs script was not run.
+- Files: `qopt-web/package.json`, `docs/api/package.json`, `LOG.md`.
+- Next: none.
+- Open questions: none.
