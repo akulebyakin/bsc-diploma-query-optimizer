@@ -36,7 +36,6 @@ import org.hibernate.type.SqlTypes;
 public class VerificationRunEntity {
 
     /** Column defaults of {@code verification_run} (V9); the worker replaces them with the values the replay used. */
-    static final BigDecimal DEFAULT_LATENCY_MS = new BigDecimal("0.000");
     static final BigDecimal DEFAULT_CPU_LIMIT = new BigDecimal("2.00");
     static final int DEFAULT_MEMORY_LIMIT_MB = 2048;
 
@@ -114,6 +113,7 @@ public class VerificationRunEntity {
     /**
      * A new job in status {@code QUEUED} (step B10). Requested time, timings and evidence are filled in by the
      * database and the worker; the limits keep their column defaults until the worker records the values it used.
+     * The latency is the one the worker applies (ADR 0035).
      */
     VerificationRunEntity(RecommendationEntity recommendation, SnapshotEntity snapshot, UserAccountEntity requestedBy,
             QueuedRun run) {
@@ -126,7 +126,7 @@ public class VerificationRunEntity {
         this.warmupRuns = run.warmupRuns();
         this.orderSeed = run.orderSeed();
         this.synthesisSeed = run.synthesisSeed();
-        this.latencyMs = DEFAULT_LATENCY_MS;
+        this.latencyMs = run.latencyMs().setScale(3, java.math.RoundingMode.HALF_UP);
         this.cpuLimit = DEFAULT_CPU_LIMIT;
         this.memoryLimitMb = DEFAULT_MEMORY_LIMIT_MB;
         this.evidence = Map.of();

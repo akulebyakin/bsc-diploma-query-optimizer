@@ -3,6 +3,16 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.4.1 - 2026-11-30
+### Changed
+- `VariantStats.queriesPerRequest` of `getVerificationResult` is the number of statements one replayed request sends
+  (one execution of the workload divided by its parameter sets), no longer the average statements per measured run,
+  which grew with the repetitions inside a run. Same field and type; results stored without the needed evidence keep
+  the old value. N+1 suggestions can now be verified, and their `queriesPerRequest` shows the drop from one statement
+  per child row to one batch statement (ADR 0035).
+- `VerificationResult.conditions.latencyMs` is the latency the replay applied: the server setting for N+1 suggestions (default 0),
+  0 for index suggestions.
+
 ## 0.4.0 - 2026-11-27
 ### Added
 - Error code `STATEMENT_CHANGES_DATA` (422): `startVerification` refuses a suggestion whose statement is not a read

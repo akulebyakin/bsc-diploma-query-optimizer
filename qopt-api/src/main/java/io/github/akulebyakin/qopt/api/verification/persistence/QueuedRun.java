@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.api.verification.persistence;
 
+import java.math.BigDecimal;
+
 /**
  * What the API stores when it queues a verification (columns of {@code verification_run} it inserts).
  *
@@ -11,7 +13,15 @@ package io.github.akulebyakin.qopt.api.verification.persistence;
  * @param warmupRuns        warm-up runs per variant (ADR 0005)
  * @param orderSeed         seed of the interleaved order
  * @param synthesisSeed     seed of the parameter synthesis
+ * @param latencyMs         latency the worker adds before every replayed statement, a model of the network
+ *                          (ADR 0005, ADR 0035)
  */
 public record QueuedRun(long projectId, long recommendationId, long snapshotId, Long requestedByUserId,
-        int repetitions, int warmupRuns, long orderSeed, long synthesisSeed) {
+        int repetitions, int warmupRuns, long orderSeed, long synthesisSeed, BigDecimal latencyMs) {
+
+    public QueuedRun {
+        if (latencyMs == null || latencyMs.signum() < 0) {
+            throw new IllegalArgumentException("latency must be zero or positive");
+        }
+    }
 }

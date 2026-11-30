@@ -5,6 +5,7 @@ import {
   formatCount,
   formatElapsed,
   formatMs,
+  formatQueries,
   formatShare,
   formatSpeedup,
 } from './format';
@@ -16,6 +17,12 @@ describe('format helpers (spec examples)', () => {
     expect(formatShare(0.62)).toBe('62%');
     expect(formatMs(14.234)).toBe('14.2 ms');
     expect(formatMs(0.456)).toBe('0.46 ms');
+  });
+
+  it('shows queries per request with at most one decimal', () => {
+    expect(formatQueries(2)).toBe('2');
+    expect(formatQueries(4.25)).toBe('4.3');
+    expect(formatQueries(10 / 3)).toBe('3.3');
   });
 
   it('names a speedup as faster and a slowdown as slower', () => {

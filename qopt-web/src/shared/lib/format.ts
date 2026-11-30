@@ -1,4 +1,5 @@
 const numberFormat = new Intl.NumberFormat('en-US');
+const queriesFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const dateTime = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -18,6 +19,8 @@ export const formatMs = (ms: number): string => `${ms.toFixed(ms < 1 ? 2 : 1)} m
 /** 4.58 -> "4.6x faster"; below 1 -> "1.3x slower" */
 export const formatSpeedup = (speedup: number): string =>
   speedup >= 1 ? `${speedup.toFixed(1)}x faster` : `${(1 / speedup).toFixed(1)}x slower`;
+/** Queries per request, an average over replayed requests: 2 -> "2", 4.25 -> "4.3", 3.3333 -> "3.3" */
+export const formatQueries = (n: number): string => queriesFormat.format(n);
 /** "23 Nov 2026, 10:12" */
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 export const formatDate = (iso: string): string => dateOnly.format(new Date(iso));

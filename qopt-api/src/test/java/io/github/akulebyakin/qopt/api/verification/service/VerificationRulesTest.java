@@ -74,4 +74,22 @@ class VerificationRulesTest {
         assertThat(VerificationService.violates(new DataIntegrityViolationException("x"),
                 VerificationService.ONE_ACTIVE_INDEX)).isFalse();
     }
+
+    @Test
+    void queriesPerRequestComeFromOneWorkloadExecutionPerParameterSet() {
+        // an N+1 replay: 4 owners (parameter sets), 4 + 13 statements before, 4 + 4 after (ADR 0035)
+        Map<String, Object> evidence = Map.of(
+                "statements", List.of(Map.of("parameterSets", 4)),
+                "beforeWorkload", Map.of("statements", 17, "childStatements", 13),
+                "afterWorkload", Map.of("statements", 8, "childStatements", 4));
+        assertThat(VerificationService.statementsPerRequest(evidence, "beforeWorkload", 340)).isEqualTo(4.25);
+        assertThat(VerificationService.statementsPerRequest(evidence, "afterWorkload", 160)).isEqualTo(2.0);
+        // without these keys (older results, demo data) the average statements per measured run stays
+        assertThat(VerificationService.statementsPerRequest(Map.of(), "afterWorkload", 2)).isEqualTo(2);
+        assertThat(VerificationService.statementsPerRequest(null, "afterWorkload", 2)).isEqualTo(2);
+        assertThat(VerificationService.statementsPerRequest(Map.of("statements", List.of(Map.of("parameterSets", 0)),
+                "afterWorkload", Map.of("statements", 8)), "afterWorkload", 3)).isEqualTo(3);
+        assertThat(VerificationService.statementsPerRequest(Map.of("statements", List.of(),
+                "afterWorkload", Map.of("statements", 8)), "afterWorkload", 3)).isEqualTo(3);
+    }
 }
