@@ -15,6 +15,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param statementTimeout     timeout of each catalog query and {@code EXPLAIN} on the analysis database
  * @param maxPlanningTime      US2.2 stops planning after this time; the run is then {@code PARTIAL}
  * @param maxFingerprints      US2.2 plans at most this many SELECT fingerprints (largest total time first)
+ * @param window               only statements started at most this long before the newest recorded statement of the
+ *                             project are analysed, so a problem fixed in the application can become NOT_DETECTED;
+ *                             0 analyses all statements (ADR 0036; 24 h is a proposal, not a measured value)
  */
 @ConfigurationProperties("qopt.analysis")
 public record AnalysisProperties(
@@ -25,7 +28,8 @@ public record AnalysisProperties(
         @DefaultValue("10000") long fullScanRowThreshold,
         @DefaultValue("10s") Duration statementTimeout,
         @DefaultValue("60s") Duration maxPlanningTime,
-        @DefaultValue("1000") int maxFingerprints) {
+        @DefaultValue("1000") int maxFingerprints,
+        @DefaultValue("24h") Duration window) {
 
     public AnalysisProperties {
         // same bounds as the CHECK constraints of analysis_run (V8): a wrong value stops start-up instead of
@@ -35,6 +39,9 @@ public record AnalysisProperties(
         }
         if (fullScanRowThreshold < 1) {
             throw new IllegalArgumentException("qopt.analysis.full-scan-row-threshold must be at least 1");
+        }
+        if (window == null || window.isNegative()) {
+            throw new IllegalArgumentException("qopt.analysis.window must not be negative");
         }
         if (maxFingerprints < 1) {
             throw new IllegalArgumentException("qopt.analysis.max-fingerprints must be at least 1");

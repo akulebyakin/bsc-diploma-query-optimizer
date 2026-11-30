@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -174,6 +175,28 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM statement_event e JOIN statement_text t ON t.id = e.statement_text_id
                 WHERE t.normalized_sql = ?""", Integer.class, Rows.VISITS_SQL)).isGreaterThan(1);
+    }
+
+    @Test
+    void aFixedNPlusOneIsNotDetectedOnceItsStatementsLeaveTheAnalysisWindow() {
+        // ADR 0036: the analysis reads the 24 h before the newest statement. Before the window, an N+1 that the
+        // application no longer sends stayed in the old statements and was detected by every later analysis.
+        long projectId = storeSpike();
+        AnalysisRun first = analyze(projectId);
+        assertThat(first.nPlusOneProblems()).isEqualTo(1);
+
+        // the same page two days later with batch fetching on: one visits statement per owner, below the threshold
+        long later = 1793567999000L + Duration.ofDays(2).toMillis();
+        fixtures.batch(projectId, SpikeBatches.ownerList(SpikeBatches.startingAt(later), "req-fixed", 1, 1, 1, 1, 1));
+
+        AnalysisRun second = analyze(projectId);
+        assertThat(second.nPlusOneProblems()).isZero();
+        // only the statements of the new request: owners list, 5 x (pets + visits), count
+        assertThat(second.statements()).isEqualTo(1 + 5 * 2 + 1);
+        assertThat(second.requests()).isEqualTo(1);
+        assertThat(readModelAsOwner().problems(projectId, null, Problem.N_PLUS_ONE, Problem.NOT_DETECTED)).hasSize(1);
+        // the owner list still scans owners without a pattern index, and is still reported
+        assertThat(second.fullScanProblems()).isEqualTo(2);
     }
 
     @Test
