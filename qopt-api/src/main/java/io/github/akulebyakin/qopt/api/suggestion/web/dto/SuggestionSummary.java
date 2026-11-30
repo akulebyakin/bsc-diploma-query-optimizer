@@ -1,10 +1,12 @@
 package io.github.akulebyakin.qopt.api.suggestion.web.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
 import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Schema {@code SuggestionSummary} of {@code docs/api/openapi.yaml}: one row of the suggestion list (SCR-10). */
@@ -21,5 +23,12 @@ public record SuggestionSummary(
         @Schema(ref = "#/components/schemas/NullableVerdict") VerdictCode verdict,
         @Schema(types = {"number", "null"}) Double speedup,
         @Schema(types = {"integer", "null"}, format = "int64") Long lastVerificationId,
-        @Schema(types = {"string", "null"}, format = "date-time") Instant lastTestedAt) {
+        @Schema(types = {"string", "null"}, format = "date-time") Instant lastTestedAt,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Every problem the suggestion addresses, the primary problem (problemId) first"),
+                schema = @Schema(format = "int64")) List<Long> problemIds) {
+
+    public SuggestionSummary {
+        problemIds = List.copyOf(problemIds);
+    }
 }

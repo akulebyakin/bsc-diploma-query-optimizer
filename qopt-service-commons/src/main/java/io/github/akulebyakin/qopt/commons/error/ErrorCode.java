@@ -31,6 +31,8 @@ public enum ErrorCode {
     VERIFICATION_RUNNING(409),
     /** Cancel requested for a verification that is no longer queued . */
     VERIFICATION_NOT_CANCELLABLE(409),
+    /** The suggestion is a duplicate merged into another one (V20, ADR 0034); verify or decide the survivor. */
+    SUGGESTION_MERGED(409),
     /** No database copy in the project (ERR-05). */
     NO_SNAPSHOT(422),
     /** No recorded requests in the period (ERR-07). */

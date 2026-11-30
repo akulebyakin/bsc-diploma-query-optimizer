@@ -22,6 +22,7 @@ import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationOverviewView;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationProblemEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationStatusEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.StatusHistoryEntity;
@@ -63,7 +64,9 @@ class EntityMappingIT extends AbstractApiIT {
             VerificationRunEntity.class, VerificationVerdictEntity.class, VerificationSummaryView.class,
             RoleEntity.class, VerificationMeasurementEntity.class, AnalysisRunEntity.class,
             // step B9: evidence of the problem detail, the status row that a decision locks
-            NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class);
+            NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class,
+            // ADR 0034: further problems of an index suggestion
+            RecommendationProblemEntity.class);
 
     @Autowired
     EntityManagerFactory entityManagerFactory;
@@ -101,7 +104,8 @@ class EntityMappingIT extends AbstractApiIT {
             StatusHistoryEntity.class, RecommendationOverviewView.class, VerificationRunEntity.class,
             VerificationVerdictEntity.class, VerificationSummaryView.class, RoleEntity.class,
             VerificationMeasurementEntity.class, AnalysisRunEntity.class,
-            NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class})
+            NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class,
+            RecommendationProblemEntity.class})
     void everyEntityReadsItsRowsAndEveryGetterWorks(Class<?> entity) {
         int read = inTransaction(em -> {
             List<?> rows = em.createQuery("SELECT e FROM " + entity.getSimpleName() + " e", entity).getResultList();
