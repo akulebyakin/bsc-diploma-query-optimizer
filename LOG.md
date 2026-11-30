@@ -967,6 +967,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: branch `fix/replayable-primary-problem`, ADR 0041 (amends 0034). `AnalysisRepository.saveRun` takes as primary problem of each DDL the draft with the largest total time among those whose statement is replayable, else among all; `replayable` compares the placeholders (`ColumnInference`) with the shapes of the most frequent recorded execution, as `ReplaySpecs` and `ParameterSynthesizer.plan` do. No migration: the next analysis run moves the primary through the upsert.
 - Tests: `PetClinicAnalysisIT` asserts the count statement as the replayed statement and `replayable` for both statements; full `qopt-worker` verify.
 - Files: `qopt-worker/.../analysis/AnalysisRepository.java`, `PetClinicAnalysisIT.java`, `docs/decisions/0041-replayable-primary-problem-of-an-index.md`, `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `LOG.md`.
+- Fix after the full CI run: `qopt-api`'s `WorkerWrittenNPlusOneIT` loads the worker's analysis classes without their dependencies and failed with `ClassNotFoundException: ParamShape`; `qopt-api/pom.xml` now has `qopt-replay` (brings `qopt-protocol`) in test scope. The test and `ArchitectureTest` pass locally.
 - Next: PR 243's `system` job turns green once this is merged and PR 243 takes `main`.
 - Open questions: none.
 
