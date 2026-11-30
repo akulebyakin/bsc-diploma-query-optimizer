@@ -28,7 +28,7 @@ Runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-0037.
 | Automatic deployment from the latest commit | `.github/workflows/deploy.yml` after a green `ci` on `main`; `rollback.yml` | `deploy` succeeded 4 times (last: 2026-11-30, `622baa2`): images pushed to GHCR; Coolify step skipped (see above) | images: done, CI; deploy: **owner task** |
 | No hand-rolled crypto or JWT | Keycloak (Argon2, brute-force detection), Spring Security OAuth2; project keys: `SecureRandom` + SHA-256 | `BrowserSignInIT`, `BearerTokenIT`, realm check script | done, CI |
 | No stubs, every endpoint on the real database | 27 of 27 operations (`setUserRoles`: ADR 0038), integration tests on Testcontainers PostgreSQL | `OpenApiContractIT` (missing-operations list empty); job `system` (7 of 7 Playwright tests on the compose stack) | done, CI |
-| Modular code | 6 libraries (Java 17) and 5 service-side modules (Java 25) | `check-class-versions.py` in job `java`; job `libraries-jdk17` | done, CI |
+| Modular code | 7 libraries (Java 17, `qopt-scenario` included) and 5 service-side modules (Java 25) | `check-class-versions.py` in job `java`; job `libraries-jdk17` | done, CI |
 
 ## 2. Maximum
 | Requirement | Implementation | Evidence | State |

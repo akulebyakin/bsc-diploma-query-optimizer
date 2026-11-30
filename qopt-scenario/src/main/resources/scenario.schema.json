@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/akulebyakin/bsc-diploma-query-optimizer/qopt-scenario/scenario.schema.json",
+  "title": "Verification scenario, version 1 (ADR 0026)",
+  "description": "What to replay on a database copy and how: the change, the replayed statements, the run, synthesis, container and verdict settings. Every member except schemaVersion, snapshot and change has the default of ADR 0005 and ADR 0006, so a minimal scenario gives the platform's behaviour.",
+  "type": "object",
+  "required": ["schemaVersion", "snapshot", "change"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1, "description": "Version of this schema" },
+    "name": { "type": "string", "maxLength": 200, "description": "Label of the scenario" },
+    "snapshot": {
+      "type": "object",
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+\\.dump$",
+          "description": "pg_dump -Fc file in the snapshot folder given to the runner; a file name, not a path"
+        }
+      }
+    },
+    "change": {
+      "oneOf": [{ "$ref": "#/$defs/indexChange" }, { "$ref": "#/$defs/nPlusOneChange" }]
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "warmupRuns": { "type": "integer", "minimum": 0, "maximum": 100, "default": 3 },
+        "measuredRuns": { "type": "integer", "minimum": 10, "maximum": 200, "default": 10,
+          "description": "Measured runs per variant; at least 10 (US4.2)" },
+        "orderSeed": { "type": "integer", "description": "Seed of the interleaved order" },
+        "latencyMs": { "type": "number", "minimum": 0, "maximum": 1000, "default": 0,
+          "description": "Latency added before every statement, a model of the network (ADR 0005)" },
+        "minRunMs": { "type": "number", "minimum": 0, "default": 50,
+          "description": "Target minimum run time; shorter workloads are repeated inside a run" },
+        "maxRepetitions": { "type": "integer", "minimum": 1, "default": 1000 }
+      }
+    },
+    "synthesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seed": { "type": "integer", "description": "Seed of the parameter synthesis" },
+        "parameterSets": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 10 },
+        "rowLimit": { "type": "integer", "minimum": 1, "default": 20, "description": "Value of LIMIT ? and FETCH FIRST ? ROWS" },
+        "rowOffset": { "type": "integer", "minimum": 0, "default": 0, "description": "Value of OFFSET ?" },
+        "arrayElements": { "type": "integer", "minimum": 1, "default": 16, "description": "Elements of a col = any (?) array" }
+      }
+    },
+    "container": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": { "type": "string", "pattern": ".+@sha256:[0-9a-f]{64}$",
+          "description": "PostgreSQL image pinned by digest; default postgres:18.0 of the pinned PetClinic" },
+        "cpus": { "type": "number", "exclusiveMinimum": 0, "default": 2 },
+        "memoryMb": { "type": "integer", "minimum": 256, "default": 2048 }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "neutralLower": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.95 },
+        "neutralUpper": { "type": "number", "exclusiveMinimum": 1, "default": 1.05 },
+        "cvLimit": { "type": "number", "exclusiveMinimum": 0, "default": 0.1,
+          "description": "Baseline coefficient of variation above which the verdict is INCONCLUSIVE" }
+      }
+    }
+  },
+  "$defs": {
+    "paramShape": {
+      "type": "object",
+      "required": ["index", "jdbcType", "isNull", "length", "leadingWildcard", "trailingWildcard"],
+      "additionalProperties": false,
+      "description": "Shape of one bind parameter as the collector records it (qopt-protocol ParamShape); never a value",
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "jdbcType": { "type": "string", "maxLength": 64 },
+        "isNull": { "type": "boolean" },
+        "length": { "enum": ["NOT_APPLICABLE", "EMPTY", "UP_TO_8", "UP_TO_32", "UP_TO_255", "LONGER"] },
+        "leadingWildcard": { "type": "boolean" },
+        "trailingWildcard": { "type": "boolean" }
+      }
+    },
+    "statement": {
+      "type": "object",
+      "required": ["sql", "shapes"],
+      "additionalProperties": false,
+      "properties": {
+        "sql": { "type": "string", "minLength": 1, "pattern": "^\\s*(?i:select)\\b",
+          "description": "Normalized SELECT with ? placeholders (ADR 0005: SELECT only)" },
+        "shapes": { "type": "array", "items": { "$ref": "#/$defs/paramShape" } },
+        "fixedValues": {
+          "type": "object",
+          "description": "Values for some parameter indexes instead of synthesis; recorded in the evidence",
+          "patternProperties": { "^[1-9][0-9]*$": { "type": ["string", "number", "boolean"] } },
+          "additionalProperties": false
+        }
+      }
+    },
+    "indexChange": {
+      "type": "object",
+      "required": ["kind", "ddl", "statements"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "CREATE_INDEX" },
+        "ddl": { "type": "string", "pattern": "^\\s*(?i:create)\\s+((?i:unique)\\s+)?(?i:index)\\b" },
+        "statements": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/statement" } }
+      }
+    },
+    "nPlusOneChange": {
+      "type": "object",
+      "required": ["kind", "parent", "childSql", "parentKey"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "N_PLUS_ONE_FIX" },
+        "parent": { "$ref": "#/$defs/statement" },
+        "childSql": { "type": "string", "pattern": "^\\s*(?i:select)\\b",
+          "description": "Child statement with exactly one placeholder, compared with =" },
+        "parentKey": {
+          "oneOf": [
+            { "type": "object", "required": ["label"], "additionalProperties": false,
+              "properties": { "label": { "type": "string", "minLength": 1 } } },
+            { "type": "object", "required": ["childTable", "fkColumn"], "additionalProperties": false,
+              "properties": {
+                "childTable": { "type": "string", "minLength": 1 },
+                "fkColumn": { "type": "string", "minLength": 1 },
+                "parentTable": { "type": "string", "minLength": 1 } } }
+          ]
+        },
+        "batchForm": { "enum": ["ANY_ARRAY", "IN_LIST"], "default": "ANY_ARRAY" },
+        "batchSize": { "type": "integer", "minimum": 0, "default": 0,
+          "description": "Largest number of ids per batch statement; 0 for all ids of a parent execution" }
+      }
+    }
+  }
+}

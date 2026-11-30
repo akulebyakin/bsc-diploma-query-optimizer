@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the class-file version of every compiled Java module against ADR 0020.
 
-The libraries (qopt-protocol, qopt-collector-core, both starters, qopt-verdict, qopt-replay) run inside target
+The libraries (qopt-protocol, qopt-collector-core, both starters, qopt-verdict, qopt-replay, qopt-scenario) run inside target
 applications or are used by the services and must load on Java 17: class-file major version 61. The service side
 (every other module with classes) is compiled for Java 25: major version 69. Reads target/classes and
 target/test-classes of each module after a build (for example ./mvnw verify) and prints one line per module.
@@ -16,7 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 JAVA_17 = 61
 JAVA_25 = 69
 LIBRARIES = {"qopt-protocol", "qopt-collector-core", "qopt-spring-boot3-starter", "qopt-spring-boot4-starter",
-             "qopt-verdict", "qopt-replay"}
+             "qopt-verdict", "qopt-replay", "qopt-scenario"}
 
 
 def major_version(path):

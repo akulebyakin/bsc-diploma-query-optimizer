@@ -349,6 +349,10 @@ public class VerificationRepository {
         if (spec != null && spec.nPlusOne() != null) {
             evidence.put("nPlusOne", nPlusOneEvidence(e, spec, batchFormOf(result)));
         }
+        if (spec != null && spec.snapshotFile() != null) {
+            // ADR 0026: the same replay as a scenario document, to rerun headless with qopt-scenario
+            evidence.put("scenario", ScenarioExport.of(spec, result));
+        }
         evidence.put("repetitionsPerRun", e.repetitions());
         evidence.put("calibrationNanos", e.calibrationNanos());
         evidence.put("order", e.order());

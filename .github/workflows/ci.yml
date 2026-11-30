@@ -3,7 +3,7 @@
 #   Docker), the accessibility check (Playwright Chromium), JaCoCo with the 70 percent line gate per module,
 #   Checkstyle and SpotBugs, the class-file level of every module; coverage and test counts in the job summary; HTML
 #   reports as artifacts.
-# libraries-jdk17: the Java 17 libraries (protocol, collector, both starters, verdict, replay) built and tested,
+# libraries-jdk17: the Java 17 libraries (protocol, collector, both starters, verdict, replay, scenario) built and tested,
 #   integration tests included, on JDK 17, the oldest runtime of a target application (ADR 0020).
 # web: the React SPA in qopt-web: format, ESLint, types, contract types, component tests with V8 coverage and the
 #   70 percent line gate, demo build, Playwright end-to-end tests; coverage in the job summary; reports as artifacts.
@@ -72,7 +72,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           # libraries-jdk17 runs when a Java 17 library or a build file changed (nightly and manual runs: always)
-          libs_re='^(qopt-(protocol|collector-core|spring-boot3-starter|spring-boot4-starter|verdict|replay)/|pom\.xml$|\.mvn/|mvnw|config/|\.github/workflows/ci\.yml$)'
+          libs_re='^(qopt-(protocol|collector-core|spring-boot3-starter|spring-boot4-starter|verdict|replay|scenario)/|pom\.xml$|\.mvn/|mvnw|config/|\.github/workflows/ci\.yml$)'
           if [[ "$FULL" == true ]]; then
             libraries=true
             if [[ "$NIGHTLY" != true ]]; then
@@ -234,7 +234,7 @@ jobs:
       - name: Build and test the Java 17 libraries on JDK 17
         run: >-
           ./mvnw -B -ntp -Dqopt.build.jdk='[17,)'
-          -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay
+          -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay,qopt-scenario
           -am verify
       - name: Class-file level of the libraries (Java 17)
         run: python3 scripts/checks/check-class-versions.py
