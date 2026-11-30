@@ -474,7 +474,7 @@ class VerificationApiIT extends AbstractApiIT {
         assertThat(caches.getCache(CacheConfig.RECORDED_REQUESTS).get(suggestion.recommendationId())).isNotNull();
 
         assertStatementCount(mvc, statements, get("/api/v1/verifications/{id}/result", id)
-                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 9)
+                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 10) // 9 + further problems (ADR 0034)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verification.status").value("DONE"))
                 .andExpect(jsonPath("$.verification.verdict").value("IMPROVES"))

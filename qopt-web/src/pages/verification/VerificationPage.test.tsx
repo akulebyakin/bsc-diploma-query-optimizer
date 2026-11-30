@@ -78,6 +78,19 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(await screen.findByText(ERR.ERR19('F9E2-C033'))).toBeInTheDocument();
   });
 
+  it('points from a merged duplicate to the current suggestion and offers no decision (ADR 0034)', async () => {
+    const duplicate = db.suggestions.find((s) => s.id === 201);
+    if (duplicate) duplicate.mergedIntoId = 206;
+    renderApp('/projects/1/verifications/301', { as: 'tech.lead@example.org' });
+    const summary = await screen.findByRole('complementary', { name: 'Summary and decision' });
+    expect(await within(summary).findByText(I.I12, { exact: false })).toBeInTheDocument();
+    expect(within(summary).getByRole('link', { name: 'Open the current suggestion' })).toHaveAttribute(
+      'href',
+      '/projects/1/suggestions/206/verify',
+    );
+    expect(within(summary).queryByRole('button', { name: /Accept/ })).not.toBeInTheDocument();
+  });
+
   it('offers "Verify again with more runs" for an inconclusive result and blocks Accept', async () => {
     renderApp('/projects/1/verifications/302', { as: 'tech.lead@example.org' });
     expect(await screen.findByRole('link', { name: 'Verify again with more runs' })).toHaveAttribute(

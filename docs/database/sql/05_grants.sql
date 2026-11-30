@@ -27,7 +27,7 @@ REVOKE EXECUTE ON ALL PROCEDURES IN SCHEMA public FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mask_email(text), mask_full_name(text), current_platform_user_id() TO app_read;
 -- trigger functions are called by the triggers, which needs no EXECUTE grant for the caller
 
--- ================================================================ the three services (V14 to V16, ADR 0017)
+-- ================================================================ the three services (V14 to V16 and V20, ADR 0017)
 -- Group roles svc_api, svc_ingest, svc_worker; no default privileges: every new table is granted explicitly.
 -- ---------------------------------------------------------------- every service
 GRANT USAGE ON SCHEMA public TO svc_api, svc_ingest, svc_worker;
@@ -87,3 +87,9 @@ GRANT UPDATE (status) ON verification_run TO svc_api;
 GRANT EXECUTE ON FUNCTION refresh_endpoint_daily_stats() TO svc_worker;
 -- link to the Keycloak user (V16)
 GRANT SELECT (idp_subject), INSERT (idp_subject), UPDATE (idp_subject) ON user_account TO svc_api;
+-- further problems of a recommendation, append-only links; the worker's UPDATE on recommendation narrowed to the
+-- columns of its upsert and status change, so merged_into_id is set only by the migration (V20, ADR 0034)
+GRANT SELECT, INSERT ON recommendation_problem TO svc_worker;
+GRANT SELECT ON recommendation_problem TO svc_api;
+REVOKE UPDATE ON recommendation FROM svc_worker;
+GRANT UPDATE (problem_id, summary, before_sql, status) ON recommendation TO svc_worker;

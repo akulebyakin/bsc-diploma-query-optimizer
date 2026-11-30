@@ -7,6 +7,7 @@ import java.sql.Types;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -190,7 +191,9 @@ public class AnalysisRepository {
     /**
      * Stores the results of a new run in one transaction (V8 structure): the run row, problem upserts by key (ids and
      * status kept across runs), one {@code problem_detection} row with its evidence per detected problem, and
-     * recommendation upserts by key with their detail row. Open problems that this run did not detect become
+     * recommendation upserts by key with their detail row. A {@code CREATE_INDEX} recommendation is stored once per
+     * DDL (ADR 0034): its primary problem is the one with the largest total time in this run, the other problems with
+     * the same DDL are linked in {@code recommendation_problem}. Open problems that this run did not detect become
      * {@code NOT_DETECTED} and keep their earlier detections; a detected {@code NOT_DETECTED} problem is
      * {@code OPEN} again (procedure {@code complete_analysis_run}, called last in the same transaction). Returns the
      * stored run.
@@ -219,6 +222,17 @@ public class AnalysisRepository {
                 projectId, snapshotId, Timestamp.from(run.startedAt()), Timestamp.from(run.finishedAt()), run.statements(),
                 run.requests(), run.nPlusOneThreshold(), run.fullScanRowThreshold(), run.fullScanStatus(),
                 run.fullScanNote(), run.plansExplained(), run.plansFailed());
+        // CREATE_INDEX: the draft with the largest total time of each DDL is the primary problem (ADR 0034)
+        Map<String, ProblemDraft> primaryByDdl = new HashMap<>();
+        for (ProblemDraft draft : drafts) {
+            for (Recommendation r : draft.recommendations()) {
+                if (r.isIndex()) {
+                    primaryByDdl.merge(r.indexDdl(), draft, (a, b) ->
+                            b.problem().totalDurationNanos() > a.problem().totalDurationNanos() ? b : a);
+                }
+            }
+        }
+        Map<ProblemDraft, Long> problemIds = new IdentityHashMap<>();
         for (ProblemDraft draft : drafts) {
             Problem p = draft.problem();
             String problemKey = p.key();
@@ -254,8 +268,27 @@ public class AnalysisRepository {
                         VALUES (?, ?, ?, ?, ?, ?, ?)""",
                         problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter());
             }
+            problemIds.put(draft, problemId);
+        }
+        Map<String, Long> indexIds = new HashMap<>();
+        for (ProblemDraft draft : drafts) {
             for (Recommendation r : draft.recommendations()) {
-                saveRecommendation(projectId, problemId, problemKey, p, r);
+                if (!r.isIndex()) {
+                    saveRecommendation(projectId, problemIds.get(draft), draft.problem().key(), draft.problem(), r);
+                } else if (primaryByDdl.get(r.indexDdl()) == draft) {
+                    indexIds.put(r.indexDdl(), saveRecommendation(projectId, problemIds.get(draft),
+                            draft.problem().key(), draft.problem(), r));
+                }
+            }
+        }
+        for (ProblemDraft draft : drafts) {
+            for (Recommendation r : draft.recommendations()) {
+                if (r.isIndex() && primaryByDdl.get(r.indexDdl()) != draft) {
+                    jdbc.update("""
+                            INSERT INTO recommendation_problem (recommendation_id, problem_id, project_id)
+                            VALUES (?, ?, ?) ON CONFLICT DO NOTHING""",
+                            indexIds.get(r.indexDdl()), problemIds.get(draft), projectId);
+                }
             }
         }
         // problems found by this run become OPEN, earlier ones it did not find NOT_DETECTED (V10 procedure)
@@ -276,12 +309,13 @@ public class AnalysisRepository {
         jdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", status, recommendationId);
     }
 
-    private void saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
+    /** Upserts a recommendation with its detail row; returns its id. */
+    private long saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
         Long id = jdbc.queryForObject("""
                 INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, status, summary,
                                             before_sql)
                 VALUES (?, ?, ?, ?, 'UNVERIFIED', ?, ?)
-                ON CONFLICT (project_id, recommendation_key) DO UPDATE SET
+                ON CONFLICT (project_id, recommendation_key) DO UPDATE SET problem_id = EXCLUDED.problem_id,
                     summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql
                 RETURNING id""", Long.class,
                 projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql());
@@ -319,6 +353,7 @@ public class AnalysisRepository {
                         ps.setString(10, json.writeValueAsString(r.ormChanges() == null ? List.of() : r.ormChanges()));
                     });
         }
+        return id;
     }
 
     /** Id of a stored fingerprint; every fingerprint the analysis sees comes from stored statements. */
@@ -353,7 +388,7 @@ public class AnalysisRepository {
                         WHERE d.analysis_run_id = r.id AND p.type = 'FULL_SCAN' AND p.status <> 'NOT_DETECTED') AS fs,
                        (SELECT count(*) FROM recommendation c JOIN problem p ON p.id = c.problem_id
                         JOIN problem_detection d ON d.problem_id = p.id AND d.analysis_run_id = r.id
-                        WHERE p.status <> 'NOT_DETECTED') AS recs
+                        WHERE p.status <> 'NOT_DETECTED' AND c.merged_into_id IS NULL) AS recs
                 FROM analysis_run r WHERE r.project_id = ? ORDER BY r.id DESC LIMIT 1""",
                 (rs, n) -> new AnalysisRun(rs.getLong("id"), rs.getLong("project_id"),
                         rs.getTimestamp("started_at").toInstant(), rs.getTimestamp("finished_at").toInstant(),
@@ -392,8 +427,8 @@ public class AnalysisRepository {
     }
 
     /**
-     * Recommendations of the project (v_recommendation_overview, V11) with their detail row; each filter is ignored
-     * when null.
+     * Current recommendations of the project (v_recommendation_overview; merged duplicates left out, ADR 0034) with
+     * their detail row, by primary problem; each filter is ignored when null.
      */
     public List<Recommendation> recommendations(long projectId, Long problemId, String kind, String status) {
         return jdbc.query("""
@@ -412,7 +447,7 @@ public class AnalysisRepository {
                                    WHERE d.problem_id = c.problem_id
                                    ORDER BY d.analysis_run_id DESC LIMIT 1) ne ON true
                 LEFT JOIN query_fingerprint pf ON pf.id = ne.parent_fingerprint_id
-                WHERE c.project_id = ?
+                WHERE c.project_id = ? AND c.merged_into_id IS NULL
                   AND (?::bigint IS NULL OR c.problem_id = ?)
                   AND (?::text IS NULL OR c.kind = ?)
                   AND (?::text IS NULL OR c.status = ?)

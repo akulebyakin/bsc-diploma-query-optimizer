@@ -188,9 +188,14 @@ class DatabaseRulesIT extends AbstractMigratedDatabaseIT {
         // a rule of the table, so it holds even for the owner
         assertSqlState(() -> adminJdbc.update("UPDATE recommendation SET kind = 'QUERY_REWRITE' WHERE id = ?",
                 ids.recommendation()), "23514");
-        // writing the same kind is not a change; the analysis updates its recommendations across runs
-        assertThat(workerJdbc.update("UPDATE recommendation SET kind = 'CREATE_INDEX', summary = 'Index on last_name' "
+        // writing the same kind is not a change
+        assertThat(adminJdbc.update("UPDATE recommendation SET kind = 'CREATE_INDEX', summary = 'Index on last_name' "
                 + "WHERE id = ?", ids.recommendation())).isOne();
+        // the analysis updates its recommendations across runs, but only the columns of its upsert (V20, ADR 0034)
+        assertThat(workerJdbc.update("UPDATE recommendation SET summary = 'Index on last_name' WHERE id = ?",
+                ids.recommendation())).isOne();
+        assertSqlState(() -> workerJdbc.update("UPDATE recommendation SET kind = 'CREATE_INDEX' WHERE id = ?",
+                ids.recommendation()), "42501");
     }
 
     @Test

@@ -75,7 +75,7 @@ final class VerificationMapper {
         return new SuggestionInfo(s.id(), s.problemId(), s.problemTitle(), s.kind(), s.status(), s.title(),
                 s.verdict(), s.speedup(), s.lastVerificationId(), s.lastTestedAt(), s.change(), null, null,
                 s.changesData(), s.runningVerificationId(),
-                s.history().stream().map(VerificationMapper::toInfo).toList());
+                s.history().stream().map(VerificationMapper::toInfo).toList(), s.problemIds(), s.mergedIntoId());
     }
 
     static StatusChangeInfo toInfo(StatusChangeView h) {

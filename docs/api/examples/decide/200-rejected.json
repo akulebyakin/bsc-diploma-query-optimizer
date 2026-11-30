@@ -34,6 +34,8 @@
       "changedAt" : "2026-11-27T18:25:23.461083Z",
       "changedBy" : "D. D.",
       "reason" : "test data"
-    } ]
+    } ],
+    "problemIds" : [ 3 ],
+    "mergedIntoId" : null
   }
 }

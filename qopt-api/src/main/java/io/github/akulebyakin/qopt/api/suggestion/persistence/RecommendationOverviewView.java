@@ -65,6 +65,9 @@ public class RecommendationOverviewView {
     @Column(name = "requested_by")
     private String requestedBy;
 
+    @Column(name = "merged_into_id")
+    private Long mergedIntoId;
+
     protected RecommendationOverviewView() {
         // for JPA
     }
@@ -116,5 +119,10 @@ public class RecommendationOverviewView {
     /** Masked name of the user who requested the latest verification, e.g. "D. K.". */
     public String getRequestedBy() {
         return requestedBy;
+    }
+
+    /** Survivor this duplicate index recommendation was merged into (V20, ADR 0034); null for a current one. */
+    public Long getMergedIntoId() {
+        return mergedIntoId;
     }
 }

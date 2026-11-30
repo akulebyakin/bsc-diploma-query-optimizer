@@ -3,6 +3,16 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.5.0 - unreleased
+### Added
+- `problemIds` on `SuggestionSummary` and `Suggestion`: every problem a suggestion addresses, the primary problem
+  (`problemId`) first. The same index for several statement forms or endpoints is now one suggestion instead of one per
+  problem (ADR 0034, defect E2E-6); `getProblem` lists it under each of these problems.
+- `mergedIntoId` on `Suggestion`: the suggestion a duplicate was merged into by migration V20; null otherwise. Merged
+  duplicates are left out of `listSuggestions` and of `getProblem`; `getSuggestion` and verification results still
+  show them.
+- Error code `SUGGESTION_MERGED` (409): `startVerification` and `decide` refuse a merged duplicate.
+
 ## 0.4.0 - 2026-11-27
 ### Added
 - Error code `STATEMENT_CHANGES_DATA` (422): `startVerification` refuses a suggestion whose statement is not a read

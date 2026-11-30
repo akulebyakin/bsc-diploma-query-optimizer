@@ -1,10 +1,12 @@
+import { Link } from 'react-router';
 import { verdictSentence, verdicts } from '@/entities/suggestion';
 import { DecisionPanel } from '@/features/decide-suggestion';
 import type { VerificationResult } from '@/shared/api';
+import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
 import { formatMs, formatSpeedup } from '@/shared/lib/format';
-import { ButtonLink, Icon, MetricRow, Table, tableStyles } from '@/shared/ui';
+import { Banner, ButtonLink, Icon, MetricRow, Table, tableStyles } from '@/shared/ui';
 import { CertaintyChart } from './CertaintyChart';
 import { RunsChart } from './RunsChart';
 import styles from './VerificationResult.module.css';
@@ -142,12 +144,19 @@ export function VerificationResultView({
             before={String(r.before.queriesPerRequest)}
           />
         </dl>
-        {r.verdict === 'INCONCLUSIVE' ? (
+        {r.verdict === 'INCONCLUSIVE' && !r.suggestion.mergedIntoId ? (
           <ButtonLink to={paths.verify(projectId, r.suggestion.id)} variant="secondary">
             Verify again with more runs
           </ButtonLink>
         ) : null}
-        <DecisionPanel suggestion={r.suggestion} verdict={r.verdict} />
+        {r.suggestion.mergedIntoId ? (
+          <Banner tone="info">
+            {I.I12}{' '}
+            <Link to={paths.verify(projectId, r.suggestion.mergedIntoId)}>Open the current suggestion</Link>
+          </Banner>
+        ) : (
+          <DecisionPanel suggestion={r.suggestion} verdict={r.verdict} />
+        )}
         <p className={styles.safety}>
           <Icon name="shield-check" />
           The production database was not touched.

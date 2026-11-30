@@ -65,6 +65,7 @@ a path or query parameter (`size`, `projectId`).
 | `EMAIL_TAKEN` | 409 | The e-mail exists in the platform or in Keycloak, in any letter case | Use the existing account ([example](../examples/addUser/409-email-taken.json)) |
 | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account | Another administrator must do it ([example](../examples/deactivateUser/409-own-account.json)) |
 | `NO_SNAPSHOT` | 422 | The project has no database copy | Register one first (`addSnapshot`) |
+| `SUGGESTION_MERGED` | 409 | The suggestion is a duplicate index suggestion merged into another one (`mergedIntoId`, ADR 0034) | Do not retry; verify or decide the suggestion `mergedIntoId` instead |
 | `STATEMENT_CHANGES_DATA` | 422 | The suggestion's statement is not a read query (`changesData` is true); the replay runs read queries only (I-06) | Do not retry; such a suggestion cannot be verified by replay |
 | `NO_WORKLOAD` | 422 | No recorded request in the chosen period | Choose a longer period or use the application first ([example](../examples/startVerification/422-no-workload.json)) |
 | `SNAPSHOT_NOT_IN_FOLDER` | 422 | The file is not in the server folder, the name is invalid, or no folder is configured | Copy the dump into `QOPT_SNAPSHOT_DIR` and use its plain file name ([example](../examples/addSnapshot/422-not-in-folder.json)) |
