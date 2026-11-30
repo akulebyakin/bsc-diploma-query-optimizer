@@ -156,8 +156,10 @@ class QoptStarterIT {
 
         // US1.4, NFR4: no marker value anywhere in what left the application or in the log output, although the
         // duplicate-key error message of PostgreSQL quotes the e-mail
-        String everything = collector.batches.stream().map(StubCollectorServer.Received::body)
-                .collect(Collectors.joining("\n")) + "\n" + output.getAll();
+        // the stub collector's URL is logged at start-up and its random port may contain 4111 (seen: 41117), so it is
+        // masked before the checks
+        String everything = (collector.batches.stream().map(StubCollectorServer.Received::body)
+                .collect(Collectors.joining("\n")) + "\n" + output.getAll()).replace(collector.url(), "<collector url>");
         assertThat(everything).doesNotContain(QoptTestApplication.EMAIL, QoptTestApplication.CARD,
                 QoptTestApplication.LONG_TEXT, "secret", "example.org", "confidential");
         // start of the card number; not inside another number, so timestamps such as ...84111 do not match

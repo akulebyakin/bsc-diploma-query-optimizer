@@ -3,7 +3,7 @@
 #   Docker), the accessibility check (Playwright Chromium), JaCoCo with the 70 percent line gate per module,
 #   Checkstyle and SpotBugs, the class-file level of every module; coverage and test counts in the job summary; HTML
 #   reports as artifacts.
-# libraries-jdk17: the Java 17 libraries (protocol, collector, both starters, verdict, replay) built and tested,
+# libraries-jdk17: the Java 17 libraries (protocol, collector, both starters, verdict, replay, scenario) built and tested,
 #   integration tests included, on JDK 17, the oldest runtime of a target application (ADR 0020).
 # web: the React SPA in qopt-web: format, ESLint, types, contract types, component tests with V8 coverage and the
 #   70 percent line gate, demo build, Playwright end-to-end tests; coverage in the job summary; reports as artifacts.
@@ -24,9 +24,8 @@
 # (chromium project), observability, system, secret-scan, database-scripts, libraries-jdk17 (only when a Java 17
 # library or a build file changed) and, on main, the SonarQube gate as a step of java. The nightly schedule and a manual
 # run add the nightly set: mutation, the adaptive UI on 11 devices, dependency-scan and image-scan (libraries-jdk17
-# always). The heavy jobs (libraries-jdk17, system, mutation, the two scans) wait for java and web and are skipped when
-# one of them fails.
-# a step of java. Runs on main queue and are never cancelled; deploy.yml starts only after a successful run on main.
+# always). Every job needs only changes, so the two runners take the jobs of a run in parallel and java (the longest)
+# overlaps with the rest. Runs on main queue and are never cancelled; deploy.yml starts only after a successful run on main.
 # All jobs run on the self-hosted runners labelled hetzner-ci (docs/testing/README.md: what the runner keeps between
 # jobs, so no job uses the cache action).
 name: ci
@@ -72,7 +71,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           # libraries-jdk17 runs when a Java 17 library or a build file changed (nightly and manual runs: always)
-          libs_re='^(qopt-(protocol|collector-core|spring-boot3-starter|spring-boot4-starter|verdict|replay)/|pom\.xml$|\.mvn/|mvnw|config/|\.github/workflows/ci\.yml$)'
+          libs_re='^(qopt-(protocol|collector-core|spring-boot3-starter|spring-boot4-starter|verdict|replay|scenario)/|pom\.xml$|\.mvn/|mvnw|config/|\.github/workflows/ci\.yml$)'
           if [[ "$FULL" == true ]]; then
             libraries=true
             if [[ "$NIGHTLY" != true ]]; then
@@ -221,8 +220,8 @@ jobs:
           if-no-files-found: warn
   libraries-jdk17:
     name: libraries on JDK 17 (unit, integration, coverage, static analysis)
-    needs: [changes, java, web]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.full == 'true' && needs.changes.outputs.libraries == 'true' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.libraries == 'true' }}
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 30
     steps:
@@ -234,7 +233,7 @@ jobs:
       - name: Build and test the Java 17 libraries on JDK 17
         run: >-
           ./mvnw -B -ntp -Dqopt.build.jdk='[17,)'
-          -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay
+          -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay,qopt-scenario
           -am verify
       - name: Class-file level of the libraries (Java 17)
         run: python3 scripts/checks/check-class-versions.py
@@ -359,8 +358,8 @@ jobs:
           retention-days: 14
   mutation:
     name: mutation (PIT, core logic)
-    needs: [changes, java, web]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
     steps:
@@ -463,8 +462,8 @@ jobs:
   #   qopt-web (fails on high or critical advisories).
   dependency-scan:
     name: dependency-scan (Dependency-Check, licences, npm audit)
-    needs: [changes, java, web]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
     # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
     continue-on-error: true
     runs-on: [self-hosted, linux, hetzner-ci]
@@ -510,8 +509,8 @@ jobs:
   #   CRITICAL findings that have a fix.
   image-scan:
     name: image-scan (Trivy)
-    needs: [changes, java, web]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
     # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
     continue-on-error: true
     runs-on: [self-hosted, linux, hetzner-ci]
@@ -534,8 +533,8 @@ jobs:
   #   starts the stack under its own project name, runs the test and tears the stack down; service logs on failure.
   system:
     name: system (compose stack, Keycloak sign-in, Playwright)
-    needs: [changes, java, web]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.full == 'true' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.full == 'true' }}
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
     steps:
