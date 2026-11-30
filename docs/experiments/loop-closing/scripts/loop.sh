@@ -2,8 +2,9 @@
 # loop.sh setup | n-plus-one | full-scan
 # One loop-closing case per problem type (README.md of this folder): detect, suggest, verify, decide, apply the fix
 # in PetClinic, analyse again. Talks to qopt-api with the bearer token of the Keycloak client qopt-scripts.
-# Saved: one JSON file per step in results/<case>/ (ids, statuses, verdicts, numbers; never the access key, which
-# stays in $LOOP_WORK). Settings: LOOP_RUNS (measured runs per variant, default 20), LOOP_ROUNDS (load rounds,
+# Saved: one JSON file per step in results/<case>/<start time>/ (ids, statuses, verdicts, numbers; never the access
+# key, which stays in $LOOP_WORK). Settings: LOOP_RUNS (measured runs per variant of each attempt, default "20 40": an
+# INCONCLUSIVE verdict is verified again with more runs, as the result page suggests), LOOP_ROUNDS (load rounds,
 # default 3), LOOP_ANALYSIS_WINDOW (must equal the worker's QOPT_ANALYSIS_WINDOW given to platform.sh, default 2m).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -11,7 +12,7 @@ repo=$(cd "$here/../../../.." && pwd)
 work=${LOOP_WORK:-$repo/private/loop-closing}
 results=${LOOP_RESULTS:-$here/../results}
 api=http://localhost:8088/api/v1
-runs=${LOOP_RUNS:-20}
+runs=${LOOP_RUNS:-20 40}
 rounds=${LOOP_ROUNDS:-3}
 window=${LOOP_ANALYSIS_WINDOW:-2m}
 runner=${LOOP_RUNNER_EMAIL:-loop-runner@example.org}
@@ -33,7 +34,8 @@ call() { # call <method> <path> [json body]; prints the body, fails on a status 
   cat "$out"; rm -f "$out"
 }
 
-save() { mkdir -p "$results/$case"; jq . > "$results/$case/$1.json"; }
+started=$(date -u +%Y-%m-%dT%H%M)
+save() { mkdir -p "$results/$case/$started"; jq . > "$results/$case/$started/$1.json"; }
 
 seconds() { case $1 in *m) echo $(( ${1%m} * 60 ));; *s) echo "${1%s}";; *h) echo $(( ${1%h} * 3600 ));; esac; }
 
@@ -61,28 +63,40 @@ record_load() { # record_load <key> <batch fetch size> <label>
   "$here/petclinic.sh" stop
 }
 
-verify_and_decide() { # verify_and_decide <suggestion> <snapshot>; prints the verdict
-  local options workload v status result verdict
+verify_and_decide() { # verify_and_decide <suggestion> <snapshot>; prints the final verdict
+  local verdict=none attempt=0 n
+  for n in $runs; do
+    attempt=$((attempt + 1))
+    verdict=$(verify_once "$1" "$2" "$n" "$attempt")
+    log "attempt $attempt ($n runs): $verdict"
+    [[ $verdict == INCONCLUSIVE ]] || break
+  done
+  if [[ $verdict == IMPROVES ]]; then
+    call POST "/suggestions/$1/decision" '{"decision":"ACCEPT","expectedStatus":"VERIFIED"}' \
+      | jq '{id, status, history: [.history[] | {oldStatus, newStatus}]}' | save "decision"
+  fi
+  echo "$verdict"
+}
+
+verify_once() { # verify_once <suggestion> <snapshot> <runs> <attempt>; prints the verdict or the final status
+  local options workload v status result
   options=$(call GET "/suggestions/$1/verification-options")
   workload=$(jq -r '[.workloads[] | select(.requests > 0)][0].id' <<< "$options")
   v=$(call POST "/suggestions/$1/verifications" \
-    "{\"snapshotId\":$2,\"workloadId\":\"$workload\",\"repetitions\":$runs}" | jq -r .id)
-  log "verification $v of suggestion $1 started ($runs runs, workload $workload)"
+    "{\"snapshotId\":$2,\"workloadId\":\"$workload\",\"repetitions\":$3}" | jq -r .id)
+  log "verification $v of suggestion $1 started ($3 runs, workload $workload)"
   for _ in $(seq 600); do
     status=$(call GET "/verifications/$v" | jq -r .status)
     [[ $status =~ ^(DONE|FAILED|REFUSED|CANCELLED)$ ]] && break
     sleep 3
   done
-  call GET "/verifications/$v" | save "verification-$1"
-  if [[ $status != DONE ]]; then log "verification $v ended $status"; echo "$status"; return; fi
+  call GET "/verifications/$v" | jq '{id, status, verdict, repetitions, requestedAt, startedAt, finishedAt,
+    failureReason}' | save "verification-$4"
+  if [[ $status != DONE ]]; then echo "$status"; return; fi
   result=$(call GET "/verifications/$v/result")
   jq '{verdict, ratio, ciLower, ciUpper, baselineCv, cvLimit, before, after, conditions,
-       measuredRuns: (.measurements | length)}' <<< "$result" | save "result-$1"
-  verdict=$(jq -r .verdict <<< "$result")
-  if [[ $verdict == IMPROVES ]]; then
-    call POST "/suggestions/$1/decision" '{"decision":"ACCEPT","expectedStatus":"VERIFIED"}' | save "decision-$1"
-  fi
-  echo "$verdict"
+       measuredRuns: (.measurements | length)}' <<< "$result" | save "result-$4"
+  jq -r .verdict <<< "$result"
 }
 
 new_project() { # new_project <name>; prints the id, keeps the key in $work
