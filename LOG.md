@@ -885,3 +885,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/.../user/service/AccountSignIn.java`, `AccountSignInTest.java`, `BearerTokenIT.java`, `docs/api/guides/authentication.md`, `docs/decisions/0037-scripts-account-linked-to-a-person.md`, `PLAN.md`, `LOG.md`.
 - Next: T4 continues with this fix merged into its branch.
 - Open questions: none.
+
+## 2026-11-30 - writing role (shorter adaptive UI documentation)
+- Done: `docs/adaptive-ui/README.md` shortened from 183 to about 125 lines for human readers: shorter prose, compact tables, one results paragraph (final Linux run of 2026-11-25), shorter limitations. Breakpoints, screenshots, Figma node ids and the anchor `#where-each-requirement-is-met` (linked from `docs/ux/figma.md`) are kept. Dropped details remain in git history and `LOG.md`.
+- Files: `docs/adaptive-ui/README.md`, `LOG.md`.
+- Next: none.
+- Open questions: none.
