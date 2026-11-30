@@ -937,3 +937,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
   If not, the same variables go into the cloud environment's settings (owner).
 - Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
+
+## 2026-11-30 - coding role (red CI runs on main: system test ports, IngestIT row count)
+- Found (analysis in pull request #241, `docs/backend/criterion-status.md` section 3): job `system` fails on every run on runner `hetzner-ci-2` because host port 127.0.0.1:28190 is already allocated on the shared host; `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` asserted an absolute row count that depends on how many `await()` polls run before the key-rotation event is consumed.
+- Done: `scripts/system/system-test.sh` checks the three host ports (a listener answers, or a container publishes the port) and moves to the next block of 1000 up to four times; `IngestIT` counts the rows before the last two requests and expects exactly one more after them, and checks that the old key stays refused.
+- Checked: the port selection with a listener on 28090 and a stub `docker` that reports 29090 published (picks 30088); `bash -n`. Not run here: `IngestIT` and the system test (no Docker and no JDK 25 in this session); the pull request carries the label `full-ci`.
+- Files: `scripts/system/system-test.sh`, `qopt-ingest/src/test/java/io/github/akulebyakin/qopt/ingest/IngestIT.java`, `LOG.md`.
+- Next: owner checks what holds port 28190 on the CI host; `scripts/docker/stack-smoke.sh` and `scripts/testing/load/run.sh` take fixed ports the same way and could reuse the check.
+- Open questions: none.
