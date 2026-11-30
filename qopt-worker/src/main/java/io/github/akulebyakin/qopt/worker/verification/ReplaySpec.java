@@ -15,10 +15,13 @@ import io.github.akulebyakin.qopt.protocol.ParamShape;
  * @param recordedExecutions how many executions of the statement were recorded
  * @param latencyNanos       latency added before every replayed statement ({@code verification_run.latency_ms})
  * @param nPlusOne           for an {@code N_PLUS_ONE_FIX}: the parent statement and the fix; null for other kinds
+ * @param scenarioVersionId  stored scenario version the job runs instead of the defaults (ADR 0042); null without
+ * @param scenarioDocument   text of that version's document; null without
  */
 public record ReplaySpec(long verificationId, String kind, String indexDdl, String beforeSql, List<ParamShape> shapes,
                          String snapshotFile, int repetitions, int warmupRuns, long orderSeed, long synthesisSeed,
-                         long shapeExecutions, long recordedExecutions, long latencyNanos, NPlusOne nPlusOne) {
+                         long shapeExecutions, long recordedExecutions, long latencyNanos, NPlusOne nPlusOne,
+                         Long scenarioVersionId, String scenarioDocument) {
 
     /**
      * The N+1 part of a spec (T1, ADR 0035): the child statement is {@code beforeSql}; the parent statement is the most
@@ -49,6 +52,24 @@ public record ReplaySpec(long verificationId, String kind, String indexDdl, Stri
         if (latencyNanos < 0) {
             throw new IllegalArgumentException("latency must not be negative");
         }
+        if ((scenarioVersionId == null) != (scenarioDocument == null)) {
+            throw new IllegalArgumentException("a scenario version comes with its document");
+        }
+    }
+
+    /** Without a stored scenario version. */
+    public ReplaySpec(long verificationId, String kind, String indexDdl, String beforeSql, List<ParamShape> shapes,
+                      String snapshotFile, int repetitions, int warmupRuns, long orderSeed, long synthesisSeed,
+                      long shapeExecutions, long recordedExecutions, long latencyNanos, NPlusOne nPlusOne) {
+        this(verificationId, kind, indexDdl, beforeSql, shapes, snapshotFile, repetitions, warmupRuns, orderSeed,
+                synthesisSeed, shapeExecutions, recordedExecutions, latencyNanos, nPlusOne, null, null);
+    }
+
+    /** The same spec running the given stored scenario version. */
+    public ReplaySpec withScenario(long versionId, String document) {
+        return new ReplaySpec(verificationId, kind, indexDdl, beforeSql, shapes, snapshotFile, repetitions,
+                warmupRuns, orderSeed, synthesisSeed, shapeExecutions, recordedExecutions, latencyNanos, nPlusOne,
+                versionId, document);
     }
 
     /** Without latency and without an N+1 part. */

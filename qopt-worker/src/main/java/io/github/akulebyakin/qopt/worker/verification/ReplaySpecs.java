@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * shapes of the recommendation's statement (bind values are never recorded, NFR4). The shapes are the combination
  * that the most recorded executions had, the newest on a tie: one atypical last request (an empty search, a NULL, a
  * leading wildcard) no longer decides what is measured or refused (defect E2E-3). For an N+1 fix it also reads the
- * parent statement and the fix (ADR 0035).
+ * parent statement and the fix (ADR 0035), and the stored scenario version the job runs, if any (ADR 0042).
  */
 @Repository
 class ReplaySpecs {
@@ -38,11 +38,13 @@ class ReplaySpecs {
     ReplaySpec load(long verificationId) {
         List<ReplaySpec> specs = jdbc.query("""
                 SELECT r.kind, i.index_ddl, r.before_sql, s.file_name, v.repetitions, v.warmup_runs, v.order_seed,
-                       v.synthesis_seed, v.latency_ms, sh.params, sh.executions, sh.recorded
+                       v.synthesis_seed, v.latency_ms, sh.params, sh.executions, sh.recorded,
+                       v.scenario_version_id, sv.document::text AS scenario_document
                 FROM verification_run v
                 JOIN recommendation r ON r.id = v.recommendation_id
                 JOIN database_snapshot s ON s.id = v.snapshot_id
                 LEFT JOIN index_recommendation i ON i.recommendation_id = r.id
+                LEFT JOIN scenario_version sv ON sv.id = v.scenario_version_id
                 LEFT JOIN LATERAL (
                     SELECT e.params::text AS params, count(*) AS executions, sum(count(*)) OVER () AS recorded
                     FROM statement_event e
@@ -55,12 +57,15 @@ class ReplaySpecs {
                 (rs, n) -> {
                     String params = rs.getString("params");
                     String kind = rs.getString("kind");
+                    long scenarioVersion = rs.getLong("scenario_version_id");
+                    Long scenarioVersionId = rs.wasNull() ? null : scenarioVersion;
                     return new ReplaySpec(verificationId, kind, rs.getString("index_ddl"),
                             rs.getString("before_sql"), params == null ? null : json.readValue(params, SHAPES),
                             rs.getString("file_name"), rs.getInt("repetitions"), rs.getInt("warmup_runs"),
                             rs.getLong("order_seed"), rs.getLong("synthesis_seed"), rs.getLong("executions"),
                             rs.getLong("recorded"), nanos(rs.getBigDecimal("latency_ms")),
-                            Recommendation.N_PLUS_ONE_FIX.equals(kind) ? nPlusOne(verificationId) : null);
+                            Recommendation.N_PLUS_ONE_FIX.equals(kind) ? nPlusOne(verificationId) : null,
+                            scenarioVersionId, scenarioVersionId == null ? null : rs.getString("scenario_document"));
                 }, verificationId);
         if (specs.isEmpty()) {
             throw new ReplayRefusedException("verification " + verificationId + " not found");
