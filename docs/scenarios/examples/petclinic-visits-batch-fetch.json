@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "PetClinic visits of the pets of an owner, @BatchSize(size = 32)",
+  "snapshot": { "file": "petclinic.dump" },
+  "change": {
+    "kind": "N_PLUS_ONE_FIX",
+    "parent": {
+      "sql": "select p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from pets p1_0 left join types t1_0 on t1_0.id=p1_0.type_id where p1_0.owner_id=? order by p1_0.name",
+      "shapes": [
+        { "index": 1, "jdbcType": "INTEGER", "isNull": false, "length": "NOT_APPLICABLE",
+          "leadingWildcard": false, "trailingWildcard": false }
+      ]
+    },
+    "childSql": "select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=? order by v1_0.visit_date",
+    "parentKey": { "childTable": "visits", "fkColumn": "pet_id", "parentTable": "pets" },
+    "batchForm": "ANY_ARRAY",
+    "batchSize": 32
+  },
+  "measurement": { "measuredRuns": 20, "latencyMs": 0.2 }
+}
