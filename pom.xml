@@ -39,26 +39,26 @@
 
     <!-- pinned versions (ADR 0007, ADR 0008) -->
     <spring-boot3.version>3.5.16</spring-boot3.version>
-    <spring-boot4.version>4.1.2</spring-boot4.version>
+    <spring-boot4.version>4.2.0</spring-boot4.version>
     <datasource-proxy.version>1.11.1</datasource-proxy.version>
     <commons-math3.version>3.6.1</commons-math3.version>
     <!-- JDBC boundary mocks in qopt-replay unit tests (issue #114); the version Spring Boot manages for the services -->
-    <mockito.version>5.23.0</mockito.version>
-    <junit.version>6.0.3</junit.version>
+    <mockito.version>5.25.0</mockito.version>
+    <junit.version>6.1.3</junit.version>
     <assertj.version>3.27.7</assertj.version>
     <!-- property-based tests (issue #115), run by Surefire on the JUnit Platform next to Jupiter. 1.9.3 rather
          than 1.10.x: the 1.10 line prints a message addressed to automated agents into every test log -->
     <jqwik.version>1.9.3</jqwik.version>
     <testcontainers.version>2.0.5</testcontainers.version>
-    <postgresql.version>42.7.14</postgresql.version>
+    <postgresql.version>42.7.15</postgresql.version>
 
-    <maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
-    <maven-surefire-plugin.version>3.5.4</maven-surefire-plugin.version>
-    <maven-enforcer-plugin.version>3.6.2</maven-enforcer-plugin.version>
+    <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+    <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+    <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
     <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
-    <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
-    <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
-    <maven-install-plugin.version>3.1.4</maven-install-plugin.version>
+    <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
+    <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+    <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
     <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
 
     <!-- mutation testing (issue #116): not bound to the lifecycle; modules with targets set pit.skip=false -->
@@ -66,19 +66,19 @@
     <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
     <pit.skip>true</pit.skip>
     <!-- coverage (issue #113): unit (*Test) and integration (*IT) data are merged per module; verify fails below the line ratio -->
-    <jacoco.version>0.8.14</jacoco.version>
+    <jacoco.version>0.8.16</jacoco.version>
     <!-- 80 percent of lines in every module (step B11; 70 percent before, with 80 already required of the services) -->
     <coverage.line.minimum>0.80</coverage.line.minimum>
     <!-- static analysis (issue #122): both run in verify and fail the build -->
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <checkstyle.version>12.3.1</checkstyle.version>
-    <spotbugs-maven-plugin.version>4.9.8.1</spotbugs-maven-plugin.version>
-    <spotbugs.version>4.9.8</spotbugs.version>
+    <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
+    <spotbugs.version>4.10.5</spotbugs.version>
     <!-- quality gates (ADR 0024, step B15): not bound to the lifecycle; the CI jobs sonar and dependency-scan call
          the goals explicitly (docs/testing/README.md, "Quality gates") -->
-    <sonar-maven-plugin.version>5.8.0.7211</sonar-maven-plugin.version>
+    <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
     <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
-    <license-maven-plugin.version>2.9.0</license-maven-plugin.version>
+    <license-maven-plugin.version>2.10.0</license-maven-plugin.version>
     <!-- SonarQube (ADR 0024, step B15). The two starters are deliberate per-Boot-line copies of the same code (ADR 0008:
          one starter per Spring Boot line, compiled against different Spring Boot APIs); the Boot 3 copy is left out of
          duplicate detection only, so each block counts once. Analysis, coverage and issues still include both. -->
@@ -140,7 +140,7 @@
       <dependency>
         <groupId>at.yawk.lz4</groupId>
         <artifactId>lz4-java</artifactId>
-        <version>1.11.4</version>
+        <version>1.14.1</version>
       </dependency>
       <dependency>
         <groupId>org.xerial.snappy</groupId>
