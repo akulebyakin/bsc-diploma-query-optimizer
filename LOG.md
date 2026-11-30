@@ -917,4 +917,4 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/testing/README.md`, `LOG.md`.
 - Next: after the merge, branch protection of `main` requires the status `attribution`; open pull requests need a
   manual run (workflow `attribution`, input `pr`) or a new push to get the status.
-- Open: `main` has ten older commits authored by an AI tool; they stay (no history rewrite).
+- Open: `main` has ten older commits whose author is an AI tool; they stay (no history rewrite).
