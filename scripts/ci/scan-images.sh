@@ -3,6 +3,7 @@
 #
 # Builds the images with scripts/docker/build-images.sh (or takes the images given as arguments) and scans each with
 # Trivy: vulnerabilities only, severity HIGH and CRITICAL, only findings that have a fixed version (--ignore-unfixed).
+# Accepted findings, each with a reason and an expiry date: .trivyignore.yaml.
 # Every image is scanned even when an earlier one fails; the exit code is 1 when any image has such a finding.
 #
 # Usage: scripts/ci/scan-images.sh                 build every image found by build-images.sh, then scan
@@ -41,7 +42,7 @@ fi
 mkdir -p "$CACHE_DIR" "$REPORT_DIR"
 trivy() {
   docker run --rm "${EXTRA[@]}" -v /var/run/docker.sock:/var/run/docker.sock -v "$CACHE_DIR:/root/.cache/trivy" \
-    "$TRIVY_IMAGE" "$@"
+    -v "$ROOT/.trivyignore.yaml:/trivyignore.yaml:ro" "$TRIVY_IMAGE" "$@"
 }
 
 trivy image --download-db-only --no-progress
@@ -51,7 +52,7 @@ for image in "${images[@]}"; do
   name="$(basename "${image%%:*}")"
   echo ">>> trivy ${image}"
   if trivy image --skip-db-update --no-progress --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-       --exit-code 1 --format table "$image" | tee "$REPORT_DIR/${name}.txt"; then
+       --ignorefile /trivyignore.yaml --exit-code 1 --format table "$image" | tee "$REPORT_DIR/${name}.txt"; then
     echo "${image}: no HIGH or CRITICAL finding with a fix"
   else
     failed+=("$image")

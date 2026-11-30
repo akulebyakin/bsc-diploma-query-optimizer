@@ -86,7 +86,7 @@
     <sonar.cpd.exclusions>**/qopt/boot3/**</sonar.cpd.exclusions>
     <!-- Findings accepted after review, one entry per rule and file, each with its reason (docs/testing/strategy.md
          section 13). Every other bug or vulnerability fails the quality gate. -->
-    <sonar.issue.ignore.multicriteria>sql1,sql2,sql3,sql4,csrf,enum,nullcol,nullapi1,nullapi2,div1,div2,interrupt,container,migration,testlambda</sonar.issue.ignore.multicriteria>
+    <sonar.issue.ignore.multicriteria>sql1,sql2,sql3,sql4,sql5,sql6,csrf,enum,csrfapi,xsrfcookie,nullcol,nullapi1,nullapi2,div1,div2,interrupt,container,migration,testlambda,testequals</sonar.issue.ignore.multicriteria>
     <!-- by design: EXPLAIN and replay of the captured application SQL (the purpose of the product), on a read-only or disposable connection; identifiers are quoted or matched against a fixed pattern, values are bound, ORDER BY comes from an enum -->
     <sonar.issue.ignore.multicriteria.sql1.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql1.ruleKey>
     <sonar.issue.ignore.multicriteria.sql1.resourceKey>**/ParameterSynthesizer.java</sonar.issue.ignore.multicriteria.sql1.resourceKey>
@@ -128,6 +128,24 @@
     <!-- test code: each assertion in the loop is expected to throw; the lambda contains one throwing call per expected failure -->
     <sonar.issue.ignore.multicriteria.testlambda.ruleKey>java:S5783</sonar.issue.ignore.multicriteria.testlambda.ruleKey>
     <sonar.issue.ignore.multicriteria.testlambda.resourceKey>**/replay/ReplayIT.java</sonar.issue.ignore.multicriteria.testlambda.resourceKey>
+    <!-- by design: JPQL of the problem and suggestion lists built from fixed fragments (class names of the result
+         records, filter clauses chosen by which criteria are set); every value is a bound parameter and ORDER BY comes
+         from the enum ProblemSort -->
+    <sonar.issue.ignore.multicriteria.sql5.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql5.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql5.resourceKey>**/ProblemSearchImpl.java</sonar.issue.ignore.multicriteria.sql5.resourceKey>
+    <sonar.issue.ignore.multicriteria.sql6.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql6.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql6.resourceKey>**/SuggestionSearchImpl.java</sonar.issue.ignore.multicriteria.sql6.resourceKey>
+    <!-- CSRF is switched off only in the filter chain for requests with a bearer token (stateless, the token is sent by
+         the client, never by the browser on its own); the browser chain with the session cookie keeps CSRF on -->
+    <sonar.issue.ignore.multicriteria.csrfapi.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.csrfapi.ruleKey>
+    <sonar.issue.ignore.multicriteria.csrfapi.resourceKey>**/api/security/SecurityConfig.java</sonar.issue.ignore.multicriteria.csrfapi.resourceKey>
+    <!-- the XSRF-TOKEN cookie must be readable by the application's JavaScript (double-submit pattern of Spring
+         Security); it is Secure and SameSite=Lax and holds no session -->
+    <sonar.issue.ignore.multicriteria.xsrfcookie.ruleKey>java:S3330</sonar.issue.ignore.multicriteria.xsrfcookie.ruleKey>
+    <sonar.issue.ignore.multicriteria.xsrfcookie.resourceKey>**/api/security/SecurityConfig.java</sonar.issue.ignore.multicriteria.xsrfcookie.resourceKey>
+    <!-- deliberate: the test checks that SqlArray.equals rejects an object of another type -->
+    <sonar.issue.ignore.multicriteria.testequals.ruleKey>java:S5845</sonar.issue.ignore.multicriteria.testequals.ruleKey>
+    <sonar.issue.ignore.multicriteria.testequals.resourceKey>**/ParameterSynthesizerSamplingTest.java</sonar.issue.ignore.multicriteria.testequals.resourceKey>
     <!-- vulnerability database of Dependency-Check; CI caches this directory between runs -->
     <dependency-check.data.directory>${user.home}/.cache/dependency-check</dependency-check.data.directory>
   </properties>
@@ -343,7 +361,7 @@
           Dependency vulnerability scan (ADR 0024). Not bound to the lifecycle; CI runs
             ./mvnw -B -ntp org.owasp:dependency-check-maven:aggregate
           Fails at CVSS 7.0 or higher. The NVD API key is read from the environment variable NVD_API_KEY (CI secret);
-          without a key the first database download takes much longer. Data directory: dependency-check.data.directory.
+          without a key (variable unset, not empty) the first database download takes much longer. Data directory: dependency-check.data.directory.
           The OSS Index analyzer needs an account and is off; npm packages are checked by `npm audit` in qopt-web, so
           the Node analyzers are off too. Suppressions, each with a reason: config/dependency-check/suppressions.xml.
         -->
@@ -354,6 +372,8 @@
           <configuration>
             <failBuildOnCVSS>7</failBuildOnCVSS>
             <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+            <!-- cisa.gov answers 403 to the CI runners (2026-11-29); the same file from CISA's own mirror on GitHub -->
+            <knownExploitedUrl>https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json</knownExploitedUrl>
             <dataDirectory>${dependency-check.data.directory}</dataDirectory>
             <suppressionFiles>
               <suppressionFile>${maven.multiModuleProjectDirectory}/config/dependency-check/suppressions.xml</suppressionFile>

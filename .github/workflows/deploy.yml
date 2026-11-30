@@ -8,8 +8,8 @@
 # mutation, dependency-scan and image-scan run nightly and on manual runs only (docs/testing/README.md, "CI on pull
 # requests and on main"); a nightly failure does not stop a deployment, it is seen in the nightly run.
 # A workflow_run trigger is read from the default branch only, so this file takes effect once it is on main.
-# TODO(ci-scans): the SonarQube step of java, dependency-scan, image-scan and database-scripts run with continue-on-error for
-# now (docs/testing/README.md, "CI on pull requests and on main"), so today they do not gate a deployment.
+# The SonarQube step of java, secret-scan and database-scripts gate a deployment (dependency-scan and image-scan run
+# nightly and do not).
 #
 # Jobs:
 #   images  builds qopt-api, qopt-ingest, qopt-worker, qopt-migrate and qopt-web with scripts/docker/build-images.sh

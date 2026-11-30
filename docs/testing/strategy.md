@@ -255,10 +255,13 @@ elsewhere still fails the gate.
 |---|---|---|
 | S2077 formatted SQL | `ParameterSynthesizer`, `SnapshotDatabase`, `FocusedWorkload`, `JdbcAnalysisDatabase` | replay and EXPLAIN of captured SQL on a read-only or disposable connection; identifiers quoted or checked, values bound |
 | S4502 CSRF, S5804 user enumeration | `qopt-ingest` `SecurityConfig` | stateless API-key service, no sessions or accounts (ADR 0017) |
+| S2077 formatted SQL | `ProblemSearchImpl`, `SuggestionSearchImpl` | JPQL from fixed fragments; values bound, ORDER BY from the enum `ProblemSort` |
+| S4502 CSRF, S3330 cookie without HttpOnly | `qopt-api` `SecurityConfig` | CSRF off only in the stateless bearer-token chain; `XSRF-TOKEN` must be readable by JavaScript (double-submit), Secure, SameSite=Lax |
 | S2259 null dereference | `ColumnInference`, `ProblemSecurityHandlers`, `CurrentUserJpaTransactionManager` | false positives |
 | S3518 division by zero | `Stats`, `BcaBootstrap` | floating-point; inputs validated positive |
 | S2142 swallowed interrupt | `BatchSender` | interrupt means flush; stops only when `running` is false |
 | S2095 resource not closed | `SnapshotDatabase` | owned and closed by the returned object |
 | S5998 regex recursion | `V7_1__normalize_workload_data` | applied migration, never edited; fixed where it runs on new data |
 | S5783 several throwing calls | `ReplayIT` | test code |
+| S5845 dissimilar types in an assertion | `ParameterSynthesizerSamplingTest` | checks that `SqlArray.equals` rejects another type |
 | duplication | `qopt-spring-boot3-starter` | ADR 0008: deliberate copy per Spring Boot line |

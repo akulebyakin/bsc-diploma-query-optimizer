@@ -44,10 +44,12 @@ fast answer; the full suite runs on every merge to `main`.
 - A new push cancels the older PR run; runs on `main` queue and are never cancelled.
 - Every job needs only `changes`: with two runners (`hetzner-ci`, `hetzner-ci-2`) the heavy jobs run alongside `java`;
   a red `java` still fails the run. `deploy.yml` runs only after a green run on `main`.
-- SonarQube, `dependency-scan`, `image-scan` and `database-scripts` currently run with `continue-on-error`
-  (`TODO(ci-scans)` in `ci.yml`): they report but do not block.
-- `secret-scan` blocks. History findings that were checked and are not secrets (expired load-test tokens, host names
-  with a port, an image tag, a test subject) are allowlisted one by one in `.gitleaks.toml`.
+- SonarQube, `dependency-scan`, `image-scan`, `database-scripts` and `secret-scan` block. The Sonar summary lists every
+  open bug and vulnerability (rule, file, line); accepted findings are in `pom.xml` (strategy.md 13.3) and
+  `.trivyignore.yaml` (with reason and expiry). History findings of `secret-scan` that were checked and are not secrets
+  (expired load-test tokens, host names with a port, an image tag, a test subject) are allowlisted one by one in
+  `.gitleaks.toml`. Without the secret `NVD_API_KEY` Dependency-Check downloads the NVD data without a key (slower the
+  first time per runner).
 - Speed: each runner keeps Maven, npm, Sonar, NVD, Trivy and Docker caches between jobs. PRs build with `-T 1C`
   without JaCoCo and integration tests; the full Java set runs with `-T 2` (18 min 49 s → 13 min 34 s, peak memory
   6.4 of 8 GB, printed in the job summary).

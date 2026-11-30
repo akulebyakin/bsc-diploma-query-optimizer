@@ -1011,3 +1011,22 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `scripts/system/system-test.sh`, `qopt-ingest/src/test/java/io/github/akulebyakin/qopt/ingest/IngestIT.java`, `LOG.md`.
 - Next: owner checks what holds port 28190 on the CI host; `scripts/docker/stack-smoke.sh` and `scripts/testing/load/run.sh` take fixed ports the same way and could reuse the check.
 - Open questions: none.
+
+## 2026-11-30 - coding role (ci-scans: Sonar, Dependency-Check, Trivy, database-scripts)
+- Causes: Dependency-Check got an empty `NVD_API_KEY` (secret not set) and a 403 from cisa.gov for the KEV list; Trivy
+  found CVE-2026-54399 (HIGH) in httpcore5 5.3.6 shaded inside docker-java-transport-zerodep 3.7.1 (latest release,
+  brought by Testcontainers for the snapshot container, ADR 0007); the Sonar gate had reliability E (14 bugs) and
+  security D (12 vulnerabilities); database-scripts already passed.
+- Done: empty key unset before the scan; KEV list from CISA's mirror on GitHub (`knownExploitedUrl`); `.trivyignore.yaml`
+  with the CVE, its reason and expiry 2027-02-28; `sonar-gate.sh` lists the open bugs and vulnerabilities. Fixed in code:
+  Kafka producer factories take serializer suppliers (S2095, api and ingest), null-safe reference in
+  `ApiExceptionHandler`, null user in `PlatformOidcUserService`, `Optional` in `VerificationService`, ids of
+  `IngestRepository` and `AnalysisRepository`, `BindException` property in both starters, session of
+  `RestoredAnalysisDatabase`. Accepted with reasons (pom.xml, strategy.md 13.3): S2077 in the two JPQL list queries,
+  S4502/S3330 in `qopt-api` `SecurityConfig`, S5845 in one test. `continue-on-error` removed from the Sonar step,
+  dependency-scan, image-scan and database-scripts.
+- Not checked yet: the full run of the branch after these fixes. The adaptive UI test fails on iphone-15 for SCR-09
+  (four screenshots); it runs only nightly and is not part of this change.
+- Files: `pom.xml`, `.trivyignore.yaml`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`,
+  `scripts/ci/sonar-gate.sh`, `scripts/ci/scan-images.sh`, nine Java files, `docs/testing/README.md`,
+  `docs/testing/strategy.md`, `LOG.md`.

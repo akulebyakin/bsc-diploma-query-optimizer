@@ -47,9 +47,9 @@ public class KafkaConfig {
 
     @Bean
     KafkaTemplate<String, QoptEvent> eventTemplate(KafkaProperties kafka, JsonMapper json) {
-        JacksonJsonSerializer<QoptEvent> values = new JacksonJsonSerializer<QoptEvent>(json).noTypeInfo();
-        var factory = new DefaultKafkaProducerFactory<>(kafka.buildProducerProperties(), new StringSerializer(),
-                values);
+        // suppliers: every producer gets its own serializers and closes them with itself
+        var factory = new DefaultKafkaProducerFactory<String, QoptEvent>(kafka.buildProducerProperties(),
+                StringSerializer::new, () -> new JacksonJsonSerializer<QoptEvent>(json).noTypeInfo());
         KafkaTemplate<String, QoptEvent> template = new KafkaTemplate<>(factory);
         template.setObservationEnabled(true);
         return template;
@@ -76,13 +76,13 @@ public class KafkaConfig {
      * the event as JSON.
      */
     static KafkaTemplate<Object, Object> deadLetterTemplate(KafkaProperties kafka, JsonMapper json) {
-        Map<Class<?>, Serializer<?>> byType = Map.of(
-                byte[].class, new ByteArraySerializer(),
-                QoptEvent.class, new JacksonJsonSerializer<QoptEvent>(json).noTypeInfo());
+        // suppliers: every producer gets its own serializers and closes them with itself
         var factory = new DefaultKafkaProducerFactory<Object, Object>(kafka.buildProducerProperties(),
-                new DelegatingByTypeSerializer(Map.of(String.class, new StringSerializer(),
+                () -> new DelegatingByTypeSerializer(Map.of(String.class, new StringSerializer(),
                         byte[].class, new ByteArraySerializer())),
-                new DelegatingByTypeSerializer(byType, true));
+                () -> new DelegatingByTypeSerializer(Map.<Class<?>, Serializer<?>>of(
+                        byte[].class, new ByteArraySerializer(),
+                        QoptEvent.class, new JacksonJsonSerializer<QoptEvent>(json).noTypeInfo()), true));
         return new KafkaTemplate<>(factory);
     }
 
