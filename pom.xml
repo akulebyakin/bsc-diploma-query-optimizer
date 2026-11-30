@@ -337,7 +337,7 @@
           Dependency vulnerability scan (ADR 0024). Not bound to the lifecycle; CI runs
             ./mvnw -B -ntp org.owasp:dependency-check-maven:aggregate
           Fails at CVSS 7.0 or higher. The NVD API key is read from the environment variable NVD_API_KEY (CI secret);
-          without a key the first database download takes much longer. Data directory: dependency-check.data.directory.
+          without a key (variable unset, not empty) the first database download takes much longer. Data directory: dependency-check.data.directory.
           The OSS Index analyzer needs an account and is off; npm packages are checked by `npm audit` in qopt-web, so
           the Node analyzers are off too. Suppressions, each with a reason: config/dependency-check/suppressions.xml.
         -->
@@ -348,6 +348,8 @@
           <configuration>
             <failBuildOnCVSS>7</failBuildOnCVSS>
             <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+            <!-- cisa.gov answers 403 to the CI runners (2026-11-29); the same file from CISA's own mirror on GitHub -->
+            <knownExploitedUrl>https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json</knownExploitedUrl>
             <dataDirectory>${dependency-check.data.directory}</dataDirectory>
             <suppressionFiles>
               <suppressionFile>${maven.multiModuleProjectDirectory}/config/dependency-check/suppressions.xml</suppressionFile>

@@ -410,8 +410,6 @@ jobs:
   database-scripts:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
-    continue-on-error: true
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 10
     steps:
@@ -465,8 +463,6 @@ jobs:
     name: dependency-scan (Dependency-Check, licences, npm audit)
     needs: [changes, java, web]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
-    # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
-    continue-on-error: true
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 60
     steps:
@@ -483,7 +479,10 @@ jobs:
       - name: OWASP Dependency-Check (fails at CVSS 7.0 or higher)
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: ./mvnw -B -ntp org.owasp:dependency-check-maven:aggregate
+        # an empty key (secret not set) is rejected by the NVD client; unset, the plugin downloads without a key
+        run: |
+          [[ -n "$NVD_API_KEY" ]] || unset NVD_API_KEY
+          ./mvnw -B -ntp org.owasp:dependency-check-maven:aggregate
       - name: Licence report (fails on a licence outside the allow list)
         run: ./mvnw -B -ntp org.codehaus.mojo:license-maven-plugin:aggregate-add-third-party
       # The gate covers what ships in the qopt-web image (production dependencies). The development tooling (test
@@ -512,8 +511,6 @@ jobs:
     name: image-scan (Trivy)
     needs: [changes, java, web]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.full == 'true' && needs.changes.outputs.nightly == 'true' }}
-    # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
-    continue-on-error: true
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
     steps:
