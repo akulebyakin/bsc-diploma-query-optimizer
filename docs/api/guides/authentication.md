@@ -71,7 +71,7 @@ sequenceDiagram
   S->>A: GET /api/v1/projects, Authorization: Bearer access_token
   A->>K: JWK set (cached) to check the signature
   A->>A: Check issuer, expiry and azp = qopt-scripts
-  A->>DB: Account of QOPT_SCRIPTS_ACCOUNT_EMAIL (linked to the service account on first use), active?
+  A->>DB: Account of QOPT_SCRIPTS_ACCOUNT_EMAIL (also if a person is linked to it), active?
   A-->>S: 200, or 401 UNAUTHENTICATED / 403 ACCOUNT_DEACTIVATED
 ```
 

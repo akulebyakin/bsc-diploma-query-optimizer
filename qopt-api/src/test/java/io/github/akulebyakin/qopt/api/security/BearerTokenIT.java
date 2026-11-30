@@ -44,6 +44,27 @@ class BearerTokenIT extends AbstractApiIT {
     }
 
     @Test
+    void aScriptTokenActsAsItsAccountAlsoWhenAPersonIsLinkedToIt() throws Exception {
+        // addUser links every new account to its own Keycloak user at once; the documented setup (an account added by
+        // an administrator, its e-mail in QOPT_SCRIPTS_ACCOUNT_EMAIL) answered 401 before ADR 0037
+        UUID previous = ApiDatabase.adminJdbc().queryForObject(
+                "SELECT idp_subject FROM user_account WHERE email = ?", UUID.class, SCRIPTS_ACCOUNT_EMAIL);
+        UUID person = UUID.randomUUID();
+        ApiDatabase.adminJdbc().update("UPDATE user_account SET idp_subject = ? WHERE email = ?", person,
+                SCRIPTS_ACCOUNT_EMAIL);
+        try {
+            HttpResponse<String> session = get("/api/v1/session", scriptsToken());
+
+            assertThat(session.statusCode()).isEqualTo(200);
+            assertThat(ApiDatabase.adminJdbc().queryForObject("SELECT idp_subject FROM user_account WHERE email = ?",
+                    UUID.class, SCRIPTS_ACCOUNT_EMAIL)).as("the person's link is kept").isEqualTo(person);
+        } finally {
+            ApiDatabase.adminJdbc().update("UPDATE user_account SET idp_subject = ? WHERE email = ?", previous,
+                    SCRIPTS_ACCOUNT_EMAIL);
+        }
+    }
+
+    @Test
     void aScriptTokenReadsTheSessionOfItsAccount() throws Exception {
         HttpResponse<String> session = get("/api/v1/session", scriptsToken());
 
