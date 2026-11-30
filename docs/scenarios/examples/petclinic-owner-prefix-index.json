@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "name": "PetClinic owner search by last-name prefix, text_pattern_ops index",
+  "snapshot": {
+    "file": "petclinic.dump"
+  },
+  "change": {
+    "kind": "CREATE_INDEX",
+    "ddl": "CREATE INDEX qopt_owners_last_name_pattern_idx ON owners (last_name text_pattern_ops)",
+    "statements": [
+      {
+        "sql": "select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape '\\'",
+        "shapes": [
+          {
+            "index": 1,
+            "jdbcType": "VARCHAR",
+            "isNull": false,
+            "length": "UP_TO_8",
+            "leadingWildcard": false,
+            "trailingWildcard": true
+          }
+        ]
+      }
+    ]
+  },
+  "measurement": {
+    "measuredRuns": 20,
+    "orderSeed": 20261130
+  },
+  "synthesis": {
+    "seed": 7
+  }
+}

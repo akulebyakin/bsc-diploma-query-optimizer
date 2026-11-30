@@ -87,7 +87,7 @@ class NPlusOneVerificationIT extends AbstractWorkerIT {
     }
 
     @Test
-    void theDetectedPetClinicNPlusOneIsReplayedFromItsStoredFixToAVerdict() {
+    void theDetectedPetClinicNPlusOneIsReplayedFromItsStoredFixToAVerdict() throws Exception {
         Verification v = detectAndQueue("0.200");
 
         assertThat(worker.run(v.id())).contains(VerificationStatus.DONE);
@@ -123,6 +123,16 @@ class NPlusOneVerificationIT extends AbstractWorkerIT {
                 .contains("child id read from parent column pets.id (foreign key visits.pet_id in the copy)");
         assertThat(evidence.path("change").asText()).contains("= any (?)").contains("at most 32 ids per statement");
         assertThat(evidence.path("afterPlans").get(1).path("label").asText()).isEqualTo("batch");
+
+        // ADR 0026: the stored scenario is a valid document of qopt-scenario that describes this replay
+        io.github.akulebyakin.qopt.scenario.Scenario scenario = io.github.akulebyakin.qopt.scenario.ScenarioReader
+                .read(evidence.path("scenario").toString());
+        assertThat(scenario.kind()).isEqualTo("N_PLUS_ONE_FIX");
+        assertThat(scenario.snapshotFile()).isEqualTo("petclinic.dump");
+        assertThat(scenario.nPlusOne().batchSize()).isEqualTo(32);
+        assertThat(scenario.nPlusOne().childSql()).isEqualTo(Rows.VISITS_SQL);
+        assertThat(scenario.measurement().latencyPerStatementNanos()).isEqualTo(200_000L);
+        assertThat(scenario.measurement().measuredRuns()).isEqualTo(10);
 
         // the verdict comes from qopt-verdict; this test does not presume its value
         assertThat(jdbc.queryForObject("SELECT verdict FROM verification_verdict WHERE verification_run_id = ?",
