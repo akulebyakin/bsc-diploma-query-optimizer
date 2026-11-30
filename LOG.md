@@ -920,3 +920,33 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-scenario/**`, `pom.xml`, `qopt-coverage/pom.xml`, `qopt-worker/{pom.xml,.../verification/ScenarioExport.java,.../verification/VerificationRepository.java}`, worker tests, `docs/scenarios/**`, `docs/decisions/0026-verification-scenario-documents.md`, `docs/database/design.md`, `.github/workflows/ci.yml`, `scripts/checks/check-class-versions.py`, `README.md`, `docs/testing/README.md`, `PLAN.md`, `LOG.md`.
 - Next: T3 (AI assistant, ADR 0027, Could); T2 stage 2 stays open in PLAN.md.
 - Open questions: none.
+## 2026-11-30 - coding role (attribution check)
+- Done: on the owner's request, a check that blocks the merge of a pull request with attribution to AI tools
+  (AGENTS.md, "Commits and branches"; ADR 0039). `scripts/ci/check_attribution.py` checks title, description, commit
+  authors, committers and messages, comments and reviews, and added lines (thesis, university rules, AGENTS.md exempt);
+  `.github/workflows/attribution.yml` runs it on pull request, comment and review events and sets the commit status
+  `attribution`. 13 unit tests. Tried on real pull requests: #198 passes; #233 fails on merge commit 3ab985c, whose
+  author and committer is an AI tool (not made by the coding role; it appeared on the branch on 2026-11-30).
+- Files: `scripts/ci/check_attribution.py`, `scripts/ci/test_check_attribution.py`,
+  `.github/workflows/attribution.yml`, `docs/decisions/0039-attribution-check-on-pull-requests.md`,
+  `docs/testing/README.md`, `LOG.md`.
+- Next: after the merge, branch protection of `main` requires the status `attribution`; open pull requests need a
+  manual run (workflow `attribution`, input `pr`) or a new push to get the status.
+- Open: `main` has ten older commits whose author is an AI tool; they stay (no history rewrite).
+
+## 2026-11-30 - coding role (git identity of agent sessions)
+- Found: the commits with an AI tool as author and committer (since 2026-11-25, UTC timestamps, SSH-signed and shown as
+  verified for that tool's GitHub account) come from cloud agent sessions, not from the local machine: the local git
+  config and every local worktree use the owner's identity.
+- Done: shared `.claude/settings.json` with `attribution` switched off (commit trailer, pull request footer, session
+  link) and `env` setting `GIT_AUTHOR_*`/`GIT_COMMITTER_*` to the owner's GitHub no-reply address; rule added to
+  AGENTS.md. On the owner's request the nine commits of open pull request #241 were rewritten to the owner's identity
+  (same tree, messages and dates) and the footer was removed from its description; older commits on `main` stay.
+- Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
+  If not, the same variables go into the cloud environment's settings (owner).
+- Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
+
+## 2026-11-30 - coding role (attribution check on a hosted runner)
+- Done: the job of `.github/workflows/attribution.yml` runs on `ubuntu-latest` instead of the self-hosted runners; it
+  takes seconds and its status waited 10-20 min behind full CI runs. Public repository, so hosted minutes are free.
+- Files: `.github/workflows/attribution.yml`, `docs/testing/README.md`, `LOG.md`.
