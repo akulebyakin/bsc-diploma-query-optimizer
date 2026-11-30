@@ -167,8 +167,6 @@ jobs:
       - name: SonarQube analysis and quality gate (reuses the classes and JaCoCo XML of the step above)
         id: sonar
         if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
-        # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
-        continue-on-error: true
         env:
           SONAR_START: never
         run: scripts/ci/sonar-gate.sh

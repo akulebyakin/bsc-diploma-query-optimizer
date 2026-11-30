@@ -61,9 +61,11 @@ A new push to a pull request cancels its older run; runs on `main` queue one aft
 The heavy jobs (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) wait for `java` and `web` and are
 skipped when one of them fails, so a broken build stops early and the runner takes the fast jobs first.
 `deploy.yml` starts only after a successful run on `main`. The label `full-ci` takes effect on the next push to the
-pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan`, `secret-scan`
-and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
-block a merge or a deployment.
+pull request. The SonarQube step, `dependency-scan`, `image-scan` and `database-scripts` block: the Sonar summary lists every open bug
+and vulnerability (rule, file, line), accepted findings are in `pom.xml` (docs/testing/strategy.md, section 13.3) and
+`.trivyignore.yaml` (each with a reason and an expiry date). Until its fix is merged, `secret-scan` runs with
+`continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`). Without the secret `NVD_API_KEY` Dependency-Check downloads
+the NVD data without a key (slower the first time on each runner).
 
 Speed on the self-hosted runner (one runner, 4 vCPU, so the jobs of a run execute one after another and the run time
 is the sum of the job times): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cache`, the NVD and Trivy databases, the

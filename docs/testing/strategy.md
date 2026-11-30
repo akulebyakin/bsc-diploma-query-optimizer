@@ -305,11 +305,14 @@ files (S2254 on `WebAuthenticationEntryPoint`, S2077 on `ProblemBrowser`).
 |---|---|---|
 | S2077 dynamically formatted SQL | `ParameterSynthesizer`, `SnapshotDatabase`, `FocusedWorkload`, `JdbcAnalysisDatabase` | by design: EXPLAIN and replay of the captured application SQL on a read-only or disposable connection; identifiers quoted or matched against a fixed pattern, values bound, ORDER BY from an enum |
 | S4502 CSRF disabled, S5804 user enumeration | `qopt-ingest` `SecurityConfig` | stateless API-key service without cookies or sessions (ADR 0017); no user accounts |
+| S2077 dynamically formatted SQL | `ProblemSearchImpl`, `SuggestionSearchImpl` | JPQL of the problem and suggestion lists from fixed fragments (result class names, filter clauses chosen by the set criteria); values bound, ORDER BY from the enum `ProblemSort` |
+| S4502 CSRF disabled, S3330 cookie without HttpOnly | `qopt-api` `SecurityConfig` | CSRF is off only in the stateless bearer-token chain; the browser chain keeps it, and its `XSRF-TOKEN` cookie must be readable by JavaScript (Spring Security double-submit), Secure and SameSite=Lax |
 | S2259 possible null dereference | `ColumnInference`, `ProblemSecurityHandlers`, `CurrentUserJpaTransactionManager` | false positives: null checked on the same pure call before, or bound by the transaction manager just before |
 | S3518 division by zero | `Stats`, `BcaBootstrap` | floating-point division, no exception in Java; inputs validated positive (`InputValidationTest`) |
 | S2142 swallowed interrupt | `BatchSender` | by design: an interrupt asks the sender to flush; it stops only when `running` is false |
 | S2095 resource not closed | `SnapshotDatabase` | the container is stopped on failure and otherwise owned and closed by the returned object |
 | S5998 regex recursion | `V7_1__normalize_workload_data` | applied migration, never edited (AGENTS.md); the same pattern was fixed where it runs on new data (defect 9.1-5) |
 | S5783 several throwing calls in a lambda | `ReplayIT` | test code: one expected failure per call |
+| S5845 assertion on dissimilar types | `ParameterSynthesizerSamplingTest` | deliberate: checks that `SqlArray.equals` rejects an object of another type |
 | duplication | `qopt-spring-boot3-starter` (left out of duplicate detection only) | ADR 0008: one starter per Spring Boot line, a deliberate copy compiled against another Spring Boot API |
 

@@ -127,10 +127,9 @@ public class VerificationService {
                 throw e;
             }
             // the failed insert rolled its transaction back; the active job is read in a new one
-            Optional<Long> running = reading.execute(status -> runs.findActiveId(suggestionId, ACTIVE));
+            Long running = reading.execute(status -> runs.findActiveId(suggestionId, ACTIVE).orElse(null));
             throw new ApiException(ErrorCode.VERIFICATION_RUNNING, "a verification of the suggestion is active",
-                    running == null || running.isEmpty() ? Map.of()
-                            : Map.of("runningVerificationId", running.get()));
+                    running == null ? Map.of() : Map.of("runningVerificationId", running));
         }
     }
 
