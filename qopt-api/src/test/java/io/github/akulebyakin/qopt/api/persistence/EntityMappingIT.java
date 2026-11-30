@@ -28,6 +28,8 @@ import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendati
 import io.github.akulebyakin.qopt.api.suggestion.persistence.StatusHistoryEntity;
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
+import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures;
+import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures.Project;
 import io.github.akulebyakin.qopt.api.user.persistence.UserAccountEntity;
 import io.github.akulebyakin.qopt.api.user.persistence.UserAccountMaskedView;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationMeasurementEntity;
@@ -39,6 +41,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.metamodel.EntityType;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -67,6 +70,23 @@ class EntityMappingIT extends AbstractApiIT {
             NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class,
             // ADR 0034: further problems of an index suggestion
             RecommendationProblemEntity.class);
+
+    /**
+     * The demo data have one full scan per project, so no index suggestion there addresses a further problem; this
+     * project has one, so that {@link RecommendationProblemEntity} has a row whatever the order of the test classes.
+     */
+    @BeforeAll
+    static void linkedProblem() {
+        ProblemFixtures fixtures = new ProblemFixtures();
+        Project project = fixtures.project("DONE");
+        long list = fixtures.fullScanProblem(project, "select o.id from owners o where o.last_name like ?", "owners",
+                100010, 3000, 0.4);
+        long count = fixtures.fullScanProblem(project, "select count(o.id) from owners o where o.last_name like ?",
+                "owners", 100010, 2000, 0.3);
+        long suggestion = fixtures.indexSuggestion(project, list, "Add an index on owners.last_name");
+        fixtures.jdbc().update("INSERT INTO recommendation_problem (recommendation_id, problem_id, project_id)"
+                + " VALUES (?, ?, ?)", suggestion, count, project.id());
+    }
 
     @Autowired
     EntityManagerFactory entityManagerFactory;

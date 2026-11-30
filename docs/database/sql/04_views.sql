@@ -1,5 +1,6 @@
 -- 04_views.sql - views that simplify the queries of the user interface, masked views for personal data and one
--- materialized view for the endpoint trend. Run as app_admin after 03_functions_triggers.sql.
+-- materialized view for the endpoint trend. Run as app_admin after 03_functions_triggers.sql. The overview has the
+-- column merged_into_id that V20 appends (ADR 0034).
 \set ON_ERROR_STOP on
 SET search_path = public;
 
