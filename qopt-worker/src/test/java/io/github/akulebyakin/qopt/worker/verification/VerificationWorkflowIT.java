@@ -168,11 +168,12 @@ class VerificationWorkflowIT extends AbstractWorkerIT {
                  "container": {"cpus": 1, "memoryMb": 1024},
                  "verdict": {"neutralLower": 0.9, "neutralUpper": 1.1}}"""
                 .formatted(ddl, TestBatches.OWNERS_SQL);
-        long version = jdbc.queryForObject("""
+        // as the API would store it: the worker role may only read scenario versions (V23)
+        long version = adminJdbc.queryForObject("""
                 INSERT INTO scenario_version (project_id, recommendation_id, version, document, document_sha256)
                 VALUES (?, ?, 1, ?::jsonb, repeat('0', 64)) RETURNING id""", Long.class, s.project(), recommendation,
                 document);
-        jdbc.update("UPDATE verification_run SET scenario_version_id = ?, repetitions = 12, warmup_runs = 1, "
+        adminJdbc.update("UPDATE verification_run SET scenario_version_id = ?, repetitions = 12, warmup_runs = 1, "
                 + "order_seed = 99, synthesis_seed = 5 WHERE id = ?", version, s.verification());
         return version;
     }
