@@ -25,6 +25,13 @@ describe('verifySchema (SCR-07)', () => {
       workloadId: 'w',
       snapshotId: 1,
       repetitions: 25,
+      scenarioVersionId: null,
     });
+  });
+
+  it('turns a chosen scenario version into its id and the default settings into null (ADR 0042)', () => {
+    const base = { workloadId: 'w', snapshotId: '1', repetitions: '10' };
+    expect(verifySchema.parse({ ...base, scenarioVersionId: '7' }).scenarioVersionId).toBe(7);
+    expect(verifySchema.parse({ ...base, scenarioVersionId: '' }).scenarioVersionId).toBeNull();
   });
 });

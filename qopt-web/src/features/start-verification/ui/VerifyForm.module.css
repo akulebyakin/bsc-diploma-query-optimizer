@@ -39,3 +39,33 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Scenario editor (ADR 0042): JSON of the stored scenario, monospace, with the server's messages as a list. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  padding: var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+}
+
+.json textarea {
+  font-family: var(--font-mono);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.problems {
+  margin: 0;
+  padding-left: var(--spacing-16);
+}
+
+.editorButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+}

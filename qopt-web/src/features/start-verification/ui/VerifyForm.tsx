@@ -1,15 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import { can, useCurrentUser } from '@/entities/session';
-import { useStartVerification, verificationSteps } from '@/entities/verification';
-import { isApiError, type VerificationOptions } from '@/shared/api';
+import { useScenarios, useStartVerification, verificationSteps } from '@/entities/verification';
+import { isApiError, type ScenarioVersion, type VerificationOptions } from '@/shared/api';
 import { ERR } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatBytes, formatCount, formatDate } from '@/shared/lib/format';
 import { Banner, Button, ButtonLink, Card, Icon, NumberStepper, SelectField, ActionBar } from '@/shared/ui';
 import { verifySchema, type VerifyInput, type VerifyOutput } from '../model/schema';
+import { ScenarioEditor } from './ScenarioEditor';
 import styles from './VerifyForm.module.css';
 
 interface Props {
@@ -24,6 +25,10 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
   const navigate = useNavigate();
   const user = useCurrentUser();
   const start = useStartVerification(suggestionId);
+  const scenarios = useScenarios(suggestionId);
+  const [editing, setEditing] = useState(false);
+  /** A version just stored; selected once the refreshed list has its option. */
+  const [stored, setStored] = useState<number | null>(null);
   const banner = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<{ text: string; link?: { to: string; label: string } } | null>(null);
   const {
@@ -31,6 +36,7 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
     control,
     handleSubmit,
     watch,
+    setValue,
     setError,
     formState: { errors },
   } = useForm<VerifyInput, unknown, VerifyOutput>({
@@ -40,9 +46,23 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
       workloadId: options.workloads[0]?.id ?? '',
       snapshotId: options.snapshots.length === 1 ? String(options.snapshots[0]?.id) : '',
       repetitions: String(options.defaultRepetitions),
+      scenarioVersionId: '',
     },
   });
-  const runs = Number.parseInt(watch('repetitions'), 10);
+  useEffect(() => {
+    if (stored !== null && (scenarios.data?.items ?? []).some((v) => v.id === stored)) {
+      setValue('scenarioVersionId', String(stored));
+      setStored(null);
+    }
+  }, [stored, scenarios.data, setValue]);
+
+  const versions = scenarios.data?.items ?? [];
+  const selected = versions.find((v) => String(v.id) === watch('scenarioVersionId'));
+  const scenarioRuns = (selected?.document.measurement as { measuredRuns?: number } | undefined)
+    ?.measuredRuns;
+  const runs = selected
+    ? (scenarioRuns ?? options.defaultRepetitions)
+    : Number.parseInt(watch('repetitions'), 10);
   const steps = verificationSteps(Number.isNaN(runs) ? options.defaultRepetitions : runs);
 
   if (options.snapshots.length === 0) {
@@ -61,6 +81,11 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
       </Banner>
     );
   }
+
+  const onStored = (version: ScenarioVersion) => {
+    setStored(version.id);
+    setEditing(false);
+  };
 
   const onSubmit = handleSubmit((values) => {
     setFailure(null);
@@ -115,23 +140,55 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
           }))}
           {...register('snapshotId')}
         />
-        <Controller
-          control={control}
-          name="repetitions"
-          render={({ field }) => (
-            <NumberStepper
-              label="Runs per variant"
-              name={field.name}
-              value={field.value}
-              min={options.minRepetitions}
-              max={options.maxRepetitions}
-              hint="More runs give a more certain result but take longer."
-              error={errors.repetitions?.message}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-            />
-          )}
+        <SelectField
+          label="Scenario"
+          hint="A stored scenario sets the runs, seeds, latency, parameter values and verdict margin."
+          options={[
+            { value: '', label: 'Default settings' },
+            ...versions.map((v) => ({
+              value: String(v.id),
+              label: `Version ${v.version}${v.name ? `: ${v.name}` : ''}, ${formatDate(v.createdAt)}`,
+            })),
+          ]}
+          {...register('scenarioVersionId')}
         />
+        {editing ? (
+          <ScenarioEditor
+            suggestionId={suggestionId}
+            start={selected?.document ?? scenarios.data?.draft ?? null}
+            onStored={onStored}
+            onClose={() => setEditing(false)}
+          />
+        ) : can(user, 'verify') ? (
+          <div>
+            <Button type="button" onClick={() => setEditing(true)}>
+              Edit scenario
+            </Button>
+          </div>
+        ) : null}
+        {selected ? (
+          <p className={styles.note}>
+            Runs per variant: {runs} (from version {selected.version})
+          </p>
+        ) : (
+          <Controller
+            control={control}
+            name="repetitions"
+            render={({ field }) => (
+              <NumberStepper
+                label="Runs per variant"
+                name={field.name}
+                value={field.value}
+                min={options.minRepetitions}
+                max={options.maxRepetitions}
+                hint="More runs give a more certain result but take longer."
+                error={errors.repetitions?.message}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+              />
+            )}
+          />
+        )}
         <p className={styles.safety}>
           <Icon name="shield-check" />
           The production database is not touched.

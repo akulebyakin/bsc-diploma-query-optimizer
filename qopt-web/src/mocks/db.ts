@@ -1,4 +1,4 @@
-import type { AnalysisSummary } from '@/shared/api/types';
+import type { AnalysisSummary, ScenarioVersion } from '@/shared/api/types';
 import {
   initialProblems,
   initialProjects,
@@ -22,6 +22,8 @@ function fresh() {
     connectionPolls: {} as Record<number, number>,
     /** progress polls per running verification. */
     verificationPolls: {} as Record<number, number>,
+    /** stored scenario versions per suggestion, newest first (ADR 0042). */
+    scenarios: {} as Record<number, ScenarioVersion[]>,
     nextId: 1000,
   };
 }
