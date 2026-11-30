@@ -63,7 +63,7 @@ justifies it.
 
 **How each normal form is met.**
 - **First normal form.** Every column holds one value; there are no repeating groups. Lists that would repeat
-  (roles of a user, detections of a problem, runs of a verification) are separate tables. The three `jsonb`
+  (roles of a user, detections of a problem, runs of a verification) are separate tables. The five `jsonb`
   columns are discussed in section 3.4; `audit_log.changed_columns` is a list of names that is only displayed,
   never searched or joined.
 - **Second normal form.** Tables with a composite primary key (`user_role`, `problem_detection`, the evidence
@@ -124,7 +124,7 @@ used to find the same problem again in the next run (US2.1, US2.2) and are writt
   type, allowed status transitions, VERIFIED only with a verdict, evidence only while a job runs.
 
 ### 3.4 Use of JSON (`jsonb`)
-The rubric forbids unstructured JSON without a designed model unless it is described and justified. Three columns
+The rubric forbids unstructured JSON without a designed model unless it is described and justified. Five columns
 use `jsonb`, each with a fixed, documented structure and a `CHECK` on the top-level type:
 
 | Column | Structure | Why not separate tables |
@@ -132,6 +132,8 @@ use `jsonb`, each with a fixed, documented structure and a `CHECK` on the top-le
 | `statement_event.params` | Array of parameter shapes defined by the collector contract (`qopt-protocol`, `ParamShape`): type, length bucket, prefix flag. Never values (US1.4). | Read only as a whole by parameter synthesis (ADR 0005); one row per parameter would multiply the largest table by the parameter count with no query that filters by a single parameter. |
 | `orm_fix_recommendation.orm_changes` | Array of objects `{type, target, snippet}`, e.g. `{"type":"BATCH_SIZE","target":"pets -> visits.pet_id","snippet":"@BatchSize(size = 32)"}`; `snippet` is code only. Written by `qopt-worker` and read by `qopt-api` through the shared record `OrmChange` in `qopt-service-commons` (ADR 0033). | Displayed as a list; never filtered or joined. |
 | `verification_run.evidence` | Object built by `VerificationRepository` from the `Evidence` and `VerificationResult` of `qopt-replay`: the change, server settings, snapshot and container details, measurement and synthesis settings, the statements and workload of both variants, execution plans and timestamps; for an N+1 fix also `nPlusOne` (batch form and size, latency per statement, statements per replayed request, ADR 0035); and `scenario`, the replay as a scenario document of `qopt-scenario` (ADR 0026), to rerun it headless. | Archived evidence of a finished job (ADR 0005), shown as a whole. Every queried value (seeds, latency, limits, image digest, raw times, verdict) has its own column or table. |
+| `assistant_answer.answer` | The raw answer of the assistant's provider as JSON (candidates with SQL, placeholders and an explanation; ADR 0027), kept to judge and repeat the answer. | Evidence shown as a whole; what is queried (outcome, provider, model, tokens, prompt hash) has its own columns, and every candidate used is a recommendation. |
+| `scenario_version.document` | A scenario document of schema version 1 (`qopt-scenario/src/main/resources/scenario.schema.json`, ADR 0026, ADR 0042): the change, parameter shapes and fixed values, measurement, synthesis, container and verdict settings. Validated by the API before it is stored. | Its structure is owned by the JSON Schema, which also serves the headless runner; the database stores and returns it as a whole, and the values a verification used are copied into the columns of `verification_run`. |
 
 ## 4. Transactions
 

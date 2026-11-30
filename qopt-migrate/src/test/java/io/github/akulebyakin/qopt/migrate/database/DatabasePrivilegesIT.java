@@ -96,6 +96,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("verification_run", Access.READ_WRITE),
             Map.entry("verification_measurement", Access.EVIDENCE),
             Map.entry("verification_verdict", Access.EVIDENCE),
+            // V23, ADR 0042: stored scenario versions; inserted by the API, never changed; no personal data
+            Map.entry("scenario_version", Access.EVIDENCE),
             Map.entry("audit_log", Access.READ_ONLY),
             Map.entry("flyway_schema_history", Access.MIGRATIONS_ONLY)));
 
@@ -168,6 +170,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                             + "memory_limit_mb,order_seed,repetitions,started_at,status,synthesis_seed,warmup_runs)")),
             Map.entry("verification_measurement", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("verification_verdict", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("scenario_version", new Rights("SELECT INSERT", NONE, READ)),
             Map.entry("audit_log", new Rights(NONE, NONE, NONE)),
             Map.entry("flyway_schema_history", new Rights(NONE, NONE, NONE)),
             Map.entry("v_user_account_masked", new Rights(READ, NONE, NONE)),
