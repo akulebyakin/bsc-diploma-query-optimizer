@@ -63,10 +63,12 @@ public class AnalysisService {
             return Optional.empty();
         }
         Instant started = clock.instant();
-        long[] counts = repository.counts(projectId);
-        Map<String, Long> endpointTotals = repository.endpointTotals(projectId);
+        // ADR 0036: only the statements of the window before the newest one, so a fixed problem can disappear
+        Instant since = repository.windowStart(projectId, properties.window());
+        long[] counts = repository.counts(projectId, since);
+        Map<String, Long> endpointTotals = repository.endpointTotals(projectId, since);
         NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());
-        repository.forEachRequest(projectId, detector::acceptRequest);
+        repository.forEachRequest(projectId, since, detector::acceptRequest);
         List<NPlusOneFinding> nPlusOne = detector.findings(endpointTotals);
 
         FullScanResult fullScan;
@@ -84,7 +86,7 @@ public class AnalysisService {
                     fullScan = FullScanResult.skipped("analysis database is PostgreSQL " + version
                             + "; EXPLAIN (GENERIC_PLAN) needs " + MIN_GENERIC_PLAN_VERSION + " or later");
                 } else {
-                    fullScan = detectFullScans(projectId, session, endpointTotals, started);
+                    fullScan = detectFullScans(projectId, since, session, endpointTotals, started);
                 }
                 for (NPlusOneFinding f : nPlusOne) {
                     drafts.add(nPlusOneDraft(f, session));
@@ -102,8 +104,9 @@ public class AnalysisService {
         AnalysisRun run = repository.saveRun(new AnalysisRun(null, projectId, started, clock.instant(), counts[0],
                 counts[1], properties.nPlusOneThreshold(), properties.fullScanRowThreshold(), fullScan.status(),
                 fullScan.note(), fullScan.explained(), fullScan.failed(), 0, 0, 0), snapshotId, drafts);
-        log.info("Analysis done: project={} statements={} requests={} nPlusOne={} fullScan={} fullScanStatus={}"
-                        + " plansExplained={} plansFailed={}", projectId, run.statements(), run.requests(),
+        log.info("Analysis done: project={} since={} statements={} requests={} nPlusOne={} fullScan={}"
+                        + " fullScanStatus={} plansExplained={} plansFailed={}", projectId, since, run.statements(),
+                run.requests(),
                 run.nPlusOneProblems(), run.fullScanProblems(), run.fullScanStatus(), run.plansExplained(),
                 run.plansFailed());
         return Optional.of(run);
@@ -121,10 +124,10 @@ public class AnalysisService {
      * table and endpoint. A parameter with a prefix-shaped value is planned with {@link Fingerprints#PREFIX_LITERAL}
      * (a planning aid: a pattern index needs a constant), all other parameters stay generic.
      */
-    private FullScanResult detectFullScans(long projectId, Session session, Map<String, Long> endpointTotals,
-                                           Instant started) {
+    private FullScanResult detectFullScans(long projectId, Instant since, Session session,
+                                           Map<String, Long> endpointTotals, Instant started) {
         Map<String, List<FingerprintGroup>> byFingerprint = new LinkedHashMap<>();
-        for (FingerprintGroup g : repository.fingerprintGroups(projectId)) {
+        for (FingerprintGroup g : repository.fingerprintGroups(projectId, since)) {
             if (Fingerprints.isQuery(g.sql())) {
                 byFingerprint.computeIfAbsent(g.fingerprint(), k -> new ArrayList<>()).add(g);
             }
@@ -153,7 +156,7 @@ public class AnalysisService {
             }
             Map.Entry<String, List<FingerprintGroup>> entry = ordered.get(i);
             String sql = entry.getValue().get(0).sql();
-            IndexAdvisor.LikeShapes shapes = repository.likeShapes(projectId, entry.getKey());
+            IndexAdvisor.LikeShapes shapes = repository.likeShapes(projectId, since, entry.getKey());
             String plan;
             try {
                 plan = session.explainGenericPlan(Fingerprints.toPlanningSql(sql, prefixLiterals(shapes)));

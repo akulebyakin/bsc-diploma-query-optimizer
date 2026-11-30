@@ -48,7 +48,7 @@ class AnalysisServiceScenarioTest {
 
     private static AnalysisProperties properties(long rowThreshold, Duration maxPlanningTime) {
         return new AnalysisProperties("jdbc:postgresql://copy/db", "u", "p", 10, rowThreshold, Duration.ofSeconds(5),
-                maxPlanningTime, 1000);
+                maxPlanningTime, 1000, Duration.ofHours(24));
     }
 
     /** Stub analysis database: one plan for every statement, tables by name, catalog per table name. */
@@ -127,15 +127,15 @@ class AnalysisServiceScenarioTest {
     @SuppressWarnings("unchecked")
     private void project(List<StatementRow> request, FingerprintGroup... groups) {
         when(repository.projectExists(1)).thenReturn(true);
-        when(repository.counts(1)).thenReturn(new long[] {request.size(), 1});
-        when(repository.endpointTotals(1)).thenReturn(Map.of("GET /owners", 1_000_000L));
-        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
+        when(repository.counts(eq(1L), any())).thenReturn(new long[] {request.size(), 1});
+        when(repository.endpointTotals(eq(1L), any())).thenReturn(Map.of("GET /owners", 1_000_000L));
+        when(repository.likeShapes(eq(1L), any(), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
         when(repository.saveRun(any(), any(), any())).thenAnswer(i -> i.getArgument(0));
         doAnswer(i -> {
-            ((Consumer<List<StatementRow>>) i.getArgument(1)).accept(request);
+            ((Consumer<List<StatementRow>>) i.getArgument(2)).accept(request);
             return null;
-        }).when(repository).forEachRequest(eq(1L), any());
-        when(repository.fingerprintGroups(1)).thenReturn(List.of(groups));
+        }).when(repository).forEachRequest(eq(1L), any(), any());
+        when(repository.fingerprintGroups(eq(1L), any())).thenReturn(List.of(groups));
     }
 
     private static FingerprintGroup group(String sql, long durationNanos) {
