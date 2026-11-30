@@ -5,8 +5,12 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -52,6 +56,8 @@ public class AnalysisRepository {
              LEFT JOIN code_location l ON l.id = e.code_location_id)""";
 
     private static final int CHUNK = 1000;
+    /** Restricts {@link #STATEMENTS} or {@code statement_event} to the analysis window; two parameters, see ts. */
+    private static final String WINDOW = " AND (?::timestamptz IS NULL OR started_at >= ?)";
     // the shared contract of orm_changes (ADR 0033); strict like qopt-api, so that a drift of the format fails here too
     private static final TypeReference<List<OrmChange>> ORM_CHANGES = new TypeReference<>() {
     };
@@ -80,23 +86,37 @@ public class AnalysisRepository {
                 Boolean.class, projectId));
     }
 
+    /**
+     * Start of the analysis window (ADR 0036): {@code window} before the newest recorded statement of the project;
+     * null for a zero window (all statements) or a project without statements.
+     */
+    public Instant windowStart(long projectId, Duration window) {
+        if (window.isZero()) {
+            return null;
+        }
+        OffsetDateTime newest = jdbc.queryForObject(
+                "SELECT max(started_at) FROM statement_event WHERE project_id = ?", OffsetDateTime.class, projectId);
+        return newest == null ? null : newest.toInstant().minus(window);
+    }
+
     /** Statement count and number of distinct requests. */
-    public long[] counts(long projectId) {
+    public long[] counts(long projectId, Instant since) {
         return jdbc.queryForObject(
-                "SELECT count(*), count(DISTINCT request_id) FROM statement_event WHERE project_id = ?",
-                (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}, projectId);
+                "SELECT count(*), count(DISTINCT request_id) FROM statement_event WHERE project_id = ?" + WINDOW,
+                (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}, projectId, ts(since), ts(since));
     }
 
     /** Total statement time per endpoint (null key: statements without an endpoint). */
-    public Map<String, Long> endpointTotals(long projectId) {
+    public Map<String, Long> endpointTotals(long projectId, Instant since) {
         Map<String, Long> totals = new HashMap<>();
-        jdbc.query("SELECT endpoint, sum(duration_ns) FROM " + STATEMENTS + " s WHERE project_id = ? GROUP BY endpoint",
-                (RowCallbackHandler) rs -> totals.put(rs.getString(1), rs.getLong(2)), projectId);
+        jdbc.query("SELECT endpoint, sum(duration_ns) FROM " + STATEMENTS + " s WHERE project_id = ?" + WINDOW
+                        + " GROUP BY endpoint",
+                (RowCallbackHandler) rs -> totals.put(rs.getString(1), rs.getLong(2)), projectId, ts(since), ts(since));
         return totals;
     }
 
     /** Streams the statements of every request in execution order (start time, then arrival), one request at a time. */
-    public void forEachRequest(long projectId, Consumer<List<StatementRow>> consumer) {
+    public void forEachRequest(long projectId, Instant since, Consumer<List<StatementRow>> consumer) {
         readOnly.executeWithoutResult(status -> {
             List<StatementRow> current = new ArrayList<>();
             streaming.query("""
@@ -104,7 +124,8 @@ public class AnalysisRepository {
                            location_class, location_method, location_line
                     FROM """ + STATEMENTS + """
                      s
-                    WHERE project_id = ? AND request_id IS NOT NULL
+                    WHERE project_id = ? AND request_id IS NOT NULL""" + WINDOW + """
+
                     ORDER BY request_id, started_at, id""", (RowCallbackHandler) rs -> {
                 StatementRow row = new StatementRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getString(5), rs.getString(6), location(rs, 7));
@@ -113,7 +134,7 @@ public class AnalysisRepository {
                     current.clear();
                 }
                 current.add(row);
-            }, projectId);
+            }, projectId, ts(since), ts(since));
             if (!current.isEmpty()) {
                 consumer.accept(List.copyOf(current));
             }
@@ -121,7 +142,7 @@ public class AnalysisRepository {
     }
 
     /** All fingerprint and endpoint groups of the project. */
-    public List<FingerprintGroup> fingerprintGroups(long projectId) {
+    public List<FingerprintGroup> fingerprintGroups(long projectId, Instant since) {
         Map<List<String>, StatementRow.Location> locations = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (fingerprint, endpoint) fingerprint, endpoint,
@@ -129,16 +150,18 @@ public class AnalysisRepository {
                 FROM (SELECT fingerprint, endpoint, location_class, location_method, location_line, count(*) AS n
                       FROM """ + STATEMENTS + """
                        s
-                      WHERE project_id = ? AND location_class IS NOT NULL
+                      WHERE project_id = ? AND location_class IS NOT NULL""" + WINDOW + """
+
                       GROUP BY 1, 2, 3, 4, 5) t
                 ORDER BY fingerprint, endpoint, n DESC, location_class, location_method, location_line""",
                 (RowCallbackHandler) rs -> locations.put(key(rs.getString(1), rs.getString(2)), location(rs, 3)),
-                projectId);
+                projectId, ts(since), ts(since));
         return jdbc.query("""
                 SELECT g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration
                 FROM (SELECT fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration, min(id) AS sample
                       FROM """ + STATEMENTS + """
-                       s WHERE project_id = ?
+                       s WHERE project_id = ?""" + WINDOW + """
+
                       GROUP BY fingerprint, endpoint) g
                 JOIN """ + STATEMENTS + """
                  s ON s.id = g.sample
@@ -146,23 +169,26 @@ public class AnalysisRepository {
                 (rs, n) -> new FingerprintGroup(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getLong(5), locations.getOrDefault(key(rs.getString(1), rs.getString(2)),
                         StatementRow.Location.UNKNOWN)),
-                projectId);
+                projectId, ts(since), ts(since));
     }
 
     /** Prefix-shaped and total executions per parameter index of one fingerprint (from the stored value shapes). */
-    public IndexAdvisor.LikeShapes likeShapes(long projectId, String fingerprint) {
+    public IndexAdvisor.LikeShapes likeShapes(long projectId, Instant since, String fingerprint) {
         Map<Integer, long[]> counts = new HashMap<>();
         jdbc.query("""
                 SELECT (p->>'index')::int,
                        count(*) FILTER (WHERE (p->>'trailingWildcard')::boolean
                                           AND NOT (p->>'leadingWildcard')::boolean),
-                       count(*)
+                       count(*),
+                       count(*) FILTER (WHERE (p->>'leadingWildcard')::boolean)
                 FROM """ + STATEMENTS + """
                  s, jsonb_array_elements(s.params) p
-                WHERE s.project_id = ? AND s.fingerprint = ?
+                WHERE s.project_id = ? AND s.fingerprint = ?""" + WINDOW + """
+
                 GROUP BY 1""",
-                (RowCallbackHandler) rs -> counts.put(rs.getInt(1), new long[] {rs.getLong(2), rs.getLong(3)}),
-                projectId, fingerprint);
+                (RowCallbackHandler) rs -> counts.put(rs.getInt(1),
+                        new long[] {rs.getLong(2), rs.getLong(3), rs.getLong(4)}),
+                projectId, fingerprint, ts(since), ts(since));
         return new IndexAdvisor.LikeShapes(counts);
     }
 
@@ -190,7 +216,9 @@ public class AnalysisRepository {
     /**
      * Stores the results of a new run in one transaction (V8 structure): the run row, problem upserts by key (ids and
      * status kept across runs), one {@code problem_detection} row with its evidence per detected problem, and
-     * recommendation upserts by key with their detail row. Open problems that this run did not detect become
+     * recommendation upserts by key with their detail row. A {@code CREATE_INDEX} recommendation is stored once per
+     * DDL (ADR 0034): its primary problem is the one with the largest total time in this run, the other problems with
+     * the same DDL are linked in {@code recommendation_problem}. Open problems that this run did not detect become
      * {@code NOT_DETECTED} and keep their earlier detections; a detected {@code NOT_DETECTED} problem is
      * {@code OPEN} again (procedure {@code complete_analysis_run}, called last in the same transaction). Returns the
      * stored run.
@@ -219,6 +247,17 @@ public class AnalysisRepository {
                 projectId, snapshotId, Timestamp.from(run.startedAt()), Timestamp.from(run.finishedAt()), run.statements(),
                 run.requests(), run.nPlusOneThreshold(), run.fullScanRowThreshold(), run.fullScanStatus(),
                 run.fullScanNote(), run.plansExplained(), run.plansFailed());
+        // CREATE_INDEX: the draft with the largest total time of each DDL is the primary problem (ADR 0034)
+        Map<String, ProblemDraft> primaryByDdl = new HashMap<>();
+        for (ProblemDraft draft : drafts) {
+            for (Recommendation r : draft.recommendations()) {
+                if (r.isIndex()) {
+                    primaryByDdl.merge(r.indexDdl(), draft, (a, b) ->
+                            b.problem().totalDurationNanos() > a.problem().totalDurationNanos() ? b : a);
+                }
+            }
+        }
+        Map<ProblemDraft, Long> problemIds = new IdentityHashMap<>();
         for (ProblemDraft draft : drafts) {
             Problem p = draft.problem();
             String problemKey = p.key();
@@ -250,12 +289,32 @@ public class AnalysisRepository {
                 Problem.FullScan f = p.fullScan();
                 jdbc.update("""
                         INSERT INTO full_scan_evidence (problem_id, analysis_run_id, table_schema, table_name,
-                                                        table_rows, plan_rows, scan_filter)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                        problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter());
+                                                        table_rows, plan_rows, scan_filter, no_suggestion_reason)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter(),
+                        f.noSuggestionReason());
             }
+            problemIds.put(draft, problemId);
+        }
+        Map<String, Long> indexIds = new HashMap<>();
+        for (ProblemDraft draft : drafts) {
             for (Recommendation r : draft.recommendations()) {
-                saveRecommendation(projectId, problemId, problemKey, p, r);
+                if (!r.isIndex()) {
+                    saveRecommendation(projectId, problemIds.get(draft), draft.problem().key(), draft.problem(), r);
+                } else if (primaryByDdl.get(r.indexDdl()) == draft) {
+                    indexIds.put(r.indexDdl(), saveRecommendation(projectId, problemIds.get(draft),
+                            draft.problem().key(), draft.problem(), r));
+                }
+            }
+        }
+        for (ProblemDraft draft : drafts) {
+            for (Recommendation r : draft.recommendations()) {
+                if (r.isIndex() && primaryByDdl.get(r.indexDdl()) != draft) {
+                    jdbc.update("""
+                            INSERT INTO recommendation_problem (recommendation_id, problem_id, project_id)
+                            VALUES (?, ?, ?) ON CONFLICT DO NOTHING""",
+                            indexIds.get(r.indexDdl()), problemIds.get(draft), projectId);
+                }
             }
         }
         // problems found by this run become OPEN, earlier ones it did not find NOT_DETECTED (V10 procedure)
@@ -276,12 +335,13 @@ public class AnalysisRepository {
         jdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", status, recommendationId);
     }
 
-    private void saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
+    /** Upserts a recommendation with its detail row; returns its id. */
+    private long saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
         Long id = jdbc.queryForObject("""
                 INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, status, summary,
                                             before_sql)
                 VALUES (?, ?, ?, ?, 'UNVERIFIED', ?, ?)
-                ON CONFLICT (project_id, recommendation_key) DO UPDATE SET
+                ON CONFLICT (project_id, recommendation_key) DO UPDATE SET problem_id = EXCLUDED.problem_id,
                     summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql
                 RETURNING id""", Long.class,
                 projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql());
@@ -319,6 +379,7 @@ public class AnalysisRepository {
                         ps.setString(10, json.writeValueAsString(r.ormChanges() == null ? List.of() : r.ormChanges()));
                     });
         }
+        return id;
     }
 
     /** Id of a stored fingerprint; every fingerprint the analysis sees comes from stored statements. */
@@ -353,7 +414,7 @@ public class AnalysisRepository {
                         WHERE d.analysis_run_id = r.id AND p.type = 'FULL_SCAN' AND p.status <> 'NOT_DETECTED') AS fs,
                        (SELECT count(*) FROM recommendation c JOIN problem p ON p.id = c.problem_id
                         JOIN problem_detection d ON d.problem_id = p.id AND d.analysis_run_id = r.id
-                        WHERE p.status <> 'NOT_DETECTED') AS recs
+                        WHERE p.status <> 'NOT_DETECTED' AND c.merged_into_id IS NULL) AS recs
                 FROM analysis_run r WHERE r.project_id = ? ORDER BY r.id DESC LIMIT 1""",
                 (rs, n) -> new AnalysisRun(rs.getLong("id"), rs.getLong("project_id"),
                         rs.getTimestamp("started_at").toInstant(), rs.getTimestamp("finished_at").toInstant(),
@@ -376,7 +437,8 @@ public class AnalysisRepository {
                        v.class_name AS location_class, v.method_name AS location_method,
                        v.line_number AS location_line,
                        pf.fingerprint_sql AS parent_sql, n.repeat_max, n.repeat_median, n.affected_requests,
-                       s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter
+                       s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter,
+                       s.no_suggestion_reason
                 FROM v_problem_list v
                 JOIN problem p ON p.id = v.problem_id
                 JOIN query_fingerprint f ON f.id = p.fingerprint_id
@@ -392,8 +454,8 @@ public class AnalysisRepository {
     }
 
     /**
-     * Recommendations of the project (v_recommendation_overview, V11) with their detail row; each filter is ignored
-     * when null.
+     * Current recommendations of the project (v_recommendation_overview; merged duplicates left out, ADR 0034) with
+     * their detail row, by primary problem; each filter is ignored when null.
      */
     public List<Recommendation> recommendations(long projectId, Long problemId, String kind, String status) {
         return jdbc.query("""
@@ -412,7 +474,7 @@ public class AnalysisRepository {
                                    WHERE d.problem_id = c.problem_id
                                    ORDER BY d.analysis_run_id DESC LIMIT 1) ne ON true
                 LEFT JOIN query_fingerprint pf ON pf.id = ne.parent_fingerprint_id
-                WHERE c.project_id = ?
+                WHERE c.project_id = ? AND c.merged_into_id IS NULL
                   AND (?::bigint IS NULL OR c.problem_id = ?)
                   AND (?::text IS NULL OR c.kind = ?)
                   AND (?::text IS NULL OR c.status = ?)
@@ -429,7 +491,8 @@ public class AnalysisRepository {
                     rs.getDouble("repeat_median"), rs.getInt("affected_requests"));
         } else {
             f = new Problem.FullScan(rs.getString("table_schema"), rs.getString("table_name"),
-                    rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"));
+                    rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"),
+                    rs.getString("no_suggestion_reason"));
         }
         return new Problem(rs.getLong("id"), type, rs.getString("status"), rs.getString("endpoint"),
                 rs.getString("fingerprint"), rs.getString("statement_sql"), rs.getLong("calls"),
@@ -449,6 +512,10 @@ public class AnalysisRepository {
                 rs.getString("association"), batch,
                 orm == null ? null : json.readerFor(ORM_CHANGES)
                         .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(orm));
+    }
+
+    private static OffsetDateTime ts(Instant instant) {
+        return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
     }
 
     /** Location from three consecutive columns (class, method, line). */

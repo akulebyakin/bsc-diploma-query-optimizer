@@ -27,4 +27,7 @@ public interface SuggestionSearch {
 
     /** Status history of the given suggestions, oldest first. */
     List<HistoryRow> history(Collection<Long> recommendationIds);
+
+    /** Further problems of the recommendations (ADR 0034), by problem id. */
+    List<LinkedProblem> linkedProblems(Collection<Long> recommendationIds);
 }

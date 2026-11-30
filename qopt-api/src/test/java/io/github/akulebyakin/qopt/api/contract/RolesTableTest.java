@@ -22,6 +22,7 @@ class RolesTableTest {
 
     static final Path GUIDE = Path.of("..", "docs", "api", "guides", "authentication.md");
     static final List<String> COLUMNS = List.of("GUEST", "DEVELOPER", "TECH_LEAD", "DBA", "ADMINISTRATOR");
+    static final List<String> METHODS = List.of("GET", "POST", "PUT", "PATCH", "DELETE");
 
     @Test
     void theGuideListsEveryOperationWithTheRolesOfTheContract() throws Exception {
@@ -32,8 +33,7 @@ class RolesTableTest {
     static Map<String, List<String>> rowsOfTheGuide() throws Exception {
         Map<String, List<String>> rows = new TreeMap<>();
         for (String line : Files.readAllLines(GUIDE)) {
-            if (!line.startsWith("| `") || !line.contains("| `GET ") && !line.contains("| `POST ")
-                    && !line.contains("| `PATCH ")) {
+            if (!line.startsWith("| `") || METHODS.stream().noneMatch(m -> line.contains("| `" + m + " "))) {
                 continue;
             }
             String[] cells = line.split("\\|");

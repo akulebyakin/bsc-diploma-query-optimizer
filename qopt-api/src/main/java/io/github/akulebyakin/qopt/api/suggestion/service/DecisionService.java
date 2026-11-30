@@ -50,12 +50,16 @@ public class DecisionService {
      * @throws ApiException {@code NOT_FOUND} for an unknown suggestion; {@code VALIDATION_FAILED} for a rejection
      *                      without a reason or an acceptance without the verdict IMPROVES (I-08);
      *                      {@code DECISION_CONFLICT} when the status is not {@code expectedStatus} any more or does
-     *                      not allow the decision
+     *                      not allow the decision; {@code SUGGESTION_MERGED} for a duplicate merged into another
+     *                      suggestion (ADR 0034)
      */
     @Transactional
     public SuggestionDetails decide(long suggestionId, DecisionCommand command) {
         RecommendationStatusEntity recommendation = suggestions.lockById(suggestionId)
                 .orElseThrow(() -> SuggestionService.notFound(suggestionId));
+        if (recommendation.getMergedIntoId() != null) {
+            throw SuggestionService.merged(suggestionId, recommendation.getMergedIntoId());
+        }
         String reason = normalize(command.reason());
         if (command.decision() == Decision.REJECT) {
             requireRejectReason(reason);

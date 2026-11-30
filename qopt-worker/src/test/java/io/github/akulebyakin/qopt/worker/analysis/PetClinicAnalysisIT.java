@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -83,7 +84,8 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(run.plansFailed()).isZero();
         assertThat(run.nPlusOneProblems()).isEqualTo(1);
         assertThat(run.fullScanProblems()).isEqualTo(2);
-        assertThat(run.recommendations()).isEqualTo(3);
+        // one N+1 fix and one index for both owner scans (ADR 0034)
+        assertThat(run.recommendations()).isEqualTo(2);
         // the override is not a registered snapshot
         assertThat(jdbc.queryForObject("SELECT snapshot_id FROM analysis_run", Long.class)).isNull();
 
@@ -124,10 +126,12 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
 
         // US3.1: text_pattern_ops, because the plain btree owners_last_name_idx already exists
         List<Recommendation> indexes = readModelAsOwner().recommendations(projectId, null, Recommendation.CREATE_INDEX, null);
-        assertThat(indexes).hasSize(2).allSatisfy(r -> {
+        // one recommendation for both scans: primary is the list statement (more time), the count is linked
+        assertThat(indexes).hasSize(1).allSatisfy(r -> {
             assertThat(r.status()).isEqualTo("UNVERIFIED");
             assertThat(r.indexDdl()).isEqualTo(INDEX_DDL);
         });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_problem", Integer.class)).isEqualTo(1);
 
         // US3.2: @BatchSize on the association behind visits.pet_id, IN (...) after-variant, nothing to index
         List<Recommendation> fixes = readModelAsOwner().recommendations(projectId, visits.id(),
@@ -171,6 +175,56 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM statement_event e JOIN statement_text t ON t.id = e.statement_text_id
                 WHERE t.normalized_sql = ?""", Integer.class, Rows.VISITS_SQL)).isGreaterThan(1);
+    }
+
+    @Test
+    void aContainsSearchIsAFullScanWhoseReasonForNoIndexIsStored() {
+        // project D3 of the PetClinic test: findByLastNameContaining binds '%value%'; before V21 the reason was lost and
+        // the web interface said "no rule matches this query"
+        long projectId = fixtures.project("petclinic");
+        io.github.akulebyakin.qopt.protocol.ParamShape contains = new io.github.akulebyakin.qopt.protocol.ParamShape(
+                1, "VARCHAR", false, io.github.akulebyakin.qopt.protocol.LengthBucket.UP_TO_8, true, true);
+        io.github.akulebyakin.qopt.protocol.ParamShape escape = new io.github.akulebyakin.qopt.protocol.ParamShape(
+                2, "VARCHAR", false, io.github.akulebyakin.qopt.protocol.LengthBucket.UP_TO_8, false, false);
+        List<io.github.akulebyakin.qopt.protocol.StatementEvent> events = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            events.add(new io.github.akulebyakin.qopt.protocol.StatementEvent("req-contains-" + i, "GET /owners",
+                    1793567999000L + i, 700_000, SpikeBatches.OWNERS_COUNT_SQL, List.of(contains, escape),
+                    SpikeBatches.FIND_FORM, 1, true));
+        }
+        fixtures.batch(projectId, new io.github.akulebyakin.qopt.protocol.EventBatch(
+                io.github.akulebyakin.qopt.protocol.Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, events));
+
+        AnalysisRun run = analyze(projectId);
+
+        assertThat(run.fullScanProblems()).isEqualTo(1);
+        Problem scan = readModelAsOwner().problems(projectId, null, Problem.FULL_SCAN, null).getFirst();
+        assertThat(scan.fullScan().table()).isEqualTo("owners");
+        assertThat(scan.fullScan().noSuggestionReason())
+                .isEqualTo("a pattern with a leading wildcard (LIKE '%...') on last_name cannot use a B-tree index");
+        assertThat(readModelAsOwner().recommendations(projectId, scan.id(), null, null)).isEmpty();
+    }
+
+    @Test
+    void aFixedNPlusOneIsNotDetectedOnceItsStatementsLeaveTheAnalysisWindow() {
+        // ADR 0036: the analysis reads the 24 h before the newest statement. Before the window, an N+1 that the
+        // application no longer sends stayed in the old statements and was detected by every later analysis.
+        long projectId = storeSpike();
+        AnalysisRun first = analyze(projectId);
+        assertThat(first.nPlusOneProblems()).isEqualTo(1);
+
+        // the same page two days later with batch fetching on: one visits statement per owner, below the threshold
+        long later = 1793567999000L + Duration.ofDays(2).toMillis();
+        fixtures.batch(projectId, SpikeBatches.ownerList(SpikeBatches.startingAt(later), "req-fixed", 1, 1, 1, 1, 1));
+
+        AnalysisRun second = analyze(projectId);
+        assertThat(second.nPlusOneProblems()).isZero();
+        // only the statements of the new request: owners list, 5 x (pets + visits), count
+        assertThat(second.statements()).isEqualTo(1 + 5 * 2 + 1);
+        assertThat(second.requests()).isEqualTo(1);
+        assertThat(readModelAsOwner().problems(projectId, null, Problem.N_PLUS_ONE, Problem.NOT_DETECTED)).hasSize(1);
+        // the owner list still scans owners without a pattern index, and is still reported
+        assertThat(second.fullScanProblems()).isEqualTo(2);
     }
 
     @Test
@@ -228,7 +282,7 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(jdbc.queryForObject("SELECT count(DISTINCT problem_id) FROM problem_detection"
                 + " WHERE analysis_run_id = (SELECT max(id) FROM analysis_run)", Integer.class)).isEqualTo(3);
         assertThat(count("problem")).isEqualTo(3);
-        assertThat(count("recommendation")).isEqualTo(3);
+        assertThat(count("recommendation")).isEqualTo(2);
         assertThat(count("analysis_run")).isEqualTo(2);
         List<Problem> problems = readModelAsOwner().problems(projectId, null, null, null);
         assertThat(problems).hasSize(3);
@@ -273,6 +327,66 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         assertThat(analysisCounts().get("problem")).isPositive();
         assertThat(analysisCounts().get("problem_detection")).isEqualTo(analysisCounts().get("problem"));
         assertThat(analysisCounts().get("orm_fix_recommendation")).isPositive();
+    }
+
+    /**
+     * ADR 0034 (defect E2E-6): the same index for two problems is one recommendation. Its primary problem is the one
+     * with the larger total time, the other is linked; when the order changes in a later run, the id stays, the
+     * primary problem and the replayed statement move together, and both problems stay linked.
+     */
+    @Test
+    void oneIndexForTwoProblemsIsOneRecommendationWithALink() {
+        long projectId = fixtures.project("petclinic");
+        fixtures.batch(projectId, TestBatches.twoStatements());
+        String ddl = "CREATE INDEX \"qopt_visits_pet_id_idx\" ON \"public\".\"visits\" (\"pet_id\")";
+
+        repository.saveRun(run(projectId), List.of(indexDraft(TestBatches.VISITS_SQL, 900_000, ddl),
+                indexDraft(TestBatches.OWNERS_SQL, 100_000, ddl)));
+
+        long visitsProblem = problemIdOf(TestBatches.VISITS_SQL);
+        long ownersProblem = problemIdOf(TestBatches.OWNERS_SQL);
+        assertThat(count("recommendation")).isEqualTo(1);
+        assertThat(count("index_recommendation")).isEqualTo(1);
+        long id = jdbc.queryForObject("SELECT id FROM recommendation", Long.class);
+        assertThat(jdbc.queryForObject("SELECT problem_id FROM recommendation", Long.class)).isEqualTo(visitsProblem);
+        assertThat(jdbc.queryForObject("SELECT before_sql FROM recommendation", String.class))
+                .isEqualTo(TestBatches.VISITS_SQL);
+        assertThat(jdbc.queryForList("SELECT problem_id FROM recommendation_problem WHERE recommendation_id = ?",
+                Long.class, id)).containsExactly(ownersProblem);
+        assertThat(jdbc.queryForObject("SELECT recommendation_key FROM recommendation", String.class))
+                .isEqualTo(StatementFingerprint.sha256("CREATE_INDEX\n" + ddl));
+
+        repository.saveRun(run(projectId), List.of(indexDraft(TestBatches.VISITS_SQL, 100_000, ddl),
+                indexDraft(TestBatches.OWNERS_SQL, 900_000, ddl)));
+
+        assertThat(jdbc.queryForList("SELECT id FROM recommendation", Long.class)).containsExactly(id);
+        assertThat(jdbc.queryForObject("SELECT problem_id FROM recommendation", Long.class)).isEqualTo(ownersProblem);
+        assertThat(jdbc.queryForObject("SELECT before_sql FROM recommendation", String.class))
+                .isEqualTo(TestBatches.OWNERS_SQL);
+        assertThat(jdbc.queryForList("SELECT problem_id FROM recommendation_problem WHERE recommendation_id = ?"
+                + " ORDER BY problem_id", Long.class, id))
+                .containsExactlyInAnyOrder(visitsProblem, ownersProblem);
+        assertThat(readModelAsOwner().recommendations(projectId, null, Recommendation.CREATE_INDEX, null)).hasSize(1);
+    }
+
+    private static AnalysisRun run(long projectId) {
+        return new AnalysisRun(null, projectId, Instant.now(), Instant.now(), 2, 1, 10, 10_000, "DONE", null, 2, 0,
+                0, 0, 0);
+    }
+
+    private static AnalysisRepository.ProblemDraft indexDraft(String sql, long nanos, String ddl) {
+        Problem problem = new Problem(null, Problem.FULL_SCAN, Problem.OPEN, null, StatementFingerprint.of(sql), sql,
+                10, nanos, 0.5, StatementRow.Location.UNKNOWN, null,
+                new Problem.FullScan("public", "visits", 900_000, 4, "(pet_id = $1)"));
+        Recommendation index = new Recommendation(null, null, Recommendation.CREATE_INDEX, Recommendation.UNVERIFIED,
+                "Sequential scan on public.visits", ddl, sql, null, null, null, null, null, null, null, null, null);
+        return new AnalysisRepository.ProblemDraft(problem, List.of(index));
+    }
+
+    private long problemIdOf(String sql) {
+        return jdbc.queryForObject("""
+                SELECT p.id FROM problem p JOIN query_fingerprint f ON f.id = p.fingerprint_id
+                WHERE f.fingerprint = ?""", Long.class, StatementFingerprint.of(sql));
     }
 
     /**

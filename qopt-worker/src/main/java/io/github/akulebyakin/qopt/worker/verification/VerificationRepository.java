@@ -298,6 +298,35 @@ public class VerificationRepository {
         return evidenceJson(result, null);
     }
 
+    /**
+     * What an N+1 verdict depends on (ADR 0035): the batch form and size, the latency added per statement (a model
+     * of the network, ADR 0005), how representative the replayed parent statement was, and the statements one
+     * replayed request sends on each variant (one parameter set of the parent statement stands for one request).
+     */
+    static Map<String, Object> nPlusOneEvidence(Evidence e, ReplaySpec spec, String batchForm) {
+        ReplaySpec.NPlusOne fix = spec.nPlusOne();
+        int requests = e.statements().isEmpty() ? 0 : e.statements().getFirst().parameterSets();
+        Map<String, Object> n = new LinkedHashMap<>();
+        n.put("batchForm", batchForm);
+        n.put("batchSize", fix.batchSize() == null ? Integer.valueOf(0) : fix.batchSize());
+        n.put("latencyPerStatementNanos", e.measurement().latencyPerStatementNanos());
+        n.put("parentStatement", Map.of("executions", fix.parentShapeExecutions(),
+                "recordedExecutions", fix.parentRecorded(),
+                "rule", "most frequent combination of SQL text and parameter shapes of the parent fingerprint of the"
+                        + " latest detection; the newest on a tie"));
+        n.put("replayedRequests", requests);
+        n.put("statementsPerRequest", Map.of(
+                "before", requests == 0 ? 0.0 : (double) e.beforeWorkload().statements() / requests,
+                "after", requests == 0 ? 0.0 : (double) e.afterWorkload().statements() / requests));
+        return n;
+    }
+
+    /** {@code ANY_ARRAY} for an N+1 result (the form the job replays), null for an index. */
+    static String batchFormOf(VerificationResult result) {
+        return result.kind() == VerificationResult.Kind.N_PLUS_ONE
+                ? SnapshotReplayRunner.N_PLUS_ONE_BATCH_FORM.name() : null;
+    }
+
     String evidenceJson(VerificationResult result, ReplaySpec spec) {
         Evidence e = result.evidence();
         Map<String, Object> evidence = new LinkedHashMap<>();
@@ -316,6 +345,13 @@ public class VerificationRepository {
             evidence.put("shapes", Map.of("executions", spec.shapeExecutions(),
                     "recordedExecutions", spec.recordedExecutions(),
                     "rule", "most frequent combination of parameter shapes of the statement; the newest on a tie"));
+        }
+        if (spec != null && spec.nPlusOne() != null) {
+            evidence.put("nPlusOne", nPlusOneEvidence(e, spec, batchFormOf(result)));
+        }
+        if (spec != null && spec.snapshotFile() != null) {
+            // ADR 0026: the same replay as a scenario document, to rerun headless with qopt-scenario
+            evidence.put("scenario", ScenarioExport.of(spec, result));
         }
         evidence.put("repetitionsPerRun", e.repetitions());
         evidence.put("calibrationNanos", e.calibrationNanos());

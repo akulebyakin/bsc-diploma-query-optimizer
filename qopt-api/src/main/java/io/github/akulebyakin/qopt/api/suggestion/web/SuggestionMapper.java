@@ -30,7 +30,8 @@ public final class SuggestionMapper {
         return new Suggestion(item.id(), item.problemId(), item.problemTitle(), item.kind(), item.status(),
                 item.title(), item.verdict(), item.speedup(), item.lastVerificationId(), item.lastTestedAt(),
                 details.change(), details.diff(), details.expectedEffect(), details.changesData(),
-                details.runningVerificationId(), details.history().stream().map(SuggestionMapper::toChange).toList());
+                details.runningVerificationId(), details.history().stream().map(SuggestionMapper::toChange).toList(),
+                item.problemIds(), item.mergedIntoId());
     }
 
     static SuggestionList toList(SuggestionPage page) {
@@ -40,7 +41,8 @@ public final class SuggestionMapper {
 
     static SuggestionSummary toSummary(SuggestionItem item) {
         return new SuggestionSummary(item.id(), item.problemId(), item.problemTitle(), item.kind(), item.status(),
-                item.title(), item.verdict(), item.speedup(), item.lastVerificationId(), item.lastTestedAt());
+                item.title(), item.verdict(), item.speedup(), item.lastVerificationId(), item.lastTestedAt(),
+                item.problemIds());
     }
 
     static StatusChange toChange(StatusChangeEntry entry) {

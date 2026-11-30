@@ -388,8 +388,20 @@ export function initialProblems(): MockProblem[] {
 
 type MockSuggestion = Omit<
   Suggestion,
-  'problemTitle' | 'runningVerificationId' | 'lastVerificationId' | 'verdict' | 'speedup' | 'lastTestedAt'
-> & { projectId: number };
+  | 'problemTitle'
+  | 'runningVerificationId'
+  | 'lastVerificationId'
+  | 'verdict'
+  | 'speedup'
+  | 'lastTestedAt'
+  | 'problemIds'
+  | 'mergedIntoId'
+> & {
+  projectId: number;
+  /** Further problems the suggestion addresses besides problemId (ADR 0034). */
+  linkedProblemIds?: number[];
+  mergedIntoId?: number | null;
+};
 
 const batchDiff = `--- a/src/main/java/org/springframework/samples/petclinic/owner/Pet.java
 +++ b/src/main/java/org/springframework/samples/petclinic/owner/Pet.java

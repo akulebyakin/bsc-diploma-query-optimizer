@@ -73,7 +73,7 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
                 new DataSourceTransactionManager(ApiDatabase.workerDataSource()), JsonMapper.builder().build());
         AnalysisService analysis = new AnalysisService(repository, new NoAnalysisDatabase(),
                 new AnalysisProperties(null, null, null, 10, 10_000, Duration.ofSeconds(10), Duration.ofSeconds(60),
-                        1000), Clock.systemUTC());
+                        1000, Duration.ofHours(24)), Clock.systemUTC());
         Optional<AnalysisRun> run = analysis.analyze(project.id());
         assertThat(run).hasValueSatisfying(r -> assertThat(r.nPlusOneProblems()).isEqualTo(1));
 
@@ -175,6 +175,10 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
                                 "workloadId", workload, "repetitions", 10))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("QUEUED"));
+        // qopt.verification.n-plus-one-latency-ms (0.25 in AbstractApiIT) is stored for the worker to apply (ADR 0035)
+        assertThat(ApiDatabase.adminJdbc().queryForObject(
+                "SELECT latency_ms::text FROM verification_run WHERE recommendation_id = ?", String.class,
+                suggestionId)).isEqualTo("0.250");
     }
 
     /**

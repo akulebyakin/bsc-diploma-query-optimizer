@@ -37,6 +37,7 @@ export type User = S['User'];
 export type UserList = S['UserList'];
 export type UserPatch = S['UserPatch'];
 export type AddUserRequest = S['AddUserRequest'];
+export type UserRolesRequest = S['UserRolesRequest'];
 export type PageInfo = S['PageInfo'];
 export type AnalysisRequested = S['AnalysisRequested'];
 export type AnalysisSummary = S['AnalysisSummary'];

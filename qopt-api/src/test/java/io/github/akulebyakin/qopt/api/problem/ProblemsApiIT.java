@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
+import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
 import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures;
 import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures.Project;
 import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
@@ -37,7 +38,8 @@ class ProblemsApiIT extends AbstractApiIT {
     static final String OWNERS_SQL = "select o.id from owners o where o.last_name like ?";
 
     static final int LIST_STATEMENTS = 4;
-    static final int DETAIL_STATEMENTS = 7;
+    // plus one for the further problems of the suggestions (ADR 0034)
+    static final int DETAIL_STATEMENTS = 8;
 
     static long userId;
     static Project project;
@@ -230,6 +232,23 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fullScan.plan").doesNotExist())
                 .andExpect(jsonPath("$.nPlusOne").doesNotExist())
                 .andExpect(jsonPath("$.suggestions", hasSize(0)));
+    }
+
+    @Test
+    void aFullScanWithoutSuggestionServesTheReasonOfItsDetection() throws Exception {
+        // V21: the worker stores why it proposed no index; before, noSuggestionReason was always null
+        String reason = "a pattern with a leading wildcard (LIKE '%...') on last_name cannot use a B-tree index";
+        ApiDatabase.adminJdbc().update("UPDATE full_scan_evidence SET no_suggestion_reason = ? WHERE problem_id = ?",
+                reason, ownersProblem);
+        try {
+            mvc.perform(get("/api/v1/problems/{problemId}", ownersProblem).with(viewer()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.suggestions", hasSize(0)))
+                    .andExpect(jsonPath("$.noSuggestionReason").value(reason));
+        } finally {
+            ApiDatabase.adminJdbc().update(
+                    "UPDATE full_scan_evidence SET no_suggestion_reason = NULL WHERE problem_id = ?", ownersProblem);
+        }
     }
 
     @Test

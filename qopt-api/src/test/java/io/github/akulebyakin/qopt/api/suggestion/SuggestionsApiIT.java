@@ -36,8 +36,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class SuggestionsApiIT extends AbstractApiIT {
 
     static final ProblemFixtures FIXTURES = new ProblemFixtures();
-    static final int LIST_STATEMENTS = 4;
-    static final int DETAIL_STATEMENTS = 5;
+    // plus one for the further problems of the suggestions (ADR 0034)
+    static final int LIST_STATEMENTS = 5;
+    static final int DETAIL_STATEMENTS = 6;
 
     static long viewerId;
     static long leadId;

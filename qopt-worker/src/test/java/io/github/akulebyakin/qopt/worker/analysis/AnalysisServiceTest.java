@@ -30,7 +30,7 @@ import org.mockito.ArgumentCaptor;
 class AnalysisServiceTest {
 
     static final AnalysisProperties CONFIGURED = new AnalysisProperties("jdbc:postgresql://copy/db", "u", "p", 10,
-            10_000, Duration.ofSeconds(5), Duration.ofSeconds(60), 1000);
+            10_000, Duration.ofSeconds(5), Duration.ofSeconds(60), 1000, Duration.ofHours(24));
     static final String SEQ_SCAN_PLAN = """
             [{"Plan": {"Node Type": "Seq Scan", "Relation Name": "owners", "Schema": "public", "Alias": "o1_0",
                        "Plan Rows": 100, "Filter": "(o1_0.last_name ~~ 'a%'::text)"}}]""";
@@ -44,16 +44,16 @@ class AnalysisServiceTest {
     @SuppressWarnings("unchecked")
     void spikeData() {
         when(repository.projectExists(1)).thenReturn(true);
-        when(repository.counts(1)).thenReturn(new long[] {21, 1});
-        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
-        when(repository.endpointTotals(1)).thenReturn(Map.of("GET /owners", 2_100_000L));
+        when(repository.counts(eq(1L), any())).thenReturn(new long[] {21, 1});
+        when(repository.likeShapes(eq(1L), any(), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
+        when(repository.endpointTotals(eq(1L), any())).thenReturn(Map.of("GET /owners", 2_100_000L));
         List<StatementRow> request = new Rows().ownerPage("r", 3, 3, 3, 3, 2).list();
         when(repository.saveRun(any(), any(), any())).thenAnswer(i -> i.getArgument(0));
         org.mockito.Mockito.doAnswer(i -> {
-            ((Consumer<List<StatementRow>>) i.getArgument(1)).accept(request);
+            ((Consumer<List<StatementRow>>) i.getArgument(2)).accept(request);
             return null;
-        }).when(repository).forEachRequest(eq(1L), any());
-        when(repository.fingerprintGroups(1)).thenReturn(List.of(new AnalysisRepository.FingerprintGroup(
+        }).when(repository).forEachRequest(eq(1L), any(), any());
+        when(repository.fingerprintGroups(eq(1L), any())).thenReturn(List.of(new AnalysisRepository.FingerprintGroup(
                 StatementFingerprint.of(Rows.OWNERS_SQL), "GET /owners", Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER)));
     }
 
@@ -107,7 +107,7 @@ class AnalysisServiceTest {
     @Test
     void notConfiguredSaysSo() {
         AnalysisProperties none = new AnalysisProperties("", null, null, 10, 10_000, Duration.ofSeconds(5),
-                Duration.ofSeconds(60), 1000);
+                Duration.ofSeconds(60), 1000, Duration.ofHours(24));
         service(new StubDatabase(null) {
             @Override
             public boolean configured() {
@@ -116,23 +116,23 @@ class AnalysisServiceTest {
         }, none).analyze(1);
         verify(repository).saveRun(run.capture(), any(), any());
         assertThat(run.getValue().fullScanNote()).contains("no analysis database configured");
-        verify(repository, org.mockito.Mockito.never()).likeShapes(anyLong(), any());
+        verify(repository, org.mockito.Mockito.never()).likeShapes(anyLong(), any(), any());
     }
 
     @Test
     void fingerprintLimitGivesAPartialRunAndTheMostExpensiveFingerprintIsPlannedFirst() {
         String cheap = "select o.id from owners o where o.city = ?";
-        when(repository.fingerprintGroups(1)).thenReturn(List.of(
+        when(repository.fingerprintGroups(eq(1L), any())).thenReturn(List.of(
                 new AnalysisRepository.FingerprintGroup(StatementFingerprint.of(cheap), "GET /owners", cheap, 1, 10,
                         Rows.CONTROLLER),
                 new AnalysisRepository.FingerprintGroup(StatementFingerprint.of(Rows.OWNERS_SQL), "GET /owners",
                         Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER),
                 new AnalysisRepository.FingerprintGroup(StatementFingerprint.of("delete from owners where id = ?"),
                         "GET /owners", "delete from owners where id = ?", 1, 900_000, Rows.CONTROLLER)));
-        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
+        when(repository.likeShapes(eq(1L), any(), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
         StubDatabase db = new StubDatabase(SEQ_SCAN_PLAN);
         AnalysisProperties one = new AnalysisProperties("jdbc:postgresql://copy/db", "u", "p", 10, 10_000,
-                Duration.ofSeconds(5), Duration.ofSeconds(60), 1);
+                Duration.ofSeconds(5), Duration.ofSeconds(60), 1, Duration.ofHours(24));
         service(db, one).analyze(1);
         verify(repository).saveRun(run.capture(), any(), any());
         assertThat(run.getValue().fullScanStatus()).isEqualTo(AnalysisRun.PARTIAL);
@@ -144,7 +144,7 @@ class AnalysisServiceTest {
 
     @Test
     void tablesWithoutStatisticsAreReportedNotSkippedSilently() {
-        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
+        when(repository.likeShapes(eq(1L), any(), any())).thenReturn(new IndexAdvisor.LikeShapes(Map.of()));
         StubDatabase db = new StubDatabase(SEQ_SCAN_PLAN);
         db.table = new Table(7, "public", "owners", -1);
         service(db, CONFIGURED).analyze(1);
@@ -156,7 +156,7 @@ class AnalysisServiceTest {
 
     @Test
     void prefixShapedParametersArePlannedWithTheLiteral() {
-        when(repository.likeShapes(eq(1L), any())).thenReturn(new IndexAdvisor.LikeShapes(
+        when(repository.likeShapes(eq(1L), any(), any())).thenReturn(new IndexAdvisor.LikeShapes(
                 Map.of(1, new long[] {2, 3}, 2, new long[] {0, 3})));
         StubDatabase db = new StubDatabase(SEQ_SCAN_PLAN);
         service(db, CONFIGURED).analyze(1);

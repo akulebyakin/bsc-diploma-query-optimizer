@@ -42,6 +42,7 @@ qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
 qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
 qopt-verdict/        pure statistics and verdict (ADR 0006)
 qopt-replay/         snapshot database, parameter synthesis, replay and measurement (ADR 0005)
+qopt-scenario/       verification scenario documents: JSON Schema, reader, headless runner (ADR 0026)
 qopt-service-commons/ reference codes, event records, topic names, error codes and the statement fingerprint shared by the services (ADR 0017, 0029)
 qopt-migrate/        Flyway migrations and the job that applies them as app_admin (ADR 0017)
 qopt-api/            JSON API service: JPA, Problem Details, springdoc checked against docs/api/openapi.yaml (B6)
@@ -56,7 +57,7 @@ bench/petclinic/     PetClinic spike and end-to-end scripts
 ## Build and run
 Requirements: JDK 25 for the build (the enforcer rejects older JDKs), Docker (integration tests and the metadata
 database). Module layout and versions: ADR 0008; Java levels: ADR 0020. The libraries that run inside target
-applications (`qopt-protocol`, `qopt-collector-core`, both starters, `qopt-verdict`, `qopt-replay`) are compiled for
+applications (`qopt-protocol`, `qopt-collector-core`, both starters, `qopt-verdict`, `qopt-replay`, `qopt-scenario`) are compiled for
 Java 17 (class-file major version 61); the service side (`qopt-service-commons`, `qopt-migrate`, `qopt-api`, `qopt-ingest`, `qopt-worker`)
 for Java 25. A Java 17 library fails the build when one of its dependencies needs a newer runtime (enforcer rule
 `enforceBytecodeVersion`).
@@ -66,7 +67,7 @@ for Java 25. A Java 17 library fails the build when one of its dependencies need
 ./mvnw verify               # + integration tests (*IT, Testcontainers, needs Docker), coverage gate, static analysis
 python3 scripts/checks/check-class-versions.py   # after a build: class-file level of every module
 # the Java 17 libraries alone on a JDK 17 (CI job libraries-jdk17); JAVA_HOME points to the JDK 17
-./mvnw -Dqopt.build.jdk='[17,)' -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay -am verify
+./mvnw -Dqopt.build.jdk='[17,)' -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-verdict,qopt-replay,qopt-scenario -am verify
 scripts/docker/generate-env.sh > .env.new && mv .env.new .env   # random secrets for the local stack (git-ignored)
 docker compose up -d                            # the full stack, see below
 ```
@@ -138,7 +139,7 @@ Criterion "API documentation" (epic #199): requirement and evidence.
 
 | Requirement | Evidence |
 |---|---|
-| Structured reference: endpoints, parameters, request and response formats, authentication, errors | [`docs/api/openapi.yaml`](docs/api/openapi.yaml): 26 operations with descriptions of every parameter and field, every status the service sends, roles (`x-qopt-roles`), security schemes |
+| Structured reference: endpoints, parameters, request and response formats, authentication, errors | [`docs/api/openapi.yaml`](docs/api/openapi.yaml): 27 operations with descriptions of every parameter and field, every status the service sends, roles (`x-qopt-roles`), security schemes |
 | Industry-standard specification, validated, version-controlled | OpenAPI 3.1; Redocly CLI (`recommended-strict`) and Spectral with a custom ruleset ([`redocly.yaml`](docs/api/redocly.yaml), [`.spectral.yaml`](docs/api/.spectral.yaml), self-test [`lint-tests/`](docs/api/lint-tests/)); CI job `api-docs` |
 | Examples for every endpoint, typical and edge cases, from real usage | [`docs/api/examples/`](docs/api/examples/): 58 requests and responses captured from the service on the demo data and compared on every build (`ApiExamplesIT`, `ExampleReferencesTest`); one hand-written 500, marked |
 | Status codes, error messages, data models | `Problem` schema with the code table; [`reference/errors.md`](docs/api/reference/errors.md); responses validated against the schemas (`ContractDocument`) |

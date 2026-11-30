@@ -148,7 +148,12 @@ export function SuggestionsPage() {
                     {s.title}
                   </Link>
                 </td>
-                <td>{s.problemTitle}</td>
+                <td>
+                  {s.problemTitle}
+                  {s.problemIds.length > 1 ? (
+                    <span className={styles.none}>{` and ${s.problemIds.length - 1} more`}</span>
+                  ) : null}
+                </td>
                 <td>{suggestionKinds[s.kind]}</td>
                 <td>
                   <SuggestionStatusChip status={s.status} />

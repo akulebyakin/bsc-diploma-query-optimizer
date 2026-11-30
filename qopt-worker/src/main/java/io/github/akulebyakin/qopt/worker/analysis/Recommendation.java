@@ -42,11 +42,19 @@ public record Recommendation(
     public static final String UNVERIFIED = RecommendationStatus.UNVERIFIED.name();
 
     /**
-     * Identity across runs: SHA-256 of the problem key, kind and, for {@code CREATE_INDEX}, the index DDL (the
-     * supporting index of an N+1 fix may come and go without changing the fix).
+     * Identity across runs and problems. {@code CREATE_INDEX}: SHA-256 of kind and DDL only, so the same index is one
+     * recommendation per project whichever problems it addresses (ADR 0034). Other kinds: SHA-256 of the problem key
+     * and kind (the supporting index of an N+1 fix may come and go without changing the fix).
      */
     String key(String problemKey) {
-        String ddl = CREATE_INDEX.equals(kind) && indexDdl != null ? indexDdl : "";
-        return StatementFingerprint.sha256(problemKey + "\n" + kind + "\n" + ddl);
+        if (isIndex()) {
+            return StatementFingerprint.sha256(kind + "\n" + indexDdl);
+        }
+        return StatementFingerprint.sha256(problemKey + "\n" + kind + "\n");
+    }
+
+    /** A {@code CREATE_INDEX} recommendation with its DDL: one per project and DDL (ADR 0034). */
+    boolean isIndex() {
+        return CREATE_INDEX.equals(kind) && indexDdl != null;
     }
 }

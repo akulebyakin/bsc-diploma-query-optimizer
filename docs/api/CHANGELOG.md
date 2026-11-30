@@ -3,6 +3,38 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.6.1 - 2026-11-30
+### Changed
+- `ProblemDetail.noSuggestionReason` is filled: for a full scan without any suggestion it says why the analysis
+  proposed no index (for example a `LIKE` pattern with a leading wildcard); it was documented as reserved and always
+  null. Same field and type (migration V21 stores the reason with the evidence).
+## 0.6.0 - 2026-11-30
+### Added
+- `setUserRoles` (`PUT /users/{userId}/roles`, schema `UserRolesRequest`): an administrator replaces the roles of an
+  existing user; the user's sessions end when the roles change; the own account keeps ADMINISTRATOR (409
+  `OWN_ACCOUNT`). Before, roles could only be set when the user was added (ADR 0038). Additive; existing clients need
+  no change.
+
+## 0.5.1 - 2026-11-30
+### Changed
+- `VariantStats.queriesPerRequest` of `getVerificationResult` is the number of statements one replayed request sends
+  (one execution of the workload divided by its parameter sets), no longer the average statements per measured run,
+  which grew with the repetitions inside a run. Same field and type; results stored without the needed evidence keep
+  the old value. N+1 suggestions can now be verified, and their `queriesPerRequest` shows the drop from one statement
+  per child row to one batch statement (ADR 0035).
+- `VerificationResult.conditions.latencyMs` is the latency the replay applied: the server setting for N+1
+  suggestions (default 0), 0 for index suggestions.
+
+## 0.5.0 - unreleased
+### Added
+- `problemIds` on `SuggestionSummary` and `Suggestion`: every problem a suggestion addresses, the primary problem
+  (`problemId`) first. The same index for several statement forms or endpoints is now one suggestion instead of one per
+  problem (ADR 0034, defect E2E-6); `getProblem` lists it under each of these problems.
+- `mergedIntoId` on `Suggestion`: the suggestion a duplicate was merged into by migration V20; null otherwise. Merged
+  duplicates are left out of `listSuggestions` and of `getProblem`; `getSuggestion` and verification results still
+  show them.
+- Error code `SUGGESTION_MERGED` (409): `startVerification` and `decide` refuse a merged duplicate.
+
 ## 0.4.0 - 2026-11-27
 ### Added
 - Error code `STATEMENT_CHANGES_DATA` (422): `startVerification` refuses a suggestion whose statement is not a read
