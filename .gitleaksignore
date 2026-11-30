@@ -1,0 +1,24 @@
+# Findings of gitleaks in old commits that are not secrets (history is not rewritten, AGENTS.md):
+# - jwt in docs/testing/load/results/**/*summary.json: access tokens of the local Keycloak realm qopt
+#   (http://localhost:38089, client qopt-scripts) with a 5-minute lifetime, expired on 2026-11-25; run.sh now drops
+#   them from the k6 summary and the committed files no longer contain them.
+# - generic-api-key in deploy/keycloak/compose.keycloak.yml: the KC_DB_* lines; the password comes from KC_DB_PASSWORD.
+# - generic-api-key in DatabasePrivilegesIT.java: a made-up idp_subject UUID of a test row.
+56fb09b2d1afcb216c89bf3c9ffd9046aa257a15:qopt-migrate/src/test/java/io/github/akulebyakin/qopt/migrate/database/DatabasePrivilegesIT.java:generic-api-key:541
+6eaa203703b2a97f1e04e24c3d4e0b502fc828af:deploy/keycloak/compose.keycloak.yml:generic-api-key:38
+736437b34079f37677b744e12cdec8b7970e583a:docs/testing/load/results/2026-11-25T1042Z-vt-on/reads-summary.json:jwt:227
+736437b34079f37677b744e12cdec8b7970e583a:docs/testing/load/results/2026-11-25T1042Z-vt-on/stress-reads-summary.json:jwt:228
+736437b34079f37677b744e12cdec8b7970e583a:docs/testing/load/results/2026-11-25T1104Z-vt-off/reads-summary.json:jwt:199
+736437b34079f37677b744e12cdec8b7970e583a:docs/testing/load/results/2026-11-25T1104Z-vt-off/stress-reads-summary.json:jwt:228
+736437b34079f37677b744e12cdec8b7970e583a:docs/testing/load/results/exploratory/2026-11-25T1016Z-api-512m-heap75/reads-summary.json:jwt:199
+736437b34079f37677b744e12cdec8b7970e583a:docs/testing/load/results/exploratory/2026-11-25T1028Z-api-768m-heap50-proxy64m/reads-summary.json:jwt:228
+736437b34079f37677b744e12cdec8b7970e583a:docs/testing/load/results/exploratory/2026-11-25T1028Z-api-768m-heap50-proxy64m/stress-reads-summary.json:jwt:228
+7a83d6905feb982ccff851b46448680a356af05d:deploy/keycloak/compose.keycloak.yml:generic-api-key:38
+7b9846773a9f727e4a383269c512dbbcb6612e24:qopt-migrate/src/test/java/io/github/akulebyakin/qopt/migrate/database/DatabasePrivilegesIT.java:generic-api-key:541
+ecce7e29ca7d464bad029c76801db40fc0fa640b:docs/testing/load/results/2026-11-25T1042Z-vt-on/reads-summary.json:jwt:227
+ecce7e29ca7d464bad029c76801db40fc0fa640b:docs/testing/load/results/2026-11-25T1042Z-vt-on/stress-reads-summary.json:jwt:228
+ecce7e29ca7d464bad029c76801db40fc0fa640b:docs/testing/load/results/2026-11-25T1104Z-vt-off/reads-summary.json:jwt:199
+ecce7e29ca7d464bad029c76801db40fc0fa640b:docs/testing/load/results/2026-11-25T1104Z-vt-off/stress-reads-summary.json:jwt:228
+ecce7e29ca7d464bad029c76801db40fc0fa640b:docs/testing/load/results/exploratory/2026-11-25T1016Z-api-512m-heap75/reads-summary.json:jwt:199
+ecce7e29ca7d464bad029c76801db40fc0fa640b:docs/testing/load/results/exploratory/2026-11-25T1028Z-api-768m-heap50-proxy64m/reads-summary.json:jwt:228
+ecce7e29ca7d464bad029c76801db40fc0fa640b:docs/testing/load/results/exploratory/2026-11-25T1028Z-api-768m-heap50-proxy64m/stress-reads-summary.json:jwt:228

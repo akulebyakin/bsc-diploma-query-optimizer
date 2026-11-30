@@ -61,9 +61,12 @@ A new push to a pull request cancels its older run; runs on `main` queue one aft
 The heavy jobs (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) wait for `java` and `web` and are
 skipped when one of them fails, so a broken build stops early and the runner takes the fast jobs first.
 `deploy.yml` starts only after a successful run on `main`. The label `full-ci` takes effect on the next push to the
-pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan`, `secret-scan`
-and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
-block a merge or a deployment.
+pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan` and
+`database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
+block a merge or a deployment. `secret-scan` blocks: gitleaks reads `.gitleaks.toml` (default rules, plus an allowlist for
+the `qopt-api:8081`-style service and image names in load-test results) and `.gitleaksignore` (fingerprints of findings
+in old commits that are not secrets: expired tokens of the local Keycloak in k6 summaries, the `KC_DB_*` lines of the
+Keycloak compose file, a made-up UUID in a test). A new finding fails the run; add a fingerprint only after checking it.
 
 Speed on the self-hosted runner (one runner, 4 vCPU, so the jobs of a run execute one after another and the run time
 is the sum of the job times): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cache`, the NVD and Trivy databases, the

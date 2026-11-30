@@ -289,6 +289,11 @@ k6_run() { # phase script profile
     "$K6_IMAGE" run --include-system-env-vars --summary-export "/out/$phase-summary.json" "${extra[@]}" "/scripts/$script" \
     > "$work/$phase-k6-output.txt" 2>&1
   local code=$?
+  # the summary export holds setup_data, i.e. the access token of the run; results are committed, so drop it
+  local summary="$out/$phase-summary.json"
+  if [[ -f "$summary" ]]; then
+    jq --indent 4 'del(.setup_data)' "$summary" > "$summary.tmp" && mv "$summary.tmp" "$summary"
+  fi
   # one line per kind of warning (k6 logs every failed request), with digits masked, instead of thousands of lines
   {
     grep -v 'level=warning' "$work/$phase-k6-output.txt"

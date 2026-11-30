@@ -35,7 +35,7 @@ guard break (error rate or p95), and what breaks? (3) Does turning virtual threa
 | Between phases | `run.sh` waits until qopt-api, qopt-ingest, qopt-worker and PostgreSQL use < 5 % CPU each (at most 120 s) |
 
 Raw files per run: `setup.txt` (commit, image IDs, machine, phase times), `seed.txt`, `<phase>-summary.json` (k6
-summary), `<phase>-k6-output.txt` (k6 output, warnings counted by kind), `<phase>-breakpoint.md`,
+summary without `setup_data`, which holds the access token of the run), `<phase>-k6-output.txt` (k6 output, warnings counted by kind), `<phase>-breakpoint.md`,
 `<phase>-docker-stats.txt` and `<phase>-containers.txt` (memory after the phase, restarts), `container-events.txt`
 (exits and out-of-memory kills), `prometheus-targets.txt`, `<phase>-grafana.png` (dashboard "QOPT service overview"
 for the phase, scaled to half size). The k6 time series (`*-series.csv.gz`, 8-23 MB) are not in Git.

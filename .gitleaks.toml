@@ -1,0 +1,9 @@
+# gitleaks configuration of the secret-scan job in .github/workflows/ci.yml: the default rules plus one allowlist.
+# Findings in old commits that are known not to be secrets are listed by fingerprint in .gitleaksignore.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "service:port and image:tag of the qopt services in load-test results (prometheus targets, docker compose ps)"
+regexTarget = "line"
+regexes = ['''qopt-(api|ingest|worker):[\w.-]+''']

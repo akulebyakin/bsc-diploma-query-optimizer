@@ -815,3 +815,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `PLAN.md`, `LOG.md`.
 - Next: T1 and T4, then the two defects, then T2 and T3.
 - Open questions: whether the BA document was sent by 2026-10-30; the item in `PLAN.md` is still open.
+
+## 2026-11-30 - coding role (secret-scan findings)
+- Done: `secret-scan` (gitleaks 8.30.1, full history) reported 26 findings; none is a secret. 14 `jwt`: access tokens
+  of the local Keycloak realm (localhost:38089, client `qopt-scripts`, 5-minute lifetime, expired 2026-11-25) that k6
+  wrote as `setup_data` into the committed `*-summary.json` of the load tests. 8 `generic-api-key` on `qopt-api:8081`
+  and `qopt-api:<tag>` in `prometheus-targets.txt` / `compose-ps.txt`, 2 on the `KC_DB_*` lines of
+  `deploy/keycloak/compose.keycloak.yml`, 2 on a made-up UUID in `DatabasePrivilegesIT`.
+- `run.sh` now drops `setup_data` from each k6 summary; the seven committed summaries lost that block (JSON otherwise
+  unchanged, checked by parsing). New `.gitleaks.toml` (default rules plus an allowlist for qopt service:port and
+  image:tag) and `.gitleaksignore` (18 fingerprints in old commits; history is not rewritten). `secret-scan` no longer
+  has `continue-on-error`. Local `gitleaks git` over the history: no leaks found.
+- Files: `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/ci.yml`, `scripts/testing/load/run.sh`,
+  `docs/testing/README.md`, `docs/testing/load/README.md`, seven `docs/testing/load/results/**/*summary.json`, `LOG.md`.
+- Next: the other `TODO(ci-scans)` jobs (SonarQube step, dependency-scan, image-scan, database-scripts).

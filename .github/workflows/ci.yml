@@ -11,7 +11,8 @@
 #   ruleset, every Mermaid diagram rendered, and the documentation site built (fails on a dead link); the site is an
 #   artifact (docs/api/strategy.md, issues #201 and #206).
 # mutation: PIT on the core logic (verdict, replay, platform analysis) nightly and on demand; scores in the summary.
-# secret-scan: gitleaks over the full Git history; fails the build when a key, token or password is found.
+# secret-scan: gitleaks over the full Git history (.gitleaks.toml, known non-secrets of old commits in .gitleaksignore);
+#   fails the build when a key, token or password is found.
 # database-scripts: builds the documented database (docs/database/run_all.sh) on a throwaway postgres:18.0 and runs
 # its checks.
 # observability: scripts/ci/check-observability.sh (promtool config, rules and rule tests, amtool, Loki, Alloy,
@@ -385,8 +386,6 @@ jobs:
   secret-scan:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    # TODO(ci-scans): non-blocking until the follow-up PR fixes its findings on the self-hosted runner
-    continue-on-error: true
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 5
     env:
