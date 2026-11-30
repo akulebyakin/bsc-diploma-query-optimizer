@@ -962,6 +962,34 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Analysed the red `ci` runs on `main`: (1) `system` fails on every run on runner `hetzner-ci-2` since 2026-11-29 because host port 127.0.0.1:28190 (PostgreSQL of port base 28188) is already allocated on the shared host; passes on `hetzner-ci`. (2) `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` asserts 3 `ingest_batch` rows, but each `await()` poll with the old key before the rotation event is consumed is accepted and writes a row (4 in the failed run): test timing, not a product defect. Recorded in `criterion-status.md` section 3.
 - Open questions: who fixes the SonarQube and scan findings before `TODO(ci-scans)` is lifted; owner frees port 28190 on the CI host (or the coding role makes `system-test.sh` pick free ports); coding role fixes the `IngestIT` row count.
 
+## 2026-11-30 - coding role (replayable primary problem of an index, ADR 0041)
+- Found: the CI system test failed on `main` (seen on PR 243, the first run of `system` since PR 228): the verification of the owners index ended REFUSED ("1 placeholders but 2 parameter shapes"). Since ADR 0034 (E2E-6) the list and the count statement share one index recommendation, and its primary problem was the list statement (more time), whose recorded executions carry a shape for the masked ESCAPE literal. Before, the count statement had its own recommendation and the verification was DONE. The `system` job did not run on PR 228, so the regression reached `main`.
+- Done: branch `fix/replayable-primary-problem`, ADR 0041 (amends 0034). `AnalysisRepository.saveRun` takes as primary problem of each DDL the draft with the largest total time among those whose statement is replayable, else among all; `replayable` compares the placeholders (`ColumnInference`) with the shapes of the most frequent recorded execution, as `ReplaySpecs` and `ParameterSynthesizer.plan` do. No migration: the next analysis run moves the primary through the upsert.
+- Tests: `PetClinicAnalysisIT` asserts the count statement as the replayed statement and `replayable` for both statements; full `qopt-worker` verify.
+- Files: `qopt-worker/.../analysis/AnalysisRepository.java`, `PetClinicAnalysisIT.java`, `docs/decisions/0041-replayable-primary-problem-of-an-index.md`, `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `LOG.md`.
+- Next: PR 243's `system` job turns green once this is merged and PR 243 takes `main`.
+- Open questions: none.
+
+## 2026-11-30 - coding role (CI on two self-hosted runners)
+- Done: a second runner (`hetzner-ci-2`, separate server, same label) is online. The heavy jobs of `ci.yml`
+  (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) now need only `changes` instead of
+  `changes, java, web`, so they run on one runner while `java` runs on the other. Header comment of `ci.yml` and
+  `docs/testing/README.md` updated (also removed a stray duplicated comment line).
+- Trade-off: a failing `java` no longer skips the heavy jobs; the run still fails and deploy still waits for it.
+- Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
+- Next: measure a full run on two runners (estimate ~16-18 min, before ~33 min of summed job time) and the PR run.
+- First full run of this PR (46376033464): `java` failed in `QoptStarterIT` (boot3) on `doesNotContainPattern("(?<![0-9])4111")`:
+  the stub collector got the random port 41117 and its URL is in the start-up log. Flaky test, not the runner; both
+  starter ITs now mask `collector.url()` before the marker checks.
+- Open: the new server starts with empty `~/.m2` and npm cache, so its first runs are slower than steady state.
+
+## 2026-11-30 - coding role (deploy tool version)
+- Done: the live demo was redeployed from `main` (dc3691f); the two older Cloudflare Pages deployments of `qopt-demo` (a32d3ca0, 68e09210) were deleted at the owner's request (ce20bb6d was already gone). Wrangler 4.20.0 has no command to delete deployments, so both `deploy:cloudflare` scripts (`qopt-web`, `docs/api`) now pin wrangler 4.169.1.
+- Checked: `npm run deploy:cloudflare` in `qopt-web` with 4.169.1 deployed the demo (ce21b86a, the same files as before); the flags `--project-name`, `--branch` and `--commit-dirty` are unchanged. The API docs script was not run.
+- Files: `qopt-web/package.json`, `docs/api/package.json`, `LOG.md`.
+- Next: none.
+- Open questions: none.
+
 ## 2026-11-30 - coding role (CI on main: secret-scan and system)
 - Found: since the merges of 2026-11-25 every run on `main` was red in two jobs that the changes did not touch. `secret-scan` (gitleaks over the whole history) reported 26 findings, 13 distinct, all checked: access tokens in `setup_data` of the k6 summaries of the load test (issued by the Keycloak of a deleted throwaway stack, expired), and `generic-api-key` matches on `qopt-api:8081/actuator/prometheus`, an image tag `qopt-api:2bd47805aef1`, `keycloak-db:5432/keycloak` and the fixed test subject in `DatabasePrivilegesIT`. `system` failed with "Bind for 127.0.0.1:28190 failed: port is already allocated": a stack of a stopped run (no teardown) still held the port block of runner 2.
 - Done: branch `fix/ci-secret-scan-and-system-port`.

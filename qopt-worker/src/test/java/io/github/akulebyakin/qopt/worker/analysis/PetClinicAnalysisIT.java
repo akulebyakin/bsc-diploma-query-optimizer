@@ -126,11 +126,16 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
 
         // US3.1: text_pattern_ops, because the plain btree owners_last_name_idx already exists
         List<Recommendation> indexes = readModelAsOwner().recommendations(projectId, null, Recommendation.CREATE_INDEX, null);
-        // one recommendation for both scans: primary is the list statement (more time), the count is linked
+        // one recommendation for both scans. The list statement takes more time, but its recorded executions carry a
+        // second shape for the masked ESCAPE literal and a verification would refuse it; so the count statement is the
+        // primary problem and the statement replayed, and the list statement is linked (ADR 0041)
         assertThat(indexes).hasSize(1).allSatisfy(r -> {
             assertThat(r.status()).isEqualTo("UNVERIFIED");
             assertThat(r.indexDdl()).isEqualTo(INDEX_DDL);
+            assertThat(r.beforeSql()).isEqualTo(SpikeBatches.OWNERS_COUNT_SQL);
         });
+        assertThat(repository.replayable(projectId, Rows.OWNERS_SQL)).isFalse();
+        assertThat(repository.replayable(projectId, SpikeBatches.OWNERS_COUNT_SQL)).isTrue();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_problem", Integer.class)).isEqualTo(1);
 
         // US3.2: @BatchSize on the association behind visits.pet_id, IN (...) after-variant, nothing to index

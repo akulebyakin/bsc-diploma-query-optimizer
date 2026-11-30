@@ -19,6 +19,9 @@ import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.replay.params.ColumnInference;
+import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -60,6 +63,8 @@ public class AnalysisRepository {
     private static final String WINDOW = " AND (?::timestamptz IS NULL OR started_at >= ?)";
     // the shared contract of orm_changes (ADR 0033); strict like qopt-api, so that a drift of the format fails here too
     private static final TypeReference<List<OrmChange>> ORM_CHANGES = new TypeReference<>() {
+    };
+    private static final TypeReference<List<ParamShape>> SHAPES = new TypeReference<>() {
     };
 
     private final JdbcTemplate jdbc;
@@ -247,13 +252,22 @@ public class AnalysisRepository {
                 projectId, snapshotId, Timestamp.from(run.startedAt()), Timestamp.from(run.finishedAt()), run.statements(),
                 run.requests(), run.nPlusOneThreshold(), run.fullScanRowThreshold(), run.fullScanStatus(),
                 run.fullScanNote(), run.plansExplained(), run.plansFailed());
-        // CREATE_INDEX: the draft with the largest total time of each DDL is the primary problem (ADR 0034)
+        // CREATE_INDEX: the primary problem of each DDL is the draft with the largest total time among those whose
+        // statement a verification can replay, else among all (ADR 0034, amended by ADR 0041)
+        Map<ProblemDraft, Boolean> replayable = new IdentityHashMap<>();
         Map<String, ProblemDraft> primaryByDdl = new HashMap<>();
         for (ProblemDraft draft : drafts) {
             for (Recommendation r : draft.recommendations()) {
                 if (r.isIndex()) {
-                    primaryByDdl.merge(r.indexDdl(), draft, (a, b) ->
-                            b.problem().totalDurationNanos() > a.problem().totalDurationNanos() ? b : a);
+                    replayable.computeIfAbsent(draft, d -> replayable(projectId, r.beforeSql()));
+                    primaryByDdl.merge(r.indexDdl(), draft, (a, b) -> {
+                        boolean ra = replayable.get(a);
+                        boolean rb = replayable.get(b);
+                        if (ra != rb) {
+                            return rb ? b : a;
+                        }
+                        return b.problem().totalDurationNanos() > a.problem().totalDurationNanos() ? b : a;
+                    });
                 }
             }
         }
@@ -333,6 +347,32 @@ public class AnalysisRepository {
             jdbc.queryForObject("SELECT set_config('qopt.status_reason', ?, true)", String.class, reason);
         }
         jdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", status, recommendationId);
+    }
+
+    /**
+     * Whether a verification can replay the statement: its placeholders match the parameter shapes of its most
+     * frequent recorded execution, the newest on a tie (the shapes {@code ReplaySpecs} reads and the check
+     * {@link ParameterSynthesizer#plan} makes first). A statement with an inline literal masked by the collector has
+     * one shape more than placeholders and is refused (ADR 0041).
+     */
+    boolean replayable(long projectId, String sql) {
+        List<String> params = jdbc.queryForList("""
+                SELECT e.params::text
+                FROM statement_event e
+                JOIN statement_text t ON t.id = e.statement_text_id
+                WHERE e.project_id = ? AND t.normalized_sql = ?
+                GROUP BY e.params
+                ORDER BY count(*) DESC, max(e.id) DESC
+                LIMIT 1""", String.class, projectId, sql);
+        if (params.isEmpty() || params.getFirst() == null) {
+            return false;
+        }
+        try {
+            int shapes = json.readValue(params.getFirst(), SHAPES).size();
+            return ColumnInference.infer(sql).bindings().size() == shapes;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** Upserts a recommendation with its detail row; returns its id. */
