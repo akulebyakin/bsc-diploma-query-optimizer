@@ -1,1 +1,1 @@
-export { useAddUser, useDeactivateUser, useRoles, userKeys, useUsers } from './api/users';
+export { useAddUser, useDeactivateUser, useRoles, userKeys, useSetUserRoles, useUsers } from './api/users';

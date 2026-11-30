@@ -536,6 +536,33 @@ export interface paths {
         patch: operations["deactivateUser"];
         trace?: never;
     };
+    "/users/{userId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the user account */
+                userId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the roles of a user
+         * @description Replaces the roles of the user with the given set (at least one, V-14; ADR 0038). When the set changed, all
+         *     sessions of the user end, so that the browser signs in again with the new roles; a bearer token of the scripts
+         *     client gets them on its next request. The same set again changes nothing and keeps the sessions. An
+         *     administrator cannot remove ADMINISTRATOR from the own account (409 `OWN_ACCOUNT`); other roles of the own
+         *     account can be changed. The roles of a deactivated account can be changed as well.
+         */
+        put: operations["setUserRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -589,7 +616,7 @@ export interface components {
              *     | `SUGGESTION_MERGED` | 409 | The suggestion is a duplicate merged into another (`mergedIntoId`) |
              *     | `SNAPSHOT_EXISTS` | 409 | The same dump content is already registered |
              *     | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
-             *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account |
+             *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account or remove its ADMINISTRATOR role |
              *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
              *     | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
              *     | `STATEMENT_CHANGES_DATA` | 422 | The statement is not a read query (`changesData`); not verifiable |
@@ -1280,6 +1307,11 @@ export interface components {
              * @constant
              */
             active: false;
+        };
+        /** @description The new roles of a user (SCR-13 "Change roles") */
+        UserRolesRequest: {
+            /** @description All roles the user has afterwards; at least one (V-14); duplicates are ignored */
+            roles: components["schemas"]["Role"][];
         };
         /** @description A new user */
         AddUserRequest: {
@@ -2352,6 +2384,50 @@ export interface operations {
             404: components["responses"]["NotFound"];
             406: components["responses"]["NotAcceptable"];
             /** @description Own account (code `OWN_ACCOUNT`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setUserRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the user account */
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRolesRequest"];
+            };
+        };
+        responses: {
+            /** @description The roles are set; the user as shown to the caller (masked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description Own account without ADMINISTRATOR (code `OWN_ACCOUNT`) */
             409: {
                 headers: {
                     [name: string]: unknown;

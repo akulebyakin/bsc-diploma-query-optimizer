@@ -18,6 +18,7 @@ import type {
   SuggestionSummary,
   User,
   UserPatch,
+  UserRolesRequest,
   Verification,
   VerificationPatch,
   VerificationResult,
@@ -834,6 +835,23 @@ export const handlers = [
       });
     if (user.id === g.user.id) return problem(409, { code: 'OWN_ACCOUNT' });
     user.active = false;
+    return HttpResponse.json(toUser(user, g.user));
+  }),
+  http.put(api('/users/:userId/roles'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const user = db.users.find((u) => u.id === Number(params.userId));
+    if (!user) return problem(404, { code: 'NOT_FOUND' });
+    const body = (await readJson(request)) as Partial<UserRolesRequest> | undefined;
+    if (!body?.roles?.length)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'roles', code: 'REQUIRED' }],
+      });
+    if (user.id === g.user.id && !body.roles.includes('ADMINISTRATOR'))
+      return problem(409, { code: 'OWN_ACCOUNT' });
+    user.roles = [...new Set(body.roles)];
     return HttpResponse.json(toUser(user, g.user));
   }),
   http.get(api('/roles'), () => {
