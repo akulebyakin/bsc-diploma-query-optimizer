@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,8 +32,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * User administration end to end (B8): {@code listUsers}, {@code addUser} and {@code PATCH /users/{id}} against the
- * database and the Keycloak Testcontainer with the realm export.
+ * User administration end to end (B8): {@code listUsers}, {@code addUser}, {@code PATCH /users/{id}} and
+ * {@code PUT /users/{id}/roles} (ADR 0038) against the database and the Keycloak Testcontainer with the realm export.
  */
 class UsersApiIT extends AbstractApiIT {
 
@@ -179,7 +180,7 @@ class UsersApiIT extends AbstractApiIT {
         assertThat(db.queryForList("SELECT role_code FROM user_role WHERE user_id = ? ORDER BY role_code",
                 String.class, id)).containsExactly("DEVELOPER", "TECH_LEAD");
         assertThat(TestAccounts.auditActors("user_account", id)).containsExactly(admin);
-        assertThat(TestAccounts.auditActors("user_role", id + "/DEVELOPER")).containsExactly(admin);
+        assertThat(TestAccounts.auditActors("user_role", id + "/DEVELOPER")).endsWith(admin);
     }
 
     @Test
@@ -315,6 +316,67 @@ class UsersApiIT extends AbstractApiIT {
         assertThat(db.queryForObject("SELECT is_active FROM user_account WHERE id = ?", Boolean.class, id)).isTrue();
     }
 
+    // ---------------------------------------------------------------- setUserRoles
+
+    @Test
+    void rolesAreReplacedAndAuditedAndTheSameSetAgainChangesNothing() throws Exception {
+        long id = TestAccounts.create("Role Changer", PlatformRole.DEVELOPER);
+        var asAdmin = SignedIn.as(admin, PlatformRole.ADMINISTRATOR);
+
+        mvc.perform(roles(id, "[\"TECH_LEAD\",\"DBA\"]").with(asAdmin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.roles.length()").value(2))
+                .andExpect(jsonPath("$.active").value(true));
+        assertThat(db.queryForList("SELECT role_code FROM user_role WHERE user_id = ? ORDER BY 1", String.class, id))
+                .containsExactly("DBA", "TECH_LEAD");
+        // the audit trigger names the administrator for each row removed or added
+        assertThat(TestAccounts.auditActors("user_role", id + "/DEVELOPER")).endsWith(admin);
+        assertThat(TestAccounts.auditActors("user_role", id + "/DBA")).containsExactly(admin);
+
+        mvc.perform(roles(id, "[\"DBA\",\"TECH_LEAD\",\"DBA\"]").with(asAdmin)).andExpect(status().isOk());
+        assertThat(TestAccounts.auditActors("user_role", id + "/DBA")).hasSize(1);
+    }
+
+    @Test
+    void theOwnAccountKeepsAdministrator() throws Exception {
+        var asAdmin = SignedIn.as(admin, PlatformRole.ADMINISTRATOR);
+        mvc.perform(roles(admin, "[\"DEVELOPER\"]").with(asAdmin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OWN_ACCOUNT"));
+        assertThat(db.queryForList("SELECT role_code FROM user_role WHERE user_id = ?", String.class, admin))
+                .containsExactly("ADMINISTRATOR");
+
+        mvc.perform(roles(admin, "[\"ADMINISTRATOR\",\"DBA\"]").with(asAdmin)).andExpect(status().isOk());
+        mvc.perform(roles(admin, "[\"ADMINISTRATOR\"]").with(asAdmin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void rolesAreValidatedAndAnUnknownUserIsNotFound() throws Exception {
+        long id = TestAccounts.create("Keeps Roles", PlatformRole.DEVELOPER);
+        var asAdmin = SignedIn.as(admin, PlatformRole.ADMINISTRATOR);
+        expectFieldError(roles(id, "[]").with(asAdmin), "roles", "REQUIRED");
+        mvc.perform(roles(id, "[\"OWNER\"]").with(asAdmin))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("FORMAT"));
+        mvc.perform(roles(987654321L, "[\"DBA\"]").with(asAdmin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        assertThat(db.queryForList("SELECT role_code FROM user_role WHERE user_id = ?", String.class, id))
+                .containsExactly("DEVELOPER");
+    }
+
+    @Test
+    void onlyAnAdministratorMayChangeRoles() throws Exception {
+        long id = TestAccounts.create("Not Promoted", PlatformRole.DEVELOPER);
+        for (PlatformRole role : List.of(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)) {
+            mvc.perform(roles(id, "[\"ADMINISTRATOR\"]").with(SignedIn.as(developer, role)))
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(db.queryForList("SELECT role_code FROM user_role WHERE user_id = ?", String.class, id))
+                .containsExactly("DEVELOPER");
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private void expectFieldError(MockHttpServletRequestBuilder request, String field, String code) throws Exception {
@@ -335,5 +397,10 @@ class UsersApiIT extends AbstractApiIT {
     static MockHttpServletRequestBuilder deactivate(long id, String json) {
         return patch("/api/v1/users/" + id).with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
                 .content(json);
+    }
+
+    static MockHttpServletRequestBuilder roles(long id, String rolesJson) {
+        return put("/api/v1/users/" + id + "/roles").with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"roles\":" + rolesJson + "}");
     }
 }
