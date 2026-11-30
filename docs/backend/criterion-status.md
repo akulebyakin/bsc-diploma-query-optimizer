@@ -1,13 +1,12 @@
 # Back-end criterion: status and evidence
 
-State of `main` on 2026-11-25 after steps B1-B17 (the deployment itself waits for the owner, section 3). Each row names where the
-requirement is implemented and how it was checked. "Local" means `./mvnw -B -ntp verify` on JDK 25 with Docker in a
-development container (Testcontainers), with one excluded test method (`ReplayIT#indexVariantPrefixLikeWithTextPatternOps`,
-which needs cgroup v2 limits that nested Docker does not expose). GitHub Actions has not run any job yet (billing,
-owner task), so no row is marked as checked in CI.
+Snapshot of `main` on 2026-11-25, after steps B1-B17. Each row names where the requirement is implemented and how it
+was checked. "Local" means `./mvnw -B -ntp verify` on JDK 25 with Docker (Testcontainers), without
+`ReplayIT#indexVariantPrefixLikeWithTextPatternOps` (needs cgroup v2 limits that nested Docker lacks). At that date no
+GitHub Actions job had run (billing), so no row says "checked in CI".
 
 Design: [`architecture.md`](architecture.md) · Plan: [`implementation-plan.md`](implementation-plan.md) ·
-Deployment and runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-0029 in `docs/decisions/`.
+Runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-0029.
 
 ## 1. Minimum
 | Requirement | Implementation | Evidence | State |
@@ -43,15 +42,14 @@ Deployment and runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-
 | Quality gates, coverage ≥ 80%, deploy only if all pass | JaCoCo 80%, Checkstyle, SpotBugs, SonarQube Community in CI (`scripts/ci/sonar-gate.sh`), scans; `deploy.yml` runs only after a fully green `ci` | Sonar gate OK in the producing session of B15 (coverage 90.1%, duplication 0.3%, 0 bugs, 0 vulnerabilities) | done; CI needs billing |
 
 ## 3. Open at the time of writing
-- **Done since the first version of this file:** B12 (#191) SPA on the real API and system test (6 of 6 on the compose
-  stack, producing session); B17 (#194) load and stress test on the local stack (`docs/testing/load/README.md`
-  section 1; one run per mode, so no claim about virtual threads beyond those runs); worker listeners survive an
-  `Error` and the `LIKE ? ESCAPE` statement keeps one parameter shape per placeholder (#193, ADR 0030).
-- **Thesis-level limit found on the way:** the PetClinic owner list is still refused by the replay because the
-  collector records parameter shapes, not values, and the worker has no page size for `FETCH FIRST ?` (#193).
-- **Not run anywhere yet:** any GitHub Actions job (billing); the deployment to the Hetzner VM; Dependency-Check with
-  an NVD key; the load test on the VM.
-- **Owner tasks** (`deployment.md` section 11.1): GitHub Actions billing; Coolify resource from `deploy/compose.prod.yml`;
-  domain or `sslip.io` name; secrets in Coolify (including `POSTGRES_EXPORTER_PASSWORD`); GHCR read token; Telegram bot
-  and chat; `NVD_API_KEY`; review the ADRs accepted under delegation (0028, 0029, 0030, amendments of 0024 and 0025);
-  decide on the open Dependabot pull requests (close #182 and #184).
+- **Done since the first version:** B12 (#191) SPA on the real API, system test 6 of 6 on the compose stack; B17 (#194)
+  load and stress test (`docs/testing/load/README.md` section 1; one run per mode, so no general claim about virtual
+  threads); worker listeners survive an `Error`, and `LIKE ? ESCAPE` keeps one parameter shape per placeholder (#193,
+  ADR 0030).
+- **Thesis-level limit:** the PetClinic owner list is still refused by the replay: the collector records parameter
+  shapes, not values, and the worker has no page size for `FETCH FIRST ?` (#193).
+- **Not run yet:** GitHub Actions jobs, deployment to the Hetzner VM, Dependency-Check with an NVD key, load test on the VM.
+- **Owner tasks** (`deployment.md` section 11.1): Actions billing; Coolify resource from `deploy/compose.prod.yml`;
+  domain or `sslip.io` name; secrets in Coolify (incl. `POSTGRES_EXPORTER_PASSWORD`); GHCR read token; Telegram bot;
+  `NVD_API_KEY`; review the ADRs accepted under delegation (0028, 0029, 0030, amendments of 0024 and 0025); close
+  Dependabot #182 and #184.
