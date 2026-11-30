@@ -1,0 +1,11 @@
+{
+  "id": 6,
+  "kind": "CREATE_INDEX",
+  "status": "UNVERIFIED",
+  "title": "Sequential scan on public.owners (about 100010 rows); proposed index on last_name text_pattern_ops",
+  "change": "CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\" (\"last_name\" text_pattern_ops)",
+  "problemIds": [
+    8,
+    9
+  ]
+}
