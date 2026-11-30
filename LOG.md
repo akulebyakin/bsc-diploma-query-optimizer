@@ -794,3 +794,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
 - Next: owner reviews and merges the pull request; watch the peak line on later main runs, since 1.3 GB of headroom is the margin for growth of the test suites.
 - Open questions: none.
+
+## 2026-11-30 - review role (plan update after the manual recheck)
+- Done:
+  - `PLAN.md`: two items marked done that were finished earlier (JSON API, B12 follow-up PR #193); the E2E-6 status set to PR #228.
+  - New section "Next engineering phase": T1 to T4 with scope and order, and two defects found during the owner's manual recheck (roles of an existing user cannot be changed; empty no-suggestion reason for a leading-wildcard `LIKE`).
+- Checked by hand on the local stack:
+  - E2E-1: problem and suggestion 3 answer 200.
+  - N+1 is detected on a new project fed by PetClinic run from IntelliJ.
+  - The N+1 verification is still refused (T1).
+- Files: `PLAN.md`, `LOG.md`.
+- Next: T1 and T4, then the two defects, then T2 and T3.
+- Open questions: whether the BA document was sent by 2026-10-30; the item in `PLAN.md` is still open.
