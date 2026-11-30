@@ -17,14 +17,15 @@ commits = [
 paths = ['''^docs/testing/load/results/.*-summary\.json$''']
 condition = "AND"
 
-# generic-api-key reads "host:value" as a key assignment: a port and path, an image tag, a fixed test subject.
+# generic-api-key reads "host:value" as a key assignment: a port and path, an image tag, a fixed test subject (also
+# where LOG.md quotes them).
 [[allowlists]]
 description = "Host names with a port, image tags and a test subject read as keys"
 targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = [
-    '''^qopt-api:8081/actuator/prometheus\s*$''',
-    '''\sqopt-[a-z]+:[0-9a-f]{12}\s*$''',
-    '''^keycloak-db:5432/keycloak$''',
+    '''qopt-api:8081/actuator/prometheus\b''',
+    '''qopt-[a-z]+:[0-9a-f]{12}\b''',
+    '''keycloak-db:5432/keycloak\b''',
     '''^Keycloak User', '0b5f1c9e-3c1d-4d61-9a43-6f1e2f7d8a10'$''',
 ]
