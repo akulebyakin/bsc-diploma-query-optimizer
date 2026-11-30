@@ -860,7 +860,7 @@ export interface components {
             fullScan?: components["schemas"]["FullScanEvidence"];
             /** @description All suggestions of the problem, by id */
             suggestions: components["schemas"]["Suggestion"][];
-            /** @description Reserved; always null */
+            /** @description Why the analysis proposed no index for a full scan without any suggestion, from its latest detection (for example a LIKE pattern with a leading wildcard); null when the problem has a suggestion, for N+1 problems, and for detections stored before this field was filled */
             noSuggestionReason?: string | null;
         };
         /** @description Evidence of an N+1 problem from a sample request of the same endpoint */
