@@ -1,0 +1,13 @@
+{
+  "id": 10,
+  "type": "N_PLUS_ONE",
+  "status": "OPEN",
+  "title": "Repeated queries on visits",
+  "summary": "18 repeated queries per request",
+  "endpoint": "GET /owners",
+  "placeInCode": "OwnerController.findPaginatedForOwnersLastName()",
+  "calls": 864,
+  "shareOfTime": 0.5360071860804269,
+  "totalDurationMs": 265.811835,
+  "lastDetectedAt": "2026-11-30T09:01:06.057433Z"
+}

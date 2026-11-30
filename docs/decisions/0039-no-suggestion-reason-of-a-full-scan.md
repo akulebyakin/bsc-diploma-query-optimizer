@@ -25,7 +25,7 @@ Option A. Migration V21 adds `full_scan_evidence.no_suggestion_reason`. The work
 every full scan of a run that gets no index, and names a leading wildcard when one of the recorded executions bound a
 pattern starting with `%` and none bound a prefix pattern ("a pattern with a leading wildcard (LIKE '%...') on
 <column> cannot use a B-tree index"). `GET /problems/{id}` serves the reason of the latest detection as
-`noSuggestionReason` while the problem has no suggestion. Contract 0.5.2 (text only).
+`noSuggestionReason` while the problem has no suggestion. Contract 0.6.1 (text only).
 
 ## Consequences
 - The UI explains a full scan without a suggestion in the analysis's own words (I-05 already shows the reason).

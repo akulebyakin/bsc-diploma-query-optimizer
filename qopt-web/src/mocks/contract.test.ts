@@ -11,7 +11,7 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { handlers } from './handlers';
 
-type Method = 'get' | 'post' | 'patch' | 'delete';
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 interface MediaType {
   schema?: unknown;
 }
@@ -72,7 +72,7 @@ function validatorFor(key: string, schema: unknown): ValidateFunction {
 }
 
 const operations = Object.entries(contract.paths).flatMap(([path, item]) =>
-  (['get', 'post', 'patch', 'delete'] as const)
+  (['get', 'post', 'put', 'patch', 'delete'] as const)
     .filter((m) => item[m])
     .map((method) => ({ method, path, op: item[method]! })),
 );
@@ -373,6 +373,29 @@ const cases: Case[] = [
   { operationId: 'deactivateUser', path: '/users/99', as: 'admin', body: { active: false }, status: 404 },
   { operationId: 'deactivateUser', path: '/users/3', as: 'developer', body: { active: false }, status: 403 },
   { operationId: 'deactivateUser', path: '/users/3', as: 'admin', body: { active: true }, status: 422 },
+  {
+    operationId: 'setUserRoles',
+    path: '/users/2/roles',
+    as: 'admin',
+    body: { roles: ['DEVELOPER'] },
+    status: 200,
+  },
+  { operationId: 'setUserRoles', path: '/users/4/roles', as: 'admin', body: { roles: ['DBA'] }, status: 409 },
+  {
+    operationId: 'setUserRoles',
+    path: '/users/99/roles',
+    as: 'admin',
+    body: { roles: ['DBA'] },
+    status: 404,
+  },
+  {
+    operationId: 'setUserRoles',
+    path: '/users/2/roles',
+    as: 'developer',
+    body: { roles: ['DBA'] },
+    status: 403,
+  },
+  { operationId: 'setUserRoles', path: '/users/2/roles', as: 'admin', body: { roles: [] }, status: 422 },
   { operationId: 'listRoles', path: '/roles', as: 'developer', status: 200 },
   // unknown ids (404) for every operation with an id in the path
   { operationId: 'getConnection', path: '/projects/99/connection', as: 'developer', status: 404 },
@@ -510,7 +533,7 @@ describe('mock API against docs/api/openapi.yaml (issue #120)', () => {
       await send(operationId, {
         path: path.replace(/\{\w+\}/g, '1'),
         as: null,
-        ...(method === 'post' || method === 'patch' ? { body: {} } : {}),
+        ...(method === 'post' || method === 'put' || method === 'patch' ? { body: {} } : {}),
         status: 401,
       });
     },

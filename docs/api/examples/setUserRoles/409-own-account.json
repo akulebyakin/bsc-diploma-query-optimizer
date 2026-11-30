@@ -1,0 +1,11 @@
+{
+  "summary" : "An administrator cannot remove ADMINISTRATOR from the own account",
+  "value" : {
+    "detail" : "the own account cannot lose the role ADMINISTRATOR",
+    "instance" : "/api/v1/users/1/roles",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "OWN_ACCOUNT",
+    "reference" : "F22E-6693"
+  }
+}

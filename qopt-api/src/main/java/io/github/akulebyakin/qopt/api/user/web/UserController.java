@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.api.user.web;
 
+import java.util.Set;
+
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
 import io.github.akulebyakin.qopt.api.PageInfo;
@@ -10,6 +12,7 @@ import io.github.akulebyakin.qopt.api.user.web.dto.AddUserRequest;
 import io.github.akulebyakin.qopt.api.user.web.dto.User;
 import io.github.akulebyakin.qopt.api.user.web.dto.UserList;
 import io.github.akulebyakin.qopt.api.user.web.dto.UserPatch;
+import io.github.akulebyakin.qopt.api.user.web.dto.UserRolesRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -29,14 +32,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Operations {@code listUsers}, {@code addUser} and {@code deactivateUser} ({@code PATCH /users/{userId}}) of
- * {@code docs/api/openapi.yaml} (SCR-13, ADMINISTRATOR).
+ * Operations {@code listUsers}, {@code addUser}, {@code deactivateUser} ({@code PATCH /users/{userId}}) and
+ * {@code setUserRoles} ({@code PUT /users/{userId}/roles}, ADR 0038) of {@code docs/api/openapi.yaml} (SCR-13,
+ * ADMINISTRATOR).
  */
 @RestController
 @RequestMapping(ApiPaths.V1)
@@ -117,5 +122,29 @@ public class UserController {
             @Valid @RequestBody UserPatch patch) {
         UserMapper.refuseOtherMembers(patch);
         return UserMapper.toUser(users.deactivate(userId));
+    }
+
+    @Operation(operationId = "setUserRoles",
+            summary = "Change the roles of a user (SCR-13, ADMINISTRATOR; the own account keeps ADMINISTRATOR)",
+            description = "Replaces the roles; the user's sessions end when they changed (ADR 0038).")
+    @ApiResponse(responseCode = "200", description = "The roles are set", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = User.class)))
+    @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "403", description = ApiResponseTexts.FORBIDDEN, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "404", description = ApiResponseTexts.NOT_FOUND, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "409", description = "Own account without ADMINISTRATOR (code `OWN_ACCOUNT`)",
+            content = @Content(mediaType = ApiResponseTexts.PROBLEM_JSON,
+                    schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "422", description = ApiResponseTexts.VALIDATION_FAILED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @Allowed(Action.MANAGE_USERS)
+    @PutMapping(path = "/users/{userId}/roles", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public User setUserRoles(@Parameter(required = true) @PathVariable long userId,
+            @Valid @RequestBody UserRolesRequest request) {
+        return UserMapper.toUser(users.setRoles(userId, Set.copyOf(request.roles())));
     }
 }

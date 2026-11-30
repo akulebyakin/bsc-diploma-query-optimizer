@@ -1,0 +1,11 @@
+{
+  "summary" : "The roles are replaced; the user's sessions are ended",
+  "value" : {
+    "id" : 8,
+    "displayName" : "N. L.",
+    "email" : "n***@example.org",
+    "roles" : [ "DEVELOPER", "TECH_LEAD" ],
+    "active" : true,
+    "lastSignInAt" : null
+  }
+}

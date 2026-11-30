@@ -7,6 +7,7 @@ import {
   type User,
   type UserList,
   type UserPatch,
+  type UserRolesRequest,
 } from '@/shared/api';
 
 export const userKeys = { all: ['users'] as const, roles: ['roles'] as const };
@@ -32,6 +33,19 @@ export function useAddUser() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: AddUserRequest) => api.post<User>('/users', body),
+    meta: { handlesErrors: true },
+    onSuccess: () => client.invalidateQueries({ queryKey: userKeys.all }),
+  });
+}
+
+/** Replaces the roles of a user (ADR 0038); the server ends the user's sessions when they changed. */
+export function useSetUserRoles() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, roles }: { id: number } & UserRolesRequest) => {
+      const body: UserRolesRequest = { roles };
+      return api.put<User>(`/users/${id}/roles`, body);
+    },
     meta: { handlesErrors: true },
     onSuccess: () => client.invalidateQueries({ queryKey: userKeys.all }),
   });

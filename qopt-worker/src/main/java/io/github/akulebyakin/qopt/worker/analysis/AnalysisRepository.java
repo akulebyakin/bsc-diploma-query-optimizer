@@ -5,6 +5,9 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -53,6 +56,8 @@ public class AnalysisRepository {
              LEFT JOIN code_location l ON l.id = e.code_location_id)""";
 
     private static final int CHUNK = 1000;
+    /** Restricts {@link #STATEMENTS} or {@code statement_event} to the analysis window; two parameters, see ts. */
+    private static final String WINDOW = " AND (?::timestamptz IS NULL OR started_at >= ?)";
     // the shared contract of orm_changes (ADR 0033); strict like qopt-api, so that a drift of the format fails here too
     private static final TypeReference<List<OrmChange>> ORM_CHANGES = new TypeReference<>() {
     };
@@ -81,23 +86,37 @@ public class AnalysisRepository {
                 Boolean.class, projectId));
     }
 
+    /**
+     * Start of the analysis window (ADR 0036): {@code window} before the newest recorded statement of the project;
+     * null for a zero window (all statements) or a project without statements.
+     */
+    public Instant windowStart(long projectId, Duration window) {
+        if (window.isZero()) {
+            return null;
+        }
+        OffsetDateTime newest = jdbc.queryForObject(
+                "SELECT max(started_at) FROM statement_event WHERE project_id = ?", OffsetDateTime.class, projectId);
+        return newest == null ? null : newest.toInstant().minus(window);
+    }
+
     /** Statement count and number of distinct requests. */
-    public long[] counts(long projectId) {
+    public long[] counts(long projectId, Instant since) {
         return jdbc.queryForObject(
-                "SELECT count(*), count(DISTINCT request_id) FROM statement_event WHERE project_id = ?",
-                (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}, projectId);
+                "SELECT count(*), count(DISTINCT request_id) FROM statement_event WHERE project_id = ?" + WINDOW,
+                (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}, projectId, ts(since), ts(since));
     }
 
     /** Total statement time per endpoint (null key: statements without an endpoint). */
-    public Map<String, Long> endpointTotals(long projectId) {
+    public Map<String, Long> endpointTotals(long projectId, Instant since) {
         Map<String, Long> totals = new HashMap<>();
-        jdbc.query("SELECT endpoint, sum(duration_ns) FROM " + STATEMENTS + " s WHERE project_id = ? GROUP BY endpoint",
-                (RowCallbackHandler) rs -> totals.put(rs.getString(1), rs.getLong(2)), projectId);
+        jdbc.query("SELECT endpoint, sum(duration_ns) FROM " + STATEMENTS + " s WHERE project_id = ?" + WINDOW
+                        + " GROUP BY endpoint",
+                (RowCallbackHandler) rs -> totals.put(rs.getString(1), rs.getLong(2)), projectId, ts(since), ts(since));
         return totals;
     }
 
     /** Streams the statements of every request in execution order (start time, then arrival), one request at a time. */
-    public void forEachRequest(long projectId, Consumer<List<StatementRow>> consumer) {
+    public void forEachRequest(long projectId, Instant since, Consumer<List<StatementRow>> consumer) {
         readOnly.executeWithoutResult(status -> {
             List<StatementRow> current = new ArrayList<>();
             streaming.query("""
@@ -105,7 +124,8 @@ public class AnalysisRepository {
                            location_class, location_method, location_line
                     FROM """ + STATEMENTS + """
                      s
-                    WHERE project_id = ? AND request_id IS NOT NULL
+                    WHERE project_id = ? AND request_id IS NOT NULL""" + WINDOW + """
+
                     ORDER BY request_id, started_at, id""", (RowCallbackHandler) rs -> {
                 StatementRow row = new StatementRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getString(5), rs.getString(6), location(rs, 7));
@@ -114,7 +134,7 @@ public class AnalysisRepository {
                     current.clear();
                 }
                 current.add(row);
-            }, projectId);
+            }, projectId, ts(since), ts(since));
             if (!current.isEmpty()) {
                 consumer.accept(List.copyOf(current));
             }
@@ -122,7 +142,7 @@ public class AnalysisRepository {
     }
 
     /** All fingerprint and endpoint groups of the project. */
-    public List<FingerprintGroup> fingerprintGroups(long projectId) {
+    public List<FingerprintGroup> fingerprintGroups(long projectId, Instant since) {
         Map<List<String>, StatementRow.Location> locations = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (fingerprint, endpoint) fingerprint, endpoint,
@@ -130,16 +150,18 @@ public class AnalysisRepository {
                 FROM (SELECT fingerprint, endpoint, location_class, location_method, location_line, count(*) AS n
                       FROM """ + STATEMENTS + """
                        s
-                      WHERE project_id = ? AND location_class IS NOT NULL
+                      WHERE project_id = ? AND location_class IS NOT NULL""" + WINDOW + """
+
                       GROUP BY 1, 2, 3, 4, 5) t
                 ORDER BY fingerprint, endpoint, n DESC, location_class, location_method, location_line""",
                 (RowCallbackHandler) rs -> locations.put(key(rs.getString(1), rs.getString(2)), location(rs, 3)),
-                projectId);
+                projectId, ts(since), ts(since));
         return jdbc.query("""
                 SELECT g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration
                 FROM (SELECT fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration, min(id) AS sample
                       FROM """ + STATEMENTS + """
-                       s WHERE project_id = ?
+                       s WHERE project_id = ?""" + WINDOW + """
+
                       GROUP BY fingerprint, endpoint) g
                 JOIN """ + STATEMENTS + """
                  s ON s.id = g.sample
@@ -147,11 +169,11 @@ public class AnalysisRepository {
                 (rs, n) -> new FingerprintGroup(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getLong(5), locations.getOrDefault(key(rs.getString(1), rs.getString(2)),
                         StatementRow.Location.UNKNOWN)),
-                projectId);
+                projectId, ts(since), ts(since));
     }
 
     /** Prefix-shaped and total executions per parameter index of one fingerprint (from the stored value shapes). */
-    public IndexAdvisor.LikeShapes likeShapes(long projectId, String fingerprint) {
+    public IndexAdvisor.LikeShapes likeShapes(long projectId, Instant since, String fingerprint) {
         Map<Integer, long[]> counts = new HashMap<>();
         jdbc.query("""
                 SELECT (p->>'index')::int,
@@ -161,11 +183,12 @@ public class AnalysisRepository {
                        count(*) FILTER (WHERE (p->>'leadingWildcard')::boolean)
                 FROM """ + STATEMENTS + """
                  s, jsonb_array_elements(s.params) p
-                WHERE s.project_id = ? AND s.fingerprint = ?
+                WHERE s.project_id = ? AND s.fingerprint = ?""" + WINDOW + """
+
                 GROUP BY 1""",
                 (RowCallbackHandler) rs -> counts.put(rs.getInt(1),
                         new long[] {rs.getLong(2), rs.getLong(3), rs.getLong(4)}),
-                projectId, fingerprint);
+                projectId, fingerprint, ts(since), ts(since));
         return new IndexAdvisor.LikeShapes(counts);
     }
 
@@ -489,6 +512,10 @@ public class AnalysisRepository {
                 rs.getString("association"), batch,
                 orm == null ? null : json.readerFor(ORM_CHANGES)
                         .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(orm));
+    }
+
+    private static OffsetDateTime ts(Instant instant) {
+        return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
     }
 
     /** Location from three consecutive columns (class, method, line). */
