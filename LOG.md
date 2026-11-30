@@ -803,3 +803,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: fix E2E-1 with a test that reads a worker-written N+1 recommendation through `qopt-api`; then E2E-2 and E2E-3 in `qopt-replay`; rerun D1 to verify the N+1 fix.
 - Open questions: is a baseline variation limit of 10 % right for local runs (INCONCLUSIVE with 10 and 20 runs on a laptop, IMPROVES with 30 and 40)? Belongs to Exp.2.
 - Update 2026-11-30: the report is committed with the status of the fixes (E2E-1 to E2E-5 and E2E-7 merged in PRs 224-227, E2E-6 in PR 228) and `manual-check-2026-11-30.md`, the steps for checking them on the local stack (the IntelliJ services run `fix/ui-error-state-and-texts`, database at V19).
+
+## 2026-11-30 - review role (plan update after the manual recheck)
+- Done:
+  - `PLAN.md`: two items marked done that were finished earlier (JSON API, B12 follow-up PR #193); the E2E-6 status set to PR #228.
+  - New section "Next engineering phase": T1 to T4 with scope and order, and two defects found during the owner's manual recheck (roles of an existing user cannot be changed; empty no-suggestion reason for a leading-wildcard `LIKE`).
+- Checked by hand on the local stack:
+  - E2E-1: problem and suggestion 3 answer 200.
+  - N+1 is detected on a new project fed by PetClinic run from IntelliJ.
+  - The N+1 verification is still refused (T1).
+- Files: `PLAN.md`, `LOG.md`.
+- Next: T1 and T4, then the two defects, then T2 and T3.
+- Open questions: whether the BA document was sent by 2026-10-30; the item in `PLAN.md` is still open.
