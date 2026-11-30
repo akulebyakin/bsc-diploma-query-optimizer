@@ -815,3 +815,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `PLAN.md`, `LOG.md`.
 - Next: T1 and T4, then the two defects, then T2 and T3.
 - Open questions: whether the BA document was sent by 2026-10-30; the item in `PLAN.md` is still open.
+
+## 2026-11-30 - coding role (CI on two self-hosted runners)
+- Done: a second runner (`hetzner-ci-2`, separate server, same label) is online. The heavy jobs of `ci.yml`
+  (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) now need only `changes` instead of
+  `changes, java, web`, so they run on one runner while `java` runs on the other. Header comment of `ci.yml` and
+  `docs/testing/README.md` updated (also removed a stray duplicated comment line).
+- Trade-off: a failing `java` no longer skips the heavy jobs; the run still fails and deploy still waits for it.
+- Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
+- Next: measure a full run on two runners (estimate ~16-18 min, before ~33 min of summed job time) and the PR run.
+- Open: the new server starts with empty `~/.m2` and npm cache, so its first runs are slower than steady state.

@@ -58,15 +58,16 @@ train: a pull request gets a quick answer, and the full suite runs on every merg
 | nightly schedule (02:30 UTC, on `main`) and manual run (full set) | the main set, `libraries-jdk17` always, and the nightly set: `mutation`, the adaptive UI on 11 emulated devices, `dependency-scan`, `image-scan`. A nightly run does not deploy (`deploy.yml` reacts to push runs only) |
 
 A new push to a pull request cancels its older run; runs on `main` queue one after another and are never cancelled.
-The heavy jobs (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) wait for `java` and `web` and are
-skipped when one of them fails, so a broken build stops early and the runner takes the fast jobs first.
+Every job needs only `changes`: with two runners the heavy jobs (`libraries-jdk17`, `system`, `mutation`,
+`dependency-scan`, `image-scan`) run on one runner while `java`, the longest job, runs on the other. They no longer wait for
+`java` and `web`, so a broken build does not skip them; a red `java` still fails the run and blocks the deployment.
 `deploy.yml` starts only after a successful run on `main`. The label `full-ci` takes effect on the next push to the
 pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan`, `secret-scan`
 and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
 block a merge or a deployment.
 
-Speed on the self-hosted runner (one runner, 4 vCPU, so the jobs of a run execute one after another and the run time
-is the sum of the job times): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cache`, the NVD and Trivy databases, the
+Speed on the self-hosted runners (two runners, `hetzner-ci` and `hetzner-ci-2`, 4 vCPU and 8 GB each, on separate
+servers; each runs one job at a time, so a run takes about as long as its longest chain of jobs on two lanes): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cache`, the NVD and Trivy databases, the
 tool cache of `setup-java`/`setup-node` and the Docker image cache between jobs, so no job uploads or downloads a
 cache. On a pull request Maven runs with `-T 1C` and without JaCoCo, integration tests and Spring Boot fat jars; when
 only some modules changed, the modules they depend on are installed first without tests (`-Dmaven.test.skip`) and only
