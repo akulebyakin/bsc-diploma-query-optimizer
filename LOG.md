@@ -877,3 +877,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/database/sql/{04_views,05_grants}.sql`, `LogicScriptsTest.java`, `DatabaseRulesIT.java`, `EntityMappingIT.java`, `PLAN.md`, `LOG.md`.
 - Next: owner decides on #211 (ignore jqwik 1.10 in `.github/dependabot.yml`, separate Spring Boot 4.2 upgrade).
 - Open questions: none.
+
+## 2026-11-30 - coding role (scripts account added by an administrator was refused)
+- Found while running T4 end to end: the setup of `docs/api/guides/getting-started.md` (an administrator adds a user, its e-mail goes into `QOPT_SCRIPTS_ACCOUNT_EMAIL`) cannot work. `addUser` links the new account to its own Keycloak user at once, and `AccountSignIn` took the scripts account only while it was unlinked, so every bearer call answered 401 ("linked to another subject"). Only an account written by SQL worked, which is what `BearerTokenIT` used.
+- Done: branch `fix/scripts-account-created-by-api`, ADR 0037. For tokens issued to `qopt-scripts`, the configured account is used whatever its link; an existing link is kept, an unlinked account is still linked to the service account on first use. Browser sign-in is unchanged. `authentication.md` sequence diagram text updated.
+- Tests: `AccountSignInTest` (linked account used, link kept), `BearerTokenIT.aScriptTokenActsAsItsAccountAlsoWhenAPersonIsLinkedToIt` (Keycloak); full `qopt-api` verify (see pull request).
+- Files: `qopt-api/.../user/service/AccountSignIn.java`, `AccountSignInTest.java`, `BearerTokenIT.java`, `docs/api/guides/authentication.md`, `docs/decisions/0037-scripts-account-linked-to-a-person.md`, `PLAN.md`, `LOG.md`.
+- Next: T4 continues with this fix merged into its branch.
+- Open questions: none.
