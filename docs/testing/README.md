@@ -78,6 +78,15 @@ still available, in the first run); with more threads or a larger SonarQube heap
 (the thread pool does not apply the Node webstorage flag of `vite.config.ts`). Test reports are uploaded on a pull
 request only when the job fails.
 
+### Attribution check
+
+Every pull request gets the commit status `attribution` from `.github/workflows/attribution.yml` (ADR 0039): it fails
+when the title, description, a commit (author, committer, message), a comment or review, or an added line carries
+attribution to an AI tool (AGENTS.md, "Commits and branches"). The AI-use statement in `docs/thesis/` and the files
+under `docs/university/` are exempt. Branch protection of `main` requires the status, so such a pull request cannot be
+merged. Locally: `GITHUB_TOKEN=$(gh auth token) python3 scripts/ci/check_attribution.py --pr <number>`; tests:
+`python3 -m unittest discover -s scripts/ci -p 'test_check_attribution.py'`.
+
 ## System test
 Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` runs the platform as it is deployed: the five
 production images on `docker-compose.yml` (own project name, ports 28088 proxy, 28089 Keycloak, 28090 PostgreSQL,
