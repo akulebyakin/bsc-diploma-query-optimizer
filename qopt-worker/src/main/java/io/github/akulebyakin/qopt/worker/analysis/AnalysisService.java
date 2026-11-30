@@ -214,7 +214,8 @@ public class AnalysisService {
         long total = endpointTotals.getOrDefault(g.endpoint(), 0L);
         Problem problem = new Problem(null, Problem.FULL_SCAN, Problem.OPEN, g.endpoint(), g.fingerprint(), g.sql(),
                 g.calls(), g.durationNanos(), total == 0 ? 0.0 : (double) g.durationNanos() / total, g.location(),
-                null, new Problem.FullScan(t.schema(), t.name(), t.estimatedRows(), scan.planRows(), scan.filter()));
+                null, new Problem.FullScan(t.schema(), t.name(), t.estimatedRows(), scan.planRows(), scan.filter(),
+                        advice.candidate().isEmpty() ? advice.reason() : null));
         List<Recommendation> recommendations = advice.candidate()
                 .map(c -> List.of(new Recommendation(null, null, Recommendation.CREATE_INDEX,
                         Recommendation.UNVERIFIED,
