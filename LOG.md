@@ -887,7 +887,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Open questions: none.
 
 ## 2026-11-30 - writing role (shorter adaptive UI documentation)
-- Done: `docs/adaptive-ui/README.md` shortened from 183 to about 125 lines for human readers: shorter prose, compact tables, one results paragraph (final Linux run of 2026-11-25), shorter limitations. Breakpoints, screenshots, Figma node ids and the anchor `#where-each-requirement-is-met` (linked from `docs/ux/figma.md`) are kept. Dropped details remain in git history and `LOG.md`.
-- Files: `docs/adaptive-ui/README.md`, `LOG.md`.
+- Done: `AGENTS.md`: branch names must not name the tool or agent (owner request); this work moved to branch `docs/shorten-adaptive-ui-docs`. `docs/adaptive-ui/README.md` shortened from 183 to about 125 lines for human readers: shorter prose, compact tables, one results paragraph (final Linux run of 2026-11-25), shorter limitations. Breakpoints, screenshots, Figma node ids and the anchor `#where-each-requirement-is-met` (linked from `docs/ux/figma.md`) are kept. Dropped details remain in git history and `LOG.md`.
+- Files: `docs/adaptive-ui/README.md`, `AGENTS.md`, `LOG.md`.
 - Next: none.
 - Open questions: none.
