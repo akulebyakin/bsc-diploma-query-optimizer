@@ -96,6 +96,24 @@ teardown() {
 }
 trap teardown EXIT
 
+# A run that was stopped (a cancelled job, a killed runner) never reaches teardown and leaves its stack holding this
+# port block; the next run then fails with "port is already allocated". The block belongs to this runner, which runs
+# one job at a time, so a system-test stack that still publishes one of its ports is stale and is removed.
+step "remove stale system-test stacks on ports $http_port, $kc_port, $db_port"
+for port in "$http_port" "$kc_port" "$db_port"; do
+  for container in $(docker ps -q --filter "publish=$port"); do
+    project="$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$container")"
+    if [[ "$project" != qopt-system-* ]]; then
+      echo "port $port is held by container $container (project '${project:-none}'), not by a system-test stack" >&2
+      exit 1
+    fi
+    echo "removing stale stack $project"
+    docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f >/dev/null
+    docker volume ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker volume rm >/dev/null
+    docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm >/dev/null
+  done
+done
+
 step "env file with generated secrets"
 {
   scripts/docker/generate-env.sh

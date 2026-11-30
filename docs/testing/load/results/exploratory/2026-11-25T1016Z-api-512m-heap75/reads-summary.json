@@ -193,12 +193,6 @@
             "count": 145145
         }
     },
-    "setup_data": {
-        "token": {
-            "at": 1795601889679,
-            "value": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICItOEhmaDJneXl6V2s3cEVhdENKdjVHeUJsOHk4WE1BTFJ0Y1hfbDU4N28wIn0.eyJleHAiOjE3OTU2MDIxODksImlhdCI6MTc5NTYwMTg4OSwianRpIjoidHJydGNjOmU5NjdhZjhhLTA3MGUtNGQ2Yi03M2M1LWNkZDZkMWY3MWNmZCIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6MzgwODkvcmVhbG1zL3FvcHQiLCJzdWIiOiJlZGU5MDQ0My0xYzYxLTRkNjQtYjZkZi0wYmIyZGQwMTI3NWIiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJxb3B0LXNjcmlwdHMiLCJhY3IiOiIxIiwic2NvcGUiOiIiLCJjbGllbnRIb3N0IjoiMTcyLjE4LjAuMSIsImNsaWVudEFkZHJlc3MiOiIxNzIuMTguMC4xIiwiY2xpZW50X2lkIjoicW9wdC1zY3JpcHRzIn0.X81lTTranMiX9smoGoRw_4eSHxseFE4lsLFEKoPGXY8CjhnhqxbrYi8UrseDcNopkIobqbECW5jKzjk58v_V8f2ZM4axvLxI1BsQ_6LZhmod4Ipo9eAmzZhsz0vAOzDJNh1Z1mRUw3Q6erUUgzt-cz_S0580VVZ2B16yH6foo8oJkHruVl-YqdIKxhzoCeqJkpNju0CusefG06P2MArSdN-o0MKrqHmTrNgMmWd_rQ-QFTwa2_U1FYms9YNIV4dU7XnJ-yAcY3-rcP_omVqqHxQ3tefWNlSbXnpih4Wl0-LiHDBYB0VjzOn6wKU9r0MYHuWxF_rvFcrvm3MRA8u4fQ"
-        }
-    },
     "root_group": {
         "name": "",
         "path": "",
