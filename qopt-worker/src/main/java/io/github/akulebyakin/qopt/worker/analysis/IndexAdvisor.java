@@ -51,14 +51,21 @@ public final class IndexAdvisor {
 
     /**
      * Per parameter index: how many executions bound a value with a trailing and no leading {@code %} ("prefix") out
-     * of all executions with a value shape for that parameter. One prefix execution is enough for a candidate: the
-     * index helps those executions, and whether it helps the whole workload is for verification to decide (US4.1).
+     * of all executions with a value shape for that parameter, and, as an optional third element, how many bound a
+     * value with a leading {@code %}. One prefix execution is enough for a candidate: the index helps those
+     * executions, and whether it helps the whole workload is for verification to decide (US4.1).
      */
     public record LikeShapes(Map<Integer, long[]> prefixAndTotalByParam) {
 
         boolean prefix(int paramIndex) {
             long[] counts = prefixAndTotalByParam.get(paramIndex);
             return counts != null && counts[0] > 0;
+        }
+
+        /** True when at least one execution bound a pattern with a leading wildcard ({@code '%...'}). */
+        boolean leadingWildcard(int paramIndex) {
+            long[] counts = prefixAndTotalByParam.get(paramIndex);
+            return counts != null && counts.length > 2 && counts[2] > 0;
         }
     }
 
@@ -79,6 +86,12 @@ public final class IndexAdvisor {
                 equality.add(p.column());
             } else if (range == null && p.kind() == Kind.RANGE) {
                 range = new IndexColumn(p.column(), null);
+            } else if (p.kind() == Kind.LIKE && !prefix(p, shapes) && p.paramIndex() > 0
+                    && shapes.leadingWildcard(p.paramIndex())) {
+                if (skipped == null) {
+                    skipped = "a pattern with a leading wildcard (LIKE '%...') on " + p.column()
+                            + " cannot use a B-tree index";
+                }
             } else if (range == null && p.kind() == Kind.LIKE && prefix(p, shapes)) {
                 if (column.cLikeCollation()) {
                     range = new IndexColumn(p.column(), null);

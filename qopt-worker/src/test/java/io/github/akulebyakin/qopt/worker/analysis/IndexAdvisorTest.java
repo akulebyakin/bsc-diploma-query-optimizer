@@ -121,6 +121,25 @@ class IndexAdvisorTest {
     }
 
     @Test
+    void aContainsSearchIsNamedAsALeadingWildcardThatNoBTreeIndexServes() {
+        // project D3 of the PetClinic test: findByLastNameContaining binds '%value%' (leading and trailing wildcard)
+        LikeShapes contains = new LikeShapes(Map.of(1, new long[] {0, 5, 5}));
+        Advice advice = IndexAdvisor.advise(OWNERS, List.of(new Predicate("last_name", Kind.LIKE, 1)),
+                columns("en_US.utf8"), contains, List.of(PKEY));
+        assertThat(advice.candidate()).isEmpty();
+        assertThat(advice.reason())
+                .isEqualTo("a pattern with a leading wildcard (LIKE '%...') on last_name cannot use a B-tree index");
+    }
+
+    @Test
+    void aPrefixExecutionWinsOverLeadingWildcardsOfOtherExecutions() {
+        LikeShapes mixed = new LikeShapes(Map.of(1, new long[] {2, 5, 3}));
+        Advice advice = IndexAdvisor.advise(OWNERS, List.of(new Predicate("last_name", Kind.LIKE, 1)),
+                columns("en_US.utf8"), mixed, List.of(PKEY));
+        assertThat(advice.candidate()).isPresent();
+    }
+
+    @Test
     void existingIndexCoveringTheColumnsIsSkipped() {
         Index pattern = new Index("owners_last_name_pattern", "btree", true, false, List.of("last_name", "city"),
                 List.of("text_pattern_ops", "text_ops"));

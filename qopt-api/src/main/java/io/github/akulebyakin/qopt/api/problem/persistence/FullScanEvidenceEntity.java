@@ -34,6 +34,10 @@ public class FullScanEvidenceEntity {
     @Column(name = "scan_filter")
     private String scanFilter;
 
+    /** Why the analysis proposed no index (V21); null when it proposed one or for detections before V21. */
+    @Column(name = "no_suggestion_reason")
+    private String noSuggestionReason;
+
     protected FullScanEvidenceEntity() {
         // for JPA
     }
@@ -63,5 +67,9 @@ public class FullScanEvidenceEntity {
     /** Filter of the scan node, if any. */
     public String getScanFilter() {
         return scanFilter;
+    }
+
+    public String getNoSuggestionReason() {
+        return noSuggestionReason;
     }
 }

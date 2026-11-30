@@ -80,7 +80,7 @@ public class ProblemService {
         } else if (row.fullScan() != null) {
             FullScanEvidenceEntity evidence = row.fullScan();
             fullScan = new ProblemDetails.FullScanFacts(evidence.getTableName(), evidence.getTableRows(),
-                    evidence.getPlanRows(), evidence.getScanFilter());
+                    evidence.getPlanRows(), evidence.getScanFilter(), evidence.getNoSuggestionReason());
         }
         List<String> callPath = summary.placeInCode() == null ? List.of() : List.of(summary.placeInCode());
         return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
