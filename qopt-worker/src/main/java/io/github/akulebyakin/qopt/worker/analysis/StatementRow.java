@@ -15,7 +15,7 @@ public record StatementRow(
 
         public static final Location UNKNOWN = new Location(null, null, null);
 
-        boolean known() {
+        public boolean known() {
             return className != null;
         }
     }

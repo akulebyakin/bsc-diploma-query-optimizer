@@ -95,6 +95,12 @@ qopt:
     window: ${QOPT_ANALYSIS_WINDOW:24h}
     # automatic analysis after ingest.batch-received at most once per interval and project (ADR 0018, proposal)
     min-interval: ${QOPT_ANALYSIS_MIN_INTERVAL:5m}
+  # AI assistant (ADR 0027), off by default; provider "recorded": answers from files <prompt sha256>.json
+  assistant:
+    enabled: ${QOPT_ASSISTANT_ENABLED:false}
+    provider: ${QOPT_ASSISTANT_PROVIDER:recorded}
+    answers-dir: ${QOPT_ASSISTANT_ANSWERS_DIR:}
+    max-problems-per-run: ${QOPT_ASSISTANT_MAX_PROBLEMS_PER_RUN:5}
   # folder with the registered pg_dump files, mounted read-only (ADR 0010)
   snapshots:
     dir: ${QOPT_SNAPSHOT_DIR:}
