@@ -795,6 +795,27 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner reviews and merges the pull request; watch the peak line on later main runs, since 1.3 GB of headroom is the margin for growth of the test suites.
 - Open questions: none.
 
+## 2026-11-27 - review role (manual end-to-end test on Spring PetClinic)
+- Done: exploratory system test of the whole platform with a real application, report in `docs/testing/e2e-petclinic-2026-11-27/README.md` with 22 screenshots and the Playwright, load and start scripts. PetClinic `main` (Boot 4.1.0, Hibernate 7.4.1) with `qopt-spring-boot4-starter` on the scaled data set (100,010 owners, 901,592 visits); baseline plus three injected defects, one project each: D1 N+1 (batch fetching off), D2 missing index on `visits.pet_id`, D3 `LIKE '%value%'` search. All three defects and the natural owner full scan were detected; the two replayable index fixes were verified IMPROVES (0.131 and 0.028 after/before) with Seq Scan → Index Scan; one was accepted.
+- Found: E2E-1 critical, the worker writes `orm_changes` as `{kind, text}` while `qopt-api` and the data dictionary expect `{type, target, snippet}`, so every detected N+1 answers 500 on the problem, suggestion and verification endpoints; E2E-2 replay refuses Hibernate 7 shapes `fetch first ? rows only` and `= any (?)`; E2E-3 the parameter shape is taken only from the latest execution; E2E-4..7 minor UI and text issues (empty pane on error, "Workload: null", duplicate index suggestions, texts).
+- Local state kept for the owner: projects 1-4, test account `qa.tester@example.org` (password in `private/qa-tester-password.txt`), container `petclinic-pg` with databases `petclinic` and `petclinic_d2`, dumps in `docker/snapshots/`, PetClinic branch `qopt-e2e-test` (tags per defect), videos and raw screenshots in `private/e2e-petclinic-2026-11-27/`.
+- Files: `docs/testing/e2e-petclinic-2026-11-27/**`, `LOG.md`.
+- Next: fix E2E-1 with a test that reads a worker-written N+1 recommendation through `qopt-api`; then E2E-2 and E2E-3 in `qopt-replay`; rerun D1 to verify the N+1 fix.
+- Open questions: is a baseline variation limit of 10 % right for local runs (INCONCLUSIVE with 10 and 20 runs on a laptop, IMPROVES with 30 and 40)? Belongs to Exp.2.
+- Update 2026-11-30: the report is committed with the status of the fixes (E2E-1 to E2E-5 and E2E-7 merged in PRs 224-227, E2E-6 in PR 228) and `manual-check-2026-11-30.md`, the steps for checking them on the local stack (the IntelliJ services run `fix/ui-error-state-and-texts`, database at V19).
+
+## 2026-11-30 - review role (plan update after the manual recheck)
+- Done:
+  - `PLAN.md`: two items marked done that were finished earlier (JSON API, B12 follow-up PR #193); the E2E-6 status set to PR #228.
+  - New section "Next engineering phase": T1 to T4 with scope and order, and two defects found during the owner's manual recheck (roles of an existing user cannot be changed; empty no-suggestion reason for a leading-wildcard `LIKE`).
+- Checked by hand on the local stack:
+  - E2E-1: problem and suggestion 3 answer 200.
+  - N+1 is detected on a new project fed by PetClinic run from IntelliJ.
+  - The N+1 verification is still refused (T1).
+- Files: `PLAN.md`, `LOG.md`.
+- Next: T1 and T4, then the two defects, then T2 and T3.
+- Open questions: whether the BA document was sent by 2026-10-30; the item in `PLAN.md` is still open.
+
 ## 2026-11-30 - coding role (defect E2E-6: one index suggestion for several problems)
 - Done: branch `fix/one-recommendation-per-index`. The owner chose option B on 2026-11-30: one recommendation per index, linked to every problem it addresses, not grouping in the read model (ADR 0034).
   - Database, `V20__one_index_recommendation_per_ddl.sql`:
@@ -835,4 +856,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Limitation (ADR 0034): a verification replays only the statement of the primary problem.
 - Files: `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `qopt-migrate/.../V20__one_index_recommendation_per_ddl.sql`, `IndexRecommendationMergeMigrationIT.java`, `DatabasePrivilegesIT.java`, `docs/database/{sql/02_schema.sql,sql/04_views.sql,sql/05_grants.sql,data-dictionary.md,tools/gen_data_dictionary.py}`, `qopt-worker/.../analysis/{Recommendation,AnalysisRepository}.java`, `PetClinicAnalysisIT.java`, `qopt-service-commons/.../error/ErrorCode.java` and test, `qopt-api` suggestion and verification packages with their tests, `docs/api/{openapi.yaml,CHANGELOG.md,reference/errors.md,examples/}`, `docs/backend/architecture.md`, `qopt-web/src/...` (card, details, list, result view, messages, mocks, schema) and tests, `docs/ux/ux-specification.md`, `PLAN.md`, `LOG.md`.
 - Next: the owner reviews the pull request and applies V20 locally. Thesis: state the single-statement replay as a limitation.
+- Open questions: none.
+
+## 2026-11-30 - review role (review and merge of the open pull requests)
+- Done: merged #229 and #230 (Dependabot, CI green), #231 (E2E report; screenshots checked: access keys blurred or shown as the last four characters, names as initials, passwords only in `private/`), #232 (plan; `LOG.md` conflict resolved). #228: CI `java` failed in `LogicScriptsTest`; fixed on the branch together with two more failures found by running the integration tests: `05_grants.sql` appends the grants of V20 like those of V15 and V16 (the in-place edit broke the rule that the script holds the migrations' grants), `LogicScriptsTest` expects 04 = V11 with the overview of V20, `DatabaseRulesIT` no longer writes `kind` as the worker (V20 narrowed its UPDATE), `EntityMappingIT` creates its own linked problem instead of depending on `OneIndexSuggestionApiIT` running first.
+- Checked: `./mvnw -pl qopt-service-commons,qopt-migrate,qopt-worker,qopt-api install`: commons 101, migrate 13 + 235, worker 184 + 38, api 249 + 330 tests; the only failures were `EntityMappingIT` (fixed, rerun green) and `ReplayIT.indexVariantPrefixLikeWithTextPatternOps` (cgroup v1 of this container, known).
+- Not merged: #211 (Maven group update): moves jqwik to 1.10, against the pin in `pom.xml`, and Spring Boot to 4.2 with springdoc 3.2.1 (Jackson 3 in swagger-core); needs its own branch and the full CI set.
+- Files: `docs/database/sql/{04_views,05_grants}.sql`, `LogicScriptsTest.java`, `DatabaseRulesIT.java`, `EntityMappingIT.java`, `PLAN.md`, `LOG.md`.
+- Next: owner decides on #211 (ignore jqwik 1.10 in `.github/dependabot.yml`, separate Spring Boot 4.2 upgrade).
 - Open questions: none.
