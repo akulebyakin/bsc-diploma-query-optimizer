@@ -15,7 +15,7 @@ Deployment and runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-
 | Modern framework | Spring Boot 4 in `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate` (Java 25) | root `pom.xml` | done |
 | Database and ORM | PostgreSQL 18, Flyway in `qopt-migrate`; Hibernate/JPA entities in `qopt-api` (`ddl-auto=validate`); JDBC kept for bulk ingest and analysis (ADR 0016) | `SchemaMatchesDocumentationIT`, context start with `validate` | done, local |
 | Layers, SOLID | feature packages with `web`/`service`/`persistence` | `qopt-api/.../architecture/ArchitectureTest.java` (ArchUnit) | done, local |
-| API documented in OpenAPI | `docs/api/openapi.yaml` (all 26 operations implemented); springdoc and Swagger UI in `qopt-api` | `qopt-api/.../contract/OpenApiContractIT.java` requires no difference; `npm run api:check` in `qopt-web` | done, local |
+| API documented in OpenAPI | `docs/api/openapi.yaml` (all 27 operations implemented); springdoc and Swagger UI in `qopt-api` | `qopt-api/.../contract/OpenApiContractIT.java` requires no difference; `npm run api:check` in `qopt-web` | done, local |
 | Global error handling | `qopt-api/.../error/ApiExceptionHandler.java`, RFC 9457 Problem Details with `ErrorCode` and `reference` | `ApiExceptionHandlerTest`, `ProblemFactoryTest` | done, local |
 | Structured logging | ECS JSON logs with trace IDs: `qopt-service-commons/.../observability/ObservabilityAutoConfiguration.java` | `ObservabilityAutoConfigurationTest`, per-service `*ObservabilityIT` | done, local |
 | Production deployment reachable externally | `deploy/compose.prod.yml` (Traefik routes, Coolify), runbook in `deployment.md` section 11 | stack smoke test (`scripts/docker/stack-smoke.sh`) passed in the producing session; no public deployment yet | **owner task** (Coolify resource, domain, secrets) |
@@ -26,7 +26,7 @@ Deployment and runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-
 | No secrets in the repository | environment variables, `.env.example` without values, gitleaks job | `secret-scan` job (gitleaks) | done |
 | Automatic deployment from the latest commit | `.github/workflows/deploy.yml` (after a green `ci` run on `main`), `rollback.yml` | actionlint, scripts tested against a mock Coolify API | done; **needs Actions billing and Coolify secrets** |
 | No hand-rolled crypto or JWT | Keycloak (Argon2, brute-force detection), Spring Security OAuth2 client and resource server; project keys: `SecureRandom` + JDK SHA-256 | `BrowserSignInIT`, `BearerTokenIT`, realm check script | done, local |
-| No stubs, every endpoint on the real database | 26 of 26 operations in `qopt-api` (B6-B10), integration tests on Testcontainers PostgreSQL | `OpenApiContractIT` (missing-operations list empty) | done, local |
+| No stubs, every endpoint on the real database | 27 of 27 operations in `qopt-api` (B6-B10; `setUserRoles` ADR 0038), integration tests on Testcontainers PostgreSQL | `OpenApiContractIT` (missing-operations list empty) | done, local |
 | Modular code | Maven modules: 6 libraries (Java 17) and 5 service-side modules (Java 25) | `scripts/checks/check-class-versions.py` | done |
 
 ## 2. Maximum

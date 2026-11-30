@@ -3,6 +3,13 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.6.0 - 2026-11-30
+### Added
+- `setUserRoles` (`PUT /users/{userId}/roles`, schema `UserRolesRequest`): an administrator replaces the roles of an
+  existing user; the user's sessions end when the roles change; the own account keeps ADMINISTRATOR (409
+  `OWN_ACCOUNT`). Before, roles could only be set when the user was added (ADR 0038). Additive; existing clients need
+  no change.
+
 ## 0.5.1 - 2026-11-30
 ### Changed
 - `VariantStats.queriesPerRequest` of `getVerificationResult` is the number of statements one replayed request sends

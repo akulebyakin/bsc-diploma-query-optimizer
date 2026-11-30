@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -296,6 +297,14 @@ class ApiExamplesIT extends AbstractApiIT {
                 post("/api/v1/users").with(asAdmin()).with(SignedIn.csrfToken())
                         .contentType(MediaType.APPLICATION_JSON).content(add.replace("nora.lind", "Dina.DBA")));
         long user = JSON.readTree(added.getResponse().getContentAsString()).get("id").asLong();
+        String roles = request("setUserRoles", "request-change", "Developer and tech lead",
+                Map.of("roles", List.of("DEVELOPER", "TECH_LEAD")));
+        capture("setUserRoles", "200", "200-changed", "The roles are replaced; the user's sessions are ended",
+                put("/api/v1/users/" + user + "/roles").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(roles));
+        capture("setUserRoles", "409", "409-own-account", "An administrator cannot remove ADMINISTRATOR from the own"
+                + " account", put("/api/v1/users/" + admin + "/roles").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(roles));
         String deactivate = request("deactivateUser", "request-deactivate", "Deactivate", Map.of("active", false));
         capture("deactivateUser", "200", "200-deactivated", "Deactivated; the user's sessions are ended",
                 patch("/api/v1/users/" + user).with(asAdmin()).with(SignedIn.csrfToken())

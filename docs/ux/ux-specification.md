@@ -620,7 +620,7 @@ Dialogs:
 - **SCR-10 Suggestions:** filters Status (Not tested, Tested, Accepted, Rejected), Kind, Verdict; columns Suggestion, Problem (with "and N more" for an index that addresses several problems, ADR 0034), Kind, Status, Verdict, Speedup, Last tested. Row opens SCR-09 (tested) or SCR-06 (not tested). Empty E-06.
 - **SCR-11 Verifications:** columns Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration. Running rows open SCR-08, finished rows SCR-09. Empty E-07.
 - **SCR-12 Database copies:** table File, PostgreSQL version, Size, Registered, Registered by; DBA: "Add database copy" (name of a file in the folder for database copies on the platform server; PostgreSQL version, size and file check value SHA-256 filled by the platform; decision O3, ADR 0010). Validation V-12, V-16, ERR-14, ERR-15; without a configured folder I-10 and no "Add database copy". Empty E-08.
-- **SCR-13 Users:** table Name, E-mail, Roles, Active, Last sign-in; "Add user" dialog: E-mail (V-01, V-02, ERR-16), Full name (V-13), Roles (checkboxes, V-14), Temporary password (V-15). "Deactivate" with confirmation C-05; own account: I-09.
+- **SCR-13 Users:** table Name, E-mail, Roles, Active, Last sign-in; "Add user" dialog: E-mail (V-01, V-02, ERR-16), Full name (V-13), Roles (checkboxes, V-14), Temporary password (V-15). "Deactivate" with confirmation C-05; own account: I-09. "Change roles" on every row (ADR 0038): dialog with the role checkboxes preselected (V-14), the note I-14 (I-13 on the own account, which keeps Administrator; the server answers 409 `OWN_ACCOUNT` otherwise, shown as I-13), "Save roles" / "Cancel", toast "Roles changed."
 - **SCR-14 System pages:** ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500), each with one button back to Problems.
 
 **Figma frames**
@@ -693,6 +693,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
 | I-10 | SCR-12 | "Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR." |
 | I-11 | Any screen under 320 px (watch) | "Status only. Open on a larger screen to act." |
+| I-13 | SCR-13 "Change roles", own account | "Your own account keeps the role Administrator." |
+| I-14 | SCR-13 "Change roles" | "The user is signed out and signs in again with the new roles." |
 | I-12 | SCR-09 | "This suggestion was merged into another suggestion with the same index. Verify and decide that one." with the link "Open the current suggestion", in place of the decision panel (duplicates merged by migration V20, ADR 0034) |
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |

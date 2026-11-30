@@ -49,7 +49,7 @@ public enum ErrorCode {
     SNAPSHOT_VERSION(422),
     /** E-mail already used in any letter case (ERR-16). */
     EMAIL_TAKEN(409),
-    /** An administrator tried to deactivate the own account. */
+    /** An administrator tried to deactivate the own account or remove its ADMINISTRATOR role (ADR 0038). */
     OWN_ACCOUNT(409),
     /** Unexpected server error; the response carries a reference for the logs. */
     INTERNAL(500);

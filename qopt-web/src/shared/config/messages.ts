@@ -64,6 +64,9 @@ export const I = {
   I07: 'Verification cancelled. Nothing was changed. You can start it again.',
   I08: 'Only suggestions with the verdict "Improves" can be accepted.',
   I09: 'You cannot deactivate your own account.',
+  /** SCR-13 "Change roles" (ADR 0038). */
+  I13: 'Your own account keeps the role Administrator.',
+  I14: 'The user is signed out and signs in again with the new roles.',
   I10: 'Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR.',
   /** A duplicate index suggestion merged into another one by migration V20 (ADR 0034). */
   I12: 'This suggestion was merged into another suggestion with the same index. Verify and decide that one.',
