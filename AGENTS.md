@@ -53,6 +53,7 @@ Checklist for every migration that adds an object (`docs/database/security.md` s
   environment that commits under a tool identity must be fixed, not worked around. The check `attribution` (ADR 0039)
   blocks the merge of a pull request with such a commit, description or comment.
 - Small focused commits. Work on branches `docs/...`, `feat/...`, `exp/...`; merge to `main` through a pull request when more than one agent is active.
+- Branch names describe the work (`docs/shorten-adaptive-ui-docs`, `fix/...`), never the tool or agent: no `claude/`, `codex/` or similar prefixes and no tool or model names. If a tool creates such a branch, rename it before pushing.
 - Do not rewrite shared history.
 
 ## Ownership (to avoid agents overwriting each other)
