@@ -1,0 +1,30 @@
+# gitleaks configuration of the secret-scan job (.github/workflows/ci.yml): the default rules, plus allowlists for
+# the findings in the history that were checked and are not secrets. Each allowlist is limited to one rule and to the
+# exact text or the commits that carry it, so a real key in the same files is still found.
+[extend]
+useDefault = true
+
+# Access tokens in the k6 summaries of the load test (step B17, commits of 2026-11-25): issued by the Keycloak of a
+# throwaway compose stack whose realm keys were deleted with it, and expired. scripts/testing/load/run.sh no longer
+# writes them, and the summaries in the tree no longer contain them.
+[[allowlists]]
+description = "Expired access tokens of a deleted load-test stack in k6 summaries"
+targetRules = ["jwt"]
+commits = [
+    "736437b34079f37677b744e12cdec8b7970e583a",
+    "ecce7e29ca7d464bad029c76801db40fc0fa640b",
+]
+paths = ['''^docs/testing/load/results/.*-summary\.json$''']
+condition = "AND"
+
+# generic-api-key reads "host:value" as a key assignment: a port and path, an image tag, a fixed test subject.
+[[allowlists]]
+description = "Host names with a port, image tags and a test subject read as keys"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = [
+    '''^qopt-api:8081/actuator/prometheus\s*$''',
+    '''\sqopt-[a-z]+:[0-9a-f]{12}\s*$''',
+    '''^keycloak-db:5432/keycloak$''',
+    '''^Keycloak User', '0b5f1c9e-3c1d-4d61-9a43-6f1e2f7d8a10'$''',
+]

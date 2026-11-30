@@ -61,9 +61,11 @@ A new push to a pull request cancels its older run; runs on `main` queue one aft
 The heavy jobs (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) wait for `java` and `web` and are
 skipped when one of them fails, so a broken build stops early and the runner takes the fast jobs first.
 `deploy.yml` starts only after a successful run on `main`. The label `full-ci` takes effect on the next push to the
-pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan`, `secret-scan`
-and `database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not
-block a merge or a deployment.
+pull request. Until a follow-up change fixes their findings, the SonarQube step, `dependency-scan`, `image-scan` and
+`database-scripts` run with `continue-on-error` (marked `TODO(ci-scans)` in `ci.yml`): they report but do not block a
+merge or a deployment. `secret-scan` blocks: the findings in the history that were checked and are not secrets
+(expired load-test tokens, host names with a port, an image tag, a test subject) are allowlisted one by one in
+`.gitleaks.toml`.
 
 Speed on the self-hosted runner (one runner, 4 vCPU, so the jobs of a run execute one after another and the run time
 is the sum of the job times): the runner keeps `~/.m2`, `~/.npm`, `~/.sonar/cache`, the NVD and Trivy databases, the
@@ -100,7 +102,9 @@ same contract runs in every Java integration test run without the compose stack:
 Options: `QOPT_IMAGE_TAG` (default: the commit, as `build-images.sh` tags), `KEEP=1` (leave the stack running),
 `SYSTEM_PORT_BASE`, `QOPT_CHROMIUM_PATH` (an installed Chromium instead of Playwright's download). Arguments go to
 Playwright, e.g. `scripts/system/system-test.sh --grep sign-out`. CI job `system` runs the same script after
-building the images and keeps the report, traces and service logs on failure.
+building the images and keeps the report, traces and service logs on failure. Each runner has its own port block; a
+stack of a stopped run that never reached its teardown still holds it, so the script first removes any
+`qopt-system-*` stack that publishes one of its ports, and stops when another container holds one.
 
 ## Quality gates
 ADR 0024, step B15. Three more CI jobs; each fails the workflow when its gate fails, and the deploy job (ADR 0025,
