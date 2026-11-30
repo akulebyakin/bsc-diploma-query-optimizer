@@ -139,6 +139,7 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [ ] T3 AI assistant (ADR 0027), Could: generated suggestions labelled unverified (US3.4)
 - [ ] Roles of an existing user cannot be changed (found 2026-11-30): `PATCH /users/{id}` only deactivates; add role changes for an administrator (US7.2, SCR-13), contract change
 - [ ] No-suggestion reason is empty for a full scan with a leading-wildcard `LIKE` (project D3): the worker stores no `noSuggestionReason`, so the UI shows "no rule matches this query"; store "a pattern with a leading wildcard cannot use a B-tree index"
+- [x] Scripts account added by an administrator was refused (found 2026-11-30 while running T4): the qopt-scripts token answered 401 because `addUser` links every account to its Keycloak user; the configured account is now used whatever its link (ADR 0037, branch `fix/scripts-account-created-by-api`)
 - [ ] Clean up `PLAN.md` and `docs/backend/criterion-status.md` after each of the items above
 
 ## Scope tiers
