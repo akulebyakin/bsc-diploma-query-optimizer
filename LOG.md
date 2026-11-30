@@ -904,3 +904,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-worker/.../analysis/{AnalysisProperties,AnalysisRepository,AnalysisService}.java`, `qopt-worker.yml`, worker tests, `WorkerWrittenNPlusOneIT.java`, `docs/decisions/0036-analysis-window.md`, `docs/experiments/loop-closing/**`, `PLAN.md`, `LOG.md`.
 - Next: item 3 (role changes for an existing user).
 - Open questions: which per-statement latency Exp. 2 uses (no measured value exists); the 24 h default of the analysis window is a proposal.
+
+## 2026-11-30 - coding role (attribution check)
+- Done: on the owner's request, a check that blocks the merge of a pull request with attribution to AI tools
+  (AGENTS.md, "Commits and branches"; ADR 0039). `scripts/ci/check_attribution.py` checks title, description, commit
+  authors, committers and messages, comments and reviews, and added lines (thesis, university rules, AGENTS.md exempt);
+  `.github/workflows/attribution.yml` runs it on pull request, comment and review events and sets the commit status
+  `attribution`. 13 unit tests. Tried on real pull requests: #198 passes; #233 fails on merge commit 3ab985c, whose
+  author and committer is an AI tool (not made by the coding role; it appeared on the branch on 2026-11-30).
+- Files: `scripts/ci/check_attribution.py`, `scripts/ci/test_check_attribution.py`,
+  `.github/workflows/attribution.yml`, `docs/decisions/0039-attribution-check-on-pull-requests.md`,
+  `docs/testing/README.md`, `LOG.md`.
+- Next: after the merge, branch protection of `main` requires the status `attribution`; open pull requests need a
+  manual run (workflow `attribution`, input `pr`) or a new push to get the status.
+- Open: `main` has ten older commits authored by an AI tool; they stay (no history rewrite).
