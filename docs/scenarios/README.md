@@ -60,10 +60,19 @@ copy is missing), 3 the run failed. The result document holds the SHA-256 of the
 inputs, every measured run time, the statements per run and the replay evidence; it never holds synthesized values,
 only their digests.
 
-## Not yet (stage 2 of ADR 0026)
-- Scenario versions stored per project and referenced by `verification_run`; API operations and the form in the web
-  interface. Today the platform stores the scenario a verification used, but a user cannot start a verification from
-  an edited scenario.
+## Stored versions (ADR 0042)
+A user stores an edited scenario as a version of a suggestion (`POST /api/v1/suggestions/{id}/scenarios`, or "Edit
+scenario" in the Verify form) and starts a verification from it (`scenarioVersionId` of `startVerification`). The
+starting point is the scenario of the suggestion's newest finished verification (`GET .../scenarios`, field
+`draft`). A version must describe the suggestion's change: the same kind, index DDL and replayed statement, or the
+same child statement, parent statement, parent key, batch form and batch size of an N+1 fix. Editable are `name`,
+`measurement`, `synthesis`, `container`, `verdict`, parameter `shapes` and `fixedValues`; `snapshot.file` is replaced
+by the copy chosen at the start. Versions are never changed. The verification's evidence holds the scenario it ran and
+`scenarioVersionId`.
+
+## Not yet
 - Parameter rules per column (fixed list, distribution, prefix pattern). Today a parameter is synthesized from the
   copy by its shape, or fixed by index with `fixedValues`.
-- Generating a scenario from the captured workload without a verification.
+- Generating a scenario from the captured workload without a verification: the first verification of a suggestion
+  runs with the defaults, and its scenario is the draft for the next.
+- A form generated from the schema; the web interface edits the JSON.
