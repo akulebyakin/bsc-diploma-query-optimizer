@@ -794,3 +794,45 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
 - Next: owner reviews and merges the pull request; watch the peak line on later main runs, since 1.3 GB of headroom is the margin for growth of the test suites.
 - Open questions: none.
+
+## 2026-11-30 - coding role (defect E2E-6: one index suggestion for several problems)
+- Done: branch `fix/one-recommendation-per-index`. The owner chose option B on 2026-11-30: one recommendation per index, linked to every problem it addresses, not grouping in the read model (ADR 0034).
+  - Database, `V20__one_index_recommendation_per_ddl.sql`:
+    - new table `recommendation_problem` (append-only: `svc_worker` SELECT, INSERT; `svc_api` SELECT);
+    - new column `recommendation.merged_into_id`;
+    - `svc_worker`'s table-wide UPDATE on `recommendation` becomes column UPDATE (problem_id, summary, before_sql, status), so no service can set `merged_into_id`;
+    - `v_recommendation_overview` gets `merged_into_id`;
+    - existing copies are merged: one survivor per project and DDL (decided first, then verified, then the oldest), the others keep their evidence and point to the survivor;
+    - the survivor and every single index recommendation get the new key `sha256("CREATE_INDEX\n" + DDL)`.
+    - Reference DDL, grants, the data dictionary (regenerated) and `DatabasePrivilegesIT` were changed with it.
+  - Worker: the key of a `CREATE_INDEX` recommendation no longer contains the problem key. `saveRun` stores one recommendation per DDL with the most expensive problem of the run as primary (its statement is the replayed `before_sql`) and links the other problems. The primary problem and the statement move together when the order changes.
+  - API, contract 0.5.0:
+    - `problemIds` on `SuggestionSummary` and `Suggestion`;
+    - `mergedIntoId` on `Suggestion`;
+    - a problem lists its own and its linked suggestions;
+    - merged duplicates are left out of lists and problems, but still open by id;
+    - `startVerification` and `decide` answer 409 `SUGGESTION_MERGED` for a merged duplicate (new code in `ErrorCode`, contract, errors page, changelog);
+    - each read of suggestions sends one more statement (the links), still a constant number.
+  - Web:
+    - the suggestion card says "Also addresses N other problems" with links;
+    - the suggestion list adds "and N more" to the problem;
+    - the result page of a merged duplicate shows I-12 with a link instead of the decision panel;
+    - the UX specification (SCR-06, SCR-10, I-12) was changed with it.
+- Tests:
+  - `IndexRecommendationMergeMigrationIT`: V19 -> V20, decided survivor, verified-then-oldest rule, links, keys, other kinds untouched;
+  - `PetClinicAnalysisIT`: new test for one index and two problems, with the primary moving on rerun; the spike now has 2 recommendations instead of 3, because both owner scans share one index;
+  - `OneIndexSuggestionApiIT`: list, both problems, 409 for a merged duplicate;
+  - statement counts, `EntityMappingIT` and the unit tests were updated;
+  - examples: only the new fields were added to the recorded files, and times and references were kept;
+  - new Vitest cases for the card and the merged result.
+- Checked:
+  - `./mvnw -pl qopt-service-commons,qopt-migrate install` with the migration ITs, `DatabasePrivilegesIT` and `SchemaMatchesDocumentationIT`;
+  - `./mvnw -pl qopt-worker verify` (184 unit, 38 integration tests, coverage);
+  - `./mvnw -pl qopt-api verify` (249 unit, 330 integration, 12 example tests). In one of the runs `PlatformSessionsIT.endsEverySessionOfTheAccountAndNoOther` failed once (204 instead of 200); alone it passed 3 of 3 runs. It does not touch suggestions; recorded as flaky;
+  - `docs/database/run_all.sh` on PostgreSQL 18: all checks passed;
+  - `qopt-web`: Vitest, ESLint, `tsc -b`, Prettier, `api:check`, Playwright on the demo build (199 passed).
+- Not checked: the owner's live stack. After V20 the local project 2 keeps suggestion 6 (ACCEPTED) and merges 5 into it; project 3 keeps 12 (VERIFIED) and merges 7, 8 and 11; projects 1 and 3 merge their duplicate owner indexes.
+- Limitation (ADR 0034): a verification replays only the statement of the primary problem.
+- Files: `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `qopt-migrate/.../V20__one_index_recommendation_per_ddl.sql`, `IndexRecommendationMergeMigrationIT.java`, `DatabasePrivilegesIT.java`, `docs/database/{sql/02_schema.sql,sql/04_views.sql,sql/05_grants.sql,data-dictionary.md,tools/gen_data_dictionary.py}`, `qopt-worker/.../analysis/{Recommendation,AnalysisRepository}.java`, `PetClinicAnalysisIT.java`, `qopt-service-commons/.../error/ErrorCode.java` and test, `qopt-api` suggestion and verification packages with their tests, `docs/api/{openapi.yaml,CHANGELOG.md,reference/errors.md,examples/}`, `docs/backend/architecture.md`, `qopt-web/src/...` (card, details, list, result view, messages, mocks, schema) and tests, `docs/ux/ux-specification.md`, `PLAN.md`, `LOG.md`.
+- Next: the owner reviews the pull request and applies V20 locally. Thesis: state the single-statement replay as a limitation.
+- Open questions: none.
