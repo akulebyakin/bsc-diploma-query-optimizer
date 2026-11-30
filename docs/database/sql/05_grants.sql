@@ -48,8 +48,13 @@ GRANT SELECT ON database_snapshot TO svc_worker;
 GRANT SELECT ON ingest_batch, endpoint, code_location, query_fingerprint, statement_text, statement_event
     TO svc_worker;
 -- analysis results: a run is created and completed, problems and recommendations are upserted across runs
-GRANT SELECT, INSERT, UPDATE ON analysis_run, problem, recommendation, index_recommendation,
+GRANT SELECT, INSERT, UPDATE ON analysis_run, problem, index_recommendation,
     orm_fix_recommendation, rewrite_recommendation TO svc_worker;
+-- recommendations: upsert and status change; merged_into_id is set only by migration V20 (ADR 0034)
+GRANT SELECT, INSERT ON recommendation TO svc_worker;
+GRANT UPDATE (problem_id, summary, before_sql, status) ON recommendation TO svc_worker;
+-- further problems of a recommendation: append-only links
+GRANT SELECT, INSERT ON recommendation_problem TO svc_worker;
 GRANT SELECT, INSERT ON problem_detection, n_plus_one_evidence, full_scan_evidence TO svc_worker;
 -- verification jobs: the worker claims and finishes a job; it cannot move it to another recommendation, snapshot
 -- or requester
@@ -72,7 +77,8 @@ GRANT SELECT, INSERT ON database_snapshot TO svc_api;
 -- read models of the screens
 GRANT SELECT ON ingest_batch, endpoint, code_location, query_fingerprint, statement_text, statement_event,
     analysis_run, problem, problem_detection, n_plus_one_evidence, full_scan_evidence, recommendation,
-    index_recommendation, orm_fix_recommendation, rewrite_recommendation, recommendation_status_history,
+    index_recommendation, orm_fix_recommendation, rewrite_recommendation, recommendation_problem,
+    recommendation_status_history,
     verification_run, verification_measurement, verification_verdict TO svc_api;
 GRANT SELECT ON v_user_account_masked, v_problem_list, v_verification_summary, v_recommendation_overview,
     mv_endpoint_daily_stats TO svc_api;

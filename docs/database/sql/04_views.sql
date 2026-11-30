@@ -99,7 +99,8 @@ SELECT r.id AS recommendation_id,
        lv.verification_run_id,
        lv.verification_status,
        lv.verdict,
-       lv.requested_by
+       lv.requested_by,
+       r.merged_into_id
   FROM recommendation r
   JOIN problem p ON p.id = r.problem_id
   LEFT JOIN LATERAL (
