@@ -109,6 +109,7 @@ COLS = {
  "affected_requests": "Requests that showed the pattern", "table_schema": "Schema of the table", "table_name": "Table",
  "table_rows": "Planner estimate of table rows", "plan_rows": "Planner estimate of rows returned",
  "scan_filter": "Filter condition of the sequential scan from the plan",
+ "no_suggestion_reason": "Why the analysis proposed no index for this scan; NULL when it proposed one",
  "recommendation_key": "SHA-256 identity across runs: of kind and DDL for CREATE_INDEX (ADR 0034), of problem key, kind and change otherwise",
  "merged_into_id": "Survivor this duplicate index recommendation was merged into by V20; NULL for a current recommendation",
  "linked_at": "When the analysis first linked the problem",

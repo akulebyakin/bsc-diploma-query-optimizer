@@ -886,6 +886,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: T4 continues with this fix merged into its branch.
 - Open questions: none.
 
+## 2026-11-30 - coding role (item 4: no-suggestion reason for a full scan)
+- Found: `IndexAdvisor` already returned a reason when it proposed no index, but nothing stored it, and the API documented `noSuggestionReason` as "reserved; always null"; a contains search (`'%value%'`, project D3) fell into the generic "no equality, range or prefix LIKE predicate" case anyway, because the advisor never looked at leading wildcards.
+- Done: branch `fix/no-suggestion-reason`, ADR 0039. Migration `V21__full_scan_no_suggestion_reason.sql` adds `full_scan_evidence.no_suggestion_reason` (security checklist in the file: evidence stays append-only, no values in the text, table grants cover the column); reference DDL, generator and data dictionary changed with it. The worker counts leading-wildcard executions per parameter (`LikeShapes`), names them in the reason, and stores the reason of every full scan without an index. `qopt-api` serves it as `noSuggestionReason` while the problem has no suggestion. Contract 0.6.1 (text only; numbered after 0.6.0 of #239).
+- Tests: `IndexAdvisorTest` (contains search named, a prefix execution still wins), `PetClinicAnalysisIT.aContainsSearchIsAFullScanWhoseReasonForNoIndexIsStored` (PostgreSQL 18 with the PetClinic copy), `ProblemsApiIT.aFullScanWithoutSuggestionServesTheReasonOfItsDetection`, `SchemaMatchesDocumentationIT` and the migration tests (see pull request).
+- Files: `qopt-migrate/.../V21__full_scan_no_suggestion_reason.sql`, `docs/database/{sql/02_schema.sql,data-dictionary.md,tools/gen_data_dictionary.py}`, `qopt-worker/.../analysis/{IndexAdvisor,AnalysisRepository,AnalysisService,Problem}.java`, worker tests, `qopt-api/.../problem/{persistence/FullScanEvidenceEntity,service/ProblemDetails,service/ProblemService,web/ProblemMapper}.java`, `ProblemsApiIT.java`, `OpenApiConfig.java`, `docs/api/{openapi.yaml,CHANGELOG.md}`, `qopt-web/src/shared/api/schema.gen.ts`, `PLAN.md`, `LOG.md`.
+- Next: T2 (scenario documents, ADR 0026).
+- Open questions: none.
 ## 2026-11-30 - coding role (item 3: role changes for an existing user)
 - Done: branch `feat/change-user-roles`, ADR 0038, contract 0.6.0. New operation `setUserRoles` (`PUT /users/{userId}/roles`, `{"roles": [...]}`), ADMINISTRATOR only; `PATCH /users/{userId}` stays deactivation only, so its clients need no change. Rules: at least one role (V-14); the own account keeps ADMINISTRATOR (409 `OWN_ACCOUNT`); the same set again writes nothing; when the set changes, the user's sessions end after commit (a session keeps the authorities of its sign-in), a bearer token gets the new roles on its next request. No migration: `qopt_api` already had `INSERT` and `DELETE` on `user_role`, and the audit trigger records each change with the acting administrator.
 - SPA: "Change roles" on every row of SCR-13, dialog with the role checkboxes preselected, I-13 and I-14 (UX specification), mock handler, `put` in the API client.
@@ -904,3 +911,34 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-worker/.../analysis/{AnalysisProperties,AnalysisRepository,AnalysisService}.java`, `qopt-worker.yml`, worker tests, `WorkerWrittenNPlusOneIT.java`, `docs/decisions/0036-analysis-window.md`, `docs/experiments/loop-closing/**`, `PLAN.md`, `LOG.md`.
 - Next: item 3 (role changes for an existing user).
 - Open questions: which per-statement latency Exp. 2 uses (no measured value exists); the 24 h default of the analysis window is a proposal.
+
+## 2026-11-30 - coding role (attribution check)
+- Done: on the owner's request, a check that blocks the merge of a pull request with attribution to AI tools
+  (AGENTS.md, "Commits and branches"; ADR 0039). `scripts/ci/check_attribution.py` checks title, description, commit
+  authors, committers and messages, comments and reviews, and added lines (thesis, university rules, AGENTS.md exempt);
+  `.github/workflows/attribution.yml` runs it on pull request, comment and review events and sets the commit status
+  `attribution`. 13 unit tests. Tried on real pull requests: #198 passes; #233 fails on merge commit 3ab985c, whose
+  author and committer is an AI tool (not made by the coding role; it appeared on the branch on 2026-11-30).
+- Files: `scripts/ci/check_attribution.py`, `scripts/ci/test_check_attribution.py`,
+  `.github/workflows/attribution.yml`, `docs/decisions/0039-attribution-check-on-pull-requests.md`,
+  `docs/testing/README.md`, `LOG.md`.
+- Next: after the merge, branch protection of `main` requires the status `attribution`; open pull requests need a
+  manual run (workflow `attribution`, input `pr`) or a new push to get the status.
+- Open: `main` has ten older commits whose author is an AI tool; they stay (no history rewrite).
+
+## 2026-11-30 - coding role (git identity of agent sessions)
+- Found: the commits with an AI tool as author and committer (since 2026-11-25, UTC timestamps, SSH-signed and shown as
+  verified for that tool's GitHub account) come from cloud agent sessions, not from the local machine: the local git
+  config and every local worktree use the owner's identity.
+- Done: shared `.claude/settings.json` with `attribution` switched off (commit trailer, pull request footer, session
+  link) and `env` setting `GIT_AUTHOR_*`/`GIT_COMMITTER_*` to the owner's GitHub no-reply address; rule added to
+  AGENTS.md. On the owner's request the nine commits of open pull request #241 were rewritten to the owner's identity
+  (same tree, messages and dates) and the footer was removed from its description; older commits on `main` stay.
+- Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
+  If not, the same variables go into the cloud environment's settings (owner).
+- Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
+
+## 2026-11-30 - coding role (attribution check on a hosted runner)
+- Done: the job of `.github/workflows/attribution.yml` runs on `ubuntu-latest` instead of the self-hosted runners; it
+  takes seconds and its status waited 10-20 min behind full CI runs. Public repository, so hosted minutes are free.
+- Files: `.github/workflows/attribution.yml`, `docs/testing/README.md`, `LOG.md`.

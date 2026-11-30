@@ -492,6 +492,7 @@ Triggers: `n_plus_one_evidence_type`
 | `table_rows` | double precision | yes |  |  | `((table_rows >= (0)::double precision))` | Planner estimate of table rows |
 | `plan_rows` | double precision | yes |  |  | `((plan_rows >= (0)::double precision))` | Planner estimate of rows returned |
 | `scan_filter` | text |  |  |  |  | Filter condition of the sequential scan from the plan |
+| `no_suggestion_reason` | text |  |  |  | `((btrim(no_suggestion_reason) <> ''::text))` | Why the analysis proposed no index for this scan; NULL when it proposed one |
 
 Table constraints:
 - `full_scan_evidence_problem_id_analysis_run_id_fkey`: `FOREIGN KEY (problem_id, analysis_run_id) REFERENCES problem_detection(problem_id, analysis_run_id) ON DELETE CASCADE`

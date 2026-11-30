@@ -179,13 +179,15 @@ public class AnalysisRepository {
                 SELECT (p->>'index')::int,
                        count(*) FILTER (WHERE (p->>'trailingWildcard')::boolean
                                           AND NOT (p->>'leadingWildcard')::boolean),
-                       count(*)
+                       count(*),
+                       count(*) FILTER (WHERE (p->>'leadingWildcard')::boolean)
                 FROM """ + STATEMENTS + """
                  s, jsonb_array_elements(s.params) p
                 WHERE s.project_id = ? AND s.fingerprint = ?""" + WINDOW + """
 
                 GROUP BY 1""",
-                (RowCallbackHandler) rs -> counts.put(rs.getInt(1), new long[] {rs.getLong(2), rs.getLong(3)}),
+                (RowCallbackHandler) rs -> counts.put(rs.getInt(1),
+                        new long[] {rs.getLong(2), rs.getLong(3), rs.getLong(4)}),
                 projectId, fingerprint, ts(since), ts(since));
         return new IndexAdvisor.LikeShapes(counts);
     }
@@ -287,9 +289,10 @@ public class AnalysisRepository {
                 Problem.FullScan f = p.fullScan();
                 jdbc.update("""
                         INSERT INTO full_scan_evidence (problem_id, analysis_run_id, table_schema, table_name,
-                                                        table_rows, plan_rows, scan_filter)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                        problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter());
+                                                        table_rows, plan_rows, scan_filter, no_suggestion_reason)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter(),
+                        f.noSuggestionReason());
             }
             problemIds.put(draft, problemId);
         }
@@ -434,7 +437,8 @@ public class AnalysisRepository {
                        v.class_name AS location_class, v.method_name AS location_method,
                        v.line_number AS location_line,
                        pf.fingerprint_sql AS parent_sql, n.repeat_max, n.repeat_median, n.affected_requests,
-                       s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter
+                       s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter,
+                       s.no_suggestion_reason
                 FROM v_problem_list v
                 JOIN problem p ON p.id = v.problem_id
                 JOIN query_fingerprint f ON f.id = p.fingerprint_id
@@ -487,7 +491,8 @@ public class AnalysisRepository {
                     rs.getDouble("repeat_median"), rs.getInt("affected_requests"));
         } else {
             f = new Problem.FullScan(rs.getString("table_schema"), rs.getString("table_name"),
-                    rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"));
+                    rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"),
+                    rs.getString("no_suggestion_reason"));
         }
         return new Problem(rs.getLong("id"), type, rs.getString("status"), rs.getString("endpoint"),
                 rs.getString("fingerprint"), rs.getString("statement_sql"), rs.getLong("calls"),

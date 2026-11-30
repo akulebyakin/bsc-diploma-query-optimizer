@@ -45,7 +45,15 @@ public record Problem(
     /**
      * US2.2 details: the scanned table, its estimated rows ({@code reltuples}), the plan's estimated output rows and
      * the scan filter.
+     *
+     * @param noSuggestionReason why no index was proposed for this scan (V21); null when one was proposed
      */
-    public record FullScan(String schema, String table, double tableRows, double planRows, String filter) {
+    public record FullScan(String schema, String table, double tableRows, double planRows, String filter,
+                           String noSuggestionReason) {
+
+        /** With an index suggestion, or read before V21. */
+        public FullScan(String schema, String table, double tableRows, double planRows, String filter) {
+            this(schema, table, tableRows, planRows, filter, null);
+        }
     }
 }

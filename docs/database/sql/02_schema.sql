@@ -329,10 +329,13 @@ CREATE TABLE full_scan_evidence (
     table_rows      double precision NOT NULL CHECK (table_rows >= 0),  -- planner estimate
     plan_rows       double precision NOT NULL CHECK (plan_rows >= 0),
     scan_filter     text,
+    no_suggestion_reason text CHECK (btrim(no_suggestion_reason) <> ''),  -- why no index was proposed (V21)
     PRIMARY KEY (problem_id, analysis_run_id),
     FOREIGN KEY (problem_id, analysis_run_id) REFERENCES problem_detection (problem_id, analysis_run_id) ON DELETE CASCADE
 );
 COMMENT ON TABLE full_scan_evidence IS 'Details of a full table scan detection (one-to-one with problem_detection)';
+COMMENT ON COLUMN full_scan_evidence.no_suggestion_reason IS
+    'Why the analysis proposed no index for this scan; NULL when it proposed one';
 
 -- =====================================================================================================
 -- Block 6. Recommendations (US3.1-US3.4)

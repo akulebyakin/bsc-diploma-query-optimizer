@@ -3,6 +3,11 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.6.1 - 2026-11-30
+### Changed
+- `ProblemDetail.noSuggestionReason` is filled: for a full scan without any suggestion it says why the analysis
+  proposed no index (for example a `LIKE` pattern with a leading wildcard); it was documented as reserved and always
+  null. Same field and type (migration V21 stores the reason with the evidence).
 ## 0.6.0 - 2026-11-30
 ### Added
 - `setUserRoles` (`PUT /users/{userId}/roles`, schema `UserRolesRequest`): an administrator replaces the roles of an
