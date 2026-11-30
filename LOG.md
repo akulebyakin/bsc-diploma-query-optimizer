@@ -937,3 +937,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
   If not, the same variables go into the cloud environment's settings (owner).
 - Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
+
+## 2026-11-30 - coding role (attribution check on a hosted runner)
+- Done: the job of `.github/workflows/attribution.yml` runs on `ubuntu-latest` instead of the self-hosted runners; it
+  takes seconds and its status waited 10-20 min behind full CI runs. Public repository, so hosted minutes are free.
+- Files: `.github/workflows/attribution.yml`, `docs/testing/README.md`, `LOG.md`.
