@@ -79,6 +79,13 @@ final class SpikeBatches {
         return new SpikeBatches();
     }
 
+    /** Statements starting at the given time instead of the spike's (for the analysis window, ADR 0036). */
+    static SpikeBatches startingAt(long epochMillis) {
+        SpikeBatches s = new SpikeBatches();
+        s.clock = epochMillis;
+        return s;
+    }
+
     private StatementEvent event(String requestId, String endpoint, String sql, long nanos, List<ParamShape> params,
                                  CodeLocation location) {
         return new StatementEvent(requestId, endpoint, clock++, nanos, sql, params, location, 1, true);

@@ -91,6 +91,8 @@ qopt:
     full-scan-row-threshold: ${QOPT_ANALYSIS_FULL_SCAN_ROW_THRESHOLD:10000}
     max-planning-time: ${QOPT_ANALYSIS_MAX_PLANNING_TIME:60s}
     max-fingerprints: ${QOPT_ANALYSIS_MAX_FINGERPRINTS:1000}
+    # only statements of this period before the project's newest statement; 0 = all (ADR 0036, proposal)
+    window: ${QOPT_ANALYSIS_WINDOW:24h}
     # automatic analysis after ingest.batch-received at most once per interval and project (ADR 0018, proposal)
     min-interval: ${QOPT_ANALYSIS_MIN_INTERVAL:5m}
   # folder with the registered pg_dump files, mounted read-only (ADR 0010)
