@@ -50,6 +50,15 @@ fast answer; the full suite runs on every merge to `main`.
   6.4 of 8 GB, printed in the job summary).
 - Each job writes test counts and coverage to its summary; HTML reports are kept as artifacts (on a PR only on failure).
 
+### Attribution check
+
+Every pull request gets the commit status `attribution` from `.github/workflows/attribution.yml` (ADR 0039): it fails
+when the title, description, a commit (author, committer, message), a comment or review, or an added line carries
+attribution to an AI tool (AGENTS.md, "Commits and branches"). The AI-use statement in `docs/thesis/` and the files
+under `docs/university/` are exempt. Branch protection of `main` requires the status, so such a pull request cannot be
+merged. Locally: `GITHUB_TOKEN=$(gh auth token) python3 scripts/ci/check_attribution.py --pr <number>`; tests:
+`python3 -m unittest discover -s scripts/ci -p 'test_check_attribution.py'`.
+
 ## System test
 Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` starts the five production images with
 `docker-compose.yml` (ports 28088 proxy, 28089 Keycloak, 28090 PostgreSQL, fresh secrets) and runs the Playwright

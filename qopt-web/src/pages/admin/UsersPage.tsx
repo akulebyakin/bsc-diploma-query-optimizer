@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { roleNames, useCurrentUser } from '@/entities/session';
 import { useDeactivateUser, useUsers } from '@/entities/user';
-import { AddUserDialog } from '@/features/manage-users';
+import { AddUserDialog, ChangeRolesDialog } from '@/features/manage-users';
 import type { User } from '@/shared/api';
 import { C, I } from '@/shared/config/messages';
 import { formatDateTime } from '@/shared/lib/format';
@@ -26,6 +26,7 @@ export function UsersPage() {
   const deactivate = useDeactivateUser();
   const [adding, setAdding] = useState(false);
   const [target, setTarget] = useState<User | null>(null);
+  const [editing, setEditing] = useState<User | null>(null);
   const skeleton = useDelayedFlag(users.isPending);
 
   return (
@@ -74,6 +75,9 @@ export function UsersPage() {
                 </td>
                 <td>{u.lastSignInAt ? formatDateTime(u.lastSignInAt) : 'Never'}</td>
                 <td className={tableStyles.num}>
+                  <Button onClick={() => setEditing(u)} aria-label={`Change roles of ${u.displayName}`}>
+                    Change roles
+                  </Button>{' '}
                   {u.active ? (
                     u.id === me?.id ? (
                       <span title={I.I09}>
@@ -95,6 +99,12 @@ export function UsersPage() {
         </Table>
       )}
       <AddUserDialog open={adding} onClose={() => setAdding(false)} />
+      <ChangeRolesDialog
+        key={editing?.id ?? 'none'}
+        user={editing}
+        ownAccount={editing !== null && editing.id === me?.id}
+        onClose={() => setEditing(null)}
+      />
       <ConfirmDialog
         open={target !== null}
         title="Deactivate this user?"

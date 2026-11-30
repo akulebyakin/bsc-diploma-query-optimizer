@@ -121,6 +121,19 @@ public class UserAccountEntity {
         this.active = false;
     }
 
+    /** Replaces the roles (ADR 0038); true when the set changed. */
+    public boolean replaceRoles(Set<PlatformRole> newRoles) {
+        if (newRoles.isEmpty()) {
+            throw new IllegalArgumentException("an account needs at least one role");
+        }
+        if (roles.equals(newRoles)) {
+            return false;
+        }
+        roles.clear();
+        roles.addAll(newRoles);
+        return true;
+    }
+
     /** Records a successful sign-in. */
     public void recordSignIn(Instant at) {
         this.lastLoginAt = at;

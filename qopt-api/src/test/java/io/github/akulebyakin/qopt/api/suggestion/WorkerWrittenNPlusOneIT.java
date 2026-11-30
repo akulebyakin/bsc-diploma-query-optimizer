@@ -73,7 +73,7 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
                 new DataSourceTransactionManager(ApiDatabase.workerDataSource()), JsonMapper.builder().build());
         AnalysisService analysis = new AnalysisService(repository, new NoAnalysisDatabase(),
                 new AnalysisProperties(null, null, null, 10, 10_000, Duration.ofSeconds(10), Duration.ofSeconds(60),
-                        1000), Clock.systemUTC());
+                        1000, Duration.ofHours(24)), Clock.systemUTC());
         Optional<AnalysisRun> run = analysis.analyze(project.id());
         assertThat(run).hasValueSatisfying(r -> assertThat(r.nPlusOneProblems()).isEqualTo(1));
 

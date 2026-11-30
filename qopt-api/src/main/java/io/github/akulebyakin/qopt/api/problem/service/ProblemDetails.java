@@ -27,7 +27,12 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
         }
     }
 
-    /** Evidence of a full scan: the table and the planner estimates. */
-    public record FullScanFacts(String table, double tableRows, double planRows, String filter) {
+    /**
+     * Evidence of a full scan: the table and the planner estimates.
+     *
+     * @param noSuggestionReason why the analysis proposed no index (V21); null when it proposed one
+     */
+    public record FullScanFacts(String table, double tableRows, double planRows, String filter,
+            String noSuggestionReason) {
     }
 }

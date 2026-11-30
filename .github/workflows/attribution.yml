@@ -1,0 +1,47 @@
+# attribution: no attribution to AI tools in a pull request (AGENTS.md, "Commits and branches"; ADR 0039).
+# scripts/ci/check_attribution.py checks the title and description, the author, committer and message of every commit,
+# the comments and reviews, and the added lines (except the AI-use statement of the thesis and the files that state the
+# rule). It sets the commit status "attribution" on the head commit; branch protection of main requires that status,
+# so a pull request with such attribution cannot be merged. The comment and review triggers re-run the check when a
+# comment is added, edited or deleted; they use the workflow file of main, so they take effect once this file is on main.
+# A manual run takes the number of a pull request (for pull requests opened before the check existed).
+name: attribution
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  issue_comment:
+    types: [created, edited, deleted]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  pull_request_review_comment:
+    types: [created, edited, deleted]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: number of the pull request to check
+        required: true
+        type: number
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+concurrency:
+  group: attribution-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
+  cancel-in-progress: true
+jobs:
+  attribution-check:
+    # comments on plain issues are not checked
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: [self-hosted, linux, hetzner-ci]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+      - name: Tests of the check
+        run: python3 -m unittest discover -s scripts/ci -p 'test_check_attribution.py'
+      - name: Check the pull request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: python3 scripts/ci/check_attribution.py ${PR:+--pr "$PR"}

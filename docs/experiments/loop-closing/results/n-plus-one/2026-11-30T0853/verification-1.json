@@ -1,0 +1,18 @@
+{
+  "id": 1,
+  "suggestionId": 1,
+  "suggestionTitle": "N+1 on pets -> visits.pet_id: up to 19 statements per request at OwnerController.findPaginatedForOwnersLastName():145; batch the loads with @BatchSize(size = 32) on the visits collection of the pets entity, or with hibernate.default_batch_fetch_size, or read them by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign key)",
+  "problemId": 1,
+  "status": "DONE",
+  "requestedAt": "2026-11-30T08:54:09.409997Z",
+  "startedAt": "2026-11-30T08:54:09.513870Z",
+  "finishedAt": "2026-11-30T08:54:20.553123Z",
+  "requestedBy": "L. R.",
+  "repetitions": 20,
+  "queuePosition": null,
+  "step": 4,
+  "run": null,
+  "secondsLeft": null,
+  "failureReason": null,
+  "verdict": "INCONCLUSIVE"
+}
