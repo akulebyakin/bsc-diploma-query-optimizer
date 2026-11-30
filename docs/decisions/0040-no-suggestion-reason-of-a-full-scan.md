@@ -1,4 +1,4 @@
-# ADR 0039: The reason for no index suggestion is evidence of a detection
+# ADR 0040: The reason for no index suggestion is evidence of a detection
 
 - Status: accepted (coding role, item 4 of PLAN.md "Next engineering phase", 2026-11-30; the owner reviews it with
   the pull request)
