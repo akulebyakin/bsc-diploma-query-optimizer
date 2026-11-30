@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.6.1
+  version: 0.7.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -542,6 +542,79 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /suggestions/{suggestionId}/scenarios:
+    parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
+    get:
+      tags: [verifications]
+      operationId: listScenarios
+      summary: List the stored scenario versions of a suggestion
+      description: |
+        Stored versions of the suggestion's verification scenario, newest first, and the draft to start an edit from
+        (ADR 0042): the scenario the worker ran in the newest finished verification of the suggestion, a document of
+        schema version 1 (`docs/scenarios/README.md`). `draft` and `draftVerificationId` are null when the suggestion
+        has no finished verification.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Versions, newest first, and the draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioList' }
+              examples:
+                200-versions: { $ref: ./examples/listScenarios/200-versions.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [verifications]
+      operationId: createScenario
+      summary: Store a scenario version of a suggestion
+      description: |
+        Stores the document as the suggestion's next version (1, 2, ...); versions are never changed (ADR 0042). The
+        document must pass the scenario schema and the replay engine's rules, the same checks as the headless runner,
+        and its change must be the suggestion's: the same kind, the same index DDL and replayed statement, or the same
+        repeated (child) statement of an N+1 fix (422 `INVALID_SCENARIO` with `scenarioErrors`). Editable are the
+        name, measurement, synthesis, container and verdict settings, the parameter shapes and fixed parameter
+        values. `snapshot.file` is replaced by the database copy chosen when a verification starts.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateScenarioRequest' }
+            examples:
+              create: { $ref: ./examples/createScenario/request-create.json }
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioVersion' }
+              examples:
+                201-stored: { $ref: ./examples/createScenario/201-stored.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '409':
+          description: The suggestion is a duplicate merged into another (code `SUGGESTION_MERGED`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: Field errors, or a document that is invalid or describes another change (code `INVALID_SCENARIO`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-other-index: { $ref: ./examples/createScenario/422-other-index.json }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /suggestions/{suggestionId}/verifications:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     post:
@@ -556,8 +629,11 @@ paths:
         a suggestion instead of queuing a job, whatever the client shows); the project has a database copy
         (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that project and `workloadId` one of the offered ids
         (422 `FORMAT`); the period has recorded requests
-        (422 `NO_WORKLOAD`); no other job of the suggestion is queued or running (409 `VERIFICATION_RUNNING`). The
-        chosen workload is checked but not stored; the replay uses the recorded load of the suggestion's statement.
+        (422 `NO_WORKLOAD`); `scenarioVersionId`, when given, is a stored version of this suggestion (422 `FORMAT`)
+        that still passes the scenario rules (422 `INVALID_SCENARIO`); no other job of the suggestion is queued or
+        running (409 `VERIFICATION_RUNNING`). The chosen workload is checked but not stored; the replay uses the
+        recorded load of the suggestion's statement. With a scenario version, the measured runs, warm-up runs, seeds
+        and latency come from the version and `repetitions` is not used (ADR 0042).
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
       requestBody:
         required: true
@@ -566,6 +642,7 @@ paths:
             schema: { $ref: '#/components/schemas/StartVerificationRequest' }
             examples:
               start: { $ref: ./examples/startVerification/request-start.json }
+              start-from-scenario: { $ref: ./examples/startVerification/request-start-from-scenario.json }
       responses:
         '201':
           description: Queued
@@ -598,8 +675,9 @@ paths:
         '422':
           description: |
             Field errors (V-07 to V-09), a statement that changes data (code `STATEMENT_CHANGES_DATA`, I-06), no
-            database copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded requests in the period (code
-            `NO_WORKLOAD`, ERR-07)
+            database copy in the project (code `NO_SNAPSHOT`, ERR-05), no recorded requests in the period (code
+            `NO_WORKLOAD`, ERR-07) or a stored scenario version that no longer passes the rules (code
+            `INVALID_SCENARIO`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1143,6 +1221,7 @@ components:
             | `NO_SNAPSHOT` | 422 | The project has no database copy |
             | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
             | `STATEMENT_CHANGES_DATA` | 422 | The statement is not a read query (`changesData`); not verifiable |
+            | `INVALID_SCENARIO` | 422 | The scenario document is invalid or describes another change; see `scenarioErrors` |
             | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
             | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
             | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
@@ -1150,7 +1229,7 @@ components:
           enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
                 METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN, DECISION_CONFLICT,
                 VERIFICATION_RUNNING, VERIFICATION_NOT_CANCELLABLE, SUGGESTION_MERGED, NO_SNAPSHOT, NO_WORKLOAD, STATEMENT_CHANGES_DATA,
-                SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT,
+                INVALID_SCENARIO, SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT,
                 INTERNAL]
         detail:
           type: string
@@ -1184,6 +1263,10 @@ components:
           type: integer
           format: int64
           description: With `VERIFICATION_RUNNING`, the id of the queued or running verification
+        scenarioErrors:
+          type: array
+          description: With `INVALID_SCENARIO`, every message of the schema, the replay engine or the change comparison
+          items: { type: string }
         decidedBy:
           type: string
           description: With `DECISION_CONFLICT`, masked name of the user who made the last status change
@@ -1701,6 +1784,69 @@ components:
           type: integer
           default: 50
           description: 'Largest allowed value'
+    ScenarioVersion:
+      type: object
+      description: A stored version of a suggestion's verification scenario (ADR 0042); never changed
+      required: [id, suggestionId, version, document, sha256, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the version; `scenarioVersionId` of `startVerification`'
+        suggestionId:
+          type: integer
+          format: int64
+          description: 'The suggestion whose verification it describes'
+        version:
+          type: integer
+          description: 'Version number per suggestion, from 1'
+        name:
+          type: [string, 'null']
+          description: 'Label given when it was stored'
+        document:
+          type: object
+          additionalProperties: {}
+          description: 'Scenario document of schema version 1 (`docs/scenarios/README.md`)'
+        sha256:
+          type: string
+          description: 'SHA-256 of the document text that was validated'
+        createdAt:
+          type: string
+          format: date-time
+          description: 'When it was stored'
+        createdBy:
+          type: [string, 'null']
+          description: 'Masked name of who stored it; null after the user was deleted'
+    ScenarioList:
+      type: object
+      description: Stored scenario versions of a suggestion, newest first, and the draft to edit
+      required: [items]
+      properties:
+        draft:
+          type: [object, 'null']
+          additionalProperties: {}
+          description: 'Scenario of the newest finished verification of the suggestion; null without one'
+        draftVerificationId:
+          type: [integer, 'null']
+          format: int64
+          description: 'The verification the draft comes from'
+        items:
+          type: array
+          description: 'Versions, newest first'
+          items: { $ref: '#/components/schemas/ScenarioVersion' }
+    CreateScenarioRequest:
+      type: object
+      description: A scenario document to store as the suggestion's next version
+      required: [document]
+      properties:
+        name:
+          type: [string, 'null']
+          maxLength: 200
+          description: 'Optional label'
+        document:
+          type: object
+          additionalProperties: {}
+          description: 'Scenario document of schema version 1 whose change is the suggestion''s'
     StartVerificationRequest:
       type: object
       description: A verification to start
@@ -1717,7 +1863,11 @@ components:
           type: integer
           minimum: 10
           maximum: 50
-          description: 'Measured runs per variant'
+          description: 'Measured runs per variant; not used when `scenarioVersionId` is given'
+        scenarioVersionId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Stored scenario version of this suggestion to run instead of the defaults (ADR 0042)'
     VerificationStatus:
       type: string
       description: |
@@ -1948,6 +2098,10 @@ components:
             imageDigest:
               type: [string, 'null']
               description: 'Digest of the PostgreSQL image; null when not recorded'
+            scenarioVersionId:
+              type: [integer, 'null']
+              format: int64
+              description: 'Stored scenario version the replay ran (ADR 0042); null for the defaults'
     VariantStats:
       type: object
       description: Statistics of the measured runs of one variant; 0 when there are none

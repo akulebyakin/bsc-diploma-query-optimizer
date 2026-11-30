@@ -11,5 +11,6 @@ public record ConditionsInfo(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double latencyMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long orderSeed,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long synthesisSeed,
-        @Schema(types = {"string", "null"}) String imageDigest) {
+        @Schema(types = {"string", "null"}) String imageDigest,
+        @Schema(types = {"integer", "null"}, format = "int64") Long scenarioVersionId) {
 }

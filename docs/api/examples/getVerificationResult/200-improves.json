@@ -187,7 +187,8 @@
       "latencyMs" : 0.0,
       "orderSeed" : 1042,
       "synthesisSeed" : 1007,
-      "imageDigest" : "sha256:f6c987b5cac0c0c46603014925a538121f3e01077eb99c76fcad5008b543d140"
+      "imageDigest" : "sha256:f6c987b5cac0c0c46603014925a538121f3e01077eb99c76fcad5008b543d140",
+      "scenarioVersionId" : null
     }
   }
 }

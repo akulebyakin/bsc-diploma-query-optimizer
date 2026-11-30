@@ -81,6 +81,7 @@ public class ContractSchemas {
                         .description("Reference shown on SCR-14 ERR-19, e.g. 7F3A-21C9"))
                 .addProperty("fieldErrors", new ArraySchema().items(fieldError))
                 .addProperty("runningVerificationId", new IntegerSchema().format("int64"))
+                .addProperty("scenarioErrors", new ArraySchema().items(new StringSchema()))
                 .addProperty("decidedBy", new StringSchema())
                 .addProperty("decidedAt", new DateTimeSchema())
                 .addProperty("currentStatus", new Schema<>().$ref(COMPONENTS + "SuggestionStatus"))

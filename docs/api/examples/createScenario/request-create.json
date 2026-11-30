@@ -1,0 +1,42 @@
+{
+  "summary" : "20 measured runs and 20 parameter sets",
+  "value" : {
+    "document" : {
+      "change" : {
+        "ddl" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
+        "kind" : "CREATE_INDEX",
+        "statements" : [ {
+          "shapes" : [ {
+            "index" : 1,
+            "isNull" : false,
+            "jdbcType" : "VARCHAR",
+            "leadingWildcard" : false,
+            "length" : "UP_TO_8",
+            "trailingWildcard" : true
+          }, {
+            "index" : 2,
+            "isNull" : false,
+            "jdbcType" : "VARCHAR",
+            "leadingWildcard" : false,
+            "length" : "UP_TO_8",
+            "trailingWildcard" : false
+          } ],
+          "sql" : "select o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?"
+        } ]
+      },
+      "measurement" : {
+        "measuredRuns" : 20,
+        "orderSeed" : 20261130
+      },
+      "schemaVersion" : 1,
+      "snapshot" : {
+        "file" : "petclinic-2026-11-01.dump"
+      },
+      "synthesis" : {
+        "parameterSets" : 20,
+        "seed" : 7
+      }
+    },
+    "name" : "More runs and parameter sets"
+  }
+}

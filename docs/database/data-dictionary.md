@@ -688,7 +688,7 @@ Replay jobs, raw run times and the statistical verdict (US4.1, US4.2, US5.2, ADR
 
 **Purpose.** Stored version of the verification scenario of one suggestion (ADR 0026, ADR 0042): a JSON document of schema version 1 that a verification can run instead of the defaults.
 
-**Data quality.** Suggestion of the same project; versions numbered from 1 per suggestion; the document is a JSON object and document_sha256 the SHA-256 of its stored text; inserted by qopt-api, never updated or deleted (an edit is a new version). The API stores only documents that pass the scenario schema and whose change equals the suggestion's.
+**Data quality.** Suggestion of the same project; versions numbered from 1 per suggestion; the document is a JSON object and document_sha256 the SHA-256 of the text the API validated; inserted by qopt-api, never updated or deleted (an edit is a new version). The API stores only documents that pass the scenario schema and whose change equals the suggestion's.
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
@@ -698,7 +698,7 @@ Replay jobs, raw run times and the statistical verdict (US4.1, US4.2, US5.2, ADR
 | `version` | integer | yes | UQ |  | `((version >= 1))` | Version number per suggestion, from 1 |
 | `name` | character varying(200) |  |  |  | `(((name IS NULL) OR (btrim((name)::text) <> ''::text)))` | Label given by the user; NULL without one |
 | `document` | jsonb | yes |  |  | `((jsonb_typeof(document) = 'object'::text))` | Scenario document of schema version 1 (qopt-scenario/src/main/resources/scenario.schema.json); SQL with placeholders, parameter shapes, fixed parameter values and run settings |
-| `document_sha256` | character(64) | yes |  |  | `((document_sha256 ~ '^[0-9a-f]{64}$'::text))` | SHA-256 of the stored document text |
+| `document_sha256` | character(64) | yes |  |  | `((document_sha256 ~ '^[0-9a-f]{64}$'::text))` | SHA-256 of the document text the API validated (the input of the scenario reader) |
 | `created_by_user_id` | bigint |  | FK → user_account(id) |  |  | Who stored the version; NULL after the user was deleted |
 | `created_at` | timestamp with time zone | yes |  | `now()` |  | When the row was created |
 

@@ -315,6 +315,53 @@ class ApiExamplesIT extends AbstractApiIT {
     }
 
     @Test
+    @Order(16)
+    void scenarios() throws Exception {
+        long id = suggestion("Index on owners(last_name) for prefix search");
+        long snapshot = id(db, "SELECT min(id) FROM database_snapshot WHERE project_id = " + petclinic);
+        String file = db.queryForObject("SELECT file_name FROM database_snapshot WHERE id = " + snapshot,
+                String.class);
+        String ddl = db.queryForObject("SELECT index_ddl FROM index_recommendation WHERE recommendation_id = " + id,
+                String.class);
+        String sql = db.queryForObject("SELECT before_sql FROM recommendation WHERE id = " + id, String.class);
+        Map<String, Object> shape = new java.util.TreeMap<>(Map.of("index", 1, "jdbcType", "VARCHAR", "isNull", false,
+                "length", "UP_TO_8", "leadingWildcard", false, "trailingWildcard", true));
+        Map<String, Object> escape = new java.util.TreeMap<>(Map.of("index", 2, "jdbcType", "VARCHAR", "isNull", false,
+                "length", "UP_TO_8", "leadingWildcard", false, "trailingWildcard", false));
+        Map<String, Object> document = new java.util.TreeMap<>(Map.of("schemaVersion", 1,
+                "snapshot", Map.of("file", file),
+                "change", new java.util.TreeMap<>(Map.of("kind", "CREATE_INDEX", "ddl", ddl,
+                        "statements", List.of(new java.util.TreeMap<>(Map.of("sql", sql, "shapes", List.of(shape, escape)))))),
+                "measurement", new java.util.TreeMap<>(Map.of("measuredRuns", 20, "orderSeed", 20261130)),
+                "synthesis", new java.util.TreeMap<>(Map.of("seed", 7, "parameterSets", 20))));
+        String create = request("createScenario", "request-create", "20 measured runs and 20 parameter sets",
+                Map.of("name", "More runs and parameter sets", "document", document));
+        MvcResult stored = capture("createScenario", "201", "201-stored", "Version 1 of the suggestion's scenario",
+                post("/api/v1/suggestions/" + id + "/scenarios").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(create));
+        capture("createScenario", "422", "422-other-index", "The document names another index than the suggestion",
+                post("/api/v1/suggestions/" + id + "/scenarios").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(create.replace("text_pattern_ops", "varchar_pattern_ops")));
+        capture("listScenarios", "200", "200-versions", "One stored version; no finished verification gives a draft",
+                get("/api/v1/suggestions/" + id + "/scenarios").with(asDeveloper()));
+        long version = JSON.readTree(stored.getResponse().getContentAsString()).get("id").asLong();
+        String start = request("startVerification", "request-start-from-scenario",
+                "Run stored version 1; its runs and seeds are used", Map.of("snapshotId", snapshot,
+                        "workloadId", "GET /owners|7d", "repetitions", 10, "scenarioVersionId", version));
+        MvcResult queued = mvc.perform(post("/api/v1/suggestions/" + id + "/verifications").with(asDeveloper())
+                .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON).content(start)).andReturn();
+        assertThat(queued.getResponse().getStatus()).as(queued.getResponse().getContentAsString()).isEqualTo(201);
+        long verification = JSON.readTree(queued.getResponse().getContentAsString()).get("id").asLong();
+        assertThat(db.queryForMap("SELECT repetitions, order_seed, synthesis_seed, scenario_version_id "
+                + "FROM verification_run WHERE id = " + verification))
+                .containsEntry("repetitions", 20).containsEntry("order_seed", 20261130L)
+                .containsEntry("synthesis_seed", 7L).containsEntry("scenario_version_id", version);
+        mvc.perform(patch("/api/v1/verifications/" + verification).with(asDeveloper()).with(SignedIn.csrfToken())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CANCELLED\"}"));
+    }
+
+    @Test
     @Order(20)
     void handWrittenExamplesValidate() throws Exception {
         JsonNode internal = JSON.readTree(ExampleFiles.ROOT.resolve("hand-written/500-internal.json").toFile());

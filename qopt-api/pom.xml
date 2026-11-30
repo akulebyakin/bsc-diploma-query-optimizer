@@ -62,6 +62,18 @@
 
   <dependencies>
     <dependency>
+      <!-- scenario documents are validated with the reader of the headless runner (ADR 0026, ADR 0042); the API
+           never replays, so the containers of qopt-replay are left out -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-scenario</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>org.testcontainers</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
       <!-- error codes, reference enums, logging and tracing auto-configuration (ADR 0017, 0023) -->
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-service-commons</artifactId>

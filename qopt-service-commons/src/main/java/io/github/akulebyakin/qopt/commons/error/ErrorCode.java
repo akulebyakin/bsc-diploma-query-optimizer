@@ -39,6 +39,8 @@ public enum ErrorCode {
     NO_WORKLOAD(422),
     /** The suggestion's statement changes data, and the replay runs read queries only (I-06, ADR 0005). */
     STATEMENT_CHANGES_DATA(422),
+    /** A scenario document that fails the schema or whose change is not the suggestion's (ADR 0042). */
+    INVALID_SCENARIO(422),
     /** The same dump file is already registered (ERR-14). */
     SNAPSHOT_EXISTS(409),
     /** The dump file is not in the snapshot folder (V-16). */

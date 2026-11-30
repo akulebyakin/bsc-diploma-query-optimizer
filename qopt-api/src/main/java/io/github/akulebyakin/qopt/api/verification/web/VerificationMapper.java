@@ -92,6 +92,6 @@ final class VerificationMapper {
 
     static ConditionsInfo toInfo(RunConditions c) {
         return new ConditionsInfo(c.warmupRuns(), c.cpuLimit(), c.memoryLimitMb(), c.latencyMs(), c.orderSeed(),
-                c.synthesisSeed(), c.imageDigest());
+                c.synthesisSeed(), c.imageDigest(), c.scenarioVersionId());
     }
 }
