@@ -114,6 +114,19 @@ class VerificationWorkflowIT extends AbstractWorkerIT {
                 FROM verification_run WHERE id = ?""", s.verification());
         assertThat(run).containsEntry("ordered", true).containsEntry("repetitions", 10).containsEntry("evidence", true);
         assertThat((String) run.get("image_digest")).startsWith("sha256:");
+        // ADR 0026: the stored scenario is a valid document of qopt-scenario that reruns this replay headless
+        String scenarioJson = jdbc.queryForObject("SELECT evidence -> 'scenario' FROM verification_run WHERE id = ?",
+                String.class, s.verification());
+        io.github.akulebyakin.qopt.scenario.Scenario scenario;
+        try {
+            scenario = io.github.akulebyakin.qopt.scenario.ScenarioReader.read(scenarioJson);
+        } catch (io.github.akulebyakin.qopt.scenario.InvalidScenarioException e) {
+            throw new AssertionError(String.join("; ", e.problems()), e);
+        }
+        assertThat(scenario.kind()).isEqualTo("CREATE_INDEX");
+        assertThat(scenario.index().ddl()).isEqualTo(INDEX_DDL);
+        assertThat(scenario.snapshotFile()).isEqualTo("shop.dump");
+        assertThat(scenario.measurement().measuredRuns()).isEqualTo(10);
         // the container memory of qopt-worker.yml (1 GB on the VM), recorded with the result
         assertThat(run).containsEntry("memory_limit_mb", 1024);
         assertThat(jdbc.queryForObject("""
