@@ -1189,7 +1189,7 @@ export interface components {
                 cpuLimit: number;
                 /** @description Memory limit of that container in MB */
                 memoryLimitMb: number;
-                /** @description Latency added per statement, a model of the network */
+                /** @description Latency added before every replayed statement, a model of the network: the server setting for N+1 suggestions (default 0), 0 for index suggestions */
                 latencyMs: number;
                 /**
                  * Format: int64
@@ -1211,7 +1211,7 @@ export interface components {
             medianMs: number;
             /** @description 95th percentile of run time in milliseconds */
             p95Ms: number;
-            /** @description Average statements per run */
+            /** @description Statements one replayed request sends: the statements of one execution of the variant's workload divided by its parameter sets (one parameter set of the replayed statement, for an N+1 suggestion of the parent statement, stands for one request); for results stored without this evidence, the average statements per measured run */
             queriesPerRequest: number;
         };
         /** @description A registered database copy */

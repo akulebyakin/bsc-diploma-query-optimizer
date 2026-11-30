@@ -341,4 +341,85 @@ class WorkloadExecutionTest {
         verify(parentPs).setObject(1, 10);
         verify(parentRows).getObject(2);
     }
+
+    @Test
+    void batchSizeSplitsTheIdsOfOneParentExecutionIntoConsecutiveBatches() throws SQLException {
+        Connection c = mock(Connection.class);
+        PreparedStatement parentPs = parent("int4", new Object[] {1, 2, 3, 4, 5});
+        PreparedStatement batchPs = returning(1);
+        when(c.prepareStatement(PARENT)).thenReturn(parentPs);
+        when(c.prepareStatement(ANY)).thenReturn(batchPs);
+        when(c.createArrayOf(anyString(), any(Object[].class))).thenReturn(mock(Array.class));
+        RoundTripMeter meter = new RoundTripMeter(0);
+
+        WorkloadStats stats = new NPlusOneWorkload(parentStatement(1), NPlusOneWorkload.KeyColumn.label("id"), CHILD,
+                ANY, BatchForm.ANY_ARRAY, 2, Mode.AFTER).execute(c, meter);
+
+        InOrder order = inOrder(c);
+        order.verify(c).createArrayOf("int4", new Object[] {1, 2});
+        order.verify(c).createArrayOf("int4", new Object[] {3, 4});
+        order.verify(c).createArrayOf("int4", new Object[] {5});
+        assertThat(stats.statements()).isEqualTo(1 + 3);
+        assertThat(stats.childStatements()).isEqualTo(3);
+        assertThat(meter.statements()).isEqualTo(4);
+        // the digest depends on the ids, not on how they are batched
+        assertThat(stats.keysDigest()).isEqualTo(new NPlusOneWorkload(parentStatement(1), "id", CHILD, ANY,
+                BatchForm.ANY_ARRAY, Mode.AFTER).execute(oneParent(new Object[] {1, 2, 3, 4, 5}), meter).keysDigest());
+    }
+
+    @Test
+    void batchSizeAppliesToTheInListFormToo() throws SQLException {
+        Connection c = mock(Connection.class);
+        PreparedStatement parentPs = parent("int4", new Object[] {1, 2, 3});
+        when(c.prepareStatement(PARENT)).thenReturn(parentPs);
+        PreparedStatement two = returning(0);
+        PreparedStatement one = returning(0);
+        when(c.prepareStatement("select v.id from visits v where v.pet_id in (?, ?)")).thenReturn(two);
+        when(c.prepareStatement("select v.id from visits v where v.pet_id in (?)")).thenReturn(one);
+
+        WorkloadStats stats = new NPlusOneWorkload(parentStatement(1), NPlusOneWorkload.KeyColumn.label("id"), CHILD,
+                IN, BatchForm.IN_LIST, 2, Mode.AFTER).execute(c, new RoundTripMeter(0));
+
+        verify(two).setObject(1, 1);
+        verify(two).setObject(2, 2);
+        verify(one).setObject(1, 3);
+        assertThat(stats.childStatements()).isEqualTo(2);
+    }
+
+    @Test
+    void keyColumnByTableTakesTheColumnOfThatTableWhenLabelsRepeat() throws SQLException {
+        // PetClinic's pets statement: select p1_0.owner_id, p1_0.id, ..., t1_0.id ... left join types t1_0
+        ResultSet rs = mock(ResultSet.class);
+        ResultSetMetaData meta = mock(ResultSetMetaData.class);
+        when(rs.getMetaData()).thenReturn(meta);
+        when(meta.getColumnCount()).thenReturn(3);
+        String[][] columns = {{"pets", "owner_id"}, {"types", "id"}, {"pets", "id"}};
+        when(meta.getTableName(anyInt())).thenAnswer(inv -> columns[(int) inv.getArgument(0) - 1][0]);
+        when(meta.getColumnName(anyInt())).thenAnswer(inv -> columns[(int) inv.getArgument(0) - 1][1]);
+
+        assertThat(new NPlusOneWorkload.KeyColumn("pets", "id").indexIn(rs)).isEqualTo(3);
+        assertThat(new NPlusOneWorkload.KeyColumn("PETS", "ID").indexIn(rs)).isEqualTo(3);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new NPlusOneWorkload.KeyColumn("owners", "id")
+                .indexIn(rs)).isInstanceOf(SQLException.class).hasMessageContaining("owners.id");
+        assertThat(NPlusOneWorkload.KeyColumn.label("id")).hasToString("id");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NPlusOneWorkload.KeyColumn.label(" "))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void negativeBatchSizeIsRejected() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new NPlusOneWorkload(parentStatement(1),
+                NPlusOneWorkload.KeyColumn.label("id"), CHILD, ANY, BatchForm.ANY_ARRAY, -1, Mode.AFTER))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Connection oneParent(Object[] ids) throws SQLException {
+        Connection c = mock(Connection.class);
+        PreparedStatement parentPs = parent("int4", ids);
+        when(c.prepareStatement(PARENT)).thenReturn(parentPs);
+        PreparedStatement batchPs = returning(1);
+        when(c.prepareStatement(ANY)).thenReturn(batchPs);
+        when(c.createArrayOf(anyString(), any(Object[].class))).thenReturn(mock(Array.class));
+        return c;
+    }
 }

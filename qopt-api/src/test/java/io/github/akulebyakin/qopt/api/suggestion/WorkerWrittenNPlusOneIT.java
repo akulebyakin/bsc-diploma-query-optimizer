@@ -175,6 +175,10 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
                                 "workloadId", workload, "repetitions", 10))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("QUEUED"));
+        // qopt.verification.n-plus-one-latency-ms (0.25 in AbstractApiIT) is stored for the worker to apply (ADR 0035)
+        assertThat(ApiDatabase.adminJdbc().queryForObject(
+                "SELECT latency_ms::text FROM verification_run WHERE recommendation_id = ?", String.class,
+                suggestionId)).isEqualTo("0.250");
     }
 
     /**

@@ -15,10 +15,11 @@ import org.springframework.test.web.servlet.MockMvc;
  * the migrated {@link ApiDatabase}, Keycloak with the realm export ({@link IdentityProvider}), Redis
  * ({@link SessionStore}), Kafka ({@link EventBroker}) and a folder for database copies ({@link SnapshotFolder}),
  * with tracing and metrics on as in production, MockMvc through the real filter chain and the
- * {@link StatementCounter}. All subclasses share one application context.
+ * {@link StatementCounter}. All subclasses share one application context, so a setting a single test needs is set
+ * here: the N+1 latency, which {@code WorkerWrittenNPlusOneIT} checks.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
-        properties = "management.server.port=0")
+        properties = {"management.server.port=0", "qopt.verification.n-plus-one-latency-ms=0.25"})
 @AutoConfigureMockMvc
 @AutoConfigureTracing
 @AutoConfigureMetrics

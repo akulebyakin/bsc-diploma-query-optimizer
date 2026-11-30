@@ -309,6 +309,9 @@ class VerificationApiIT extends AbstractApiIT {
     @Test
     void getShowsStatusAndQueuePosition() throws Exception {
         long id = startAsDeveloper();
+        // an index suggestion is replayed without added latency; only N+1 suggestions get the setting (ADR 0035)
+        assertThat(fixtures.admin().queryForObject("SELECT latency_ms::text FROM verification_run WHERE id = ?",
+                String.class, id)).isEqualTo("0.000");
 
         assertStatementCount(mvc, statements, get("/api/v1/verifications/{id}", id)
                 .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 2)
