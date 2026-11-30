@@ -11,11 +11,14 @@ import styles from './ProblemDetails.module.css';
 export function SuggestionCard({
   suggestion: s,
   projectId,
+  problemId,
   primary,
   headingLevel,
 }: {
   suggestion: Suggestion;
   projectId: number;
+  /** The problem the card is shown for; the other problems of the suggestion are linked (ADR 0034). */
+  problemId: number;
   primary: boolean;
   headingLevel: 3 | 4;
 }) {
@@ -23,6 +26,7 @@ export function SuggestionCard({
   const mayVerify = can(user, 'verify');
   const tested = s.lastVerificationId != null && s.verdict != null;
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
+  const others = s.problemIds.filter((id) => id !== problemId);
   return (
     <article className={styles.suggestion} aria-labelledby={`s-${s.id}`}>
       <div className={styles.suggestionHead}>
@@ -30,6 +34,18 @@ export function SuggestionCard({
         <Chip label={suggestionKinds[s.kind]} tone="neutral" icon="lightbulb" />
       </div>
       <code className={styles.change}>{s.change}</code>
+      {others.length > 0 ? (
+        <p className={styles.note}>
+          {`Also addresses ${others.length} other ${others.length === 1 ? 'problem' : 'problems'}: `}
+          {others.map((id, i) => (
+            <span key={id}>
+              {i > 0 ? ', ' : null}
+              <Link to={paths.problem(projectId, id)}>Problem {id}</Link>
+            </span>
+          ))}
+          . One verification and one decision cover all of them.
+        </p>
+      ) : null}
       <div className={styles.suggestionFoot}>
         <span className={styles.chips}>
           {s.verdict ? <VerdictChip verdict={s.verdict} /> : null}

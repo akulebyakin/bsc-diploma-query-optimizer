@@ -157,6 +157,8 @@ function toSuggestion(id: number): Suggestion | undefined {
     lastVerificationId: lastVerification(id)?.id ?? null,
     lastTestedAt: finished?.finishedAt ?? null,
     runningVerificationId: running?.id ?? null,
+    problemIds: [s.problemId, ...(s.linkedProblemIds ?? []).filter((p) => p !== s.problemId)],
+    mergedIntoId: s.mergedIntoId ?? null,
   };
 }
 
@@ -172,6 +174,7 @@ function toSummary(s: Suggestion): SuggestionSummary {
     speedup: s.speedup ?? null,
     lastVerificationId: s.lastVerificationId ?? null,
     lastTestedAt: s.lastTestedAt ?? null,
+    problemIds: s.problemIds,
   };
 }
 
@@ -499,7 +502,7 @@ export const handlers = [
     const p = db.problems.find((x) => x.id === Number(params.problemId));
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     const suggestions = db.suggestions
-      .filter((s) => s.problemId === p.id)
+      .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
       .map((s) => toSuggestion(s.id))
       .filter((s): s is Suggestion => Boolean(s));
     const detail: ProblemDetail = { ...p, suggestions };

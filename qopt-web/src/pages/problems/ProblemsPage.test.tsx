@@ -142,6 +142,19 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(await within(pane).findByRole('heading', { level: 2 })).toBeInTheDocument();
   });
 
+  it('shows an index suggestion under every problem it addresses, with links to the others (ADR 0034)', async () => {
+    const index = db.suggestions.find((s) => s.id === 206);
+    if (index) index.linkedProblemIds = [107];
+    renderApp('/projects/1/problems/107', { as: 'developer@example.org' });
+    const pane = await screen.findByRole('complementary', { name: /Details/ });
+    const card = await within(pane).findByRole('article', { name: 'Add an index on visits.pet_id' });
+    expect(card).toHaveTextContent('Also addresses 1 other problem: Problem 105');
+    expect(within(card).getByRole('link', { name: 'Problem 105' })).toHaveAttribute(
+      'href',
+      '/projects/1/problems/105',
+    );
+  });
+
   it('shows ERR-11 in place with "Try again" and loads the list on retry', async () => {
     server.use(
       http.get(problemsUrl, () =>
