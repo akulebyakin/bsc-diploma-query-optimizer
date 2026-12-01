@@ -55,3 +55,10 @@ and the schema-driven form, parameter rules per column (fixed list, distribution
 per parameter index, and a default scenario generated from the captured workload without a verification. Stage 1
 covers the experiments (Exp. 2, Exp. 3) and reproducibility; stage 2 is what lets a user edit a scenario in the web
 interface.
+
+## Amendment 2026-11-30: stage 2 (ADR 0042)
+Scenario versions are stored per suggestion (migration V23), not per project: a version must describe its
+suggestion's change, so that its verdict stays evidence for that suggestion. API operations `listScenarios` and
+`createScenario`, `startVerification.scenarioVersionId`, and a JSON editor in the Verify form are implemented; the
+draft to edit is the scenario of the suggestion's last verification. Still open: parameter rules per column, a
+scenario generated from the captured workload without a verification, a form generated from the schema.

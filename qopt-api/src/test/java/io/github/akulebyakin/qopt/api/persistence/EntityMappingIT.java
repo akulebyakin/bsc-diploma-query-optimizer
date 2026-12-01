@@ -32,6 +32,7 @@ import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures;
 import io.github.akulebyakin.qopt.api.testsupport.ProblemFixtures.Project;
 import io.github.akulebyakin.qopt.api.user.persistence.UserAccountEntity;
 import io.github.akulebyakin.qopt.api.user.persistence.UserAccountMaskedView;
+import io.github.akulebyakin.qopt.api.verification.persistence.ScenarioVersionEntity;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationMeasurementEntity;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRunEntity;
 import io.github.akulebyakin.qopt.api.verification.persistence.VerificationSummaryView;
@@ -69,7 +70,9 @@ class EntityMappingIT extends AbstractApiIT {
             // step B9: evidence of the problem detail, the status row that a decision locks
             NPlusOneEvidenceEntity.class, FullScanEvidenceEntity.class, RecommendationStatusEntity.class,
             // ADR 0034: further problems of an index suggestion
-            RecommendationProblemEntity.class);
+            RecommendationProblemEntity.class,
+            // ADR 0042: stored scenario versions (no rows in the test data; written and read by ScenarioApiIT)
+            ScenarioVersionEntity.class);
 
     /**
      * The demo data have one full scan per project, so no index suggestion there addresses a further problem; this

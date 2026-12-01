@@ -1,0 +1,48 @@
+{
+  "summary" : "Version 1 of the suggestion's scenario",
+  "value" : {
+    "id" : 1,
+    "suggestionId" : 2,
+    "version" : 1,
+    "name" : "More runs and parameter sets",
+    "document" : {
+      "change" : {
+        "ddl" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
+        "kind" : "CREATE_INDEX",
+        "statements" : [ {
+          "sql" : "select o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?",
+          "shapes" : [ {
+            "index" : 1,
+            "isNull" : false,
+            "length" : "UP_TO_8",
+            "jdbcType" : "VARCHAR",
+            "leadingWildcard" : false,
+            "trailingWildcard" : true
+          }, {
+            "index" : 2,
+            "isNull" : false,
+            "length" : "UP_TO_8",
+            "jdbcType" : "VARCHAR",
+            "leadingWildcard" : false,
+            "trailingWildcard" : false
+          } ]
+        } ]
+      },
+      "snapshot" : {
+        "file" : "petclinic-2026-11-01.dump"
+      },
+      "synthesis" : {
+        "seed" : 7,
+        "parameterSets" : 20
+      },
+      "measurement" : {
+        "orderSeed" : 20261130,
+        "measuredRuns" : 20
+      },
+      "schemaVersion" : 1
+    },
+    "sha256" : "52aa669b1878ae8c7ffb717efc2cb32165ba649150c17efa0c5be6c98a14726a",
+    "createdAt" : "2026-11-30T16:23:23.092656Z",
+    "createdBy" : "D. D."
+  }
+}

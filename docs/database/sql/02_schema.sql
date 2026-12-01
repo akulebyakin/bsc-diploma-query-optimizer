@@ -469,6 +469,24 @@ COMMENT ON TABLE recommendation_status_history IS 'Append-only history of status
 -- =====================================================================================================
 -- Block 7. Verification by replay (US4.1, US4.2, US5.2, ADR 0005, ADR 0006)
 -- =====================================================================================================
+CREATE TABLE scenario_version (
+    id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id         bigint      NOT NULL,
+    recommendation_id  bigint      NOT NULL,
+    version            integer     NOT NULL CHECK (version >= 1),
+    name               varchar(200) CHECK (name IS NULL OR btrim(name) <> ''),
+    document           jsonb       NOT NULL CHECK (jsonb_typeof(document) = 'object'),
+    document_sha256    char(64)    NOT NULL CHECK (document_sha256 ~ '^[0-9a-f]{64}$'),
+    created_by_user_id bigint      REFERENCES user_account (id) ON DELETE SET NULL,
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT scenario_version_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
+        REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT scenario_version_number_uq UNIQUE (recommendation_id, version),
+    CONSTRAINT scenario_version_id_recommendation_uq UNIQUE (id, recommendation_id)
+);
+COMMENT ON TABLE scenario_version IS
+    'Stored version of the verification scenario of one suggestion (ADR 0026, ADR 0042); append-only';
+
 CREATE TABLE verification_run (
     id                   bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id           bigint       NOT NULL,
@@ -491,11 +509,15 @@ CREATE TABLE verification_run (
     failure_reason       text,
     -- remaining replay evidence (bindings, notes, server settings); JSON object, structure in data dictionary
     evidence             jsonb        NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(evidence) = 'object'),
+    -- stored scenario the job ran (V23, ADR 0042); NULL for a job with the defaults
+    scenario_version_id  bigint,
     CONSTRAINT verification_run_id_project_uq UNIQUE (id, project_id),
     CONSTRAINT verification_run_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
         REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
     CONSTRAINT verification_run_snapshot_fk FOREIGN KEY (snapshot_id, project_id)
         REFERENCES database_snapshot (id, project_id),
+    CONSTRAINT verification_run_scenario_version_fk FOREIGN KEY (scenario_version_id, recommendation_id)
+        REFERENCES scenario_version (id, recommendation_id),
     CHECK (started_at IS NULL OR started_at >= requested_at),
     CHECK (finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)),
     CHECK (status NOT IN ('FAILED', 'REFUSED') OR failure_reason IS NOT NULL),
@@ -511,6 +533,8 @@ CREATE INDEX verification_run_snapshot_idx ON verification_run (snapshot_id);
 CREATE INDEX verification_run_project_requested_idx ON verification_run (project_id, requested_at DESC);
 -- the job worker picks the oldest waiting job
 CREATE INDEX verification_run_queue_idx ON verification_run (requested_at) WHERE status = 'QUEUED';
+CREATE INDEX verification_run_scenario_version_idx ON verification_run (scenario_version_id)
+    WHERE scenario_version_id IS NOT NULL;
 
 CREATE TABLE verification_measurement (
     id                  bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

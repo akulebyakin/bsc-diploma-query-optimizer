@@ -12,6 +12,8 @@ import io.github.akulebyakin.qopt.replay.NPlusOneChange;
 import io.github.akulebyakin.qopt.replay.VerificationResult;
 import io.github.akulebyakin.qopt.verdict.VerdictConfig;
 import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The verification as a scenario document of schema version 1 (ADR 0026, {@code qopt-scenario}): stored in the
@@ -22,11 +24,17 @@ import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
 final class ScenarioExport {
 
     private static final long MIB = 1024L * 1024L;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final TypeReference<LinkedHashMap<String, Object>> OBJECT = new TypeReference<>() {
+    };
 
     private ScenarioExport() {
     }
 
     static Map<String, Object> of(ReplaySpec spec, VerificationResult result) {
+        if (spec.scenarioDocument() != null) {
+            return stored(spec);
+        }
         Evidence e = result.evidence();
         Map<String, Object> scenario = new LinkedHashMap<>();
         scenario.put("schemaVersion", 1);
@@ -49,6 +57,18 @@ final class ScenarioExport {
         VerdictConfig v = result.verdict().config();
         scenario.put("verdict", Map.of("neutralLower", v.neutralLower(), "neutralUpper", v.neutralUpper(),
                 "cvLimit", v.cvLimit()));
+        return scenario;
+    }
+
+    /**
+     * A job that ran a stored version (ADR 0042) ran that document, with the copy of the request in place of its
+     * {@code snapshot.file}; the version's own name is kept.
+     */
+    private static Map<String, Object> stored(ReplaySpec spec) {
+        Map<String, Object> scenario = JSON.readValue(spec.scenarioDocument(), OBJECT);
+        scenario.put("snapshot", Map.of("file", spec.snapshotFile()));
+        scenario.putIfAbsent("name", "verification " + spec.verificationId() + ", scenario version "
+                + spec.scenarioVersionId());
         return scenario;
     }
 

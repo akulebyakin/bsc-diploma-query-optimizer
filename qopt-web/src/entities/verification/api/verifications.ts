@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
   MAX_PAGE_SIZE,
+  type CreateScenarioRequest,
+  type ScenarioList,
+  type ScenarioVersion,
   type StartVerificationRequest,
   type Verification,
   type VerificationList,
@@ -15,6 +18,7 @@ export const verificationKeys = {
   one: (id: number) => ['verification', id] as const,
   result: (id: number) => ['verification-result', id] as const,
   options: (suggestionId: number) => ['verification-options', suggestionId] as const,
+  scenarios: (suggestionId: number) => ['scenarios', suggestionId] as const,
 };
 
 const active = (v?: Verification) => v?.status === 'QUEUED' || v?.status === 'RUNNING';
@@ -57,6 +61,25 @@ export function useVerificationOptions(suggestionId: number) {
     queryKey: verificationKeys.options(suggestionId),
     queryFn: ({ signal }) =>
       api.get<VerificationOptions>(`/suggestions/${suggestionId}/verification-options`, { signal }),
+  });
+}
+
+/** Stored scenario versions of the suggestion and the draft of its newest finished verification (ADR 0042). */
+export function useScenarios(suggestionId: number) {
+  return useQuery({
+    queryKey: verificationKeys.scenarios(suggestionId),
+    queryFn: ({ signal }) => api.get<ScenarioList>(`/suggestions/${suggestionId}/scenarios`, { signal }),
+  });
+}
+
+/** Stores a new version; 422 INVALID_SCENARIO carries the messages in `scenarioErrors`. */
+export function useCreateScenario(suggestionId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateScenarioRequest) =>
+      api.post<ScenarioVersion>(`/suggestions/${suggestionId}/scenarios`, body),
+    meta: { handlesErrors: true },
+    onSuccess: () => client.invalidateQueries({ queryKey: verificationKeys.scenarios(suggestionId) }),
   });
 }
 

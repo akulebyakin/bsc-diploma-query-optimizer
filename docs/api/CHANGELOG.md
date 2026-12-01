@@ -3,6 +3,19 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.7.0 - unreleased
+### Added
+- `listScenarios` and `createScenario` (`GET`/`POST /suggestions/{suggestionId}/scenarios`, schemas `ScenarioList`,
+  `ScenarioVersion`, `CreateScenarioRequest`): stored versions of a suggestion's verification scenario and the draft
+  of its newest finished verification; a new version must pass the scenario schema and describe the suggestion's
+  change (422 `INVALID_SCENARIO` with `scenarioErrors`; ADR 0042).
+- `StartVerificationRequest.scenarioVersionId` (optional): run a stored version instead of the defaults; its runs,
+  seeds and latency are used and `repetitions` is not.
+- `VerificationResult.conditions.scenarioVersionId`: the version the replay ran, null for the defaults.
+### Changed
+- `VerificationResult.neutralLower`, `neutralUpper` and `cvLimit` are the values the verdict used, which a scenario
+  may set; the platform defaults otherwise. Same fields and types.
+
 ## 0.6.1 - 2026-11-30
 ### Changed
 - `ProblemDetail.noSuggestionReason` is filled: for a full scan without any suggestion it says why the analysis

@@ -117,6 +117,8 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | `getSuggestion` | `GET /suggestions/{suggestionId}` | - | yes | yes | yes | yes |
 | `decide` | `POST /suggestions/{suggestionId}/decision` | - | - | yes | - | - |
 | `getVerificationOptions` | `GET /suggestions/{suggestionId}/verification-options` | - | yes | yes | yes | yes |
+| `listScenarios` | `GET /suggestions/{suggestionId}/scenarios` | - | yes | yes | yes | yes |
+| `createScenario` | `POST /suggestions/{suggestionId}/scenarios` | - | yes | yes | yes | - |
 | `startVerification` | `POST /suggestions/{suggestionId}/verifications` | - | yes | yes | yes | - |
 | `listVerifications` | `GET /projects/{projectId}/verifications` | - | yes | yes | yes | yes |
 | `getVerification` | `GET /verifications/{verificationId}` | - | yes | yes | yes | yes |

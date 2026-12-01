@@ -835,5 +835,6 @@ export function conditions(id: number): VerificationResult['conditions'] {
     orderSeed: 4_200 + id,
     synthesisSeed: 9_100 + id,
     imageDigest: 'sha256:6f1e0c2b7d9a4e3f8b5c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a',
+    scenarioVersionId: null,
   };
 }

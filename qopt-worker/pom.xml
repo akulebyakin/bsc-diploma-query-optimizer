@@ -48,10 +48,9 @@
       <artifactId>qopt-replay</artifactId>
     </dependency>
     <dependency>
-      <!-- the scenario stored with every verification is read back by the tests (ADR 0026) -->
+      <!-- stored scenario versions are read and run by the verification job (ADR 0026, ADR 0042) -->
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-scenario</artifactId>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <!-- event records, topic names and reference enums (ADR 0017, 0018) -->

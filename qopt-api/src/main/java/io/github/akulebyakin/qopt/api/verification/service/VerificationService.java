@@ -19,6 +19,8 @@ import io.github.akulebyakin.qopt.api.error.ProblemFactory;
 import io.github.akulebyakin.qopt.api.error.ProblemFactory.FieldErrorItem;
 import io.github.akulebyakin.qopt.api.messaging.EventPublisher;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemTexts;
+import io.github.akulebyakin.qopt.api.verification.persistence.ScenarioVersionRepository;
+import io.github.akulebyakin.qopt.api.verification.persistence.ScenarioVersionRow;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.verification.persistence.HistoryRow;
 import io.github.akulebyakin.qopt.api.verification.persistence.LatestDone;
@@ -35,6 +37,8 @@ import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.events.VerificationRequested;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
+import io.github.akulebyakin.qopt.scenario.Scenario;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -74,6 +78,8 @@ public class VerificationService {
     private final TransactionTemplate reading;
     private final SecureRandom random = new SecureRandom();
     private final BigDecimal nPlusOneLatencyMs;
+    private final ScenarioVersionRepository scenarios;
+    private final JsonMapper json;
 
     /**
      * @param nPlusOneLatencyMs latency per replayed statement for N+1 suggestions
@@ -82,12 +88,15 @@ public class VerificationService {
      */
     public VerificationService(VerificationRunRepository runs, RecordedRequestsCounter recordedRequests,
             EventPublisher events, CurrentUser currentUser, Clock clock, PlatformTransactionManager transactions,
-            @Value("${qopt.verification.n-plus-one-latency-ms:0}") BigDecimal nPlusOneLatencyMs) {
+            @Value("${qopt.verification.n-plus-one-latency-ms:0}") BigDecimal nPlusOneLatencyMs,
+            ScenarioVersionRepository scenarios, JsonMapper json) {
         if (nPlusOneLatencyMs.signum() < 0 || nPlusOneLatencyMs.compareTo(MAX_LATENCY_MS) > 0) {
             throw new IllegalArgumentException("qopt.verification.n-plus-one-latency-ms must be between 0 and "
                     + MAX_LATENCY_MS);
         }
         this.nPlusOneLatencyMs = nPlusOneLatencyMs;
+        this.scenarios = scenarios;
+        this.json = json;
         this.runs = runs;
         this.recordedRequests = recordedRequests;
         this.events = events;
@@ -116,7 +125,9 @@ public class VerificationService {
      *                      merged into another suggestion (ADR 0034), {@code STATEMENT_CHANGES_DATA} when its
      *                      statement is not a read query (I-06), {@code NO_SNAPSHOT} when the project has no
      *                      database copy, {@code VALIDATION_FAILED} for a copy or workload that does not belong to the
-     *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period, and
+     *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period,
+     *                      {@code VALIDATION_FAILED} for a scenario version of another suggestion,
+     *                      {@code INVALID_SCENARIO} for a stored version that no longer passes the rules, and
      *                      {@code VERIFICATION_RUNNING} (with {@code runningVerificationId}) when one is active
      */
     public VerificationView start(long suggestionId, StartRequest request) {
@@ -158,12 +169,36 @@ public class VerificationService {
         if (period.of(recordedRequests.count(suggestion)) == 0) {
             throw new ApiException(ErrorCode.NO_WORKLOAD, "no recorded requests in the period");
         }
-        long id = runs.queue(new QueuedRun(suggestion.projectId(), suggestion.id(), request.snapshotId(),
-                currentUser.id().orElse(null), request.repetitions(), VerificationRules.WARMUP_RUNS,
-                random.nextLong(), random.nextLong(),
-                suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX ? nPlusOneLatencyMs : BigDecimal.ZERO));
+        QueuedRun run;
+        if (request.scenarioVersionId() == null) {
+            run = new QueuedRun(suggestion.projectId(), suggestion.id(), request.snapshotId(),
+                    currentUser.id().orElse(null), request.repetitions(), VerificationRules.WARMUP_RUNS,
+                    random.nextLong(), random.nextLong(),
+                    suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX ? nPlusOneLatencyMs : BigDecimal.ZERO,
+                    null);
+        } else {
+            run = fromScenario(suggestion, request);
+        }
+        long id = runs.queue(run);
         events.publishAfterCommit(VerificationRequested.of(clock.instant(), suggestion.projectId(), id));
         return view(row(id));
+    }
+
+    /**
+     * A job that runs a stored scenario version (ADR 0042): runs, warm-ups, seeds and latency come from the version,
+     * so the job's columns show what is run; the request's repetitions are not used. The worker records the container
+     * limits it applied, as for any job.
+     */
+    private QueuedRun fromScenario(SuggestionFacts suggestion, StartRequest request) {
+        ScenarioVersionRow version = scenarios.findRow(request.scenarioVersionId())
+                .filter(v -> v.recommendationId() == suggestion.id())
+                .orElseThrow(() -> fieldError("scenarioVersionId"));
+        Scenario scenario = ScenarioRules.read(json.writeValueAsString(version.document()));
+        ScenarioRules.requireSameChange(scenario, suggestion.kind(), suggestion.change(), suggestion.beforeSql());
+        return new QueuedRun(suggestion.projectId(), suggestion.id(), request.snapshotId(),
+                currentUser.id().orElse(null), scenario.measurement().measuredRuns(),
+                scenario.measurement().warmupRuns(), scenario.measurement().orderSeed(), scenario.synthesis().seed(),
+                BigDecimal.valueOf(scenario.measurement().latencyPerStatementNanos(), 6), version.id());
     }
 
     /** Status and progress of a verification. */
@@ -215,8 +250,9 @@ public class VerificationService {
                 .map(VerificationService::measurement).toList();
         return new VerificationResultView(view(row), suggestion, snapshotName(facts.snapshotFileName()),
                 facts.verdict(), value(facts.ratio()), value(facts.ciLower()), value(facts.ciUpper()),
-                VerificationRules.NEUTRAL_LOWER, VerificationRules.NEUTRAL_UPPER, value(facts.baselineCv()),
-                VerificationRules.CV_LIMIT,
+                verdictSetting(facts.evidence(), "neutralLower", VerificationRules.NEUTRAL_LOWER),
+                verdictSetting(facts.evidence(), "neutralUpper", VerificationRules.NEUTRAL_UPPER),
+                value(facts.baselineCv()), verdictSetting(facts.evidence(), "cvLimit", VerificationRules.CV_LIMIT),
                 stats(facts.beforeMedianNs(), facts.beforeP95Ns(),
                         statementsPerRequest(facts.evidence(), "beforeWorkload", facts.beforeAvgStatements())),
                 stats(facts.afterMedianNs(), facts.afterP95Ns(),
@@ -225,7 +261,7 @@ public class VerificationService {
                 Plans.first(facts.evidence(), "afterPlans"),
                 new RunConditions(facts.warmupRuns(), facts.cpuLimit().doubleValue(), facts.memoryLimitMb(),
                         facts.latencyMs().doubleValue(), facts.orderSeed(), facts.synthesisSeed(),
-                        facts.imageDigest()));
+                        facts.imageDigest(), facts.scenarioVersionId()));
     }
 
     private SuggestionView suggestionView(SuggestionFacts s) {
@@ -304,6 +340,18 @@ public class VerificationService {
             return statements.doubleValue() / sets.intValue();
         }
         return perRun;
+    }
+
+    /**
+     * A setting of the verdict as the worker applied it ({@code evidence.scenario.verdict}, ADR 0042): a scenario may
+     * set the neutral zone and the variation limit. Falls back to the platform default for results without it.
+     */
+    static double verdictSetting(Map<String, Object> evidence, String key, double fallback) {
+        if (evidence != null && evidence.get("scenario") instanceof Map<?, ?> scenario
+                && scenario.get("verdict") instanceof Map<?, ?> verdict && verdict.get(key) instanceof Number n) {
+            return n.doubleValue();
+        }
+        return fallback;
     }
 
     static VariantStats stats(Double medianNs, Double p95Ns, Number statements) {

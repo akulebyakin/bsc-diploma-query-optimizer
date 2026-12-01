@@ -19,7 +19,7 @@ BLOCKS = [
      ["recommendation", "index_recommendation", "orm_fix_recommendation", "rewrite_recommendation",
       "recommendation_problem", "recommendation_status_history", "assistant_answer", "assistant_recommendation"]),
     ("7. Verification by replay", "Replay jobs, raw run times and the statistical verdict (US4.1, US4.2, US5.2, ADR 0005, ADR 0006).",
-     ["verification_run", "verification_measurement", "verification_verdict"]),
+     ["scenario_version", "verification_run", "verification_measurement", "verification_verdict"]),
     ("8. Audit", "Who changed what (no values, no personal data).", ["audit_log"]),
 ]
 
@@ -55,6 +55,7 @@ TABLES = {
  "assistant_recommendation": ("Recommendation that an assistant answer produced (ADR 0027).", "Answer and recommendation of the same project; one row per pair; written by qopt-worker, never updated or deleted."),
  "recommendation_problem": ("Further problem that one recommendation addresses besides its primary problem: the same index for several statement forms or endpoints (ADR 0034).", "Recommendation and problem of the same project; one row per pair; added by qopt-worker, never updated or deleted."),
  "recommendation_status_history": ("Append-only history of status changes.", "Written only by the trigger; the application cannot change or delete rows; old and new status differ."),
+ "scenario_version": ("Stored version of the verification scenario of one suggestion (ADR 0026, ADR 0042): a JSON document of schema version 1 that a verification can run instead of the defaults.", "Suggestion of the same project; versions numbered from 1 per suggestion; the document is a JSON object and document_sha256 the SHA-256 of the text the API validated; inserted by qopt-api, never updated or deleted (an edit is a new version). The API stores only documents that pass the scenario schema and whose change equals the suggestion's."),
  "verification_run": ("One replay job for one recommendation on one snapshot.", "At most one QUEUED or RUNNING job per recommendation (partial unique index); a QUEUED job can be CANCELLED (V17); at least 10 measured repetitions (US4.2); the times are in order; FAILED and REFUSED have a reason; DONE and FAILED have finished_at; recommendation and snapshot of the same project."),
  "verification_measurement": ("Raw time of one replay run (warm-up or measured).", "Position unique per job; duration positive; added only while the job is RUNNING; never updated."),
  "verification_verdict": ("Statistical result of a finished job; one-to-one with verification_run.", "Stored only for a RUNNING job, which it then finishes (trigger); the ratio lies inside its confidence interval; bootstrap bounds both present or both absent; never updated."),
@@ -157,6 +158,13 @@ COLS_T = {
  ("analysis_run", "started_at"): "Start of the run", ("verification_run", "started_at"): "When the snapshot container started",
  ("statement_event", "started_at"): "When the statement started (application clock)",
  ("verification_run", "status"): "Job status (reference verification_status)",
+ ("verification_run", "scenario_version_id"): "Stored scenario the job ran (ADR 0042); NULL for a job with the defaults",
+ ("scenario_version", "recommendation_id"): "Suggestion whose verification the scenario describes",
+ ("scenario_version", "version"): "Version number per suggestion, from 1",
+ ("scenario_version", "name"): "Label given by the user; NULL without one",
+ ("scenario_version", "document"): "Scenario document of schema version 1 (qopt-scenario/src/main/resources/scenario.schema.json); SQL with placeholders, parameter shapes, fixed parameter values and run settings",
+ ("scenario_version", "document_sha256"): "SHA-256 of the document text the API validated (the input of the scenario reader)",
+ ("scenario_version", "created_by_user_id"): "Who stored the version; NULL after the user was deleted",
  ("recommendation", "status"): "Life-cycle status (reference recommendation_status)",
  ("problem", "status"): "OPEN or NOT_DETECTED (reference problem_status)",
  ("problem", "type"): "Detector that found it (reference problem_type)",
@@ -212,7 +220,7 @@ def main():
          "points in time; `bigint` nanoseconds for durations (exact integers, no rounding); `double precision` for "
          "planner estimates and statistical values (the statistics module computes in double precision); `numeric` for "
          "configured decimal settings; `char(64)` for SHA-256 hex digests; `varchar(20)` codes referencing "
-         "reference tables; `jsonb` only in the three documented places (see `design.md`, section 3.4).", ""]
+         "reference tables; `jsonb` only in the five documented places (see `design.md`, section 3.4).", ""]
     L.append("## Contents")
     for title, _, ts in BLOCKS:
         L.append(f"- {title}: " + ", ".join(f"[{t}](#{t})" for t in ts))

@@ -345,6 +345,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/suggestions/{suggestionId}/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the suggestion */
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the stored scenario versions of a suggestion
+         * @description Stored versions of the suggestion's verification scenario, newest first, and the draft to start an edit from
+         *     (ADR 0042): the scenario the worker ran in the newest finished verification of the suggestion, a document of
+         *     schema version 1 (`docs/scenarios/README.md`). `draft` and `draftVerificationId` are null when the suggestion
+         *     has no finished verification.
+         */
+        get: operations["listScenarios"];
+        put?: never;
+        /**
+         * Store a scenario version of a suggestion
+         * @description Stores the document as the suggestion's next version (1, 2, ...); versions are never changed (ADR 0042). The
+         *     document must pass the scenario schema and the replay engine's rules, the same checks as the headless runner,
+         *     and its change must be the suggestion's: the same kind, the same index DDL and replayed statement, or the same
+         *     repeated (child) statement of an N+1 fix (422 `INVALID_SCENARIO` with `scenarioErrors`). Editable are the
+         *     name, measurement, synthesis, container and verdict settings, the parameter shapes and fixed parameter
+         *     values. `snapshot.file` is replaced by the database copy chosen when a verification starts.
+         */
+        post: operations["createScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suggestions/{suggestionId}/verifications": {
         parameters: {
             query?: never;
@@ -366,8 +401,11 @@ export interface paths {
          *     a suggestion instead of queuing a job, whatever the client shows); the project has a database copy
          *     (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that project and `workloadId` one of the offered ids
          *     (422 `FORMAT`); the period has recorded requests
-         *     (422 `NO_WORKLOAD`); no other job of the suggestion is queued or running (409 `VERIFICATION_RUNNING`). The
-         *     chosen workload is checked but not stored; the replay uses the recorded load of the suggestion's statement.
+         *     (422 `NO_WORKLOAD`); `scenarioVersionId`, when given, is a stored version of this suggestion (422 `FORMAT`)
+         *     that still passes the scenario rules (422 `INVALID_SCENARIO`); no other job of the suggestion is queued or
+         *     running (409 `VERIFICATION_RUNNING`). The chosen workload is checked but not stored; the replay uses the
+         *     recorded load of the suggestion's statement. With a scenario version, the measured runs, warm-up runs, seeds
+         *     and latency come from the version and `repetitions` is not used (ADR 0042).
          */
         post: operations["startVerification"];
         delete?: never;
@@ -620,13 +658,14 @@ export interface components {
              *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
              *     | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
              *     | `STATEMENT_CHANGES_DATA` | 422 | The statement is not a read query (`changesData`); not verifiable |
+             *     | `INVALID_SCENARIO` | 422 | The scenario document is invalid or describes another change; see `scenarioErrors` |
              *     | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
              *     | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
              *     | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
              *     | `INTERNAL` | 500 | Unexpected error; see `reference` |
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
+            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "INVALID_SCENARIO" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "INTERNAL";
             /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
             /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
@@ -652,6 +691,8 @@ export interface components {
              * @description With `VERIFICATION_RUNNING`, the id of the queued or running verification
              */
             runningVerificationId?: number;
+            /** @description With `INVALID_SCENARIO`, every message of the schema, the replay engine or the change comparison */
+            scenarioErrors?: string[];
             /** @description With `DECISION_CONFLICT`, masked name of the user who made the last status change */
             decidedBy?: string;
             /**
@@ -1035,6 +1076,59 @@ export interface components {
              */
             maxRepetitions: number;
         };
+        /** @description A stored version of a suggestion's verification scenario (ADR 0042); never changed */
+        ScenarioVersion: {
+            /**
+             * Format: int64
+             * @description Id of the version; `scenarioVersionId` of `startVerification`
+             */
+            id: number;
+            /**
+             * Format: int64
+             * @description The suggestion whose verification it describes
+             */
+            suggestionId: number;
+            /** @description Version number per suggestion, from 1 */
+            version: number;
+            /** @description Label given when it was stored */
+            name?: string | null;
+            /** @description Scenario document of schema version 1 (`docs/scenarios/README.md`) */
+            document: {
+                [key: string]: unknown;
+            };
+            /** @description SHA-256 of the document text that was validated */
+            sha256: string;
+            /**
+             * Format: date-time
+             * @description When it was stored
+             */
+            createdAt: string;
+            /** @description Masked name of who stored it; null after the user was deleted */
+            createdBy?: string | null;
+        };
+        /** @description Stored scenario versions of a suggestion, newest first, and the draft to edit */
+        ScenarioList: {
+            /** @description Scenario of the newest finished verification of the suggestion; null without one */
+            draft?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Format: int64
+             * @description The verification the draft comes from
+             */
+            draftVerificationId?: number | null;
+            /** @description Versions, newest first */
+            items: components["schemas"]["ScenarioVersion"][];
+        };
+        /** @description A scenario document to store as the suggestion's next version */
+        CreateScenarioRequest: {
+            /** @description Optional label */
+            name?: string | null;
+            /** @description Scenario document of schema version 1 whose change is the suggestion's */
+            document: {
+                [key: string]: unknown;
+            };
+        };
         /** @description A verification to start */
         StartVerificationRequest: {
             /**
@@ -1044,8 +1138,13 @@ export interface components {
             snapshotId: number;
             /** @description One of the workload ids of the verification options, exactly */
             workloadId: string;
-            /** @description Measured runs per variant */
+            /** @description Measured runs per variant; not used when `scenarioVersionId` is given */
             repetitions: number;
+            /**
+             * Format: int64
+             * @description Stored scenario version of this suggestion to run instead of the defaults (ADR 0042)
+             */
+            scenarioVersionId?: number | null;
         };
         /**
          * @description QUEUED waits for the worker; RUNNING is being replayed; DONE has a verdict; FAILED stopped with an error;
@@ -1230,6 +1329,11 @@ export interface components {
                 synthesisSeed: number;
                 /** @description Digest of the PostgreSQL image; null when not recorded */
                 imageDigest?: string | null;
+                /**
+                 * Format: int64
+                 * @description Stored scenario version the replay ran (ADR 0042); null for the defaults
+                 */
+                scenarioVersionId?: number | null;
             };
         };
         /** @description Statistics of the measured runs of one variant; 0 when there are none */
@@ -1993,6 +2097,87 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listScenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the suggestion */
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions, newest first, and the draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the suggestion */
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScenarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioVersion"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description The suggestion is a duplicate merged into another (code `SUGGESTION_MERGED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description Field errors, or a document that is invalid or describes another change (code `INVALID_SCENARIO`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
     startVerification: {
         parameters: {
             query?: never;
@@ -2046,8 +2231,9 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             /**
              * @description Field errors (V-07 to V-09), a statement that changes data (code `STATEMENT_CHANGES_DATA`, I-06), no
-             *     database copy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded requests in the period (code
-             *     `NO_WORKLOAD`, ERR-07)
+             *     database copy in the project (code `NO_SNAPSHOT`, ERR-05), no recorded requests in the period (code
+             *     `NO_WORKLOAD`, ERR-07) or a stored scenario version that no longer passes the rules (code
+             *     `INVALID_SCENARIO`)
              */
             422: {
                 headers: {

@@ -2,7 +2,9 @@ package io.github.akulebyakin.qopt.worker.verification;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import io.github.akulebyakin.qopt.replay.FocusedStatement;
 import io.github.akulebyakin.qopt.replay.IndexChange;
@@ -15,6 +17,9 @@ import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
 import io.github.akulebyakin.qopt.replay.snapshot.ContainerSettings;
 import io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase;
 import io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload.BatchForm;
+import io.github.akulebyakin.qopt.scenario.InvalidScenarioException;
+import io.github.akulebyakin.qopt.scenario.Scenario;
+import io.github.akulebyakin.qopt.scenario.ScenarioReader;
 import io.github.akulebyakin.qopt.verdict.VerdictConfig;
 import io.github.akulebyakin.qopt.worker.analysis.NPlusOneAdvisor;
 import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
@@ -33,7 +38,9 @@ import org.springframework.stereotype.Component;
  *   returns (before) or batch statements of the form Hibernate emits for {@code @BatchSize} on PostgreSQL,
  *   {@code = any (?)} with at most the fix's batch size of ids each (after).</li>
  * </ul>
- * Other kinds are refused.
+ * Other kinds are refused. A job with a stored scenario version (ADR 0042) runs that document instead, after checking
+ * that its change is the one derived here; its measurement, synthesis, container and verdict settings, parameter
+ * shapes and fixed values are used.
  */
 @Component
 class SnapshotReplayRunner implements ReplayRunner {
@@ -49,6 +56,9 @@ class SnapshotReplayRunner implements ReplayRunner {
 
     @Override
     public VerificationResult run(ReplaySpec spec, Path snapshotFile) throws Exception {
+        if (spec.scenarioDocument() != null) {
+            return runScenario(spec, snapshotFile);
+        }
         if (Recommendation.CREATE_INDEX.equals(spec.kind())) {
             return runIndex(spec, snapshotFile);
         }
@@ -112,6 +122,73 @@ class SnapshotReplayRunner implements ReplayRunner {
         return new NPlusOneChange(new FocusedStatement(fix.parentSql(), fix.parentShapes()),
                 NPlusOneChange.ParentKey.foreignKey(fix.childTable(), fix.fkColumn(), fix.parentTable()),
                 spec.beforeSql(), batch, N_PLUS_ONE_BATCH_FORM, fix.batchSize() == null ? 0 : fix.batchSize());
+    }
+
+    private VerificationResult runScenario(ReplaySpec spec, Path snapshotFile) throws Exception {
+        Scenario scenario = storedScenario(spec);
+        requireFile(snapshotFile);
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, scenario.container())) {
+            Verifier verifier = new Verifier(snapshot, scenario.measurement(), scenario.synthesis(),
+                    scenario.verdict());
+            return scenario.index() != null ? verifier.verifyIndex(scenario.index())
+                    : verifier.verifyNPlusOne(scenario.nPlusOne());
+        }
+    }
+
+    /**
+     * The stored version, read with the reader of the headless runner and refused when it is no longer valid or when
+     * its change differs from the suggestion's (ADR 0042: a verdict must be evidence for this suggestion).
+     */
+    static Scenario storedScenario(ReplaySpec spec) {
+        Scenario scenario;
+        try {
+            scenario = ScenarioReader.read(spec.scenarioDocument());
+        } catch (InvalidScenarioException e) {
+            throw new ReplayRefusedException("stored scenario version " + spec.scenarioVersionId() + " is not valid: "
+                    + String.join("; ", e.problems()));
+        }
+        List<String> differences = differences(scenario, spec);
+        if (!differences.isEmpty()) {
+            throw new ReplayRefusedException("stored scenario version " + spec.scenarioVersionId()
+                    + " describes another change than the suggestion: " + String.join("; ", differences));
+        }
+        return scenario;
+    }
+
+    /** What differs between the scenario's change and the change derived from the suggestion. */
+    static List<String> differences(Scenario scenario, ReplaySpec spec) {
+        List<String> out = new ArrayList<>();
+        if (!scenario.kind().equals(spec.kind())) {
+            out.add("kind " + scenario.kind() + " instead of " + spec.kind());
+            return out;
+        }
+        if (scenario.index() != null) {
+            if (!scenario.index().ddl().equals(spec.indexDdl())) {
+                out.add("index DDL");
+            }
+            if (scenario.index().statements().stream().anyMatch(s -> !s.sql().equals(spec.beforeSql()))) {
+                out.add("replayed statement");
+            }
+            return out;
+        }
+        NPlusOneChange expected = nPlusOneChange(spec);
+        NPlusOneChange actual = scenario.nPlusOne();
+        if (!actual.childSql().equals(expected.childSql())) {
+            out.add("child statement");
+        }
+        if (!actual.parent().sql().equals(expected.parent().sql())) {
+            out.add("parent statement");
+        }
+        if (!Objects.equals(actual.parentKey(), expected.parentKey())) {
+            out.add("parent key");
+        }
+        if (actual.batchForm() != expected.batchForm()) {
+            out.add("batch form");
+        }
+        if (actual.batchSize() != expected.batchSize()) {
+            out.add("batch size");
+        }
+        return out;
     }
 
     private static Verifier verifier(SnapshotDatabase snapshot, ReplaySpec spec) {

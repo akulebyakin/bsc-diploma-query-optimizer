@@ -60,7 +60,7 @@ class VerificationMapperTest {
         VerificationResultInfo info = VerificationMapper.toInfo(new VerificationResultView(view(), suggestion, "copy",
                 VerdictCode.IMPROVES, 0.1, 0.09, 0.11, 0.95, 1.05, 0.03, 0.1, new VariantStats(100, 110, 2),
                 new VariantStats(10, 11, 2), List.of(new MeasurementView(7, "BEFORE", 100, 2)), "[]", null,
-                new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null)));
+                new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null, null)));
 
         assertThat(info.suggestion().history()).hasSize(1);
         assertThat(info.suggestion().diff()).isNull();

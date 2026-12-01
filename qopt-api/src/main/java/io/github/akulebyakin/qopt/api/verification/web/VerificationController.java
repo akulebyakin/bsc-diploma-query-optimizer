@@ -107,7 +107,8 @@ public class VerificationController {
             @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true)
             @Valid @RequestBody StartVerificationRequest request) {
         return VerificationMapper.toInfo(verifications.start(suggestionId,
-                new StartRequest(request.snapshotId(), request.workloadId(), request.repetitions())));
+                new StartRequest(request.snapshotId(), request.workloadId(), request.repetitions(),
+                        request.scenarioVersionId())));
     }
 
     @Operation(operationId = "listVerifications", summary = "Verifications (SCR-11)")

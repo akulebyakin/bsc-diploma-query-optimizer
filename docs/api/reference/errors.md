@@ -67,6 +67,7 @@ a path or query parameter (`size`, `projectId`).
 | `NO_SNAPSHOT` | 422 | The project has no database copy | Register one first (`addSnapshot`) |
 | `SUGGESTION_MERGED` | 409 | The suggestion is a duplicate index suggestion merged into another one (`mergedIntoId`, ADR 0034) | Do not retry; verify or decide the suggestion `mergedIntoId` instead |
 | `STATEMENT_CHANGES_DATA` | 422 | The suggestion's statement is not a read query (`changesData` is true); the replay runs read queries only (I-06) | Do not retry; such a suggestion cannot be verified by replay |
+| `INVALID_SCENARIO` | 422 | A scenario document fails the schema or the replay engine's rules, or its change is not the suggestion's (ADR 0042); `scenarioErrors` lists every message | Correct the document and store it again ([example](../examples/createScenario/422-other-index.json)) |
 | `NO_WORKLOAD` | 422 | No recorded request in the chosen period | Choose a longer period or use the application first ([example](../examples/startVerification/422-no-workload.json)) |
 | `SNAPSHOT_NOT_IN_FOLDER` | 422 | The file is not in the server folder, the name is invalid, or no folder is configured | Copy the dump into `QOPT_SNAPSHOT_DIR` and use its plain file name ([example](../examples/addSnapshot/422-not-in-folder.json)) |
 | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive | Create the dump with `pg_dump -Fc` |

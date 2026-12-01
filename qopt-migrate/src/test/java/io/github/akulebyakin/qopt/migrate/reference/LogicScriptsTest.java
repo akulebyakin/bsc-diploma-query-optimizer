@@ -94,7 +94,8 @@ class LogicScriptsTest {
     /**
      * 05 = the documented part of V12 (between its reset of the interim rights and Flyway's history table) without its
      * statements on {@code app_write}, which V18 takes back (step B11), then the grants of V14 (service roles), V15
-     * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034), in this order.
+     * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034),
+     * V22 (assistant answers) and V23 (scenario versions), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -104,7 +105,7 @@ class LogicScriptsTest {
         List<String> later = concat(services.grants(), parts("V15__refresh_function.sql").grants(),
                 parts("V16__identity_provider_subject.sql").grants(),
                 parts("V20__one_index_recommendation_per_ddl.sql").grants(),
-                parts("V22__assistant_answers.sql").grants());
+                parts("V22__assistant_answers.sql").grants(), parts("V23__scenario_versions.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

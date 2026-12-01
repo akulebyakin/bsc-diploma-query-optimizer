@@ -1,5 +1,7 @@
 export {
   useCancelVerification,
+  useCreateScenario,
+  useScenarios,
   useStartVerification,
   useVerification,
   useVerificationOptions,
