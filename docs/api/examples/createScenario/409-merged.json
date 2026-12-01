@@ -1,0 +1,11 @@
+{
+  "summary" : "A duplicate merged into another suggestion; store the scenario of the survivor",
+  "value" : {
+    "detail" : "suggestion 1 was merged into suggestion 2",
+    "instance" : "/api/v1/suggestions/1/scenarios",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "SUGGESTION_MERGED",
+    "reference" : "DEDD-A303"
+  }
+}

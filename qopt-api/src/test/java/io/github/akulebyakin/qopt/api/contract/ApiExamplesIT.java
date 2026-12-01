@@ -343,6 +343,13 @@ class ApiExamplesIT extends AbstractApiIT {
                 post("/api/v1/suggestions/" + id + "/scenarios").with(asDeveloper()).with(SignedIn.csrfToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(create.replace("text_pattern_ops", "varchar_pattern_ops")));
+        long duplicate = id(db, "SELECT min(id) FROM recommendation WHERE project_id = " + petclinic
+                + " AND id <> " + id);
+        db.update("UPDATE recommendation SET merged_into_id = ? WHERE id = ?", id, duplicate);
+        capture("createScenario", "409", "409-merged", "A duplicate merged into another suggestion; store the "
+                + "scenario of the survivor", post("/api/v1/suggestions/" + duplicate + "/scenarios").with(asDeveloper())
+                .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON).content(create));
+        db.update("UPDATE recommendation SET merged_into_id = NULL WHERE id = ?", duplicate);
         capture("listScenarios", "200", "200-versions", "One stored version; no finished verification gives a draft",
                 get("/api/v1/suggestions/" + id + "/scenarios").with(asDeveloper()));
         long version = JSON.readTree(stored.getResponse().getContentAsString()).get("id").asLong();

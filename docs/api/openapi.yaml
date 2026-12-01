@@ -605,6 +605,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-merged: { $ref: ./examples/createScenario/409-merged.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422':
           description: Field errors, or a document that is invalid or describes another change (code `INVALID_SCENARIO`)
