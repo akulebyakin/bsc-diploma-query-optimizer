@@ -206,11 +206,11 @@
       </exclusions>
     </dependency>
     <dependency>
-      <!-- the worker's analysis classes check with the replay's parameter inference whether a statement can be
+      <!-- the scenario rules read the change types and run settings of a stored scenario (ADR 0042); the worker's
+           analysis classes in the tests check with the replay's parameter inference whether a statement can be
            replayed (ADR 0041); brings qopt-protocol -->
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-replay</artifactId>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
