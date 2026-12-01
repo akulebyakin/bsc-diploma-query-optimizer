@@ -417,6 +417,42 @@ CREATE INDEX recommendation_problem_problem_idx ON recommendation_problem (probl
 COMMENT ON TABLE recommendation_problem IS
     'Further problems one recommendation addresses besides its primary problem (ADR 0034); append-only';
 
+-- AI assistant answers and the recommendations they produced (V22, ADR 0027)
+CREATE TABLE assistant_answer (
+    id              bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id      bigint       NOT NULL,
+    problem_id      bigint       NOT NULL,
+    provider        varchar(50)  NOT NULL CHECK (btrim(provider) <> ''),
+    model           varchar(200),
+    prompt_sha256   char(64)     NOT NULL CHECK (prompt_sha256 ~ '^[0-9a-f]{64}$'),
+    input_tokens    integer      CHECK (input_tokens >= 0),
+    output_tokens   integer      CHECK (output_tokens >= 0),
+    outcome         varchar(20)  NOT NULL CHECK (outcome IN ('USED', 'NO_ANSWER', 'INVALID', 'UNSAFE')),
+    outcome_note    text,
+    answer          jsonb,
+    answered_at     timestamptz  NOT NULL DEFAULT now(),
+    CONSTRAINT assistant_answer_problem_fk FOREIGN KEY (problem_id, project_id)
+        REFERENCES problem (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT assistant_answer_id_project_uq UNIQUE (id, project_id)
+);
+CREATE INDEX assistant_answer_problem_prompt_idx ON assistant_answer (problem_id, prompt_sha256);
+COMMENT ON TABLE assistant_answer IS
+    'Answer of the AI assistant for one problem (ADR 0027): provider, model, prompt hash, tokens, outcome; append-only';
+
+CREATE TABLE assistant_recommendation (
+    answer_id         bigint NOT NULL,
+    recommendation_id bigint NOT NULL,
+    project_id        bigint NOT NULL,
+    CONSTRAINT assistant_recommendation_pk PRIMARY KEY (answer_id, recommendation_id),
+    CONSTRAINT assistant_recommendation_answer_fk FOREIGN KEY (answer_id, project_id)
+        REFERENCES assistant_answer (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT assistant_recommendation_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
+        REFERENCES recommendation (id, project_id) ON DELETE CASCADE
+);
+CREATE INDEX assistant_recommendation_recommendation_idx ON assistant_recommendation (recommendation_id);
+COMMENT ON TABLE assistant_recommendation IS
+    'Recommendations an assistant answer produced (ADR 0027); append-only';
+
 CREATE TABLE recommendation_status_history (
     id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     recommendation_id  bigint      NOT NULL REFERENCES recommendation (id) ON DELETE CASCADE,

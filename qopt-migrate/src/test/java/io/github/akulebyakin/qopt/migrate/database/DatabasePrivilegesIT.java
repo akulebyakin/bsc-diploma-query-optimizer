@@ -89,6 +89,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("orm_fix_recommendation", Access.READ_WRITE),
             Map.entry("rewrite_recommendation", Access.READ_WRITE),
             Map.entry("recommendation_problem", Access.READ_WRITE),
+            // V22, ADR 0027: answers of the AI assistant and their recommendations; no personal data
+            Map.entry("assistant_answer", Access.EVIDENCE),
+            Map.entry("assistant_recommendation", Access.EVIDENCE),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),
             Map.entry("verification_measurement", Access.EVIDENCE),
@@ -154,6 +157,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("recommendation", new Rights("SELECT UPDATE(status)", NONE,
                     "SELECT INSERT UPDATE(before_sql,problem_id,status,summary)")),
             Map.entry("recommendation_problem", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("assistant_answer", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("assistant_recommendation", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
