@@ -14,7 +14,8 @@
 # Environment (all optional):
 #   QOPT_IMAGE_TAG     image tag (default: git rev-parse --short=12 HEAD, with -dirty if the tree is dirty)
 #   QOPT_IMAGE_PREFIX  image name prefix (default: none)
-#   SYSTEM_PORT_BASE   host ports base+0 (proxy), +1 (Keycloak), +2 (PostgreSQL); default 28088
+#   SYSTEM_PORT_BASE   host ports base+0 (proxy), +1 (Keycloak), +2 (PostgreSQL); default 28088; when one of them
+#                      is taken, the next block of 1000 is tried (up to four times)
 #   WAIT_SECONDS       how long to wait for health (default 600)
 #   KEEP=1             leave the stack running afterwards (prints how to stop it)
 #   LOG_DIR            where to save the service logs on failure (default qopt-web/test-results/system-logs)
@@ -39,7 +40,21 @@ if [[ -z "$tag" ]]; then
   fi
 fi
 prefix="${QOPT_IMAGE_PREFIX:-}"
+# a port is taken when something answers on it or a container publishes it (Docker refuses to bind it then, even
+# when the container that holds it is a leftover of another run); try the next block of 1000 until three are free
+port_taken() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 0
+  [[ -n "$(docker ps -aq --filter "publish=$1")" ]]
+}
 base="${SYSTEM_PORT_BASE:-28088}"
+for _ in 1 2 3 4 5; do
+  if ! port_taken "$base" && ! port_taken $((base + 1)) && ! port_taken $((base + 2)); then break; fi
+  echo "a port of $base-$((base + 2)) is taken, trying $((base + 1000))" >&2
+  base=$((base + 1000))
+done
+if port_taken "$base" || port_taken $((base + 1)) || port_taken $((base + 2)); then
+  echo "no free block of three host ports found (last tried $base)" >&2; exit 1
+fi
 http_port=$base; kc_port=$((base + 1)); db_port=$((base + 2))
 wait_seconds="${WAIT_SECONDS:-600}"
 log_dir="${LOG_DIR:-$ROOT/qopt-web/test-results/system-logs}"
@@ -80,6 +95,24 @@ teardown() {
   exit "$code"
 }
 trap teardown EXIT
+
+# A run that was stopped (a cancelled job, a killed runner) never reaches teardown and leaves its stack holding this
+# port block; the next run then fails with "port is already allocated". The block belongs to this runner, which runs
+# one job at a time, so a system-test stack that still publishes one of its ports is stale and is removed.
+step "remove stale system-test stacks on ports $http_port, $kc_port, $db_port"
+for port in "$http_port" "$kc_port" "$db_port"; do
+  for container in $(docker ps -q --filter "publish=$port"); do
+    project="$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$container")"
+    if [[ "$project" != qopt-system-* ]]; then
+      echo "port $port is held by container $container (project '${project:-none}'), not by a system-test stack" >&2
+      exit 1
+    fi
+    echo "removing stale stack $project"
+    docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f >/dev/null
+    docker volume ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker volume rm >/dev/null
+    docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm >/dev/null
+  done
+done
 
 step "env file with generated secrets"
 {

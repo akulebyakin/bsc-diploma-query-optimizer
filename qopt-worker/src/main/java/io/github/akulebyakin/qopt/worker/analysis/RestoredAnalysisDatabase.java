@@ -62,11 +62,11 @@ final class RestoredAnalysisDatabase implements AnalysisDatabase {
         }
         try {
             io.github.akulebyakin.qopt.replay.snapshot.AnalysisDatabase role = copy.analysisDatabase();
-            Session session = JdbcAnalysisDatabase.openSession(role.jdbcUrl(), role.user(), role.password(),
-                    statementTimeout);
             log.info("Analysis copy of snapshot {} restored in {} ms", snapshotId,
                     (System.nanoTime() - started) / 1_000_000);
-            return new ContainerSession(session, copy);
+            // the session goes straight into the returned wrapper, which closes it together with the copy
+            return new ContainerSession(JdbcAnalysisDatabase.openSession(role.jdbcUrl(), role.user(), role.password(),
+                    statementTimeout), copy);
         } catch (SQLException | RuntimeException e) {
             copy.close();
             throw e instanceof AnalysisDatabaseException a ? a

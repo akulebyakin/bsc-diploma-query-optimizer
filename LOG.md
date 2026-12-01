@@ -975,6 +975,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: branch `fix/replayable-primary-problem`, ADR 0041 (amends 0034). `AnalysisRepository.saveRun` takes as primary problem of each DDL the draft with the largest total time among those whose statement is replayable, else among all; `replayable` compares the placeholders (`ColumnInference`) with the shapes of the most frequent recorded execution, as `ReplaySpecs` and `ParameterSynthesizer.plan` do. No migration: the next analysis run moves the primary through the upsert.
 - Tests: `PetClinicAnalysisIT` asserts the count statement as the replayed statement and `replayable` for both statements; full `qopt-worker` verify.
 - Files: `qopt-worker/.../analysis/AnalysisRepository.java`, `PetClinicAnalysisIT.java`, `docs/decisions/0041-replayable-primary-problem-of-an-index.md`, `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `LOG.md`.
+- Fix after the full CI run: `qopt-api`'s `WorkerWrittenNPlusOneIT` loads the worker's analysis classes without their dependencies and failed with `ClassNotFoundException: ParamShape`; `qopt-api/pom.xml` now has `qopt-replay` (brings `qopt-protocol`) in test scope. The test and `ArchitectureTest` pass locally.
 - Next: PR 243's `system` job turns green once this is merged and PR 243 takes `main`.
 - Open questions: none.
 
@@ -989,3 +990,62 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-migrate/.../V23__scenario_versions.sql`, `DatabasePrivilegesIT.java`, `LogicScriptsTest.java`, `docs/database/**`, `qopt-api/.../verification/**`, `ContractSchemas.java`, `OpenApiConfig.java`, `ErrorCode.java`, `docs/api/**`, `qopt-worker/.../verification/{ReplaySpec,ReplaySpecs,SnapshotReplayRunner,ScenarioExport,VerificationRepository}.java`, `qopt-worker/pom.xml`, `qopt-web/src/{features/start-verification,entities/verification,mocks,shared/api}/**`, `docs/ux/ux-specification.md`, `docs/scenarios/README.md`, `docs/decisions/{0026,0042}-*.md`, `PLAN.md`, `LOG.md`.
 - Not done (T2 stage 3 in PLAN.md, Could): parameter rules per column, a scenario generated without a verification, a form generated from the schema. The Figma frames of SCR-07 do not show the scenario select and editor.
 - Open questions: whether Exp. 2 should store its settings as scenario versions, so that the platform shows them as the conditions of each run.
+## 2026-11-30 - coding role (CI on two self-hosted runners)
+- Done: a second runner (`hetzner-ci-2`, separate server, same label) is online. The heavy jobs of `ci.yml`
+  (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) now need only `changes` instead of
+  `changes, java, web`, so they run on one runner while `java` runs on the other. Header comment of `ci.yml` and
+  `docs/testing/README.md` updated (also removed a stray duplicated comment line).
+- Trade-off: a failing `java` no longer skips the heavy jobs; the run still fails and deploy still waits for it.
+- Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
+- Next: measure a full run on two runners (estimate ~16-18 min, before ~33 min of summed job time) and the PR run.
+- First full run of this PR (46376033464): `java` failed in `QoptStarterIT` (boot3) on `doesNotContainPattern("(?<![0-9])4111")`:
+  the stub collector got the random port 41117 and its URL is in the start-up log. Flaky test, not the runner; both
+  starter ITs now mask `collector.url()` before the marker checks.
+- Open: the new server starts with empty `~/.m2` and npm cache, so its first runs are slower than steady state.
+
+## 2026-11-30 - coding role (deploy tool version)
+- Done: the live demo was redeployed from `main` (dc3691f); the two older Cloudflare Pages deployments of `qopt-demo` (a32d3ca0, 68e09210) were deleted at the owner's request (ce20bb6d was already gone). Wrangler 4.20.0 has no command to delete deployments, so both `deploy:cloudflare` scripts (`qopt-web`, `docs/api`) now pin wrangler 4.169.1.
+- Checked: `npm run deploy:cloudflare` in `qopt-web` with 4.169.1 deployed the demo (ce21b86a, the same files as before); the flags `--project-name`, `--branch` and `--commit-dirty` are unchanged. The API docs script was not run.
+- Files: `qopt-web/package.json`, `docs/api/package.json`, `LOG.md`.
+- Next: none.
+- Open questions: none.
+
+## 2026-11-30 - coding role (CI on main: secret-scan and system)
+- Found: since the merges of 2026-11-25 every run on `main` was red in two jobs that the changes did not touch. `secret-scan` (gitleaks over the whole history) reported 26 findings, 13 distinct, all checked: access tokens in `setup_data` of the k6 summaries of the load test (issued by the Keycloak of a deleted throwaway stack, expired), and `generic-api-key` matches on `qopt-api:8081/actuator/prometheus`, an image tag `qopt-api:2bd47805aef1`, `keycloak-db:5432/keycloak` and the fixed test subject in `DatabasePrivilegesIT`. `system` failed with "Bind for 127.0.0.1:28190 failed: port is already allocated": a stack of a stopped run (no teardown) still held the port block of runner 2.
+- Done: branch `fix/ci-secret-scan-and-system-port`.
+  - `.gitleaks.toml`: default rules plus two allowlists, each limited to one rule: the JWTs only in the two load-test commits and only in `*-summary.json` of the results; the four `generic-api-key` matches by their exact text.
+  - `setup_data` removed from the 7 committed summaries (only that block; the rest of each JSON compared equal); `scripts/testing/load/run.sh` drops it from every new summary.
+  - `secret-scan` is blocking now (no `continue-on-error`); `ci.yml`, `deploy.yml` and `docs/testing/README.md` say so.
+  - `scripts/system/system-test.sh` first removes any `qopt-system-*` stack that publishes one of the runner's ports (containers, volumes, network) and stops with a clear message when another container holds one.
+- Checked: `gitleaks git` and `gitleaks dir` with the new config: no leaks. The cleanup on a simulated stale stack on port 28190 (removed with its volume and network) and on a foreign container (stops, exit 1). `bash -n` and shellcheck (no new finding). The `system` job itself runs only on `main` or with the label `full-ci`.
+- Not changed: `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` failed once on `main` (run of PR 237) and passes otherwise; not investigated here.
+- Files: `.gitleaks.toml`, `.github/workflows/{ci,deploy}.yml`, `docs/testing/README.md`, `docs/testing/load/results/**/*-summary.json` (7), `scripts/testing/load/run.sh`, `scripts/system/system-test.sh`, `LOG.md`.
+- Next: watch the first run on `main` after the merge.
+- Open questions: none.
+
+## 2026-11-30 - coding role (red CI runs on main: system test ports, IngestIT row count)
+- Found (analysis in pull request #241, `docs/backend/criterion-status.md` section 3): job `system` fails on every run on runner `hetzner-ci-2` because host port 127.0.0.1:28190 is already allocated on the shared host; `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` asserted an absolute row count that depends on how many `await()` polls run before the key-rotation event is consumed.
+- Done: `scripts/system/system-test.sh` checks the three host ports (a listener answers, or a container publishes the port) and moves to the next block of 1000 up to four times; `IngestIT` counts the rows before the last two requests and expects exactly one more after them, and checks that the old key stays refused.
+- Checked: the port selection with a listener on 28090 and a stub `docker` that reports 29090 published (picks 30088); `bash -n`. Not run here: `IngestIT` and the system test (no Docker and no JDK 25 in this session); the pull request carries the label `full-ci`.
+- Files: `scripts/system/system-test.sh`, `qopt-ingest/src/test/java/io/github/akulebyakin/qopt/ingest/IngestIT.java`, `LOG.md`.
+- Next: owner checks what holds port 28190 on the CI host; `scripts/docker/stack-smoke.sh` and `scripts/testing/load/run.sh` take fixed ports the same way and could reuse the check.
+- Open questions: none.
+
+## 2026-11-30 - coding role (ci-scans: Sonar, Dependency-Check, Trivy, database-scripts)
+- Causes: Dependency-Check got an empty `NVD_API_KEY` (secret not set) and a 403 from cisa.gov for the KEV list; Trivy
+  found CVE-2026-54399 (HIGH) in httpcore5 5.3.6 shaded inside docker-java-transport-zerodep 3.7.1 (latest release,
+  brought by Testcontainers for the snapshot container, ADR 0007); the Sonar gate had reliability E (14 bugs) and
+  security D (12 vulnerabilities); database-scripts already passed.
+- Done: empty key unset before the scan; KEV list from CISA's mirror on GitHub (`knownExploitedUrl`); `.trivyignore.yaml`
+  with the CVE, its reason and expiry 2027-02-28; `sonar-gate.sh` lists the open bugs and vulnerabilities. Fixed in code:
+  Kafka producer factories take serializer suppliers (S2095, api and ingest), null-safe reference in
+  `ApiExceptionHandler`, null user in `PlatformOidcUserService`, `Optional` in `VerificationService`, ids of
+  `IngestRepository` and `AnalysisRepository`, `BindException` property in both starters, session of
+  `RestoredAnalysisDatabase`. Accepted with reasons (pom.xml, strategy.md 13.3): S2077 in the two JPQL list queries,
+  S4502/S3330 in `qopt-api` `SecurityConfig`, S5845 in one test. `continue-on-error` removed from the Sonar step,
+  dependency-scan, image-scan and database-scripts.
+- Not checked yet: the full run of the branch after these fixes. The adaptive UI test fails on iphone-15 for SCR-09
+  (four screenshots); it runs only nightly and is not part of this change.
+- Files: `pom.xml`, `.trivyignore.yaml`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`,
+  `scripts/ci/sonar-gate.sh`, `scripts/ci/scan-images.sh`, nine Java files, `docs/testing/README.md`,
+  `docs/testing/strategy.md`, `LOG.md`.

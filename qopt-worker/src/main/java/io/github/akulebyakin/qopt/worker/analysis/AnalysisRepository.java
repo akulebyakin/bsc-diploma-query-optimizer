@@ -377,14 +377,15 @@ public class AnalysisRepository {
 
     /** Upserts a recommendation with its detail row; returns its id. */
     private long saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
-        Long id = jdbc.queryForObject("""
+        long id = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, status, summary,
                                             before_sql)
                 VALUES (?, ?, ?, ?, 'UNVERIFIED', ?, ?)
                 ON CONFLICT (project_id, recommendation_key) DO UPDATE SET problem_id = EXCLUDED.problem_id,
                     summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql
                 RETURNING id""", Long.class,
-                projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql());
+                projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql()),
+                "the upsert of the recommendation returned no id");
         if (Recommendation.CREATE_INDEX.equals(r.kind())) {
             jdbc.update("""
                     INSERT INTO index_recommendation (recommendation_id, table_schema, table_name, index_ddl)

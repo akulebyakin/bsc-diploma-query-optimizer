@@ -40,6 +40,9 @@ public class PlatformOidcUserService implements OAuth2UserService<OidcUserReques
     @Override
     public OidcUser loadUser(OidcUserRequest request) {
         OidcUser oidcUser = delegate.loadUser(request);
+        if (oidcUser == null) {
+            throw refused(ErrorCode.UNAUTHENTICATED, "the identity provider returned no user");
+        }
         IdentityClaims claims = PlatformAuthorities.claims(oidcUser.getSubject(), oidcUser.getEmail(),
                 oidcUser.getEmailVerified());
         if (claims == null) {
