@@ -584,7 +584,7 @@ visible together without scrolling. The left column holds the two charts and the
 | Metric rows (summary column) | Typical duration (median) 14.2 ms -> 3.1 ms; Worst case (95th percentile) 15.1 ms -> 3.4 ms; Speedup (geometric mean) 4.6x faster, the inverse of the ratio that the 95% range refers to, so it can differ slightly from the ratio of the medians; Queries per request 21 -> 8 | - |
 | Duration of each run (chart) | Dots per run, before and after, median line; text alternative = the runs table | - |
 | How certain the result is (chart) | Ratio after/before 0.22, "95% range 0.21 to 0.23", band "No meaningful effect" 0.95-1.05 shaded; checks "10 + 10 runs", "Baseline variation 3% (limit 10%)" | "What does this mean?" expands a 3-line explanation |
-| Details (collapsed sections) | Measured runs (table, ms); Execution plans before and after side by side (US5.3); Conditions of the run (copy, seeds, CPU, memory, image) | Each section expands in place; state kept in the URL |
+| Details (collapsed sections) | Measured runs (table, ms); Execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows, nodes that differ marked "Changed", "Only before" or "Only after" in text, raw JSON behind "Show JSON" (US5.3, ADR 0043); Conditions of the run (copy, seeds, CPU, memory, image) | Each section expands in place; state kept in the URL |
 | Decision (summary column, below the metric rows) | Status chip; Tech lead: "Accept" (primary), "Reject" (secondary); history list "Tested by D. K., 23 Nov 2026, 10:12" | Dialogs below; other roles see status and history only |
 
 Verdict texts (chip + sentence + next step):

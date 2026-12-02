@@ -3,7 +3,16 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
-## 0.7.0 - unreleased
+## 0.8.0 - unreleased
+### Added
+- `VerificationResult.plans` (schema `PlanPair`): every recorded plan before the change with the one at the same
+  position after, with the statements explained (ADR 0043). For an N+1 fix this includes the child statement before
+  and the batch after, which `planBefore`/`planAfter` never showed.
+### Deprecated (2026-12-02)
+- `VerificationResult.planBefore` and `planAfter`: they carry only the first recorded plan; use `plans`. Meaning
+  unchanged.
+
+## 0.7.0 - 2026-12-01
 ### Added
 - `listScenarios` and `createScenario` (`GET`/`POST /suggestions/{suggestionId}/scenarios`, schemas `ScenarioList`,
   `ScenarioVersion`, `CreateScenarioRequest`): stored versions of a suggestion's verification scenario and the draft

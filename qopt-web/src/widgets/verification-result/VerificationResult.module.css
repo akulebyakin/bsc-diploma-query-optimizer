@@ -164,8 +164,112 @@
   min-width: 0;
 }
 
-.plans h3 {
-  margin-bottom: var(--spacing-4);
+.plans h4 {
+  margin: 0 0 var(--spacing-4);
+}
+
+.planPairs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+
+.planPair h3 {
+  margin-bottom: var(--spacing-8);
+}
+
+.planNote,
+.planMissing {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.planSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+}
+
+.planSql {
+  display: block;
+  font: var(--type-code);
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+
+.planTree,
+.planTree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.planTree ul {
+  margin-top: var(--spacing-8);
+  padding-left: var(--spacing-16);
+  border-left: 1px solid var(--color-border-default);
+}
+
+.planNode {
+  padding: var(--spacing-8);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-subtle);
+}
+
+.planNode + .planNode {
+  margin-top: var(--spacing-8);
+}
+
+.planNode[data-mark='changed'],
+.planNode[data-mark='only-before'],
+.planNode[data-mark='only-after'] {
+  outline: 2px solid var(--color-border-control);
+}
+
+.planNode .planNode {
+  background: var(--color-bg-surface);
+}
+
+.planNodeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.planNodeTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.planNodeNote,
+.planNodeMeta {
+  color: var(--color-text-secondary);
+}
+
+.planConditions {
+  margin: var(--spacing-4) 0 0;
+}
+
+.planConditions div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-8);
+}
+
+.planConditions dt {
+  color: var(--color-text-secondary);
+}
+
+.planConditions dd {
+  margin: 0;
+  font: var(--type-code);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.planRaw summary {
+  cursor: pointer;
 }
 
 .plans pre {

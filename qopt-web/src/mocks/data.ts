@@ -4,6 +4,7 @@
  */
 import type {
   Measurement,
+  PlanPair,
   ProblemDetail,
   ProjectSummary,
   Role,
@@ -719,6 +720,165 @@ export function initialVerifications(): MockVerification[] {
   ];
 }
 
+/** `EXPLAIN (FORMAT JSON)` text as the replay records it and the API sends it (ADR 0043). */
+const explain = (plan: object) => JSON.stringify([{ Plan: plan }], null, 2);
+
+function node(
+  type: string,
+  cost: [number, number],
+  rows: number,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    'Node Type': type,
+    'Parallel Aware': false,
+    'Async Capable': false,
+    ...extra,
+    'Startup Cost': cost[0],
+    'Total Cost': cost[1],
+    'Plan Rows': rows,
+  };
+}
+
+const pair = (
+  label: string,
+  sqlBefore: string,
+  sqlAfter: string,
+  before: object,
+  after: object,
+): PlanPair => ({
+  label,
+  sqlBefore,
+  sqlAfter,
+  before: explain(before),
+  after: explain(after),
+});
+
+const petsOfOwner = node('Index Scan', [0.29, 8.31], 2, {
+  'Index Name': 'pets_owner_id',
+  'Relation Name': 'pets',
+  Alias: 'p',
+  'Index Cond': '(owner_id = $1)',
+});
+const batchKeys = Array.from({ length: 50 }, (_, i) => i + 1);
+
+const plans301: PlanPair[] = [
+  pair(
+    'parent',
+    'select p.id, p.name from pets p where p.owner_id = ?',
+    'select p.id, p.name from pets p where p.owner_id = ?',
+    petsOfOwner,
+    petsOfOwner,
+  ),
+  pair(
+    'child -> batch',
+    'select v.id, v.visit_date, v.description from visits v where v.pet_id = ?',
+    `select v.id, v.visit_date, v.description from visits v where v.pet_id in (${batchKeys.map(() => '?').join(', ')})`,
+    node('Index Scan', [0.29, 8.31], 4, {
+      'Index Name': 'visits_pet_id_idx',
+      'Relation Name': 'visits',
+      Alias: 'v',
+      'Index Cond': '(pet_id = $1)',
+    }),
+    // The IN-list form of the batch (ADR 0035) puts every key of the batch on one line of the plan.
+    node('Index Scan', [0.42, 24.8], 56, {
+      'Index Name': 'visits_pet_id_idx',
+      'Relation Name': 'visits',
+      Alias: 'v',
+      'Index Cond': `(pet_id = ANY ('{${batchKeys.join(',')}}'::integer[]))`,
+    }),
+  ),
+];
+
+const ownersByName = 'select o.id, o.first_name, o.last_name from owners o where o.last_name like ?';
+const plans302: PlanPair[] = [
+  pair(
+    'statement 1',
+    ownersByName,
+    ownersByName,
+    node('Seq Scan', [0, 2137], 120, {
+      'Relation Name': 'owners',
+      Alias: 'o',
+      Filter: "((last_name)::text ~~ 'Dav%'::text)",
+    }),
+    node('Bitmap Heap Scan', [5.3, 412.6], 120, {
+      'Relation Name': 'owners',
+      Alias: 'o',
+      'Recheck Cond': "((last_name)::text ~~ 'Dav%'::text)",
+      Plans: [
+        node('Bitmap Index Scan', [0, 5.27], 120, {
+          'Parent Relationship': 'Outer',
+          'Index Name': 'owners_last_name_idx',
+          'Index Cond': "(((last_name)::text ~>=~ 'Dav'::text) AND ((last_name)::text ~<~ 'Daw'::text))",
+        }),
+      ],
+    }),
+  ),
+];
+
+const vets = node('Seq Scan', [0, 1.06], 6, { 'Relation Name': 'vets', Alias: 'v' });
+const plans303: PlanPair[] = [
+  pair(
+    'parent',
+    'select v.id, v.first_name, v.last_name from vets v',
+    'select v.id, v.first_name, v.last_name from vets v',
+    vets,
+    vets,
+  ),
+  pair(
+    'child -> batch',
+    'select s.id, s.name from vet_specialties vs join specialties s on s.id = vs.specialty_id where vs.vet_id = ?',
+    'select vs.vet_id, s.id, s.name from vet_specialties vs join specialties s on s.id = vs.specialty_id where vs.vet_id = any (?)',
+    node('Nested Loop', [0.15, 9.4], 2, {
+      'Join Type': 'Inner',
+      Plans: [
+        node('Seq Scan', [0, 1.06], 2, {
+          'Relation Name': 'vet_specialties',
+          Alias: 'vs',
+          Filter: '(vet_id = $1)',
+        }),
+        node('Index Scan', [0.15, 4.17], 1, {
+          'Index Name': 'specialties_pkey',
+          'Relation Name': 'specialties',
+          Alias: 's',
+          'Index Cond': '(id = vs.specialty_id)',
+        }),
+      ],
+    }),
+    node('Hash Join', [1.18, 2.36], 16, {
+      'Join Type': 'Inner',
+      'Hash Cond': '(vs.specialty_id = s.id)',
+      Plans: [
+        node('Seq Scan', [0, 1.1], 5, {
+          'Relation Name': 'vet_specialties',
+          Alias: 'vs',
+          Filter: '(vet_id = ANY ($1))',
+        }),
+        node('Hash', [1.03, 1.03], 3, {
+          Plans: [node('Seq Scan', [0, 1.03], 3, { 'Relation Name': 'specialties', Alias: 's' })],
+        }),
+      ],
+    }),
+  ),
+];
+
+const ownersAll = node('Seq Scan', [0, 2137], 10000, { 'Relation Name': 'owners', Alias: 'o' });
+const plans304: PlanPair[] = [
+  pair('parent', 'select o.id from owners o', 'select o.id from owners o', ownersAll, ownersAll),
+  pair(
+    'child -> batch',
+    'select p.id, p.name from pets p where p.owner_id = ?',
+    'select p.owner_id, p.id, p.name from pets p where p.owner_id = any (?)',
+    petsOfOwner,
+    node('Index Scan', [0.29, 41.6], 22, {
+      'Index Name': 'pets_owner_id',
+      'Relation Name': 'pets',
+      Alias: 'p',
+      'Index Cond': '(owner_id = ANY ($1))',
+    }),
+  ),
+];
+
 /** Numbers of the finished verifications (ratio and interval as the verdict module would store them). */
 export const resultNumbers: Record<
   number,
@@ -733,8 +893,7 @@ export const resultNumbers: Record<
     baselineCv: number;
     qBefore: number;
     qAfter: number;
-    planAfter: string;
-    planBefore: string;
+    plans: PlanPair[];
   }
 > = {
   301: {
@@ -748,10 +907,7 @@ export const resultNumbers: Record<
     baselineCv: 0.03,
     qBefore: 21,
     qAfter: 8,
-    planBefore:
-      'Index Scan using visits_pkey on visits v  (cost=0.29..8.31 rows=4 width=40)  x14 per request\n  Index Cond: (pet_id = $1)',
-    // The IN-list form of the batch (ADR 0035) puts every key of the batch on one line of the plan.
-    planAfter: `Index Scan using visits_pet_id_idx on visits v  (cost=0.42..24.80 rows=56 width=40)\n  Index Cond: (pet_id = ANY ('{${Array.from({ length: 50 }, (_, i) => i + 1).join(',')}}'::integer[]))`,
+    plans: plans301,
   },
   302: {
     before: 8.4,
@@ -764,9 +920,7 @@ export const resultNumbers: Record<
     baselineCv: 0.14,
     qBefore: 1,
     qAfter: 1,
-    planBefore: ownersPlan,
-    planAfter:
-      "Index Scan using owners_last_name_idx on owners o  (cost=0.42..12.10 rows=120 width=58)\n  Index Cond: ((last_name ~>=~ 'Dav') AND (last_name ~<~ 'Daw'))",
+    plans: plans302,
   },
   303: {
     before: 9.8,
@@ -779,8 +933,7 @@ export const resultNumbers: Record<
     baselineCv: 0.04,
     qBefore: 13,
     qAfter: 2,
-    planBefore: 'Nested Loop  x12 per request',
-    planAfter: 'Hash Join  (cost=1.18..2.36 rows=16 width=36)',
+    plans: plans303,
   },
   304: {
     before: 5.3,
@@ -793,8 +946,7 @@ export const resultNumbers: Record<
     baselineCv: 0.04,
     qBefore: 14,
     qAfter: 5,
-    planBefore: 'Index Scan using pets_owner_id on pets  x11 per request',
-    planAfter: 'Index Scan using pets_owner_id on pets  (rows=22)',
+    plans: plans304,
   },
 };
 

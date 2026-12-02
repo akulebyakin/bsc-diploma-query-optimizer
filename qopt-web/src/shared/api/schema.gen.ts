@@ -1262,6 +1262,19 @@ export interface components {
             /** @description Statements (round trips) in the run */
             statementCount: number;
         };
+        /** @description A recorded plan before the change with the one at the same position after (ADR 0043) */
+        PlanPair: {
+            /** @description What was explained: `statement 1`, ... for an index change; `parent` and `child -> batch` for an N+1 fix */
+            label: string;
+            /** @description Statement explained before the change */
+            sqlBefore?: string | null;
+            /** @description Statement explained after the change */
+            sqlAfter?: string | null;
+            /** @description EXPLAIN (FORMAT JSON) before the change; null when not recorded */
+            before?: string | null;
+            /** @description EXPLAIN (FORMAT JSON) after the change; null when not recorded */
+            after?: string | null;
+        };
         /** @description Verdict and evidence of a finished verification */
         VerificationResult: {
             /** @description The verification */
@@ -1303,10 +1316,18 @@ export interface components {
             after: components["schemas"]["VariantStats"];
             /** @description Measured runs by sequenceNo */
             measurements: components["schemas"]["Measurement"][];
-            /** @description EXPLAIN (FORMAT JSON) before the change; null when not recorded */
+            /**
+             * @deprecated
+             * @description EXPLAIN (FORMAT JSON) of the first recorded statement before the change; null when not recorded. Deprecated since 0.8.0: use `plans`, which has every recorded plan (for an N+1 fix the first is the unchanged parent statement)
+             */
             planBefore?: string | null;
-            /** @description EXPLAIN (FORMAT JSON) after the change; null when not recorded */
+            /**
+             * @deprecated
+             * @description The same after the change. Deprecated since 0.8.0: use `plans`
+             */
             planAfter?: string | null;
+            /** @description Every recorded plan before the change with the one at the same position after (ADR 0043); empty when none was recorded. Plans are those of the first parameter set */
+            plans: components["schemas"]["PlanPair"][];
             /** @description Conditions of the replay, for reproducibility */
             conditions: {
                 /** @description Discarded runs per variant */

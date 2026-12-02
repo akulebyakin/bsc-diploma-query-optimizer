@@ -33,6 +33,7 @@ export type VerificationSummary = S['VerificationSummary'];
 export type VerificationList = S['VerificationList'];
 export type VerificationPatch = S['VerificationPatch'];
 export type VerificationResult = S['VerificationResult'];
+export type PlanPair = S['PlanPair'];
 export type Measurement = S['Measurement'];
 export type Snapshot = S['Snapshot'];
 export type SnapshotList = S['SnapshotList'];

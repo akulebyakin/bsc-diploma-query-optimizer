@@ -221,8 +221,7 @@ function advance(v: MockVerification) {
       baselineCv: 0.04,
       qBefore: 2,
       qAfter: 1,
-      planBefore: '',
-      planAfter: '',
+      plans: [],
     };
     const s = db.suggestions.find((x) => x.id === v.suggestionId);
     if (s && s.status === 'UNVERIFIED') {
@@ -829,8 +828,12 @@ export const handlers = [
       before: { medianMs: n.before, p95Ms: percentile(times('BEFORE'), 0.95), queriesPerRequest: n.qBefore },
       after: { medianMs: n.after, p95Ms: percentile(times('AFTER'), 0.95), queriesPerRequest: n.qAfter },
       measurements,
-      planBefore: n.planBefore,
-      planAfter: n.planAfter,
+      // Deprecated since contract 0.8.0 (ADR 0043); the server still sends them, so the mock does too.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      planBefore: n.plans[0]?.before ?? null,
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      planAfter: n.plans[0]?.after ?? null,
+      plans: n.plans,
       conditions: conditions(v.id),
     };
     return HttpResponse.json(result);

@@ -178,8 +178,15 @@
       "durationMs" : 12.05,
       "statementCount" : 2
     } ],
-    "planBefore" : null,
-    "planAfter" : null,
+    "planBefore" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Seq Scan\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Relation Name\": \"owners\",\n      \"Alias\": \"o\",\n      \"Startup Cost\": 0.0,\n      \"Total Cost\": 2137.0,\n      \"Plan Rows\": 120,\n      \"Plan Width\": 58,\n      \"Filter\": \"((last_name)::text ~~ 'Dav%'::text)\"\n    }\n  }\n]",
+    "planAfter" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Index Scan\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Scan Direction\": \"Forward\",\n      \"Index Name\": \"owners_last_name_idx\",\n      \"Relation Name\": \"owners\",\n      \"Alias\": \"o\",\n      \"Startup Cost\": 0.42,\n      \"Total Cost\": 12.1,\n      \"Plan Rows\": 120,\n      \"Plan Width\": 58,\n      \"Index Cond\": \"(((last_name)::text ~>=~ 'Dav'::text) AND ((last_name)::text ~<~ 'Daw'::text))\",\n      \"Filter\": \"((last_name)::text ~~ 'Dav%'::text)\"\n    }\n  }\n]",
+    "plans" : [ {
+      "label" : "statement 1",
+      "sqlBefore" : "select o.id, o.first_name, o.last_name from owners o where o.last_name like ?",
+      "sqlAfter" : "select o.id, o.first_name, o.last_name from owners o where o.last_name like ?",
+      "before" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Seq Scan\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Relation Name\": \"owners\",\n      \"Alias\": \"o\",\n      \"Startup Cost\": 0.0,\n      \"Total Cost\": 2137.0,\n      \"Plan Rows\": 120,\n      \"Plan Width\": 58,\n      \"Filter\": \"((last_name)::text ~~ 'Dav%'::text)\"\n    }\n  }\n]",
+      "after" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Index Scan\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Scan Direction\": \"Forward\",\n      \"Index Name\": \"owners_last_name_idx\",\n      \"Relation Name\": \"owners\",\n      \"Alias\": \"o\",\n      \"Startup Cost\": 0.42,\n      \"Total Cost\": 12.1,\n      \"Plan Rows\": 120,\n      \"Plan Width\": 58,\n      \"Index Cond\": \"(((last_name)::text ~>=~ 'Dav'::text) AND ((last_name)::text ~<~ 'Daw'::text))\",\n      \"Filter\": \"((last_name)::text ~~ 'Dav%'::text)\"\n    }\n  }\n]"
+    } ],
     "conditions" : {
       "warmupRuns" : 3,
       "cpuLimit" : 2.0,
