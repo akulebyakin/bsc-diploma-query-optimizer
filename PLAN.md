@@ -94,6 +94,11 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Platform: implement the JSON API of `docs/api/openapi.yaml` (done in the back-end waves B6-B12: all 26 contract operations, SPA on the real API since PR #191)
 - [ ] CI: GitHub Actions does not start jobs (account billing, since 2026-11-23); owner
 
+## Front-end review follow-up (review received 2026-12-02)
+- [x] R1 Long plan lines no longer widen the page (branch `fix/plan-overflow`): the before/after plan columns were `1fr 1fr`, which never shrink below the longest line; now `minmax(0, 1fr)`, and the plan scrolls in its own block. Reproduced first by `e2e/plans.spec.ts` (page 2303 px wide at 1440 px), which now passes at 1440, 1024 and 390 px
+- [ ] R2 Plans before and after as trees with the changed nodes marked; cost per node, actual time only if recorded (the replay records `EXPLAIN (FORMAT JSON)` without `ANALYZE`, so there is no actual time today). Also: the API sends only the first plan of a verification, which for an N+1 fix is the unchanged parent statement; the mock plans are text while the API sends JSON. Needs an ADR (contract change)
+- [ ] R3 Report per project and period (problems, suggestions, verification results). Could; owner decides whether it is worth the time before the defense
+
 ## Automated tests criterion (materials due 2026-11-25; issues with label `testing`, #112-#126)
 - [x] Baseline coverage measured, strategy, README, defects, criterion map in `docs/testing/` (#112)
 - [x] JaCoCo per module with a 70% line gate, aggregate report, `*Test`/`*IT` naming check (#113; PR #127)

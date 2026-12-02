@@ -1049,3 +1049,18 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `pom.xml`, `.trivyignore.yaml`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`,
   `scripts/ci/sonar-gate.sh`, `scripts/ci/scan-images.sh`, nine Java files, `docs/testing/README.md`,
   `docs/testing/strategy.md`, `LOG.md`.
+
+## 2026-12-02 - coding role (front-end review R1: plan overflow)
+- Done: reproduced the review's finding with a new Playwright test `e2e/plans.spec.ts` (expanded plans with a 50-key
+  IN-list line widen the page to 2303 px at a 1440 px window; 1024 and 390 px were fine because the narrow layout
+  already used `minmax(0, 1fr)`). The two plan columns are now `minmax(0, 1fr)`, each plan scrolls in its own block,
+  and long values in "Conditions of the run" wrap. The test passes at 1440, 1024 and 390 px; the desktop e2e suite
+  (34) and the adaptive layout checks pass; 481 unit tests pass.
+- Found while reading the plan code (not fixed here, PLAN.md R2): the API returns only the first recorded plan, which
+  for an N+1 fix is the parent statement and is the same before and after; the mock plans are text while the API
+  sends `EXPLAIN (FORMAT JSON)`; plans have no actual time because the replay does not run `EXPLAIN ANALYZE`.
+- Files: `qopt-web/src/widgets/verification-result/VerificationResult.module.css`,
+  `qopt-web/src/widgets/verification-result/VerificationResultView.tsx`, `qopt-web/src/mocks/data.ts`,
+  `qopt-web/e2e/plans.spec.ts`, `PLAN.md`, `LOG.md`.
+- Next: R2 (ADR for the plan tree and the list of plans in the contract).
+- Open questions: R3 (report per project and period) is a Could; the owner decides.

@@ -83,14 +83,14 @@ export function VerificationResultView({
           </Expandable>
           <Expandable title="Execution plans before and after" meta="Side by side">
             <div className={styles.plans}>
-              <div>
+              <section aria-label="Plan before">
                 <h3>Before</h3>
                 <pre>{r.planBefore ?? 'Not recorded'}</pre>
-              </div>
-              <div>
+              </section>
+              <section aria-label="Plan after">
                 <h3>After</h3>
                 <pre>{r.planAfter ?? 'Not recorded'}</pre>
-              </div>
+              </section>
             </div>
           </Expandable>
           <Expandable title="Conditions of the run" meta="Copy, seeds, CPU, memory, image">

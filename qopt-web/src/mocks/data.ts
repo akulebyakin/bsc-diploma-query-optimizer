@@ -750,8 +750,8 @@ export const resultNumbers: Record<
     qAfter: 8,
     planBefore:
       'Index Scan using visits_pkey on visits v  (cost=0.29..8.31 rows=4 width=40)  x14 per request\n  Index Cond: (pet_id = $1)',
-    planAfter:
-      'Index Scan using visits_pet_id_idx on visits v  (cost=0.42..24.80 rows=56 width=40)\n  Index Cond: (pet_id = ANY ($1))',
+    // The IN-list form of the batch (ADR 0035) puts every key of the batch on one line of the plan.
+    planAfter: `Index Scan using visits_pet_id_idx on visits v  (cost=0.42..24.80 rows=56 width=40)\n  Index Cond: (pet_id = ANY ('{${Array.from({ length: 50 }, (_, i) => i + 1).join(',')}}'::integer[]))`,
   },
   302: {
     before: 8.4,

@@ -152,10 +152,16 @@
   margin-bottom: var(--spacing-12);
 }
 
+/* minmax(0, 1fr): a column of 1fr is never narrower than its longest plan line, so a long line would widen the page;
+   the plan scrolls inside its own block instead. */
 .plans {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--spacing-12);
+}
+
+.plans > section {
+  min-width: 0;
 }
 
 .plans h3 {
@@ -172,7 +178,7 @@
 
 .conditions {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--spacing-8) var(--spacing-16);
   margin: 0;
 }
@@ -183,6 +189,7 @@
 
 .conditions dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .digest {
