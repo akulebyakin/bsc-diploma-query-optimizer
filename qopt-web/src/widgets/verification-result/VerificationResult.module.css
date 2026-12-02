@@ -174,8 +174,21 @@
   gap: var(--spacing-16);
 }
 
-.planPair h3 {
-  margin-bottom: var(--spacing-8);
+.planPair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+}
+
+.planPairHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-4) var(--spacing-12);
+}
+
+.planPairHead h3 {
+  margin: 0;
 }
 
 .planNote,

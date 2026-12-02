@@ -1064,3 +1064,26 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `qopt-web/e2e/plans.spec.ts`, `PLAN.md`, `LOG.md`.
 - Next: R2 (ADR for the plan tree and the list of plans in the contract).
 - Open questions: R3 (report per project and period) is a Could; the owner decides.
+
+## 2026-12-02 - coding role (front-end review R2: plan trees)
+- Decision: ADR 0043. The API sends every recorded plan as pairs before/after by position
+  (`VerificationResult.plans`, contract 0.8.0; `planBefore`/`planAfter` deprecated, unchanged). The SPA builds the
+  trees from `EXPLAIN (FORMAT JSON)` and matches nodes by position; a node is "Changed", "Only before", "Only after"
+  or the same (with "estimate changed" when cost or rows differ).
+- Found and fixed: for an N+1 fix the page showed only the parent statement's plan, the same on both sides; the plan
+  that changed (child against batch) was never shown. The mock API sent text plans while the real API sends JSON.
+- Not done, stated on the page: actual time per node. The replay runs `EXPLAIN` without `ANALYZE`; adding it changes the
+  replay protocol (ADR 0012) and stays open. Matching by position over-marks a plan where a node is inserted above
+  others (seen in the mock vets N+1 plan: the `Index Scan` under a `Nested Loop` is "Changed" against a `Hash`).
+- Checked: `PlansTest` (3), `VerificationMapperTest`, full `qopt-migrate` and `qopt-api` verify (259 unit, 347
+  integration, 13 example tests), `getVerificationResult/200-improves.json` re-recorded with the plans of the test data
+  (only the plan fields changed); Redocly and Spectral; 493 web unit tests, `planTree.test.ts` (7),
+  `PlanComparison.test.tsx` (4); desktop e2e (34) including `e2e/plans.spec.ts` on the tree; adaptive layout and
+  accessibility checks.
+- Files: `docs/decisions/0043-execution-plan-trees.md`, `docs/api/openapi.yaml`, `docs/api/CHANGELOG.md`,
+  `docs/api/examples/getVerificationResult/200-improves.json`, `docs/ux/ux-specification.md`,
+  `docs/database/sql/20_test_data.sql`, `qopt-migrate/.../testdata/R__test_data.sql`, `qopt-api` (`Plans`, `PlanPair`,
+  `PlanPairInfo`, result view, DTO, mapper, OpenAPI version, tests), `qopt-web` (`planTree.ts`, `PlanComparison.tsx`,
+  styles, mocks, generated types, tests), `PLAN.md`, `LOG.md`.
+- Next: R3 (report per project and period) waits for the owner's decision.
+- Open questions: should the replay record `EXPLAIN (ANALYZE, BUFFERS)` once per variant for actual time per node?

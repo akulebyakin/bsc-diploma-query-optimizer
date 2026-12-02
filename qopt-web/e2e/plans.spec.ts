@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { SignInPage } from './pages';
 
 /**
- * An expanded execution plan with long lines scrolls inside its own block; the page itself never becomes wider than
- * the window (frontend review, recommendation 1).
+ * Expanded execution plans with long lines (an N+1 batch with 50 keys in an IN list) stay inside their block: the tree
+ * wraps the condition, the raw JSON scrolls on its own, and the page never becomes wider than the window (front-end
+ * review, recommendation 1; ADR 0043).
  */
 for (const width of [1440, 1024, 390]) {
   test(`expanded plans with long lines do not widen the page at ${width} px`, async ({ page }) => {
@@ -11,19 +12,27 @@ for (const width of [1440, 1024, 390]) {
     await SignInPage.as(page, 'techLead', '/projects/1/verifications/301');
     await expect(page.getByRole('heading', { level: 1, name: 'Verification result' })).toBeVisible();
     await page.locator('summary', { hasText: 'Execution plans before and after' }).click();
-    const after = page.getByRole('region', { name: 'Plan after' });
-    await expect(after).toBeVisible();
+    const batch = page.getByRole('region', { name: 'Plans of child -> batch' });
+    const after = batch.getByRole('region', { name: 'Plan after' });
+    await expect(after.getByRole('definition').filter({ hasText: "pet_id = ANY ('{1,2,3" })).toBeVisible();
 
-    const page_ = await page.evaluate(() => ({
-      scroll: document.documentElement.scrollWidth,
-      client: document.documentElement.clientWidth,
-    }));
-    expect(page_.scroll).toBeLessThanOrEqual(page_.client);
-    // The long line is still there: the plan block scrolls on its own.
-    const block = after.locator('pre');
-    const scroll = await block.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-    expect(scroll.scroll).toBeGreaterThan(scroll.client);
-    const box = await block.boundingBox();
+    const pageWidth = () =>
+      page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+    let size = await pageWidth();
+    expect(size.scroll).toBeLessThanOrEqual(size.client);
+
+    // The raw JSON keeps its lines; its block scrolls on its own.
+    await after.locator('summary', { hasText: 'Show JSON' }).click();
+    const raw = after.locator('pre');
+    await expect(raw).toBeVisible();
+    size = await pageWidth();
+    expect(size.scroll).toBeLessThanOrEqual(size.client);
+    const box = await raw.boundingBox();
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    const own = await raw.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(own.scroll).toBeGreaterThan(own.client);
   });
 }

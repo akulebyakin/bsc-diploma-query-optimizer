@@ -119,22 +119,19 @@ export function PlanComparison({ pairs }: { pairs: PlanPair[] }) {
         const after = parsePlan(p.after);
         const c = comparePlans(before, after);
         const parsed = before !== null || after !== null;
+        const sameSql = p.sqlBefore === p.sqlAfter;
         return (
           <section key={p.label} aria-label={`Plans of ${p.label}`} className={styles.planPair}>
-            <h3>
-              {p.label}
+            <div className={styles.planPairHead}>
+              <h3>{p.label}</h3>
               {parsed ? (
-                <span className={styles.summaryMeta}>{summary(c.changed, c.onlyBefore, c.onlyAfter)}</span>
+                <span className={styles.planNodeMeta}>{summary(c.changed, c.onlyBefore, c.onlyAfter)}</span>
               ) : null}
-            </h3>
+            </div>
+            {sameSql && p.sqlBefore ? <code className={styles.planSql}>{p.sqlBefore}</code> : null}
             <div className={styles.plans}>
-              <Side title="Before" root={c.before} raw={p.before} sql={p.sqlBefore} />
-              <Side
-                title="After"
-                root={c.after}
-                raw={p.after}
-                sql={p.sqlAfter !== p.sqlBefore ? p.sqlAfter : undefined}
-              />
+              <Side title="Before" root={c.before} raw={p.before} sql={sameSql ? null : p.sqlBefore} />
+              <Side title="After" root={c.after} raw={p.after} sql={sameSql ? null : p.sqlAfter} />
             </div>
           </section>
         );
