@@ -85,9 +85,18 @@ public class ContractSchemas {
                 .addProperty("decidedBy", new StringSchema())
                 .addProperty("decidedAt", new DateTimeSchema())
                 .addProperty("currentStatus", new Schema<>().$ref(COMPONENTS + "SuggestionStatus"))
-                .addProperty("projectName", new StringSchema());
+                .addProperty("projectName", new StringSchema())
+                .addProperty("reason", reason())
+                .addProperty("retryAfterSeconds", new IntegerSchema().format("int64").minimum(java.math.BigDecimal.ONE));
         problem.setRequired(List.of("status", "code"));
         return problem;
+    }
+
+    /** {@code reason} of 422 ASSISTANT_INPUT_REFUSED (ADR 0046). */
+    private static StringSchema reason() {
+        StringSchema schema = new StringSchema();
+        schema.setEnum(List.of("PROMPT_INJECTION")); // InputGuard.INJECTION
+        return schema;
     }
 
     private static StringSchema codes(Enum<?>[] values) {

@@ -1,0 +1,12 @@
+{
+  "summary" : "Too many messages this minute; Retry-After tells when",
+  "value" : {
+    "detail" : "too many messages this minute",
+    "instance" : "/api/v1/assistant/conversations/45261f7f-4c17-47fd-95d5-ab528d089e7b/messages",
+    "status" : 429,
+    "title" : "Too Many Requests",
+    "code" : "ASSISTANT_RATE_LIMITED",
+    "reference" : "828D-B844",
+    "retryAfterSeconds" : 53
+  }
+}

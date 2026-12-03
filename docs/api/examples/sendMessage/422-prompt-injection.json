@@ -1,0 +1,12 @@
+{
+  "summary" : "Refused before any model saw it",
+  "value" : {
+    "detail" : "the message matches a prompt-injection pattern",
+    "instance" : "/api/v1/assistant/conversations/ca3a028a-bc37-4f68-ab5a-1327204c2df6/messages",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "ASSISTANT_INPUT_REFUSED",
+    "reference" : "15D7-8D64",
+    "reason" : "PROMPT_INJECTION"
+  }
+}

@@ -35,6 +35,8 @@ public enum Action {
     REGISTER_PROJECT(roles(PlatformRole.ADMINISTRATOR)),
     /** Administration pages ({@code listUsers}, {@code addUser}, {@code PATCH /users/{id}}). */
     MANAGE_USERS(roles(PlatformRole.ADMINISTRATOR)),
+    /** The query tuning assistant: every role that may read problems may ask about them (ADR 0046). */
+    ASK_ASSISTANT(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA, PlatformRole.ADMINISTRATOR)),
     /** {@code startAnalysis}: administrator or the experiment script client (contract). */
     START_ANALYSIS(with(roles(PlatformRole.ADMINISTRATOR), Roles.SCRIPT_CLIENT));
 

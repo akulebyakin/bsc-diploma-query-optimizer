@@ -1,0 +1,11 @@
+{
+  "summary" : "New, empty conversation",
+  "value" : {
+    "id" : "ca3a028a-bc37-4f68-ab5a-1327204c2df6",
+    "projectId" : 1,
+    "problemId" : 1,
+    "createdAt" : "2026-12-03T15:11:06.713158656Z",
+    "expiresAt" : "2026-12-04T15:11:06.724352682Z",
+    "messages" : [ ]
+  }
+}

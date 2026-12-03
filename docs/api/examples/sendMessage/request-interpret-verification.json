@@ -1,0 +1,8 @@
+{
+  "summary" : "Interpret a verification, answer in Russian",
+  "value" : {
+    "language" : "RU",
+    "template" : "INTERPRET_VERIFICATION",
+    "verificationId" : 2
+  }
+}
