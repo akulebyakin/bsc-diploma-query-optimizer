@@ -132,6 +132,10 @@ const cases: Case[] = [
   { operationId: 'getConnection', path: '/projects/1/connection', as: 'developer', status: 200 },
   { operationId: 'getConnection', path: '/projects/3/connection', as: 'developer', status: 200 },
   { operationId: 'createAccessKey', path: '/projects/1/access-key', as: 'admin', status: 201 },
+  { operationId: 'getLiveIngest', path: '/projects/1/live', as: 'developer', status: 200 },
+  { operationId: 'getLiveIngest', path: '/projects/99/live', as: 'developer', status: 404 },
+  { operationId: 'streamLiveIngest', path: '/projects/1/live/stream', as: 'developer', status: 200 },
+  { operationId: 'streamLiveIngest', path: '/projects/99/live/stream', as: 'developer', status: 404 },
   { operationId: 'createAccessKey', path: '/projects/1/access-key', as: 'tech.lead', status: 403 },
   { operationId: 'listEndpoints', path: '/projects/1/endpoints', as: 'developer', status: 200 },
   // analyses (experiment scripts)
@@ -488,6 +492,28 @@ function documentedResponse(op: Operation, status: number): Response | undefined
 
 const validated = new Set<string>();
 
+/** The JSON data of the first event of a text/event-stream response (the stream stays open, so it is cancelled). */
+async function firstEventData(response: globalThis.Response): Promise<unknown[]> {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  while (!text.includes('\n\n')) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+  }
+  // not awaited: cancelling a stream the mock keeps open does not settle in every runtime
+  void reader.cancel().catch(() => undefined);
+  const event = text.split('\n\n')[0] ?? '';
+  const data = event
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trimStart())
+    .join('\n');
+  expect(data, 'an event with data').not.toBe('');
+  return [JSON.parse(data) as unknown];
+}
+
 async function send(operationId: string, c: Omit<Case, 'operationId' | 'before'>) {
   const target = byId.get(operationId);
   if (!target) throw new Error(`Operation ${operationId} is not in the contract`);
@@ -517,13 +543,17 @@ async function send(operationId: string, c: Omit<Case, 'operationId' | 'before'>
     match,
     `${operationId}: content type "${type}" not in ${media.map(([n]) => n).join(', ')}`,
   ).toBeDefined();
-  const body: unknown = await response.json();
+  // Server-Sent Events: the schema is that of the data of each event; the first event is read, then the stream closed.
+  const bodies: unknown[] =
+    type === 'text/event-stream' ? await firstEventData(response) : [await response.json()];
   const validate = validatorFor(`${operationId} ${response.status} ${type}`, match![1].schema);
-  const ok = validate(body);
-  expect(
-    ok ? [] : ajv.errorsText(validate.errors, { separator: '\n' }).split('\n'),
-    `${operationId} ${c.path}`,
-  ).toEqual([]);
+  for (const body of bodies) {
+    const ok = validate(body);
+    expect(
+      ok ? [] : ajv.errorsText(validate.errors, { separator: '\n' }).split('\n'),
+      `${operationId} ${c.path}`,
+    ).toEqual([]);
+  }
   if (response.status < 300) validated.add(operationId);
 }
 

@@ -100,6 +100,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get live ingest telemetry
+         * @description Live ingest telemetry of the project: cumulative statement, batch and endpoint counts, the time of the newest
+         *     stored batch, and batches and statements in the sliding windows of the last minute and the last five minutes
+         *     (`docs/realtime/README.md`). Counts and times only: no SQL text, parameter values, keys or personal data.
+         *     The same body is the `data` of every event of `streamLiveIngest`; scripts and a browser without a stream
+         *     read it here. Not cached. Analyses, problems, suggestions and verifications are not part of it and are not
+         *     real-time.
+         */
+        get: operations["getLiveIngest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/live/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Stream live ingest telemetry (Server-Sent Events)
+         * @description A `text/event-stream` (Server-Sent Events) of the project's live ingest telemetry, read by the connection page
+         *     (SCR-04) with `EventSource`. Authentication is the session cookie (EventSource cannot send headers); a bearer
+         *     token works for scripts. Roles as `getConnection`; errors before the stream opens are Problem Details. Every
+         *     event has an `id` (snapshot time in epoch milliseconds) and one `LiveIngest` JSON object in `data`:
+         *     - `snapshot`: at once when the stream opens, then every `qopt.live.refresh-interval` (default 15 s), so the
+         *       windows slide without new batches;
+         *     - `batch`: a stored batch changed the figures; `lastBatchId` is that batch (the `batchId` of the ingest
+         *       response);
+         *     - `reconnect`: the stream reached `qopt.live.stream-lifetime` (default 15 min) and ends; `data` is `{}`. The
+         *       client opens a new stream, which checks the session and the role again.
+         *     Missed events are not replayed: the next event carries the full state.
+         */
+        get: operations["streamLiveIngest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/access-key": {
         parameters: {
             query?: never;
@@ -794,6 +855,42 @@ export interface components {
              *     when the server does not know it) and `qopt.app-packages=<base package of your application>`
              */
             settings: string[];
+        };
+        /** @description Live ingest telemetry of a project at `generatedAt` (counts and times only) */
+        LiveIngest: {
+            projectId: number;
+            /**
+             * Format: date-time
+             * @description Server time of this snapshot; the windows end here
+             */
+            generatedAt: string;
+            /** @description All statements stored for the project */
+            totalStatements: number;
+            /** @description All collector batches stored for the project */
+            totalBatches: number;
+            /** @description Distinct endpoints recorded for the project */
+            endpoints: number;
+            /**
+             * Format: date-time
+             * @description When the newest batch was stored by the ingest service; null before the first
+             */
+            lastReceivedAt?: string | null;
+            /**
+             * Format: int64
+             * @description In a `batch` event the batch that caused it; otherwise the newest batch of the last five minutes, null when there is none
+             */
+            lastBatchId?: number | null;
+            lastMinute: components["schemas"]["LiveIngestWindow"];
+            lastFiveMinutes: components["schemas"]["LiveIngestWindow"];
+        };
+        /** @description Batches and statements stored in the sliding window that ends at `generatedAt` */
+        LiveIngestWindow: {
+            /** @description Length of the window (60 or 300) */
+            seconds: number;
+            batches: number;
+            statements: number;
+            /** @description statements / seconds, rounded to two decimals */
+            statementsPerSecond: number;
         };
         /** @description Whether the collector of the application is sending statements */
         ConnectionStatus: {
@@ -1759,6 +1856,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getLiveIngest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Telemetry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveIngest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    streamLiveIngest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event stream; the schema is that of the `data` of each event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["LiveIngest"];
                 };
             };
             401: components["responses"]["Unauthorized"];

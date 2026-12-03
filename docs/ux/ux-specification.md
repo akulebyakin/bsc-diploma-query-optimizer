@@ -425,6 +425,7 @@ qopt.app-packages=org.springframework.samples.petclinic
 |---|---|---|
 | Steps 1-3 (numbered) | 1 Add the dependency (Maven and Gradle tabs, `qopt-spring-boot3-starter` or `-boot4-starter`); 2 Set the 4 settings (as above, key masked `qopt_••••3f9a`); 3 Restart the application | "Copy" on each code block (S-02) |
 | Status card | Waiting: spinner + "Waiting for the first queries from Spring PetClinic... 0:42"; after 60 s: I-04 with checklist; success: S-03 "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." | Checked every 5 seconds (polling the connection state); "Open problems" appears on success |
+| Live ingest card | Chip "Live" / "Connecting" / "Not live"; statements received, batches, endpoints, time of the last batch (with seconds), statements and batches in the last minute and the last 5 minutes with statements per second; note I-15. Stream down: warning I-16 (with the time of the figures) or I-17 (no figures yet) | Updated by Server-Sent Events without a reload (`streamLiveIngest`, `docs/realtime/README.md`); reconnects with backoff; while down, the figures come from `getLiveIngest` every 5 seconds. A batch event while the status card waits rechecks the connection at once |
 | Access key (Administrator) | Last 4 characters, created date, "Create new key" (secondary, danger text) | Confirmation C-02, then SCR-03 key state |
 | Privacy note | "Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application." | - |
 
@@ -701,6 +702,9 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-11 | Any screen under 320 px (watch) | "Status only. Open on a larger screen to act." |
 | I-13 | SCR-13 "Change roles", own account | "Your own account keeps the role Administrator." |
 | I-14 | SCR-13 "Change roles" | "The user is signed out and signs in again with the new roles." |
+| I-15 | SCR-04 live ingest card | "Counts of received statements, updated as batches arrive. Problems and suggestions come from the analysis, which runs at most every 5 minutes." |
+| I-16 | SCR-04 live ingest card, stream down | Title "Live data is unavailable." Text: "Reconnecting automatically. The figures below are from {time}." |
+| I-17 | SCR-04 live ingest card, stream down before any figures | Title "Live data is unavailable." Text: "Reconnecting automatically." |
 | I-12 | SCR-09 | "This suggestion was merged into another suggestion with the same index. Verify and decide that one." with the link "Open the current suggestion", in place of the decision panel (duplicates merged by migration V20, ADR 0034) |
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |

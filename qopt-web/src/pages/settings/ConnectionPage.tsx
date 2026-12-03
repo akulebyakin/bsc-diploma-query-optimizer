@@ -1,5 +1,13 @@
-import { useState } from 'react';
-import { useConnection, useCreateAccessKey, useProject, useProjectId } from '@/entities/project';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  projectKeys,
+  useConnection,
+  useCreateAccessKey,
+  useLiveIngest,
+  useProject,
+  useProjectId,
+} from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { AccessKeyPanel } from '@/features/register-project';
 import type { RegisteredProject } from '@/shared/api';
@@ -7,6 +15,7 @@ import { C, I, S } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatCount, formatDate, formatElapsed } from '@/shared/lib/format';
 import { useElapsedSeconds } from '@/shared/lib/hooks';
+import { LiveIngestCard } from '@/widgets/live-ingest';
 import {
   Banner,
   Button,
@@ -35,6 +44,16 @@ export function ConnectionPage() {
   const project = useProject(projectId);
   const connection = useConnection(projectId);
   const createKey = useCreateAccessKey(projectId);
+  const live = useLiveIngest(projectId);
+  const client = useQueryClient();
+  const liveStatements = live.data?.totalStatements ?? 0;
+  const waiting = connection.data?.state === 'WAITING';
+  // the first batch reaches the stream before the next 5-second poll: check the status at once
+  useEffect(() => {
+    if (waiting && liveStatements > 0) {
+      void client.invalidateQueries({ queryKey: projectKeys.connection(projectId) });
+    }
+  }, [client, projectId, waiting, liveStatements]);
   const [confirmKey, setConfirmKey] = useState(false);
   const [newKey, setNewKey] = useState<RegisteredProject | null>(null);
   const [boot, setBoot] = useState<3 | 4>(3);
@@ -105,6 +124,7 @@ export function ConnectionPage() {
               </>
             ) : null}
           </Card>
+          <LiveIngestCard live={live} />
           <Card title="Access key">
             <p>
               Key ending in <code>{connection.data?.tokenHint ?? '????'}</code>

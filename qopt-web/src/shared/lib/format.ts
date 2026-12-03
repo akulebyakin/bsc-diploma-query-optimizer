@@ -9,6 +9,11 @@ const dateTime = new Intl.DateTimeFormat('en-GB', {
 });
 const dateOnly = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const timeOnly = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const timeWithSeconds = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
 
 /** 1840 -> "1,840" (spec examples use a comma as thousands separator). */
 export const formatCount = (n: number): string => numberFormat.format(n);
@@ -25,6 +30,8 @@ export const formatQueries = (n: number): string => queriesFormat.format(n);
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 export const formatDate = (iso: string): string => dateOnly.format(new Date(iso));
 export const formatTime = (iso: string): string => timeOnly.format(new Date(iso));
+/** "10:12:05" (live figures change within a minute) */
+export const formatTimeWithSeconds = (iso: string): string => timeWithSeconds.format(new Date(iso));
 /** 1.2e9 bytes -> "1.1 GB" */
 export function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
