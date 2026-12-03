@@ -128,8 +128,8 @@ public record AssistantAnswer(String outcome, String note, String explanation, L
         if (!SELECT.matcher(sql).find()) {
             return "a rewrite must be a SELECT";
         }
-        // possessive quantifiers: the literal pattern must not recurse once per character (SonarQube java:S5998)
-        Matcher writing = WRITING.matcher(sql.replaceAll("'(?:[^']++|'')*+'", "''"));
+        // possessive repetition: no backtracking stack per character of a long literal (Sonar java:S5998)
+        Matcher writing = WRITING.matcher(sql.replaceAll("'(?:[^']|'')*+'", "''"));
         if (writing.find()) {
             return "a rewrite must not contain " + writing.group().toUpperCase(Locale.ROOT);
         }

@@ -20,6 +20,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - **`docs/ux/` - UX Design Specification (research and personas, scenarios, navigation scheme, screens with validation and error texts, visual style and components, usability test plan, accessibility checklist); start at [`docs/ux/README.md`](docs/ux/README.md)**
 - `docs/testing/` - automated tests: one command per test type, strategy, coverage per module, real defects found, criterion map ([`docs/testing/README.md`](docs/testing/README.md))
 - **Testing evidence** (criterion "Qualitative or Quantitative Testing"): test plan with risks, traceability, test case catalogue, test design, execution report of three cycles, defect log, metrics with charts, tools (Postman/Newman), methods comparison, technical report and the criterion mapping; start at [`docs/testing/qa/README.md`](docs/testing/qa/README.md)
+- `docs/cicd/` - CI/CD pipeline: workflows and jobs, environments, secrets, security scans, run evidence and criterion map ([`docs/cicd/README.md`](docs/cicd/README.md))
 - `LOG.md` - session journal
 - `docs/university/` - official university requirements (BA block, defense, EHU writing rules) and the topic application; summary in `requirements-and-deadlines.md`
 - `docs/` - decisions, requirements, literature, knowledge notes, thesis, diagrams, experiments

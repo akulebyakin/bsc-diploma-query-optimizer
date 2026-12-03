@@ -49,7 +49,7 @@ class AssistantRepository {
                 RETURNING id""", Long.class,
                 projectId, problemId, provider, reply == null ? null : reply.model(), promptSha256,
                 reply == null ? null : reply.inputTokens(), reply == null ? null : reply.outputTokens(),
-                answer.outcome(), answer.note(), storedAnswer(reply)), "INSERT ... RETURNING id gave no id");
+                answer.outcome(), answer.note(), storedAnswer(reply)), "INSERT ... RETURNING id returned no row");
         if (!AssistantAnswer.USED.equals(answer.outcome())) {
             return answerId;
         }
