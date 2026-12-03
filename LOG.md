@@ -1122,3 +1122,43 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `PLAN.md`, `LOG.md`.
 - Next: the owner merges #254, #255, #256 and this pull request in that order.
 - Open questions: none.
+
+## 2026-12-03 - coding role (AI assistant / chatbot criterion)
+- Decision: ADR 0046 (amends ADR 0027): an interactive, explaining assistant in qopt-api, separate from the worker's
+  candidate assistant. It never writes recommendations or starts verifications, so the verification gate of the
+  thesis is untouched. No migration: conversations, counters and feedback live in Redis.
+- Back end (contract 0.9.0): `getAssistant`, `createConversation`, `getConversation`, `sendMessage`, `sendFeedback`;
+  action `ASK_ASSISTANT` for every role; 404 for every operation while `QOPT_ASSISTANT_CHAT_ENABLED=false`.
+  - OpenAI-compatible client on the JDK `HttpClient`; one retry on timeout, 429 or 5xx, then the fallback, then 503.
+  - Five project-scoped read-only tools; `summarize_plan_change` is a Java plan diff.
+  - Input guard: NFC, control characters, 1-2000 code points, 11 EN/RU injection patterns from configuration.
+  - Per-user limits: 10 messages a minute and 200 000 tokens a day, answered with 429 and `Retry-After`.
+  - History: the last 20 messages for 24 h.
+  - Every answer has the label "Generated, not tested", `sources`, `containsSql` and `changesData`.
+  - Logs carry ids only. Meters `qopt_assistant_*`.
+- SPA: "Explain with AI assistant" on the problem screen, shown only when `GET /assistant` answers 200. The chat
+  panel starts a conversation pinned to the problem and sends the prepared question. The static demo's mock answers
+  503 and the panel says the assistant is unavailable there.
+- Observability: dashboard `assistant.json`; alerts `QoptAssistantUnavailable`, `QoptAssistantSlow` and
+  `QoptAssistantSpendHigh`, with promtool tests. `QoptApiLatencyHigh` now excludes the assistant endpoints.
+- Not captured, reason "no key": dialogs with a real model, latency, tokens and cost, the k6 run with 10 users, and the
+  Grafana screenshot. The provider pages were not reachable, so the model ids and prices are UNVERIFIED. Placeholders
+  for 15 dialog cases were written by `scripts/assistant/capture-dialogs.py --not-captured "no key"`.
+- Checked:
+  - `./mvnw -pl qopt-service-commons,qopt-api clean verify`, including `AssistantApiIT` (10 concurrent users),
+    `OpenApiContractIT`, `ApiExamplesIT` and `PromptDocumentationTest`;
+  - web: format, lint, typecheck, api:check, 530 unit tests, production and demo builds, 37 desktop e2e, the adaptive
+    layout/zoom/accessibility suites;
+  - the visual references of SCR-06 were regenerated in the Playwright container (the button is new);
+  - `scripts/ci/check-observability.sh`, Redocly, Spectral and the API site build.
+- Files: `docs/decisions/0046-query-tuning-chat-assistant.md`, ADR 0027 (amended-by line), `docs/ai-assistant/`,
+  `docs/api/` (contract, examples, changelog, authentication, caching and rate limits),
+  `docs/backend/observability.md`, `docs/ux/ux-specification.md`, `qopt-service-commons` (`ErrorCode`),
+  `qopt-api` (`assistant/`, `Action`, `ApiExceptionHandler`, `ContractSchemas`, `application.yml`, prompts, tests),
+  `qopt-web` (`features/ask-assistant`, `ProblemDetails`, permissions, mocks, types, e2e, SCR-06 references),
+  `deploy/` (compose.prod.yml, alerts, dashboard), `scripts/assistant/`, `scripts/testing/load/assistant.js`,
+  `scripts/ci/check-observability.sh`, `.env.example`, `README.md`, `PLAN.md`, `LOG.md`.
+- Next: the owner provides keys and verifies the model ids and prices; then capture the dialogs and benchmarks and
+  deploy.
+- Open questions: which vendors and models the owner chooses in the end; whether a Redis restart may lose the
+  conversations (no persistence is configured for them).
