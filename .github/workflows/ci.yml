@@ -1,6 +1,6 @@
 # One workflow for every test type on a clean runner (issue #125, docs/testing/README.md, ADR 0013):
 # java (JDK 25, ADR 0020): unit tests (*Test, Surefire) and integration tests (*IT, Failsafe, Testcontainers PostgreSQL on the runner's
-#   Docker), the accessibility check (Playwright Chromium), JaCoCo with the 70 percent line gate per module,
+#   Docker), the accessibility check (Playwright Chromium), JaCoCo with the 80 percent line gate per module,
 #   Checkstyle and SpotBugs, the class-file level of every module; coverage and test counts in the job summary; HTML
 #   reports as artifacts.
 # libraries-jdk17: the Java 17 libraries (protocol, collector, both starters, verdict, replay, scenario) built and tested,
