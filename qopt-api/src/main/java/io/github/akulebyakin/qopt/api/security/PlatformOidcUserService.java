@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
+import java.util.Objects;
 
 /**
  * Browser sign-in (ADR 0019): after Spring Security has verified Keycloak's ID token, maps the identity to its
@@ -39,7 +40,7 @@ public class PlatformOidcUserService implements OAuth2UserService<OidcUserReques
 
     @Override
     public OidcUser loadUser(OidcUserRequest request) {
-        OidcUser oidcUser = delegate.loadUser(request);
+        OidcUser oidcUser = Objects.requireNonNull(delegate.loadUser(request), "OIDC user");
         IdentityClaims claims = PlatformAuthorities.claims(oidcUser.getSubject(), oidcUser.getEmail(),
                 oidcUser.getEmailVerified());
         if (claims == null) {

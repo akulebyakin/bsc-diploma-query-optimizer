@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.replay.snapshot;
 
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.model.HostConfig;
 import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import org.postgresql.Driver;
 import org.testcontainers.DockerClientFactory;
@@ -27,6 +28,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -68,6 +70,7 @@ public final class SnapshotDatabase implements AutoCloseable {
 
     private final PostgreSQLContainer container;
     private final SnapshotEvidence evidence;
+    private final Object analysisLock = new Object();
     private AnalysisDatabase analysis;
 
     private SnapshotDatabase(PostgreSQLContainer container, SnapshotEvidence evidence) {
@@ -96,7 +99,8 @@ public final class SnapshotDatabase implements AutoCloseable {
                 // fsync=off: the copy is disposable and runs are rolled back (ADR 0005 amendment)
                 .withCommand("postgres", "-c", "jit=off", "-c", "autovacuum=off",
                         "-c", "shared_buffers=" + settings.sharedBuffers(), "-c", "fsync=off")
-                .withCreateContainerCmdModifier(cmd -> cmd.withHostConfig(cmd.getHostConfig()
+                .withCreateContainerCmdModifier(cmd -> cmd.withHostConfig(Objects.requireNonNullElseGet(
+                        cmd.getHostConfig(), HostConfig::newHostConfig)
                         .withNanoCPUs((long) (settings.cpus() * 1e9))
                         .withMemory(settings.memoryBytes())
                         .withMemorySwap(settings.memoryBytes())));
@@ -276,20 +280,22 @@ public final class SnapshotDatabase implements AutoCloseable {
     }
 
     /** Read-only analysis copy for EXPLAIN (track D, wave 3); created on first call. */
-    public synchronized AnalysisDatabase analysisDatabase() throws SQLException {
-        if (analysis == null) {
-            String password = randomSecret();
-            try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
-                st.execute("create database " + ANALYSIS + " template " + TEMPLATE + " strategy = file_copy");
-                st.execute("revoke connect on database " + ANALYSIS + " from public");
-                st.execute("create role " + READER + " login nosuperuser nocreatedb nocreaterole password '" + password + "'");
-                st.execute("alter role " + READER + " set default_transaction_read_only = on");
-                st.execute("grant pg_read_all_data to " + READER);
-                st.execute("grant connect on database " + ANALYSIS + " to " + READER);
+    public AnalysisDatabase analysisDatabase() throws SQLException {
+        synchronized (analysisLock) {
+            if (analysis == null) {
+                String password = randomSecret();
+                try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+                    st.execute("create database " + ANALYSIS + " template " + TEMPLATE + " strategy = file_copy");
+                    st.execute("revoke connect on database " + ANALYSIS + " from public");
+                    st.execute("create role " + READER + " login nosuperuser nocreatedb nocreaterole password '" + password + "'");
+                    st.execute("alter role " + READER + " set default_transaction_read_only = on");
+                    st.execute("grant pg_read_all_data to " + READER);
+                    st.execute("grant connect on database " + ANALYSIS + " to " + READER);
+                }
+                analysis = new AnalysisDatabase(jdbcUrl(container, ANALYSIS), READER, password);
             }
-            analysis = new AnalysisDatabase(jdbcUrl(container, ANALYSIS), READER, password);
+            return analysis;
         }
-        return analysis;
     }
 
     /** JDBC URL of a database in the container (for tests that check which roles may connect where). */

@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.security;
 
+import java.net.URI;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -51,12 +52,16 @@ public class ProblemSecurityHandlers implements AuthenticationEntryPoint, Access
 
     private void write(HttpServletResponse response, ProblemDetail problem) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
-        if (problem.getType() != null) {
-            body.put("type", problem.getType().toString());
+        URI type = problem.getType();
+        if (type != null) {
+            body.put("type", type.toString());
         }
         body.put("title", problem.getTitle());
         body.put("status", problem.getStatus());
-        body.putAll(problem.getProperties());
+        Map<String, Object> properties = problem.getProperties();
+        if (properties != null) {
+            body.putAll(properties);
+        }
         response.setStatus(problem.getStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         json.writeValue(response.getOutputStream(), body);

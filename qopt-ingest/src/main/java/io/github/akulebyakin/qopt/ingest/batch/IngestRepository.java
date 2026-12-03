@@ -55,13 +55,13 @@ public class IngestRepository {
      */
     @Transactional
     public long store(long projectId, EventBatch batch, Instant receivedAt) {
-        Long batchId = jdbc.queryForObject("""
+        long batchId = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO ingest_batch (project_id, received_at, sent_at, protocol_version, app_name,
                                           collector_version, dropped_events, statement_count)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
                 projectId, Timestamp.from(receivedAt), new Timestamp(batch.sentAtEpochMillis()),
                 batch.protocolVersion(), batch.appName(), batch.collectorVersion(), batch.droppedEvents(),
-                batch.statements().size());
+                batch.statements().size()), "ingest_batch id");
         List<StatementEvent> statements = batch.statements();
         if (statements.isEmpty()) {
             return batchId;

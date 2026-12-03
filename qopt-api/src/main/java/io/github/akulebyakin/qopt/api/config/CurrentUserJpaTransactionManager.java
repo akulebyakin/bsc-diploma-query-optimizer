@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.api.config;
 
 import java.sql.PreparedStatement;
+import java.util.Objects;
 import java.util.Optional;
 
 import jakarta.persistence.EntityManager;
@@ -40,8 +41,9 @@ public class CurrentUserJpaTransactionManager extends JpaTransactionManager {
         if (userId.isEmpty()) {
             return;
         }
-        EntityManagerHolder holder =
-                (EntityManagerHolder) TransactionSynchronizationManager.getResource(obtainEntityManagerFactory());
+        EntityManagerHolder holder = (EntityManagerHolder) Objects.requireNonNull(
+                TransactionSynchronizationManager.getResource(obtainEntityManagerFactory()),
+                "no EntityManager bound to the transaction");
         EntityManager entityManager = holder.getEntityManager();
         // bind parameters instead of string concatenation
         entityManager.unwrap(Session.class).doWork(connection -> {

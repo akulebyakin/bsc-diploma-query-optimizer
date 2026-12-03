@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.api.error;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import io.github.akulebyakin.qopt.api.error.ProblemFactory.FieldErrorItem;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
@@ -67,7 +68,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = problems.create(ex.code(), ex.getMessage());
         ex.properties().forEach(problem::setProperty);
         if (ex.code() == ErrorCode.INTERNAL) {
-            LOG.error("Internal error, reference {}", problem.getProperties().get(ProblemFactory.REFERENCE), ex);
+            LOG.error("Internal error, reference {}", reference(problem), ex);
         }
         return ResponseEntity.status(problem.getStatus()).body(problem);
     }
@@ -97,7 +98,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
         ProblemDetail problem = problems.create(ErrorCode.INTERNAL, null);
-        LOG.error("Unhandled exception, reference {}", problem.getProperties().get(ProblemFactory.REFERENCE), ex);
+        LOG.error("Unhandled exception, reference {}", reference(problem), ex);
         return ResponseEntity.status(problem.getStatus()).body(problem);
     }
 
@@ -170,7 +171,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         problems.decorate(problem, code);
         if (statusCode.is5xxServerError()) {
             LOG.error("Server error {}, reference {}", statusCode.value(),
-                    problem.getProperties().get(ProblemFactory.REFERENCE), ex);
+                    reference(problem), ex);
         }
         return createResponseEntity(problem, headers, statusCode, request);
     }
@@ -242,5 +243,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             }
         }
         return path.toString();
+    }
+
+    private static Object reference(ProblemDetail problem) {
+        Map<String, Object> properties = problem.getProperties();
+        return properties == null ? null : properties.get(ProblemFactory.REFERENCE);
     }
 }
