@@ -17,6 +17,7 @@ import io.github.akulebyakin.qopt.migrate.testsupport.AbstractMigratedDatabaseIT
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.springframework.core.io.Resource;
@@ -207,6 +208,46 @@ class DatabaseRulesIT extends AbstractMigratedDatabaseIT {
                 .singleElement()
                 .satisfies(row -> assertThat(row).containsEntry("old_status", null)
                         .containsEntry("new_status", "UNVERIFIED"));
+    }
+
+    /**
+     * State-transition test of the recommendation life cycle (docs/database {@code recommendation_status_transition},
+     * UX spec 3.6): every change between two different statuses, 12 pairs. The start status is set with the check
+     * trigger off (as the owner, like {@code IndexRecommendationMergeMigrationIT}); the change under test runs with it
+     * on. "allowed": the row changes and a history row is written; "refused": not in the table; "guard": allowed by
+     * the table, but VERIFIED needs a finished verification with a verdict, which this row has not (the path with a
+     * verdict is {@code VerificationWorkflowIT}).
+     */
+    @ParameterizedTest(name = "{0} -> {1}: {2}")
+    @CsvSource({
+        "UNVERIFIED, VERIFIED,   guard", "UNVERIFIED, ACCEPTED,   refused", "UNVERIFIED, REJECTED,   allowed",
+        "VERIFIED,   UNVERIFIED, refused", "VERIFIED,   ACCEPTED,   allowed", "VERIFIED,   REJECTED,   allowed",
+        "ACCEPTED,   UNVERIFIED, refused", "ACCEPTED,   VERIFIED,   guard", "ACCEPTED,   REJECTED,   refused",
+        "REJECTED,   UNVERIFIED, allowed", "REJECTED,   VERIFIED,   refused", "REJECTED,   ACCEPTED,   refused"})
+    void recommendationStatusFollowsOnlyTheAllowedTransitions(String from, String to, String outcome) {
+        long id = setUpProject("petclinic").recommendation();
+        adminJdbc.execute("ALTER TABLE recommendation DISABLE TRIGGER recommendation_status_check");
+        try {
+            adminJdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", from, id);
+        } finally {
+            adminJdbc.execute("ALTER TABLE recommendation ENABLE TRIGGER recommendation_status_check");
+        }
+        String history = "SELECT count(*) FROM recommendation_status_history WHERE recommendation_id = ? "
+                + "AND old_status = ? AND new_status = ?";
+
+        if ("allowed".equals(outcome)) {
+            assertThat(adminJdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", to, id)).isOne();
+            assertThat(adminJdbc.queryForObject(history, Long.class, id, from, to)).isOne();
+        } else {
+            assertThatThrownBy(() -> adminJdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", to, id))
+                    .rootCause().isInstanceOf(SQLException.class)
+                    .hasMessageContaining("refused".equals(outcome) ? "is not allowed"
+                            : "VERIFIED requires a finished verification with a verdict")
+                    .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("23514");
+            assertThat(adminJdbc.queryForObject("SELECT status FROM recommendation WHERE id = ?", String.class, id))
+                    .isEqualTo(from);
+            assertThat(adminJdbc.queryForObject(history, Long.class, id, from, to)).isZero();
+        }
     }
 
     @Test
