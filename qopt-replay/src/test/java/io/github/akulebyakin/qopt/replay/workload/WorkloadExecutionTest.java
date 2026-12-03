@@ -193,7 +193,7 @@ class WorkloadExecutionTest {
         PreparedStatement explain = mock(PreparedStatement.class);
         when(explain.executeQuery()).thenAnswer(inv -> rows(new String[] {"QUERY PLAN"}, new String[] {"json"},
                 new Object[][] {{"[{\"Plan\": {}}]"}}));
-        when(c.prepareStatement(org.mockito.ArgumentMatchers.startsWith("explain (format json) ")))
+        when(c.prepareStatement(org.mockito.ArgumentMatchers.startsWith("explain (analyze, buffers, format json) ")))
                 .thenReturn(explain);
         // getString is used for the plan text
         when(explain.executeQuery()).thenAnswer(inv -> {
@@ -267,7 +267,7 @@ class WorkloadExecutionTest {
             when(rs.getString(1)).thenReturn("[{}]");
             return rs;
         });
-        when(c.prepareStatement("explain (format json) select 1 where ? = 1")).thenReturn(explain);
+        when(c.prepareStatement("explain (analyze, buffers, format json) select 1 where ? = 1")).thenReturn(explain);
         SynthesizedStatement a = new SynthesizedStatement("select 1 where ? = 1",
                 List.of(new Object[] {7}, new Object[] {8}), List.of(), List.of(), "a");
 

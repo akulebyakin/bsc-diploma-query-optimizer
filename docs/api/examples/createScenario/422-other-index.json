@@ -1,0 +1,12 @@
+{
+  "summary" : "The document names another index than the suggestion",
+  "value" : {
+    "detail" : "the scenario is not valid for this suggestion",
+    "instance" : "/api/v1/suggestions/2/scenarios",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "INVALID_SCENARIO",
+    "reference" : "BD1F-4376",
+    "scenarioErrors" : [ "change.ddl differs from the suggestion's index: CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)" ]
+  }
+}

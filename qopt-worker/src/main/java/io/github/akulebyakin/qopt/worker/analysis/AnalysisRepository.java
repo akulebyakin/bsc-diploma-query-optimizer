@@ -19,6 +19,9 @@ import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.replay.params.ColumnInference;
+import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -60,6 +63,8 @@ public class AnalysisRepository {
     private static final String WINDOW = " AND (?::timestamptz IS NULL OR started_at >= ?)";
     // the shared contract of orm_changes (ADR 0033); strict like qopt-api, so that a drift of the format fails here too
     private static final TypeReference<List<OrmChange>> ORM_CHANGES = new TypeReference<>() {
+    };
+    private static final TypeReference<List<ParamShape>> SHAPES = new TypeReference<>() {
     };
 
     private final JdbcTemplate jdbc;
@@ -179,13 +184,15 @@ public class AnalysisRepository {
                 SELECT (p->>'index')::int,
                        count(*) FILTER (WHERE (p->>'trailingWildcard')::boolean
                                           AND NOT (p->>'leadingWildcard')::boolean),
-                       count(*)
+                       count(*),
+                       count(*) FILTER (WHERE (p->>'leadingWildcard')::boolean)
                 FROM """ + STATEMENTS + """
                  s, jsonb_array_elements(s.params) p
                 WHERE s.project_id = ? AND s.fingerprint = ?""" + WINDOW + """
 
                 GROUP BY 1""",
-                (RowCallbackHandler) rs -> counts.put(rs.getInt(1), new long[] {rs.getLong(2), rs.getLong(3)}),
+                (RowCallbackHandler) rs -> counts.put(rs.getInt(1),
+                        new long[] {rs.getLong(2), rs.getLong(3), rs.getLong(4)}),
                 projectId, fingerprint, ts(since), ts(since));
         return new IndexAdvisor.LikeShapes(counts);
     }
@@ -245,13 +252,22 @@ public class AnalysisRepository {
                 projectId, snapshotId, Timestamp.from(run.startedAt()), Timestamp.from(run.finishedAt()), run.statements(),
                 run.requests(), run.nPlusOneThreshold(), run.fullScanRowThreshold(), run.fullScanStatus(),
                 run.fullScanNote(), run.plansExplained(), run.plansFailed());
-        // CREATE_INDEX: the draft with the largest total time of each DDL is the primary problem (ADR 0034)
+        // CREATE_INDEX: the primary problem of each DDL is the draft with the largest total time among those whose
+        // statement a verification can replay, else among all (ADR 0034, amended by ADR 0041)
+        Map<ProblemDraft, Boolean> replayable = new IdentityHashMap<>();
         Map<String, ProblemDraft> primaryByDdl = new HashMap<>();
         for (ProblemDraft draft : drafts) {
             for (Recommendation r : draft.recommendations()) {
                 if (r.isIndex()) {
-                    primaryByDdl.merge(r.indexDdl(), draft, (a, b) ->
-                            b.problem().totalDurationNanos() > a.problem().totalDurationNanos() ? b : a);
+                    replayable.computeIfAbsent(draft, d -> replayable(projectId, r.beforeSql()));
+                    primaryByDdl.merge(r.indexDdl(), draft, (a, b) -> {
+                        boolean ra = replayable.get(a);
+                        boolean rb = replayable.get(b);
+                        if (ra != rb) {
+                            return rb ? b : a;
+                        }
+                        return b.problem().totalDurationNanos() > a.problem().totalDurationNanos() ? b : a;
+                    });
                 }
             }
         }
@@ -287,9 +303,10 @@ public class AnalysisRepository {
                 Problem.FullScan f = p.fullScan();
                 jdbc.update("""
                         INSERT INTO full_scan_evidence (problem_id, analysis_run_id, table_schema, table_name,
-                                                        table_rows, plan_rows, scan_filter)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                        problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter());
+                                                        table_rows, plan_rows, scan_filter, no_suggestion_reason)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter(),
+                        f.noSuggestionReason());
             }
             problemIds.put(draft, problemId);
         }
@@ -332,6 +349,32 @@ public class AnalysisRepository {
         jdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", status, recommendationId);
     }
 
+    /**
+     * Whether a verification can replay the statement: its placeholders match the parameter shapes of its most
+     * frequent recorded execution, the newest on a tie (the shapes {@code ReplaySpecs} reads and the check
+     * {@link ParameterSynthesizer#plan} makes first). A statement with an inline literal masked by the collector has
+     * one shape more than placeholders and is refused (ADR 0041).
+     */
+    boolean replayable(long projectId, String sql) {
+        List<String> params = jdbc.queryForList("""
+                SELECT e.params::text
+                FROM statement_event e
+                JOIN statement_text t ON t.id = e.statement_text_id
+                WHERE e.project_id = ? AND t.normalized_sql = ?
+                GROUP BY e.params
+                ORDER BY count(*) DESC, max(e.id) DESC
+                LIMIT 1""", String.class, projectId, sql);
+        if (params.isEmpty() || params.getFirst() == null) {
+            return false;
+        }
+        try {
+            int shapes = json.readValue(params.getFirst(), SHAPES).size();
+            return ColumnInference.infer(sql).bindings().size() == shapes;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** Upserts a recommendation with its detail row; returns its id. */
     private long saveRecommendation(long projectId, long problemId, String problemKey, Problem p, Recommendation r) {
         long id = Objects.requireNonNull(jdbc.queryForObject("""
@@ -341,7 +384,8 @@ public class AnalysisRepository {
                 ON CONFLICT (project_id, recommendation_key) DO UPDATE SET problem_id = EXCLUDED.problem_id,
                     summary = EXCLUDED.summary, before_sql = EXCLUDED.before_sql
                 RETURNING id""", Long.class,
-                projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql()), "recommendation id");
+                projectId, problemId, r.key(problemKey), r.kind(), r.summary(), r.beforeSql()),
+                "the upsert of the recommendation returned no id");
         if (Recommendation.CREATE_INDEX.equals(r.kind())) {
             jdbc.update("""
                     INSERT INTO index_recommendation (recommendation_id, table_schema, table_name, index_ddl)
@@ -434,7 +478,8 @@ public class AnalysisRepository {
                        v.class_name AS location_class, v.method_name AS location_method,
                        v.line_number AS location_line,
                        pf.fingerprint_sql AS parent_sql, n.repeat_max, n.repeat_median, n.affected_requests,
-                       s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter
+                       s.table_schema, s.table_name, s.table_rows, s.plan_rows, s.scan_filter,
+                       s.no_suggestion_reason
                 FROM v_problem_list v
                 JOIN problem p ON p.id = v.problem_id
                 JOIN query_fingerprint f ON f.id = p.fingerprint_id
@@ -487,7 +532,8 @@ public class AnalysisRepository {
                     rs.getDouble("repeat_median"), rs.getInt("affected_requests"));
         } else {
             f = new Problem.FullScan(rs.getString("table_schema"), rs.getString("table_name"),
-                    rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"));
+                    rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"),
+                    rs.getString("no_suggestion_reason"));
         }
         return new Problem(rs.getLong("id"), type, rs.getString("status"), rs.getString("endpoint"),
                 rs.getString("fingerprint"), rs.getString("statement_sql"), rs.getLong("calls"),

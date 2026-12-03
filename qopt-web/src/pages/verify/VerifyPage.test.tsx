@@ -188,4 +188,54 @@ describe('VerifyPage (SCR-07, SC2.3, SC2.4)', () => {
     renderApp('/projects/1/suggestions/206/verify', { as: 'admin@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();
   });
+
+  describe('scenario (ADR 0042)', () => {
+    it('stores an edited scenario as version 1, selects it and starts with its runs', async () => {
+      const user = await openVerify('developer@example.org', 201);
+      await user.click(await screen.findByRole('button', { name: 'Edit scenario' }));
+      const editor = screen.getByRole('textbox', { name: 'Scenario document (JSON)' });
+      await waitFor(() => expect((editor as HTMLTextAreaElement).value).toContain('"measuredRuns": 10'));
+      const edited = (editor as HTMLTextAreaElement).value.replace(
+        '"measuredRuns": 10',
+        '"measuredRuns": 20',
+      );
+      await user.clear(editor);
+      await user.click(editor);
+      await user.paste(edited);
+      await user.type(screen.getByRole('textbox', { name: 'Name (optional)' }), 'twenty runs');
+      await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Scenario editor' })).toBeNull());
+      expect(screen.getByLabelText<HTMLSelectElement>('Scenario').selectedOptions[0]?.textContent).toMatch(
+        /^Version 1: twenty runs/,
+      );
+      expect(screen.getByText('Runs per variant: 20 (from version 1)')).toBeInTheDocument();
+      expect(screen.queryByRole('spinbutton', { name: 'Runs per variant' })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'Start verification' }));
+      await waitFor(() => expect(db.verifications.at(-1)?.repetitions).toBe(20));
+    });
+
+    it('lists the messages of a refused document and keeps the editor open', async () => {
+      const user = await openVerify('developer@example.org', 201);
+      await user.click(await screen.findByRole('button', { name: 'Edit scenario' }));
+      const editor = screen.getByRole('textbox', { name: 'Scenario document (JSON)' });
+      await user.clear(editor);
+      await user.click(editor);
+      await user.paste('{"schemaVersion": 2}');
+      await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+      expect(await screen.findByText('schemaVersion: must be 1')).toBeInTheDocument();
+      await user.clear(editor);
+      await user.type(editor, 'not json');
+      await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+      expect(await screen.findByText('The document is not valid JSON.')).toBeInTheDocument();
+      expect(db.scenarios[201]).toBeUndefined();
+    });
+
+    it('says how to get a draft when the suggestion was never verified', async () => {
+      const user = await openVerify();
+      await user.click(await screen.findByRole('button', { name: 'Edit scenario' }));
+      expect(screen.getByText(/No draft yet/)).toBeInTheDocument();
+    });
+  });
 });

@@ -221,11 +221,5 @@
             "count": 348434,
             "rate": 1087.8014658683535
         }
-    },
-    "setup_data": {
-        "token": {
-            "at": 1795605140990,
-            "value": "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJyU1dfQnB2b2tIdUZVUks5dEZJdkJybzJEVDRLdWo1alQ2eFJEd054Y25nIn0.eyJleHAiOjE3OTU2MDU0NDAsImlhdCI6MTc5NTYwNTE0MCwianRpIjoidHJydGNjOjgzY2Q0ZDEzLWU1NjctNmRlNC0zYTAyLTgxMzYwNzUzMTk5MCIsImlzcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6MzgwODkvcmVhbG1zL3FvcHQiLCJzdWIiOiJmNmZiYjIwMy0zNTMyLTQzZTAtYjMyYy04Zjk0ODZkNjg2ZGQiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJxb3B0LXNjcmlwdHMiLCJhY3IiOiIxIiwic2NvcGUiOiIiLCJjbGllbnRIb3N0IjoiMTcyLjE4LjAuMSIsImNsaWVudEFkZHJlc3MiOiIxNzIuMTguMC4xIiwiY2xpZW50X2lkIjoicW9wdC1zY3JpcHRzIn0.PRLxo7JlqT_LD9XRiGB6nS360gn8KkKbiZ_sSu4IKYH-dzLZdGLnmwd2ZS3IMLPTZdSD9hPg0bbUw21_yoUwiQgjkSH-bosFLOXuiciz0D_rQJSIPNR6tDtEA8oR2S-Behc2HfHzEXSZbfg840gvG2-8mB7vR4HFyseEVqAQFJfujd1jHn8SfkgXeEv94tTvsPmm2JWxXmkFzdVWBGi3K1xbxjA4C0hLeAgJFDhBFZpxZVDid991I8DklzCfZezR26l-JWDRXht4vOUZ5TioXyis_H7AD8pJZTjpe-j7N_rcsynQTH5U3vp1wfRNQgnFBf3tFdMWbpmQtvBBHdGO_Q"
-        }
     }
 }

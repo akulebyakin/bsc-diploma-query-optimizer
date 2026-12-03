@@ -93,3 +93,10 @@ GRANT SELECT, INSERT ON recommendation_problem TO svc_worker;
 GRANT SELECT ON recommendation_problem TO svc_api;
 REVOKE UPDATE ON recommendation FROM svc_worker;
 GRANT UPDATE (problem_id, summary, before_sql, status) ON recommendation TO svc_worker;
+-- AI assistant answers and their recommendations, append-only evidence (V22, ADR 0027)
+GRANT SELECT, INSERT ON assistant_answer, assistant_recommendation TO svc_worker;
+GRANT SELECT ON assistant_answer, assistant_recommendation TO svc_api;
+
+-- stored scenario versions of a suggestion, append-only (V23, ADR 0042)
+GRANT SELECT, INSERT ON scenario_version TO svc_api;
+GRANT SELECT ON scenario_version TO svc_worker;

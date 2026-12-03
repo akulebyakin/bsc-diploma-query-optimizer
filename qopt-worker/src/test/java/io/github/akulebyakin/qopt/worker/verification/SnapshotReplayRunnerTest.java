@@ -130,4 +130,53 @@ class SnapshotReplayRunnerTest {
         assertThatThrownBy(() -> runner.run(spec, Path.of("/nowhere/a.dump")))
                 .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("a.dump");
     }
+
+    static final String INDEX_DOC = """
+            {"schemaVersion": 1, "snapshot": {"file": "x.dump"},
+             "change": {"kind": "CREATE_INDEX", "ddl": "%s",
+                        "statements": [{"sql": "select c from t where c = ?",
+                                        "shapes": [{"index": 1, "jdbcType": "INTEGER", "isNull": false,
+                                                    "length": "NOT_APPLICABLE", "leadingWildcard": false,
+                                                    "trailingWildcard": false}]}]},
+             "measurement": {"measuredRuns": 12}}""";
+
+    static ReplaySpec indexWithScenario(String scenarioDdl) {
+        return new ReplaySpec(1, "CREATE_INDEX", "CREATE INDEX i ON t (c)", "select c from t where c = ?", List.of(),
+                "a.dump", 10, 3, 1L, 2L).withScenario(7, INDEX_DOC.formatted(scenarioDdl));
+    }
+
+    @Test
+    void storedScenarioOfTheSuggestionIsRead() {
+        assertThat(SnapshotReplayRunner.storedScenario(indexWithScenario("CREATE INDEX i ON t (c)"))
+                .measurement().measuredRuns()).isEqualTo(12);
+    }
+
+    @Test
+    void storedScenarioWithAnotherIndexIsRefused() {
+        assertThatThrownBy(() -> SnapshotReplayRunner.storedScenario(indexWithScenario("CREATE INDEX j ON t (c)")))
+                .isInstanceOf(ReplayRefusedException.class)
+                .hasMessage("stored scenario version 7 describes another change than the suggestion: index DDL");
+    }
+
+    @Test
+    void storedScenarioThatIsNoLongerValidIsRefused() {
+        ReplaySpec spec = new ReplaySpec(1, "CREATE_INDEX", "CREATE INDEX i ON t (c)", "select c from t where c = ?",
+                List.of(), "a.dump", 10, 3, 1L, 2L).withScenario(7, "{\"schemaVersion\": 2}");
+        assertThatThrownBy(() -> SnapshotReplayRunner.storedScenario(spec))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageStartingWith("stored scenario version 7 is not valid");
+    }
+
+    @Test
+    void storedScenarioOfAnotherKindIsRefused() {
+        ReplaySpec spec = nPlusOne(fix(PETS, "select v from visits v where v.pet_id in ({ids})", null))
+                .withScenario(7, INDEX_DOC.formatted("CREATE INDEX i ON t (c)"));
+        assertThatThrownBy(() -> SnapshotReplayRunner.storedScenario(spec))
+                .hasMessageContaining("kind CREATE_INDEX instead of N_PLUS_ONE_FIX");
+    }
+
+    @Test
+    void scenarioVersionNeedsItsDocument() {
+        assertThatThrownBy(() -> new ReplaySpec(1, "CREATE_INDEX", null, null, null, "a.dump", 10, 3, 1L, 2L, 0, 0, 0,
+                null, 7L, null)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

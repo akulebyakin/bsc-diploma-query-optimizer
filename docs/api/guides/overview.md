@@ -67,7 +67,7 @@ flowchart TB
 
 | Service | Owns | Reads / writes | Database role |
 |---|---|---|---|
-| `qopt-api` | the 27 operations of the web API | projects, problems, suggestions, verifications, users (JPA); sessions and caches in Redis | `qopt_api` |
+| `qopt-api` | the 29 operations of the web API | projects, problems, suggestions, verifications, users (JPA); sessions and caches in Redis | `qopt_api` |
 | `qopt-ingest` | `POST /api/v1/ingest/batches` | statement batches (JDBC); key cache in Redis | `qopt_ingest` |
 | `qopt-worker` | no HTTP API | analysis runs, problems, suggestions, verification runs and measurements | `qopt_worker` |
 | `qopt-migrate` | no HTTP API | the schema (Flyway), then exits | `app_admin` |

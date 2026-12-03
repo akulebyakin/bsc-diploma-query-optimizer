@@ -1,0 +1,9 @@
+{
+  "summary" : "Run stored version 1; its runs and seeds are used",
+  "value" : {
+    "repetitions" : 10,
+    "scenarioVersionId" : 1,
+    "snapshotId" : 1,
+    "workloadId" : "GET /owners|7d"
+  }
+}

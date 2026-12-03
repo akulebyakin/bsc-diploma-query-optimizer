@@ -114,6 +114,19 @@ class VerificationWorkflowIT extends AbstractWorkerIT {
                 FROM verification_run WHERE id = ?""", s.verification());
         assertThat(run).containsEntry("ordered", true).containsEntry("repetitions", 10).containsEntry("evidence", true);
         assertThat((String) run.get("image_digest")).startsWith("sha256:");
+        // ADR 0026: the stored scenario is a valid document of qopt-scenario that reruns this replay headless
+        String scenarioJson = jdbc.queryForObject("SELECT evidence -> 'scenario' FROM verification_run WHERE id = ?",
+                String.class, s.verification());
+        io.github.akulebyakin.qopt.scenario.Scenario scenario;
+        try {
+            scenario = io.github.akulebyakin.qopt.scenario.ScenarioReader.read(scenarioJson);
+        } catch (io.github.akulebyakin.qopt.scenario.InvalidScenarioException e) {
+            throw new AssertionError(String.join("; ", e.problems()), e);
+        }
+        assertThat(scenario.kind()).isEqualTo("CREATE_INDEX");
+        assertThat(scenario.index().ddl()).isEqualTo(INDEX_DDL);
+        assertThat(scenario.snapshotFile()).isEqualTo("shop.dump");
+        assertThat(scenario.measurement().measuredRuns()).isEqualTo(10);
         // the container memory of qopt-worker.yml (1 GB on the VM), recorded with the result
         assertThat(run).containsEntry("memory_limit_mb", 1024);
         assertThat(jdbc.queryForObject("""
@@ -133,6 +146,76 @@ class VerificationWorkflowIT extends AbstractWorkerIT {
                     assertThat(e.status()).isEqualTo(VerificationStatus.DONE);
                     assertThat(e.projectId()).isEqualTo(s.project());
                 }));
+    }
+
+    /**
+     * A stored scenario version of the suggestion (ADR 0042), referenced by the job as the API stores it, with the
+     * given index DDL; settings that differ from the defaults so that the test can see they were applied.
+     */
+    private long storeScenario(Setup s, String ddl) {
+        long recommendation = jdbc.queryForObject("SELECT recommendation_id FROM verification_run WHERE id = ?",
+                Long.class, s.verification());
+        String document = """
+                {"schemaVersion": 1, "name": "fewer parameter sets, wider neutral zone",
+                 "snapshot": {"file": "ignored.dump"},
+                 "change": {"kind": "CREATE_INDEX", "ddl": "%s",
+                            "statements": [{"sql": "%s",
+                                            "shapes": [{"index": 1, "jdbcType": "VARCHAR", "isNull": false,
+                                                        "length": "UP_TO_8", "leadingWildcard": false,
+                                                        "trailingWildcard": true}]}]},
+                 "measurement": {"measuredRuns": 12, "warmupRuns": 1, "orderSeed": 99},
+                 "synthesis": {"seed": 5, "parameterSets": 5},
+                 "container": {"cpus": 1, "memoryMb": 1024},
+                 "verdict": {"neutralLower": 0.9, "neutralUpper": 1.1}}"""
+                .formatted(ddl, TestBatches.OWNERS_SQL);
+        // as the API would store it: the worker role may only read scenario versions (V23)
+        long version = adminJdbc.queryForObject("""
+                INSERT INTO scenario_version (project_id, recommendation_id, version, document, document_sha256)
+                VALUES (?, ?, 1, ?::jsonb, repeat('0', 64)) RETURNING id""", Long.class, s.project(), recommendation,
+                document);
+        adminJdbc.update("UPDATE verification_run SET scenario_version_id = ?, repetitions = 12, warmup_runs = 1, "
+                + "order_seed = 99, synthesis_seed = 5 WHERE id = ?", version, s.verification());
+        return version;
+    }
+
+    @Test
+    void storedScenarioVersionIsReplayedWithItsSettings() {
+        Setup s = setUp("CREATE_INDEX", INDEX_DDL);
+        long version = storeScenario(s, INDEX_DDL);
+
+        request(s);
+
+        assertThat(awaitFinalStatus(s.verification())).as("final status, reason: %s",
+                jdbc.queryForObject("SELECT failure_reason FROM verification_run WHERE id = ?", String.class,
+                        s.verification())).isEqualTo("DONE");
+        assertThat(jdbc.queryForMap("""
+                SELECT repetitions, warmup_runs, order_seed, synthesis_seed, cpu_limit::text AS cpu,
+                       (evidence ->> 'scenarioVersionId')::bigint AS version,
+                       (evidence -> 'scenario' -> 'verdict' ->> 'neutralLower')::text AS lower,
+                       evidence -> 'scenario' -> 'snapshot' ->> 'file' AS file,
+                       evidence -> 'synthesis' ->> 'parameterSets' AS sets
+                FROM verification_run WHERE id = ?""", s.verification()))
+                .containsEntry("repetitions", 12).containsEntry("warmup_runs", 1).containsEntry("order_seed", 99L)
+                .containsEntry("synthesis_seed", 5L).containsEntry("cpu", "1.00").containsEntry("version", version)
+                .containsEntry("lower", "0.9").containsEntry("file", "shop.dump").containsEntry("sets", "5");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM verification_measurement WHERE verification_run_id = ? AND NOT is_warmup""",
+                Long.class, s.verification())).isEqualTo(24L);
+    }
+
+    @Test
+    void storedScenarioVersionWithAnotherIndexIsRefused() {
+        Setup s = setUp("CREATE_INDEX", INDEX_DDL);
+        storeScenario(s, "CREATE INDEX owners_other_idx ON owners (last_name)");
+
+        request(s);
+
+        assertThat(awaitFinalStatus(s.verification())).isEqualTo("REFUSED");
+        assertThat(jdbc.queryForObject("SELECT failure_reason FROM verification_run WHERE id = ?", String.class,
+                s.verification())).contains("describes another change than the suggestion: index DDL");
+        assertThat(jdbc.queryForObject("SELECT r.status FROM recommendation r JOIN verification_run v"
+                + " ON v.recommendation_id = r.id WHERE v.id = ?", String.class, s.verification()))
+                .isEqualTo("UNVERIFIED");
     }
 
     @Test

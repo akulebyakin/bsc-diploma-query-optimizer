@@ -1,0 +1,62 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.period {
+  margin-bottom: var(--spacing-16);
+}
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-24);
+}
+
+.report h2 {
+  margin: 0 0 var(--spacing-8);
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--spacing-12);
+  margin: 0;
+}
+
+.count {
+  padding: var(--spacing-12);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+}
+
+.count dt {
+  color: var(--color-text-secondary);
+}
+
+.count dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: var(--spacing-4) 0 0;
+}
+
+.total {
+  font: var(--type-metric);
+}
+
+.split,
+.note {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+/* Printed (or saved as PDF from the print dialog): only the report, no navigation or buttons (ADR 0045). */
+@media print {
+  .actions,
+  .period {
+    display: none;
+  }
+}

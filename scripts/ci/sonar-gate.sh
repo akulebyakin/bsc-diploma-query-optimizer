@@ -8,8 +8,8 @@
 #    history, so the built-in gate (conditions on new code only) would always pass.
 # 3. Runs the analysis with the Maven Sonar plugin. Run `./mvnw verify` before: the analysis reads the compiled
 #    classes and the JaCoCo XML reports (unit and integration tests merged per module).
-# 4. Waits for the background task, reads the gate status from the SonarQube API, prints every condition and exits 1
-#    when the status is ERROR.
+# 4. Waits for the background task, reads the gate status from the SonarQube API, prints every condition and the open
+#    bugs and vulnerabilities (rule, file, line) and exits 1 when the status is ERROR.
 #
 # Gate conditions (thresholds are proposals, ADR 0024): coverage (lines and branches, Sonar's "coverage") at least
 # 80 percent; duplicated lines at most 3 percent; reliability and security rating A (no bug or vulnerability worse than
@@ -185,6 +185,9 @@ read_gate() {
   api GET "/api/qualitygates/project_status?analysisId=${analysis_id}" >"$REPORT_DIR/project_status.json"
   api GET "/api/measures/component?component=${PROJECT_KEY}&metricKeys=coverage,line_coverage,branch_coverage,duplicated_lines_density,bugs,vulnerabilities,code_smells,reliability_rating,security_rating,ncloc" \
     >"$REPORT_DIR/measures.json"
+  # the open bugs and vulnerabilities behind the two ratings, so that a red gate can be fixed from the CI artifact
+  api GET "/api/issues/search?componentKeys=${PROJECT_KEY}&types=BUG,VULNERABILITY&resolved=false&ps=500" \
+    >"$REPORT_DIR/issues.json" || echo '{"issues":[]}' >"$REPORT_DIR/issues.json"
 
   python3 - "$REPORT_DIR" "$GATE" <<'PY' | tee "$REPORT_DIR/summary.md"
 import json, sys
@@ -203,6 +206,15 @@ print("| Measure | Value |")
 print("|---|---|")
 for m in sorted(measures, key=lambda m: m["metric"]):
     print(f"| {m['metric']} | {m.get('value', '-')} |")
+issues = json.load(open(f"{report_dir}/issues.json")).get("issues", [])
+if issues:
+    print()
+    print("| Type | Severity | Rule | Location | Message |")
+    print("|---|---|---|---|---|")
+    for i in sorted(issues, key=lambda i: (i.get("type", ""), i["component"], i.get("line", 0))):
+        where = i["component"].split(":", 1)[-1] + (f":{i['line']}" if "line" in i else "")
+        message = i.get("message", "").replace("|", "\\|")
+        print(f"| {i.get('type', '-')} | {i.get('severity', '-')} | {i['rule']} | {where} | {message} |")
 PY
   GATE_STATUS="$(json "d['projectStatus']['status']" <"$REPORT_DIR/project_status.json")"
 }

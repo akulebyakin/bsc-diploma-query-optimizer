@@ -329,10 +329,13 @@ CREATE TABLE full_scan_evidence (
     table_rows      double precision NOT NULL CHECK (table_rows >= 0),  -- planner estimate
     plan_rows       double precision NOT NULL CHECK (plan_rows >= 0),
     scan_filter     text,
+    no_suggestion_reason text CHECK (btrim(no_suggestion_reason) <> ''),  -- why no index was proposed (V21)
     PRIMARY KEY (problem_id, analysis_run_id),
     FOREIGN KEY (problem_id, analysis_run_id) REFERENCES problem_detection (problem_id, analysis_run_id) ON DELETE CASCADE
 );
 COMMENT ON TABLE full_scan_evidence IS 'Details of a full table scan detection (one-to-one with problem_detection)';
+COMMENT ON COLUMN full_scan_evidence.no_suggestion_reason IS
+    'Why the analysis proposed no index for this scan; NULL when it proposed one';
 
 -- =====================================================================================================
 -- Block 6. Recommendations (US3.1-US3.4)
@@ -414,6 +417,42 @@ CREATE INDEX recommendation_problem_problem_idx ON recommendation_problem (probl
 COMMENT ON TABLE recommendation_problem IS
     'Further problems one recommendation addresses besides its primary problem (ADR 0034); append-only';
 
+-- AI assistant answers and the recommendations they produced (V22, ADR 0027)
+CREATE TABLE assistant_answer (
+    id              bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id      bigint       NOT NULL,
+    problem_id      bigint       NOT NULL,
+    provider        varchar(50)  NOT NULL CHECK (btrim(provider) <> ''),
+    model           varchar(200),
+    prompt_sha256   char(64)     NOT NULL CHECK (prompt_sha256 ~ '^[0-9a-f]{64}$'),
+    input_tokens    integer      CHECK (input_tokens >= 0),
+    output_tokens   integer      CHECK (output_tokens >= 0),
+    outcome         varchar(20)  NOT NULL CHECK (outcome IN ('USED', 'NO_ANSWER', 'INVALID', 'UNSAFE')),
+    outcome_note    text,
+    answer          jsonb,
+    answered_at     timestamptz  NOT NULL DEFAULT now(),
+    CONSTRAINT assistant_answer_problem_fk FOREIGN KEY (problem_id, project_id)
+        REFERENCES problem (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT assistant_answer_id_project_uq UNIQUE (id, project_id)
+);
+CREATE INDEX assistant_answer_problem_prompt_idx ON assistant_answer (problem_id, prompt_sha256);
+COMMENT ON TABLE assistant_answer IS
+    'Answer of the AI assistant for one problem (ADR 0027): provider, model, prompt hash, tokens, outcome; append-only';
+
+CREATE TABLE assistant_recommendation (
+    answer_id         bigint NOT NULL,
+    recommendation_id bigint NOT NULL,
+    project_id        bigint NOT NULL,
+    CONSTRAINT assistant_recommendation_pk PRIMARY KEY (answer_id, recommendation_id),
+    CONSTRAINT assistant_recommendation_answer_fk FOREIGN KEY (answer_id, project_id)
+        REFERENCES assistant_answer (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT assistant_recommendation_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
+        REFERENCES recommendation (id, project_id) ON DELETE CASCADE
+);
+CREATE INDEX assistant_recommendation_recommendation_idx ON assistant_recommendation (recommendation_id);
+COMMENT ON TABLE assistant_recommendation IS
+    'Recommendations an assistant answer produced (ADR 0027); append-only';
+
 CREATE TABLE recommendation_status_history (
     id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     recommendation_id  bigint      NOT NULL REFERENCES recommendation (id) ON DELETE CASCADE,
@@ -430,6 +469,24 @@ COMMENT ON TABLE recommendation_status_history IS 'Append-only history of status
 -- =====================================================================================================
 -- Block 7. Verification by replay (US4.1, US4.2, US5.2, ADR 0005, ADR 0006)
 -- =====================================================================================================
+CREATE TABLE scenario_version (
+    id                 bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id         bigint      NOT NULL,
+    recommendation_id  bigint      NOT NULL,
+    version            integer     NOT NULL CHECK (version >= 1),
+    name               varchar(200) CHECK (name IS NULL OR btrim(name) <> ''),
+    document           jsonb       NOT NULL CHECK (jsonb_typeof(document) = 'object'),
+    document_sha256    char(64)    NOT NULL CHECK (document_sha256 ~ '^[0-9a-f]{64}$'),
+    created_by_user_id bigint      REFERENCES user_account (id) ON DELETE SET NULL,
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT scenario_version_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
+        REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
+    CONSTRAINT scenario_version_number_uq UNIQUE (recommendation_id, version),
+    CONSTRAINT scenario_version_id_recommendation_uq UNIQUE (id, recommendation_id)
+);
+COMMENT ON TABLE scenario_version IS
+    'Stored version of the verification scenario of one suggestion (ADR 0026, ADR 0042); append-only';
+
 CREATE TABLE verification_run (
     id                   bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id           bigint       NOT NULL,
@@ -452,11 +509,15 @@ CREATE TABLE verification_run (
     failure_reason       text,
     -- remaining replay evidence (bindings, notes, server settings); JSON object, structure in data dictionary
     evidence             jsonb        NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(evidence) = 'object'),
+    -- stored scenario the job ran (V23, ADR 0042); NULL for a job with the defaults
+    scenario_version_id  bigint,
     CONSTRAINT verification_run_id_project_uq UNIQUE (id, project_id),
     CONSTRAINT verification_run_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
         REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
     CONSTRAINT verification_run_snapshot_fk FOREIGN KEY (snapshot_id, project_id)
         REFERENCES database_snapshot (id, project_id),
+    CONSTRAINT verification_run_scenario_version_fk FOREIGN KEY (scenario_version_id, recommendation_id)
+        REFERENCES scenario_version (id, recommendation_id),
     CHECK (started_at IS NULL OR started_at >= requested_at),
     CHECK (finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at)),
     CHECK (status NOT IN ('FAILED', 'REFUSED') OR failure_reason IS NOT NULL),
@@ -472,6 +533,8 @@ CREATE INDEX verification_run_snapshot_idx ON verification_run (snapshot_id);
 CREATE INDEX verification_run_project_requested_idx ON verification_run (project_id, requested_at DESC);
 -- the job worker picks the oldest waiting job
 CREATE INDEX verification_run_queue_idx ON verification_run (requested_at) WHERE status = 'QUEUED';
+CREATE INDEX verification_run_scenario_version_idx ON verification_run (scenario_version_id)
+    WHERE scenario_version_id IS NOT NULL;
 
 CREATE TABLE verification_measurement (
     id                  bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -518,13 +518,18 @@ One index can address several problems (ADR 0034): its card appears under each o
 | Expected effect | "21 -> 8 queries per request (estimate, not a measurement)" | Shown only when an estimate exists | - |
 | Workload (select) | "Recorded requests of GET /owners, last 24 hours - 1,840 requests, values hidden" | Required; must contain at least 1 request of the query | ERR-07 |
 | Database copy (select) | "petclinic-copy, 2026-10-29 - 0.8 GB" | Required; options only from this project | V-09; none registered: ERR-05 |
-| Runs per variant (number with - and + buttons) | 10 | Whole number from 10 to 50; default 10 | V-07, V-08; hint "More runs give a more certain result but take longer." |
+| Scenario (select) | "Default settings", or "Version 2: twenty runs, 30 Nov 2026" | Default settings preselected; options are the suggestion's stored versions (ADR 0042) | - |
+| Edit scenario (button, DEVELOPER, TECH_LEAD, DBA) | Opens a JSON editor with the selected version, else the scenario of the last verification; "Save as new version" stores it and selects it | The server checks the schema and that the change is the suggestion's | The server's messages as a list; without a draft: "No draft yet: run one verification with the default settings, then edit the scenario it used." |
+| Runs per variant (number with - and + buttons) | 10 | Whole number from 10 to 50; default 10; replaced by "Runs per variant: 20 (from version 2)" when a version is selected | V-07, V-08; hint "More runs give a more certain result but take longer." |
 | What happens (side panel) | 1 Start a fresh database copy; 2 Run the workload 10 times without the change; 3 Apply the change and run 10 times again; 4 Compare and compute the verdict | Numbers update with "Runs per variant" | - |
 | Safety note | Shield icon + "The production database is not touched." | Always shown | - |
 | Buttons | "Cancel" (back to SCR-06), "Start verification" (primary) | Disabled with spinner while sending | ERR-06, ERR-08 |
 
-Why only three inputs: other settings (warm-up runs, CPU and memory limits, added network delay) are fixed by
-ADR 0005 and shown read-only on the result under "Conditions of the run", so two results stay comparable (D8).
+Why only three inputs by default: other settings (warm-up runs, CPU and memory limits, added network delay) are fixed
+by ADR 0005 and shown read-only on the result under "Conditions of the run", so two results stay comparable (D8). A
+user who needs other settings stores a scenario version (ADR 0042); the version is referenced by the result, so a
+result with changed settings is recognisable. The editor is plain JSON, not a form generated from the schema; the
+Figma frames show the form without it.
 
 **Figma frames**
 
@@ -579,7 +584,7 @@ visible together without scrolling. The left column holds the two charts and the
 | Metric rows (summary column) | Typical duration (median) 14.2 ms -> 3.1 ms; Worst case (95th percentile) 15.1 ms -> 3.4 ms; Speedup (geometric mean) 4.6x faster, the inverse of the ratio that the 95% range refers to, so it can differ slightly from the ratio of the medians; Queries per request 21 -> 8 | - |
 | Duration of each run (chart) | Dots per run, before and after, median line; text alternative = the runs table | - |
 | How certain the result is (chart) | Ratio after/before 0.22, "95% range 0.21 to 0.23", band "No meaningful effect" 0.95-1.05 shaded; checks "10 + 10 runs", "Baseline variation 3% (limit 10%)" | "What does this mean?" expands a 3-line explanation |
-| Details (collapsed sections) | Measured runs (table, ms); Execution plans before and after side by side (US5.3); Conditions of the run (copy, seeds, CPU, memory, image) | Each section expands in place; state kept in the URL |
+| Details (collapsed sections) | Measured runs (table, ms); Execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers, nodes that differ marked "Changed", "Only before" or "Only after" in text, raw JSON behind "Show JSON" (US5.3, ADR 0043); Conditions of the run (copy, seeds, CPU, memory, image) | Each section expands in place; state kept in the URL |
 | Decision (summary column, below the metric rows) | Status chip; Tech lead: "Accept" (primary), "Reject" (secondary); history list "Tested by D. K., 23 Nov 2026, 10:12" | Dialogs below; other roles see status and history only |
 
 Verdict texts (chip + sentence + next step):
@@ -619,6 +624,7 @@ Dialogs:
 - **SCR-02 Projects:** table Name, Queries in the last 24 hours, Open problems, Registered; row opens SCR-05 of that project. Empty E-01 (Administrator) or E-02 (others).
 - **SCR-10 Suggestions:** filters Status (Not tested, Tested, Accepted, Rejected), Kind, Verdict; columns Suggestion, Problem (with "and N more" for an index that addresses several problems, ADR 0034), Kind, Status, Verdict, Speedup, Last tested. Row opens SCR-09 (tested) or SCR-06 (not tested). Empty E-06.
 - **SCR-11 Verifications:** columns Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration. Running rows open SCR-08, finished rows SCR-09. Empty E-07.
+- **Project report** (from SCR-11, "Project report"; ADR 0045): period 24 hours, 7 days or 30 days; totals of problems by type, suggestions by status and verifications by verdict; tables of the problems found in the period, the suggestions for them or tested in the period, and the verifications requested in the period. "Download CSV" (one file, column `section`) and "Print" (the browser can save as PDF; navigation and buttons are not printed). Built from the list operations, so a list is cut at 200 items like the screens, and the page says so.
 - **SCR-12 Database copies:** table File, PostgreSQL version, Size, Registered, Registered by; DBA: "Add database copy" (name of a file in the folder for database copies on the platform server; PostgreSQL version, size and file check value SHA-256 filled by the platform; decision O3, ADR 0010). Validation V-12, V-16, ERR-14, ERR-15; without a configured folder I-10 and no "Add database copy". Empty E-08.
 - **SCR-13 Users:** table Name, E-mail, Roles, Active, Last sign-in; "Add user" dialog: E-mail (V-01, V-02, ERR-16), Full name (V-13), Roles (checkboxes, V-14), Temporary password (V-15). "Deactivate" with confirmation C-05; own account: I-09. "Change roles" on every row (ADR 0038): dialog with the role checkboxes preselected (V-14), the note I-14 (I-13 on the own account, which keeps Administrator; the server answers 409 `OWN_ACCOUNT` otherwise, shown as I-13), "Save roles" / "Cancel", toast "Roles changed."
 - **SCR-14 System pages:** ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500), each with one button back to Problems.

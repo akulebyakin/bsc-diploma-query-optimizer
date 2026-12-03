@@ -106,6 +106,10 @@ public class VerificationRunEntity {
     @Column(name = "evidence", nullable = false)
     private Map<String, Object> evidence;
 
+    /** Stored scenario the job runs (V23, ADR 0042); null for a job with the defaults. */
+    @Column(name = "scenario_version_id", updatable = false)
+    private Long scenarioVersionId;
+
     protected VerificationRunEntity() {
         // for JPA
     }
@@ -130,6 +134,7 @@ public class VerificationRunEntity {
         this.cpuLimit = DEFAULT_CPU_LIMIT;
         this.memoryLimitMb = DEFAULT_MEMORY_LIMIT_MB;
         this.evidence = Map.of();
+        this.scenarioVersionId = run.scenarioVersionId();
     }
 
     public Long getId() {
@@ -207,6 +212,10 @@ public class VerificationRunEntity {
 
     public String getFailureReason() {
         return failureReason;
+    }
+
+    public Long getScenarioVersionId() {
+        return scenarioVersionId;
     }
 
     /** Remaining replay evidence (structure in docs/database/data-dictionary.md); never null. */

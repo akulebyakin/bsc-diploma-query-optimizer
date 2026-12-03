@@ -17,6 +17,8 @@ import java.util.List;
  */
 public final class FocusedWorkload implements Workload {
 
+    static final String EXPLAIN = "explain (analyze, buffers, format json) ";
+
     private final List<SynthesizedStatement> statements;
 
     public FocusedWorkload(List<SynthesizedStatement> statements) {
@@ -58,9 +60,12 @@ public final class FocusedWorkload implements Workload {
         }
     }
 
-    /** {@code EXPLAIN (FORMAT JSON)} of {@code sql} with the given values; returns the JSON text. */
+    /**
+     * {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} of {@code sql} with the given values (ADR 0044); returns the JSON
+     * text. ANALYZE executes the statement: only SELECT statements are replayed, and the caller rolls back.
+     */
     static String explain(Connection connection, String sql, Object[] values) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement("explain (format json) " + sql)) {
+        try (PreparedStatement ps = connection.prepareStatement(EXPLAIN + sql)) {
             bindAll(ps, values);
             try (ResultSet rs = ps.executeQuery()) {
                 StringBuilder sb = new StringBuilder();

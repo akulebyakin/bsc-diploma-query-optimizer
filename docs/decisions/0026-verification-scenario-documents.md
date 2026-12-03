@@ -35,3 +35,30 @@ Option A.
 - Verdicts become reproducible from the stored scenario version, seeds and snapshot hash.
 - Free parameter rules allow a user to bias the workload; the stored scenario makes this visible in the evidence.
 - Needs a schema, a migration, API operations, a form in the SPA and tests; planned after the review.
+
+## Amendment 2026-11-30: stage 1 implemented (task T2)
+Implemented in module `qopt-scenario` (Java 17, no Spring), user documentation in `docs/scenarios/README.md`:
+- **Schema version 1** (`qopt-scenario/src/main/resources/scenario.schema.json`, JSON Schema 2020-12): snapshot file,
+  the change (index with its statements, or N+1 fix with parent, child, parent key, batch form and size), measurement,
+  synthesis, container and verdict settings. Every optional member has the default of ADR 0005 and ADR 0006; unknown
+  members are refused. Documents are validated with `networknt/json-schema-validator` (Jackson 2, inside this module
+  only; the services keep Jackson 3), then resolved into the settings of qopt-replay and qopt-verdict, whose own checks
+  run as well.
+- **Headless runner**: `java -jar qopt-scenario-*-exec.jar validate|run`, the same `Verifier` as the verification job,
+  a result document with the SHA-256 of the scenario text, the verdict, every run time and the evidence.
+- **Every verification stores its scenario** in `verification_run.evidence -> 'scenario'`, built by the worker from
+  what it replayed, so a stored verdict can be rerun headless with the same settings and seeds; the tests read it back
+  with `ScenarioReader`.
+
+Deferred to stage 2 (not started): scenario versions per project with a table and a migration, the API operations
+and the schema-driven form, parameter rules per column (fixed list, distribution, prefix pattern) beyond fixed values
+per parameter index, and a default scenario generated from the captured workload without a verification. Stage 1
+covers the experiments (Exp. 2, Exp. 3) and reproducibility; stage 2 is what lets a user edit a scenario in the web
+interface.
+
+## Amendment 2026-11-30: stage 2 (ADR 0042)
+Scenario versions are stored per suggestion (migration V23), not per project: a version must describe its
+suggestion's change, so that its verdict stays evidence for that suggestion. API operations `listScenarios` and
+`createScenario`, `startVerification.scenarioVersionId`, and a JSON editor in the Verify form are implemented; the
+draft to edit is the scenario of the suggestion's last verification. Still open: parameter rules per column, a
+scenario generated from the captured workload without a verification, a form generated from the schema.

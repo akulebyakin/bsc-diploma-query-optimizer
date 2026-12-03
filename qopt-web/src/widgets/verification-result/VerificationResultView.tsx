@@ -8,6 +8,7 @@ import { cx } from '@/shared/lib/cx';
 import { formatMs, formatQueries, formatSpeedup } from '@/shared/lib/format';
 import { Banner, ButtonLink, Icon, MetricRow, Table, tableStyles } from '@/shared/ui';
 import { CertaintyChart } from './CertaintyChart';
+import { PlanComparison } from './PlanComparison';
 import { RunsChart } from './RunsChart';
 import styles from './VerificationResult.module.css';
 
@@ -81,17 +82,11 @@ export function VerificationResultView({
               </tbody>
             </Table>
           </Expandable>
-          <Expandable title="Execution plans before and after" meta="Side by side">
-            <div className={styles.plans}>
-              <div>
-                <h3>Before</h3>
-                <pre>{r.planBefore ?? 'Not recorded'}</pre>
-              </div>
-              <div>
-                <h3>After</h3>
-                <pre>{r.planAfter ?? 'Not recorded'}</pre>
-              </div>
-            </div>
+          <Expandable
+            title="Execution plans before and after"
+            meta={r.plans.length === 1 ? 'One statement, as trees' : `${r.plans.length} statements, as trees`}
+          >
+            <PlanComparison pairs={r.plans} />
           </Expandable>
           <Expandable title="Conditions of the run" meta="Copy, seeds, CPU, memory, image">
             <dl className={styles.conditions}>

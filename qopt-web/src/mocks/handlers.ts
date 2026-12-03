@@ -14,6 +14,8 @@ import type {
   ProblemSummary,
   Role,
   StartVerificationRequest,
+  CreateScenarioRequest,
+  ScenarioVersion,
   Suggestion,
   SuggestionSummary,
   User,
@@ -219,8 +221,7 @@ function advance(v: MockVerification) {
       baselineCv: 0.04,
       qBefore: 2,
       qAfter: 1,
-      planBefore: '',
-      planAfter: '',
+      plans: [],
     };
     const s = db.suggestions.find((x) => x.id === v.suggestionId);
     if (s && s.status === 'UNVERIFIED') {
@@ -234,6 +235,40 @@ function advance(v: MockVerification) {
       });
     }
   }
+}
+
+/** What the worker would export after a verification of the suggestion (ADR 0026); shapes only, never values. */
+function draftScenario(kind: string, change: string): Record<string, unknown> {
+  return {
+    schemaVersion: 1,
+    name: 'from the last verification',
+    snapshot: { file: 'petclinic-2026-11-01.dump' },
+    change:
+      kind === 'CREATE_INDEX'
+        ? {
+            kind,
+            ddl: change,
+            statements: [
+              {
+                sql: 'select o.id,o.last_name from owners o where o.last_name like ? escape ?',
+                shapes: [
+                  {
+                    index: 1,
+                    jdbcType: 'VARCHAR',
+                    isNull: false,
+                    length: 'UP_TO_8',
+                    leadingWildcard: false,
+                    trailingWildcard: true,
+                  },
+                ],
+              },
+            ],
+          }
+        : { kind },
+    measurement: { warmupRuns: 3, measuredRuns: 10, orderSeed: 4200, latencyMs: 0 },
+    synthesis: { seed: 9100, parameterSets: 10 },
+    verdict: { neutralLower: 0.95, neutralUpper: 1.05, cvLimit: 0.1 },
+  };
 }
 
 function toVerification(v: MockVerification): Verification {
@@ -620,6 +655,16 @@ export const handlers = [
     if (running) return problem(409, { code: 'VERIFICATION_RUNNING', runningVerificationId: running.id });
     if (!(db.snapshots[s.projectId] ?? []).length) return problem(422, { code: 'NO_SNAPSHOT' });
     if (body.workloadId.endsWith('|1h')) return problem(422, { code: 'NO_WORKLOAD' });
+    const scenario =
+      body.scenarioVersionId == null
+        ? undefined
+        : (db.scenarios[s.id] ?? []).find((x) => x.id === body.scenarioVersionId);
+    if (body.scenarioVersionId != null && !scenario)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'scenarioVersionId', code: 'FORMAT' }],
+      });
+    const measurement = scenario?.document.measurement as { measuredRuns?: number } | undefined;
     if (!Number.isInteger(body.repetitions) || body.repetitions < 10 || body.repetitions > 50)
       return problem(422, {
         code: 'VALIDATION_FAILED',
@@ -637,7 +682,7 @@ export const handlers = [
       startedAt: null,
       finishedAt: null,
       requestedBy: g.user.displayName,
-      repetitions: body.repetitions,
+      repetitions: scenario ? (measurement?.measuredRuns ?? 10) : body.repetitions,
       queuePosition: 1,
       step: null,
       run: null,
@@ -649,6 +694,48 @@ export const handlers = [
     db.verifications.push(v);
     db.verificationPolls[v.id] = 0;
     return HttpResponse.json(toVerification(v), { status: 201 });
+  }),
+  http.get(api('/suggestions/:suggestionId/scenarios'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    if (!s) return problem(404, { code: 'NOT_FOUND' });
+    const done = lastFinished(s.id);
+    return HttpResponse.json({
+      draft: done ? draftScenario(s.kind, s.change) : null,
+      draftVerificationId: done ? done.id : null,
+      items: db.scenarios[s.id] ?? [],
+    });
+  }),
+  http.post(api('/suggestions/:suggestionId/scenarios'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    if (!s) return problem(404, { code: 'NOT_FOUND' });
+    const body = (await request.json()) as CreateScenarioRequest;
+    const change = body.document.change as { kind?: string } | undefined;
+    const errors = [
+      ...(body.document.schemaVersion === 1 ? [] : ['schemaVersion: must be 1']),
+      ...(change?.kind === s.kind
+        ? []
+        : [`change.kind is ${change?.kind ?? 'missing'} but the suggestion is ${s.kind}`]),
+    ];
+    if (errors.length) return problem(422, { code: 'INVALID_SCENARIO', scenarioErrors: errors });
+    const versions = db.scenarios[s.id] ?? [];
+    const version: ScenarioVersion = {
+      id: nextId(),
+      suggestionId: s.id,
+      version: versions.length + 1,
+      name: body.name?.trim() ? body.name.trim() : null,
+      document: body.document,
+      sha256: '0'.repeat(64),
+      createdAt: new Date().toISOString(),
+      createdBy: g.user.displayName,
+    };
+    db.scenarios[s.id] = [version, ...versions];
+    return HttpResponse.json(version, { status: 201 });
   }),
   http.get(api('/projects/:projectId/verifications'), async ({ params, request }) => {
     await latency();
@@ -741,8 +828,12 @@ export const handlers = [
       before: { medianMs: n.before, p95Ms: percentile(times('BEFORE'), 0.95), queriesPerRequest: n.qBefore },
       after: { medianMs: n.after, p95Ms: percentile(times('AFTER'), 0.95), queriesPerRequest: n.qAfter },
       measurements,
-      planBefore: n.planBefore,
-      planAfter: n.planAfter,
+      // Deprecated since contract 0.8.0 (ADR 0043); the server still sends them, so the mock does too.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      planBefore: n.plans[0]?.before ?? null,
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      planAfter: n.plans[0]?.after ?? null,
+      plans: n.plans,
       conditions: conditions(v.id),
     };
     return HttpResponse.json(result);

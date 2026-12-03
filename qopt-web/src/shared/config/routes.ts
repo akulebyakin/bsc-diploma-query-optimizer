@@ -13,6 +13,7 @@ export const paths = {
   verifications: (projectId: number | string) => `/projects/${projectId}/verifications`,
   verification: (projectId: number | string, verificationId: number | string) =>
     `/projects/${projectId}/verifications/${verificationId}`,
+  report: (projectId: number | string) => `/projects/${projectId}/report`,
   connection: (projectId: number | string) => `/projects/${projectId}/settings/connection`,
   snapshots: (projectId: number | string) => `/projects/${projectId}/settings/database-copies`,
   displaySettings: '/settings/display',

@@ -245,6 +245,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return path.toString();
     }
 
+    /** The reference that ProblemFactory put on the problem, for the log line; null when it has none. */
     private static Object reference(ProblemDetail problem) {
         Map<String, Object> properties = problem.getProperties();
         return properties == null ? null : properties.get(ProblemFactory.REFERENCE);

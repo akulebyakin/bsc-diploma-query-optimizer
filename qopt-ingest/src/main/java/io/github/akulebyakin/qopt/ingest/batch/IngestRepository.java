@@ -61,7 +61,7 @@ public class IngestRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
                 projectId, Timestamp.from(receivedAt), new Timestamp(batch.sentAtEpochMillis()),
                 batch.protocolVersion(), batch.appName(), batch.collectorVersion(), batch.droppedEvents(),
-                batch.statements().size()), "ingest_batch id");
+                batch.statements().size()), "the insert into ingest_batch returned no id");
         List<StatementEvent> statements = batch.statements();
         if (statements.isEmpty()) {
             return batchId;

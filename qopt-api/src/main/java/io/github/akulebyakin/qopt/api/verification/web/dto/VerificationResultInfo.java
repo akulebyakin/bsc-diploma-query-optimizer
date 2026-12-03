@@ -24,11 +24,13 @@ public record VerificationResultInfo(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) VariantStatsInfo before,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) VariantStatsInfo after,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<MeasurementInfo> measurements,
-        @Schema(types = {"string", "null"}) String planBefore,
-        @Schema(types = {"string", "null"}) String planAfter,
+        @Schema(types = {"string", "null"}, deprecated = true) String planBefore,
+        @Schema(types = {"string", "null"}, deprecated = true) String planAfter,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<PlanPairInfo> plans,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ConditionsInfo conditions) {
 
     public VerificationResultInfo {
         measurements = List.copyOf(measurements);
+        plans = List.copyOf(plans);
     }
 }

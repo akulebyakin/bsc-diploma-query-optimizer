@@ -65,7 +65,8 @@ public class QoptAutoConfiguration {
         } catch (BindException e) {
             // the message of the cause may quote the value; only the property name is logged
             var property = e.getProperty();
-            LOG.warn("qopt collector disabled: invalid value for property '" + (property != null ? property.getName() : e.getName()) + "'");
+            String name = String.valueOf(property != null ? property.getName() : e.getName());
+            LOG.warn("qopt collector disabled: invalid value for property '" + name + "'");
             return null;
         } catch (RuntimeException e) {
             LOG.warn("qopt collector disabled because of invalid configuration: " + e.getMessage());

@@ -341,13 +341,20 @@ public class VerificationRepository {
         evidence.put("synthesis", Map.of("parameterSets", e.synthesis().parameterSets(),
                 "likePrefixLength", e.synthesis().likePrefixLength(), "rowLimit", e.synthesis().rowLimit(),
                 "rowOffset", e.synthesis().rowOffset(), "arrayElements", e.synthesis().arrayElements()));
-        if (spec != null && spec.shapes() != null) {
+        if (spec != null && spec.scenarioVersionId() != null) {
+            // ADR 0042: shapes, fixed values and settings come from the stored version, not from the recorded load
+            evidence.put("scenarioVersionId", spec.scenarioVersionId());
+        } else if (spec != null && spec.shapes() != null) {
             evidence.put("shapes", Map.of("executions", spec.shapeExecutions(),
                     "recordedExecutions", spec.recordedExecutions(),
                     "rule", "most frequent combination of parameter shapes of the statement; the newest on a tie"));
         }
         if (spec != null && spec.nPlusOne() != null) {
             evidence.put("nPlusOne", nPlusOneEvidence(e, spec, batchFormOf(result)));
+        }
+        if (spec != null && spec.snapshotFile() != null) {
+            // ADR 0026: the same replay as a scenario document, to rerun headless with qopt-scenario
+            evidence.put("scenario", ScenarioExport.of(spec, result));
         }
         evidence.put("repetitionsPerRun", e.repetitions());
         evidence.put("calibrationNanos", e.calibrationNanos());

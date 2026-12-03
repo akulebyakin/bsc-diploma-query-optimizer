@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.api.verification.service.MeasurementView;
+import io.github.akulebyakin.qopt.api.verification.service.PlanPair;
 import io.github.akulebyakin.qopt.api.verification.service.RunConditions;
 import io.github.akulebyakin.qopt.api.verification.service.SnapshotOption;
 import io.github.akulebyakin.qopt.api.verification.service.StatusChangeView;
@@ -60,7 +61,8 @@ class VerificationMapperTest {
         VerificationResultInfo info = VerificationMapper.toInfo(new VerificationResultView(view(), suggestion, "copy",
                 VerdictCode.IMPROVES, 0.1, 0.09, 0.11, 0.95, 1.05, 0.03, 0.1, new VariantStats(100, 110, 2),
                 new VariantStats(10, 11, 2), List.of(new MeasurementView(7, "BEFORE", 100, 2)), "[]", null,
-                new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null)));
+                List.of(new PlanPair("child -> batch", "select 1", "select 2", "[]", "[{}]")),
+                new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null, null)));
 
         assertThat(info.suggestion().history()).hasSize(1);
         assertThat(info.suggestion().diff()).isNull();
@@ -69,5 +71,10 @@ class VerificationMapperTest {
         assertThat(info.measurements().getFirst().variant()).isEqualTo("BEFORE");
         assertThat(info.conditions().memoryLimitMb()).isEqualTo(1024);
         assertThat(info.planBefore()).isEqualTo("[]");
+        assertThat(info.plans()).singleElement().satisfies(p -> {
+            assertThat(p.label()).isEqualTo("child -> batch");
+            assertThat(p.sqlAfter()).isEqualTo("select 2");
+            assertThat(p.after()).isEqualTo("[{}]");
+        });
     }
 }

@@ -126,6 +126,8 @@ class ReplayIT {
             assertThat(e.beforePlans()).hasSize(2).allSatisfy(p -> assertThat(p.json()).contains("\"Plan\""));
             assertThat(e.beforePlans().get(1).json()).contains("Seq Scan").doesNotContain("owners_last_name_pattern");
             assertThat(e.afterPlans().get(1).json()).contains("owners_last_name_pattern");
+            // ADR 0044: recorded after the measured runs with ANALYZE and BUFFERS
+            assertThat(e.afterPlans().get(1).json()).contains("\"Actual Total Time\"").contains("\"Shared Hit Blocks\"");
             assertThat(e.order()).isEqualTo(io.github.akulebyakin.qopt.replay.measure.RunOrder.interleaved(10, e.measurement().orderSeed()));
             assertThat(e.statements()).hasSize(2);
             assertThat(e.statements().get(0).notes()).anyMatch(n -> n.contains("ESCAPE"));

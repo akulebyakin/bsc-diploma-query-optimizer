@@ -10,5 +10,6 @@ import jakarta.validation.constraints.NotNull;
 public record StartVerificationRequest(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull Long snapshotId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull String workloadId,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull @Min(10) @Max(50) Integer repetitions) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @NotNull @Min(10) @Max(50) Integer repetitions,
+        @Schema(types = {"integer", "null"}, format = "int64") Long scenarioVersionId) {
 }

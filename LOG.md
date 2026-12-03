@@ -886,6 +886,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: T4 continues with this fix merged into its branch.
 - Open questions: none.
 
+## 2026-11-30 - coding role (item 4: no-suggestion reason for a full scan)
+- Found: `IndexAdvisor` already returned a reason when it proposed no index, but nothing stored it, and the API documented `noSuggestionReason` as "reserved; always null"; a contains search (`'%value%'`, project D3) fell into the generic "no equality, range or prefix LIKE predicate" case anyway, because the advisor never looked at leading wildcards.
+- Done: branch `fix/no-suggestion-reason`, ADR 0040 (first numbered 0039, renumbered because the attribution check took 0039). Migration `V21__full_scan_no_suggestion_reason.sql` adds `full_scan_evidence.no_suggestion_reason` (security checklist in the file: evidence stays append-only, no values in the text, table grants cover the column); reference DDL, generator and data dictionary changed with it. The worker counts leading-wildcard executions per parameter (`LikeShapes`), names them in the reason, and stores the reason of every full scan without an index. `qopt-api` serves it as `noSuggestionReason` while the problem has no suggestion. Contract 0.6.1 (text only; numbered after 0.6.0 of #239).
+- Tests: `IndexAdvisorTest` (contains search named, a prefix execution still wins), `PetClinicAnalysisIT.aContainsSearchIsAFullScanWhoseReasonForNoIndexIsStored` (PostgreSQL 18 with the PetClinic copy), `ProblemsApiIT.aFullScanWithoutSuggestionServesTheReasonOfItsDetection`, `SchemaMatchesDocumentationIT` and the migration tests (see pull request).
+- Files: `qopt-migrate/.../V21__full_scan_no_suggestion_reason.sql`, `docs/database/{sql/02_schema.sql,data-dictionary.md,tools/gen_data_dictionary.py}`, `qopt-worker/.../analysis/{IndexAdvisor,AnalysisRepository,AnalysisService,Problem}.java`, worker tests, `qopt-api/.../problem/{persistence/FullScanEvidenceEntity,service/ProblemDetails,service/ProblemService,web/ProblemMapper}.java`, `ProblemsApiIT.java`, `OpenApiConfig.java`, `docs/api/{openapi.yaml,CHANGELOG.md}`, `qopt-web/src/shared/api/schema.gen.ts`, `PLAN.md`, `LOG.md`.
+- Next: T2 (scenario documents, ADR 0026).
+- Open questions: none.
 ## 2026-11-30 - coding role (item 3: role changes for an existing user)
 - Done: branch `feat/change-user-roles`, ADR 0038, contract 0.6.0. New operation `setUserRoles` (`PUT /users/{userId}/roles`, `{"roles": [...]}`), ADMINISTRATOR only; `PATCH /users/{userId}` stays deactivation only, so its clients need no change. Rules: at least one role (V-14); the own account keeps ADMINISTRATOR (409 `OWN_ACCOUNT`); the same set again writes nothing; when the set changes, the user's sessions end after commit (a session keeps the authorities of its sign-in), a bearer token gets the new roles on its next request. No migration: `qopt_api` already had `INSERT` and `DELETE` on `user_role`, and the audit trigger records each change with the acting administrator.
 - SPA: "Change roles" on every row of SCR-13, dialog with the role checkboxes preselected, I-13 and I-14 (UX specification), mock handler, `put` in the API client.
@@ -904,3 +911,214 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-worker/.../analysis/{AnalysisProperties,AnalysisRepository,AnalysisService}.java`, `qopt-worker.yml`, worker tests, `WorkerWrittenNPlusOneIT.java`, `docs/decisions/0036-analysis-window.md`, `docs/experiments/loop-closing/**`, `PLAN.md`, `LOG.md`.
 - Next: item 3 (role changes for an existing user).
 - Open questions: which per-statement latency Exp. 2 uses (no measured value exists); the 24 h default of the analysis window is a proposal.
+
+## 2026-11-30 - coding role (T2: verification scenario documents, stage 1)
+- Done: branch `feat/scenario-documents`, ADR 0026 amendment. New module `qopt-scenario` (Java 17, no Spring): `scenario.schema.json` (JSON Schema 2020-12, version 1: snapshot file, index or N+1 change, measurement, synthesis, container and verdict settings, defaults of ADR 0005 and ADR 0006, unknown members refused); `ScenarioReader` validates a document with `networknt/json-schema-validator` (Jackson 2 inside this module only) and resolves it into the settings of qopt-replay and qopt-verdict; `ScenarioRunner` and the command line `validate|run` (executable jar) run it with the same `Verifier` as the verification job and write a result document with the SHA-256 of the scenario, the verdict, every run time and the evidence. The worker stores the scenario of each verification in `evidence.scenario` (`ScenarioExport`), so a stored verdict can be rerun headless. User documentation and two examples in `docs/scenarios/`.
+- Found on the way: the first index example used `like ? escape ?`; the runner refused it ("1 placeholders but 2 parameter shapes"), because since PR #193 the collector records Hibernate's `escape '\'` as a literal. The example now has the recorded form.
+- Tests: `ScenarioReaderTest` (defaults, every member, examples, label and IN-list form, refusals of the schema and of the engine), `ScenarioCommandTest` (exit codes), `ScenarioRunIT` (both examples run headless on PostgreSQL 18 through the command line), `NPlusOneVerificationIT` and `VerificationWorkflowIT` (the stored scenario is valid and resolves to the replayed change).
+- Build and CI: module in the parent, the coverage aggregate, the Java 17 library lists (`libraries-jdk17` job and its change filter, `check-class-versions.py`, README).
+- Files: `qopt-scenario/**`, `pom.xml`, `qopt-coverage/pom.xml`, `qopt-worker/{pom.xml,.../verification/ScenarioExport.java,.../verification/VerificationRepository.java}`, worker tests, `docs/scenarios/**`, `docs/decisions/0026-verification-scenario-documents.md`, `docs/database/design.md`, `.github/workflows/ci.yml`, `scripts/checks/check-class-versions.py`, `README.md`, `docs/testing/README.md`, `PLAN.md`, `LOG.md`.
+- Next: T3 (AI assistant, ADR 0027, Could); T2 stage 2 stays open in PLAN.md.
+- Open questions: none.
+## 2026-11-30 - coding role (attribution check)
+- Done: on the owner's request, a check that blocks the merge of a pull request with attribution to AI tools
+  (AGENTS.md, "Commits and branches"; ADR 0039). `scripts/ci/check_attribution.py` checks title, description, commit
+  authors, committers and messages, comments and reviews, and added lines (thesis, university rules, AGENTS.md exempt);
+  `.github/workflows/attribution.yml` runs it on pull request, comment and review events and sets the commit status
+  `attribution`. 13 unit tests. Tried on real pull requests: #198 passes; #233 fails on merge commit 3ab985c, whose
+  author and committer is an AI tool (not made by the coding role; it appeared on the branch on 2026-11-30).
+- Files: `scripts/ci/check_attribution.py`, `scripts/ci/test_check_attribution.py`,
+  `.github/workflows/attribution.yml`, `docs/decisions/0039-attribution-check-on-pull-requests.md`,
+  `docs/testing/README.md`, `LOG.md`.
+- Next: after the merge, branch protection of `main` requires the status `attribution`; open pull requests need a
+  manual run (workflow `attribution`, input `pr`) or a new push to get the status.
+- Open: `main` has ten older commits whose author is an AI tool; they stay (no history rewrite).
+
+## 2026-11-30 - coding role (git identity of agent sessions)
+- Found: the commits with an AI tool as author and committer (since 2026-11-25, UTC timestamps, SSH-signed and shown as
+  verified for that tool's GitHub account) come from cloud agent sessions, not from the local machine: the local git
+  config and every local worktree use the owner's identity.
+- Done: shared `.claude/settings.json` with `attribution` switched off (commit trailer, pull request footer, session
+  link) and `env` setting `GIT_AUTHOR_*`/`GIT_COMMITTER_*` to the owner's GitHub no-reply address; rule added to
+  AGENTS.md. On the owner's request the nine commits of open pull request #241 were rewritten to the owner's identity
+  (same tree, messages and dates) and the footer was removed from its description; older commits on `main` stay.
+- Not verified: whether cloud sessions apply `env` to the author of their commits; the next cloud commit shows it.
+  If not, the same variables go into the cloud environment's settings (owner).
+- Files: `.claude/settings.json`, `AGENTS.md`, `LOG.md`.
+
+## 2026-11-30 - coding role (attribution check on a hosted runner)
+- Done: the job of `.github/workflows/attribution.yml` runs on `ubuntu-latest` instead of the self-hosted runners; it
+  takes seconds and its status waited 10-20 min behind full CI runs. Public repository, so hosted minutes are free.
+- Files: `.github/workflows/attribution.yml`, `docs/testing/README.md`, `LOG.md`.
+- Also in this pull request: two ADRs were numbered 0039 on `main` (no-suggestion reason, merged first, and the attribution check, cited by AGENTS.md, its workflow and script). The no-suggestion ADR is renumbered to 0040, which needs fewer references changed.
+
+## 2026-11-30 - coding role (T3: AI assistant, stage 1 against a recorded provider)
+- Done: branch `feat/assistant-stub`, ADR 0027 amendment, migration V22. The owner asked for T3 against a stub, so no model is called and no key is needed. In `qopt-worker`, package `assistant`: provider interface `AssistantClient` with the provider `recorded` (answers are files named by the prompt's SHA-256; a prompt without a file has no answer); `AssistantPrompt` (statement with placeholders, scanned table and estimate, scan filter, no-suggestion reason, endpoint, code location; no values, no rows); `AssistantAnswer` (format check: INVALID; single `CREATE INDEX` on the scanned table or single `SELECT`/`WITH` without writing keywords: UNSAFE); `AssistantRepository` (answers, candidates as recommendations with origin ASSISTANT, status UNVERIFIED, summary "Generated, unverified ...", links; an index equal to an existing one is linked, not duplicated); `Assistant` runs after every analysis when `QOPT_ASSISTANT_ENABLED=true`, at most 5 problems per project and run, each prompt once. Off by default.
+- Migration V22: `assistant_answer` and `assistant_recommendation`, evidence (worker SELECT, INSERT; API SELECT; no UPDATE or DELETE), checklist in the file; reference DDL, grants, `security.md`, generator and data dictionary (regenerated from `run_all.sh` on PostgreSQL 18, which passed); `DatabasePrivilegesIT` decisions.
+- Found on the way: the analysis read model (`v_problem_list`) is readable only by the owner, so the assistant has its own query over the tables the worker may read; it stores a recorded statement text as `before_sql`, as the detector does, so a verification finds the executions.
+- Tests: `AssistantAnswerTest` (format, unsafe candidates, literals), `AssistantPromptTest` (content, stable hash, summary label), `AssistantIT` (PetClinic analysis copy: one recorded answer with the detector's index and a rewrite, one prompt without answer, second run asks nothing), migration tests (see pull request).
+- Files: `qopt-worker/.../assistant/*`, `qopt-worker/.../analysis/StatementRow.java` (`known()` public), `qopt-worker.yml`, worker tests, `qopt-migrate/.../V22__assistant_answers.sql`, `DatabasePrivilegesIT.java`, `docs/database/{sql/02_schema.sql,sql/05_grants.sql,security.md,data-dictionary.md,tools/gen_data_dictionary.py}`, `docs/decisions/0027-ai-assistant-behind-the-verification-gate.md`, `PLAN.md`, `LOG.md`.
+- Not done (T3 stage 2 in PLAN.md): a real provider and its key (owner's decision), token budget, result-equivalence check for rewrites (rewrites stay unverifiable: the job refuses QUERY_REWRITE), origin in the API and the web interface.
+- Open questions: which provider, if any, the thesis uses for B3; recorded answers from it would make Exp. 3 repeatable.
+
+## 2026-11-30 - writing role (shorter adaptive UI documentation)
+- Done: `AGENTS.md`: branch names must not name the tool or agent (owner request); this work moved to branch `docs/shorten-adaptive-ui-docs`. `docs/adaptive-ui/README.md` shortened from 183 to about 125 lines for human readers: shorter prose, compact tables, one results paragraph (final Linux run of 2026-11-25), shorter limitations. Breakpoints, screenshots, Figma node ids and the anchor `#where-each-requirement-is-met` (linked from `docs/ux/figma.md`) are kept. Dropped details remain in git history and `LOG.md`. `docs/testing/README.md` shortened from 142 to 90 lines the same way: merged rows of the command table, CI as a table and short list, shorter system test and quality gates; the SonarQube gate is now named as a step of `java` (there is no `sonar` job) and the scans are marked as non-blocking (`continue-on-error`), as in `ci.yml`.
+- Then shortened, keeping every numbered section and linked heading: `docs/testing/strategy.md` 315 -> 264, `docs/frontend/README.md` 159 -> 128, `docs/backend/architecture.md` 417 -> 368, `criterion-status.md` 57 -> 55, `deployment.md` 499 -> 403, `keycloak.md` 200 -> 136, `observability.md` 256 -> 211 lines. Stale statements corrected against the sources: no `sonar` CI job (SonarQube is a step of `java` on `main`), `mutation`/`dependency-scan`/`image-scan` run nightly, scans run with `continue-on-error`; strategy known gaps (N+1 replay exists since ADR 0035, system test exists); frontend intro (production build calls `qopt-api`), breakpoints per ADR 0014, no DRAFT mark in `openapi.yaml`; Keycloak variable names `QOPT_OIDC_ISSUER_URI`/`QOPT_KEYCLOAK_URL` (no `QOPT_KEYCLOAK_REALM`), Swagger routes on the proxy; Grafana roles `grafana-admin`/`grafana-viewer` in claim `grafana_roles`, observability items 4 and 5 done.
+- Files: `docs/adaptive-ui/README.md`, `docs/testing/{README,strategy}.md`, `docs/frontend/README.md`, `docs/backend/{architecture,criterion-status,deployment,keycloak,observability}.md`, `AGENTS.md`, `LOG.md`.
+- Next: none.
+- Then `docs/backend/criterion-status.md` refreshed against GitHub Actions (owner request): evidence now names CI runs on the self-hosted runner. Findings: SonarQube gate in CI is ERROR (reliability E, 13 bugs; security D, 11 vulnerabilities; coverage 93.3 %), unlike the B15 local run; `secret-scan` reports 26 gitleaks findings on every run; nightly Trivy finds 2 HIGH, Dependency-Check fails without `NVD_API_KEY`, so licences and npm audit are skipped; all of these are non-blocking (`continue-on-error`). `deploy` pushes images to GHCR but skips Coolify (secrets not set). The last three `ci` runs on `main` failed (`system` twice, `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` once), not analysed. Also noticed: the header comments of `ci.yml` still say a 70 % JaCoCo gate, the root `pom.xml` has 80 %.
+- Analysed the red `ci` runs on `main`: (1) `system` fails on every run on runner `hetzner-ci-2` since 2026-11-29 because host port 127.0.0.1:28190 (PostgreSQL of port base 28188) is already allocated on the shared host; passes on `hetzner-ci`. (2) `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` asserts 3 `ingest_batch` rows, but each `await()` poll with the old key before the rotation event is consumed is accepted and writes a row (4 in the failed run): test timing, not a product defect. Recorded in `criterion-status.md` section 3.
+- Open questions: who fixes the SonarQube and scan findings before `TODO(ci-scans)` is lifted; owner frees port 28190 on the CI host (or the coding role makes `system-test.sh` pick free ports); coding role fixes the `IngestIT` row count.
+
+## 2026-11-30 - coding role (replayable primary problem of an index, ADR 0041)
+- Found: the CI system test failed on `main` (seen on PR 243, the first run of `system` since PR 228): the verification of the owners index ended REFUSED ("1 placeholders but 2 parameter shapes"). Since ADR 0034 (E2E-6) the list and the count statement share one index recommendation, and its primary problem was the list statement (more time), whose recorded executions carry a shape for the masked ESCAPE literal. Before, the count statement had its own recommendation and the verification was DONE. The `system` job did not run on PR 228, so the regression reached `main`.
+- Done: branch `fix/replayable-primary-problem`, ADR 0041 (amends 0034). `AnalysisRepository.saveRun` takes as primary problem of each DDL the draft with the largest total time among those whose statement is replayable, else among all; `replayable` compares the placeholders (`ColumnInference`) with the shapes of the most frequent recorded execution, as `ReplaySpecs` and `ParameterSynthesizer.plan` do. No migration: the next analysis run moves the primary through the upsert.
+- Tests: `PetClinicAnalysisIT` asserts the count statement as the replayed statement and `replayable` for both statements; full `qopt-worker` verify.
+- Files: `qopt-worker/.../analysis/AnalysisRepository.java`, `PetClinicAnalysisIT.java`, `docs/decisions/0041-replayable-primary-problem-of-an-index.md`, `docs/decisions/0034-one-index-recommendation-for-several-problems.md`, `LOG.md`.
+- Fix after the full CI run: `qopt-api`'s `WorkerWrittenNPlusOneIT` loads the worker's analysis classes without their dependencies and failed with `ClassNotFoundException: ParamShape`; `qopt-api/pom.xml` now has `qopt-replay` (brings `qopt-protocol`) in test scope. The test and `ArchitectureTest` pass locally.
+- Next: PR 243's `system` job turns green once this is merged and PR 243 takes `main`.
+- Open questions: none.
+
+## 2026-11-30 - coding role (T2 stage 2: stored scenario versions)
+- Done: branch `feat/scenario-versions` (on top of `feat/assistant-stub`, PR 250, because both add a migration), ADR 0042, amendment of ADR 0026, migration V23, contract 0.7.0.
+- Decisions (ADR 0042): a version belongs to one suggestion, not to a project, and must describe that suggestion's change (kind, index DDL and replayed statement, or child and parent statement, parent key, batch form and size of an N+1 fix); editable are name, measurement, synthesis, container and verdict settings, parameter shapes and fixed values. Otherwise a verdict could be stored for a change other than the suggestion's, and any user who may verify could run arbitrary DDL in the replay container. The draft to edit is the scenario of the suggestion's newest finished verification, which the worker already stores (stage 1); generating one in the API would have copied the worker's mapping. The web interface edits JSON, validated by the API with the same reader as the command line, instead of a form generated from the schema (no new library).
+- Migration V23: `scenario_version` (append-only: API SELECT, INSERT; worker SELECT; checklist in the file) and `verification_run.scenario_version_id` (composite foreign key with `recommendation_id`, so a job can only reference a version of its own suggestion); reference DDL, grants, `security.md`, design 3.4 (the five `jsonb` columns, including `assistant_answer.answer` of V22, which was missing there), generator and data dictionary regenerated from `run_all.sh` on PostgreSQL 18 (passed).
+- API: `listScenarios`, `createScenario` (422 `INVALID_SCENARIO` with `scenarioErrors`), `startVerification.scenarioVersionId` (runs, warm-ups, seeds and latency copied from the version), `conditions.scenarioVersionId`; `neutralLower`, `neutralUpper` and `cvLimit` of a result are now the values the verdict used. The classes live in the `verification` feature (the architecture test allows a feature to use only its own persistence). `qopt-api` depends on `qopt-scenario` without Testcontainers.
+- Worker: a job with a version replays the version's document with the registered copy, after `SnapshotReplayRunner.differences` found no difference to the derived change (else REFUSED with the difference); the evidence holds the scenario it ran and `scenarioVersionId`.
+- Web: Verify form with "Scenario" (default settings or a stored version), "Edit scenario" (JSON editor, server messages as a list, "No draft yet" without a verification); runs per variant come from the version when one is selected. Found and fixed while testing: selecting a just-stored version before the refreshed list had its option fell back to the default.
+- Tests: `ScenarioApiIT` (6), `ApiExamplesIT` (new examples recorded), `OpenApiContractIT` (29 operations), `EntityMappingIT`, `SnapshotReplayRunnerTest` (5 new), `VerificationWorkflowIT` (a stored version replayed with its settings; a version with another index REFUSED), `VerifyPage.test.tsx` (3 new), mock contract test (6 new entries); full `qopt-migrate`, `qopt-api` and web suites passed (worker: see pull request).
+- Files: `qopt-migrate/.../V23__scenario_versions.sql`, `DatabasePrivilegesIT.java`, `LogicScriptsTest.java`, `docs/database/**`, `qopt-api/.../verification/**`, `ContractSchemas.java`, `OpenApiConfig.java`, `ErrorCode.java`, `docs/api/**`, `qopt-worker/.../verification/{ReplaySpec,ReplaySpecs,SnapshotReplayRunner,ScenarioExport,VerificationRepository}.java`, `qopt-worker/pom.xml`, `qopt-web/src/{features/start-verification,entities/verification,mocks,shared/api}/**`, `docs/ux/ux-specification.md`, `docs/scenarios/README.md`, `docs/decisions/{0026,0042}-*.md`, `PLAN.md`, `LOG.md`.
+- Not done (T2 stage 3 in PLAN.md, Could): parameter rules per column, a scenario generated without a verification, a form generated from the schema. The Figma frames of SCR-07 do not show the scenario select and editor.
+- Open questions: whether Exp. 2 should store its settings as scenario versions, so that the platform shows them as the conditions of each run.
+## 2026-11-30 - coding role (CI on two self-hosted runners)
+- Done: a second runner (`hetzner-ci-2`, separate server, same label) is online. The heavy jobs of `ci.yml`
+  (`libraries-jdk17`, `system`, `mutation`, `dependency-scan`, `image-scan`) now need only `changes` instead of
+  `changes, java, web`, so they run on one runner while `java` runs on the other. Header comment of `ci.yml` and
+  `docs/testing/README.md` updated (also removed a stray duplicated comment line).
+- Trade-off: a failing `java` no longer skips the heavy jobs; the run still fails and deploy still waits for it.
+- Files: `.github/workflows/ci.yml`, `docs/testing/README.md`, `LOG.md`.
+- Next: measure a full run on two runners (estimate ~16-18 min, before ~33 min of summed job time) and the PR run.
+- First full run of this PR (46376033464): `java` failed in `QoptStarterIT` (boot3) on `doesNotContainPattern("(?<![0-9])4111")`:
+  the stub collector got the random port 41117 and its URL is in the start-up log. Flaky test, not the runner; both
+  starter ITs now mask `collector.url()` before the marker checks.
+- Open: the new server starts with empty `~/.m2` and npm cache, so its first runs are slower than steady state.
+
+## 2026-11-30 - coding role (deploy tool version)
+- Done: the live demo was redeployed from `main` (dc3691f); the two older Cloudflare Pages deployments of `qopt-demo` (a32d3ca0, 68e09210) were deleted at the owner's request (ce20bb6d was already gone). Wrangler 4.20.0 has no command to delete deployments, so both `deploy:cloudflare` scripts (`qopt-web`, `docs/api`) now pin wrangler 4.169.1.
+- Checked: `npm run deploy:cloudflare` in `qopt-web` with 4.169.1 deployed the demo (ce21b86a, the same files as before); the flags `--project-name`, `--branch` and `--commit-dirty` are unchanged. The API docs script was not run.
+- Files: `qopt-web/package.json`, `docs/api/package.json`, `LOG.md`.
+- Next: none.
+- Open questions: none.
+
+## 2026-11-30 - coding role (CI on main: secret-scan and system)
+- Found: since the merges of 2026-11-25 every run on `main` was red in two jobs that the changes did not touch. `secret-scan` (gitleaks over the whole history) reported 26 findings, 13 distinct, all checked: access tokens in `setup_data` of the k6 summaries of the load test (issued by the Keycloak of a deleted throwaway stack, expired), and `generic-api-key` matches on `qopt-api:8081/actuator/prometheus`, an image tag `qopt-api:2bd47805aef1`, `keycloak-db:5432/keycloak` and the fixed test subject in `DatabasePrivilegesIT`. `system` failed with "Bind for 127.0.0.1:28190 failed: port is already allocated": a stack of a stopped run (no teardown) still held the port block of runner 2.
+- Done: branch `fix/ci-secret-scan-and-system-port`.
+  - `.gitleaks.toml`: default rules plus two allowlists, each limited to one rule: the JWTs only in the two load-test commits and only in `*-summary.json` of the results; the four `generic-api-key` matches by their exact text.
+  - `setup_data` removed from the 7 committed summaries (only that block; the rest of each JSON compared equal); `scripts/testing/load/run.sh` drops it from every new summary.
+  - `secret-scan` is blocking now (no `continue-on-error`); `ci.yml`, `deploy.yml` and `docs/testing/README.md` say so.
+  - `scripts/system/system-test.sh` first removes any `qopt-system-*` stack that publishes one of the runner's ports (containers, volumes, network) and stops with a clear message when another container holds one.
+- Checked: `gitleaks git` and `gitleaks dir` with the new config: no leaks. The cleanup on a simulated stale stack on port 28190 (removed with its volume and network) and on a foreign container (stops, exit 1). `bash -n` and shellcheck (no new finding). The `system` job itself runs only on `main` or with the label `full-ci`.
+- Not changed: `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` failed once on `main` (run of PR 237) and passes otherwise; not investigated here.
+- Files: `.gitleaks.toml`, `.github/workflows/{ci,deploy}.yml`, `docs/testing/README.md`, `docs/testing/load/results/**/*-summary.json` (7), `scripts/testing/load/run.sh`, `scripts/system/system-test.sh`, `LOG.md`.
+- Next: watch the first run on `main` after the merge.
+- Open questions: none.
+
+## 2026-11-30 - coding role (red CI runs on main: system test ports, IngestIT row count)
+- Found (analysis in pull request #241, `docs/backend/criterion-status.md` section 3): job `system` fails on every run on runner `hetzner-ci-2` because host port 127.0.0.1:28190 is already allocated on the shared host; `IngestIT.rotatedKeyIsRefusedRightAfterTheEvent` asserted an absolute row count that depends on how many `await()` polls run before the key-rotation event is consumed.
+- Done: `scripts/system/system-test.sh` checks the three host ports (a listener answers, or a container publishes the port) and moves to the next block of 1000 up to four times; `IngestIT` counts the rows before the last two requests and expects exactly one more after them, and checks that the old key stays refused.
+- Checked: the port selection with a listener on 28090 and a stub `docker` that reports 29090 published (picks 30088); `bash -n`. Not run here: `IngestIT` and the system test (no Docker and no JDK 25 in this session); the pull request carries the label `full-ci`.
+- Files: `scripts/system/system-test.sh`, `qopt-ingest/src/test/java/io/github/akulebyakin/qopt/ingest/IngestIT.java`, `LOG.md`.
+- Next: owner checks what holds port 28190 on the CI host; `scripts/docker/stack-smoke.sh` and `scripts/testing/load/run.sh` take fixed ports the same way and could reuse the check.
+- Open questions: none.
+
+## 2026-11-30 - coding role (ci-scans: Sonar, Dependency-Check, Trivy, database-scripts)
+- Causes: Dependency-Check got an empty `NVD_API_KEY` (secret not set) and a 403 from cisa.gov for the KEV list; Trivy
+  found CVE-2026-54399 (HIGH) in httpcore5 5.3.6 shaded inside docker-java-transport-zerodep 3.7.1 (latest release,
+  brought by Testcontainers for the snapshot container, ADR 0007); the Sonar gate had reliability E (14 bugs) and
+  security D (12 vulnerabilities); database-scripts already passed.
+- Done: empty key unset before the scan; KEV list from CISA's mirror on GitHub (`knownExploitedUrl`); `.trivyignore.yaml`
+  with the CVE, its reason and expiry 2027-02-28; `sonar-gate.sh` lists the open bugs and vulnerabilities. Fixed in code:
+  Kafka producer factories take serializer suppliers (S2095, api and ingest), null-safe reference in
+  `ApiExceptionHandler`, null user in `PlatformOidcUserService`, `Optional` in `VerificationService`, ids of
+  `IngestRepository` and `AnalysisRepository`, `BindException` property in both starters, session of
+  `RestoredAnalysisDatabase`. Accepted with reasons (pom.xml, strategy.md 13.3): S2077 in the two JPQL list queries,
+  S4502/S3330 in `qopt-api` `SecurityConfig`, S5845 in one test. `continue-on-error` removed from the Sonar step,
+  dependency-scan, image-scan and database-scripts.
+- Not checked yet: the full run of the branch after these fixes. The adaptive UI test fails on iphone-15 for SCR-09
+  (four screenshots); it runs only nightly and is not part of this change.
+- Files: `pom.xml`, `.trivyignore.yaml`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`,
+  `scripts/ci/sonar-gate.sh`, `scripts/ci/scan-images.sh`, nine Java files, `docs/testing/README.md`,
+  `docs/testing/strategy.md`, `LOG.md`.
+
+## 2026-12-02 - coding role (front-end review R1: plan overflow)
+- Done: reproduced the review's finding with a new Playwright test `e2e/plans.spec.ts` (expanded plans with a 50-key
+  IN-list line widen the page to 2303 px at a 1440 px window; 1024 and 390 px were fine because the narrow layout
+  already used `minmax(0, 1fr)`). The two plan columns are now `minmax(0, 1fr)`, each plan scrolls in its own block,
+  and long values in "Conditions of the run" wrap. The test passes at 1440, 1024 and 390 px; the desktop e2e suite
+  (34) and the adaptive layout checks pass; 481 unit tests pass.
+- Found while reading the plan code (not fixed here, PLAN.md R2): the API returns only the first recorded plan, which
+  for an N+1 fix is the parent statement and is the same before and after; the mock plans are text while the API
+  sends `EXPLAIN (FORMAT JSON)`; plans have no actual time because the replay does not run `EXPLAIN ANALYZE`.
+- Files: `qopt-web/src/widgets/verification-result/VerificationResult.module.css`,
+  `qopt-web/src/widgets/verification-result/VerificationResultView.tsx`, `qopt-web/src/mocks/data.ts`,
+  `qopt-web/e2e/plans.spec.ts`, `PLAN.md`, `LOG.md`.
+- Next: R2 (ADR for the plan tree and the list of plans in the contract).
+- Open questions: R3 (report per project and period) is a Could; the owner decides.
+
+## 2026-12-02 - coding role (front-end review R2: plan trees)
+- Decision: ADR 0043. The API sends every recorded plan as pairs before/after by position
+  (`VerificationResult.plans`, contract 0.8.0; `planBefore`/`planAfter` deprecated, unchanged). The SPA builds the
+  trees from `EXPLAIN (FORMAT JSON)` and matches nodes by position; a node is "Changed", "Only before", "Only after"
+  or the same (with "estimate changed" when cost or rows differ).
+- Found and fixed: for an N+1 fix the page showed only the parent statement's plan, the same on both sides; the plan
+  that changed (child against batch) was never shown. The mock API sent text plans while the real API sends JSON.
+- Not done, stated on the page: actual time per node. The replay runs `EXPLAIN` without `ANALYZE`; adding it changes the
+  replay protocol (ADR 0012) and stays open. Matching by position over-marks a plan where a node is inserted above
+  others (seen in the mock vets N+1 plan: the `Index Scan` under a `Nested Loop` is "Changed" against a `Hash`).
+- Checked: `PlansTest` (3), `VerificationMapperTest`, full `qopt-migrate` and `qopt-api` verify (259 unit, 347
+  integration, 13 example tests), `getVerificationResult/200-improves.json` re-recorded with the plans of the test data
+  (only the plan fields changed); Redocly and Spectral; 493 web unit tests, `planTree.test.ts` (7),
+  `PlanComparison.test.tsx` (4); desktop e2e (34) including `e2e/plans.spec.ts` on the tree; adaptive layout and
+  accessibility checks.
+- Files: `docs/decisions/0043-execution-plan-trees.md`, `docs/api/openapi.yaml`, `docs/api/CHANGELOG.md`,
+  `docs/api/examples/getVerificationResult/200-improves.json`, `docs/ux/ux-specification.md`,
+  `docs/database/sql/20_test_data.sql`, `qopt-migrate/.../testdata/R__test_data.sql`, `qopt-api` (`Plans`, `PlanPair`,
+  `PlanPairInfo`, result view, DTO, mapper, OpenAPI version, tests), `qopt-web` (`planTree.ts`, `PlanComparison.tsx`,
+  styles, mocks, generated types, tests), `PLAN.md`, `LOG.md`.
+- Next: R3 (report per project and period) waits for the owner's decision.
+- Open questions: should the replay record `EXPLAIN (ANALYZE, BUFFERS)` once per variant for actual time per node?
+
+## 2026-12-03 - coding role (front-end review R2b: actual time per node)
+- Decision: ADR 0044, on the owner's decision. `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` runs after the measured runs
+  (before them it would warm each variant once more and could change the first measured runs). Only SELECT statements
+  are replayed and the explain transaction is rolled back, so ANALYZE changes no data. An explain that fails after the
+  measurement leaves the plans out with a note instead of refusing the verification; a lost connection still fails.
+- SPA: actual time, actual rows, loops and shared buffers per node; the note above the plans says they come from one
+  instrumented execution with timing overhead and are not the measured times. Plans stored before this change keep
+  estimates only. Mock plan of verification 302 has ANALYZE values.
+- Checked: `qopt-replay` 170 unit tests; `ReplayIT` 5 of 5 with the new assertion (actual time and shared buffers in the
+  after-plan), run once with the two cgroup assertions commented out locally because this sandbox's Docker does not
+  report cgroup limits (not committed; CI runs them); `qopt-worker` verify; web 494 unit tests, `e2e/plans.spec.ts`.
+- Files: `docs/decisions/0044-explain-analyze-after-measurement.md`, ADR 0043 (amended-by line),
+  `docs/ux/ux-specification.md`, `qopt-replay` (`FocusedWorkload`, `JdbcRunExecutor`, `Verifier`, `Evidence`, tests),
+  `qopt-web` (`planTree.ts`, `PlanComparison.tsx`, mocks, tests), `PLAN.md`, `LOG.md`.
+- Next: R3 report.
+- Open questions: none.
+
+## 2026-12-03 - coding role (front-end review R3: project report)
+- Decision: ADR 0045, after the owner asked for a simple form. A report page in the SPA, built from `listProblems`
+  (period filter of the API), `listSuggestions` and `listVerifications`; no new API operation or contract version.
+  Contents: problems found in the period, suggestions for them or tested in the period, verifications requested in the
+  period, totals at the top. "Download CSV" writes one file with a `section` column (fields quoted per RFC 4180, a
+  leading formula character neutralised); "Print" uses the browser's dialog, which can save as PDF; the print style of
+  the app shell hides the navigation.
+- Limits, stated on the page and in the ADR: periods are those of the analysis (24 h, 7 d, 30 d); each list is the
+  first page of 200 items, as on the screens.
+- Checked: `report.test.ts` (3), `ReportPage.test.tsx` (3), 500 web unit tests, desktop e2e (34), adaptive layout and
+  accessibility checks; screenshots at 1440 and 390 px and in print media.
+- Files: `docs/decisions/0045-project-report.md`, `docs/ux/ux-specification.md`, `qopt-web/src/pages/report/`,
+  `qopt-web/src/app/router/routes.tsx`, `qopt-web/src/shared/config/routes.ts`,
+  `qopt-web/src/pages/verifications/VerificationsPage.tsx`, `qopt-web/src/widgets/app-shell/AppShell.module.css`,
+  `PLAN.md`, `LOG.md`.
+- Next: the owner merges #254, #255, #256 and this pull request in that order.
+- Open questions: none.

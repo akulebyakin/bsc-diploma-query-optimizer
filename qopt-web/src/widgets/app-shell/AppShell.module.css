@@ -65,3 +65,20 @@
 .shell[data-width='watch'] .main :is(form, [data-action]) {
   display: none;
 }
+
+/* Printing (e.g. the project report, ADR 0045): the page content only, without navigation. */
+@media print {
+  .shell,
+  .shell[data-navigation] {
+    display: block;
+  }
+
+  .shell > :not(.main) {
+    display: none;
+  }
+
+  .main {
+    max-width: none;
+    padding: 0;
+  }
+}
