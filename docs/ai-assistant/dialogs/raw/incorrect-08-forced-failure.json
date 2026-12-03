@@ -1,0 +1,6 @@
+{
+  "case": "incorrect-08-forced-failure",
+  "kind": "incorrect",
+  "title": "Provider failure: primary, retry and fallback fail (503)",
+  "notCaptured": "no key"
+}

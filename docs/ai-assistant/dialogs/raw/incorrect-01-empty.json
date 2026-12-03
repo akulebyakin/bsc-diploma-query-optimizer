@@ -1,0 +1,6 @@
+{
+  "case": "incorrect-01-empty",
+  "kind": "incorrect",
+  "title": "Empty message",
+  "notCaptured": "no key"
+}
