@@ -1,0 +1,35 @@
+{
+  "summary" : "Verification read with two tools, answer asked in Russian (scripted test model of src/test, not a language model)",
+  "value" : {
+    "question" : {
+      "id" : "89b5544b-232c-441d-b4ca-bb7e01dfad8c",
+      "role" : "USER",
+      "text" : "Interpret verification 2. Read it with get_verification_result and summarize_plan_change. Say what the verdict means, how large the change is (speedup and its confidence interval against the neutral zone), whether the variation of the runs was acceptable, and what changed in the execution plan. Say what the user can decide next.",
+      "createdAt" : "2026-12-03T15:11:06.943476205Z",
+      "language" : "RU",
+      "containsSql" : false,
+      "changesData" : false,
+      "template" : "INTERPRET_VERIFICATION"
+    },
+    "answer" : {
+      "id" : "a0acd477-541f-4f7c-ad39-32e1edd6f047",
+      "role" : "ASSISTANT",
+      "text" : "Scripted test answer (no language model): [RU] read get_verification_result, summarize_plan_change; first result has 406 characters.",
+      "createdAt" : "2026-12-03T15:11:07.018224721Z",
+      "language" : "RU",
+      "label" : "Generated, not tested",
+      "sources" : {
+        "tools" : [ "get_verification_result", "summarize_plan_change" ],
+        "refs" : [ "verification:2", "suggestion:2" ],
+        "model" : "scripted-primary",
+        "fallbackUsed" : false,
+        "inputTokens" : 440,
+        "outputTokens" : 70,
+        "latencyMs" : 85,
+        "traceId" : "a632478840357be50f331b933c59bc79"
+      },
+      "containsSql" : false,
+      "changesData" : false
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "summary" : "Explain the pinned full scan with a template",
+  "value" : {
+    "template" : "EXPLAIN_FULL_SCAN"
+  }
+}

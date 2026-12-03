@@ -1,0 +1,11 @@
+{
+  "summary" : "The problem belongs to another project",
+  "value" : {
+    "detail" : "problem 4 is not in project 1",
+    "instance" : "/api/v1/projects/1/assistant/conversations",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "A708-3F87"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "summary" : "The primary failed after its retry and the fallback failed too",
+  "value" : {
+    "detail" : "no model answered",
+    "instance" : "/api/v1/assistant/conversations/ca3a028a-bc37-4f68-ab5a-1327204c2df6/messages",
+    "status" : 503,
+    "title" : "Service Unavailable",
+    "code" : "ASSISTANT_UNAVAILABLE",
+    "reference" : "7079-8C0A"
+  }
+}

@@ -49,11 +49,12 @@ groups:
 
       # p95 latency of the JSON API over all endpoints. Needs percentile histograms on http.server.requests
       # (management.metrics.distribution.percentiles-histogram.http.server.requests=true in qopt-api).
-      # Proposal: 500 ms for 10 minutes; ingest and worker are excluded (different latency profile).
+      # Proposal: 500 ms for 10 minutes; ingest and worker are excluded (different latency profile), and so are the
+      # assistant endpoints, which wait for a language model (seconds) and have their own rule below (ADR 0046).
       - alert: QoptApiLatencyHigh
         expr: |
           histogram_quantile(0.95,
-            sum by (le) (rate(http_server_requests_seconds_bucket{job="qopt-api", uri!~"/actuator.*"}[5m]))
+            sum by (le) (rate(http_server_requests_seconds_bucket{job="qopt-api", uri!~"/actuator.*|.*/assistant.*"}[5m]))
           ) > 0.5
         for: 10m
         labels:
@@ -95,3 +96,39 @@ groups:
         annotations:
           summary: "{{ $labels.service }} failed to publish events"
           description: "qopt_events_publish_failures_total of {{ $labels.service }} increased in the last 5 minutes."
+
+  # Query tuning assistant (ADR 0046, docs/ai-assistant/). Off by default; while it is off the counters stay at 0 and
+  # no rule fires. Every threshold is a PROPOSAL, not measured: to be revised after the first real run.
+  - name: qopt-assistant
+    rules:
+      # Messages no model answered (primary, its retry and the fallback all failed): 503 ASSISTANT_UNAVAILABLE.
+      # Proposal: 3 or more within 15 minutes.
+      - alert: QoptAssistantUnavailable
+        expr: sum by (service) (increase(qopt_assistant_requests_total{outcome="unavailable"}[15m])) >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} assistant messages got no answer in 15 minutes"
+          description: "No language model answered (primary, retry and fallback failed). Check the provider status and QOPT_ASSISTANT_* settings."
+
+      # p95 of answered messages above the target of 10 s (docs/ai-assistant/08-benchmarks.md) for 15 minutes.
+      - alert: QoptAssistantSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (service, le) (rate(qopt_assistant_latency_seconds_bucket{outcome="answered"}[10m]))
+          ) > 10
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Assistant p95 latency is {{ $value | humanizeDuration }}"
+          description: "The 95th percentile of answered assistant messages has been above 10 s for 15 minutes."
+
+      # Spend of the last 24 hours, from the token prices in the configuration. Proposal: more than 1 USD a day.
+      - alert: QoptAssistantSpendHigh
+        expr: sum by (service) (increase(qopt_assistant_cost_usd_total[24h])) > 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "The assistant spent {{ $value | humanize }} USD in 24 hours"
+          description: "qopt_assistant_cost_usd_total increased by more than 1 USD within 24 hours; check usage and QOPT_ASSISTANT_DAILY_TOKEN_BUDGET."

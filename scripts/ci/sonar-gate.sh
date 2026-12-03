@@ -2,10 +2,12 @@
 # SonarQube quality gate on overall code (ADR 0024, step B15, docs/testing/README.md "Quality gates").
 #
 # 1. Uses the SonarQube server at SONAR_HOST_URL; when nothing answers there and SONAR_START is not "never", starts a
-#    throwaway SonarQube Community container (CI starts it as a service container instead).
-# 2. Waits until the server is UP, replaces the default admin password by a random one (fresh server only), creates
-#    an analysis token and a custom quality gate on OVERALL code and makes it the default gate. A fresh server has no
-#    history, so the built-in gate (conditions on new code only) would always pass.
+#    throwaway SonarQube Community container (CI starts its own container at the beginning of job java, restarts it if
+#    it stopped during the tests, and runs this script with SONAR_START=never).
+# 2. Waits until the server is UP, replaces the default admin password by a random one (fresh server only), sets the
+#    default quality profiles (SONAR_PROFILES), creates an analysis token and a custom quality gate on OVERALL code
+#    and makes it the default gate. A fresh server has no history, so the built-in gate (conditions on new code only)
+#    would always pass.
 # 3. Runs the analysis with the Maven Sonar plugin. Run `./mvnw verify` before: the analysis reads the compiled
 #    classes and the JaCoCo XML reports (unit and integration tests merged per module).
 # 4. Waits for the background task, reads the gate status from the SonarQube API, prints every condition and the open
@@ -21,8 +23,13 @@
 # Environment:
 #   SONAR_HOST_URL        default http://localhost:9000
 #   SONAR_ADMIN_PASSWORD  current admin password; default "admin" (fresh server), then replaced by a random one
-#   SONAR_START           auto (default) | never
+#   SONAR_START           auto (default): start a container when nothing answers at SONAR_HOST_URL;
+#                         never: start nothing and wait (step 2) for the server at SONAR_HOST_URL, e.g. one that CI
+#                         has just restarted
 #   SONAR_IMAGE           image for SONAR_START=auto (default: the tag used in .github/workflows/ci.yml)
+#   SONAR_PROFILES        quality profile per language, made the default before the analysis
+#                         (default "java=Sonar way core xml=Sonar way core": the defaults of a fresh server, which
+#                         every CI run used; a restarted server defaulted to "Sonar way comprehensive" instead)
 #   SONAR_PROJECT_KEY     default qopt
 #   SONAR_GATE_NAME       default qopt-overall
 #   SONAR_REPORT_DIR      where the gate result is written (default target/sonar-gate)
@@ -37,6 +44,7 @@ ADMIN_PASSWORD="${SONAR_ADMIN_PASSWORD:-admin}"
 START="${SONAR_START:-auto}"
 IMAGE="${SONAR_IMAGE:-sonarqube:26.10.0.133078-community}"
 PROJECT_KEY="${SONAR_PROJECT_KEY:-qopt}"
+PROFILES="${SONAR_PROFILES:-java=Sonar way core xml=Sonar way core}"
 GATE="${SONAR_GATE_NAME:-qopt-overall}"
 REPORT_DIR="${SONAR_REPORT_DIR:-$ROOT/target/sonar-gate}"
 CONTAINER=qopt-sonarqube
@@ -73,7 +81,10 @@ start_server() {
     log "using the server at ${HOST}"
     return
   fi
-  [[ "$START" == never ]] && die "no SonarQube server at ${HOST} and SONAR_START=never"
+  if [[ "$START" == never ]]; then
+    log "no answer from ${HOST} yet; SONAR_START=never, so waiting for that server instead of starting one"
+    return
+  fi
   command -v docker >/dev/null || die "no SonarQube server at ${HOST} and no Docker to start one"
   log "starting ${IMAGE} as container ${CONTAINER} on ${HOST}"
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -109,6 +120,19 @@ secure_admin() {
       die "admin/admin was refused; set SONAR_ADMIN_PASSWORD to the admin password of ${HOST}"
     fi
   fi
+}
+
+pin_profiles() {
+  # the same rules on every server: the default profile of a language is not stable across a restart of the server
+  local entry lang name
+  while read -r entry; do
+    [[ -n "$entry" ]] || continue
+    lang="${entry%%=*}"
+    name="${entry#*=}"
+    api POST /api/qualityprofiles/set_default --data-urlencode "language=${lang}" \
+      --data-urlencode "qualityProfile=${name}" >/dev/null || die "quality profile '${name}' (${lang}) not found"
+    log "default quality profile for ${lang}: ${name}"
+  done < <(sed -E 's/ ([a-z]+=)/\n\1/g' <<<"$PROFILES")
 }
 
 create_token() {
@@ -223,6 +247,7 @@ start_server
 wait_until_up
 secure_admin
 standard_mode
+pin_profiles
 create_token
 create_gate
 analyse "$@"

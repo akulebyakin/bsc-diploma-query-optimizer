@@ -1123,6 +1123,71 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the owner merges #254, #255, #256 and this pull request in that order.
 - Open questions: none.
 
+## 2026-12-03 - coding role (AI assistant / chatbot criterion)
+- Decision: ADR 0046 (amends ADR 0027): an interactive, explaining assistant in qopt-api, separate from the worker's
+  candidate assistant. It never writes recommendations or starts verifications, so the verification gate of the
+  thesis is untouched. No migration: conversations, counters and feedback live in Redis.
+- Back end (contract 0.9.0): `getAssistant`, `createConversation`, `getConversation`, `sendMessage`, `sendFeedback`;
+  action `ASK_ASSISTANT` for every role; 404 for every operation while `QOPT_ASSISTANT_CHAT_ENABLED=false`.
+  - OpenAI-compatible client on the JDK `HttpClient`; one retry on timeout, 429 or 5xx, then the fallback, then 503.
+  - Five project-scoped read-only tools; `summarize_plan_change` is a Java plan diff.
+  - Input guard: NFC, control characters, 1-2000 code points, 11 EN/RU injection patterns from configuration.
+  - Per-user limits: 10 messages a minute and 200 000 tokens a day, answered with 429 and `Retry-After`.
+  - History: the last 20 messages for 24 h.
+  - Every answer has the label "Generated, not tested", `sources`, `containsSql` and `changesData`.
+  - Logs carry ids only. Meters `qopt_assistant_*`.
+- SPA: "Explain with AI assistant" on the problem screen, shown only when `GET /assistant` answers 200. The chat
+  panel starts a conversation pinned to the problem and sends the prepared question. The static demo's mock answers
+  503 and the panel says the assistant is unavailable there.
+- Observability: dashboard `assistant.json`; alerts `QoptAssistantUnavailable`, `QoptAssistantSlow` and
+  `QoptAssistantSpendHigh`, with promtool tests. `QoptApiLatencyHigh` now excludes the assistant endpoints.
+- Not captured, reason "no key": dialogs with a real model, latency, tokens and cost, the k6 run with 10 users, and the
+  Grafana screenshot. The provider pages were not reachable, so the model ids and prices are UNVERIFIED. Placeholders
+  for 15 dialog cases were written by `scripts/assistant/capture-dialogs.py --not-captured "no key"`.
+- Checked:
+  - `./mvnw -pl qopt-service-commons,qopt-api clean verify`, including `AssistantApiIT` (10 concurrent users),
+    `OpenApiContractIT`, `ApiExamplesIT` and `PromptDocumentationTest`;
+  - web: format, lint, typecheck, api:check, 530 unit tests, production and demo builds, 37 desktop e2e, the adaptive
+    layout/zoom/accessibility suites;
+  - the visual references of SCR-06 were regenerated in the Playwright container (the button is new);
+  - `scripts/ci/check-observability.sh`, Redocly, Spectral and the API site build.
+- Files: `docs/decisions/0046-query-tuning-chat-assistant.md`, ADR 0027 (amended-by line), `docs/ai-assistant/`,
+  `docs/api/` (contract, examples, changelog, authentication, caching and rate limits),
+  `docs/backend/observability.md`, `docs/ux/ux-specification.md`, `qopt-service-commons` (`ErrorCode`),
+  `qopt-api` (`assistant/`, `Action`, `ApiExceptionHandler`, `ContractSchemas`, `application.yml`, prompts, tests),
+  `qopt-web` (`features/ask-assistant`, `ProblemDetails`, permissions, mocks, types, e2e, SCR-06 references),
+  `deploy/` (compose.prod.yml, alerts, dashboard), `scripts/assistant/`, `scripts/testing/load/assistant.js`,
+  `scripts/ci/check-observability.sh`, `.env.example`, `README.md`, `PLAN.md`, `LOG.md`.
+- Next: the owner provides keys and verifies the model ids and prices; then capture the dialogs and benchmarks and
+  deploy.
+- Open questions: which vendors and models the owner chooses in the end; whether a Redis restart may lose the
+  conversations (no persistence is configured for them).
+## 2026-12-03 - review role and coding role (CI/CD criterion)
+- Done: `docs/cicd/README.md`, the entry point for the CI/CD criterion: tool and runners, pipeline diagram (PR fast
+  path, `main` and nightly, link to `deployment.md` 11.0 for CD), workflow and job table, artifacts, environments,
+  secrets (names; Coolify settings not set), security scans, run evidence with real URLs, criterion map, known gaps,
+  owner settings. One link line in the root `README.md`.
+- Found: run 385, the last green `ci` on `main`, was green only because the SonarQube step still had
+  `continue-on-error`; its gate was ERROR (14 bugs, security rating 4). Branch protection of `main` has no required
+  review (`required_pull_request_reviews` empty, no ruleset); the brief's "configured 1-review rule" is therefore
+  stated as not configured. `deployment.md` 11.0 still said the gates ran with `continue-on-error`; corrected.
+- Sonar fix: (1) runs 388 and 390 lost the SonarQube container during the tests; the step now records its state,
+  starts it again and `sonar-gate.sh` waits for it with `SONAR_START=never`. (2) A restarted server made "Sonar way
+  comprehensive" the default Java profile (fresh server: "Sonar way core"), so `sonar-gate.sh` pins the profiles
+  (`SONAR_PROFILES`); gate conditions unchanged. (3) The three bugs of run 394 fixed in `qopt-worker` assistant
+  (S5998 regex, real `StackOverflowError` shown by a new test; S2259 twice).
+- Checked locally: `qopt-worker` unit tests (208), Checkstyle, SpotBugs, `AssistantIT`; the two Sonar steps of
+  `ci.yml` run with the container killed in between: restarted, UP, pinned profile, 0 bugs, 0 vulnerabilities
+  (coverage not measured locally). Not verified on GitHub: the Sonar step runs only on `main`.
+- Files: `docs/cicd/README.md`, `README.md`, `docs/backend/deployment.md`, `.github/workflows/ci.yml`,
+  `scripts/ci/sonar-gate.sh`, `qopt-worker` (`AssistantAnswer`, `AssistantRepository`, `AssistantAnswerTest`),
+  `PLAN.md`, `LOG.md`.
+- Next: after the merge, check the first `ci` run on `main` and replace the "red" rows of `docs/cicd/README.md` with
+  its URL if green; owner enables Pages.
+- Open questions: should ADR 0024 record the pinned quality profiles? Should a review rule be switched on with one
+  owner (it blocks own pull requests)? `docs/backend/criterion-status.md` and the Quality gates note in
+  `docs/testing/README.md` still refer to `continue-on-error` (left to the testing pull request).
+
 ## 2026-12-03 - coding role (containerization criterion)
 - Goal: materials for the EHU criterion "Containerization" (expert by 2026-12-04): `docs/containerization/` with the
   criterion map, image and container descriptions, variables, diagrams, minimum RAM/CPU and measured metrics.

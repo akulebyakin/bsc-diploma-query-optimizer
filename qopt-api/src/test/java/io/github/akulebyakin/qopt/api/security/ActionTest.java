@@ -20,25 +20,27 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ActionTest {
 
-    static final Map<Action, Set<PlatformRole>> UX_SPEC_3_3 = Map.of(
+    static final Map<Action, Set<PlatformRole>> UX_SPEC_3_3 = Map.ofEntries(
             // Problems, Suggestions, Verifications (view); Connection (view); Database copies (view)
-            Action.VIEW, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR),
+            Map.entry(Action.VIEW, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // "Verify" and "Verify again": yes, yes, yes, hidden unless also Developer
-            Action.START_VERIFICATION, EnumSet.of(DEVELOPER, TECH_LEAD, DBA),
+            Map.entry(Action.START_VERIFICATION, EnumSet.of(DEVELOPER, TECH_LEAD, DBA)),
             // "Cancel verification": own verifications, any, own, -
-            Action.CANCEL_OWN_VERIFICATION, EnumSet.of(DEVELOPER, TECH_LEAD, DBA),
-            Action.CANCEL_ANY_VERIFICATION, EnumSet.of(TECH_LEAD),
+            Map.entry(Action.CANCEL_OWN_VERIFICATION, EnumSet.of(DEVELOPER, TECH_LEAD, DBA)),
+            Map.entry(Action.CANCEL_ANY_VERIFICATION, EnumSet.of(TECH_LEAD)),
             // Decision panel: hidden, yes, hidden, hidden
-            Action.DECIDE, EnumSet.of(TECH_LEAD),
+            Map.entry(Action.DECIDE, EnumSet.of(TECH_LEAD)),
             // Connection: "Create new key" for the administrator only
-            Action.CREATE_ACCESS_KEY, EnumSet.of(ADMINISTRATOR),
+            Map.entry(Action.CREATE_ACCESS_KEY, EnumSet.of(ADMINISTRATOR)),
             // Database copies: "Add database copy" for the DBA only
-            Action.ADD_SNAPSHOT, EnumSet.of(DBA),
+            Map.entry(Action.ADD_SNAPSHOT, EnumSet.of(DBA)),
             // "Register project" and Administration: administrator only
-            Action.REGISTER_PROJECT, EnumSet.of(ADMINISTRATOR),
-            Action.MANAGE_USERS, EnumSet.of(ADMINISTRATOR),
+            Map.entry(Action.REGISTER_PROJECT, EnumSet.of(ADMINISTRATOR)),
+            Map.entry(Action.MANAGE_USERS, EnumSet.of(ADMINISTRATOR)),
+            // AI assistant (only if turned on): every role, like the views it explains (ADR 0046)
+            Map.entry(Action.ASK_ASSISTANT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // contract startAnalysis: ADMINISTRATOR or the experiment script client
-            Action.START_ANALYSIS, EnumSet.of(ADMINISTRATOR));
+            Map.entry(Action.START_ANALYSIS, EnumSet.of(ADMINISTRATOR)));
 
     @Test
     void theMatrixIsTheTableOfTheUxSpecification() {

@@ -25,7 +25,8 @@ import com.fasterxml.jackson.databind.node.TextNode;
  * <p>Normally each captured value is compared with its file and a difference fails the test, so an example cannot
  * drift from what the service returns. With {@code -Dqopt.examples.record=true} the files are written instead.
  * Values that differ on every run are compared by form, not by value: instants (the demo data is moved to the anchor
- * day, but times written during the test are "now") and the error {@code reference}. A new access key is replaced by
+ * day, but times written during the test are "now"), the error {@code reference}, UUIDs, and the assistant's
+ * {@code latencyMs}, {@code traceId} and {@code retryAfterSeconds}. A new access key is replaced by
  * {@link #EXAMPLE_KEY} before it is written or compared, so no real key is ever committed.
  */
 final class ExampleFiles {
@@ -35,6 +36,10 @@ final class ExampleFiles {
     /** Stands in for a newly issued access key: 43 characters like a real one, and obviously not one. */
     static final String EXAMPLE_KEY = "EXAMPLE-not-a-real-access-key-0000000000000";
 
+    private static final Pattern UUID = Pattern.compile(
+            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    private static final java.util.List<String> VOLATILE = java.util.List.of("latencyMs", "traceId",
+            "retryAfterSeconds");
     private static final Pattern INSTANT = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z");
     private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
@@ -120,6 +125,12 @@ final class ExampleFiles {
             if (object.has("reference")) {
                 object.put("reference", "<reference>");
             }
+            // assistant answers (ADR 0046): wall time, trace and the seconds to the next minute differ on every run
+            for (String volatileMember : VOLATILE) {
+                if (object.has(volatileMember)) {
+                    object.put(volatileMember, "<" + volatileMember + ">");
+                }
+            }
             Iterator<Map.Entry<String, JsonNode>> fields = object.fields();
             while (fields.hasNext()) {
                 Map.Entry<String, JsonNode> field = fields.next();
@@ -141,6 +152,10 @@ final class ExampleFiles {
         }
         if (node.isTextual() && INSTANT.matcher(node.asText()).matches()) {
             return TextNode.valueOf("<instant>");
+        }
+        if (node.isTextual() && UUID.matcher(node.asText()).find()) {
+            // a UUID alone (ids) or inside a path (the instance of a problem)
+            return TextNode.valueOf(UUID.matcher(node.asText()).replaceAll("<uuid>"));
         }
         return node;
     }

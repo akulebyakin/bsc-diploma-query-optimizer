@@ -68,6 +68,12 @@ public class AccessProbeController {
         return "MANAGE_USERS";
     }
 
+    @Allowed(Action.ASK_ASSISTANT)
+    @GetMapping("/ASK_ASSISTANT")
+    public String askAssistant() {
+        return "ASK_ASSISTANT";
+    }
+
     @Allowed(Action.START_ANALYSIS)
     @GetMapping("/START_ANALYSIS")
     public String startAnalysis() {

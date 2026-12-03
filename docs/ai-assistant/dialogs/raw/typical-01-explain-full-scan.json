@@ -1,0 +1,6 @@
+{
+  "case": "typical-01-explain-full-scan",
+  "kind": "typical",
+  "title": "Explain a full table scan (template)",
+  "notCaptured": "no key"
+}
