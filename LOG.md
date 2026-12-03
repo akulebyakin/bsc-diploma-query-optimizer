@@ -1104,3 +1104,21 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `qopt-web` (`planTree.ts`, `PlanComparison.tsx`, mocks, tests), `PLAN.md`, `LOG.md`.
 - Next: R3 report.
 - Open questions: none.
+
+## 2026-12-03 - coding role (front-end review R3: project report)
+- Decision: ADR 0045, after the owner asked for a simple form. A report page in the SPA, built from `listProblems`
+  (period filter of the API), `listSuggestions` and `listVerifications`; no new API operation or contract version.
+  Contents: problems found in the period, suggestions for them or tested in the period, verifications requested in the
+  period, totals at the top. "Download CSV" writes one file with a `section` column (fields quoted per RFC 4180, a
+  leading formula character neutralised); "Print" uses the browser's dialog, which can save as PDF; the print style of
+  the app shell hides the navigation.
+- Limits, stated on the page and in the ADR: periods are those of the analysis (24 h, 7 d, 30 d); each list is the
+  first page of 200 items, as on the screens.
+- Checked: `report.test.ts` (3), `ReportPage.test.tsx` (3), 500 web unit tests, desktop e2e (34), adaptive layout and
+  accessibility checks; screenshots at 1440 and 390 px and in print media.
+- Files: `docs/decisions/0045-project-report.md`, `docs/ux/ux-specification.md`, `qopt-web/src/pages/report/`,
+  `qopt-web/src/app/router/routes.tsx`, `qopt-web/src/shared/config/routes.ts`,
+  `qopt-web/src/pages/verifications/VerificationsPage.tsx`, `qopt-web/src/widgets/app-shell/AppShell.module.css`,
+  `PLAN.md`, `LOG.md`.
+- Next: the owner merges #254, #255, #256 and this pull request in that order.
+- Open questions: none.

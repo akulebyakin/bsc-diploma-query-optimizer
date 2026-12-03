@@ -25,7 +25,11 @@ export function VerificationsPage() {
 
   return (
     <>
-      <PageHeader title="Verifications" subtitle="Replays of suggestions on a database copy, newest first." />
+      <PageHeader
+        title="Verifications"
+        subtitle="Replays of suggestions on a database copy, newest first."
+        actions={<ButtonLink to={paths.report(projectId)}>Project report</ButtonLink>}
+      />
       {list.isError ? (
         <InlineError noun="verifications" onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : list.isPending ? (
