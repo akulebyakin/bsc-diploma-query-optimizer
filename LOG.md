@@ -1122,3 +1122,30 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `PLAN.md`, `LOG.md`.
 - Next: the owner merges #254, #255, #256 and this pull request in that order.
 - Open questions: none.
+
+## 2026-12-03 - review role (testing criterion: evidence for "Qualitative or Quantitative Testing")
+- Step 0: `main` red since 2026-11-30 20:04 (last green 46486622580, last red 47006614567). Causes from the job logs:
+  Sonar gate (java:S5998 and S2259 in the assistant code), 14 outdated visual references, Trivy HIGH CVEs in the base
+  images, empty `NVD_API_KEY`; earlier runs: no Sonar server on the runner. Fixed in separate commits: the regex
+  recursion (reproduced first by a failing unit test: `StackOverflowError` within `MAX_SQL`) and the nullable id
+  (2687c38); the references, remade in the Playwright container (3975617). Environment causes recorded (DEF-21,
+  DEF-22, DEF-23); no CI speed, runner or cache setting changed; `ci.yml` header now says 80 %.
+- Cycle 1 (`main` 4ac0a48) and cycle 2 (this branch): Maven 996/671 → 997/687 tests, 0 failed; SPA 500 → 501
+  component, 202 e2e, 0 flaky; Newman 232 assertions, 0 failed; PIT 99.0/97.7/95.4 %; Trivy red on both (DEF-21).
+  The system test cannot run on macOS with colima (DEF-25: copy folder not readable in the VM); its result comes from
+  the CI job `system`. Retest of E2E-1..7 on the `main` stack: 7 of 7 passed (Newman, Playwright UI script, tests).
+- Found and fixed: DEF-26, the progress page printed the queue position as the number of jobs ahead (d945579, with a
+  component test). Found, not fixed: DEF-24 (UX spec shows cancelling a running job), UX-01..UX-07 (heuristic
+  evaluation; UX-06 major: a large speedup is shown on an inconclusive result).
+- Added: `docs/testing/qa/` (plan, traceability, 60 cases with `check-test-cases.py`, test design with 17 new test
+  inputs, execution report, defect log, metrics with `qa-metrics.py` and SVG charts, tools, heuristic evaluation,
+  methods comparison, criterion mapping), `docs/testing/report/technical-report.md`, the Postman collection
+  (`docs/testing/api/`, `scripts/testing/api/`); stale figures of `strategy.md` updated without renumbering.
+- Files: `docs/testing/qa/**`, `docs/testing/report/technical-report.md`, `docs/testing/api/**`,
+  `scripts/testing/{check-test-cases.py,qa-metrics.py,test_check_test_cases.py,test_qa_metrics.py}`,
+  `scripts/testing/api/**`, `docs/testing/{README.md,strategy.md}`, `README.md`, `.github/workflows/ci.yml` (comment),
+  `qopt-worker` (assistant fix and test), `qopt-migrate`/`qopt-api` tests, `qopt-web` (DEF-26 fix, references),
+  `PLAN.md`, `LOG.md`.
+- Next: owner reviews and merges the pull request, sets `NVD_API_KEY`, decides on the base images (DEF-21) and UX-06;
+  the writing role aligns `docs/ux` with ADR 0021 (DEF-24).
+- Open questions: should the Newman collection run in the CI job `system` (recommendation 1 of 10-methods-comparison)?
