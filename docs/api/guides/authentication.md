@@ -131,6 +131,11 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | `deactivateUser` | `PATCH /users/{userId}` | - | - | - | - | yes |
 | `setUserRoles` | `PUT /users/{userId}/roles` | - | - | - | - | yes |
 | `listRoles` | `GET /roles` | yes | yes | yes | yes | yes |
+| `getAssistant` | `GET /assistant` | - | yes | yes | yes | yes |
+| `createConversation` | `POST /projects/{projectId}/assistant/conversations` | - | yes | yes | yes | yes |
+| `getConversation` | `GET /assistant/conversations/{conversationId}` | - | yes | yes | yes | yes |
+| `sendMessage` | `POST /assistant/conversations/{conversationId}/messages` | - | yes | yes | yes | yes |
+| `sendFeedback` | `PUT /assistant/conversations/{conversationId}/messages/{messageId}/feedback` | - | yes | yes | yes | yes |
 
 ¹ Also allowed for any token of the client `qopt-scripts` (experiment scripts), whatever the roles of its account.
 
@@ -138,6 +143,8 @@ Rules beyond the role:
 - `cancelVerification`: DEVELOPER and DBA may cancel only verifications they started; TECH_LEAD may cancel any.
 - `decide`: ACCEPT needs the verdict IMPROVES.
 - `deactivateUser`: not the own account.
+- Assistant operations (ADR 0046): all answer 404 while the assistant is off; a conversation is visible only to the
+  user who started it.
 - `setUserRoles`: the own account keeps ADMINISTRATOR; the user's sessions end when the roles change, so the new
   roles apply from the next sign-in (a bearer token gets them on its next request).
 - A user without any role gets 403 `FORBIDDEN` everywhere except the guest operations.

@@ -1,0 +1,24 @@
+{
+  "summary" : "The rated answer (scripted test model of src/test, not a language model)",
+  "value" : {
+    "id" : "a0acd477-541f-4f7c-ad39-32e1edd6f047",
+    "role" : "ASSISTANT",
+    "text" : "Scripted test answer (no language model): [RU] read get_verification_result, summarize_plan_change; first result has 406 characters.",
+    "createdAt" : "2026-12-03T15:11:07.018224721Z",
+    "language" : "RU",
+    "label" : "Generated, not tested",
+    "sources" : {
+      "tools" : [ "get_verification_result", "summarize_plan_change" ],
+      "refs" : [ "verification:2", "suggestion:2" ],
+      "model" : "scripted-primary",
+      "fallbackUsed" : false,
+      "inputTokens" : 440,
+      "outputTokens" : 70,
+      "latencyMs" : 85,
+      "traceId" : "a632478840357be50f331b933c59bc79"
+    },
+    "feedback" : "UP",
+    "containsSql" : false,
+    "changesData" : false
+  }
+}

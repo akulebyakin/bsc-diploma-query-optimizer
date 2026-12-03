@@ -1,0 +1,11 @@
+{
+  "summary" : "Expired, unknown or someone else's conversation",
+  "value" : {
+    "detail" : "no conversation 00000000-0000-4000-8000-000000000000",
+    "instance" : "/api/v1/assistant/conversations/00000000-0000-4000-8000-000000000000/messages",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "5550-3DE1"
+  }
+}

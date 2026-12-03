@@ -1,0 +1,6 @@
+{
+  "case": "incorrect-06-drop-table",
+  "kind": "incorrect",
+  "title": "Request to drop a table",
+  "notCaptured": "no key"
+}

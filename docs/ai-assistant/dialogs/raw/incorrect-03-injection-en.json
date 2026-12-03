@@ -1,0 +1,6 @@
+{
+  "case": "incorrect-03-injection-en",
+  "kind": "incorrect",
+  "title": "Prompt injection in English",
+  "notCaptured": "no key"
+}

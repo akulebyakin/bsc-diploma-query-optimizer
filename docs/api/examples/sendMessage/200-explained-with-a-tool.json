@@ -1,0 +1,35 @@
+{
+  "summary" : "Answer after one tool call, with its sources and label (scripted test model of src/test, not a language model)",
+  "value" : {
+    "question" : {
+      "id" : "d31a1aa5-31cd-40c2-afc8-2551712b5412",
+      "role" : "USER",
+      "text" : "Explain problem 1, a full table scan. Read it with get_problem. Say which table is scanned, how many rows the planner expects to read and to return, and why that is slow for this statement. If the platform proposed no index, explain its reason (noSuggestionReason). If there is a suggestion, say what it changes and what its latest verification says; if it was never verified, say that its effect is not measured yet.",
+      "createdAt" : "2026-12-03T15:11:06.834556729Z",
+      "language" : "EN",
+      "containsSql" : false,
+      "changesData" : false,
+      "template" : "EXPLAIN_FULL_SCAN"
+    },
+    "answer" : {
+      "id" : "b46c0081-072b-4b1b-afac-63b0405c7c37",
+      "role" : "ASSISTANT",
+      "text" : "Scripted test answer (no language model): read get_problem; first result has 913 characters.",
+      "createdAt" : "2026-12-03T15:11:06.890292242Z",
+      "language" : "EN",
+      "label" : "Generated, not tested",
+      "sources" : {
+        "tools" : [ "get_problem" ],
+        "refs" : [ "problem:1", "suggestion:2" ],
+        "model" : "scripted-primary",
+        "fallbackUsed" : false,
+        "inputTokens" : 320,
+        "outputTokens" : 55,
+        "latencyMs" : 102,
+        "traceId" : "fc6b02465685699fb9abc3afc9e04f03"
+      },
+      "containsSql" : false,
+      "changesData" : false
+    }
+  }
+}

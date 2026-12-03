@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.8.0
+  version: 0.9.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -65,6 +65,10 @@ tags:
     description: Database copies (pg_dump files) used by the replay and the analysis (SCR-12)
   - name: users
     description: User accounts and roles (SCR-13)
+  - name: assistant
+    description: |
+      The query tuning assistant (ADR 0046): a chat that explains problems and verification results with read-only
+      tools over the platform's data. Off by default; while off, every operation answers 404.
 
 security:
   - session: []
@@ -883,6 +887,245 @@ paths:
                 422-not-in-folder: { $ref: ./examples/addSnapshot/422-not-in-folder.json }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /assistant:
+    get:
+      tags: [assistant]
+      operationId: getAssistant
+      summary: Whether the assistant is on, with its settings
+      description: |
+        The query tuning assistant (ADR 0046) is off by default (`QOPT_ASSISTANT_CHAT_ENABLED=false`). While it is off,
+        this and every other assistant operation answer 404 `NOT_FOUND`, and the client shows nothing about it (UX
+        specification D16). When it is on, the answer names the models, the limits and the label every answer carries.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The assistant is on
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantInfo' }
+              examples:
+                200-on: { $ref: ./examples/getAssistant/200-on.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/assistant/conversations:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [assistant]
+      operationId: createConversation
+      summary: Start a conversation about a project
+      description: |
+        Starts an empty conversation of the caller about the project, optionally pinned to one of its problems; the
+        pinned problem stays the conversation's subject for its whole life. Conversations live in Redis for 24 hours
+        after the last message and keep the last 20 messages (configurable). Only the caller can read or continue it.
+        404 for an unknown project, for a problem of another project, and while the assistant is off.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateConversationRequest' }
+            examples:
+              request-pinned: { $ref: ./examples/createConversation/request-pinned.json }
+      responses:
+        '201':
+          description: Conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantConversation' }
+              examples:
+                201-pinned: { $ref: ./examples/createConversation/201-pinned.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: The assistant is off, or the id is unknown (code `NOT_FOUND`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                404-problem-of-another-project: { $ref: ./examples/createConversation/404-problem-of-another-project.json }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: The conversation store is unavailable (code `ASSISTANT_UNAVAILABLE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                503-store-down: { $ref: ./examples/createConversation/503-store-down.json }
+
+  /assistant/conversations/{conversationId}:
+    parameters: [{ $ref: '#/components/parameters/ConversationId' }]
+    get:
+      tags: [assistant]
+      operationId: getConversation
+      summary: Get a conversation with its last messages
+      description: |
+        The caller's own conversation with its kept messages, oldest first. A conversation of another user, an expired
+        one and an unknown id are all 404 `NOT_FOUND`.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantConversation' }
+              examples:
+                200-two-exchanges: { $ref: ./examples/getConversation/200-two-exchanges.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: The assistant is off, or the id is unknown (code `NOT_FOUND`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                404-someone-elses: { $ref: ./examples/getConversation/404-someone-elses.json }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422':
+          description: The id is not a UUID (code `VALIDATION_FAILED`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-not-a-uuid: { $ref: ./examples/getConversation/422-not-a-uuid.json }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /assistant/conversations/{conversationId}/messages:
+    parameters: [{ $ref: '#/components/parameters/ConversationId' }]
+    post:
+      tags: [assistant]
+      operationId: sendMessage
+      summary: Ask the assistant
+      description: |
+        Sends typed `text` or a `template` (not both) and waits for the answer, which can take several seconds.
+        The text is normalized (Unicode NFC, control and format characters removed) and must then have 1 to 2000
+        characters (422 `VALIDATION_FAILED` on `text`, `REQUIRED` or `TOO_LONG`). A message that matches a
+        prompt-injection pattern of the configuration (English and Russian) is refused before any model sees it (422
+        `ASSISTANT_INPUT_REFUSED`, `reason` = `PROMPT_INJECTION`). A user may send 10 messages per minute (429
+        `ASSISTANT_RATE_LIMITED`) and spend 200 000 tokens per UTC day (429 `ASSISTANT_BUDGET_EXCEEDED`); both carry
+        `Retry-After` (all limits configurable).
+
+        The answer is generated by a language model that reads the platform's data with read-only tools in the
+        conversation's project. It carries `label` "Generated, not tested" and `sources`: the tools called, the ids
+        they read, the model, tokens and latency. SQL in an answer is advice and is never run; a suggestion exists
+        only through the analysis and a verification. The answer is in the language of the question (English or
+        Russian; for a template, `language`). If the primary model fails after one retry, the fallback model answers
+        (`sources.fallbackUsed`); if that fails too, 503 `ASSISTANT_UNAVAILABLE`.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendMessageRequest' }
+            examples:
+              request-template: { $ref: ./examples/sendMessage/request-template.json }
+              request-interpret-verification: { $ref: ./examples/sendMessage/request-interpret-verification.json }
+              request-injection: { $ref: ./examples/sendMessage/request-injection.json }
+      responses:
+        '200':
+          description: The stored question and the answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageExchange' }
+              examples:
+                200-explained-with-a-tool: { $ref: ./examples/sendMessage/200-explained-with-a-tool.json }
+                200-two-tools-in-russian: { $ref: ./examples/sendMessage/200-two-tools-in-russian.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: The assistant is off, or the id is unknown (code `NOT_FOUND`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                404-unknown-conversation: { $ref: ./examples/sendMessage/404-unknown-conversation.json }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: |
+            Field errors (code `VALIDATION_FAILED`), or the message was refused before any model saw it (code
+            `ASSISTANT_INPUT_REFUSED` with `reason`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-prompt-injection: { $ref: ./examples/sendMessage/422-prompt-injection.json }
+        '429':
+          description: |
+            Rate limit or daily token budget reached (codes `ASSISTANT_RATE_LIMITED`, `ASSISTANT_BUDGET_EXCEEDED`, with
+            `retryAfterSeconds`)
+          headers:
+            Retry-After:
+              description: Seconds until a new message is accepted
+              schema: { type: integer }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                429-rate-limited: { $ref: ./examples/sendMessage/429-rate-limited.json }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: No model answered (code `ASSISTANT_UNAVAILABLE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                503-no-model-answered: { $ref: ./examples/sendMessage/503-no-model-answered.json }
+
+  /assistant/conversations/{conversationId}/messages/{messageId}/feedback:
+    parameters:
+      - { $ref: '#/components/parameters/ConversationId' }
+      - name: messageId
+        in: path
+        required: true
+        description: Id of an answer of the assistant
+        schema: { type: string, format: uuid }
+    put:
+      tags: [assistant]
+      operationId: sendFeedback
+      summary: Rate an answer
+      description: |
+        Thumbs up or down on an answer of the assistant; the last rating counts. Counted in the metric
+        `qopt_assistant_feedback_total`; stored with the conversation only.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackRequest' }
+            examples:
+              request-up: { $ref: ./examples/sendFeedback/request-up.json }
+      responses:
+        '200':
+          description: The rated answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantMessage' }
+              examples:
+                200-rated: { $ref: ./examples/sendFeedback/200-rated.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: The assistant is off, or the id is unknown (code `NOT_FOUND`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                404-unknown-answer: { $ref: ./examples/sendFeedback/404-unknown-answer.json }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /users:
     get:
       tags: [users]
@@ -1084,6 +1327,12 @@ components:
         for experiment scripts. Its service account must be linked to an active platform account.
 
   parameters:
+    ConversationId:
+      name: conversationId
+      in: path
+      required: true
+      description: Id of the conversation (from `createConversation`)
+      schema: { type: string, format: uuid }
     ProjectId:
       name: projectId
       in: path
@@ -1227,11 +1476,16 @@ components:
             | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
             | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
             | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
+            | `ASSISTANT_INPUT_REFUSED` | 422 | The assistant refused the message before any model saw it (prompt-injection pattern) |
+            | `ASSISTANT_RATE_LIMITED` | 429 | Too many assistant messages this minute; see the `Retry-After` header |
+            | `ASSISTANT_BUDGET_EXCEEDED` | 429 | The user's daily token budget of the assistant is spent; see `Retry-After` |
+            | `ASSISTANT_UNAVAILABLE` | 503 | No model answered (primary after one retry, then the fallback) |
             | `INTERNAL` | 500 | Unexpected error; see `reference` |
           enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
                 METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN, DECISION_CONFLICT,
                 VERIFICATION_RUNNING, VERIFICATION_NOT_CANCELLABLE, SUGGESTION_MERGED, NO_SNAPSHOT, NO_WORKLOAD, STATEMENT_CHANGES_DATA,
                 INVALID_SCENARIO, SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT,
+                ASSISTANT_INPUT_REFUSED, ASSISTANT_RATE_LIMITED, ASSISTANT_BUDGET_EXCEEDED, ASSISTANT_UNAVAILABLE,
                 INTERNAL]
         detail:
           type: string
@@ -1282,6 +1536,17 @@ components:
         projectName:
           type: string
           description: With `PROJECT_NAME_TAKEN`, the requested name after removing surrounding spaces
+        reason:
+          type: string
+          enum: [PROMPT_INJECTION]
+          description: With `ASSISTANT_INPUT_REFUSED`, why the message was refused
+        retryAfterSeconds:
+          type: integer
+          format: int64
+          minimum: 1
+          description: |
+            With `ASSISTANT_RATE_LIMITED` and `ASSISTANT_BUDGET_EXCEEDED`, seconds until a new message is accepted
+            (also the `Retry-After` header)
 
     Role:
       type: string
@@ -2336,3 +2601,186 @@ components:
           type: integer
           minimum: 0
           description: 'Problems detected by this run'
+
+    AssistantInfo:
+      type: object
+      description: Settings of the assistant while it is on
+      required: [model, fallbackModel, maxMessageLength, historyMessages, historyTtlHours, label, promptVersion]
+      properties:
+        model:
+          type: string
+          description: Id of the primary model, from the configuration
+        fallbackModel:
+          type: [string, 'null']
+          description: Id of the fallback model; null when none is configured
+        maxMessageLength:
+          type: integer
+          description: Longest message in characters
+        historyMessages:
+          type: integer
+          description: Messages a conversation keeps and sends to the model
+        historyTtlHours:
+          type: integer
+          format: int64
+          description: Hours a conversation lives after its last message
+        label:
+          type: string
+          description: The label of every answer, "Generated, not tested"
+        promptVersion:
+          type: string
+          description: First 12 hex characters of the SHA-256 of the system prompt and the templates
+    CreateConversationRequest:
+      type: object
+      description: A new conversation, optionally pinned to a problem of the project
+      properties:
+        problemId:
+          type: [integer, 'null']
+          format: int64
+          minimum: 1
+          description: Problem the conversation is about; it must belong to the project
+    SendMessageRequest:
+      type: object
+      description: Typed `text` or a `template`, not both
+      properties:
+        text:
+          type: string
+          description: The question; 1 to 2000 characters after normalization
+        template:
+          type: string
+          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, INTERPRET_VERIFICATION]
+          description: |
+            A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN` and `EXPLAIN_N_PLUS_ONE` need a
+            conversation pinned to a problem, `INTERPRET_VERIFICATION` needs `verificationId`
+        verificationId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: With `INTERPRET_VERIFICATION`, the verification to interpret
+        language:
+          type: string
+          enum: [EN, RU]
+          pattern: 'EN|RU'
+          description: Language of the answer to a template; default EN. Typed text is answered in its own language.
+    FeedbackRequest:
+      type: object
+      description: Rating of an answer
+      required: [rating]
+      properties:
+        rating:
+          type: string
+          enum: [UP, DOWN]
+          pattern: 'UP|DOWN'
+          description: Thumbs up or down
+    AssistantConversation:
+      type: object
+      description: A conversation with its kept messages, oldest first
+      required: [id, projectId, problemId, createdAt, expiresAt, messages]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id of the conversation
+        projectId:
+          type: integer
+          format: int64
+          description: The project the conversation is about; tools read only this project
+        problemId:
+          type: [integer, 'null']
+          format: int64
+          description: The pinned problem; null when none
+        createdAt:
+          type: string
+          format: date-time
+          description: When the conversation was started
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it expires unless a new message renews it
+        messages:
+          type: array
+          description: Last messages, oldest first
+          items: { $ref: '#/components/schemas/AssistantMessage' }
+    MessageExchange:
+      type: object
+      description: The stored question and the answer to it
+      required: [question, answer]
+      properties:
+        question: { $ref: '#/components/schemas/AssistantMessage' }
+        answer: { $ref: '#/components/schemas/AssistantMessage' }
+    AssistantMessage:
+      type: object
+      description: A question of the user or an answer of the assistant
+      required: [id, role, text, createdAt, language, containsSql, changesData]
+      properties:
+        id:
+          type: string
+          description: Id of the message (UUID)
+        role:
+          type: string
+          enum: [USER, ASSISTANT]
+          description: Who wrote it
+        text:
+          type: string
+          description: |
+            The text; an answer is Markdown generated by a language model. It is shown, never run, and carries `label`.
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was stored
+        language:
+          type: string
+          enum: [EN, RU]
+          description: Language of the question, and the language the answer was asked in
+        label:
+          type: string
+          description: Answers only; always "Generated, not tested"
+        sources:
+          $ref: '#/components/schemas/AnswerSources'
+        feedback:
+          type: string
+          enum: [UP, DOWN]
+          description: Answers only; the user's last rating, absent when none
+        containsSql:
+          type: boolean
+          description: The answer contains SQL; the client says it is advice only and was not run
+        changesData:
+          type: boolean
+          description: The answer contains a statement that changes data or the schema (other than CREATE INDEX)
+        template:
+          type: string
+          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, INTERPRET_VERIFICATION]
+          description: Questions only; the template the text was built from
+    AnswerSources:
+      type: object
+      description: Where an answer came from
+      required: [tools, refs, model, fallbackUsed, inputTokens, outputTokens, latencyMs, traceId]
+      properties:
+        tools:
+          type: array
+          description: Tools the model called, in order
+          items: { type: string }
+        refs:
+          type: array
+          description: Platform objects the tools read, e.g. `problem:12`, `verification:302`
+          items: { type: string }
+        model:
+          type: string
+          description: Model that wrote the answer, as the provider reported it
+        fallbackUsed:
+          type: boolean
+          description: The fallback model answered because the primary failed
+        inputTokens:
+          type: integer
+          format: int64
+          description: Input tokens of all model calls of the answer
+        outputTokens:
+          type: integer
+          format: int64
+          description: Output tokens of all model calls of the answer
+        latencyMs:
+          type: integer
+          format: int64
+          description: Wall time from the message to the answer
+        traceId:
+          type: [string, 'null']
+          description: Trace id of the request, for the logs
