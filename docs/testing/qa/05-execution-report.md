@@ -50,7 +50,7 @@ Cycle 0 environment: [PetClinic report section 2](../e2e-petclinic-2026-11-27/RE
 
 | Cause (run 47006614567 unless noted) | Kind | Action |
 |---|---|---|
-| SonarQube gate `qopt-overall`: reliability C, 3 bugs (java:S5998 `AssistantAnswer.java:131`, java:S2259 `AssistantRepository.java:53, 63`) | code | fixed in a separate commit, 2687c38 (DEF-18, DEF-19); the new unit test failed with `StackOverflowError` before the fix |
+| SonarQube gate `qopt-overall`: reliability C, 3 bugs (java:S5998 `AssistantAnswer.java:131`, java:S2259 `AssistantRepository.java:53, 63`) | code | fixed in a separate commit, 2687c38 (DEF-18, DEF-19); the new unit test failed with `StackOverflowError` before the fix. PR 258 fixed the same findings on `main` meanwhile (b03bcc0); the merge kept that version, and both tests pass with it |
 | 14 visual comparisons of SCR-07 and SCR-09 (adaptive suite, nightly) | test references | remade in a separate commit, 3975617 (DEF-20) |
 | Trivy: HIGH findings with a fix in all 5 images (Alpine `openssl`, `busybox`; `httpcore5-h2`) | environment (base images) | recorded, not changed (DEF-21); reproduced locally on `main` and on this branch |
 | Dependency-Check: `Invalid API Key, length of 0` | environment (secret) | recorded (DEF-22); the owner sets `NVD_API_KEY` |

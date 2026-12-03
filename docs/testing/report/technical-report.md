@@ -55,7 +55,7 @@ traced).
 ## 4. Work done
 1. **Step 0, the red `main`.** The last green run was 46486622580 (2026-11-30); the last red, 47006614567. Its causes,
    read from the job logs: three SonarQube bugs in the assistant code, 14 outdated visual references, HIGH CVEs in
-   the base images, and an empty NVD key. The first two were fixed in separate commits; the environment causes were
+   the base images, and an empty NVD key. The first two were fixed in separate commits (the Sonar findings were fixed on `main` at the same time by PR 258, whose version the merge kept); the environment causes were
    recorded for the owner (section 7).
 2. **Test case catalogue.** 60 cases in 10 areas, each with preconditions, steps, an expected result taken from the
    OpenAPI contract, the UX message catalogue or an ADR, a priority, the automated test that runs it and its results
@@ -122,8 +122,8 @@ Won't, and NFR1 (collector overhead, not measured).
 
 | Found in this work | Severity | Status |
 |---|---|---|
-| DEF-18 assistant rewrite check: `StackOverflowError` for a literal within the allowed length (SonarQube, reproduced by a new test) | Minor | fixed (2687c38) |
-| DEF-19 nullable id unboxed (SonarQube) | Trivial | fixed (2687c38) |
+| DEF-18 assistant rewrite check: `StackOverflowError` for a literal within the allowed length (SonarQube, reproduced by a new test) | Minor | fixed (2687c38; on `main` by PR 258) |
+| DEF-19 nullable id unboxed (SonarQube) | Trivial | fixed (2687c38; on `main` by PR 258) |
 | DEF-20 outdated visual references (14 failures, nightly) | Minor (test) | fixed (3975617) |
 | DEF-21 HIGH CVEs with a fix in all images | Major (environment) | open: base image update |
 | DEF-22 empty `NVD_API_KEY` | Major (environment) | open: repository secret |

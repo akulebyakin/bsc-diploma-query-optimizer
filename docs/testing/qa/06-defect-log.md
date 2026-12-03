@@ -40,8 +40,8 @@ One row per defect. Sources: the PetClinic system test of 2026-11-27 (E2E-1 to E
 | DEF-15 | Collector privacy check matched "4111" inside timestamps | Minor | test | R05 | 2026-11-24 | one failed `verify` | pre-merge | Closed | 263906b | - |
 | DEF-16 | A component test relied on `GET /roles` working without a session | Minor | test | R04 | 2026-11-24 | failed only with PRs 130 and 134 combined | pre-merge | Closed | 46a0509 | - |
 | DEF-17 | Problems table test pressed a key before focus moved (flaky, 2 of 3 runs) | Minor | test | R11 | 2026-11-24 | rerun next to the Java build | pre-merge | Closed | 14005a1 | - |
-| DEF-18 | Assistant rewrite check throws `StackOverflowError` for a literal within the allowed 10,000 characters | Minor | product | R09 | 2026-12-03, cycle 1 | SonarQube java:S5998 on `main` (CI run 47006614567); reproduced by a new unit test | post-merge | Closed | 2687c38 (this branch) | PASS (new unit test) |
-| DEF-19 | `AssistantRepository.store` unboxes a nullable `Long` id | Trivial | product | R09 | 2026-12-03, cycle 1 | SonarQube java:S2259 on `main` (CI run 47006614567) | post-merge | Closed | 2687c38 (this branch) | PASS (`AssistantIT`) |
+| DEF-18 | Assistant rewrite check throws `StackOverflowError` for a literal within the allowed 10,000 characters | Minor | product | R09 | 2026-12-03, cycle 1 | SonarQube java:S5998 on `main` (CI run 47006614567); reproduced by a new unit test | post-merge | Closed | b03bcc0 (PR 258, merged into `main` while this work ran); the same fix in 2687c38 here, superseded in the merge; its test kept | PASS (both unit tests) |
+| DEF-19 | `AssistantRepository.store` unboxes a nullable `Long` id | Trivial | product | R09 | 2026-12-03, cycle 1 | SonarQube java:S2259 on `main` (CI run 47006614567) | post-merge | Closed | b03bcc0 (PR 258); 2687c38 here, superseded | PASS (`AssistantIT`) |
 | DEF-20 | Visual reference images of SCR-07 and SCR-09 are outdated (14 failures: iphone-15, ipad, and SCR-07 on desktop-1440) after the scenario and E2E-5 changes | Minor | test | R13 | 2026-11-30 (LOG), 2026-12-03 cycle 1 | nightly adaptive visual test (CI runs 46414451810, 47006614567) | post-merge | Closed | 3975617 (this branch): references remade in the Playwright container | PASS (42 of 42 in the container; CI nightly after merge) |
 | DEF-21 | All five images carry HIGH CVEs with a fix in Alpine packages (openssl CVE-2026-107494, CVE-2026-124709; busybox CVE-2026-140044) and `httpcore5-h2` 5.3.6 (CVE-2026-54428) | Major | environment | R15 | 2026-12-03, cycle 1 | Trivy (nightly `image-scan`, CI run 47006614567) | post-merge | Open | needs a base image update; owner decision | NOT EXECUTED |
 | DEF-22 | `dependency-scan` fails: the secret `NVD_API_KEY` is empty ("Invalid API Key, length of 0") | Major | environment | R15 | 2026-12-03, cycle 1 | Dependency-Check (CI run 47006614567) | post-merge | Open | owner sets the repository secret | NOT EXECUTED |
@@ -57,7 +57,9 @@ One row per defect. Sources: the PetClinic system test of 2026-11-27 (E2E-1 to E
 blanks string literals before the check for writing keywords recurses once per character. The new test
 `AssistantAnswerTest.aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` failed with
 `java.lang.StackOverflowError` on the unchanged code (a 9,940-character literal, below `MAX_SQL` = 10,000) and passes
-with possessive quantifiers `'(?:[^']++|'')*+'`. Severity Minor: the assistant (US3.4, Should) is off by default; a
+with possessive quantifiers `'(?:[^']++|'')*+'`. While this work ran, PR 258 fixed the same three findings on
+`main` with `'(?:[^']|'')*+'` (b03bcc0); in the merge of `main` into this branch that version was kept, and the test
+of this branch (one run of 9,940 characters, unlike the shorter runs of the test of PR 258) passes with it. Severity Minor: the assistant (US3.4, Should) is off by default; a
 long answer would fail the assistant step of one analysis. The fix also keeps a writing keyword after a long literal
 detectable (second assertion of the test).
 

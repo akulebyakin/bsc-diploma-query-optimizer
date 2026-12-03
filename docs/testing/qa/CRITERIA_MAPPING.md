@@ -52,7 +52,7 @@ the thesis evaluation (Exp.1-Exp.3, `docs/experiments/`). This package shows how
 | Retroactive exploratory charters | avoided | Max 5a marked partial; the 2026-11-27 run is mapped onto cases only where its report shows a result (field "Cycle 0") |
 | Secrets or personal data in the repository | avoided | runners generate secrets per run; Newman summaries keep no headers or bodies; gitleaks with `.gitleaks.toml` before every push ([05](05-execution-report.md) section 9) |
 | AI attribution in commits, pull request or files | avoided | `python3 scripts/ci/check_attribution.py` before the pull request; CI status `attribution` |
-| Production code changed to make tests pass | avoided | only the listed fix of DEF-18/DEF-19 (`2687c38`, 3 lines of production code plus a failing-then-passing test); `git diff --stat main...HEAD` in the pull request |
+| Production code changed to make tests pass | avoided | only the fix of DEF-26 (`d945579`, 5 lines of the SPA plus tests); the fix of DEF-18/DEF-19 made here (`2687c38`) was superseded by the same fix on `main` (PR 258) when `main` was merged in, so it adds no production code to the diff; `git diff --stat main...HEAD` in the pull request |
 | Red CI hidden | avoided | causes of the red `main` diagnosed and cited with run ids ([05](05-execution-report.md) section 3, [07](07-metrics.md) section 5) |
 
 ## Not done
