@@ -44,6 +44,8 @@ LABEL org.opencontainers.image.title="qopt-web" \
 ENV QOPT_KEYCLOAK_ORIGIN=""
 # Alpine security updates on top of the pinned base (same reason as docker/java-service.Dockerfile: Trivy run
 # 47006614567 of 2026-12-03, busybox and openssl fixed in the Alpine repository but not yet in the base image).
+# nginx itself is left out (--ignore nginx): it comes from nginx.org, and without the flag apk replaces it with Alpine's
+# package of the same version, which has another layout (no /etc/nginx/conf.d) and broke the build.
 # Unprivileged: no "user" directive, pid file in /tmp, cache and the rendered templates writable by nginx (uid 101).
 # nginx logs: the base image links /var/log/nginx/access.log to /dev/stdout and error.log to /dev/stderr, so the
 # container logs (and Alloy) get them; nothing is written inside the container.
@@ -53,7 +55,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
       cat /etc/ssl/certs/ca-certificates.crt /run/secrets/extra_ca > /tmp/apk-ca.pem; \
       export SSL_CERT_FILE=/tmp/apk-ca.pem; \
     fi; \
-    apk upgrade --no-cache; \
+    apk upgrade --no-cache --ignore nginx; \
     rm -f /tmp/apk-ca.pem; \
     test -L /var/log/nginx/access.log && test -L /var/log/nginx/error.log; \
     sed -i -e '/^user /d' -e 's,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
