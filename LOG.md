@@ -1122,3 +1122,30 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `PLAN.md`, `LOG.md`.
 - Next: the owner merges #254, #255, #256 and this pull request in that order.
 - Open questions: none.
+
+## 2026-12-03 - coding role (Real-time analytics criterion: live ingest telemetry)
+- Decision: ADR 0046 (proposed, for the owner's review). Live ingest telemetry, not problems, suggestions or
+  verdicts: `qopt-api` reads `qopt.ingest.batch-received` in its own consumer group `qopt-api-live` (the worker's group
+  and the event contract are unchanged), keeps 1- and 5-minute windows in a Redis sorted set seeded from
+  `ingest_batch`, and fans snapshots out over Redis publish/subscribe to Server-Sent Events streams. Analysis interval,
+  analysis and verification are unchanged.
+- API: `GET /projects/{id}/live` (`getLiveIngest`) and `GET /projects/{id}/live/stream` (`streamLiveIngest`),
+  `@Allowed(VIEW)`, contract 0.9.0; payload has counts and times only. Traefik: own router and service for the stream
+  path with `flushinterval: -1` (local and production compose).
+- SPA: "Live ingest" card on the Connection page; EventSource with backoff 1 s to 30 s, fallback poll every 5 s, banner
+  "Live data is unavailable." (I-16, I-17; not ERR-13).
+- Measured on the local compose stack (`scripts/testing/realtime/measure.sh`, results in
+  `docs/realtime/results/2026-12-03T162437Z/`): 202 to SSE event median 26.2 ms, p95 39.7 ms, n = 250 (5 streams,
+  50 batches). Browser check with screenshots in `docs/realtime/results/2026-12-03-ui-check/`; it found "1 statements",
+  fixed. The Vite stack proxy passes the stream without buffering (checked with `curl -N`).
+- Checked: `OpenApiContractIT`, `LiveIngestApiIT` (5), `ProjectAndUserRoleMatrixIT`, `LiveWindowTest`, contract
+  customizer tests; web format, lint, typecheck, `api:check`, all unit tests. Not run here: full `./mvnw verify` of
+  `qopt-api` (CI runs it), Playwright e2e.
+- Files: `qopt-api` (`live/` package, `SecurityConfig`, `KafkaConfig`, `OpenApiConfig`, `application.yml`, tests),
+  `docs/api/` (openapi.yaml, changelog, guides, counts), `docker-compose.yml`, `deploy/compose.prod.yml`, `qopt-web`
+  (`entities/project/api/live.ts`, `widgets/live-ingest/`, Connection page, mocks, messages), `scripts/testing/realtime/`,
+  `docs/realtime/`, `docs/decisions/0046-...`, `docs/backend/architecture.md`, `docs/ux/ux-specification.md`,
+  `README.md` (one link line), `PLAN.md`, `LOG.md`.
+- Next: owner reviews the pull request and ADR 0046, then sends `docs/realtime/README.md` to the expert.
+- Open questions: the diploma application and US6.1 promise live execution time and p95 per endpoint; only counts and
+  rates are live now. Extend the snapshot, or state the narrower claim to the expert?
