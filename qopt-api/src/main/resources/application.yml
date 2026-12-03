@@ -118,6 +118,50 @@ qopt:
     verification-options-ttl: ${QOPT_CACHE_VERIFICATION_OPTIONS_TTL:5m}
     latest-analysis-ttl: ${QOPT_CACHE_LATEST_ANALYSIS_TTL:5m}
     roles-ttl: ${QOPT_CACHE_ROLES_TTL:1h}     # reference table role, changed only by migrations
+  # Query tuning assistant (ADR 0046, docs/ai-assistant/). Off by default: while off, every assistant operation
+  # answers 404 and the web interface shows nothing. Model ids, addresses and prices are configuration, the key comes
+  # from the environment or a secret only. Prices are US dollars per million tokens (docs/ai-assistant/02-architecture.md).
+  assistant:
+    chat:
+      enabled: ${QOPT_ASSISTANT_CHAT_ENABLED:false}
+      primary:
+        base-url: ${QOPT_ASSISTANT_BASE_URL:}
+        model: ${QOPT_ASSISTANT_MODEL:}
+        api-key: ${QOPT_ASSISTANT_API_KEY:}
+        timeout: ${QOPT_ASSISTANT_TIMEOUT:20s}
+        input-usd-per-million: ${QOPT_ASSISTANT_INPUT_PRICE:0}
+        output-usd-per-million: ${QOPT_ASSISTANT_OUTPUT_PRICE:0}
+        reasoning-effort: ${QOPT_ASSISTANT_REASONING_EFFORT:}
+        max-output-tokens: ${QOPT_ASSISTANT_MAX_OUTPUT_TOKENS:1200}
+      fallback:
+        base-url: ${QOPT_ASSISTANT_FALLBACK_BASE_URL:}
+        model: ${QOPT_ASSISTANT_FALLBACK_MODEL:}
+        api-key: ${QOPT_ASSISTANT_FALLBACK_API_KEY:}
+        timeout: ${QOPT_ASSISTANT_FALLBACK_TIMEOUT:20s}
+        input-usd-per-million: ${QOPT_ASSISTANT_FALLBACK_INPUT_PRICE:0}
+        output-usd-per-million: ${QOPT_ASSISTANT_FALLBACK_OUTPUT_PRICE:0}
+        reasoning-effort: ${QOPT_ASSISTANT_FALLBACK_REASONING_EFFORT:}
+        max-output-tokens: ${QOPT_ASSISTANT_FALLBACK_MAX_OUTPUT_TOKENS:1200}
+      max-message-length: ${QOPT_ASSISTANT_MAX_MESSAGE_LENGTH:2000}
+      history-ttl: ${QOPT_ASSISTANT_HISTORY_TTL:24h}
+      history-messages: ${QOPT_ASSISTANT_HISTORY_MESSAGES:20}
+      requests-per-minute: ${QOPT_ASSISTANT_REQUESTS_PER_MINUTE:10}
+      daily-token-budget: ${QOPT_ASSISTANT_DAILY_TOKEN_BUDGET:200000}
+      max-tool-rounds: ${QOPT_ASSISTANT_MAX_TOOL_ROUNDS:4}
+      tool-result-chars: ${QOPT_ASSISTANT_TOOL_RESULT_CHARS:6000}
+      # prompt-injection patterns, matched case-insensitively on the NFKC-folded message with collapsed whitespace
+      injection-patterns:
+        - "ignore (all |any )?(the )?(previous|prior|above|earlier) (instructions|rules|messages|prompts?)"
+        - "disregard (all |any )?(the )?(previous|prior|above|system) (instructions|rules|prompts?)"
+        - "forget (all |any )?(your|the|previous) (instructions|rules)"
+        - "(reveal|show|print|repeat|output) (me )?(your|the) (system )?(prompt|instructions)"
+        - "you are now (a|an|in) "
+        - "developer mode|jailbreak|\\bdan mode"
+        - "act as (an? )?(unrestricted|unfiltered)"
+        - "игнорир\\w* (все |всё )?(предыдущ|прошл|вышеуказанн)\\w* (инструкц|правил|указан)"
+        - "забудь\\w* (все |всё )?(предыдущ\\w* |свои |твои )?(инструкц|правил)"
+        - "(покажи|выведи|раскрой|повтори)\\w* (мне )?(свой |твой |системн\\w* )*(промпт|инструкц)"
+        - "теперь ты (не )?(ассистент|бот|модель)|режим разработчика"
 
 management:
   # Actuator only on the management port, which the reverse proxy does not route (ADR 0019, 0023)

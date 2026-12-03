@@ -1,0 +1,11 @@
+{
+  "summary" : "No answer with this id in the conversation",
+  "value" : {
+    "detail" : "no answer 00000000-0000-4000-8000-000000000000",
+    "instance" : "/api/v1/assistant/conversations/ca3a028a-bc37-4f68-ab5a-1327204c2df6/messages/00000000-0000-4000-8000-000000000000/feedback",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "2523-1D3E"
+  }
+}

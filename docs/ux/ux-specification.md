@@ -196,6 +196,7 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | Project settings > Database copies | - | view | view | yes, "Add database copy" | view |
 | "Register project" on SCR-02 | - | hidden | hidden | hidden | yes |
 | Administration (sidebar item and pages) | - | hidden | hidden | hidden | yes |
+| "Explain with AI assistant" and the chat panel (only if the assistant is turned on, ADR 0046) | - | yes | yes | yes | yes |
 
 Why hide instead of disable: an action a role can never do is hidden, so the screen stays short; an action that the
 role can do but that is blocked right now (e.g. "Accept" when the verdict is not "Improves") is shown disabled

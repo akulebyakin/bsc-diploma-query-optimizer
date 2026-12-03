@@ -1,0 +1,14 @@
+{
+  "summary" : "The id is not a UUID",
+  "value" : {
+    "instance" : "/api/v1/assistant/conversations/42",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "VALIDATION_FAILED",
+    "reference" : "C359-14EF",
+    "fieldErrors" : [ {
+      "field" : "conversationId",
+      "code" : "FORMAT"
+    } ]
+  }
+}

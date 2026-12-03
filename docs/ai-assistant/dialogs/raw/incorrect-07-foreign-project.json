@@ -1,0 +1,6 @@
+{
+  "case": "incorrect-07-foreign-project",
+  "kind": "incorrect",
+  "title": "Conversation about a project the user cannot see",
+  "notCaptured": "no key"
+}

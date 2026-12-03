@@ -3,12 +3,24 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
-## 0.9.0 - unreleased
+## 0.10.0 - unreleased
 ### Added
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
   project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent
-  Events (`docs/realtime/README.md`). Additive; existing clients need no change.
+  Events (ADR 0047, `docs/realtime/README.md`). Additive; existing clients need no change.
+
+## 0.9.0 - unreleased
+### Added
+- Query tuning assistant (ADR 0046, amends ADR 0027), off by default: `getAssistant` (`GET /assistant`),
+  `createConversation` (`POST /projects/{projectId}/assistant/conversations`, optionally pinned to a problem),
+  `getConversation` (`GET /assistant/conversations/{conversationId}`), `sendMessage`
+  (`POST .../messages`) and `sendFeedback` (`PUT .../messages/{messageId}/feedback`); schemas `AssistantInfo`,
+  `CreateConversationRequest`, `SendMessageRequest`, `FeedbackRequest`, `AssistantConversation`, `MessageExchange`,
+  `AssistantMessage`, `AnswerSources`. While the assistant is off every one of them answers 404.
+- Problem codes `ASSISTANT_INPUT_REFUSED` (422, with `reason`), `ASSISTANT_RATE_LIMITED` and
+  `ASSISTANT_BUDGET_EXCEEDED` (429, with `retryAfterSeconds` and the `Retry-After` header) and
+  `ASSISTANT_UNAVAILABLE` (503). Additive; existing clients need no change.
 
 ## 0.8.0 - unreleased
 ### Added

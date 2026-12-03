@@ -1,6 +1,7 @@
 # ADR 0027: AI assistant behind the verification gate
 
-- Status: accepted (design, owner, 2026-11-25); implementation after the back-end review (2026-12-10)
+- Status: accepted (design, owner, 2026-11-25); implementation after the back-end review (2026-12-10); amended by
+  [ADR 0046](0046-query-tuning-chat-assistant.md) (an interactive explaining assistant in qopt-api, 2026-12-03)
 - Date: 2026-11-25
 - Deciders: owner; architecture role
 - Level: Thesis. Implements US3.4 (Should) and baseline B3 (ADR 0003).

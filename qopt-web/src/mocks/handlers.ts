@@ -44,6 +44,8 @@ const FAIL_KEY = 'qopt.mock.fail';
 
 const api = (path: string) => `*/api/v1${path}`;
 
+const DEMO_ASSISTANT = 'the assistant is unavailable in the static demo';
+
 function problem(status: number, body: ProblemBody) {
   return HttpResponse.json({ type: 'about:blank', status, ...body } as DefaultBodyType, {
     status,
@@ -973,6 +975,34 @@ export const handlers = [
       return problem(409, { code: 'OWN_ACCOUNT' });
     user.roles = [...new Set(body.roles)];
     return HttpResponse.json(toUser(user, g.user));
+  }),
+  // Query tuning assistant (ADR 0046). The static demo has no server and no language model, so it answers like a
+  // server with the assistant off (404) or unable to answer (503) and never invents an answer. The SPA shows "assistant
+  // unavailable in the static demo" in mock mode without calling these.
+  http.get(api('/assistant'), () => {
+    const g = requireUser();
+    if (g.error) return g.error;
+    return problem(404, { code: 'NOT_FOUND' });
+  }),
+  http.post(api('/projects/:projectId/assistant/conversations'), () => {
+    const g = requireUser();
+    if (g.error) return g.error;
+    return problem(503, { code: 'ASSISTANT_UNAVAILABLE', detail: DEMO_ASSISTANT });
+  }),
+  http.get(api('/assistant/conversations/:conversationId'), () => {
+    const g = requireUser();
+    if (g.error) return g.error;
+    return problem(404, { code: 'NOT_FOUND' });
+  }),
+  http.post(api('/assistant/conversations/:conversationId/messages'), () => {
+    const g = requireUser();
+    if (g.error) return g.error;
+    return problem(503, { code: 'ASSISTANT_UNAVAILABLE', detail: DEMO_ASSISTANT });
+  }),
+  http.put(api('/assistant/conversations/:conversationId/messages/:messageId/feedback'), () => {
+    const g = requireUser();
+    if (g.error) return g.error;
+    return problem(404, { code: 'NOT_FOUND' });
   }),
   http.get(api('/roles'), () => {
     const g = requireUser();

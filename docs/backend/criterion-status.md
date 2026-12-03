@@ -16,7 +16,7 @@ Runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-0037.
 | Modern framework | Spring Boot 4 in `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate` (Java 25) | root `pom.xml` | done |
 | Database and ORM | PostgreSQL 18, Flyway in `qopt-migrate`; Hibernate/JPA in `qopt-api` (`ddl-auto=validate`); JDBC for bulk ingest and analysis (ADR 0016) | `SchemaMatchesDocumentationIT`, context start with `validate`; job `database-scripts` | done, CI |
 | Layers, SOLID | feature packages with `web`/`service`/`persistence` | `ArchitectureTest` (ArchUnit) | done, CI |
-| API documented in OpenAPI | `docs/api/openapi.yaml` (31 of 31 operations); springdoc and Swagger UI | `OpenApiContractIT` (no difference allowed), `npm run api:check`; job `api-docs` | done, CI |
+| API documented in OpenAPI | `docs/api/openapi.yaml` (36 of 36 operations); springdoc and Swagger UI | `OpenApiContractIT` (no difference allowed), `npm run api:check`; job `api-docs` | done, CI |
 | Global error handling | `ApiExceptionHandler`, RFC 9457 Problem Details with `ErrorCode` and `reference` | `ApiExceptionHandlerTest`, `ProblemFactoryTest` | done, CI |
 | Structured logging | ECS JSON logs with trace IDs (`ObservabilityAutoConfiguration`) | `*ObservabilityIT`; job `observability` | done, CI |
 | Production deployment reachable externally | `deploy/compose.prod.yml` (Traefik, Coolify); runbook `deployment.md` section 11 | `deploy` job builds and pushes the images, then skips the Coolify step: `COOLIFY_*` secrets and `PUBLIC_HOST` are not set | **owner task** (Coolify resource, domain, secrets) |
@@ -27,7 +27,7 @@ Runbook: [`deployment.md`](deployment.md) · Decisions: ADR 0016-0037.
 | No secrets in the repository | environment variables, `.env.example` without values | job `secret-scan` (gitleaks, full history) reports 26 findings and fails on every run; non-blocking. Review and blocking mode: pull request #235 | **findings open** |
 | Automatic deployment from the latest commit | `.github/workflows/deploy.yml` after a green `ci` on `main`; `rollback.yml` | `deploy` succeeded 4 times (last: 2026-11-30, `622baa2`): images pushed to GHCR; Coolify step skipped (see above) | images: done, CI; deploy: **owner task** |
 | No hand-rolled crypto or JWT | Keycloak (Argon2, brute-force detection), Spring Security OAuth2; project keys: `SecureRandom` + SHA-256 | `BrowserSignInIT`, `BearerTokenIT`, realm check script | done, CI |
-| No stubs, every endpoint on the real database | 31 of 31 operations (`setUserRoles`: ADR 0038; scenarios: ADR 0042; live telemetry: `docs/realtime/`), integration tests on Testcontainers PostgreSQL | `OpenApiContractIT` (missing-operations list empty); job `system` (7 of 7 Playwright tests on the compose stack) | done, CI |
+| No stubs, every endpoint on the real database | 36 of 36 operations (`setUserRoles`: ADR 0038; scenarios: ADR 0042; live telemetry: `docs/realtime/`), integration tests on Testcontainers PostgreSQL | `OpenApiContractIT` (missing-operations list empty); job `system` (7 of 7 Playwright tests on the compose stack) | done, CI |
 | Modular code | 7 libraries (Java 17, `qopt-scenario` included) and 5 service-side modules (Java 25) | `check-class-versions.py` in job `java`; job `libraries-jdk17` | done, CI |
 
 ## 2. Maximum

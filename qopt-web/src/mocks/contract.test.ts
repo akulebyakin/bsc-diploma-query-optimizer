@@ -425,6 +425,35 @@ const cases: Case[] = [
   },
   { operationId: 'setUserRoles', path: '/users/2/roles', as: 'admin', body: { roles: [] }, status: 422 },
   { operationId: 'listRoles', path: '/roles', as: 'developer', status: 200 },
+  // assistant (ADR 0046): off or unavailable in the static demo
+  { operationId: 'getAssistant', path: '/assistant', as: 'developer', status: 404 },
+  {
+    operationId: 'createConversation',
+    path: '/projects/1/assistant/conversations',
+    as: 'developer',
+    body: { problemId: 101 },
+    status: 503,
+  },
+  {
+    operationId: 'getConversation',
+    path: '/assistant/conversations/3f0c1a52-7c1e-4a8f-9f5e-2b8f0e4c9d11',
+    as: 'developer',
+    status: 404,
+  },
+  {
+    operationId: 'sendMessage',
+    path: '/assistant/conversations/3f0c1a52-7c1e-4a8f-9f5e-2b8f0e4c9d11/messages',
+    as: 'developer',
+    body: { text: 'Why is this slow?' },
+    status: 503,
+  },
+  {
+    operationId: 'sendFeedback',
+    path: '/assistant/conversations/3f0c1a52-7c1e-4a8f-9f5e-2b8f0e4c9d11/messages/3f0c1a52-7c1e-4a8f-9f5e-2b8f0e4c9d12/feedback',
+    as: 'developer',
+    body: { rating: 'UP' },
+    status: 404,
+  },
   // unknown ids (404) for every operation with an id in the path
   { operationId: 'getConnection', path: '/projects/99/connection', as: 'developer', status: 404 },
   { operationId: 'createAccessKey', path: '/projects/99/access-key', as: 'admin', status: 404 },
@@ -470,7 +499,16 @@ const cases: Case[] = [
  * Operations of the contract the mock does not serve, each with the reason. Empty: the mock serves every
  * operation. Add an entry only with a reason and an issue.
  */
-const allowedGaps: Record<string, string> = {};
+const noAssistant =
+  'the static demo has no language model (ADR 0046): the mock answers like a server with the assistant off (404) ' +
+  'or unable to answer (503); real answers are covered by qopt-api AssistantApiIT and ApiExamplesIT';
+const allowedGaps: Record<string, string> = {
+  getAssistant: noAssistant,
+  createConversation: noAssistant,
+  getConversation: noAssistant,
+  sendMessage: noAssistant,
+  sendFeedback: noAssistant,
+};
 
 /**
  * Answers of the mock that the contract does not list yet, each with the reason. They are validated against the

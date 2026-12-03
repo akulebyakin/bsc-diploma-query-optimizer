@@ -1,9 +1,9 @@
-# ADR 0046: Live ingest telemetry over Server-Sent Events, with Redis as window and fan-out
+# ADR 0047: Live ingest telemetry over Server-Sent Events, with Redis as window and fan-out
 
 - Status: proposed (coding role, for the EHU criterion "Real-time analytics"; the owner reviews it with the pull
   request)
 - Date: 2026-12-03
-- Amends ADR 0018 (a second consumer group on `qopt.ingest.batch-received`) and ADR 0022 (a third use of Redis).
+- Amends ADR 0018 (a second consumer group on `qopt.ingest.batch-received`) and ADR 0022 (one more use of Redis).
 
 ## Context
 The criterion "Real-time analytics" asks for an event stream, processing with short delay and a user interface that

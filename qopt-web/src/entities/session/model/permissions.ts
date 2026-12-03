@@ -11,7 +11,8 @@ export type Action =
   | 'registerProject'
   | 'createAccessKey'
   | 'addSnapshot'
-  | 'administer';
+  | 'administer'
+  | 'askAssistant';
 
 const rules: Record<Exclude<Action, 'cancelVerification'>, Role[]> = {
   verify: ['DEVELOPER', 'TECH_LEAD', 'DBA'],
@@ -20,6 +21,8 @@ const rules: Record<Exclude<Action, 'cancelVerification'>, Role[]> = {
   createAccessKey: ['ADMINISTRATOR'],
   addSnapshot: ['DBA'],
   administer: ['ADMINISTRATOR'],
+  // Only while the server has the assistant turned on (ADR 0046); every signed-in role may ask.
+  askAssistant: ['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'],
 };
 
 export function hasAnyRole(user: CurrentUser | null | undefined, roles: readonly Role[]): boolean {

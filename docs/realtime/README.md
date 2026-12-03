@@ -1,7 +1,7 @@
 # Real-time analytics: live ingest telemetry
 
 Material for the EHU criterion "Real-time analytics". It states what the platform processes in real time, how, with
-what delay, and how a reviewer can check each claim. Decision record: [ADR 0046](../decisions/0046-live-ingest-telemetry-over-server-sent-events.md).
+what delay, and how a reviewer can check each claim. Decision record: [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md).
 
 ## 1. The claim, and what is not claimed
 **Real-time:** live ingest telemetry of a project. When a monitored application's collector sends a batch of
@@ -81,7 +81,7 @@ the reader always finds the rows (ADR 0018).
 | Ingestion | `qopt-ingest` (`IngestController`, `IngestService`, `BatchEventPublisher`) → Kafka | Kafka was chosen for the platform's events (ADR 0018): retained log, consumer groups, order per project key. The live listener is one more consumer group, so the worker is not affected |
 | Processing | `qopt-api` `live/service` (`LiveIngestListener`, `LiveIngestService`, `LiveWindow`) | Consumer group `qopt-api-live`; per event two indexed reads (batch, totals), sliding windows of 1 and 5 min in a Redis sorted set; idempotent per batch id |
 | Storage | PostgreSQL (source of truth), Redis (derived window, expires after 6 min without batches) | Redis is already in the stack for sessions and caches (ADR 0022); a lost window is re-seeded from `ingest_batch` |
-| Serving | `qopt-api` `live/web` (`LiveIngestController`, `LiveStreams`), Redis publish/subscribe | Server-Sent Events (`SseEmitter`): one direction is enough, the session cookie works as for REST, EventSource reconnects; Redis pub/sub so that any replica serves any stream (ADR 0046) |
+| Serving | `qopt-api` `live/web` (`LiveIngestController`, `LiveStreams`), Redis publish/subscribe | Server-Sent Events (`SseEmitter`): one direction is enough, the session cookie works as for REST, EventSource reconnects; Redis pub/sub so that any replica serves any stream (ADR 0047) |
 | Presentation | `qopt-web` `entities/project/api/live.ts` (`useLiveIngest`), `widgets/live-ingest/LiveIngestCard.tsx`, Connection page | EventSource, exponential backoff 1 s → 30 s with ±20 % jitter; fallback poll of `getLiveIngest` every 5 s while the stream is down |
 
 **Scaling.**
@@ -174,10 +174,10 @@ Commands assume the repository root, JDK 25, Docker and Node.js 20.19+ (`docs/ru
 | Processing with short delay | `qopt-api/src/main/java/.../live/service/` (`LiveIngestListener`, `LiveIngestService`, `LiveWindow`) | `./mvnw -pl qopt-api verify -Dit.test=LiveIngestApiIT -Dtest=LiveWindowTest -Dsurefire.failIfNoSpecifiedTests=false` |
 | UI updates without reload | `qopt-web/src/widgets/live-ingest/`, `entities/project/api/live.ts`, `pages/settings/ConnectionPage.tsx` | Open `http://localhost:8088/projects/<id>/settings/connection`, send a batch (section 8), watch "Statements received" and "Last minute" change; `cd qopt-web && npx vitest run src/widgets/live-ingest` |
 | Short windows and rates | `LiveWindow` (Redis sorted set, 1 and 5 min), `LiveSnapshot.WindowCounts` | `LiveWindowTest`; the card's "Last minute" / "Last 5 minutes" rows; `GET /api/v1/projects/<id>/live` |
-| Fan-out to several replicas / clients | `LiveFanOut` (Redis pub/sub), `LiveConfig`, consumer group `qopt-api-live` | Measured with 5 parallel streams on one replica (section 6). Not tested: two `qopt-api` replicas; the design relies on the shared Redis channel (ADR 0046) |
+| Fan-out to several replicas / clients | `LiveFanOut` (Redis pub/sub), `LiveConfig`, consumer group `qopt-api-live` | Measured with 5 parallel streams on one replica (section 6). Not tested: two `qopt-api` replicas; the design relies on the shared Redis channel (ADR 0047) |
 | Own consumer group, worker unaffected | `LiveIngestListener.GROUP` | `LiveIngestApiIT.theLiveListenerHasItsOwnConsumerGroup`; `docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --list` shows `qopt-worker` and `qopt-api-live` |
 | Event contract unchanged | `IngestBatchReceived` | `git diff main -- qopt-service-commons` is empty |
-| API documented | `docs/api/openapi.yaml` `getLiveIngest`, `streamLiveIngest`, schemas `LiveIngest`, `LiveIngestWindow`; `docs/api/CHANGELOG.md` 0.9.0 | `./mvnw -pl qopt-api verify -Dit.test=OpenApiContractIT -Dsurefire.failIfNoSpecifiedTests=false`; `cd qopt-web && npm run api:check && npx vitest run src/mocks/contract.test.ts` |
+| API documented | `docs/api/openapi.yaml` `getLiveIngest`, `streamLiveIngest`, schemas `LiveIngest`, `LiveIngestWindow`; `docs/api/CHANGELOG.md` 0.10.0 | `./mvnw -pl qopt-api verify -Dit.test=OpenApiContractIT -Dsurefire.failIfNoSpecifiedTests=false`; `cd qopt-web && npm run api:check && npx vitest run src/mocks/contract.test.ts` |
 | Access control on the stream | `LiveIngestController` (`@Allowed(VIEW)`), `SecurityConfig` | `LiveIngestApiIT.theStreamNeedsASignIn`, `ProjectAndUserRoleMatrixIT`; `curl -i http://localhost:8088/api/v1/projects/1/live/stream` → `401` |
 | No SQL, values, keys on the wire | `LiveIngest` schema (counts and times only) | `LiveIngestApiIT.aStoredBatchReachesTheOpenStream`; `curl -N` the stream with a token and read it |
 | Stream down is visible | `LiveIngestCard` banner I-16/I-17 (`docs/ux/ux-specification.md`) | With the page open: `docker compose stop qopt-api` → the card shows "Live data is unavailable." and "Not live"; `docker compose start qopt-api` → back to "Live" without reload. Unit test: `LiveIngestCard.test.tsx` |

@@ -93,8 +93,8 @@ for path in sorted(pathlib.Path(sys.argv[1]).glob("*.json")):
             if target.get("datasource", {}).get("uid") not in ("prometheus", "loki"):
                 sys.exit(f"{path.name}: panel {panel.get('title')!r} uses an unprovisioned data source")
     print(f"  {path.name}: uid {uid}, {len(dashboard.get('panels', []))} panels")
-if len(uids) != 4:
-    sys.exit(f"expected 4 dashboards, found {len(uids)}")
+if len(uids) != 5:
+    sys.exit(f"expected 5 dashboards, found {len(uids)}")
 PY
 
 step "docker compose config (placeholder values)"

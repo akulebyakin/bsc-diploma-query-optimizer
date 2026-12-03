@@ -184,7 +184,7 @@ University criterion "Automated tests: unit and integration tests, coverage cont
 | Asynchronous workflow | `VerificationWorkflowIT`, `VerificationWorkerTest` (ADR 0012) | #119 / #131 |
 | UI component tests | `qopt-web/src/**/*.test.ts(x)` (32 files) | #123 / #130 |
 | Playwright e2e SC1-SC3, errors, page objects | `qopt-web/e2e/*.spec.ts`, `e2e/pages/` | #124 / #132 |
-| Contract tests | `qopt-web/src/mocks/contract.test.ts` (31 operations); `OpenApiContractIT` (`qopt-api`) | #120 / #134, #133 |
+| Contract tests | `qopt-web/src/mocks/contract.test.ts` (36 operations); `OpenApiContractIT` (`qopt-api`) | #120 / #134, #133 |
 | Mutation testing | PIT in the `pom.xml` files; section 6; CI `mutation` | #116 / #140, #137 |
 | Property-based testing | 8 `*PropertiesTest` classes | #115 / #139 |
 | Load test with saved results | `scripts/testing/load/`, `docs/testing/load/` | #121 / #136 |

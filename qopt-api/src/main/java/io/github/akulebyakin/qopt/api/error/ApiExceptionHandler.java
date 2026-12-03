@@ -55,6 +55,9 @@ import tools.jackson.core.JacksonException;
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+    /** Problem member with seconds to wait (429 of the assistant, ADR 0046), also sent as {@code Retry-After}. */
+    public static final String RETRY_AFTER = "retryAfterSeconds";
+
     private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     private final ProblemFactory problems;
@@ -70,7 +73,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex.code() == ErrorCode.INTERNAL) {
             LOG.error("Internal error, reference {}", reference(problem), ex);
         }
-        return ResponseEntity.status(problem.getStatus()).body(problem);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(problem.getStatus());
+        if (ex.properties().get(RETRY_AFTER) instanceof Number seconds) {
+            response.header(HttpHeaders.RETRY_AFTER, Long.toString(seconds.longValue()));
+        }
+        return response.body(problem);
     }
 
     /** Violations of {@code @Validated} beans outside the controller signature (e.g. services). */
