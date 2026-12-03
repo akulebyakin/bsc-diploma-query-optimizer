@@ -1162,3 +1162,28 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   deploy.
 - Open questions: which vendors and models the owner chooses in the end; whether a Redis restart may lose the
   conversations (no persistence is configured for them).
+## 2026-12-03 - review role and coding role (CI/CD criterion)
+- Done: `docs/cicd/README.md`, the entry point for the CI/CD criterion: tool and runners, pipeline diagram (PR fast
+  path, `main` and nightly, link to `deployment.md` 11.0 for CD), workflow and job table, artifacts, environments,
+  secrets (names; Coolify settings not set), security scans, run evidence with real URLs, criterion map, known gaps,
+  owner settings. One link line in the root `README.md`.
+- Found: run 385, the last green `ci` on `main`, was green only because the SonarQube step still had
+  `continue-on-error`; its gate was ERROR (14 bugs, security rating 4). Branch protection of `main` has no required
+  review (`required_pull_request_reviews` empty, no ruleset); the brief's "configured 1-review rule" is therefore
+  stated as not configured. `deployment.md` 11.0 still said the gates ran with `continue-on-error`; corrected.
+- Sonar fix: (1) runs 388 and 390 lost the SonarQube container during the tests; the step now records its state,
+  starts it again and `sonar-gate.sh` waits for it with `SONAR_START=never`. (2) A restarted server made "Sonar way
+  comprehensive" the default Java profile (fresh server: "Sonar way core"), so `sonar-gate.sh` pins the profiles
+  (`SONAR_PROFILES`); gate conditions unchanged. (3) The three bugs of run 394 fixed in `qopt-worker` assistant
+  (S5998 regex, real `StackOverflowError` shown by a new test; S2259 twice).
+- Checked locally: `qopt-worker` unit tests (208), Checkstyle, SpotBugs, `AssistantIT`; the two Sonar steps of
+  `ci.yml` run with the container killed in between: restarted, UP, pinned profile, 0 bugs, 0 vulnerabilities
+  (coverage not measured locally). Not verified on GitHub: the Sonar step runs only on `main`.
+- Files: `docs/cicd/README.md`, `README.md`, `docs/backend/deployment.md`, `.github/workflows/ci.yml`,
+  `scripts/ci/sonar-gate.sh`, `qopt-worker` (`AssistantAnswer`, `AssistantRepository`, `AssistantAnswerTest`),
+  `PLAN.md`, `LOG.md`.
+- Next: after the merge, check the first `ci` run on `main` and replace the "red" rows of `docs/cicd/README.md` with
+  its URL if green; owner enables Pages.
+- Open questions: should ADR 0024 record the pinned quality profiles? Should a review rule be switched on with one
+  owner (it blocks own pull requests)? `docs/backend/criterion-status.md` and the Quality gates note in
+  `docs/testing/README.md` still refer to `continue-on-error` (left to the testing pull request).
