@@ -790,29 +790,64 @@ const plans301: PlanPair[] = [
   ),
 ];
 
+/** Adds what `EXPLAIN (ANALYZE, BUFFERS)` reports for a node (ADR 0044). */
+const analyzed = (
+  n: Record<string, unknown>,
+  ms: number,
+  rows: number,
+  hit: number,
+  read: number,
+): Record<string, unknown> => ({
+  ...n,
+  'Actual Startup Time': 0,
+  'Actual Total Time': ms,
+  'Actual Rows': rows,
+  'Actual Loops': 1,
+  'Shared Hit Blocks': hit,
+  'Shared Read Blocks': read,
+});
+
 const ownersByName = 'select o.id, o.first_name, o.last_name from owners o where o.last_name like ?';
 const plans302: PlanPair[] = [
   pair(
     'statement 1',
     ownersByName,
     ownersByName,
-    node('Seq Scan', [0, 2137], 120, {
-      'Relation Name': 'owners',
-      Alias: 'o',
-      Filter: "((last_name)::text ~~ 'Dav%'::text)",
-    }),
-    node('Bitmap Heap Scan', [5.3, 412.6], 120, {
-      'Relation Name': 'owners',
-      Alias: 'o',
-      'Recheck Cond': "((last_name)::text ~~ 'Dav%'::text)",
-      Plans: [
-        node('Bitmap Index Scan', [0, 5.27], 120, {
-          'Parent Relationship': 'Outer',
-          'Index Name': 'owners_last_name_idx',
-          'Index Cond': "(((last_name)::text ~>=~ 'Dav'::text) AND ((last_name)::text ~<~ 'Daw'::text))",
-        }),
-      ],
-    }),
+    analyzed(
+      node('Seq Scan', [0, 2137], 120, {
+        'Relation Name': 'owners',
+        Alias: 'o',
+        Filter: "((last_name)::text ~~ 'Dav%'::text)",
+      }),
+      7.912,
+      114,
+      1012,
+      0,
+    ),
+    analyzed(
+      node('Bitmap Heap Scan', [5.3, 412.6], 120, {
+        'Relation Name': 'owners',
+        Alias: 'o',
+        'Recheck Cond': "((last_name)::text ~~ 'Dav%'::text)",
+        Plans: [
+          analyzed(
+            node('Bitmap Index Scan', [0, 5.27], 120, {
+              'Parent Relationship': 'Outer',
+              'Index Name': 'owners_last_name_idx',
+              'Index Cond': "(((last_name)::text ~>=~ 'Dav'::text) AND ((last_name)::text ~<~ 'Daw'::text))",
+            }),
+            0.041,
+            114,
+            3,
+            0,
+          ),
+        ],
+      }),
+      0.318,
+      114,
+      58,
+      0,
+    ),
   ),
 ];
 

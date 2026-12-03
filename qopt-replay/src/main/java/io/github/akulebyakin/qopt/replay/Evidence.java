@@ -25,7 +25,8 @@ import java.util.List;
  * @param statements       how each replayed statement was prepared
  * @param beforeWorkload   one execution of the before workload (statements, child statements, rows, child ids digest)
  * @param afterWorkload    the same for the after workload
- * @param beforePlans      {@code EXPLAIN (FORMAT JSON)} of each statement on the before-variant, first parameter set
+ * @param beforePlans      {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} of each statement on the before-variant,
+ *                         first parameter set, after the measured runs (ADR 0044); empty when it failed (see notes)
  * @param afterPlans       the same on the after-variant
  * @param notes            caveats found during the run (container, calibration, row counts)
  */

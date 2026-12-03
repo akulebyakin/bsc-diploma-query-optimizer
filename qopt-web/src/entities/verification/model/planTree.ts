@@ -21,6 +21,9 @@ export interface PlanNode {
   actualTotalTimeMs?: number;
   actualRows?: number;
   loops?: number;
+  /** Only in a plan with BUFFERS: shared pages found in the cache and read from disk. */
+  sharedHit?: number;
+  sharedRead?: number;
   conditions: PlanCondition[];
   children: PlanNode[];
 }
@@ -84,6 +87,8 @@ function node(raw: Json): PlanNode {
     actualTotalTimeMs: num(raw['Actual Total Time']),
     actualRows: num(raw['Actual Rows']),
     loops: num(raw['Actual Loops']),
+    sharedHit: num(raw['Shared Hit Blocks']),
+    sharedRead: num(raw['Shared Read Blocks']),
     conditions,
     children,
   };
@@ -101,6 +106,11 @@ export function parsePlan(text: string | null | undefined): PlanNode | null {
   const first: unknown = Array.isArray(parsed) ? (parsed as unknown[])[0] : parsed;
   if (!isObject(first) || !isObject(first['Plan'])) return null;
   return node(first['Plan']);
+}
+
+/** Whether any node of the plan has actual time (EXPLAIN ANALYZE, ADR 0044). */
+export function hasActualTime(n: PlanNode | null): boolean {
+  return n !== null && (n.actualTotalTimeMs !== undefined || n.children.some(hasActualTime));
 }
 
 /** One line naming the node, e.g. "Index Scan using owners_last_name_idx on owners o". */

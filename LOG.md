@@ -1087,3 +1087,20 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   styles, mocks, generated types, tests), `PLAN.md`, `LOG.md`.
 - Next: R3 (report per project and period) waits for the owner's decision.
 - Open questions: should the replay record `EXPLAIN (ANALYZE, BUFFERS)` once per variant for actual time per node?
+
+## 2026-12-03 - coding role (front-end review R2b: actual time per node)
+- Decision: ADR 0044, on the owner's decision. `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` runs after the measured runs
+  (before them it would warm each variant once more and could change the first measured runs). Only SELECT statements
+  are replayed and the explain transaction is rolled back, so ANALYZE changes no data. An explain that fails after the
+  measurement leaves the plans out with a note instead of refusing the verification; a lost connection still fails.
+- SPA: actual time, actual rows, loops and shared buffers per node; the note above the plans says they come from one
+  instrumented execution with timing overhead and are not the measured times. Plans stored before this change keep
+  estimates only. Mock plan of verification 302 has ANALYZE values.
+- Checked: `qopt-replay` 170 unit tests; `ReplayIT` 5 of 5 with the new assertion (actual time and shared buffers in the
+  after-plan), run once with the two cgroup assertions commented out locally because this sandbox's Docker does not
+  report cgroup limits (not committed; CI runs them); `qopt-worker` verify; web 494 unit tests, `e2e/plans.spec.ts`.
+- Files: `docs/decisions/0044-explain-analyze-after-measurement.md`, ADR 0043 (amended-by line),
+  `docs/ux/ux-specification.md`, `qopt-replay` (`FocusedWorkload`, `JdbcRunExecutor`, `Verifier`, `Evidence`, tests),
+  `qopt-web` (`planTree.ts`, `PlanComparison.tsx`, mocks, tests), `PLAN.md`, `LOG.md`.
+- Next: R3 report.
+- Open questions: none.

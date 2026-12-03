@@ -86,6 +86,7 @@ describe('PlanComparison (ADR 0043)', () => {
               'Actual Total Time': 0.512,
               'Actual Rows': 3,
               'Actual Loops': 2,
+              'Shared Hit Blocks': 9,
             }),
             after: null,
           }),
@@ -94,6 +95,9 @@ describe('PlanComparison (ADR 0043)', () => {
       />,
     );
     expect(screen.getByText(/actual 0.512 ms · 3 rows · 2 loops/)).toBeInTheDocument();
+    expect(screen.getByText(/buffers 9 hit, 0 read/)).toBeInTheDocument();
+    expect(screen.getByText(/one EXPLAIN \(ANALYZE, BUFFERS\) execution/)).toBeInTheDocument();
+    expect(screen.queryByText(/so no actual time/)).not.toBeInTheDocument();
     expect(screen.getByText('Only before')).toBeInTheDocument();
     expect(screen.getByText('Not recorded')).toBeInTheDocument();
     const text = screen.getByRole('region', { name: 'Plans of statement 2' });

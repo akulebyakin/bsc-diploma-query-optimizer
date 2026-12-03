@@ -177,13 +177,9 @@ public final class Verifier {
         JdbcRunExecutor after = new JdbcRunExecutor(afterConn, afterWorkload, measurement.latencyPerStatementNanos());
         WorkloadStats beforeStats;
         WorkloadStats afterStats;
-        List<Workload.Plan> beforePlans;
-        List<Workload.Plan> afterPlans;
         try {
             beforeStats = before.probe();
             afterStats = after.probe();
-            beforePlans = before.explain();
-            afterPlans = after.explain();
         } catch (SQLException e) {
             if (isConnectionFailure(e, beforeConn, afterConn)) {
                 throw e;
@@ -199,10 +195,26 @@ public final class Verifier {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+        // ADR 0044: EXPLAIN ANALYZE executes the statements, so it runs after the measured runs and cannot change them
+        List<Workload.Plan> beforePlans = List.of();
+        List<Workload.Plan> afterPlans = List.of();
+        List<String> planNotes = new ArrayList<>();
+        try {
+            beforePlans = before.explain();
+            afterPlans = after.explain();
+        } catch (SQLException e) {
+            if (isConnectionFailure(e, beforeConn, afterConn)) {
+                throw e;
+            }
+            beforePlans = List.of();
+            afterPlans = List.of();
+            planNotes.add("execution plans not recorded: " + e.getMessage());
+        }
         VerdictResult result = VerdictCalculator.evaluate(m.millis(Variant.BEFORE), m.millis(Variant.AFTER), verdict);
         List<String> allNotes = new ArrayList<>(snapshot.evidence().notes());
         allNotes.addAll(m.notes());
         allNotes.addAll(notes);
+        allNotes.addAll(planNotes);
         Evidence evidence = new Evidence(snapshot.evidence(), measurement, synthesis, m.repetitions(),
                 m.calibrationNanos(), m.order(), names[0], names[1], change, statements, beforeStats, afterStats,
                 beforePlans, afterPlans, allNotes, started, Instant.now());

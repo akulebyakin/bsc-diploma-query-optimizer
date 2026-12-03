@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comparePlans, nodeTitle, parsePlan } from './planTree';
+import { comparePlans, hasActualTime, nodeTitle, parsePlan } from './planTree';
 
 const explain = (plan: object) => JSON.stringify([{ Plan: plan }], null, 2);
 
@@ -51,6 +51,22 @@ describe('parsePlan', () => {
       explain({ 'Node Type': 'Seq Scan', 'Actual Total Time': 1.25, 'Actual Rows': 3, 'Actual Loops': 2 }),
     )!;
     expect(root).toMatchObject({ actualTotalTimeMs: 1.25, actualRows: 3, loops: 2 });
+    expect(hasActualTime(root)).toBe(true);
+  });
+
+  it('reads shared buffers and finds actual time in a child (ADR 0044)', () => {
+    const root = parsePlan(
+      explain({
+        'Node Type': 'Hash',
+        'Shared Hit Blocks': 4,
+        'Shared Read Blocks': 1,
+        Plans: [{ 'Node Type': 'Seq Scan', 'Actual Total Time': 0.2 }],
+      }),
+    )!;
+    expect(root).toMatchObject({ sharedHit: 4, sharedRead: 1 });
+    expect(hasActualTime(root)).toBe(true);
+    expect(hasActualTime(parsePlan(seqScan))).toBe(false);
+    expect(hasActualTime(null)).toBe(false);
   });
 
   it('joins list conditions and names the join type', () => {

@@ -1,5 +1,6 @@
 import {
   comparePlans,
+  hasActualTime,
   nodeTitle,
   parsePlan,
   type ComparedNode,
@@ -25,6 +26,9 @@ function estimates(c: ComparedNode): string {
     parts.push(`actual ${n.actualTotalTimeMs.toFixed(3)} ms`);
     if (n.actualRows !== undefined) parts.push(`${n.actualRows} rows`);
     if (n.loops !== undefined && n.loops > 1) parts.push(`${n.loops} loops`);
+  }
+  if (n.sharedHit !== undefined || n.sharedRead !== undefined) {
+    parts.push(`buffers ${n.sharedHit ?? 0} hit, ${n.sharedRead ?? 0} read`);
   }
   return parts.join(' · ');
 }
@@ -108,11 +112,13 @@ function summary(changed: number, onlyBefore: number, onlyAfter: number): string
 /** Plans before and after the change as trees, nodes matched by position and marked when they differ (ADR 0043). */
 export function PlanComparison({ pairs }: { pairs: PlanPair[] }) {
   if (!pairs.length) return <p className={styles.planMissing}>Not recorded</p>;
+  const analyzed = pairs.some((p) => hasActualTime(parsePlan(p.before)) || hasActualTime(parsePlan(p.after)));
   return (
     <div className={styles.planPairs}>
       <p className={styles.planNote}>
-        Planner estimates for the first parameter set (EXPLAIN without ANALYZE, so no actual time). The
-        verdict rests on the measured runs, not on the plans.
+        {analyzed
+          ? 'Plans of one EXPLAIN (ANALYZE, BUFFERS) execution of the first parameter set after the measured runs. Timing every node adds overhead, so actual times here are not the measured times; the verdict rests on the measured runs.'
+          : 'Planner estimates for the first parameter set (EXPLAIN without ANALYZE, so no actual time). The verdict rests on the measured runs, not on the plans.'}
       </p>
       {pairs.map((p) => {
         const before = parsePlan(p.before);

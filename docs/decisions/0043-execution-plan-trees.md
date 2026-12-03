@@ -4,6 +4,8 @@
   request)
 - Date: 2026-12-02
 - Amends: ADR 0012 (what the result of a verification shows), contract 0.7.0 of ADR 0021
+- Amended by: ADR 0044 (the replay records `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs, so new plans have
+  actual time)
 
 ## Context
 The front-end review (2026-12-02) asks to show the plans before and after a change as trees, to mark the nodes that
