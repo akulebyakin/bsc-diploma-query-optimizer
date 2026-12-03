@@ -59,14 +59,15 @@ class ErrorCodeTest {
             "VERIFICATION_RUNNING, 409", "VERIFICATION_NOT_CANCELLABLE, 409", "SUGGESTION_MERGED, 409", "NO_SNAPSHOT, 422", "NO_WORKLOAD, 422",
             "STATEMENT_CHANGES_DATA, 422", "INVALID_SCENARIO, 422",
             "SNAPSHOT_EXISTS, 409", "SNAPSHOT_NOT_IN_FOLDER, 422", "SNAPSHOT_FORMAT, 422", "SNAPSHOT_VERSION, 422",
-            "EMAIL_TAKEN, 409", "OWN_ACCOUNT, 409", "INTERNAL, 500"})
+            "EMAIL_TAKEN, 409", "OWN_ACCOUNT, 409", "ASSISTANT_INPUT_REFUSED, 422", "ASSISTANT_RATE_LIMITED, 429",
+            "ASSISTANT_BUDGET_EXCEEDED, 429", "ASSISTANT_UNAVAILABLE, 503", "INTERNAL, 500"})
     void httpStatusMatchesTheContract(ErrorCode code, int status) {
         assertThat(code.httpStatus()).isEqualTo(status);
     }
 
     @Test
     void everyCodeHasAnHttpErrorStatus() {
-        assertThat(ErrorCode.values()).hasSize(25)
+        assertThat(ErrorCode.values()).hasSize(29)
                 .allSatisfy(c -> assertThat(c.httpStatus()).isBetween(400, 599));
     }
 }
