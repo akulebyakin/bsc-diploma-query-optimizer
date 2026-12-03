@@ -171,7 +171,7 @@ def index(cases: list[dict]) -> str:
     ]
     for c in cases:
         f = c['fields']
-        anchor = c['id'].lower() + '-' + re.sub(r'[^a-z0-9 -]', '', c['title'].lower()).replace(' ', '-')
+        anchor = c['id'].lower() + '-' + re.sub(r'[^a-z0-9 _-]', '', c['title'].lower()).replace(' ', '-')
         c0 = f.get('Cycle 0', '-').split(' ')[0]
         lines.append(f'| [{c["id"]}]({c["file"]}#{anchor}) | {c["title"]} | {f.get("Priority")} | {f.get("Smoke")} | '
                      f'{f.get("Type")} | {f.get("Technique")} | {f.get("Requirements")} | '

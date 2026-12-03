@@ -361,7 +361,7 @@ def hbars(rows: list[tuple[str, list[float]]], series: list[tuple[str, str]], ti
 def columns(labels: list[str], stacks: list[tuple[str, str, list[float]]], title: str, width: int = 760,
             height: int = 320, marks: list[str] | None = None) -> str:
     """Stacked columns: stacks = (series name, colour, values per label)."""
-    left, bottom, top = 50, 60, 50
+    left, bottom, top = 80, 90, 50
     plot_h = height - top - bottom
     n = len(labels)
     col_w = max(4, (width - left - 20) / max(n, 1) * 0.7)
@@ -392,26 +392,36 @@ def columns(labels: list[str], stacks: list[tuple[str, str, list[float]]], title
     return svg(width, height, body, title)
 
 
-def scatter_risk(points: list[tuple[str, float, float]], title: str, width: int = 760, height: int = 340) -> str:
-    """Risk score (x) against defects found (y), one labelled dot per risk."""
-    left, bottom, top, right = 60, 50, 50, 30
+def scatter_risk(points: list[tuple], title: str, width: int = 760, height: int = 340) -> str:
+    """Risk score (x) against defects found (y), one dot per point; risks on the same point share one label. A point is
+    (label, score, defects) or (label, score, defects, priority); the colour follows the priority (P1 red ... P4 blue)."""
+    left, bottom, top, right = 60, 50, 60, 30
     pw, ph = width - left - right, height - top - bottom
     xmax = max((p[1] for p in points), default=1) + 2
     ymax = max((p[2] for p in points), default=1) + 1
+    colours = {'P1': PALETTE['red'], 'P2': PALETTE['amber'], 'P3': PALETTE['teal'], 'P4': PALETTE['blue']}
     body = [f'<line x1="{left}" y1="{top + ph}" x2="{left + pw}" y2="{top + ph}" stroke="#999"/>',
             f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top + ph}" stroke="#999"/>',
             f'<text x="{left + pw / 2}" y="{height - 12}" text-anchor="middle">risk score P x I (01-test-plan.md)</text>',
             f'<text x="16" y="{top + ph / 2}" transform="rotate(-90 16 {top + ph / 2})" text-anchor="middle">defects found</text>']
+    for i, (prio, colour) in enumerate(colours.items()):
+        body.append(f'<circle cx="{left + 10 + i * 70}" cy="36" r="5" fill="{colour}"/>'
+                    f'<text x="{left + 20 + i * 70}" y="40">{prio}</text>')
     for v in range(0, int(xmax) + 1, 5):
         x = left + pw * v / xmax
         body.append(f'<text x="{x:.1f}" y="{top + ph + 14}" text-anchor="middle" font-size="10">{v}</text>')
     for v in range(0, int(ymax) + 1):
         y = top + ph - ph * v / ymax
         body.append(f'<text x="{left - 6}" y="{y + 3:.1f}" text-anchor="end" font-size="10">{v}</text>')
-    for label, x, y in points:
+    grouped: dict[tuple, list] = {}
+    for p in points:
+        grouped.setdefault((p[1], p[2]), []).append(p)
+    for (x, y), group in sorted(grouped.items()):
         cx, cy = left + pw * x / xmax, top + ph - ph * y / ymax
-        color = PALETTE['red'] if x >= 15 else PALETTE['amber'] if x >= 9 else PALETTE['blue']
-        body.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="6" fill="{color}" fill-opacity="0.8"/>'
+        prio = group[0][3] if len(group[0]) > 3 else None
+        colour = colours.get(prio, PALETTE['grey'])
+        label = ', '.join(p[0] for p in group)
+        body.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="6" fill="{colour}" fill-opacity="0.85"/>'
                     f'<text x="{cx + 8:.1f}" y="{cy - 6:.1f}" font-size="10">{html.escape(label)}</text>')
     return svg(width, height, body, title)
 
@@ -474,28 +484,29 @@ def report(args) -> dict:
                'defects': dm, 'catalogue': cat, 'riskPriorities': by_prio, 'traceability': trace,
                'ci': ci_summary, 'k6': k6}
     (METRICS / 'summary.json').write_text(json.dumps(summary, indent=1) + '\n', encoding='utf-8')
-    charts(summary, cycles, ci_runs, ci_classes, score_of, defects)
+    charts(summary, cycles, ci_runs, ci_classes, score_of, defects, prio_of)
     dashboard(summary)
     print('wrote metrics/summary.json, charts and dashboard.md')
     return summary
 
 
-def charts(summary, cycles, ci_runs, ci_classes, score_of, defects):
+def charts(summary, cycles, ci_runs, ci_classes, score_of, defects, prio_of=None):
+    prio_of = prio_of or {}
     last = cycles[max(cycles, key=int)] if cycles else {}
     t = cycle_totals(last) if last else {'suites': {}}
     order = [('java-unit', 'Java unit and property'), ('web-component', 'SPA component (Vitest)'),
              ('java-integration', 'Java integration (Testcontainers)'), ('api-collection', 'API collection (assertions)'),
              ('web-e2e', 'SPA end-to-end (Playwright)'), ('system', 'System test (compose stack)'),
-             ('manual', 'Manual cases')]
+             ('manual', 'Catalogue test cases')]
     rows = [(name, [t['suites'][k]['executed']]) for k, name in order if k in t['suites']]
     (METRICS / 'pyramid.svg').write_text(hbars(rows, [('executed tests', PALETTE['blue'])],
                                                f'Tests per level, cycle {last.get("cycle", "?")}'), encoding='utf-8')
 
     cov_rows = []
-    c_ids = sorted(cycles, key=int)
+    c_ids = [c for c in sorted(cycles, key=int) if cycles[c].get('jacoco') or cycles[c].get('webCoverage')]
     keys = sorted({m for c in cycles.values() for m in c.get('jacoco', {}) if m != 'total'})
     for m in keys + ['total']:
-        cov_rows.append(('Java ' + ('all modules' if m == 'total' else m),
+        cov_rows.append(('Java ' + ('all modules' if m == 'total' else m.split('/')[-1]),
                          [round(100 * (cycles[c].get('jacoco', {}).get(m, {}) or {}).get('lines', 0) or 0, 1)
                           if cycles[c].get('jacoco') else None for c in c_ids]))
     cov_rows.append(('qopt-web (SPA)', [round(100 * cycles[c]['webCoverage']['lines'], 1) if cycles[c].get('webCoverage')
@@ -514,7 +525,7 @@ def charts(summary, cycles, ci_runs, ci_classes, score_of, defects):
                                          encoding='utf-8')
 
     cyc_rows = [(f'cycle {k} ({(cycles[k].get("label") or "")[:28]})', [summary['cycles'][k]['executed'],
-                 summary['cycles'][k]['failed']]) for k in c_ids]
+                 summary['cycles'][k]['failed']]) for k in sorted(cycles, key=int)]
     (METRICS / 'cycles.svg').write_text(hbars(cyc_rows, [('executed', PALETTE['blue']), ('failed', PALETTE['red'])],
                                               'Executed and failed tests per cycle'), encoding='utf-8')
 
@@ -527,7 +538,8 @@ def charts(summary, cycles, ci_runs, ci_classes, score_of, defects):
                   for k in CLASSES if k in cls]
         labels = [f"{r['createdAt'][5:10]} {r['sha']}" for r in runs]
         (METRICS / 'ci-trend.svg').write_text(columns(labels, stacks, f'Last {len(runs)} runs of ci on main: minutes and '
-                                                      'cause of a red run (metrics/ci-causes.json)', width=980),
+                                                      'cause of a red run (metrics/ci-causes.json)', width=1000,
+                                                      height=360),
                                               encoding='utf-8')
 
     k6 = summary['k6']
@@ -550,7 +562,7 @@ def charts(summary, cycles, ci_runs, ci_classes, score_of, defects):
                                                   encoding='utf-8')
 
     found = {r: sum(1 for d in defects if d['Risk'] == r) for r in score_of}
-    (METRICS / 'risk.svg').write_text(scatter_risk([(r, score_of[r], found[r]) for r in score_of],
+    (METRICS / 'risk.svg').write_text(scatter_risk([(r, score_of[r], found[r], prio_of.get(r)) for r in score_of],
                                                    'Risk score against defects found per risk'), encoding='utf-8')
 
 
