@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.worker.assistant;
 
 import java.sql.Types;
 import java.util.List;
+import java.util.Objects;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.analysis.Problem;
@@ -41,14 +42,14 @@ class AssistantRepository {
     @Transactional
     long store(long projectId, long problemId, String problemKey, String beforeSql, String schema, String table,
                String provider, String promptSha256, AssistantClient.Reply reply, AssistantAnswer answer) {
-        Long answerId = jdbc.queryForObject("""
+        long answerId = Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO assistant_answer (project_id, problem_id, provider, model, prompt_sha256, input_tokens,
                                               output_tokens, outcome, outcome_note, answer)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                 RETURNING id""", Long.class,
                 projectId, problemId, provider, reply == null ? null : reply.model(), promptSha256,
                 reply == null ? null : reply.inputTokens(), reply == null ? null : reply.outputTokens(),
-                answer.outcome(), answer.note(), storedAnswer(reply));
+                answer.outcome(), answer.note(), storedAnswer(reply)), "INSERT ... RETURNING id gave no id");
         if (!AssistantAnswer.USED.equals(answer.outcome())) {
             return answerId;
         }

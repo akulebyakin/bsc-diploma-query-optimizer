@@ -70,6 +70,20 @@ class AssistantAnswerTest {
                 .outcome()).isEqualTo(AssistantAnswer.USED);
     }
 
+    @Test
+    void aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow() {
+        // SonarQube java:S5998 on main (CI run 47006614567): the literal pattern recursed once per character
+        String literal = "x".repeat(AssistantAnswer.MAX_SQL - 60) + "''y";
+        String sql = "select o.id from owners o where o.note <> '" + literal + "'";
+        assertThat(sql).hasSizeLessThanOrEqualTo(AssistantAnswer.MAX_SQL);
+        AssistantAnswer a = check("{\"explanation\": \"x\", \"candidates\": [{\"kind\": \"QUERY_REWRITE\", \"sql\": "
+                + JSON.writeValueAsString(sql) + "}]}");
+        assertThat(a.outcome()).isEqualTo(AssistantAnswer.USED);
+        String shorter = "x".repeat(AssistantAnswer.MAX_SQL - 100);
+        assertThat(unsafe("QUERY_REWRITE", "select o.id from owners o where o.note <> '" + shorter + "' or o.id in "
+                + "(select id from owners for update)")).contains("UPDATE");
+    }
+
     private static String unsafe(String kind, String sql) {
         AssistantAnswer a = check("{\"explanation\": \"x\", \"candidates\": [{\"kind\": \"" + kind + "\", \"sql\": "
                 + JSON.writeValueAsString(sql) + "}]}");
