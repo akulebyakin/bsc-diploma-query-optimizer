@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.api.verification.web;
 
 import io.github.akulebyakin.qopt.api.verification.service.MeasurementView;
+import io.github.akulebyakin.qopt.api.verification.service.PlanPair;
 import io.github.akulebyakin.qopt.api.verification.service.RunConditions;
 import io.github.akulebyakin.qopt.api.verification.service.SnapshotOption;
 import io.github.akulebyakin.qopt.api.verification.service.StatusChangeView;
@@ -14,6 +15,7 @@ import io.github.akulebyakin.qopt.api.verification.service.VerificationView;
 import io.github.akulebyakin.qopt.api.verification.service.WorkloadOption;
 import io.github.akulebyakin.qopt.api.verification.web.dto.ConditionsInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.MeasurementInfo;
+import io.github.akulebyakin.qopt.api.verification.web.dto.PlanPairInfo;
 import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.SnapshotInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.StatusChangeInfo;
@@ -68,7 +70,11 @@ final class VerificationMapper {
                 r.verdict(), r.ratio(), r.ciLower(), r.ciUpper(), r.neutralLower(), r.neutralUpper(), r.baselineCv(),
                 r.cvLimit(), toInfo(r.before()), toInfo(r.after()),
                 r.measurements().stream().map(VerificationMapper::toInfo).toList(), r.planBefore(), r.planAfter(),
-                toInfo(r.conditions()));
+                r.plans().stream().map(VerificationMapper::toInfo).toList(), toInfo(r.conditions()));
+    }
+
+    static PlanPairInfo toInfo(PlanPair p) {
+        return new PlanPairInfo(p.label(), p.sqlBefore(), p.sqlAfter(), p.before(), p.after());
     }
 
     static SuggestionInfo toInfo(SuggestionView s) {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.7.0
+  version: 0.8.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -2008,11 +2008,32 @@ components:
         statementCount:
           type: integer
           description: 'Statements (round trips) in the run'
+    PlanPair:
+      type: object
+      description: A recorded plan before the change with the one at the same position after (ADR 0043)
+      required: [label]
+      properties:
+        label:
+          type: string
+          description: >-
+            What was explained: `statement 1`, ... for an index change; `parent` and `child -> batch` for an N+1 fix
+        sqlBefore:
+          type: [string, 'null']
+          description: 'Statement explained before the change'
+        sqlAfter:
+          type: [string, 'null']
+          description: 'Statement explained after the change'
+        before:
+          type: [string, 'null']
+          description: 'EXPLAIN (FORMAT JSON) before the change; null when not recorded'
+        after:
+          type: [string, 'null']
+          description: 'EXPLAIN (FORMAT JSON) after the change; null when not recorded'
     VerificationResult:
       type: object
       description: Verdict and evidence of a finished verification
       required: [verification, suggestion, snapshotName, verdict, ratio, ciLower, ciUpper, neutralLower, neutralUpper,
-            baselineCv, cvLimit, before, after, measurements, conditions]
+            baselineCv, cvLimit, before, after, measurements, plans, conditions]
       properties:
         verification:
           $ref: '#/components/schemas/Verification'
@@ -2066,10 +2087,21 @@ components:
           items: { $ref: '#/components/schemas/Measurement' }
         planBefore:
           type: [string, 'null']
-          description: 'EXPLAIN (FORMAT JSON) before the change; null when not recorded'
+          deprecated: true
+          description: >-
+            EXPLAIN (FORMAT JSON) of the first recorded statement before the change; null when not recorded.
+            Deprecated since 0.8.0: use `plans`, which has every recorded plan (for an N+1 fix the first is the
+            unchanged parent statement)
         planAfter:
           type: [string, 'null']
-          description: 'EXPLAIN (FORMAT JSON) after the change; null when not recorded'
+          deprecated: true
+          description: 'The same after the change. Deprecated since 0.8.0: use `plans`'
+        plans:
+          type: array
+          description: >-
+            Every recorded plan before the change with the one at the same position after (ADR 0043); empty when none
+            was recorded. Plans are those of the first parameter set
+          items: { $ref: '#/components/schemas/PlanPair' }
         conditions:
           type: object
           description: Conditions of the replay, for reproducibility

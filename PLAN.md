@@ -94,6 +94,12 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Platform: implement the JSON API of `docs/api/openapi.yaml` (done in the back-end waves B6-B12: all 26 contract operations, SPA on the real API since PR #191)
 - [ ] CI: GitHub Actions does not start jobs (account billing, since 2026-11-23); owner
 
+## Front-end review follow-up (review received 2026-12-02)
+- [x] R1 Long plan lines no longer widen the page (branch `fix/plan-overflow`): the before/after plan columns were `1fr 1fr`, which never shrink below the longest line; now `minmax(0, 1fr)`, and the plan scrolls in its own block. Reproduced first by `e2e/plans.spec.ts` (page 2303 px wide at 1440 px), which now passes at 1440, 1024 and 390 px
+- [x] R2 Plans before and after as trees (branch `feat/plan-trees`, ADR 0043, contract 0.8.0): `VerificationResult.plans` pairs every recorded plan before with the one at the same position after, so an N+1 result shows the child statement against the batch (before, only the unchanged parent plan was sent); the SPA parses `EXPLAIN (FORMAT JSON)`, matches nodes by position and marks "Changed", "Only before", "Only after" in text, with estimated cost and rows per node; actual time is shown only when a plan has `ANALYZE`, which the replay does not run (open: needs a change of the replay protocol). Mock plans are now JSON like the API's
+- [x] R2b Actual time per node (branch `feat/explain-analyze`, ADR 0044, owner's decision 2026-12-03): the replay records `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` after the measured runs, in a rolled-back transaction (only SELECT statements are replayed); a failure there leaves the plans out with a note and keeps the measurement. The plan tree shows actual time, rows, loops and shared buffers, and says these come from one instrumented execution, not from the measured runs
+- [ ] R3 Report per project and period (problems, suggestions, verification results). Could; owner decides whether it is worth the time before the defense
+
 ## Automated tests criterion (materials due 2026-11-25; issues with label `testing`, #112-#126)
 - [x] Baseline coverage measured, strategy, README, defects, criterion map in `docs/testing/` (#112)
 - [x] JaCoCo per module with a 70% line gate, aggregate report, `*Test`/`*IT` naming check (#113; PR #127)

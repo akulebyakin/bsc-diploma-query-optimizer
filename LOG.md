@@ -1049,3 +1049,58 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `pom.xml`, `.trivyignore.yaml`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`,
   `scripts/ci/sonar-gate.sh`, `scripts/ci/scan-images.sh`, nine Java files, `docs/testing/README.md`,
   `docs/testing/strategy.md`, `LOG.md`.
+
+## 2026-12-02 - coding role (front-end review R1: plan overflow)
+- Done: reproduced the review's finding with a new Playwright test `e2e/plans.spec.ts` (expanded plans with a 50-key
+  IN-list line widen the page to 2303 px at a 1440 px window; 1024 and 390 px were fine because the narrow layout
+  already used `minmax(0, 1fr)`). The two plan columns are now `minmax(0, 1fr)`, each plan scrolls in its own block,
+  and long values in "Conditions of the run" wrap. The test passes at 1440, 1024 and 390 px; the desktop e2e suite
+  (34) and the adaptive layout checks pass; 481 unit tests pass.
+- Found while reading the plan code (not fixed here, PLAN.md R2): the API returns only the first recorded plan, which
+  for an N+1 fix is the parent statement and is the same before and after; the mock plans are text while the API
+  sends `EXPLAIN (FORMAT JSON)`; plans have no actual time because the replay does not run `EXPLAIN ANALYZE`.
+- Files: `qopt-web/src/widgets/verification-result/VerificationResult.module.css`,
+  `qopt-web/src/widgets/verification-result/VerificationResultView.tsx`, `qopt-web/src/mocks/data.ts`,
+  `qopt-web/e2e/plans.spec.ts`, `PLAN.md`, `LOG.md`.
+- Next: R2 (ADR for the plan tree and the list of plans in the contract).
+- Open questions: R3 (report per project and period) is a Could; the owner decides.
+
+## 2026-12-02 - coding role (front-end review R2: plan trees)
+- Decision: ADR 0043. The API sends every recorded plan as pairs before/after by position
+  (`VerificationResult.plans`, contract 0.8.0; `planBefore`/`planAfter` deprecated, unchanged). The SPA builds the
+  trees from `EXPLAIN (FORMAT JSON)` and matches nodes by position; a node is "Changed", "Only before", "Only after"
+  or the same (with "estimate changed" when cost or rows differ).
+- Found and fixed: for an N+1 fix the page showed only the parent statement's plan, the same on both sides; the plan
+  that changed (child against batch) was never shown. The mock API sent text plans while the real API sends JSON.
+- Not done, stated on the page: actual time per node. The replay runs `EXPLAIN` without `ANALYZE`; adding it changes the
+  replay protocol (ADR 0012) and stays open. Matching by position over-marks a plan where a node is inserted above
+  others (seen in the mock vets N+1 plan: the `Index Scan` under a `Nested Loop` is "Changed" against a `Hash`).
+- Checked: `PlansTest` (3), `VerificationMapperTest`, full `qopt-migrate` and `qopt-api` verify (259 unit, 347
+  integration, 13 example tests), `getVerificationResult/200-improves.json` re-recorded with the plans of the test data
+  (only the plan fields changed); Redocly and Spectral; 493 web unit tests, `planTree.test.ts` (7),
+  `PlanComparison.test.tsx` (4); desktop e2e (34) including `e2e/plans.spec.ts` on the tree; adaptive layout and
+  accessibility checks.
+- Files: `docs/decisions/0043-execution-plan-trees.md`, `docs/api/openapi.yaml`, `docs/api/CHANGELOG.md`,
+  `docs/api/examples/getVerificationResult/200-improves.json`, `docs/ux/ux-specification.md`,
+  `docs/database/sql/20_test_data.sql`, `qopt-migrate/.../testdata/R__test_data.sql`, `qopt-api` (`Plans`, `PlanPair`,
+  `PlanPairInfo`, result view, DTO, mapper, OpenAPI version, tests), `qopt-web` (`planTree.ts`, `PlanComparison.tsx`,
+  styles, mocks, generated types, tests), `PLAN.md`, `LOG.md`.
+- Next: R3 (report per project and period) waits for the owner's decision.
+- Open questions: should the replay record `EXPLAIN (ANALYZE, BUFFERS)` once per variant for actual time per node?
+
+## 2026-12-03 - coding role (front-end review R2b: actual time per node)
+- Decision: ADR 0044, on the owner's decision. `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` runs after the measured runs
+  (before them it would warm each variant once more and could change the first measured runs). Only SELECT statements
+  are replayed and the explain transaction is rolled back, so ANALYZE changes no data. An explain that fails after the
+  measurement leaves the plans out with a note instead of refusing the verification; a lost connection still fails.
+- SPA: actual time, actual rows, loops and shared buffers per node; the note above the plans says they come from one
+  instrumented execution with timing overhead and are not the measured times. Plans stored before this change keep
+  estimates only. Mock plan of verification 302 has ANALYZE values.
+- Checked: `qopt-replay` 170 unit tests; `ReplayIT` 5 of 5 with the new assertion (actual time and shared buffers in the
+  after-plan), run once with the two cgroup assertions commented out locally because this sandbox's Docker does not
+  report cgroup limits (not committed; CI runs them); `qopt-worker` verify; web 494 unit tests, `e2e/plans.spec.ts`.
+- Files: `docs/decisions/0044-explain-analyze-after-measurement.md`, ADR 0043 (amended-by line),
+  `docs/ux/ux-specification.md`, `qopt-replay` (`FocusedWorkload`, `JdbcRunExecutor`, `Verifier`, `Evidence`, tests),
+  `qopt-web` (`planTree.ts`, `PlanComparison.tsx`, mocks, tests), `PLAN.md`, `LOG.md`.
+- Next: R3 report.
+- Open questions: none.

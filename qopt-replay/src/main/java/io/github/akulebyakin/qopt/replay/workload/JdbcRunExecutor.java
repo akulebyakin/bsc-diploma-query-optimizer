@@ -44,7 +44,7 @@ public final class JdbcRunExecutor implements RunExecutor {
         return inRolledBackTransaction(() -> workload.execute(connection, new RoundTripMeter(0)));
     }
 
-    /** {@code EXPLAIN (FORMAT JSON)} of the workload's statements, rolled back. */
+    /** {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} of the workload's statements, rolled back (ADR 0044). */
     public List<Workload.Plan> explain() throws SQLException {
         return inRolledBackTransaction(() -> workload.explain(connection));
     }

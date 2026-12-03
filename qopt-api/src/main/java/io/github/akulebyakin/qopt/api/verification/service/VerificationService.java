@@ -258,7 +258,7 @@ public class VerificationService {
                 stats(facts.afterMedianNs(), facts.afterP95Ns(),
                         statementsPerRequest(facts.evidence(), "afterWorkload", facts.afterAvgStatements())),
                 measurements, Plans.first(facts.evidence(), "beforePlans"),
-                Plans.first(facts.evidence(), "afterPlans"),
+                Plans.first(facts.evidence(), "afterPlans"), Plans.pairs(facts.evidence()),
                 new RunConditions(facts.warmupRuns(), facts.cpuLimit().doubleValue(), facts.memoryLimitMb(),
                         facts.latencyMs().doubleValue(), facts.orderSeed(), facts.synthesisSeed(),
                         facts.imageDigest(), facts.scenarioVersionId()));

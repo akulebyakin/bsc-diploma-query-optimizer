@@ -37,6 +37,17 @@ function serve(v: Verification) {
 }
 
 describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
+  it('shows every recorded plan pair; for an N+1 fix the child statement against the batch (ADR 0043)', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+    await user.click(await screen.findByText('Execution plans before and after'));
+    expect(screen.getByRole('region', { name: 'Plans of parent' })).toBeInTheDocument();
+    const batch = screen.getByRole('region', { name: 'Plans of child -> batch' });
+    const after = within(batch).getByRole('list', { name: 'Plan tree after' });
+    expect(within(after).getByText('Index Scan using visits_pet_id_idx on visits v')).toBeInTheDocument();
+    expect(within(after).getByText('estimate changed')).toBeInTheDocument();
+  });
+
   it('shows the verdict, the numbers, both charts and the measured runs', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
