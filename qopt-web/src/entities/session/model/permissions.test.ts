@@ -40,6 +40,10 @@ describe('can (UX spec 3.3)', () => {
     }
   });
 
+  it.each<Role>(['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'])('askAssistant: %s -> true', (role) => {
+    expect(can(user(role), 'askAssistant')).toBe(true);
+  });
+
   it('allows adding database copies only to a DBA', () => {
     expect(can(user('DBA'), 'addSnapshot')).toBe(true);
     expect(can(user('ADMINISTRATOR'), 'addSnapshot')).toBe(false);
