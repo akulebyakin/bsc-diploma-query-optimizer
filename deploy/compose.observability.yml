@@ -11,9 +11,18 @@
 # Redis and observability together); they are to be checked with `docker stats` on the VM.
 # Secrets have no defaults: ${VAR:?} stops `docker compose` with a message when one is missing.
 
+# Container logs: json-file with size rotation (at most 3 x 10 MB per container).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   prometheus:
     image: prom/prometheus:v3.5.0
+    logging: *default-logging
+    networks: [observability]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -38,10 +47,13 @@ services:
       resources:
         limits:
           memory: 256M
+          cpus: "0.5"
     restart: unless-stopped
 
   alertmanager:
     image: prom/alertmanager:v0.28.1
+    logging: *default-logging
+    networks: [observability]
     # Renders ${TELEGRAM_CHAT_ID} into alertmanager.yml, then starts Alertmanager (alertmanager/entrypoint.sh).
     entrypoint: ["/bin/sh", "/etc/alertmanager/entrypoint.sh"]
     environment:
@@ -62,10 +74,13 @@ services:
       resources:
         limits:
           memory: 64M
+          cpus: "0.25"
     restart: unless-stopped
 
   grafana:
     image: grafana/grafana:12.1.0
+    logging: *default-logging
+    networks: [observability, frontend]
     environment:
       GF_PATHS_CONFIG: /etc/grafana/grafana.ini
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
@@ -97,10 +112,13 @@ services:
       resources:
         limits:
           memory: 192M
+          cpus: "0.5"
     restart: unless-stopped
 
   loki:
     image: grafana/loki:3.5.3
+    logging: *default-logging
+    networks: [observability]
     command: ["-config.file=/etc/loki/config.yml"]
     volumes:
       - ./loki/config.yml:/etc/loki/config.yml:ro
@@ -114,10 +132,13 @@ services:
       resources:
         limits:
           memory: 256M
+          cpus: "0.5"
     restart: unless-stopped
 
   alloy:
     image: grafana/alloy:v1.10.0
+    logging: *default-logging
+    networks: [observability]
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -129,6 +150,18 @@ services:
       # Read-only socket: Alloy lists containers and reads their logs; it never starts or stops anything.
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
+    healthcheck:
+      # no curl or wget in the image (Ubuntu): /-/ready over bash's /dev/tcp, status 200 required
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/12345 &&
+          printf 'GET /-/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          IFS= read -r status <&3 && [[ "$$status" == *" 200 "* ]]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
       loki:
         condition: service_healthy
@@ -136,10 +169,13 @@ services:
       resources:
         limits:
           memory: 128M
+          cpus: "0.5"
     restart: unless-stopped
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.17.1
+    logging: *default-logging
+    networks: [observability]
     environment:
       # Monitoring role with the built-in pg_monitor role; created by the database set-up (see observability.md).
       DATA_SOURCE_URI: ${QOPT_DB_HOST:-postgres}:${QOPT_DB_PORT:-5432}/qopt?sslmode=disable
@@ -154,7 +190,14 @@ services:
       resources:
         limits:
           memory: 32M
+          cpus: "0.25"
     restart: unless-stopped
+
+# The same definitions as in docker-compose.yml and deploy/compose.prod.yml, which include this file (identical
+# definitions merge). The services, postgres and Keycloak join these networks in those files.
+networks:
+  frontend: {}
+  observability: {}
 
 secrets:
   telegram_bot_token:
