@@ -260,9 +260,9 @@ flowchart LR
   `success`, so every `ci` job that runs on such a push is a gate: `java` (with the SonarQube step), `web`,
   `api-docs`, `system`, `observability`, `secret-scan`, `database-scripts`, and `libraries-jdk17` when a Java 17
   library or build file changed. A skipped job counts as passed. `mutation`, `dependency-scan` and `image-scan` run
-  nightly only and do not stop a deployment. The SonarQube step, `secret-scan`, `database-scripts`, `dependency-scan`
-  and `image-scan` currently run with `continue-on-error` (`TODO(ci-scans)`), so they do not gate yet. A
-  `workflow_run` trigger is read from the default branch.
+  nightly only and do not stop a deployment. Since PR #252 none of these gates runs with `continue-on-error`
+  (status on 2026-12-03: [`docs/cicd/README.md`](../cicd/README.md)). A `workflow_run` trigger is read from the
+  default branch.
 - **Images.** `build-images.sh` for all five modules with `IMAGE_PREFIX=ghcr.io/<owner>/` (stops if one is missing,
   so no partial set is pushed); tags: 12-character SHA and `main`; digests in the job summary; login with the
   workflow token (`packages: write`).

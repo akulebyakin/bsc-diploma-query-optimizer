@@ -70,6 +70,16 @@ class AssistantAnswerTest {
                 .outcome()).isEqualTo(AssistantAnswer.USED);
     }
 
+    @Test
+    void aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutAStackOverflow() {
+        // the literal is replaced before the check for writing keywords; a regular expression that recurses once per
+        // character of the literal could overflow the stack here (Sonar java:S5998)
+        String sql = "select o.id from owners o where o.note <> '" + "it''s ".repeat(1_600) + "'";
+        assertThat(sql.length()).isLessThanOrEqualTo(AssistantAnswer.MAX_SQL);
+        assertThat(check("{\"explanation\": \"x\", \"candidates\": [{\"kind\": \"QUERY_REWRITE\", \"sql\": "
+                + JSON.writeValueAsString(sql) + "}]}").outcome()).isEqualTo(AssistantAnswer.USED);
+    }
+
     private static String unsafe(String kind, String sql) {
         AssistantAnswer a = check("{\"explanation\": \"x\", \"candidates\": [{\"kind\": \"" + kind + "\", \"sql\": "
                 + JSON.writeValueAsString(sql) + "}]}");
