@@ -107,6 +107,8 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | `registerProject` | `POST /projects` | - | - | - | - | yes |
 | `getProject` | `GET /projects/{projectId}` | - | yes | yes | yes | yes |
 | `getConnection` | `GET /projects/{projectId}/connection` | - | yes | yes | yes | yes |
+| `getLiveIngest` | `GET /projects/{projectId}/live` | - | yes | yes | yes | yes |
+| `streamLiveIngest` | `GET /projects/{projectId}/live/stream` | - | yes | yes | yes | yes |
 | `createAccessKey` | `POST /projects/{projectId}/access-key` | - | - | - | - | yes |
 | `startAnalysis` ¹ | `POST /projects/{projectId}/analyses` | - | - | - | - | yes |
 | `getLatestAnalysis` | `GET /projects/{projectId}/analyses/latest` | - | yes | yes | yes | yes |

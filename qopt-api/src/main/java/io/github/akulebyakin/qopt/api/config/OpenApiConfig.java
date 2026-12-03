@@ -40,7 +40,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Query Optimizer Platform - web API")
-                        .version("0.8.0")
+                        .version("0.9.0")
                         .summary("JSON API used by the single page application (qopt-web).")
                         .description("Generated from the code of qopt-api. The reviewed contract is "
                                 + "docs/api/openapi.yaml; OpenApiContractIT compares both."))

@@ -173,7 +173,8 @@ class ContractCustomizersTest {
         assertThat(KafkaConfig.topics(new KafkaTopicsProperties(3, (short) 1))).extracting(NewTopic::name)
                 .containsExactlyInAnyOrder(Topics.VERIFICATION_REQUESTED, Topics.ANALYSIS_REQUESTED,
                         Topics.PROJECT_KEY_ROTATED, Topics.VERIFICATION_COMPLETED, Topics.ANALYSIS_COMPLETED,
-                        Topics.deadLetter(Topics.VERIFICATION_COMPLETED), Topics.deadLetter(Topics.ANALYSIS_COMPLETED));
+                        Topics.deadLetter(Topics.VERIFICATION_COMPLETED), Topics.deadLetter(Topics.ANALYSIS_COMPLETED),
+                        Topics.INGEST_BATCH_RECEIVED);
         assertThat(KafkaConfig.topics(new KafkaTopicsProperties(3, (short) 1))).allSatisfy(t ->
                 assertThat(t.numPartitions()).isEqualTo(3));
         @SuppressWarnings("unchecked")

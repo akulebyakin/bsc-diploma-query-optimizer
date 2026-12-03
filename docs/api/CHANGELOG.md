@@ -3,6 +3,13 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.9.0 - unreleased
+### Added
+- `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
+  `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
+  project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent
+  Events (`docs/realtime/README.md`). Additive; existing clients need no change.
+
 ## 0.8.0 - unreleased
 ### Added
 - `VerificationResult.plans` (schema `PlanPair`): every recorded plan before the change with the one at the same

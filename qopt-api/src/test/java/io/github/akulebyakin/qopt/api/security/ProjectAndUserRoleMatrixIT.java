@@ -56,6 +56,9 @@ class ProjectAndUserRoleMatrixIT extends AbstractApiIT {
                         "{\"name\":\"matrix-" + UUID.randomUUID() + "\"}")),
                 new Operation("getProject", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN)),
                 new Operation("getConnection", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/connection")),
+                new Operation("getLiveIngest", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/live")),
+                new Operation("streamLiveIngest", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/live/stream")
+                        .accept(MediaType.TEXT_EVENT_STREAM)),
                 new Operation("createAccessKey", Action.CREATE_ACCESS_KEY,
                         () -> post("/api/v1/projects/" + UNKNOWN + "/access-key").with(SignedIn.csrfToken())),
                 new Operation("listEndpoints", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/endpoints")),
