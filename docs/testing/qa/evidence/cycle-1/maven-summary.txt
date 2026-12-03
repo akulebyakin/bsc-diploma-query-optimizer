@@ -1,0 +1,47 @@
+# ./mvnw -B -ntp verify, cycle 1 (main 4ac0a48, 2026-12-03, macOS 26.6.2, Temurin 25.0.5.1)
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 51, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 89, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 170, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 102, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 247, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 207, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 44, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 259, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 347, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Reactor Summary for qopt-parent 0.1.0-SNAPSHOT:
+[INFO] 
+[INFO] qopt-parent ........................................ SUCCESS [  1.142 s]
+[INFO] qopt-protocol ...................................... SUCCESS [  7.070 s]
+[INFO] qopt-collector-core ................................ SUCCESS [ 10.002 s]
+[INFO] qopt-spring-boot3-starter .......................... SUCCESS [ 27.302 s]
+[INFO] qopt-spring-boot4-starter .......................... SUCCESS [ 33.462 s]
+[INFO] qopt-verdict ....................................... SUCCESS [ 12.117 s]
+[INFO] qopt-replay ........................................ SUCCESS [02:39 min]
+[INFO] qopt-scenario ...................................... SUCCESS [ 56.286 s]
+[INFO] qopt-service-commons ............................... SUCCESS [ 17.295 s]
+[INFO] qopt-migrate ....................................... SUCCESS [01:58 min]
+[INFO] qopt-ingest ........................................ SUCCESS [ 40.150 s]
+[INFO] qopt-worker ........................................ SUCCESS [04:59 min]
+[INFO] qopt-api ........................................... SUCCESS [02:29 min]
+[INFO] qopt-coverage ...................................... SUCCESS [  1.150 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  15:33 min
+[INFO] Finished at: 2026-12-03T16:00:19+01:00
+[INFO] ------------------------------------------------------------------------
+./mvnw -B -ntp verify  556.86s user 38.09s system 63% cpu 15:34.54 total
+./mvnw -B -ntp verify  556.86s user 38.09s system 63% cpu 15:34.54 total
+exit 0

@@ -1,0 +1,32 @@
+# qopt-web cycle 2 (branch): static checks; Vitest with coverage and Playwright before the DEF-26 fix; Vitest with coverage and npm run verify after it (d945579)
+## web-static-c2.log
+static exit 0 seconds 26
+## web-cov-c2.log
+ Test Files  43 passed (43)
+      Tests  500 passed (500)
+   Duration  16.37s (transform 2.05s, setup 26.26s, collect 5.92s, tests 62.75s, environment 24.93s, prepare 3.84s)
+All files          |   98.38 |    92.89 |   93.65 |   98.38 |                   
+Statements   : 98.38% ( 6402/6507 )
+Branches     : 92.89% ( 1857/1999 )
+Lines        : 98.38% ( 6402/6507 )
+vitest exit 0 seconds 17
+## web-e2e-c2.log
+  415 skipped
+  202 passed (2.0m)
+e2e exit 0 seconds 122
+## web-cov-c2b.log
+ Test Files  43 passed (43)
+      Tests  501 passed (501)
+   Duration  11.76s (transform 1.73s, setup 18.26s, collect 4.91s, tests 46.57s, environment 17.36s, prepare 2.89s)
+All files          |   98.38 |    93.04 |   93.65 |   98.38 |                   
+Statements   : 98.38% ( 6402/6507 )
+Branches     : 93.04% ( 1859/1998 )
+Lines        : 98.38% ( 6402/6507 )
+cov exit 0
+## web-verify-fix.log
+ Test Files  43 passed (43)
+      Tests  501 passed (501)
+   Duration  7.42s (transform 1.53s, setup 14.55s, collect 3.55s, tests 27.92s, environment 10.90s, prepare 1.75s)
+  415 skipped
+  202 passed (1.9m)
+verify exit 0 seconds 140

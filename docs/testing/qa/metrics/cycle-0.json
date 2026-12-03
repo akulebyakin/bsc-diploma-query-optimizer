@@ -1,0 +1,21 @@
+{
+ "cycle": 0,
+ "label": "PetClinic exploratory system test (recorded)",
+ "commit": "00b68ef",
+ "date": "2026-11-27",
+ "durationsSeconds": {},
+ "manual": {
+  "executed": 19,
+  "failed": 8,
+  "notExecuted": 41
+ },
+ "source": "docs/testing/e2e-petclinic-2026-11-27/README.md; results mapped onto 19 cases only where the report shows them (field Cycle 0 of the catalogue)",
+ "petclinic": {
+  "runs": 4,
+  "verifications": 7,
+  "refused": 3,
+  "inconclusive": 2,
+  "improves": 2,
+  "defects": 7
+ }
+}

@@ -1,0 +1,73 @@
+# Excerpts of `gh run view <id> --log-failed` for red runs of `ci` on `main`, read on 2026-12-03 (step 0).
+# Prefixes and timestamps removed; nothing else changed.
+
+## 47006614567 (nightly 2026-12-03, 6a38ace), job java: SonarQube gate
+Quality gate `qopt-overall` on overall code: **ERROR**
+| Metric | Condition (error when) | Actual | Status |
+|---|---|---|---|
+| reliability_rating | > 1 | 3 | ERROR |
+| security_rating | > 1 | 1 | OK |
+| coverage | < 80 | 92.4 | OK |
+| duplicated_lines_density | > 3 | 0.3 | OK |
+| Measure | Value |
+|---|---|
+| branch_coverage | 86.5 |
+| bugs | 3 |
+| code_smells | 13 |
+| coverage | 92.4 |
+| duplicated_lines_density | 0.3 |
+| line_coverage | 95.1 |
+| ncloc | 20298 |
+| reliability_rating | 3.0 |
+| security_rating | 1.0 |
+| vulnerabilities | 0 |
+| Type | Severity | Rule | Location | Message |
+|---|---|---|---|---|
+| BUG | MAJOR | java:S5998 | qopt-worker/src/main/java/io/github/akulebyakin/qopt/worker/assistant/AssistantAnswer.java:131 | Refactor this repetition that can lead to a stack overflow for large inputs. |
+| BUG | MAJOR | java:S2259 | qopt-worker/src/main/java/io/github/akulebyakin/qopt/worker/assistant/AssistantRepository.java:53 | A "NullPointerException" could be thrown; "answerId" is nullable here. |
+| BUG | MAJOR | java:S2259 | qopt-worker/src/main/java/io/github/akulebyakin/qopt/worker/assistant/AssistantRepository.java:63 | A "NullPointerException" could be thrown; "answerId" is nullable here. |
+[sonar-gate] quality gate qopt-overall: ERROR
+
+## 47006614567, job web: adaptive visual snapshots
+1) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in light
+2) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in light
+3) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in light
+4) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in dark
+5) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in dark
+6) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in dark
+7) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in light
+8) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in light
+9) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in light
+10) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in dark
+11) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in dark
+12) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in dark
+13) [desktop-1440] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in light
+14) [desktop-1440] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in dark
+- Expected an image 393px by 1255px, received 393px by 1435px. 12267 pixels (ratio 0.03 of all image pixels) are different.
+- Expected an image 393px by 1255px, received 393px by 1435px. 78761 pixels (ratio 0.14 of all image pixels) are different.
+- Expected an image 393px by 1561px, received 393px by 1541px. 31067 pixels (ratio 0.06 of all image pixels) are different.
+- Expected an image 393px by 1561px, received 393px by 1541px. 38800 pixels (ratio 0.07 of all image pixels) are different.
+
+## 47006614567, job dependency-scan
+org.owasp.dependencycheck.data.update.exception.UpdateException: Error updating the NVD Data
+Caused by: io.github.jeremylong.openvulnerability.client.nvd.NvdApiException: Invalid API Key, length of 0 too short to provided a masked partial key
+
+## 47006614567, job image-scan (Trivy)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 1 (HIGH: 1, CRITICAL: 0)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 7 (HIGH: 7, CRITICAL: 0)
+images with HIGH or CRITICAL findings that have a fix: qopt-api:6a38ace43728 qopt-ingest:6a38ace43728 qopt-worker:6a38ace43728 qopt-migrate:6a38ace43728 qopt-web:6a38ace43728
+
+## 46687486514 (6a38ace, push 2026-12-01), job java
+[INFO] BUILD SUCCESS
+[sonar-gate] no SonarQube server at http://127.0.0.1:9001 and SONAR_START=never
+##[error]Process completed with exit code 2.
+
+## 46678024443 (2f679d4, push 2026-12-01), job java
+[INFO] BUILD SUCCESS
+[sonar-gate] no SonarQube server at http://127.0.0.1:9001 and SONAR_START=never
+##[error]Process completed with exit code 2.
+

@@ -1,0 +1,8 @@
+# Trivy via scripts/ci/scan-images.sh, images of the branch (b3d1c8e5327f-dirty)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 1 (HIGH: 1, CRITICAL: 0)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 7 (HIGH: 7, CRITICAL: 0)
+images with HIGH or CRITICAL findings that have a fix: qopt-api:b3d1c8e5327f-dirty qopt-ingest:b3d1c8e5327f-dirty qopt-worker:b3d1c8e5327f-dirty qopt-migrate:b3d1c8e5327f-dirty qopt-web:b3d1c8e5327f-dirty

@@ -1,0 +1,21 @@
+# qopt-web cycle 1 (main 4ac0a48)
+## web-verify-c1.log
+ Test Files  43 passed (43)
+      Tests  500 passed (500)
+   Duration  16.78s (transform 2.81s, setup 31.83s, collect 8.62s, tests 65.12s, environment 26.80s, prepare 3.96s)
+  415 skipped
+  202 passed (2.1m)
+verify exit 0
+## web-cov-c1.log
+ Test Files  43 passed (43)
+      Tests  500 passed (500)
+   Duration  16.42s (transform 2.79s, setup 26.41s, collect 6.51s, tests 69.41s, environment 23.99s, prepare 3.84s)
+All files          |    98.4 |    92.95 |   93.65 |    98.4 |                   
+Statements   : 98.4% ( 6403/6507 )
+Branches     : 92.95% ( 1859/2000 )
+Lines        : 98.4% ( 6403/6507 )
+cov exit 0
+## web-e2e-c1.log
+  415 skipped
+  202 passed (2.0m)
+e2e exit 0 seconds 124

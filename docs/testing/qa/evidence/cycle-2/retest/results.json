@@ -1,0 +1,75 @@
+{
+ "base": "compose stack of run-newman.sh (KEEP=1)",
+ "date": "2026-12-03T15:15:29.918Z",
+ "results": [
+  {
+   "defect": "E2E-1",
+   "name": "N+1 problem shows its suggestion with code",
+   "passed": true,
+   "observed": "OwnerController.processFindForm():112; batch the loads with @BatchSize(size = 32) on the visits collection of "
+  },
+  {
+   "defect": "E2E-4",
+   "name": "unknown problem shows an error message",
+   "passed": true,
+   "observed": "Page not found This page does not exist or was removed. Back to Problems"
+  },
+  {
+   "defect": "setup",
+   "name": "administrator gets the Developer role",
+   "passed": true,
+   "observed": 200
+  },
+  {
+   "defect": "E2E-4",
+   "name": "Verify page of an unknown suggestion shows an error message",
+   "passed": true,
+   "observed": "Page not found This page does not exist or was removed. Back to Problems"
+  },
+  {
+   "defect": "E2E-5",
+   "name": "header names the workload, no \"null\"",
+   "passed": true,
+   "observed": "Workload: recorded requests of the query on database copy petclinic-20000-owners. Duration of each "
+  },
+  {
+   "defect": "E2E-7",
+   "name": "speedup label is \"Speedup (geometric mean)\" and equals 1 / ratio",
+   "passed": true,
+   "observed": {
+    "shown": "Speedup (geometric mean) 10.1x",
+    "oneOverRatio": 10.13
+   }
+  },
+  {
+   "defect": "E2E-7",
+   "name": "Suggestions list speedup equals the result page",
+   "passed": true,
+   "observed": "10.1x"
+  },
+  {
+   "defect": "E2E-6",
+   "name": "the index suggestion is listed once",
+   "passed": true,
+   "observed": {
+    "listed": 1,
+    "problemIds": [
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "defect": "E2E-6",
+   "name": "the list says it addresses another problem (\"and 1 more\")",
+   "passed": true,
+   "observed": "me text_pattern_ops Full scan of owners and 1 more Add index Tested Im"
+  },
+  {
+   "defect": "E2E-7",
+   "name": "breadcrumb after registration does not say \"the application\"",
+   "passed": true,
+   "observed": "retest-1796310928931 Project settings"
+  }
+ ]
+}
