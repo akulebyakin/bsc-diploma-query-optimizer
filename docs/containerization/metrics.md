@@ -9,7 +9,9 @@ Level: System. Every number in this file comes from one source:
 - **[S]** `scripts/ci/scan-images.sh` on the same images ([`trivy-summary.txt`](metrics/2026-12-03-2ced2dc569fe/trivy-summary.txt));
 - **[CI]** step timings of GitHub Actions runs, cited by run id.
 
-Anything not measured says so. The previous idle-memory table of 2026-11-25
+Anything not measured says so. The branch was later brought up to date with `main`, which added the query tuning
+assistant (ADR 0046) to `qopt-api`: application code and variables only, no Dockerfile, service or limit change. The
+`qopt-api` image of that merge was not measured; its numbers here are those of `2ced2dc`. The previous idle-memory table of 2026-11-25
 ([`deployment.md`](../backend/deployment.md) section 10) used older limits and is not repeated here.
 
 ## 1. Set-up of the measurement [M]

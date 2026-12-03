@@ -84,6 +84,7 @@ All fixed in the compose file (`KAFKA_NODE_ID`, `KAFKA_PROCESS_ROLES`, listeners
 | `QOPT_VIRTUAL_THREADS` ← `QOPT_API_VIRTUAL_THREADS` | opt `true` (local file only) | ADR 0020; `false` only for the load-test comparison |
 | `QOPT_SNAPSHOT_DIR` | fixed `/srv/qopt/snapshots` | mount point of the snapshot folder |
 | `JAVA_TOOL_OPTIONS` | image default `-XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError` | overridden only by `docker-compose.debug.yml` (adds JDWP) |
+| `QOPT_ASSISTANT_*` (chat switch, provider URL, model, API key, prices, fallback provider, rate limit, token budget) | opt, off by default (`QOPT_ASSISTANT_CHAT_ENABLED=false`); keys secret | query tuning assistant, ADR 0046; set in `deploy/compose.prod.yml` only, list in `.env.example` and `docs/ai-assistant/deployment.md` |
 | further optional settings | opt | session timeout, cookie flag, cache lifetimes, collector URL: `.env.example`, section Keycloak |
 
 ### `qopt-ingest`
