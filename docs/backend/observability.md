@@ -16,11 +16,11 @@ All thresholds, retention periods and memory limits are **proposals**; none was 
 | `deploy/compose.observability.yml` | `prometheus`, `alertmanager`, `grafana`, `loki`, `alloy`, `postgres-exporter`: pinned images, memory limits, health checks, volumes, required secrets |
 | `deploy/observability.env.example` | All variables; copy to `deploy/.env` (git-ignored) for a local run |
 | `deploy/prometheus/prometheus.yml` | Scrape jobs `qopt-api`, `qopt-ingest`, `qopt-worker` (`:8081/actuator/prometheus`), `postgres`, `prometheus` |
-| `deploy/prometheus/alerts.yml`, `alerts.test.yml` | Alert rules (section 4) and 12 `promtool test rules` tests |
+| `deploy/prometheus/alerts.yml`, `alerts.test.yml` | Alert rules (section 4) and 16 `promtool test rules` tests |
 | `deploy/alertmanager/` | `alertmanager.yml` (route, inhibit rules, Telegram receiver), `entrypoint.sh` (renders `${TELEGRAM_CHAT_ID}`), `telegram.tmpl` |
 | `deploy/grafana/grafana.ini` | Keycloak OAuth, no sign-up, analytics or plugin downloads, JSON logs |
 | `deploy/grafana/provisioning/` | Data sources Prometheus (UID `prometheus`), Loki (UID `loki`); dashboards into folder QOPT, read-only |
-| `deploy/grafana/dashboards/` | `service-overview` (rate, 4xx/5xx, latency, up, DB connections), `jvm`, `pipeline` (ingest → analysis → verification), `logs` (variables `service`, `level`, `traceId`, `search`) |
+| `deploy/grafana/dashboards/` | `service-overview` (rate, 4xx/5xx, latency, up, DB connections), `jvm`, `pipeline` (ingest → analysis → verification), `logs` (variables `service`, `level`, `traceId`, `search`), `assistant` (query tuning assistant, ADR 0046) |
 | `deploy/loki/config.yml` | Single-binary Loki, file system, TSDB v13, retention 168 h |
 | `deploy/alloy/config.alloy` | Docker log discovery, labels `service` and `level` |
 | `scripts/ci/check-observability.sh` | Static checks in the official images (section 8) |
@@ -43,13 +43,23 @@ Micrometer's Prometheus registry turns dots into underscores and adds `_seconds`
 | `qopt_verification_queue_depth` | gauge | - | qopt-worker | pipeline, `QoptVerificationBacklog` |
 | `qopt_events_publish_failures_total` | counter | `topic` | qopt-ingest (`qopt.ingest.batch-received`), qopt-worker (`qopt.analysis.completed`, `qopt.verification.completed`) | pipeline, `QoptEventPublishFailures` |
 | `qopt_worker_listener_errors_total` | counter | `listener` (the three worker listeners) | qopt-worker | logs and Prometheus; `Error`s contained by a listener (ADR 0030) |
+| `qopt_assistant_requests_total` | counter | `outcome` (`answered`, `rejected`, `unavailable`, `error`), `model` (configured id; `none` when no model was used) | qopt-api | assistant dashboard, `QoptAssistantUnavailable` |
+| `qopt_assistant_latency_seconds` | timer, percentile histogram | `outcome` | qopt-api | assistant dashboard (p50/p95), `QoptAssistantSlow` |
+| `qopt_assistant_tokens_total` | counter | `model`, `direction` (`input`, `output`) | qopt-api | assistant dashboard |
+| `qopt_assistant_cost_usd_total` | counter | `model` | qopt-api | assistant dashboard, `QoptAssistantSpendHigh`; estimate from `QOPT_ASSISTANT_*_PRICE`, not the invoice |
+| `qopt_assistant_tool_calls_total` | counter | `tool` (the five tools), `outcome` (`ok`, `error`) | qopt-api | assistant dashboard |
+| `qopt_assistant_fallback_total` | counter | - | qopt-api | assistant dashboard |
+| `qopt_assistant_rejected_total` | counter | `reason` (`empty`, `too_long`, `injection`, `rate_limit`, `budget`) | qopt-api | assistant dashboard |
+| `qopt_assistant_model_calls_total` | counter | `model`, `outcome` (`ok` or the failure kind) | qopt-api | assistant dashboard; every provider call, retries included |
+| `qopt_assistant_feedback_total` | counter | `rating` (`UP`, `DOWN`) | qopt-api | assistant dashboard |
 
 The Micrometer name is the Prometheus name with dots and without the suffix (e.g. `qopt.analysis.duration`).
 - Every series is registered at start-up with value 0. `CANCELLED` is written by the API while a job is still queued,
   so the worker never counts it and it has no series yet. `NONE` (`WorkerMetrics.NO_VERDICT`) means no verdict.
 - Dashboard queries sum over the timer tags, so tags added later need no dashboard change.
-- `qopt-api` publishes no Kafka event yet and has no custom meter; when it does, it registers
-  `qopt.events.publish.failures` with `topic` the same way.
+- `qopt-api` publishes no Kafka event yet; when it does, it registers `qopt.events.publish.failures` with `topic` the
+  same way. Its only custom meters are those of the assistant (`AssistantMetrics`, ADR 0046); tags hold ids of models,
+  tools and reasons, never message text.
 
 ### 2.2 Standard meters used
 
@@ -81,10 +91,13 @@ is needed for `${QOPT_ENVIRONMENT}` in `prometheus.yml`.
 | `QoptServiceDown` | `up == 0` for a platform service for 1 min | critical |
 | `QoptDatabaseDown` | `pg_up == 0` or exporter not scraped for 1 min (added to the ADR 0023 list) | critical |
 | `QoptHighServerErrorRate` | 5xx share > 5 % over 5 min, for 5 min, at ≥ 0.1 req/s; Actuator excluded | warning |
-| `QoptApiLatencyHigh` | p95 of `qopt-api` > 500 ms for 10 min | warning |
+| `QoptApiLatencyHigh` | p95 of `qopt-api` > 500 ms for 10 min; assistant endpoints excluded (they wait for a model) | warning |
 | `QoptVerificationBacklog` | queue depth > 10 for 15 min | warning |
 | `QoptVerificationFailures` | ≥ 3 `FAILED` verifications in 30 min (`DEGRADES` is not a failure) | warning |
 | `QoptEventPublishFailures` | any increase of publish failures in 5 min | warning |
+| `QoptAssistantUnavailable` | ≥ 3 assistant messages without an answer (503) in 15 min | warning |
+| `QoptAssistantSlow` | p95 of answered assistant messages > 10 s for 15 min | warning |
+| `QoptAssistantSpendHigh` | estimated assistant cost > 1 USD in 24 h | warning |
 
 `alerts.test.yml` checks with synthetic series that each rule fires at the right time with the right labels and
 stays silent for near misses (traffic below the minimum, a queue of exactly 10, `DEGRADES`, etc.). It tests the rule
