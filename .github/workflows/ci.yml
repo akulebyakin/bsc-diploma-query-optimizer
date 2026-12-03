@@ -168,8 +168,21 @@ jobs:
         id: sonar
         if: needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
         env:
+          # never start another server; sonar-gate.sh waits up to 10 minutes for this one to be UP
           SONAR_START: never
-        run: scripts/ci/sonar-gate.sh
+        run: |
+          # the container can stop during the ~20 minutes of tests (runs 388 and 390: nothing answered on its port
+          # after BUILD SUCCESS); record its state, start it again now that the test containers are gone, and let
+          # sonar-gate.sh wait for it. A container that does not come up still fails the step.
+          state="$(docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}} oom-killed={{.State.OOMKilled}}' \
+            "$SONAR_CONTAINER" 2>/dev/null || echo 'status=missing')"
+          echo "SonarQube container $SONAR_CONTAINER after the tests: $state"
+          if [[ "$state" != status=running* ]]; then
+            echo "::warning title=SonarQube restarted::$SONAR_CONTAINER was not running after the tests ($state); starting it again"
+            docker logs --tail 40 "$SONAR_CONTAINER" 2>&1 || true
+            docker start "$SONAR_CONTAINER" >/dev/null
+          fi
+          scripts/ci/sonar-gate.sh
       - name: Sonar gate summary
         if: always() && needs.changes.outputs.full == 'true' && github.event_name != 'pull_request'
         run: |
