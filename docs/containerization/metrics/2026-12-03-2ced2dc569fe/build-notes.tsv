@@ -1,0 +1,5 @@
+qopt-migrate	changed_file	qopt-migrate/src/main/java/db/migration/V7_1__normalize_workload_data.java
+qopt-api	changed_file	qopt-api/src/main/java/io/github/akulebyakin/qopt/api/ApiApplication.java
+qopt-ingest	changed_file	qopt-ingest/src/main/java/io/github/akulebyakin/qopt/ingest/IngestApplication.java
+qopt-worker	changed_file	qopt-worker/src/main/java/io/github/akulebyakin/qopt/worker/FatalErrors.java
+qopt-web	changed_file	qopt-web/src/main.tsx

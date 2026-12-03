@@ -1122,3 +1122,37 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `PLAN.md`, `LOG.md`.
 - Next: the owner merges #254, #255, #256 and this pull request in that order.
 - Open questions: none.
+
+## 2026-12-03 - coding role (containerization criterion)
+- Goal: materials for the EHU criterion "Containerization" (expert by 2026-12-04): `docs/containerization/` with the
+  criterion map, image and container descriptions, variables, diagrams, minimum RAM/CPU and measured metrics.
+- Trivy: nightly run 47006614567 failed on all five images (busybox CVE-2026-140044, openssl CVE-2026-107494,
+  CVE-2026-124709). The base tags still shipped the old Alpine 3.24.4 packages; the runtime stages now run
+  `apk upgrade --no-cache` (`--ignore nginx` in the web image: without it apk replaced the nginx.org package with
+  Alpine's, which has no `/etc/nginx/conf.d`, and the build failed). `qopt-worker` also had CVE-2026-54428 (httpcore5-h2
+  shaded in docker-java 3.7.1, latest release): accepted in `.trivyignore.yaml` with reason and expiry 2027-02-28.
+  Local `scripts/ci/scan-images.sh` on the five images of `2ced2dc`: all passed. The nightly turns green only after merge.
+- Compose: CPU limits next to the memory limits (local, prod, observability; replay stays 2.0), `json-file` with 10 MB x 3
+  rotation on every service, `stop_grace_period` (30 s Java, 60 s postgres, kafka, keycloak), named networks `frontend`,
+  `backend`, `data`, `observability` (none `internal:`: a container only on an internal network cannot publish a port,
+  checked, and the local postgres publishes one), Alloy health check (bash `/dev/tcp`; `CMD-SHELL` runs dash in that
+  image, the first version failed), `docker-compose.debug.yml` (JDWP of `qopt-api` on 127.0.0.1:5005).
+- Scripts: `scripts/docker/measure-images.sh` (new), `scripts/docker/cleanup-ghcr.sh` (new, dry run by default; checked
+  against a local API stub only), `build-images.sh` takes `BUILD_MAVEN_OPTS`; `generate-env.sh` writes
+  `TELEGRAM_CHAT_ID=-1` instead of 0, because Alertmanager refuses chat 0 as missing and the local observability stack
+  never became healthy with generated values.
+- Measured (cloud build container, 4 vCPU, Docker 29.9.3; raw files under `docs/containerization/metrics/`): cold
+  builds 37-87 s per image, warm 1.0-1.3 s, one-line change 17-46 s; size reduction 46-95 % against the build stage
+  (total 4,764 → 1,890 MB); cold start 61.6 s (app) and 67.7 s (with observability); idle 1,930 MiB (app) and
+  2,183 MiB (with observability). The first cold-start table was wrong (`compose up -d` blocks on `depends_on`, so
+  polling started late); the script now polls while `up` runs and the start phase was rerun.
+- Checked: `stack-smoke.sh` (all checks passed), the Playwright system test (7 of 7, verification `DONE`, so the
+  worker's replay path works with the named networks), `docker compose config` of all files, gitleaks, attribution check.
+- Not done: the repository is public, not private (owner); no measurement on the Hetzner VM; the replay container's
+  memory; Coolify's handling of several networks (UNVERIFIED); pom-first layering (reason in the criterion README).
+- Files: `docker/java-service.Dockerfile`, `qopt-web/Dockerfile`, `docker-compose.yml`, `docker-compose.debug.yml`,
+  `deploy/compose.prod.yml`, `deploy/compose.observability.yml`, `.trivyignore.yaml`, `.env.example`,
+  `scripts/docker/{build-images,generate-env,measure-images,cleanup-ghcr}.sh`, `docs/containerization/`,
+  `docs/backend/deployment.md` (section 10 marked historical), `README.md` (one link), `PLAN.md`, `LOG.md`.
+- Next: owner makes the repository private with read access for `id23cat`, merges, records the green nightly run id.
+- Open questions: should `data` become `internal:` in production once Coolify's network handling is known?

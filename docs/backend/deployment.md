@@ -28,7 +28,8 @@ deployment and runbook (B16).
   the single repackaged jar, and fails unless it finds exactly one.
 - **Layers**: `java -Djarmode=tools -jar app.jar extract --layers`; a code change replaces only the application layer
   (57 kB for `qopt-migrate`, against 15.2 MB of dependencies).
-- **Runtime stage** `eclipse-temurin:25.0.5.1_2-jre-alpine` (Alpine 3.24.4): user `qopt` (uid/gid 10001), no login
+- **Runtime stage** `eclipse-temurin:25.0.5.1_2-jre-alpine` (Alpine 3.24.4) with `apk upgrade` of the Alpine packages
+  (since 2026-12-03, Trivy fix; `docs/containerization/images.md`): user `qopt` (uid/gid 10001), no login
   shell, no home; `JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError"` (75 % until B17, see
   section 10), so the heap follows the container limit; entry point `java -jar /app/app.jar`.
 - **Targets**: `service` (default) has a `HEALTHCHECK` with `wget` on
@@ -203,7 +204,11 @@ Run on 2026-11-25 (compose files `c1045da`, images `9625df2`):
 migrations applied. Found on the way: Traefik 3.5.3 could not talk to Docker 29.9.3 (API 1.24 too old), so every
 route was 404; 3.6.2 works.
 
-## 10. Idle memory per container
+## 10. Idle memory per container (historical, 2026-11-25)
+
+**Superseded.** This table records the limits of 2026-11-25 (512 MB `qopt-api`, 64 MB proxy), which B17 raised. Current
+limits (memory and CPU): [`docs/containerization/containers.md`](../containerization/containers.md); current
+measurements: [`docs/containerization/metrics.md`](../containerization/metrics.md).
 
 `docker stats --no-stream` 120 s after the smoke test's last request, 2026-11-25, in the cloud build container
 (Docker 29.9.3, cgroup v1), not the Hetzner VM; values there may differ. Limits as at that time.
