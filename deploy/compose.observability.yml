@@ -151,9 +151,12 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
     healthcheck:
-      # no curl or wget in the image (Ubuntu): /-/ready over bash's /dev/tcp, status 200 required
+      # no curl or wget in the image (Ubuntu): /-/ready over bash's /dev/tcp, status 200 required; bash explicitly,
+      # because CMD-SHELL runs /bin/sh, which is dash there and has no /dev/tcp
       test:
-        - CMD-SHELL
+        - CMD
+        - bash
+        - -c
         - >-
           exec 3<>/dev/tcp/127.0.0.1/12345 &&
           printf 'GET /-/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&

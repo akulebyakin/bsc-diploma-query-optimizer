@@ -8,7 +8,8 @@
 #
 # Environment: QOPT_ADMIN_USER (default admin@example.org), DOCKER_GID (default: group of the Docker socket as the
 # containers see it, see below), TELEGRAM_CHAT_ID / TELEGRAM_BOT_TOKEN_FILE (only needed with
-# docker-compose.observability.yml; placeholders if unset).
+# docker-compose.observability.yml; placeholders if unset: chat -1, which Alertmanager accepts but no chat
+# has, and /dev/null; Alertmanager refuses chat 0 as a missing chat_id).
 set -euo pipefail
 
 secret() { openssl rand -hex 24; }
@@ -62,6 +63,6 @@ QOPT_ADMIN_PASSWORD=$(secret)
 DOCKER_GID=${docker_gid}
 GRAFANA_ADMIN_PASSWORD=$(secret)
 POSTGRES_EXPORTER_PASSWORD=$(secret)
-TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-0}
+TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:--1}
 TELEGRAM_BOT_TOKEN_FILE=${TELEGRAM_BOT_TOKEN_FILE:-/dev/null}
 ENV

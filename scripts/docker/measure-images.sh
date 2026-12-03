@@ -32,6 +32,8 @@
 #   LOAD_REQUESTS      requests of each kind in the load step (default 500)
 #   WAIT_SECONDS       health timeout of a cold start (default 600)
 #   WITH_OBSERVABILITY 1 = also measure the stack with the observability include (default 1)
+#   STACKS             stacks of the start phase (default "app observability"; "observability" alone reruns that one)
+#   QOPT_IMAGE_TAG     tag of the images to start (default: the tag of this checkout, as above)
 #   PORT_BASE          host ports base+0 proxy, +1 Keycloak, +2 PostgreSQL, +3..+5 Prometheus, Alertmanager, Grafana
 #                      (default 19088)
 # Needs Docker with BuildKit and Compose, git, curl, openssl.
@@ -48,6 +50,8 @@ revision="$(git rev-parse HEAD)"
 tag="$(git rev-parse --short=12 HEAD)"
 dirty=no
 if [[ -n "$(git status --porcelain)" ]]; then tag="${tag}-dirty"; dirty=yes; fi
+tag="${QOPT_IMAGE_TAG:-$tag}"
+STACKS="${STACKS:-app observability}"
 today="$(TZ=Europe/Belgrade date +%F)"
 OUT_DIR="${OUT_DIR:-$ROOT/docs/containerization/metrics/${today}-${tag}}"
 PHASES="${PHASES:-build sizes start}"
@@ -62,6 +66,9 @@ JAVA_EXTRA=()
 if [[ -n "${BUILD_MAVEN_OPTS:-}" ]]; then JAVA_EXTRA=(--build-arg "MAVEN_OPTS=${BUILD_MAVEN_OPTS}"); fi
 
 mkdir -p "$OUT_DIR"
+# a later run into the same folder (e.g. STACKS=observability) keeps the first env.txt
+env_file="$OUT_DIR/env.txt"
+[[ -e "$env_file" ]] && env_file="$OUT_DIR/env-$(TZ=Europe/Belgrade date +%H%M%S).txt"
 work="$(mktemp -d)"
 chmod 700 "$work"
 project=""
@@ -85,6 +92,7 @@ log() { printf '[%s] %s\n' "$(TZ=Europe/Belgrade date +%T)" "$*" | tee -a "$OUT_
   echo "working_tree_dirty=$dirty"
   echo "image_tag=$tag"
   echo "phases=$PHASES"
+  echo "stacks=$STACKS"
   echo "host_kernel=$(uname -sr)"
   echo "host_arch=$(uname -m)"
   echo "host_cpus=$(nproc)"
@@ -99,7 +107,7 @@ docker_cpus={{.NCPU}}
 docker_memory={{.MemTotal}}'
   echo "idle_seconds=$IDLE_SECONDS"
   echo "load_requests=$LOAD_REQUESTS"
-} > "$OUT_DIR/env.txt"
+} > "$env_file"
 log "output: $OUT_DIR"
 
 # ---------------------------------------------------------------- build
@@ -230,11 +238,17 @@ cold_start() {  # label, compose files...
   declare -A ready=()
   log "cold start ($label): ${#services[@]} services, fresh volumes, project $project"
   t0="$(now)"
-  compose up -d --no-build > "$work/up-${label}.log" 2>&1
+  # `up -d` itself waits for the depends_on conditions before it starts the dependants, so it runs in the background
+  # and the services are polled from the first second
+  compose up -d --no-build > "$work/up-${label}.log" 2>&1 &
+  local up_pid=$! t_up=""
   local deadline=$((SECONDS + WAIT_SECONDS))
+  local pending=()
   while (( ${#ready[@]} < ${#services[@]} )); do
+    pending=()
     for service in "${services[@]}"; do
       [[ -n "${ready[$service]:-}" ]] && continue
+      pending+=("$service")
       id="$(compose ps -aq "$service")"
       [[ -n "$id" ]] || continue
       state="$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")"
@@ -244,16 +258,24 @@ cold_start() {  # label, compose files...
         "running 0 healthy") ready[$service]="$(elapsed "$t0" "$(now)")" ;;
       esac
     done
+    if [[ -z "$t_up" ]] && ! kill -0 "$up_pid" 2>/dev/null; then
+      if ! wait "$up_pid"; then log "docker compose up failed"; cat "$work/up-${label}.log" >&2; exit 1; fi
+      t_up="$(elapsed "$t0" "$(now)")"
+    fi
     if (( SECONDS > deadline )); then
-      log "not ready after ${WAIT_SECONDS}s: ${services[*]}"; compose ps >&2; exit 1
+      log "not ready after ${WAIT_SECONDS}s: ${pending[*]}"; compose ps >&2
+      for service in "${pending[@]}"; do compose logs --tail 20 "$service" >&2; done
+      exit 1
     fi
     sleep 1
   done
   t_ready="$(elapsed "$t0" "$(now)")"
+  wait "$up_pid" 2>/dev/null || true
   {
     printf 'service\tseconds_until_ready\n'
     for service in "${services[@]}"; do printf '%s\t%s\n' "$service" "${ready[$service]}"; done | sort -t$'\t' -k2 -n
     printf 'ALL\t%s\n' "$t_ready"
+    printf '# docker compose up -d returned after %s s\n' "${t_up:-(after the last service)}"
   } > "$OUT_DIR/cold-start-${label}.tsv"
   log "cold start ($label): every service ready after ${t_ready} s"
 
@@ -309,10 +331,12 @@ JSON
 }
 
 if [[ " $PHASES " == *" start "* ]]; then
-  cold_start app docker-compose.yml
-  load app
-  stack_down
-  if [[ "$WITH_OBSERVABILITY" == 1 ]]; then
+  if [[ " $STACKS " == *" app "* ]]; then
+    cold_start app docker-compose.yml
+    load app
+    stack_down
+  fi
+  if [[ "$WITH_OBSERVABILITY" == 1 && " $STACKS " == *" observability "* ]]; then
     cold_start observability docker-compose.yml docker-compose.observability.yml
     stack_down
   fi

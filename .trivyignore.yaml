@@ -9,3 +9,11 @@ vulnerabilities:
     # not to a network peer.
     statement: shaded in docker-java-transport-zerodep 3.7.1 (latest release); used only against the local Docker socket
     expired_at: 2027-02-28
+  - id: CVE-2026-54428
+    # HIGH, "HttpComponents Core: Denial of Service via oversized HTTP/2 HPACK header" in httpcore5-h2 5.3.6, fixed in
+    # 5.4.3 (Trivy, nightly ci run 47006614567 of 2026-12-03 and local scan of 2026-12-03). Shaded inside the same
+    # docker-java-transport-zerodep 3.7.1 as CVE-2026-54399 above; 3.7.1 is still the latest release on Maven Central
+    # (maven-metadata.xml checked 2026-12-03, lastUpdated 2026-03-18), so no version with the fix exists. The client
+    # only talks HTTP/1.1 to the local Docker socket of the worker, not HTTP/2 to a network peer.
+    statement: shaded in docker-java-transport-zerodep 3.7.1 (latest release); used only against the local Docker socket
+    expired_at: 2027-02-28
