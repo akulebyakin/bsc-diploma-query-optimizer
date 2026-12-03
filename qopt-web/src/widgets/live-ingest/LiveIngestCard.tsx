@@ -20,8 +20,9 @@ function WindowRow({ label, window: w }: { label: string; window: LiveIngestWind
       <dd className="tabular">
         {w ? (
           <>
-            {formatCount(w.statements)} statements in {formatCount(w.batches)}{' '}
-            {w.batches === 1 ? 'batch' : 'batches'} <span className={styles.muted}>({rate(w)})</span>
+            {formatCount(w.statements)} {w.statements === 1 ? 'statement' : 'statements'} in{' '}
+            {formatCount(w.batches)} {w.batches === 1 ? 'batch' : 'batches'}{' '}
+            <span className={styles.muted}>({rate(w)})</span>
           </>
         ) : (
           '-'
