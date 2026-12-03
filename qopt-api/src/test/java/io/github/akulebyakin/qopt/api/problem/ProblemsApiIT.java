@@ -176,6 +176,17 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fieldErrors[0].field").value(nameAndValue[0]));
     }
 
+    /** Valid boundary values of the paging parameters (contract: size 1 to 200, page from 0). */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 200})
+    void pageSizeAtTheLimitsIsAccepted(int size) throws Exception {
+        mvc.perform(list(project.id()).param("size", Integer.toString(size)).param("page", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(size))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.items.length()").value(Math.min(size, 2)));
+    }
+
     @Test
     void guestsGetUnauthenticated() throws Exception {
         mvc.perform(get("/api/v1/projects/{projectId}/problems", project.id()).accept(MediaType.APPLICATION_JSON))
