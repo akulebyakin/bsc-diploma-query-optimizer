@@ -1138,9 +1138,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/realtime/results/2026-12-03T162437Z/`): 202 to SSE event median 26.2 ms, p95 39.7 ms, n = 250 (5 streams,
   50 batches). Browser check with screenshots in `docs/realtime/results/2026-12-03-ui-check/`; it found "1 statements",
   fixed. The Vite stack proxy passes the stream without buffering (checked with `curl -N`).
-- Checked: `OpenApiContractIT`, `LiveIngestApiIT` (5), `ProjectAndUserRoleMatrixIT`, `LiveWindowTest`, contract
-  customizer tests; web format, lint, typecheck, `api:check`, all unit tests. Not run here: full `./mvnw verify` of
-  `qopt-api` (CI runs it), Playwright e2e.
+- Checked: `./mvnw -pl qopt-api clean verify` (262 unit, 362 integration, 13 example tests; it found a logger in the
+  web layer, against `ArchitectureTest`, moved to `LiveMetrics` with counter `qopt_live_refresh_failures_total`);
+  web format, lint, typecheck, `api:check`, all unit tests; gitleaks 8.30.1 over the history. Not run here:
+  Playwright e2e; `ReplayIT` fails here only on its cgroup assertions, as recorded before (module unchanged).
 - Files: `qopt-api` (`live/` package, `SecurityConfig`, `KafkaConfig`, `OpenApiConfig`, `application.yml`, tests),
   `docs/api/` (openapi.yaml, changelog, guides, counts), `docker-compose.yml`, `deploy/compose.prod.yml`, `qopt-web`
   (`entities/project/api/live.ts`, `widgets/live-ingest/`, Connection page, mocks, messages), `scripts/testing/realtime/`,

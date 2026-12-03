@@ -16,8 +16,6 @@ import io.github.akulebyakin.qopt.api.live.service.LiveMetrics;
 import io.github.akulebyakin.qopt.api.live.service.LiveProperties;
 import io.github.akulebyakin.qopt.api.live.service.LiveSnapshot;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -44,9 +42,8 @@ public class LiveStreams implements DisposableBean {
     static final String BATCH = "batch";
     static final String RECONNECT = "reconnect";
 
-    private static final Logger log = LoggerFactory.getLogger(LiveStreams.class);
-
     private final LiveIngestService live;
+    private final LiveMetrics metrics;
     private final LiveProperties properties;
     private final Clock clock;
     private final Map<Long, Set<Stream>> streams = new ConcurrentHashMap<>();
@@ -55,6 +52,7 @@ public class LiveStreams implements DisposableBean {
     public LiveStreams(LiveIngestService live, LiveFanOut fanOut, LiveMetrics metrics, LiveProperties properties,
             Clock clock) {
         this.live = live;
+        this.metrics = metrics;
         this.properties = properties;
         this.clock = clock;
         fanOut.receiveWith((projectId, snapshot) -> send(projectId, BATCH, snapshot));
@@ -107,7 +105,7 @@ public class LiveStreams implements DisposableBean {
             try {
                 send(projectId, SNAPSHOT, live.snapshot(projectId));
             } catch (RuntimeException e) {
-                log.warn("Live snapshot of project {} not refreshed ({})", projectId, e.getClass().getSimpleName());
+                metrics.refreshFailed(projectId, e);
             }
         }
     }
