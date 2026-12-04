@@ -1,6 +1,6 @@
 # ADR 0039: Attribution check on pull requests
 
-- Status: accepted (owner's request of 2026-11-30; the owner reviews it with the pull request)
+- Status: superseded by [0047](0047-remove-attribution-check.md) (check removed on 2026-12-04)
 - Date: 2026-11-30
 - Enforces: AGENTS.md, "Commits and branches" (no attribution to AI tools in commits, pull requests, code,
   comments, documentation, logs)

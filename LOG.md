@@ -1221,3 +1221,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/backend/deployment.md` (section 10 marked historical), `README.md` (one link), `PLAN.md`, `LOG.md`.
 - Next: owner makes the repository private with read access for `id23cat`, merges, records the green nightly run id.
 - Open questions: should `data` become `internal:` in production once Coolify's network handling is known?
+
+## 2026-12-04 - coding role (attribution check removed)
+- Done: on the owner's request, removed the attribution check from CI (ADR 0047, supersedes ADR 0039): deleted
+  `.github/workflows/attribution.yml`, `scripts/ci/check_attribution.py`, `scripts/ci/test_check_attribution.py`;
+  removed its description from `docs/cicd/README.md` and `docs/testing/README.md`; AGENTS.md now says the rule is
+  checked in review. The rule against AI attribution itself is unchanged.
+- Files: the three deleted files, `docs/decisions/0047-remove-attribution-check.md`,
+  `docs/decisions/0039-attribution-check-on-pull-requests.md` (status), `AGENTS.md`, `docs/cicd/README.md`,
+  `docs/testing/README.md`, `LOG.md`.
+- Next: owner removes `attribution` from the required status checks of `main`; without that no pull request can be
+  merged.
+- Open questions: none.

@@ -8,7 +8,7 @@ failing, and lists what is not done. It does not repeat the details that live el
 the decisions in ADR [0013](../decisions/0013-ci-runs-every-test-type.md),
 [0024](../decisions/0024-quality-gates-and-dependency-scanning.md),
 [0025](../decisions/0025-deployment-on-hetzner-with-coolify.md) and
-[0039](../decisions/0039-attribution-check-on-pull-requests.md).
+[0047](../decisions/0047-remove-attribution-check.md) (removes the attribution check of ADR 0039).
 
 State checked on 2026-12-03 (times in Europe/Belgrade). Repository: public,
 https://github.com/akulebyakin/bsc-diploma-query-optimizer.
@@ -31,10 +31,9 @@ this pipeline and is not evidence of continuous deployment.
 ## 2. Tool and runners
 
 - **GitHub Actions**, five workflows in [`.github/workflows/`](../../.github/workflows/).
-- Every job except one runs on the self-hosted runners labelled `hetzner-ci` (`hetzner-ci`, `hetzner-ci-2`; one
+- Every job runs on the self-hosted runners labelled `hetzner-ci` (`hetzner-ci`, `hetzner-ci-2`; one
   Hetzner VM, 4 vCPU, 8 GB). They keep Maven, npm, SonarQube scanner, NVD, Trivy and Docker caches between jobs
   ([`docs/testing/README.md`](../testing/README.md#continuous-integration)).
-- `attribution.yml` runs on GitHub's `ubuntu-latest`, so that its status does not wait behind the CI jobs (ADR 0039).
 
 ## 3. Pipeline
 
@@ -48,11 +47,9 @@ flowchart TD
         chg1 --> pj["java: compile, unit tests, Checkstyle, SpotBugs"]
         chg1 --> pw["web: Prettier, ESLint, types, contract types, component tests"]
         chg1 --> pa["api-docs: Redocly, Spectral, diagrams, site build"]
-        pr --> att["attribution (ubuntu-latest)"]
         pj --> req{"required checks green?"}
         pw --> req
         pa --> req
-        att --> req
         req -->|yes| merge["merge to main"]
     end
     subgraph MAIN["Push to main (every merge) and nightly 02:30 UTC"]
@@ -96,7 +93,6 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `deploy.yml` / `deploy` | after `images` | sets `IMAGE_TAG` in Coolify, starts the deployment, smoke check; skipped with a notice when not configured | continuous deployment to the VM |
 | `rollback.yml` | manual, input `sha` | checks the commit is on `main` and its images exist, deploys them, smoke check | return to an earlier image set; database not rolled back (deployment.md 11.7) |
 | `pages.yml` | push to `main` touching `qopt-web/` or `docs/api/` | static demo (mock API) and API documentation site to GitHub Pages | public demo without a server |
-| `attribution.yml` | PR events, comments, reviews | `scripts/ci/check_attribution.py`; commit status `attribution` | AGENTS.md rule, ADR 0039 |
 
 Dependabot (`.github/dependabot.yml`) opens weekly update pull requests, which run the same PR checks.
 
@@ -135,7 +131,7 @@ admin password by a random one and masks its token.
 
 | Name | Kind | Used by | Set? |
 |---|---|---|---|
-| `GITHUB_TOKEN` | automatic | GHCR login and push (`packages: write`), attribution status | yes (automatic) |
+| `GITHUB_TOKEN` | automatic | GHCR login and push (`packages: write`) | yes (automatic) |
 | `COOLIFY_URL` | secret | `deploy.yml`, `rollback.yml` | **no** |
 | `COOLIFY_TOKEN` | secret | `deploy.yml`, `rollback.yml` | **no** |
 | `COOLIFY_RESOURCE_UUID` | secret | `deploy.yml`, `rollback.yml` | **no** |
@@ -157,7 +153,6 @@ visible only to the owner. The secrets the production stack needs inside Coolify
 | Secrets in history | gitleaks 8.30.1 (checksum verified) | `main` | yes |
 | Dependencies | OWASP Dependency-Check, licence allow list, `npm audit --omit=dev` | nightly | the nightly run, not a deployment |
 | Images | Trivy | nightly | the nightly run, not a deployment |
-| AI attribution | `check_attribution.py` | every PR | yes (required status) |
 
 Nightly [run 394](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47006614567) shows the
 nightly jobs failing, for three separate reasons: `image-scan` (Trivy found HIGH findings that have a fix, 1 to 9 per
@@ -229,7 +224,7 @@ Row labels paraphrase the items of the criterion; the official wording is not st
 |---|---|---|
 | SonarQube gate | `scripts/ci/sonar-gate.sh`, step in `java` on `main` | gate table in the `java` summary; ci 394 (ERROR, 3 bugs listed); green only after this PR is merged and a `main` run passes |
 | Coverage gates | JaCoCo 70 % lines per module (`pom.xml`), Vitest 70 % lines (`qopt-web/vite.config.ts`), Sonar overall coverage ≥ 80 % | coverage tables in the summaries of ci 385 |
-| Required checks on `main` | branch protection: `attribution`, `changes`, `java`, `web`, `api-docs`; admins included; no force pushes | Settings → Branches (owner); API `branches/main/protection` |
+| Required checks on `main` | branch protection: `changes`, `java`, `web`, `api-docs`; admins included; no force pushes | Settings → Branches (owner); API `branches/main/protection` |
 | Required review | **not configured**: branch protection has no "required approving reviews" (`required_pull_request_reviews` is empty) and no ruleset exists; merged PRs #257, #256, #252 and #249 have no reviews | section 11 |
 
 ### Supporting, not claimed

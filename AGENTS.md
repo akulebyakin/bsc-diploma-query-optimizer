@@ -50,8 +50,8 @@ Checklist for every migration that adds an object (`docs/database/security.md` s
   - Exception: the AI-use statement in the thesis and the BA document must name the AI tools used and what they were used for, truthfully and completely. The university requires it, and undeclared AI-generated text leads to a failing grade (`docs/university/requirements-and-deadlines.md`, AI-use rule).
 - Commits are authored and committed by the owner. The shared agent settings (`.claude/settings.json`) set the git
   identity through `GIT_AUTHOR_*`/`GIT_COMMITTER_*` and switch off tool trailers and pull request footers; an agent
-  environment that commits under a tool identity must be fixed, not worked around. The check `attribution` (ADR 0039)
-  blocks the merge of a pull request with such a commit, description or comment.
+  environment that commits under a tool identity must be fixed, not worked around. The rule is not checked in CI
+  (ADR 0047 removed the check of ADR 0039); reviewers check it.
 - Small focused commits. Work on branches `docs/...`, `feat/...`, `exp/...`; merge to `main` through a pull request when more than one agent is active.
 - Branch names describe the work (`docs/shorten-adaptive-ui-docs`, `fix/...`), never the tool or agent: no `claude/`, `codex/` or similar prefixes and no tool or model names. If a tool creates such a branch, rename it before pushing.
 - Do not rewrite shared history.
