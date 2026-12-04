@@ -78,6 +78,7 @@ Full stack in containers (PostgreSQL, migration job, Kafka, Redis, Keycloak, `qo
 `qopt-web` behind a local Traefik on http://localhost:8088): `docker compose up -d --build`; smoke test with
 generated secrets: `scripts/docker/stack-smoke.sh`. Details, production file and measured memory:
 [`docs/backend/deployment.md`](docs/backend/deployment.md).
+Containerization criterion (images, containers, variables, measured build time, size, start-up, usage): [`docs/containerization/`](docs/containerization/README.md).
 Accessibility is checked in the user interface `qopt-web` (axe in Light and Dark, in `npm run verify`); results in
 `docs/ux/accessibility-report.md`.
 

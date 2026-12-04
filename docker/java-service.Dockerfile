@@ -52,7 +52,20 @@ ARG SOURCE=https://github.com/akulebyakin/bsc-diploma-query-optimizer
 LABEL org.opencontainers.image.title="${MODULE}" \
       org.opencontainers.image.source="${SOURCE}" \
       org.opencontainers.image.revision="${REVISION}"
-RUN addgroup -S -g 10001 qopt && adduser -S -D -H -u 10001 -G qopt -h /app qopt
+# Alpine security updates on top of the pinned base. The base tag is rebuilt upstream only from time to time; the
+# nightly Trivy scan of 2026-12-03 (run 47006614567) failed on busybox CVE-2026-140044 and openssl CVE-2026-107494 and
+# CVE-2026-124709, fixed in the Alpine 3.24 repository but not yet in the base image. The upgrade makes the runtime
+# layer depend on the day of the build; the image label "revision" and the scan of each built image keep it traceable.
+# Behind a TLS-intercepting proxy apk trusts the proxy CA from the build secret for this command only.
+RUN --mount=type=secret,id=extra_ca,required=false \
+    set -eu; \
+    if [ -s /run/secrets/extra_ca ]; then \
+      cat /etc/ssl/certs/ca-certificates.crt /run/secrets/extra_ca > /tmp/apk-ca.pem; \
+      export SSL_CERT_FILE=/tmp/apk-ca.pem; \
+    fi; \
+    apk upgrade --no-cache; \
+    rm -f /tmp/apk-ca.pem; \
+    addgroup -S -g 10001 qopt && adduser -S -D -H -u 10001 -G qopt -h /app qopt
 WORKDIR /app
 # least to most frequently changed, so that a code change replaces only the last layer
 COPY --from=build /extract/layers/dependencies/ ./
