@@ -1249,3 +1249,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner reviews the pull request and ADR 0047, then sends `docs/realtime/README.md` to the expert.
 - Open questions: the diploma application and US6.1 promise live execution time and p95 per endpoint; only counts and
   rates are live now. Extend the snapshot, or state the narrower claim to the expert?
+
+## 2026-12-05 - coding role (Real-time analytics criterion: CI fixes for the pull request)
+- `api-docs` failed on six Spectral errors in the live telemetry contract. Fixed: captured examples for `getLiveIngest`
+  and for the `data` of the first `streamLiveIngest` event (`ApiExamplesIT`, compared like every other example),
+  descriptions of three properties, and one override in `.spectral.yaml` that exempts only the 200 body of
+  `streamLiveIngest` from "success bodies are JSON" (it is `text/event-stream` by design, ADR 0047). The override's
+  JSON pointer needs `%7B`/`%7D` for the path braces, which Spectral otherwise reads as a glob.
+- Merged `main` (containerization criterion); only `LOG.md` conflicted.
+- Checked: `docs/api` lint (Redocly, Spectral, ruleset self-test), diagrams, site build; `./mvnw -pl qopt-api clean
+  verify` (321 unit, 376 integration, 15 example tests); web `api:check`, format, mock contract tests.
+- Files: `docs/api/openapi.yaml`, `docs/api/.spectral.yaml`, `docs/api/examples/getLiveIngest/`,
+  `docs/api/examples/streamLiveIngest/`, `ApiExamplesIT`, `qopt-web/src/shared/api/schema.gen.ts`, `LOG.md`.
+- Next: owner reviews and merges the pull request.
+- Open questions: as before (live execution time and p95 per endpoint).
