@@ -1297,3 +1297,5 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   Playwright container pass without new references. DEF-21 note added: PR 261 patched the images (not retested here).
 - Update 2026-12-05 (later): CI run 47491980235 failed only in `system`: its `npm ci` step hung without output on
   the runner until the job was cancelled (no test ran). `main` merged in again (PR 262, LOG conflict only).
+  PR 262 added the live ingest card to SCR-04 without new references: 6 SCR-04 comparisons failed in the Playwright
+  container; only those 6 references remade (36 others unchanged and passing).
