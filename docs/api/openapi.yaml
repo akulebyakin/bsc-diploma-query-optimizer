@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.9.0
+  version: 0.10.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -204,6 +204,69 @@ paths:
               examples:
                 200-receiving: { $ref: ./examples/getConnection/200-receiving.json }
                 200-waiting: { $ref: ./examples/getConnection/200-waiting.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/live:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getLiveIngest
+      summary: Get live ingest telemetry
+      description: |
+        Live ingest telemetry of the project: cumulative statement, batch and endpoint counts, the time of the newest
+        stored batch, and batches and statements in the sliding windows of the last minute and the last five minutes
+        (`docs/realtime/README.md`). Counts and times only: no SQL text, parameter values, keys or personal data.
+        The same body is the `data` of every event of `streamLiveIngest`; scripts and a browser without a stream
+        read it here. Not cached. Analyses, problems, suggestions and verifications are not part of it and are not
+        real-time.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Telemetry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LiveIngest' }
+              examples:
+                200-no-recent-batches: { $ref: ./examples/getLiveIngest/200-no-recent-batches.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/live/stream:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: streamLiveIngest
+      summary: Stream live ingest telemetry (Server-Sent Events)
+      description: |
+        A `text/event-stream` (Server-Sent Events) of the project's live ingest telemetry, read by the connection page
+        (SCR-04) with `EventSource`. Authentication is the session cookie (EventSource cannot send headers); a bearer
+        token works for scripts. Roles as `getConnection`; errors before the stream opens are Problem Details. Every
+        event has an `id` (snapshot time in epoch milliseconds) and one `LiveIngest` JSON object in `data`:
+        - `snapshot`: at once when the stream opens, then every `qopt.live.refresh-interval` (default 15 s), so the
+          windows slide without new batches;
+        - `batch`: a stored batch changed the figures; `lastBatchId` is that batch (the `batchId` of the ingest
+          response);
+        - `reconnect`: the stream reached `qopt.live.stream-lifetime` (default 15 min) and ends; `data` is `{}`. The
+          client opens a new stream, which checks the session and the role again.
+        Missed events are not replayed: the next event carries the full state.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Event stream; the schema is that of the `data` of each event
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/LiveIngest' }
+              examples:
+                200-first-snapshot: { $ref: ./examples/streamLiveIngest/200-first-snapshot.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1672,6 +1735,56 @@ components:
             `qopt.token=<access key>`, `qopt.collector-url=<public address of the platform>` (`<platform address>`
             when the server does not know it) and `qopt.app-packages=<base package of your application>`
           items: { type: string }
+    LiveIngest:
+      type: object
+      description: Live ingest telemetry of a project at `generatedAt` (counts and times only)
+      required: [projectId, generatedAt, totalStatements, totalBatches, endpoints, lastMinute, lastFiveMinutes]
+      properties:
+        projectId:
+          type: integer
+          description: 'Project the figures belong to'
+        generatedAt:
+          type: string
+          format: date-time
+          description: 'Server time of this snapshot; the windows end here'
+        totalStatements:
+          type: integer
+          description: 'All statements stored for the project'
+        totalBatches:
+          type: integer
+          description: 'All collector batches stored for the project'
+        endpoints:
+          type: integer
+          description: 'Distinct endpoints recorded for the project'
+        lastReceivedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When the newest batch was stored by the ingest service; null before the first'
+        lastBatchId:
+          type: [integer, 'null']
+          format: int64
+          description: >-
+            In a `batch` event the batch that caused it; otherwise the newest batch of the last five minutes, null
+            when there is none
+        lastMinute: { $ref: '#/components/schemas/LiveIngestWindow' }
+        lastFiveMinutes: { $ref: '#/components/schemas/LiveIngestWindow' }
+    LiveIngestWindow:
+      type: object
+      description: Batches and statements stored in the sliding window that ends at `generatedAt`
+      required: [seconds, batches, statements, statementsPerSecond]
+      properties:
+        seconds:
+          type: integer
+          description: 'Length of the window (60 or 300)'
+        batches:
+          type: integer
+          description: 'Collector batches stored in the window'
+        statements:
+          type: integer
+          description: 'Statements in those batches'
+        statementsPerSecond:
+          type: number
+          description: 'statements / seconds, rounded to two decimals'
     ConnectionStatus:
       type: object
       description: Whether the collector of the application is sending statements

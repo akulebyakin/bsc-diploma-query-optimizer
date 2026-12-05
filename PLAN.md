@@ -147,6 +147,11 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [ ] Owner: GitHub Actions billing; Coolify resource, domain, secrets, GHCR token; Telegram bot; NVD API key
 - [ ] Owner: manual recheck of the E2E fixes on the local stack (2026-11-30): E2E-1 confirmed (problem and suggestion 3 answer 200, the N+1 change is code); N+1 detected again on a new project from PetClinic run in IntelliJ; the N+1 verification is REFUSED (T1)
 
+## Real-time analytics criterion (materials due 2026-12-04; `docs/realtime/`, ADR 0047)
+- [x] Live ingest telemetry (branch `feat/realtime-analytics`, contract 0.10.0): consumer group `qopt-api-live` on `qopt.ingest.batch-received`, 1- and 5-minute windows in Redis, `getLiveIngest` and SSE `streamLiveIngest`, Traefik router without buffering, "Live ingest" card on the Connection page with backoff and the "Live data is unavailable" banner; latency measured 2026-12-03 on the local stack (median 26 ms, p95 40 ms, n = 250)
+- [ ] Owner: review ADR 0047 (proposed) and the pull request; send `docs/realtime/README.md` to the expert
+- [ ] Not done: US6.1 live execution time and p95 per endpoint (only counts and rates are live); latency through the production TLS route and with two `qopt-api` replicas not measured
+
 ## Next engineering phase (decided 2026-11-30; T1-T4 were "after the review")
 Order: T1 and T4 first, because they close the central claim of the thesis (a suggestion is verified by replay, not only proposed); then the small defects; T2 and T3 last (T3 is a Could story).
 - [x] T1 N+1 replay specs (branch `feat/n-plus-one-replay`, ADR 0035, contract 0.5.1): the worker maps an `N_PLUS_ONE_FIX` (parent statement of the latest detection, child statement, foreign key resolved on the copy, `= any (?)` batches of the fix's batch size) to `Verifier.verifyNPlusOne`; evidence `nPlusOne` (batch form and size, latency per statement, statements per request); `verification_run.latency_ms` is now applied (setting `QOPT_VERIFICATION_N_PLUS_ONE_LATENCY_MS`, default 0); "Queries per request" is per replayed request. Tested with the PetClinic pets/visits N+1 detected by the worker (`NPlusOneVerificationIT`). Owner: rerun the N+1 verification of D1 on the local stack and record verdict and latency
@@ -162,7 +167,7 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [ ] Clean up `PLAN.md` and `docs/backend/criterion-status.md` after each of the items above
 
 ## AI assistant / chatbot criterion (materials due 2026-12-04; ADR 0046, `docs/ai-assistant/`)
-- [x] Back end in qopt-api (branch `feat/ai-assistant`, contract 0.9.0): chat with 5 read-only tools, OpenAI-compatible client with retry and fallback, input guard with EN/RU injection patterns, per-user rate limit and daily token budget, Redis history, `ASK_ASSISTANT`, meters, logs with ids only; tested with a scripted test double
+- [x] Back end in qopt-api (branch `feat/ai-assistant`, contract 0.10.0): chat with 5 read-only tools, OpenAI-compatible client with retry and fallback, input guard with EN/RU injection patterns, per-user rate limit and daily token budget, Redis history, `ASK_ASSISTANT`, meters, logs with ids only; tested with a scripted test double
 - [x] SPA: "Explain with AI assistant" on the problem screen, chat panel (typing indicator, error with retry, new conversation, label, feedback), hidden when off, "unavailable in the static demo"; Vitest (Cyrillic), axe, Playwright
 - [x] Dashboard `assistant.json`, alert group `qopt-assistant` with promtool tests; docs `docs/ai-assistant/` (README table, 01-09, deployment, dialogs)
 - [ ] Owner: provide the provider keys; verify model ids and prices on the provider pages (UNVERIFIED on 2026-12-03); deploy on diploma-prod-1

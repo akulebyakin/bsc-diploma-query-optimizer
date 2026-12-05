@@ -103,7 +103,7 @@ flowchart TB
     ingest -->|"publish ingest.batch-received"| kafka
     kafka -->|"consume"| worker
     worker -->|"publish *.completed"| kafka
-    kafka -->|"consume (cache eviction)"| api
+    kafka -->|"consume (cache eviction; live telemetry, group qopt-api-live)"| api
     api -->|"publish project.key-rotated"| kafka
     kafka -->|"consume (cache eviction)"| ingest
 
@@ -275,7 +275,7 @@ sequenceDiagram
 ## 9. Asynchronous messaging, caching, correlation (ADR 0018, 0022, 0023)
 | Topic | Producer | Consumer | Key | Purpose |
 |---|---|---|---|---|
-| `qopt.ingest.batch-received` | ingest | worker | projectId | trigger automatic analysis (at most once per `qopt.analysis.min-interval` per project) |
+| `qopt.ingest.batch-received` | ingest | worker; api (group `qopt-api-live`) | projectId | worker: trigger automatic analysis (at most once per `qopt.analysis.min-interval` per project); api: live ingest telemetry over Server-Sent Events (ADR 0047, `docs/realtime/README.md`) |
 | `qopt.analysis.requested` | api | worker | projectId | analysis on demand (experiment scripts) |
 | `qopt.analysis.completed` | worker | api | projectId | cache eviction |
 | `qopt.verification.requested` | api | worker | projectId | run a queued verification |
@@ -286,7 +286,9 @@ sequenceDiagram
 - **Events:** records in `qopt-service-commons` (`eventId`, `schemaVersion`, `occurredAt`), published after commit;
   consumers are idempotent.
 - **Redis:** sessions (api), key digest → project cache (ingest; evicted by `project.key-rotated`, TTL as fallback),
-  `roles` reference cache.
+  `roles` reference cache; live telemetry (ADR 0047): sliding window per project (`qopt:api:live:window:<id>`, derived
+  from `ingest_batch`) and publish/subscribe fan-out of snapshots to every `qopt-api` replica
+  (`qopt:api:live:events:<id>`). Kafka stays the ingest broker; Redis is serving, not a second source of truth.
 - **Correlation:** Micrometer Tracing (OpenTelemetry bridge) carries W3C `traceparent` over HTTP and Kafka and writes
   `traceId`/`spanId` to every log line; the API returns the trace ID in a header and as `reference` in errors.
 

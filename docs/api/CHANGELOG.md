@@ -3,6 +3,13 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.10.0 - unreleased
+### Added
+- `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
+  `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
+  project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent
+  Events (ADR 0047, `docs/realtime/README.md`). Additive; existing clients need no change.
+
 ## 0.9.0 - unreleased
 ### Added
 - Query tuning assistant (ADR 0046, amends ADR 0027), off by default: `getAssistant` (`GET /assistant`),

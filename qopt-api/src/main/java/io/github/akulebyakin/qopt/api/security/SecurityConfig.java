@@ -70,6 +70,9 @@ public class SecurityConfig {
         http.securityMatcher(SecurityConfig::hasBearerToken)
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // the async dispatch that ends a Server-Sent Events stream continues a request that was
+                        // already authorized (a stateless bearer request has no saved context to check again)
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(pathPattern(API_PATHS)).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server
@@ -97,6 +100,9 @@ public class SecurityConfig {
         RequestMatcher documentation = anyPath(DOCUMENTATION_PATHS);
         http.authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // the async dispatch that ends a Server-Sent Events stream continues a request that was
+                        // already authorized (a stateless bearer request has no saved context to check again)
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()
                         .requestMatchers(anyPath(HttpMethod.GET, GUEST_PATHS)).permitAll()
                         .requestMatchers(pathPattern(API_PATHS)).authenticated()

@@ -32,7 +32,9 @@ function withoutMockWorker(useMockApi: boolean): Plugin {
  * `npm run dev:stack`: the development server on the real API of the local Docker Compose stack (reverse proxy on
  * QOPT_STACK_URL, default http://localhost:8088). The JSON API, the sign-in start and callback, and the sign-out go to
  * the stack; the Host header is kept, so qopt-api builds its redirect addresses for this server
- * (docs/frontend/README.md, "Development against the local stack").
+ * (docs/frontend/README.md, "Development against the local stack"). The live telemetry stream
+ * (/api/v1/projects/{id}/live/stream, Server-Sent Events) goes through the same route: the proxy pipes the response
+ * without buffering or compression, so events arrive as the server writes them.
  */
 function stackProxy(target: string): Record<string, ProxyOptions> {
   const route: ProxyOptions = { target, changeOrigin: false, xfwd: true };

@@ -1,0 +1,7 @@
+qopt_live_events_total{result="failed"} 0.0
+qopt_live_events_total{result="published"} 53.0
+qopt_live_events_total{result="unknown_batch"} 0.0
+qopt_live_publish_delay_seconds_count 53
+qopt_live_publish_delay_seconds_sum 1.767617122
+qopt_live_publish_delay_seconds_max 0.307954766
+qopt_live_streams 5.0
