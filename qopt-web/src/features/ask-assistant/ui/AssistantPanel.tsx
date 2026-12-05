@@ -1,0 +1,276 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  isApiError,
+  type AssistantConversation,
+  type AssistantMessage,
+  type FeedbackRequest,
+  type ProblemType,
+  type SendMessageRequest,
+} from '@/shared/api';
+import { env } from '@/shared/config/env';
+import { Banner, Button, Dialog, TextArea } from '@/shared/ui';
+import { useCreateConversation, useFeedback, useSendMessage } from '../api/assistant';
+import { A, assistantErrorText, isRetryable, preferredLanguage, textLength } from '../model/messages';
+import styles from './AssistantPanel.module.css';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  projectId: number;
+  problemId: number;
+  problemType: ProblemType;
+  /** Longest message the server accepts (AssistantInfo.maxMessageLength). */
+  maxLength: number;
+}
+
+/** The step that failed, so "Try again" repeats exactly it. */
+type Failed = { error: unknown; retry: (() => void) | null };
+
+/** The mock API of the static demo answers 503: there is no model to ask, so "Try again" would not help. */
+const staticDemo = (error: unknown) =>
+  env.useMockApi && isApiError(error) && error.code === 'ASSISTANT_UNAVAILABLE';
+
+const template = (type: ProblemType): NonNullable<SendMessageRequest['template']> =>
+  type === 'N_PLUS_ONE' ? 'EXPLAIN_N_PLUS_ONE' : 'EXPLAIN_FULL_SCAN';
+
+/**
+ * Chat with the query tuning assistant about one problem (ADR 0046). Opening it starts a conversation pinned to the
+ * problem and asks the prepared question for its type; the user can then type follow-up questions. Answers are
+ * shown as plain text (never as HTML), each with the label "Generated, not tested" and where it came from. The
+ * static demo has no model: its mock answers 503 and the panel says the assistant is unavailable there.
+ */
+export function AssistantPanel({ open, onClose, projectId, problemId, problemType, maxLength }: Props) {
+  const create = useCreateConversation(projectId);
+  const send = useSendMessage();
+  const feedback = useFeedback();
+  const [conversation, setConversation] = useState<AssistantConversation | null>(null);
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Failed | null>(null);
+  const [text, setText] = useState('');
+  const [inputError, setInputError] = useState<string | undefined>();
+  const started = useRef(false);
+  const end = useRef<HTMLDivElement>(null);
+  const busy = create.isPending || send.isPending;
+
+  function ask(conversationId: string, body: SendMessageRequest, shown: string) {
+    setFailed(null);
+    setPendingQuestion(shown);
+    send.mutate(
+      { conversationId, body },
+      {
+        onSuccess: (exchange) => {
+          setPendingQuestion(null);
+          setMessages((m) => [...m, exchange.question, exchange.answer]);
+          if (body.text !== undefined) setText('');
+        },
+        onError: (error) => {
+          setPendingQuestion(null);
+          setFailed({ error, retry: isRetryable(error) ? () => ask(conversationId, body, shown) : null });
+        },
+      },
+    );
+  }
+
+  function explain(conversationId: string) {
+    ask(
+      conversationId,
+      { template: template(problemType), language: preferredLanguage() },
+      problemType === 'N_PLUS_ONE' ? 'Explain this N+1 problem.' : 'Explain this full table scan.',
+    );
+  }
+
+  function start(explainNow: boolean) {
+    setFailed(null);
+    setMessages([]);
+    setConversation(null);
+    create.mutate(problemId, {
+      onSuccess: (c) => {
+        setConversation(c);
+        if (explainNow) explain(c.id);
+      },
+      onError: (error) => setFailed({ error, retry: () => start(explainNow) }),
+    });
+  }
+
+  useEffect(() => {
+    if (open && !started.current) {
+      started.current = true;
+      start(true);
+    }
+    // Starts once per opening of the panel; start() is stable enough for that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    const node = end.current;
+    if (node && 'scrollIntoView' in node) node.scrollIntoView({ block: 'end' });
+  }, [messages.length, pendingQuestion]);
+
+  function submit(event?: FormEvent) {
+    event?.preventDefault();
+    if (!conversation || busy) return;
+    const question = text.trim();
+    if (!question) return setInputError(A.EMPTY);
+    const length = textLength(question);
+    if (length > maxLength) return setInputError(A.TOO_LONG(maxLength, length));
+    setInputError(undefined);
+    ask(conversation.id, { text: question }, question);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) submit();
+  }
+
+  function rate(message: AssistantMessage, rating: FeedbackRequest['rating']) {
+    if (!conversation) return;
+    feedback.mutate(
+      { conversationId: conversation.id, messageId: message.id, rating },
+      {
+        onSuccess: (rated) => setMessages((m) => m.map((x) => (x.id === rated.id ? rated : x))),
+        onError: (error) => setFailed({ error, retry: null }),
+      },
+    );
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title={A.TITLE}
+      size="wide"
+      onClose={() => {
+        started.current = false;
+        onClose();
+      }}
+      footer={
+        <>
+          <Button onClick={() => start(false)} disabled={busy}>
+            New conversation
+          </Button>
+          <Button
+            onClick={() => {
+              started.current = false;
+              onClose();
+            }}
+          >
+            Close
+          </Button>
+        </>
+      }
+    >
+      <p className={styles.intro}>
+        <span className={styles.label}>{A.LABEL}</span> {A.INTRO}
+      </p>
+      <div className={styles.log} role="log" aria-label="Conversation" aria-live="polite">
+        {messages.map((m) => (
+          <Message key={m.id} message={m} onRate={(r) => rate(m, r)} rating={feedback.isPending} />
+        ))}
+        {pendingQuestion ? (
+          <>
+            <div className={styles.question}>
+              <p className={styles.who}>You</p>
+              <p className={styles.text}>{pendingQuestion}</p>
+            </div>
+            <p className={styles.working} role="status">
+              <span className={styles.dots} aria-hidden="true" />
+              {A.WORKING}
+            </p>
+          </>
+        ) : null}
+        {create.isPending ? (
+          <p className={styles.working} role="status">
+            <span className={styles.dots} aria-hidden="true" />
+            Starting the conversation…
+          </p>
+        ) : null}
+        <div ref={end} />
+      </div>
+      {failed ? (
+        <Banner
+          tone={staticDemo(failed.error) ? 'info' : 'error'}
+          action={
+            failed.retry && !staticDemo(failed.error) ? (
+              <Button onClick={failed.retry} loading={busy}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
+          {assistantErrorText(failed.error, env.useMockApi)}
+        </Banner>
+      ) : null}
+      {conversation && messages.length === 0 && !busy && !failed ? (
+        <Button onClick={() => explain(conversation.id)}>Explain this problem</Button>
+      ) : null}
+      <form className={styles.form} onSubmit={submit} noValidate>
+        <TextArea
+          label="Your question"
+          hint="Ask about this problem, its suggestions or their verification. Ctrl+Enter sends."
+          value={text}
+          rows={3}
+          counterMax={maxLength}
+          counterValue={textLength(text)}
+          error={inputError}
+          disabled={!conversation}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (inputError) setInputError(undefined);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        <Button type="submit" variant="primary" loading={send.isPending} disabled={!conversation}>
+          Send
+        </Button>
+      </form>
+    </Dialog>
+  );
+}
+
+function Message({
+  message: m,
+  onRate,
+  rating,
+}: {
+  message: AssistantMessage;
+  onRate: (rating: FeedbackRequest['rating']) => void;
+  rating: boolean;
+}) {
+  if (m.role === 'USER') {
+    return (
+      <div className={styles.question} lang={m.language.toLowerCase()}>
+        <p className={styles.who}>You</p>
+        <p className={styles.text}>{m.text}</p>
+      </div>
+    );
+  }
+  const s = m.sources;
+  return (
+    <article className={styles.answer} lang={m.language.toLowerCase()} aria-label="Answer of the assistant">
+      <p className={styles.who}>
+        Assistant <span className={styles.label}>{m.label ?? A.LABEL}</span>
+      </p>
+      <p className={styles.text}>{m.text}</p>
+      {m.changesData ? (
+        <Banner tone="warning">{A.CHANGES_DATA}</Banner>
+      ) : m.containsSql ? (
+        <p className={styles.note}>{A.SQL_ADVICE}</p>
+      ) : null}
+      {s ? (
+        <p className={styles.sources}>
+          {s.refs.length ? `Read: ${s.refs.join(', ')}. ` : 'Read no platform data. '}
+          {s.tools.length ? `Tools: ${s.tools.join(', ')}. ` : ''}
+          Model: {s.model}
+          {s.fallbackUsed ? ' (fallback)' : ''}.
+        </p>
+      ) : null}
+      <div className={styles.rate} role="group" aria-label="Rate this answer">
+        <Button aria-pressed={m.feedback === 'UP'} disabled={rating} onClick={() => onRate('UP')}>
+          Helpful
+        </Button>
+        <Button aria-pressed={m.feedback === 'DOWN'} disabled={rating} onClick={() => onRate('DOWN')}>
+          Not helpful
+        </Button>
+      </div>
+    </article>
+  );
+}

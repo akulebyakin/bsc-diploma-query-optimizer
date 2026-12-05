@@ -1,0 +1,11 @@
+{
+  "summary" : "Another user's conversation reads as unknown",
+  "value" : {
+    "detail" : "no conversation ca3a028a-bc37-4f68-ab5a-1327204c2df6",
+    "instance" : "/api/v1/assistant/conversations/ca3a028a-bc37-4f68-ab5a-1327204c2df6",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "9E01-F49F"
+  }
+}

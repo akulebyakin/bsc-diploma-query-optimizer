@@ -1,0 +1,9 @@
+kafka	339.1MiB / 768MiB	44.15%	3.03%
+keycloak	598MiB / 768MiB	77.87%	0.34%
+postgres	130MiB / 512MiB	25.39%	0.02%
+proxy	17.73MiB / 256MiB	6.93%	0.00%
+qopt-api	406.1MiB / 768MiB	52.88%	1.40%
+qopt-ingest	233.1MiB / 512MiB	45.54%	0.57%
+qopt-web	4.625MiB / 64MiB	7.23%	0.00%
+qopt-worker	197.3MiB / 512MiB	38.54%	0.82%
+redis	4.113MiB / 128MiB	3.21%	2.56%

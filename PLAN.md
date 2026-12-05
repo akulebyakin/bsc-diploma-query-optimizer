@@ -161,6 +161,23 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] Scripts account added by an administrator was refused (found 2026-11-30 while running T4): the qopt-scripts token answered 401 because `addUser` links every account to its Keycloak user; the configured account is now used whatever its link (ADR 0037, branch `fix/scripts-account-created-by-api`)
 - [ ] Clean up `PLAN.md` and `docs/backend/criterion-status.md` after each of the items above
 
+## AI assistant / chatbot criterion (materials due 2026-12-04; ADR 0046, `docs/ai-assistant/`)
+- [x] Back end in qopt-api (branch `feat/ai-assistant`, contract 0.9.0): chat with 5 read-only tools, OpenAI-compatible client with retry and fallback, input guard with EN/RU injection patterns, per-user rate limit and daily token budget, Redis history, `ASK_ASSISTANT`, meters, logs with ids only; tested with a scripted test double
+- [x] SPA: "Explain with AI assistant" on the problem screen, chat panel (typing indicator, error with retry, new conversation, label, feedback), hidden when off, "unavailable in the static demo"; Vitest (Cyrillic), axe, Playwright
+- [x] Dashboard `assistant.json`, alert group `qopt-assistant` with promtool tests; docs `docs/ai-assistant/` (README table, 01-09, deployment, dialogs)
+- [ ] Owner: provide the provider keys; verify model ids and prices on the provider pages (UNVERIFIED on 2026-12-03); deploy on diploma-prod-1
+- [ ] After the keys: capture the 15 dialogs (`scripts/assistant/capture-dialogs.py`), k6 run with 10 users (`scripts/testing/load/assistant.js`), Grafana screenshot; fill `08-benchmarks.md` and `09-evidence.md`
+- [ ] Could: summarization of long conversations, SSE streaming
+
+## Containerization criterion (materials to the expert by 2026-12-04; `docs/containerization/`)
+- [x] Trivy fix: `apk upgrade` in the runtime stages (busybox, openssl; nightly run 47006614567); CVE-2026-54428 accepted with reason and expiry; local `scan-images.sh` passes for all five images
+- [x] `docs/containerization/`: criterion map, images, containers, variables, diagrams, minimum RAM/CPU; one link in the root README
+- [x] `scripts/docker/measure-images.sh` run on `2ced2dc`: build times, sizes before and after, cold start, `docker stats` (`metrics.md`)
+- [x] Compose: CPU limits, `json-file` rotation, `stop_grace_period`, Alloy health check, named networks (none `internal:`); `docker-compose.debug.yml`; `scripts/docker/cleanup-ghcr.sh`; stack smoke test and system test pass
+- [ ] Owner: make the repository private and give `id23cat` read access (it is public on 2026-12-03; check GitHub Pages and the demo first)
+- [ ] Owner: merge the pull request; confirm the next nightly `image-scan` is green and record its run id in `metrics.md` section 6
+- [ ] Later: measure on the Hetzner VM after the first deployment; memory of a replay container during a verification
+
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
 - **Extended:** Should stories (10) - sampling, missing-index ranking, query rewrite, LLM assistant, write-overhead report, plans view, live metrics, roles.

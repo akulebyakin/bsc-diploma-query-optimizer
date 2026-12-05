@@ -1,0 +1,13 @@
+# scripts/ci/scan-images.sh on the measured images, 2026-12-03 17:04:38 CET; Trivy 0.76.1, vulnerability DB updated 2026-12-03 13:06 UTC
+# .trivyignore.yaml: CVE-2026-54399 and CVE-2026-54428 (docker-java-transport-zerodep 3.7.1, qopt-worker)
+ qopt-migrate:2ced2dc569fe (alpine 3.24.4) alpine 0 
+qopt-migrate:2ced2dc569fe: no HIGH or CRITICAL finding with a fix
+ qopt-api:2ced2dc569fe (alpine 3.24.4) alpine 0 
+qopt-api:2ced2dc569fe: no HIGH or CRITICAL finding with a fix
+ qopt-ingest:2ced2dc569fe (alpine 3.24.4) alpine 0 
+qopt-ingest:2ced2dc569fe: no HIGH or CRITICAL finding with a fix
+ qopt-worker:2ced2dc569fe (alpine 3.24.4) alpine 0 
+qopt-worker:2ced2dc569fe: no HIGH or CRITICAL finding with a fix
+ qopt-web:2ced2dc569fe (alpine 3.24.4) alpine 0 
+qopt-web:2ced2dc569fe: no HIGH or CRITICAL finding with a fix
+all 5 images passed

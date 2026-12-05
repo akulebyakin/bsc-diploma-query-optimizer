@@ -82,6 +82,11 @@ threshold; the 14 references were remade there (`--update-snapshots=changed`) an
 **DEF-21, DEF-22.** Not fixable in the repository within the rules of this work (base images and repository secrets
 belong to the owner). They make `main` red independently of the code.
 
+*Update 2026-12-05.* After cycle 2, `main` patched the Alpine packages of the runtime images and accepted
+CVE-2026-54428 in `.trivyignore.yaml` until 2027-02-28 (PR 261, commits f240526 and 2ced2dc; merged into this branch).
+The table keeps the state of cycle 2; DEF-21 is not retested here, because `image-scan` runs only on `main` and the
+nightly schedule.
+
 **DEF-24.** Found while drawing the state-transition table of the verification job: `CancelVerificationButton`
 renders only for QUEUED, `cancelVerification` answers 409 `VERIFICATION_NOT_CANCELLABLE` for a started job, and the
 reference data describe CANCELLED as "cancelled by a user while it was queued; never started". The UX specification

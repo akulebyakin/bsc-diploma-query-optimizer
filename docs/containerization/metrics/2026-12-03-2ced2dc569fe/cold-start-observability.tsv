@@ -1,0 +1,19 @@
+service	seconds_until_ready
+postgres	4.9
+redis	7.2
+qopt-web	11.1
+kafka	11.8
+qopt-migrate	12.1
+alertmanager	15.2
+prometheus	15.4
+proxy	19.4
+postgres-exporter	19.9
+qopt-worker	28.9
+qopt-ingest	31.0
+loki	32.2
+alloy	38.5
+grafana	42.3
+keycloak	51.0
+qopt-api	66.7
+ALL	67.7
+# docker compose up -d returned after 51.2 s

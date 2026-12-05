@@ -27,6 +27,7 @@ An in-process collector (a Spring Boot starter wrapping the JDBC `DataSource`, A
 - **`docs/frontend/` - the React single page application `qopt-web`: how to run and test it, architecture, user flows, API usage, tech stack, Lighthouse results, and where each part of the Front-end criterion is implemented; start at [`docs/frontend/README.md`](docs/frontend/README.md)**
 - **`docs/adaptive-ui/` - the adaptive interface: breakpoints shared by Figma and code, layouts and navigation per device class (watch, phone, tablet, desktop, 4K, ultrawide, foldable), device detection, display settings, tests on 11 emulated devices, and where each part of the Adaptive UI criterion is in Figma and in the code; start at [`docs/adaptive-ui/README.md`](docs/adaptive-ui/README.md)**
 - **`docs/api/` - API documentation: OpenAPI reference checked against the code and real responses, guides (getting started, tutorial, authentication, overview with diagrams), topic pages, changelog, strategy; start at [`docs/api/README.md`](docs/api/README.md), criterion map in [API documentation](#api-documentation) below**
+- **`docs/ai-assistant/` - the query tuning assistant (AI assistant / chatbot criterion): a chat in the SPA that explains problems and verification results with read-only tools, off by default; description, architecture, prompts, API, limitations, guides, benchmarks, evidence and what is still missing; start at [`docs/ai-assistant/README.md`](docs/ai-assistant/README.md)**
 - **`docs/database/` - database design (data dictionary, logical schema, DDL, roles, test data, indexes, views, triggers, masking); start at [`docs/database/README.md`](docs/database/README.md)**
 
 ## Layout
@@ -39,6 +40,7 @@ docs/thesis/         thesis documents and notes
 docs/diagrams/       AS-IS, TO-BE, context, sequence, mockups (+ sources)
 docs/experiments/    experiment plans and results
 docs/database/       database design: dictionary, schema, DDL, roles, test data, checks
+docs/ai-assistant/   query tuning assistant: design, prompts, API, limitations, evidence (ADR 0046)
 qopt-protocol/       event contract between collector and platform
 qopt-collector-core/ framework-neutral collector (proxy, masking, queue, sender)
 qopt-spring-boot3-starter/, qopt-spring-boot4-starter/  auto-configuration for target apps
@@ -77,6 +79,7 @@ Full stack in containers (PostgreSQL, migration job, Kafka, Redis, Keycloak, `qo
 `qopt-web` behind a local Traefik on http://localhost:8088): `docker compose up -d --build`; smoke test with
 generated secrets: `scripts/docker/stack-smoke.sh`. Details, production file and measured memory:
 [`docs/backend/deployment.md`](docs/backend/deployment.md).
+Containerization criterion (images, containers, variables, measured build time, size, start-up, usage): [`docs/containerization/`](docs/containerization/README.md).
 Accessibility is checked in the user interface `qopt-web` (axe in Light and Dark, in `npm run verify`); results in
 `docs/ux/accessibility-report.md`.
 

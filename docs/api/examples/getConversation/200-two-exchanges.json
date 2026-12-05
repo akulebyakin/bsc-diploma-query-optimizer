@@ -1,0 +1,67 @@
+{
+  "summary" : "The conversation after two answers (scripted test model of src/test, not a language model)",
+  "value" : {
+    "id" : "ca3a028a-bc37-4f68-ab5a-1327204c2df6",
+    "projectId" : 1,
+    "problemId" : 1,
+    "createdAt" : "2026-12-03T15:11:06.713158656Z",
+    "expiresAt" : "2026-12-04T15:11:07.100837049Z",
+    "messages" : [ {
+      "id" : "d31a1aa5-31cd-40c2-afc8-2551712b5412",
+      "role" : "USER",
+      "text" : "Explain problem 1, a full table scan. Read it with get_problem. Say which table is scanned, how many rows the planner expects to read and to return, and why that is slow for this statement. If the platform proposed no index, explain its reason (noSuggestionReason). If there is a suggestion, say what it changes and what its latest verification says; if it was never verified, say that its effect is not measured yet.",
+      "createdAt" : "2026-12-03T15:11:06.834556729Z",
+      "language" : "EN",
+      "containsSql" : false,
+      "changesData" : false,
+      "template" : "EXPLAIN_FULL_SCAN"
+    }, {
+      "id" : "b46c0081-072b-4b1b-afac-63b0405c7c37",
+      "role" : "ASSISTANT",
+      "text" : "Scripted test answer (no language model): read get_problem; first result has 913 characters.",
+      "createdAt" : "2026-12-03T15:11:06.890292242Z",
+      "language" : "EN",
+      "label" : "Generated, not tested",
+      "sources" : {
+        "tools" : [ "get_problem" ],
+        "refs" : [ "problem:1", "suggestion:2" ],
+        "model" : "scripted-primary",
+        "fallbackUsed" : false,
+        "inputTokens" : 320,
+        "outputTokens" : 55,
+        "latencyMs" : 102,
+        "traceId" : "fc6b02465685699fb9abc3afc9e04f03"
+      },
+      "containsSql" : false,
+      "changesData" : false
+    }, {
+      "id" : "89b5544b-232c-441d-b4ca-bb7e01dfad8c",
+      "role" : "USER",
+      "text" : "Interpret verification 2. Read it with get_verification_result and summarize_plan_change. Say what the verdict means, how large the change is (speedup and its confidence interval against the neutral zone), whether the variation of the runs was acceptable, and what changed in the execution plan. Say what the user can decide next.",
+      "createdAt" : "2026-12-03T15:11:06.943476205Z",
+      "language" : "RU",
+      "containsSql" : false,
+      "changesData" : false,
+      "template" : "INTERPRET_VERIFICATION"
+    }, {
+      "id" : "a0acd477-541f-4f7c-ad39-32e1edd6f047",
+      "role" : "ASSISTANT",
+      "text" : "Scripted test answer (no language model): [RU] read get_verification_result, summarize_plan_change; first result has 406 characters.",
+      "createdAt" : "2026-12-03T15:11:07.018224721Z",
+      "language" : "RU",
+      "label" : "Generated, not tested",
+      "sources" : {
+        "tools" : [ "get_verification_result", "summarize_plan_change" ],
+        "refs" : [ "verification:2", "suggestion:2" ],
+        "model" : "scripted-primary",
+        "fallbackUsed" : false,
+        "inputTokens" : 440,
+        "outputTokens" : 70,
+        "latencyMs" : 85,
+        "traceId" : "a632478840357be50f331b933c59bc79"
+      },
+      "containsSql" : false,
+      "changesData" : false
+    } ]
+  }
+}

@@ -53,6 +53,14 @@ public enum ErrorCode {
     EMAIL_TAKEN(409),
     /** An administrator tried to deactivate the own account or remove its ADMINISTRATOR role (ADR 0038). */
     OWN_ACCOUNT(409),
+    /** The assistant refused a message before any model saw it: a prompt-injection pattern (ADR 0046). */
+    ASSISTANT_INPUT_REFUSED(422),
+    /** Too many assistant messages of the user in the current minute; the response carries Retry-After (ADR 0046). */
+    ASSISTANT_RATE_LIMITED(429),
+    /** The user's daily token budget of the assistant is spent; Retry-After gives the seconds to midnight UTC. */
+    ASSISTANT_BUDGET_EXCEEDED(429),
+    /** No model answered: the primary failed after one retry and the fallback failed or is not configured. */
+    ASSISTANT_UNAVAILABLE(503),
     /** Unexpected server error; the response carries a reference for the logs. */
     INTERNAL(500);
 

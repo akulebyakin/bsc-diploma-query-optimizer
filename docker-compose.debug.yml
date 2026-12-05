@@ -1,0 +1,18 @@
+# Debug override for the local stack (docs/containerization/README.md, "Debugging qopt-api"): qopt-api with a Java
+# debug agent (JDWP) on port 5005, published only on the loopback interface of the host. Never used in production
+# (deploy/compose.prod.yml does not include it) and not by CI.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d qopt-api
+#   then attach the IDE ("Remote JVM Debug") to localhost:${QOPT_DEBUG_PORT:-5005}
+#
+# suspend=n: the service starts without waiting for the debugger. A breakpoint that stops every thread also stops the
+# health check answers; after 6 failed checks compose marks qopt-api unhealthy (it is not restarted for that).
+services:
+  qopt-api:
+    environment:
+      # the image's JAVA_TOOL_OPTIONS (docker/java-service.Dockerfile) plus the agent; keep both in step
+      JAVA_TOOL_OPTIONS: >-
+        -XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError
+        -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+    ports:
+      - "127.0.0.1:${QOPT_DEBUG_PORT:-5005}:5005"

@@ -1,0 +1,15 @@
+alertmanager	15.23MiB / 64MiB	23.79%	0.09%
+alloy	53.56MiB / 128MiB	41.84%	0.26%
+grafana	86.57MiB / 192MiB	45.09%	0.24%
+kafka	337.2MiB / 768MiB	43.90%	4.49%
+keycloak	590MiB / 768MiB	76.82%	0.38%
+loki	47.15MiB / 256MiB	18.42%	0.74%
+postgres	133.8MiB / 512MiB	26.14%	5.01%
+postgres-exporter	7.676MiB / 32MiB	23.99%	0.00%
+prometheus	28.77MiB / 256MiB	11.24%	0.00%
+proxy	18.13MiB / 256MiB	7.08%	0.09%
+qopt-api	410.8MiB / 768MiB	53.49%	1.21%
+qopt-ingest	240.8MiB / 512MiB	47.03%	5.11%
+qopt-web	4.648MiB / 64MiB	7.26%	0.00%
+qopt-worker	205.1MiB / 512MiB	40.05%	1.06%
+redis	3.516MiB / 128MiB	2.75%	0.40%

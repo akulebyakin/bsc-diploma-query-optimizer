@@ -1,0 +1,11 @@
+{
+  "summary" : "Hand-written: Redis, which keeps the conversations, is unavailable (shape of ConversationService.storeUnavailable)",
+  "value" : {
+    "type" : "about:blank",
+    "title" : "Service Unavailable",
+    "status" : 503,
+    "detail" : "the conversation store is unavailable",
+    "code" : "ASSISTANT_UNAVAILABLE",
+    "reference" : "5C1E-77A0"
+  }
+}

@@ -10,6 +10,9 @@
 # Environment:
 #   IMAGE_PREFIX       registry and namespace, e.g. ghcr.io/akulebyakin/ (default: none, local images)
 #   DOCKER_BUILD_ARGS  extra arguments for every `docker build`, e.g. proxy settings or --secret for a proxy CA
+#                      (split on spaces, so no argument may contain one)
+#   BUILD_MAVEN_OPTS   MAVEN_OPTS of the Java build stage as one argument, so it may hold several properties, e.g.
+#                      "-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=3128" (default: none)
 # Prints one line "<module> <image>" per built image at the end. Needs Docker with BuildKit.
 set -euo pipefail
 
@@ -19,6 +22,8 @@ cd "$ROOT"
 JAVA_MODULES=(qopt-api qopt-ingest qopt-worker qopt-migrate)
 PREFIX="${IMAGE_PREFIX:-}"
 read -r -a EXTRA <<<"${DOCKER_BUILD_ARGS:-}"
+JAVA_EXTRA=()
+if [[ -n "${BUILD_MAVEN_OPTS:-}" ]]; then JAVA_EXTRA=(--build-arg "MAVEN_OPTS=${BUILD_MAVEN_OPTS}"); fi
 
 revision="$(git rev-parse HEAD)"
 tag="$(git rev-parse --short=12 HEAD)"
@@ -58,7 +63,7 @@ for module in "${selected[@]}"; do
   else
     target=service
     if [[ "$module" == qopt-migrate ]]; then target=job; fi
-    docker build "${EXTRA[@]}" -f docker/java-service.Dockerfile --target "$target" \
+    docker build "${EXTRA[@]}" "${JAVA_EXTRA[@]}" -f docker/java-service.Dockerfile --target "$target" \
       --build-arg MODULE="$module" --build-arg REVISION="$revision" -t "$image" .
   fi
   built+=("${module} ${image}")

@@ -1,4 +1,5 @@
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
+import { AskAssistantButton } from '@/features/ask-assistant';
 import type { ProblemDetail } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { formatCount } from '@/shared/lib/format';
@@ -48,6 +49,9 @@ export function ProblemDetails({
             {p.title}
           </Title>
           {p.endpoint ? <code className={styles.endpoint}>{p.endpoint}</code> : null}
+          <span className={styles.assistant}>
+            <AskAssistantButton projectId={projectId} problemId={p.id} problemType={p.type} />
+          </span>
         </div>
 
         {p.nPlusOne ? (

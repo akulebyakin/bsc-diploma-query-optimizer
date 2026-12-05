@@ -1123,6 +1123,45 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the owner merges #254, #255, #256 and this pull request in that order.
 - Open questions: none.
 
+## 2026-12-03 - coding role (AI assistant / chatbot criterion)
+- Decision: ADR 0046 (amends ADR 0027): an interactive, explaining assistant in qopt-api, separate from the worker's
+  candidate assistant. It never writes recommendations or starts verifications, so the verification gate of the
+  thesis is untouched. No migration: conversations, counters and feedback live in Redis.
+- Back end (contract 0.9.0): `getAssistant`, `createConversation`, `getConversation`, `sendMessage`, `sendFeedback`;
+  action `ASK_ASSISTANT` for every role; 404 for every operation while `QOPT_ASSISTANT_CHAT_ENABLED=false`.
+  - OpenAI-compatible client on the JDK `HttpClient`; one retry on timeout, 429 or 5xx, then the fallback, then 503.
+  - Five project-scoped read-only tools; `summarize_plan_change` is a Java plan diff.
+  - Input guard: NFC, control characters, 1-2000 code points, 11 EN/RU injection patterns from configuration.
+  - Per-user limits: 10 messages a minute and 200 000 tokens a day, answered with 429 and `Retry-After`.
+  - History: the last 20 messages for 24 h.
+  - Every answer has the label "Generated, not tested", `sources`, `containsSql` and `changesData`.
+  - Logs carry ids only. Meters `qopt_assistant_*`.
+- SPA: "Explain with AI assistant" on the problem screen, shown only when `GET /assistant` answers 200. The chat
+  panel starts a conversation pinned to the problem and sends the prepared question. The static demo's mock answers
+  503 and the panel says the assistant is unavailable there.
+- Observability: dashboard `assistant.json`; alerts `QoptAssistantUnavailable`, `QoptAssistantSlow` and
+  `QoptAssistantSpendHigh`, with promtool tests. `QoptApiLatencyHigh` now excludes the assistant endpoints.
+- Not captured, reason "no key": dialogs with a real model, latency, tokens and cost, the k6 run with 10 users, and the
+  Grafana screenshot. The provider pages were not reachable, so the model ids and prices are UNVERIFIED. Placeholders
+  for 15 dialog cases were written by `scripts/assistant/capture-dialogs.py --not-captured "no key"`.
+- Checked:
+  - `./mvnw -pl qopt-service-commons,qopt-api clean verify`, including `AssistantApiIT` (10 concurrent users),
+    `OpenApiContractIT`, `ApiExamplesIT` and `PromptDocumentationTest`;
+  - web: format, lint, typecheck, api:check, 530 unit tests, production and demo builds, 37 desktop e2e, the adaptive
+    layout/zoom/accessibility suites;
+  - the visual references of SCR-06 were regenerated in the Playwright container (the button is new);
+  - `scripts/ci/check-observability.sh`, Redocly, Spectral and the API site build.
+- Files: `docs/decisions/0046-query-tuning-chat-assistant.md`, ADR 0027 (amended-by line), `docs/ai-assistant/`,
+  `docs/api/` (contract, examples, changelog, authentication, caching and rate limits),
+  `docs/backend/observability.md`, `docs/ux/ux-specification.md`, `qopt-service-commons` (`ErrorCode`),
+  `qopt-api` (`assistant/`, `Action`, `ApiExceptionHandler`, `ContractSchemas`, `application.yml`, prompts, tests),
+  `qopt-web` (`features/ask-assistant`, `ProblemDetails`, permissions, mocks, types, e2e, SCR-06 references),
+  `deploy/` (compose.prod.yml, alerts, dashboard), `scripts/assistant/`, `scripts/testing/load/assistant.js`,
+  `scripts/ci/check-observability.sh`, `.env.example`, `README.md`, `PLAN.md`, `LOG.md`.
+- Next: the owner provides keys and verifies the model ids and prices; then capture the dialogs and benchmarks and
+  deploy.
+- Open questions: which vendors and models the owner chooses in the end; whether a Redis restart may lose the
+  conversations (no persistence is configured for them).
 ## 2026-12-03 - review role and coding role (CI/CD criterion)
 - Done: `docs/cicd/README.md`, the entry point for the CI/CD criterion: tool and runners, pipeline diagram (PR fast
   path, `main` and nightly, link to `deployment.md` 11.0 for CD), workflow and job table, artifacts, environments,
@@ -1148,6 +1187,41 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Open questions: should ADR 0024 record the pinned quality profiles? Should a review rule be switched on with one
   owner (it blocks own pull requests)? `docs/backend/criterion-status.md` and the Quality gates note in
   `docs/testing/README.md` still refer to `continue-on-error` (left to the testing pull request).
+
+## 2026-12-03 - coding role (containerization criterion)
+- Goal: materials for the EHU criterion "Containerization" (expert by 2026-12-04): `docs/containerization/` with the
+  criterion map, image and container descriptions, variables, diagrams, minimum RAM/CPU and measured metrics.
+- Trivy: nightly run 47006614567 failed on all five images (busybox CVE-2026-140044, openssl CVE-2026-107494,
+  CVE-2026-124709). The base tags still shipped the old Alpine 3.24.4 packages; the runtime stages now run
+  `apk upgrade --no-cache` (`--ignore nginx` in the web image: without it apk replaced the nginx.org package with
+  Alpine's, which has no `/etc/nginx/conf.d`, and the build failed). `qopt-worker` also had CVE-2026-54428 (httpcore5-h2
+  shaded in docker-java 3.7.1, latest release): accepted in `.trivyignore.yaml` with reason and expiry 2027-02-28.
+  Local `scripts/ci/scan-images.sh` on the five images of `2ced2dc`: all passed. The nightly turns green only after merge.
+- Compose: CPU limits next to the memory limits (local, prod, observability; replay stays 2.0), `json-file` with 10 MB x 3
+  rotation on every service, `stop_grace_period` (30 s Java, 60 s postgres, kafka, keycloak), named networks `frontend`,
+  `backend`, `data`, `observability` (none `internal:`: a container only on an internal network cannot publish a port,
+  checked, and the local postgres publishes one), Alloy health check (bash `/dev/tcp`; `CMD-SHELL` runs dash in that
+  image, the first version failed), `docker-compose.debug.yml` (JDWP of `qopt-api` on 127.0.0.1:5005).
+- Scripts: `scripts/docker/measure-images.sh` (new), `scripts/docker/cleanup-ghcr.sh` (new, dry run by default; checked
+  against a local API stub only), `build-images.sh` takes `BUILD_MAVEN_OPTS`; `generate-env.sh` writes
+  `TELEGRAM_CHAT_ID=-1` instead of 0, because Alertmanager refuses chat 0 as missing and the local observability stack
+  never became healthy with generated values.
+- Measured (cloud build container, 4 vCPU, Docker 29.9.3; raw files under `docs/containerization/metrics/`): cold
+  builds 37-87 s per image, warm 1.0-1.3 s, one-line change 17-46 s; size reduction 46-95 % against the build stage
+  (total 4,764 → 1,890 MB); cold start 61.6 s (app) and 67.7 s (with observability); idle 1,930 MiB (app) and
+  2,183 MiB (with observability). The first cold-start table was wrong (`compose up -d` blocks on `depends_on`, so
+  polling started late); the script now polls while `up` runs and the start phase was rerun.
+- Checked: `stack-smoke.sh` (all checks passed), the Playwright system test (7 of 7, verification `DONE`, so the
+  worker's replay path works with the named networks), `docker compose config` of all files, gitleaks, attribution check.
+- Not done: the repository is public, not private (owner); no measurement on the Hetzner VM; the replay container's
+  memory; Coolify's handling of several networks (UNVERIFIED); pom-first layering (reason in the criterion README).
+- Files: `docker/java-service.Dockerfile`, `qopt-web/Dockerfile`, `docker-compose.yml`, `docker-compose.debug.yml`,
+  `deploy/compose.prod.yml`, `deploy/compose.observability.yml`, `.trivyignore.yaml`, `.env.example`,
+  `scripts/docker/{build-images,generate-env,measure-images,cleanup-ghcr}.sh`, `docs/containerization/`,
+  `docs/backend/deployment.md` (section 10 marked historical), `README.md` (one link), `PLAN.md`, `LOG.md`.
+- Next: owner makes the repository private with read access for `id23cat`, merges, records the green nightly run id.
+- Open questions: should `data` become `internal:` in production once Coolify's network handling is known?
+
 ## 2026-12-03 - review role (testing criterion: evidence for "Qualitative or Quantitative Testing")
 - Step 0: `main` red since 2026-11-30 20:04 (last green 46486622580, last red 47006614567). Causes from the job logs:
   Sonar gate (java:S5998 and S2259 in the assistant code), 14 outdated visual references, Trivy HIGH CVEs in the base
@@ -1174,3 +1248,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner reviews and merges the pull request, sets `NVD_API_KEY`, decides on the base images (DEF-21) and UX-06;
   the writing role aligns `docs/ux` with ADR 0021 (DEF-24).
 - Open questions: should the Newman collection run in the CI job `system` (recommendation 1 of 10-methods-comparison)?
+- Update 2026-12-05: CI run 47144580796 of the pull request failed in `web`: 4 component tests hit the 5 s Vitest
+  timeout while the runner also ran the Java jobs (test files took 30-40 s; the same 4 files pass locally in 3 s; no
+  test or timeout changed). `main` merged in again (PR 259 assistant, PR 261 containerization; LOG conflict only);
+  after the merge the SPA checks, 531 component tests, 205 Playwright tests and the 42 visual comparisons in the
+  Playwright container pass without new references. DEF-21 note added: PR 261 patched the images (not retested here).

@@ -1,0 +1,12 @@
+{
+  "summary" : "The assistant is on (scripted test model of src/test, not a language model)",
+  "value" : {
+    "model" : "scripted-primary",
+    "fallbackModel" : "scripted-fallback",
+    "maxMessageLength" : 2000,
+    "historyMessages" : 20,
+    "historyTtlHours" : 24,
+    "label" : "Generated, not tested",
+    "promptVersion" : "35cea12c1cdf"
+  }
+}
