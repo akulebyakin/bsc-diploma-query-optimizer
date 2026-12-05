@@ -19,20 +19,22 @@ The tests have to show three things the thesis relies on:
 
 | Level | What | Tool | Count (section 8) | Runs in |
 |---|---|---|---|---|
-| Unit | pure logic, external boundaries mocked | JUnit 5 (Jupiter 6.0), AssertJ, Mockito | 745 Java | `./mvnw test`, CI `java` |
-| Property-based | invariants of verdict, detectors, fingerprints, index advisor, replay | jqwik 1.9.3 | 8 `*PropertiesTest` classes | `./mvnw test` |
-| Component | SPA forms, tables, guards, interceptor, loading and error states with the mock API | Vitest 3, Testing Library, MSW | 372 | `npm run test:coverage`, CI `web` |
+| Unit | pure logic, external boundaries mocked | JUnit 5 (Jupiter 6.0), AssertJ, Mockito | 997 Java | `./mvnw test`, CI `java` |
+| Property-based | invariants of verdict, detectors, fingerprints, index advisor, replay | jqwik 1.9.3 | 7 `*PropertiesTest` classes | `./mvnw test` |
+| Component | SPA forms, tables, guards, interceptor, loading and error states with the mock API | Vitest 3, Testing Library, MSW | 500 | `npm run test:coverage`, CI `web` |
 | Contract | mock API and backend against `docs/api/openapi.yaml` | Vitest + Ajv; JUnit + own schema check | 92 checks (SPA) + 2 tests | both suites |
-| Integration | PostgreSQL via Testcontainers: migrations, constraints, triggers, views, roles, masking; ingest, analysis, verification | JUnit 5, Testcontainers 2.0, Spring Boot test | 170 `*IT` | `./mvnw verify`, CI `java` |
+| Integration | PostgreSQL via Testcontainers: migrations, constraints, triggers, views, roles, masking; ingest, analysis, verification | JUnit 5, Testcontainers 2.0, Spring Boot test | 687 `*IT` | `./mvnw verify`, CI `java` |
 | API (web layer) | 401/403 per role and action, validation, error format | `@WebMvcTest`, MockMvc | in the unit count | `./mvnw test` |
-| End-to-end | SC1-SC3, error paths, accessibility against the demo build | Playwright 1.65, page objects | 27 | `npm run test:e2e`, CI `web` |
+| End-to-end | SC1-SC3, error paths, accessibility, adaptive layout against the demo build | Playwright 1.65, page objects | 202 run on macOS (415 visual and device cases skipped there) | `npm run test:e2e`, CI `web` |
 | Mutation | strength of the core unit tests | PIT 1.30.2 | section 6 | on demand, CI `mutation` (nightly) |
 | Load | ingest and API reads, 20 clients, stress up to 400, virtual threads on/off | k6 1.0.0 | one run per mode | locally, `docs/testing/load/` |
 | Static analysis | style and defect patterns | Checkstyle 12.3.1, SpotBugs 4.9.3, ESLint 9 | 0 findings | `./mvnw verify`, `npm run lint` |
 | Quality gates | code quality, vulnerabilities, licences | SonarQube 26.10, Dependency-Check 13.0.0, npm audit, Trivy 0.76.1, license-maven-plugin 2.9.0 | section 13 | CI `java` (SonarQube step on `main`), `dependency-scan`, `image-scan` |
 
-About 1,100 fast tests (745 Java unit, 372 component), 170 integration tests with Docker, 27 browser tests. Unit
-tests check the rules, integration tests the database and wiring, end-to-end tests the user's path.
+About 1,500 fast tests (997 Java unit, 500 component), 687 integration tests with Docker, 202 browser tests (counts of
+the run of 2026-12-03, cycle 2 of [`qa/05-execution-report.md`](qa/05-execution-report.md); the counts of 2026-11-24
+were 745, 372, 170 and 27). Unit tests check the rules, integration tests the database and wiring, end-to-end tests
+the user's path. The API collection (Postman/Newman, 58 requests) and the system test run on the compose stack.
 
 ## 3. Tools and why they were chosen
 - **JUnit 5, AssertJ, Mockito**: standard of the Spring Boot stack (ADR 0007); Mockito only at boundaries.
@@ -135,11 +137,18 @@ Actions did not run that day (billing), so the CI commands were run locally.
 | qopt-verdict | 89 | 0 |
 | **Total** | **745** | **170** |
 
+Run of 2026-12-03 (cycles 1 and 2 of [`qa/05-execution-report.md`](qa/05-execution-report.md), Temurin 25.0.5.1,
+Node.js 26.8.2): `main` at 4ac0a48 gave 996 unit and 671 integration tests, 0 failed, 0 skipped (15:34 min, next to
+the web suite); this branch with the tests added in `qa/04-test-design.md` gave 997 and 687, 0 failed (11:12 min);
+500 component and 202 end-to-end tests passed in both.
+
 Instability found and fixed before these runs is listed in 9.2. No test is skipped or marked to fail (`@Disabled`,
 `.skip`, `.only`, `fixme`: none).
 
 ## 9. Real defects found by the tests
-Only defects with a failing test or recorded finding and a fixing commit.
+Only defects with a failing test or recorded finding and a fixing commit. All defects, including those of the
+PetClinic system test and of 2026-12-03, are in [`qa/06-defect-log.md`](qa/06-defect-log.md) (DEF-08 to DEF-17 are
+the rows below).
 
 ### 9.1 Defects in the product
 | # | Defect | Found by | Fix |
@@ -179,7 +188,7 @@ University criterion "Automated tests: unit and integration tests, coverage cont
 | Integration: constraints, triggers, `complete_analysis_run`, views, masking | `ConstraintsIT`, `DatabaseLogicIT`, `DatabaseRulesIT` | #117 |
 | Integration: roles and column privileges | `DatabasePrivilegesIT`, `DatabaseAccountIT`, `DatabaseRulesIT` | #117 |
 | API: validation and error format | `ProjectApiValidationTest`, `AnalysisApiValidationTest`, `IngestControllerTest` | #118 / #129 |
-| API: 401/403 per role (UX spec 3.3) | `RoleAccessMatrixTest` (18 actions x 5 roles), `EndpointSecurityTest` | #118 / #129 |
+| API: 401/403 per role (UX spec 3.3) | `ActionTest`, `MethodSecurityIT` (10 actions x 4 roles), `ProjectAndUserRoleMatrixIT` in `qopt-api` (before step B11: `RoleAccessMatrixTest`, 18 actions x 5 roles, in `qopt-platform`) | #118 / #129 |
 | Starter configuration | `QoptAutoConfigurationTest`, `QoptAutoConfigurationConditionsTest`, `QoptStarterIT` | #119 / #131 |
 | Asynchronous workflow | `VerificationWorkflowIT`, `VerificationWorkerTest` (ADR 0012) | #119 / #131 |
 | UI component tests | `qopt-web/src/**/*.test.ts(x)` (32 files) | #123 / #130 |

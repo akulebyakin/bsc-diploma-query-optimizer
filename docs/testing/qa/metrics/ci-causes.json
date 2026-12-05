@@ -1,0 +1,18 @@
+{
+ "_about": "Cause of each red ci run on main, classified by hand from the job logs (gh run view --log-failed) or from LOG.md. infra = only environment causes (runner, secret, external service, base image); code = product defect; test = test or test-data defect; mixed = several kinds; unclassified = log not analysed or no longer available. Read by qa-metrics.py report.",
+ "47006614567": {"class": "mixed", "defects": ["DEF-18", "DEF-19", "DEF-20", "DEF-21", "DEF-22"], "evidence": "job logs read on 2026-12-03: Sonar gate 3 bugs; 12 visual diffs; Trivy HIGH; NVD key empty"},
+ "46729334968": {"class": "unclassified", "defects": [], "evidence": "11 h 20 min run with 6 failed jobs; logs not analysed"},
+ "46687486514": {"class": "infra", "defects": ["DEF-23"], "evidence": "java job: build success, then sonar-gate.sh exit 2, no SonarQube server"},
+ "46678024443": {"class": "infra", "defects": ["DEF-23"], "evidence": "java job: sonar-gate.sh exit 2, no SonarQube server"},
+ "46502191748": {"class": "unclassified", "defects": [], "evidence": "gh run view --log-failed: log not found"},
+ "46456679995": {"class": "mixed", "defects": [], "evidence": "LOG.md 2026-11-30: IngestIT row count (test) and 26 gitleaks history findings (scan configuration)"},
+ "46414451810": {"class": "mixed", "defects": ["DEF-20"], "evidence": "LOG.md 2026-11-30: adaptive UI fails on iphone-15 for SCR-09; gitleaks history findings"},
+ "46410329403": {"class": "mixed", "defects": [], "evidence": "LOG.md 2026-11-30: system job port 28190 allocated on hetzner-ci-2 (environment); gitleaks history findings"},
+ "46398731547": {"class": "mixed", "defects": [], "evidence": "as 46410329403"},
+ "46394902093": {"class": "mixed", "defects": [], "evidence": "as 46410329403"},
+ "46386449398": {"class": "mixed", "defects": [], "evidence": "LOG.md 2026-11-30: IngestIT row count; gitleaks history findings"},
+ "46386408346": {"class": "mixed", "defects": [], "evidence": "as 46410329403"},
+ "46378527242": {"class": "mixed", "defects": [], "evidence": "as 46410329403"},
+ "46374859155": {"class": "mixed", "defects": [], "evidence": "LOG.md 2026-11-30: IngestIT row count; gitleaks history findings"},
+ "46273927805": {"class": "mixed", "defects": [], "evidence": "as 46410329403"}
+}

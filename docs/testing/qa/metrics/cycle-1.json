@@ -1,0 +1,338 @@
+{
+ "cycle": 1,
+ "label": "main as is",
+ "commit": "4ac0a48",
+ "date": "2026-12-03",
+ "durationsSeconds": {
+  "java": 934,
+  "vitest": 17,
+  "playwright": 123,
+  "systemTest": 89,
+  "imageBuild": 193,
+  "newman": 19
+ },
+ "java": {
+  "qopt-protocol": {
+   "unit": {
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 0.1,
+    "classes": 1,
+    "failed": []
+   }
+  },
+  "qopt-collector-core": {
+   "unit": {
+    "tests": 51,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 3.8,
+    "classes": 7,
+    "failed": []
+   }
+  },
+  "qopt-spring-boot3-starter": {
+   "unit": {
+    "tests": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 2.2,
+    "classes": 2,
+    "failed": []
+   },
+   "integration": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 14.7,
+    "classes": 1,
+    "failed": []
+   }
+  },
+  "qopt-spring-boot4-starter": {
+   "unit": {
+    "tests": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 2.5,
+    "classes": 2,
+    "failed": []
+   },
+   "integration": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 20.9,
+    "classes": 1,
+    "failed": []
+   }
+  },
+  "qopt-verdict": {
+   "unit": {
+    "tests": 89,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 8.0,
+    "classes": 10,
+    "failed": []
+   }
+  },
+  "qopt-replay": {
+   "unit": {
+    "tests": 170,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 5.3,
+    "classes": 13,
+    "failed": []
+   },
+   "integration": {
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 145.2,
+    "classes": 1,
+    "failed": []
+   }
+  },
+  "qopt-scenario": {
+   "unit": {
+    "tests": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 0.5,
+    "classes": 2,
+    "failed": []
+   },
+   "integration": {
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 46.4,
+    "classes": 1,
+    "failed": []
+   }
+  },
+  "qopt-service-commons": {
+   "unit": {
+    "tests": 102,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 6.8,
+    "classes": 9,
+    "failed": []
+   }
+  },
+  "qopt-migrate": {
+   "unit": {
+    "tests": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 1.1,
+    "classes": 5,
+    "failed": []
+   },
+   "integration": {
+    "tests": 247,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 108.0,
+    "classes": 9,
+    "failed": []
+   }
+  },
+  "qopt-ingest": {
+   "unit": {
+    "tests": 47,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 3.8,
+    "classes": 11,
+    "failed": []
+   },
+   "integration": {
+    "tests": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 30.0,
+    "classes": 3,
+    "failed": []
+   }
+  },
+  "qopt-api": {
+   "unit": {
+    "tests": 259,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 9.2,
+    "classes": 42,
+    "failed": []
+   },
+   "integration": {
+    "tests": 360,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 125.3,
+    "classes": 29,
+    "failed": []
+   }
+  },
+  "qopt-worker": {
+   "unit": {
+    "tests": 207,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 4.6,
+    "classes": 27,
+    "failed": []
+   },
+   "integration": {
+    "tests": 44,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time": 282.4,
+    "classes": 14,
+    "failed": []
+   }
+  }
+ },
+ "jacoco": {
+  "qopt-coverage/qopt-api": {
+   "lines": 0.9783,
+   "linesCovered": 2666,
+   "linesTotal": 2725,
+   "branches": 0.8549
+  },
+  "qopt-coverage/qopt-collector-core": {
+   "lines": 0.9206,
+   "linesCovered": 568,
+   "linesTotal": 617,
+   "branches": 0.8161
+  },
+  "qopt-coverage/qopt-ingest": {
+   "lines": 0.9664,
+   "linesCovered": 374,
+   "linesTotal": 387,
+   "branches": 0.8909
+  },
+  "qopt-coverage/qopt-migrate": {
+   "lines": 0.9672,
+   "linesCovered": 59,
+   "linesTotal": 61,
+   "branches": 1.0
+  },
+  "qopt-coverage/qopt-protocol": {
+   "lines": 0.9767,
+   "linesCovered": 42,
+   "linesTotal": 43,
+   "branches": 0.9444
+  },
+  "qopt-coverage/qopt-replay": {
+   "lines": 0.9358,
+   "linesCovered": 1180,
+   "linesTotal": 1261,
+   "branches": 0.9051
+  },
+  "qopt-coverage/qopt-scenario": {
+   "lines": 0.9086,
+   "linesCovered": 169,
+   "linesTotal": 186,
+   "branches": 0.7857
+  },
+  "qopt-coverage/qopt-service-commons": {
+   "lines": 0.9867,
+   "linesCovered": 148,
+   "linesTotal": 150,
+   "branches": 0.975
+  },
+  "qopt-coverage/qopt-spring-boot3-starter": {
+   "lines": 0.8062,
+   "linesCovered": 104,
+   "linesTotal": 129,
+   "branches": 0.7083
+  },
+  "qopt-coverage/qopt-spring-boot4-starter": {
+   "lines": 0.8062,
+   "linesCovered": 104,
+   "linesTotal": 129,
+   "branches": 0.7083
+  },
+  "qopt-coverage/qopt-verdict": {
+   "lines": 1.0,
+   "linesCovered": 181,
+   "linesTotal": 181,
+   "branches": 0.9891
+  },
+  "qopt-coverage/qopt-worker": {
+   "lines": 0.9536,
+   "linesCovered": 1807,
+   "linesTotal": 1895,
+   "branches": 0.8667
+  },
+  "total": {
+   "lines": 0.9534,
+   "linesCovered": 7402,
+   "linesTotal": 7764,
+   "branches": 0.8661
+  }
+ },
+ "webCoverage": {
+  "lines": 0.984,
+  "branches": 0.9295,
+  "linesCovered": 6403,
+  "linesTotal": 6507
+ },
+ "vitest": {
+  "files": 43,
+  "tests": 500,
+  "failed": 0
+ },
+ "playwright": {
+  "passed": 202,
+  "failed": 0,
+  "flaky": 0,
+  "skipped": 415,
+  "seconds": 122.8
+ },
+ "system": {
+  "passed": 3,
+  "failed": 1
+ },
+ "newman": {
+  "requests": 64,
+  "requestsFailed": 0,
+  "distinctRequests": 58,
+  "assertions": 232,
+  "assertionsFailed": 0,
+  "seconds": 18.8
+ },
+ "systemNotRun": 3,
+ "systemNote": "failed on this host only (DEF-25); CI job system passed on main in run 47006614567",
+ "trivy": {
+  "images": 5,
+  "withFixableHigh": 5,
+  "critical": 0
+ },
+ "javaNote": "Maven ran next to the web suite (shared CPU)"
+}

@@ -284,6 +284,31 @@ class SuggestionsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.status").value("UNVERIFIED"));
     }
 
+    /**
+     * Boundary values of the reject reason (contract: at most 500 characters, REJECT needs at least 10 after
+     * trimming; V-10, V-11): 9 characters padded with spaces is too short, exactly 10 and exactly 500 are accepted.
+     */
+    @Test
+    void rejectReasonBoundariesCountTheTrimmedText() throws Exception {
+        Project p = FIXTURES.project("DONE");
+        long ten = FIXTURES.indexSuggestion(p, FIXTURES.problem(p, "FULL_SCAN", "select 1", 1, 0.1), "Index ten");
+        long fiveHundred = FIXTURES.indexSuggestion(p, FIXTURES.problem(p, "FULL_SCAN", "select 2", 1, 0.1),
+                "Index five hundred");
+
+        mvc.perform(decide(ten, leadId, decision("REJECT", "   " + "n".repeat(9) + "   ", "UNVERIFIED")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("TOO_SHORT"));
+        assertThat(FIXTURES.status(ten)).isEqualTo("UNVERIFIED");
+
+        mvc.perform(decide(ten, leadId, decision("REJECT", "t".repeat(10), "UNVERIFIED")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
+        mvc.perform(decide(fiveHundred, leadId, decision("REJECT", "f".repeat(500), "UNVERIFIED")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
+    }
+
     @Test
     void acceptNeedsTheVerdictImprovesOfTheLatestFinishedVerification() throws Exception {
         Project p = FIXTURES.project("DONE");

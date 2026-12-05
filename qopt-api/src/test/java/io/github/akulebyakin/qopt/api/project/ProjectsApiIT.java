@@ -174,6 +174,19 @@ class ProjectsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fieldErrors[0].code").value("TOO_LONG"));
     }
 
+    /** Boundary values of the name (contract: 1 to 100 characters after stripping; V-04, V-05). */
+    @Test
+    void aNameOfExactly100CharactersIsAccepted() throws Exception {
+        String hundred = "n".repeat(64) + UUID.randomUUID().toString().substring(0, 36);
+        mvc.perform(registerRequest(hundred).with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.project.name").value(hundred));
+        String one = UUID.randomUUID().toString().substring(0, 1);
+        mvc.perform(registerRequest(" " + one + " ").with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.project.name").value(one));
+    }
+
     @Test
     void onlyAnAdministratorMayRegister() throws Exception {
         for (PlatformRole role : List.of(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)) {

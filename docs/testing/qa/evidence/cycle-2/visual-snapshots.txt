@@ -1,0 +1,35 @@
+# Visual snapshots (e2e/adaptive/visual.spec.ts) in mcr.microsoft.com/playwright:v1.65.1-noble on colima (aarch64)
+## against the references of main (before DEF-20 fix)
+      - Expected an image 393px by 1255px, received 393px by 1435px. 12267 pixels (ratio 0.03 of all image pixels) are different.
+      - Expected an image 393px by 1255px, received 393px by 1435px. 78761 pixels (ratio 0.14 of all image pixels) are different.
+      - Expected an image 393px by 1561px, received 393px by 1541px. 31185 pixels (ratio 0.06 of all image pixels) are different.
+      - Expected an image 393px by 1561px, received 393px by 1541px. 38900 pixels (ratio 0.07 of all image pixels) are different.
+      - Expected an image 834px by 1459px, received 834px by 1439px. 47586 pixels (ratio 0.04 of all image pixels) are different.
+      - Expected an image 834px by 1459px, received 834px by 1439px. 64245 pixels (ratio 0.06 of all image pixels) are different.
+      Expected an image 393px by 1255px, received 393px by 1435px. 12267 pixels (ratio 0.03 of all image pixels) are different.
+      Expected an image 393px by 1255px, received 393px by 1435px. 78761 pixels (ratio 0.14 of all image pixels) are different.
+      Expected an image 393px by 1561px, received 393px by 1541px. 31185 pixels (ratio 0.06 of all image pixels) are different.
+      Expected an image 393px by 1561px, received 393px by 1541px. 38900 pixels (ratio 0.07 of all image pixels) are different.
+      Expected an image 834px by 1459px, received 834px by 1439px. 47586 pixels (ratio 0.04 of all image pixels) are different.
+      Expected an image 834px by 1459px, received 834px by 1439px. 64245 pixels (ratio 0.06 of all image pixels) are different.
+    Error: expect(page).toHaveScreenshot(expected) failed
+  1) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in light 
+  10) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in dark 
+  11) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in dark 
+  112 skipped
+  12) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in dark 
+  13) [desktop-1440] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in light 
+  14 failed
+  14) [desktop-1440] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in dark 
+  2) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in light 
+  28 passed (1.2m)
+  3) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in light 
+  4) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in dark 
+  5) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in dark 
+  6) [iphone-15] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in dark 
+  7) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-07 Verify suggestion looks as approved in light 
+  8) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Verification result looks as approved in light 
+  9) [ipad] › e2e/adaptive/visual.spec.ts:14:5 › SCR-09 Decision (Reject dialog) looks as approved in light 
+## after --update-snapshots=changed (commit 3975617)
+  112 skipped
+  42 passed (1.4m)

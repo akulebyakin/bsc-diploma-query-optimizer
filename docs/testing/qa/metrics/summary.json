@@ -1,0 +1,417 @@
+{
+ "generated": "2026-12-03T15:47Z",
+ "linesOfCode": {
+  "java": 22663,
+  "web": 8119,
+  "total": 30782
+ },
+ "cycles": {
+  "0": {
+   "suites": {
+    "manual": {
+     "executed": 19,
+     "failed": 8,
+     "skipped": 41
+    }
+   },
+   "executed": 19,
+   "failed": 8,
+   "passed": 11,
+   "passRate": 0.5789,
+   "label": "PetClinic exploratory system test (recorded)",
+   "commit": "00b68ef",
+   "durationsSeconds": {}
+  },
+  "1": {
+   "suites": {
+    "java-unit": {
+     "executed": 996,
+     "failed": 0,
+     "skipped": 0,
+     "seconds": 47.9
+    },
+    "java-integration": {
+     "executed": 671,
+     "failed": 0,
+     "skipped": 0,
+     "seconds": 772.9
+    },
+    "web-component": {
+     "executed": 500,
+     "failed": 0,
+     "skipped": 0
+    },
+    "web-e2e": {
+     "executed": 202,
+     "failed": 0,
+     "skipped": 415,
+     "flaky": 0,
+     "seconds": 122.8
+    },
+    "system": {
+     "executed": 4,
+     "failed": 1,
+     "skipped": 0
+    },
+    "api-collection": {
+     "executed": 232,
+     "failed": 0,
+     "skipped": 0,
+     "seconds": 18.8
+    }
+   },
+   "executed": 2605,
+   "failed": 1,
+   "passed": 2604,
+   "passRate": 0.9996,
+   "label": "main as is",
+   "commit": "4ac0a48",
+   "durationsSeconds": {
+    "java": 934,
+    "vitest": 17,
+    "playwright": 123,
+    "systemTest": 89,
+    "imageBuild": 193,
+    "newman": 19
+   }
+  },
+  "2": {
+   "suites": {
+    "java-unit": {
+     "executed": 997,
+     "failed": 0,
+     "skipped": 0,
+     "seconds": 48.50000000000001
+    },
+    "java-integration": {
+     "executed": 687,
+     "failed": 0,
+     "skipped": 0,
+     "seconds": 527.4000000000001
+    },
+    "web-component": {
+     "executed": 501,
+     "failed": 0,
+     "skipped": 0
+    },
+    "web-e2e": {
+     "executed": 202,
+     "failed": 0,
+     "skipped": 415,
+     "flaky": 0,
+     "seconds": 121.7
+    },
+    "api-collection": {
+     "executed": 232,
+     "failed": 0,
+     "skipped": 0,
+     "seconds": 19.2
+    },
+    "manual": {
+     "executed": 58,
+     "failed": 1,
+     "skipped": 2
+    }
+   },
+   "executed": 2677,
+   "failed": 1,
+   "passed": 2676,
+   "passRate": 0.9996,
+   "label": "this branch after fixes",
+   "commit": "d945579",
+   "durationsSeconds": {
+    "java": 672,
+    "vitest": 17,
+    "playwright": 122,
+    "newman": 19,
+    "pit": 164,
+    "imageBuild": 51
+   }
+  }
+ },
+ "coverage": {
+  "0": {
+   "java": null,
+   "web": null
+  },
+  "1": {
+   "java": {
+    "lines": 0.9534,
+    "linesCovered": 7402,
+    "linesTotal": 7764,
+    "branches": 0.8661
+   },
+   "web": {
+    "lines": 0.984,
+    "branches": 0.9295,
+    "linesCovered": 6403,
+    "linesTotal": 6507
+   }
+  },
+  "2": {
+   "java": {
+    "lines": 0.9535,
+    "linesCovered": 7403,
+    "linesTotal": 7764,
+    "branches": 0.8664
+   },
+   "web": {
+    "lines": 0.9838,
+    "branches": 0.9304,
+    "linesCovered": 6402,
+    "linesTotal": 6507
+   }
+  }
+ },
+ "mutation": {
+  "2": {
+   "qopt-verdict": {
+    "mutations": 200,
+    "killed": 198,
+    "noCoverage": 0,
+    "score": 0.99,
+    "strength": 0.99
+   },
+   "qopt-replay": {
+    "mutations": 683,
+    "killed": 667,
+    "noCoverage": 0,
+    "score": 0.9766,
+    "strength": 0.9766
+   },
+   "qopt-worker": {
+    "mutations": 347,
+    "killed": 331,
+    "noCoverage": 0,
+    "score": 0.9539,
+    "strength": 0.9539
+   }
+  }
+ },
+ "defects": {
+  "total": 26,
+  "product": 17,
+  "byType": {
+   "documentation": 1,
+   "environment": 4,
+   "product": 17,
+   "test": 4
+  },
+  "bySeverity": {
+   "Critical": 1,
+   "Major": 9,
+   "Minor": 15,
+   "Trivial": 1
+  },
+  "byStatus": {
+   "Closed": 22,
+   "Open": 4
+  },
+  "byStage": {
+   "post-merge": 6,
+   "pre-merge": 10,
+   "system": 10
+  },
+  "byRisk": {
+   "R01": 1,
+   "R02": 2,
+   "R04": 2,
+   "R05": 1,
+   "R07": 1,
+   "R08": 1,
+   "R09": 5,
+   "R11": 2,
+   "R12": 3,
+   "R13": 3,
+   "R15": 5
+  },
+  "productBySeverity": {
+   "Critical": 1,
+   "Major": 6,
+   "Minor": 9,
+   "Trivial": 1
+  },
+  "densityPerKloc": 0.552,
+  "leakagePreMerge": 0.5882,
+  "leakedProduct": [
+   "DEF-01",
+   "DEF-02",
+   "DEF-03",
+   "DEF-04",
+   "DEF-05",
+   "DEF-06",
+   "DEF-07",
+   "DEF-18",
+   "DEF-19",
+   "DEF-26"
+  ],
+  "closedShare": 0.8462
+ },
+ "catalogue": {
+  "cases": 60,
+  "byPriority": {
+   "P1": 23,
+   "P2": 26,
+   "P3": 9,
+   "P4": 2
+  },
+  "byResult": {
+   "PASS": 57,
+   "FAIL": 1,
+   "BLOCKED": 0,
+   "NOT EXECUTED": 2
+  },
+  "automated": 60,
+  "cycle0": {
+   "PASS": 11,
+   "FAIL": 8
+  },
+  "executedShare": 0.9667,
+  "passRate": 0.9828
+ },
+ "riskPriorities": {
+  "P1": {
+   "risks": 6,
+   "defects": 6,
+   "productMajorOrWorse": 3,
+   "cases": 23
+  },
+  "P2": {
+   "risks": 5,
+   "defects": 14,
+   "productMajorOrWorse": 3,
+   "cases": 26
+  },
+  "P3": {
+   "risks": 3,
+   "defects": 3,
+   "productMajorOrWorse": 1,
+   "cases": 9
+  },
+  "P4": {
+   "risks": 1,
+   "defects": 3,
+   "productMajorOrWorse": 0,
+   "cases": 2
+  }
+ },
+ "traceability": {
+  "all": {
+   "total": 34,
+   "withCases": 24,
+   "withAutomated": 27,
+   "passed": 20
+  },
+  "must": {
+   "total": 12,
+   "withCases": 12,
+   "withAutomated": 12,
+   "passed": 12
+  },
+  "nfr": {
+   "total": 7,
+   "withCases": 6,
+   "withAutomated": 6,
+   "passed": 4
+  },
+  "uncovered": [
+   "US1.3",
+   "US2.3",
+   "US3.3",
+   "US3.4",
+   "US4.3",
+   "US4.4",
+   "US5.4",
+   "US5.5",
+   "US6.1",
+   "NFR1"
+  ]
+ },
+ "ci": {
+  "runs": 28,
+  "success": 4,
+  "code": 0,
+  "test": 0,
+  "mixed": 11,
+  "infra": 2,
+  "unclassified": 2,
+  "cancelled": 9,
+  "lastGreen": 46486622580,
+  "lastRed": 47006614567,
+  "medianMinutes": 39.0
+ },
+ "k6": [
+  {
+   "run": "2026-11-25T1042Z-vt-on",
+   "mode": "on",
+   "phase": "ingest",
+   "p95": 71.0,
+   "median": 35.5,
+   "requests": 71312,
+   "errorRate": 0
+  },
+  {
+   "run": "2026-11-25T1042Z-vt-on",
+   "mode": "on",
+   "phase": "reads",
+   "p95": 34.2,
+   "median": 14.4,
+   "requests": 167983,
+   "errorRate": 0
+  },
+  {
+   "run": "2026-11-25T1042Z-vt-on",
+   "mode": "on",
+   "phase": "stress-ingest",
+   "p95": 485.6,
+   "median": 284.8,
+   "requests": 175850,
+   "errorRate": 0.015678134773955077
+  },
+  {
+   "run": "2026-11-25T1042Z-vt-on",
+   "mode": "on",
+   "phase": "stress-reads",
+   "p95": 656.2,
+   "median": 101.7,
+   "requests": 457619,
+   "errorRate": 0
+  },
+  {
+   "run": "2026-11-25T1104Z-vt-off",
+   "mode": "off",
+   "phase": "ingest",
+   "p95": 67.7,
+   "median": 30.3,
+   "requests": 81256,
+   "errorRate": 0
+  },
+  {
+   "run": "2026-11-25T1104Z-vt-off",
+   "mode": "off",
+   "phase": "reads",
+   "p95": 38.0,
+   "median": 14.7,
+   "requests": 161506,
+   "errorRate": 0
+  },
+  {
+   "run": "2026-11-25T1104Z-vt-off",
+   "mode": "off",
+   "phase": "stress-ingest",
+   "p95": 366.8,
+   "median": 144.1,
+   "requests": 99263,
+   "errorRate": 0.01166597825977454
+  },
+  {
+   "run": "2026-11-25T1104Z-vt-off",
+   "mode": "off",
+   "phase": "stress-reads",
+   "p95": 450.0,
+   "median": 106.9,
+   "requests": 348434,
+   "errorRate": 0.017624571654890165
+  }
+ ]
+}

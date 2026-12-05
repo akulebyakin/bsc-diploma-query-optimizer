@@ -113,6 +113,15 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Three full runs in a row without failures (#126; `docs/testing/strategy.md` section 8)
 - [ ] Owner: merge the testing pull requests; resolve GitHub Actions billing so CI runs on GitHub
 
+## Testing criterion "Qualitative or Quantitative Testing" (materials to the expert by 2026-12-04; `docs/testing/qa/`)
+- [x] Step 0: red `main` diagnosed with run ids; Sonar findings fixed (DEF-18, DEF-19), visual references remade (DEF-20); environment causes recorded (DEF-21 base images, DEF-22 NVD key)
+- [x] Test plan with risks and entry/exit criteria, traceability, 60 test cases with a validator, test design (EP, BVA, decision tables, state transitions; 17 test inputs added)
+- [x] Cycles 1 and 2 run and reported; retest of E2E-1..7 on `main` (7 of 7 passed); defect log DEF-01..DEF-26; metrics script, charts, dashboard
+- [x] Postman/Newman collection of the API on the compose stack (58 requests, 232 assertions per pass)
+- [x] Heuristic evaluation and SC2 walkthrough (DEF-26 fixed, UX-01..UX-07 proposed); methods comparison; technical report; criterion mapping
+- [ ] Owner: merge the pull request; set `NVD_API_KEY` (DEF-22); decide on the base image update (DEF-21); writing role aligns `docs/ux` with ADR 0021 (DEF-24); decide on UX-06
+- [ ] Not done: usability test with participants (UX spec section 9), a chartered exploratory session, load test rerun, NFR1 measurement
+
 ## Adaptive UI criterion (materials due 2026-11-25; issues with label `adaptive-ui`, #142-#149)
 - [x] ADR 0014, breakpoints shared by Figma and code (#142)
 - [x] Relative units, fluid type, container queries (#143); useDevice and SCR-16 Display settings (#144)

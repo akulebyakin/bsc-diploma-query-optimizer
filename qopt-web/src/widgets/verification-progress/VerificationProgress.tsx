@@ -75,6 +75,8 @@ export function VerificationProgress({
     );
   }
 
+  // queuePosition 1 = the next job of the worker (contract), so the jobs ahead are one fewer
+  const ahead = Math.max(0, (v.queuePosition ?? 1) - 1);
   const percent =
     v.status === 'RUNNING' && step
       ? Math.min(100, Math.round(((step - 1) / 4) * 100 + ((v.run ?? 0) / Math.max(1, v.repetitions)) * 25))
@@ -87,8 +89,7 @@ export function VerificationProgress({
       {v.status === 'QUEUED' ? (
         <p className={styles.queued}>
           <Icon name="loader-circle" />
-          Waiting for a free worker. {v.queuePosition ?? 1} verification
-          {(v.queuePosition ?? 1) === 1 ? '' : 's'} ahead.
+          Waiting for a free worker. {ahead} verification{ahead === 1 ? '' : 's'} ahead.
         </p>
       ) : (
         <>

@@ -1,0 +1,14 @@
+# Trivy (aquasec/trivy:0.76.1) via scripts/ci/scan-images.sh, images of main 4ac0a48
+qopt-api:4ac0a480c3a9 (alpine 3.24.4)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+qopt-ingest:4ac0a480c3a9 (alpine 3.24.4)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+qopt-worker:4ac0a480c3a9 (alpine 3.24.4)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+Total: 1 (HIGH: 1, CRITICAL: 0)
+qopt-migrate:4ac0a480c3a9 (alpine 3.24.4)
+Total: 9 (HIGH: 9, CRITICAL: 0)
+qopt-web:4ac0a480c3a9 (alpine 3.24.4)
+Total: 7 (HIGH: 7, CRITICAL: 0)
+images with HIGH or CRITICAL findings that have a fix: qopt-api:4ac0a480c3a9 qopt-ingest:4ac0a480c3a9 qopt-worker:4ac0a480c3a9 qopt-migrate:4ac0a480c3a9 qopt-web:4ac0a480c3a9
+exit 1

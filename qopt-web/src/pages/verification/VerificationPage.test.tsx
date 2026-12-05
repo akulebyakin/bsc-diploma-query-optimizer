@@ -156,11 +156,14 @@ describe('VerificationPage: progress (SCR-08)', () => {
     );
     renderApp('/projects/1/suggestions/206/verify', { as: 'developer@example.org' });
     await user.click(await screen.findByRole('button', { name: 'Start verification' }));
-    expect(await screen.findByText(/Waiting for a free worker\. 1 verification ahead\./)).toBeInTheDocument();
+    // the mock answers queuePosition 1: the next job, none ahead (contract)
+    expect(
+      await screen.findByText(/Waiting for a free worker\. 0 verifications ahead\./),
+    ).toBeInTheDocument();
     // The page sets the title in an effect after the queued state is rendered: wait for it, then check the page is
     // still queued at that moment.
     await waitFor(() => expect(document.title).toBe('Verification progress - Query Optimizer'));
-    expect(screen.getByText(/Waiting for a free worker\. 1 verification ahead\./)).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for a free worker\. 0 verifications ahead\./)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel verification' }));
     const dialog = screen.getByRole('dialog', { name: 'Cancel this verification?' });
@@ -178,11 +181,17 @@ describe('VerificationPage: progress (SCR-08)', () => {
     const user = userEvent.setup();
     serve(verification({ status: 'QUEUED', queuePosition: 3 }));
     renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
-    expect(await screen.findByText(/3 verifications ahead\./)).toBeInTheDocument();
+    expect(await screen.findByText(/2 verifications ahead\./)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel verification' }));
     await user.click(screen.getByRole('button', { name: 'Keep running' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText(/3 verifications ahead\./)).toBeInTheDocument();
+    expect(screen.getByText(/2 verifications ahead\./)).toBeInTheDocument();
+  });
+
+  it('counts the jobs ahead from the queue position, where 1 is the next job (contract)', async () => {
+    serve(verification({ status: 'QUEUED', queuePosition: 2 }));
+    renderApp('/projects/1/verifications/500', { as: 'developer@example.org' });
+    expect(await screen.findByText(/Waiting for a free worker\. 1 verification ahead\./)).toBeInTheDocument();
   });
 
   it('shows the current step, the run and the time left of a running verification', async () => {

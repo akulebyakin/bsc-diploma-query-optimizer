@@ -1,0 +1,10 @@
+# PIT 1.30.2, cycle 2: ./mvnw -B -ntp -pl qopt-verdict,qopt-replay,qopt-worker -am test-compile org.pitest:pitest-maven:mutationCoverage
+>> Generated 200 mutations Killed 198 (99%)
+>> Ran 506 tests (2.53 tests per mutation)
+>> Generated 683 mutations Killed 667 (98%)
+>> Ran 2590 tests (3.79 tests per mutation)
+>> Generated 347 mutations Killed 331 (95%)
+>> Ran 996 tests (2.87 tests per mutation)
+[INFO] BUILD SUCCESS
+[INFO] Total time:  02:43 min
+exit 0 seconds 164

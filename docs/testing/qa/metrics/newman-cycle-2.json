@@ -1,0 +1,1852 @@
+{
+ "commit": "b3d1c8e5327feb806444a8ea5ce60a2a919be515 (working tree with changes)",
+ "images": "b3d1c8e5327f-dirty",
+ "started": "2026-12-03T15:40:39Z",
+ "newman": "6.2.1",
+ "requests": {
+  "total": 64,
+  "pending": 0,
+  "failed": 0
+ },
+ "assertions": {
+  "total": 232,
+  "pending": 0,
+  "failed": 0
+ },
+ "testScripts": {
+  "total": 126,
+  "pending": 0,
+  "failed": 0
+ },
+ "distinctRequests": 58,
+ "durationMs": 19198,
+ "responseAverageMs": 34.67187500000001,
+ "failures": [],
+ "executions": [
+  {
+   "folder": "Auth",
+   "name": "Token: client credentials of qopt-scripts",
+   "method": "POST",
+   "path": "/realms/qopt/protocol/openid-connect/token",
+   "status": 200,
+   "responseTimeMs": 10,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: Bearer type",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: an access token is issued",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: lifetime 300 s (realm setting)",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Auth",
+   "name": "Token: client credentials of qopt-scripts",
+   "method": "POST",
+   "path": "/realms/qopt/protocol/openid-connect/token",
+   "status": 200,
+   "responseTimeMs": 10,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: Bearer type",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: an access token is issued",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "token: lifetime 300 s (realm setting)",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Auth",
+   "name": "Projects without credentials",
+   "method": "GET",
+   "path": "/api/v1/projects",
+   "status": 401,
+   "responseTimeMs": 26,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "401 UNAUTHENTICATED: status 401",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "401 UNAUTHENTICATED: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "401 UNAUTHENTICATED: code UNAUTHENTICATED",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Auth",
+   "name": "Projects with a token that is not one",
+   "method": "GET",
+   "path": "/api/v1/projects",
+   "status": 401,
+   "responseTimeMs": 8,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "401 bad token: status 401",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "401 bad token: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "401 bad token: code UNAUTHENTICATED",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Auth",
+   "name": "Users: script client is forbidden",
+   "method": "GET",
+   "path": "/api/v1/users",
+   "status": 403,
+   "responseTimeMs": 167,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 FORBIDDEN: status 403",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 FORBIDDEN: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 FORBIDDEN: code FORBIDDEN",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Auth",
+   "name": "Register project: script client is forbidden",
+   "method": "POST",
+   "path": "/api/v1/projects",
+   "status": 403,
+   "responseTimeMs": 53,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 register: status 403",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 register: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 register: code FORBIDDEN",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Auth",
+   "name": "New access key: script client is forbidden",
+   "method": "POST",
+   "path": "/api/v1/projects/1/access-key",
+   "status": 403,
+   "responseTimeMs": 13,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 access key: status 403",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 access key: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 access key: code FORBIDDEN",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Projects",
+   "name": "List projects",
+   "method": "GET",
+   "path": "/api/v1/projects",
+   "status": 200,
+   "responseTimeMs": 38,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "projects: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "projects: the seeded project is listed",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "projects: required fields of ProjectSummary",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Projects",
+   "name": "Project",
+   "method": "GET",
+   "path": "/api/v1/projects/1",
+   "status": 200,
+   "responseTimeMs": 16,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "project: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "project: id is the seeded one",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Projects",
+   "name": "Unknown project",
+   "method": "GET",
+   "path": "/api/v1/projects/999999999",
+   "status": 404,
+   "responseTimeMs": 17,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 project: status 404",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 project: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 project: code NOT_FOUND",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Projects",
+   "name": "Project id that is not a number",
+   "method": "GET",
+   "path": "/api/v1/projects/abc",
+   "status": 422,
+   "responseTimeMs": 19,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "422 path id: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "422 path id: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "422 path id: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Snapshots",
+   "name": "Register the database copy",
+   "method": "POST",
+   "path": "/api/v1/projects/1/snapshots",
+   "status": 201,
+   "responseTimeMs": 58,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "snapshot: status 201",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "snapshot: file name echoed",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "snapshot: PostgreSQL 18 dump",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Snapshots",
+   "name": "Same copy again",
+   "method": "POST",
+   "path": "/api/v1/projects/1/snapshots",
+   "status": 409,
+   "responseTimeMs": 21,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 same copy: status 409",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 same copy: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 same copy: code SNAPSHOT_EXISTS",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Snapshots",
+   "name": "A file that is not in the folder",
+   "method": "POST",
+   "path": "/api/v1/projects/1/snapshots",
+   "status": 422,
+   "responseTimeMs": 14,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "422 missing file: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "422 missing file: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "422 missing file: code SNAPSHOT_NOT_IN_FOLDER",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Snapshots",
+   "name": "Copy with a wrong media type",
+   "method": "POST",
+   "path": "/api/v1/projects/1/snapshots",
+   "status": 415,
+   "responseTimeMs": 20,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "415 media type: status 415",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "415 media type: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "415 media type: code UNSUPPORTED_MEDIA_TYPE",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Snapshots",
+   "name": "List copies",
+   "method": "GET",
+   "path": "/api/v1/projects/1/snapshots",
+   "status": 200,
+   "responseTimeMs": 62,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "copies: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "copies: the registered copy is listed",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch without a key",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 401,
+   "responseTimeMs": 93,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "no key: status 401",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch with a wrong key",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 401,
+   "responseTimeMs": 21,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "wrong key: status 401",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch that is not JSON",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 400,
+   "responseTimeMs": 122,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "not JSON: status 400",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch with an unknown field",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 400,
+   "responseTimeMs": 16,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "unknown field: status 400",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch 1 of 5",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 202,
+   "responseTimeMs": 126,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "batch 1: status 202",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch 2 of 5",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 202,
+   "responseTimeMs": 36,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "batch 2: status 202",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch 3 of 5",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 202,
+   "responseTimeMs": 26,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "batch 3: status 202",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch 4 of 5",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 202,
+   "responseTimeMs": 35,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "batch 4: status 202",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Ingest",
+   "name": "Batch 5 of 5",
+   "method": "POST",
+   "path": "/api/v1/ingest/batches",
+   "status": 202,
+   "responseTimeMs": 22,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "batch 5: status 202",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Analysis",
+   "name": "Start an analysis",
+   "method": "POST",
+   "path": "/api/v1/projects/1/analyses",
+   "status": 202,
+   "responseTimeMs": 118,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "analysis: status 202",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "analysis: project id echoed",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Analysis",
+   "name": "Wait for the analysis",
+   "method": "GET",
+   "path": "/api/v1/projects/1/analyses/latest",
+   "status": 404,
+   "responseTimeMs": 34,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Analysis",
+   "name": "Wait for the analysis",
+   "method": "GET",
+   "path": "/api/v1/projects/1/analyses/latest",
+   "status": 200,
+   "responseTimeMs": 26,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "latest analysis: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "latest analysis: at least 3 problems",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "latest analysis: full scan checked on the copy",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "latest analysis: every batch statement counted",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Analysis",
+   "name": "Connection state",
+   "method": "GET",
+   "path": "/api/v1/projects/1/connection",
+   "status": 200,
+   "responseTimeMs": 14,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "connection: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "connection: queries received",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "connection: state RECEIVING",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Analysis",
+   "name": "Endpoints",
+   "method": "GET",
+   "path": "/api/v1/projects/1/endpoints",
+   "status": 200,
+   "responseTimeMs": 25,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "endpoints: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "endpoints: route patterns, not URLs",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "List problems",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 200,
+   "responseTimeMs": 63,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "problems: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "problems: an N+1 and a full scan are found",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "problems: sorted by share of time, descending",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "problems: page object present",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Problems of one endpoint",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 200,
+   "responseTimeMs": 19,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "endpoint filter: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "endpoint filter: only GET /owners/{ownerId}",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Only full scans",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 200,
+   "responseTimeMs": 22,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "full scans: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "full scans: only FULL_SCAN",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "N+1 problem written by the worker (E2E-1)",
+   "method": "GET",
+   "path": "/api/v1/problems/1",
+   "status": 200,
+   "responseTimeMs": 147,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 problem: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 problem: repeat count of the visits query at least 10",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 problem: one N+1 suggestion",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Unknown problem",
+   "method": "GET",
+   "path": "/api/v1/problems/999999999",
+   "status": 404,
+   "responseTimeMs": 16,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 problem: status 404",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 problem: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 problem: code NOT_FOUND",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Page size 0",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 422,
+   "responseTimeMs": 56,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: field error names size",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: field error code OUT_OF_RANGE",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Page size 1",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 200,
+   "responseTimeMs": 29,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size 1: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size 1: one item",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size 1: page size echoed",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Page size 200",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 200,
+   "responseTimeMs": 28,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size 200: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size 200: page size echoed",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Page size 201",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 422,
+   "responseTimeMs": 16,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: field error names size",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "size OUT_OF_RANGE: field error code OUT_OF_RANGE",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Problems",
+   "name": "Page -1",
+   "method": "GET",
+   "path": "/api/v1/projects/1/problems",
+   "status": 422,
+   "responseTimeMs": 14,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "page OUT_OF_RANGE: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "page OUT_OF_RANGE: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "page OUT_OF_RANGE: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "page OUT_OF_RANGE: field error names page",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "page OUT_OF_RANGE: field error code OUT_OF_RANGE",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Suggestions",
+   "name": "N+1 suggestion written by the worker (E2E-1)",
+   "method": "GET",
+   "path": "/api/v1/suggestions/1",
+   "status": 200,
+   "responseTimeMs": 35,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 suggestion: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 suggestion: kind N_PLUS_ONE_FIX, status UNVERIFIED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 suggestion: the change is code, not prose",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Suggestions",
+   "name": "Verification options of the N+1 suggestion (E2E-1)",
+   "method": "GET",
+   "path": "/api/v1/suggestions/1/verification-options",
+   "status": 200,
+   "responseTimeMs": 50,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 options: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "N+1 options: run limits 10 to 50",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Suggestions",
+   "name": "Index suggestions: one per index (E2E-6)",
+   "method": "GET",
+   "path": "/api/v1/projects/1/suggestions",
+   "status": 200,
+   "responseTimeMs": 55,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "index suggestions: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "index suggestions: no two with the same title",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "index suggestions: fewer than the full-scan problems they address",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "index suggestions: a suggestion lists every problem it addresses",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Suggestions",
+   "name": "Wrong status filter",
+   "method": "GET",
+   "path": "/api/v1/projects/1/suggestions",
+   "status": 422,
+   "responseTimeMs": 15,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "status FORMAT: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "status FORMAT: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "status FORMAT: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "status FORMAT: field error names status",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "status FORMAT: field error code FORMAT",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Suggestions",
+   "name": "Decide as script client",
+   "method": "POST",
+   "path": "/api/v1/suggestions/1/decision",
+   "status": 403,
+   "responseTimeMs": 24,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 decide: status 403",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 decide: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "403 decide: code FORBIDDEN",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Count-query problem and its suggestion",
+   "method": "GET",
+   "path": "/api/v1/problems/2",
+   "status": 200,
+   "responseTimeMs": 19,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Count-query problem and its suggestion",
+   "method": "GET",
+   "path": "/api/v1/problems/3",
+   "status": 200,
+   "responseTimeMs": 20,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "count problem: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "count problem: the owner count statement",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "count problem: an index suggestion",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Verification options",
+   "method": "GET",
+   "path": "/api/v1/suggestions/2/verification-options",
+   "status": 200,
+   "responseTimeMs": 20,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "options: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "options: default 10 runs, limits 10 to 50",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "options: a workload with recorded requests",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Runs 9",
+   "method": "POST",
+   "path": "/api/v1/suggestions/2/verifications",
+   "status": 422,
+   "responseTimeMs": 12,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: field error names repetitions",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: field error code OUT_OF_RANGE",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Runs 51",
+   "method": "POST",
+   "path": "/api/v1/suggestions/2/verifications",
+   "status": 422,
+   "responseTimeMs": 9,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: field error names repetitions",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "repetitions OUT_OF_RANGE: field error code OUT_OF_RANGE",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Workload id of another period",
+   "method": "POST",
+   "path": "/api/v1/suggestions/2/verifications",
+   "status": 422,
+   "responseTimeMs": 15,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "workloadId FORMAT: status 422",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "workloadId FORMAT: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "workloadId FORMAT: code VALIDATION_FAILED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "workloadId FORMAT: field error names workloadId",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "workloadId FORMAT: field error code FORMAT",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Start a verification with 10 runs",
+   "method": "POST",
+   "path": "/api/v1/suggestions/2/verifications",
+   "status": 201,
+   "responseTimeMs": 35,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "start: status 201",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "start: status QUEUED",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "start: 10 runs",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Second start while one is active",
+   "method": "POST",
+   "path": "/api/v1/suggestions/2/verifications",
+   "status": 409,
+   "responseTimeMs": 48,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 running: status 409",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 running: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 running: code VERIFICATION_RUNNING",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 running: names the running verification",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Wait for the verification",
+   "method": "GET",
+   "path": "/api/v1/verifications/1",
+   "status": 200,
+   "responseTimeMs": 10,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Wait for the verification",
+   "method": "GET",
+   "path": "/api/v1/verifications/1",
+   "status": 200,
+   "responseTimeMs": 11,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Wait for the verification",
+   "method": "GET",
+   "path": "/api/v1/verifications/1",
+   "status": 200,
+   "responseTimeMs": 9,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Wait for the verification",
+   "method": "GET",
+   "path": "/api/v1/verifications/1",
+   "status": 200,
+   "responseTimeMs": 10,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "verification: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "verification: finished, not refused (E2E-3 retest)",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "verification: has a verdict",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Verification result",
+   "method": "GET",
+   "path": "/api/v1/verifications/1/result",
+   "status": 200,
+   "responseTimeMs": 37,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "result: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "result: interval contains the ratio",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "result: neutral zone [0.95, 1.05] and CV limit 0.10 (ADR 0006)",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "result: 10 measured runs per variant",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "result: median and p95 of both variants",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "result: verdict follows the ADR 0006 rule",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "result: plans before and after recorded",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Verifications of the project",
+   "method": "GET",
+   "path": "/api/v1/projects/1/verifications",
+   "status": 200,
+   "responseTimeMs": 16,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "verifications: status 200",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "verifications: the new one is first (newest first)",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Cancel a finished verification",
+   "method": "PATCH",
+   "path": "/api/v1/verifications/1",
+   "status": 409,
+   "responseTimeMs": 19,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 not cancellable: status 409",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 not cancellable: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "409 not cancellable: code VERIFICATION_NOT_CANCELLABLE",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Verification",
+   "name": "Unknown verification",
+   "method": "GET",
+   "path": "/api/v1/verifications/999999999",
+   "status": 404,
+   "responseTimeMs": 9,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 verification: status 404",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 verification: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "404 verification: code NOT_FOUND",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Errors",
+   "name": "Method not allowed",
+   "method": "DELETE",
+   "path": "/api/v1/projects",
+   "status": 405,
+   "responseTimeMs": 9,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "405: status 405",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "405: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "405: code METHOD_NOT_ALLOWED",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Errors",
+   "name": "Not acceptable",
+   "method": "GET",
+   "path": "/api/v1/projects",
+   "status": 406,
+   "responseTimeMs": 7,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "406: status 406",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "406: no project list in the body",
+     "passed": true,
+     "error": null
+    }
+   ]
+  },
+  {
+   "folder": "Errors",
+   "name": "Malformed JSON body",
+   "method": "POST",
+   "path": "/api/v1/suggestions/2/verifications",
+   "status": 400,
+   "responseTimeMs": 11,
+   "assertions": [
+    {
+     "name": "[all] body leaks no stack trace or exception",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "400 malformed: status 400",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "400 malformed: application/problem+json",
+     "passed": true,
+     "error": null
+    },
+    {
+     "name": "400 malformed: code MALFORMED_REQUEST",
+     "passed": true,
+     "error": null
+    }
+   ]
+  }
+ ]
+}

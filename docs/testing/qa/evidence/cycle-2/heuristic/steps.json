@@ -1,0 +1,69 @@
+{
+ "date": "2026-12-03T15:41:14.827Z",
+ "steps": [
+  {
+   "id": "h01-problems",
+   "what": "SC2.1 Problems of the project, sorted by share of time",
+   "url": "/projects/1/problems",
+   "secondsFromStart": 2,
+   "seconds": 0.8,
+   "text": "Problems Found in queries collected in the last 24 hours in newman-67683 Search problems Endpoint: All Endpoint All GET /owners GET /owners/{ownerId} Type: All Type All Repeated queries (N+1) Full table scan Status: Open Status Open Not found in the latest analysis All Period: 24 hours Period 24 hours 7 days 30 days Problems, sorted by the chosen column Type Problem Place in code Calls Share of time Status Full table scan Full scan of owners about 20,000 rows read OwnerController.processFindForm() 3 32% Open N+1 Repeated queries on visits 17 repeated queries per request OwnerController.process"
+  },
+  {
+   "id": "h02-problem-pane",
+   "what": "SC2.2 Select the most expensive full scan: detail pane",
+   "url": "/projects/1/problems/2",
+   "secondsFromStart": 3,
+   "seconds": 0.9,
+   "text": "Problems Found in queries collected in the last 24 hours in newman-67683 Search problems Endpoint: All Endpoint All GET /owners GET /owners/{ownerId} Type: All Type All Repeated queries (N+1) Full table scan Status: Open Status Open Not found in the latest analysis All Period: 24 hours Period 24 hours 7 days 30 days Problems, sorted by the chosen column Type Problem Calls Share of time Full table scan Full scan of owners OwnerController.processFindForm() 3 32% N+1 Repeated queries on visits OwnerController.processFindForm() 31 29% Full table scan Full scan of owners OwnerController.processFind"
+  },
+  {
+   "id": "h03-verify-form",
+   "what": "SC2.3 Verify: change, workload, copy, scenario, runs",
+   "url": "/projects/1/suggestions/2/verify",
+   "secondsFromStart": 4,
+   "seconds": 0.8,
+   "text": "Problems Full scan of owners Verify Verify suggestion Sequential scan on public.owners (about 20000 rows); proposed index on last_name text_pattern_ops Add index Tested Change +CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\" (\"last_name\" text_pattern_ops); Workload Recorded requests of GET /owners, last 24 hours - 3 requests Recorded requests of GET /owners, last 7 days - 3 requests Recorded requests of GET /owners, last 30 days - 3 requests Values are hidden: the replay uses synthetic values of the same shape. Database copy Select a database copy petclinic-20000-owners, "
+  },
+  {
+   "id": "h04-runs-out-of-range",
+   "what": "SC2.3 enter 5 runs (V-08)",
+   "url": "/projects/1/suggestions/2/verify",
+   "secondsFromStart": 5,
+   "seconds": 0.8,
+   "text": "Problems Full scan of owners Verify Verify suggestion Sequential scan on public.owners (about 20000 rows); proposed index on last_name text_pattern_ops Add index Tested Change +CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\" (\"last_name\" text_pattern_ops); Workload Recorded requests of GET /owners, last 24 hours - 3 requests Recorded requests of GET /owners, last 7 days - 3 requests Recorded requests of GET /owners, last 30 days - 3 requests Values are hidden: the replay uses synthetic values of the same shape. Database copy Select a database copy petclinic-20000-owners, "
+  },
+  {
+   "id": "h05-progress",
+   "what": "SC2.4 Start with 30 runs: progress page",
+   "url": "/projects/1/verifications/3",
+   "secondsFromStart": 5,
+   "seconds": 0.8,
+   "text": "Verifications Sequential scan on public.owners (about 20000 rows); proposed index on last_name text_pattern_ops Verification progress Queued Waiting for a free worker Waiting for a free worker. 1 verification ahead. Start a fresh database copy Run the workload 30 times without the change Apply the change and run 30 times again Compare and compute the verdict You can leave this page. The verification continues and its result appears under Verifications. The production database is not touched. Cancel verification"
+  },
+  {
+   "id": "h06-result",
+   "what": "SC2.5 The page switches to the result in place",
+   "url": "/projects/1/verifications/3",
+   "secondsFromStart": 6,
+   "seconds": 30.6,
+   "text": "Verification finished. Verdict: Inconclusive. Verifications Sequential scan on public.owners (about 20000 rows); proposed index on last_name text_pattern_ops Verification result Fix: CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\" (\"last_name\" text_pattern_ops). Workload: recorded requests of the query on database copy petclinic-20000-owners. Duration of each run 0 ms 300 ms 600 ms 900 ms 1200 ms After Before Run before Run after Median How certain the result is No meaningful effect 0.0 0.2 0.4 0.6 0.8 1.0 1.2 1.4 1.6 0.10 95% range 0.09 to 0.12 Duration after / before (l"
+  },
+  {
+   "id": "h07-plans",
+   "what": "SC3.3 Expand \"Execution plans before and after\"",
+   "url": "/projects/1/verifications/3",
+   "secondsFromStart": 37,
+   "seconds": 0.7,
+   "text": "Verification finished. Verdict: Inconclusive. Verifications Sequential scan on public.owners (about 20000 rows); proposed index on last_name text_pattern_ops Verification result Fix: CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\" (\"last_name\" text_pattern_ops). Workload: recorded requests of the query on database copy petclinic-20000-owners. Duration of each run 0 ms 300 ms 600 ms 900 ms 1200 ms After Before Run before Run after Median How certain the result is No meaningful effect 0.0 0.2 0.4 0.6 0.8 1.0 1.2 1.4 1.6 0.10 95% range 0.09 to 0.12 Duration after / before (l"
+  },
+  {
+   "id": "h08-reject-dialog",
+   "what": "SC3.4 Reject with a 9-character reason (V-10)",
+   "url": "/projects/1/verifications/3",
+   "secondsFromStart": 38,
+   "seconds": 1,
+   "text": "Verification finished. Verdict: Inconclusive. Verifications Sequential scan on public.owners (about 20000 rows); proposed index on last_name text_pattern_ops Verification result Fix: CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\" (\"last_name\" text_pattern_ops). Workload: recorded requests of the query on database copy petclinic-20000-owners. Duration of each run 0 ms 300 ms 600 ms 900 ms 1200 ms After Before Run before Run after Median How certain the result is No meaningful effect 0.0 0.2 0.4 0.6 0.8 1.0 1.2 1.4 1.6 0.10 95% range 0.09 to 0.12 Duration after / before (l"
+  }
+ ]
+}

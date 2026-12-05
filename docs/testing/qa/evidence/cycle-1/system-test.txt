@@ -1,0 +1,62 @@
+# scripts/system/system-test.sh on main 4ac0a48 (images 4ac0a480c3a9), three runs: as is, rerun, rerun with TMPDIR under HOME (DEF-25)
+
+## sys-c1
+build exit 0 seconds 193
+== remove stale system-test stacks on ports 28088, 28089, 28090
+== env file with generated secrets
+== images
+== database copy from the PetClinic bench data (pg_dump -Fc, PostgreSQL 18.0)
+== start (docker compose up -d, no build)
+qopt-migrate exited 0; 10 services up
+== Playwright system test (qopt-web/e2e/system)
+  ✓  1 e2e/system/system.spec.ts:64:1 › the first administrator signs in through Keycloak and replaces the temporary password (4.2s)
+  ✓  2 e2e/system/system.spec.ts:77:1 › sign-out ends the session in the application and in Keycloak (782ms)
+  ✓  3 e2e/system/system.spec.ts:88:1 › the administrator registers PetClinic and adds an engineer (939ms)
+  ✘  4 e2e/system/system.spec.ts:116:1 › the engineer registers the database copy and the collector sends PetClinic batches (1.3s)
+    Error: POST /projects/1/snapshots: {"detail":"no such file in the folder for database copies","instance":"/api/v1/projects/1/snapshots","status":422,"title":"Unprocessable Content","code":"SNAPSHOT_NOT_IN_FOLDER","reference":"6D54-FBCF"}
+    test-results/system/system-the-engineer-regist-05536-tor-sends-PetClinic-batches/test-failed-1.png
+  1 failed
+  3 did not run
+  3 passed (8.2s)
+== tear down
+system exit 1 seconds 89
+
+## sys-c1-rerun
+== remove stale system-test stacks on ports 28088, 28089, 28090
+== env file with generated secrets
+== images
+== database copy from the PetClinic bench data (pg_dump -Fc, PostgreSQL 18.0)
+== start (docker compose up -d, no build)
+qopt-migrate exited 0; 10 services up
+== Playwright system test (qopt-web/e2e/system)
+  ✓  1 e2e/system/system.spec.ts:64:1 › the first administrator signs in through Keycloak and replaces the temporary password (2.6s)
+  ✓  2 e2e/system/system.spec.ts:77:1 › sign-out ends the session in the application and in Keycloak (1.5s)
+  ✓  3 e2e/system/system.spec.ts:88:1 › the administrator registers PetClinic and adds an engineer (2.6s)
+  ✘  4 e2e/system/system.spec.ts:116:1 › the engineer registers the database copy and the collector sends PetClinic batches (1.3s)
+    Error: POST /projects/1/snapshots: {"detail":"no such file in the folder for database copies","instance":"/api/v1/projects/1/snapshots","status":422,"title":"Unprocessable Content","code":"SNAPSHOT_NOT_IN_FOLDER","reference":"BF2E-374D"}
+    test-results/system/system-the-engineer-regist-05536-tor-sends-PetClinic-batches/test-failed-1.png
+  1 failed
+  3 did not run
+  3 passed (9.8s)
+== tear down
+rerun exit 1 seconds 82
+
+## sys-c1-tmpdir
+== remove stale system-test stacks on ports 28088, 28089, 28090
+== env file with generated secrets
+== images
+== database copy from the PetClinic bench data (pg_dump -Fc, PostgreSQL 18.0)
+== start (docker compose up -d, no build)
+qopt-migrate exited 0; 10 services up
+== Playwright system test (qopt-web/e2e/system)
+  ✓  1 e2e/system/system.spec.ts:64:1 › the first administrator signs in through Keycloak and replaces the temporary password (2.1s)
+  ✓  2 e2e/system/system.spec.ts:77:1 › sign-out ends the session in the application and in Keycloak (618ms)
+  ✓  3 e2e/system/system.spec.ts:88:1 › the administrator registers PetClinic and adds an engineer (1.1s)
+  ✘  4 e2e/system/system.spec.ts:116:1 › the engineer registers the database copy and the collector sends PetClinic batches (1.2s)
+    Error: POST /projects/1/snapshots: {"detail":"no such file in the folder for database copies","instance":"/api/v1/projects/1/snapshots","status":422,"title":"Unprocessable Content","code":"SNAPSHOT_NOT_IN_FOLDER","reference":"6588-1D3E"}
+    test-results/system/system-the-engineer-regist-05536-tor-sends-PetClinic-batches/test-failed-1.png
+  1 failed
+  3 did not run
+  3 passed (6.3s)
+== tear down
+tmpdir exit 1 seconds 83

@@ -1,0 +1,310 @@
+[
+ {
+  "id": 47006614567,
+  "createdAt": "2026-12-03T00:50:44Z",
+  "event": "schedule",
+  "sha": "6a38ace",
+  "conclusion": "failure",
+  "failedJobs": [
+   "dependency-scan (Dependency-Check, licences, npm audit)",
+   "image-scan (Trivy)",
+   "java (unit, integration, coverage, static analysis, sonar)",
+   "web (lint, component tests, coverage, e2e)"
+  ],
+  "minutes": 29.6
+ },
+ {
+  "id": 46729334968,
+  "createdAt": "2026-12-01T19:42:29Z",
+  "event": "schedule",
+  "sha": "6a38ace",
+  "conclusion": "failure",
+  "failedJobs": [
+   "dependency-scan (Dependency-Check, licences, npm audit)",
+   "image-scan (Trivy)",
+   "java (unit, integration, coverage, static analysis, sonar)",
+   "mutation (PIT, core logic)",
+   "system (compose stack, Keycloak sign-in, Playwright)",
+   "web (lint, component tests, coverage, e2e)"
+  ],
+  "minutes": 679.8
+ },
+ {
+  "id": 46687486514,
+  "createdAt": "2026-12-01T16:08:07Z",
+  "event": "push",
+  "sha": "6a38ace",
+  "conclusion": "failure",
+  "failedJobs": [
+   "java (unit, integration, coverage, static analysis, sonar)"
+  ],
+  "minutes": 37.6
+ },
+ {
+  "id": 46678024443,
+  "createdAt": "2026-12-01T15:21:05Z",
+  "event": "push",
+  "sha": "2f679d4",
+  "conclusion": "failure",
+  "failedJobs": [
+   "java (unit, integration, coverage, static analysis, sonar)"
+  ],
+  "minutes": 39.0
+ },
+ {
+  "id": 46502191748,
+  "createdAt": "2026-11-30T20:04:51Z",
+  "event": "push",
+  "sha": "bc4578e",
+  "conclusion": "failure",
+  "failedJobs": [
+   "java (unit, integration, coverage, static analysis, sonar)"
+  ],
+  "minutes": 22.3
+ },
+ {
+  "id": 46486622580,
+  "createdAt": "2026-11-30T18:39:05Z",
+  "event": "push",
+  "sha": "816aa08",
+  "conclusion": "success",
+  "failedJobs": [],
+  "minutes": 23.1
+ },
+ {
+  "id": 46456679995,
+  "createdAt": "2026-11-30T15:59:42Z",
+  "event": "push",
+  "sha": "f929f6d",
+  "conclusion": "failure",
+  "failedJobs": [
+   "java (unit, integration, coverage, static analysis, sonar)",
+   "secret-scan"
+  ],
+  "minutes": 68.2
+ },
+ {
+  "id": 46414451810,
+  "createdAt": "2026-11-30T12:00:24Z",
+  "event": "schedule",
+  "sha": "a67e25f",
+  "conclusion": "failure",
+  "failedJobs": [
+   "secret-scan",
+   "web (lint, component tests, coverage, e2e)"
+  ],
+  "minutes": 29.8
+ },
+ {
+  "id": 46410329403,
+  "createdAt": "2026-11-30T11:32:53Z",
+  "event": "push",
+  "sha": "a67e25f",
+  "conclusion": "failure",
+  "failedJobs": [
+   "secret-scan",
+   "system (compose stack, Keycloak sign-in, Playwright)"
+  ],
+  "minutes": 96.0
+ },
+ {
+  "id": 46405006563,
+  "createdAt": "2026-11-30T10:58:58Z",
+  "event": "push",
+  "sha": "b95fa3b",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46403543156,
+  "createdAt": "2026-11-30T10:49:16Z",
+  "event": "push",
+  "sha": "e28014b",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46400294308,
+  "createdAt": "2026-11-30T10:28:14Z",
+  "event": "push",
+  "sha": "a3e4eac",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46398731547,
+  "createdAt": "2026-11-30T10:18:18Z",
+  "event": "push",
+  "sha": "1901ef1",
+  "conclusion": "failure",
+  "failedJobs": [
+   "secret-scan",
+   "system (compose stack, Keycloak sign-in, Playwright)"
+  ],
+  "minutes": 80.0
+ },
+ {
+  "id": 46396809158,
+  "createdAt": "2026-11-30T10:06:18Z",
+  "event": "push",
+  "sha": "d88a9d8",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46395759543,
+  "createdAt": "2026-11-30T09:59:45Z",
+  "event": "push",
+  "sha": "dc3691f",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46395191975,
+  "createdAt": "2026-11-30T09:56:00Z",
+  "event": "push",
+  "sha": "1896e72",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46394902093,
+  "createdAt": "2026-11-30T09:54:08Z",
+  "event": "push",
+  "sha": "cf30843",
+  "conclusion": "failure",
+  "failedJobs": [
+   "secret-scan",
+   "system (compose stack, Keycloak sign-in, Playwright)"
+  ],
+  "minutes": 25.4
+ },
+ {
+  "id": 46386449398,
+  "createdAt": "2026-11-30T08:59:46Z",
+  "event": "push",
+  "sha": "610c9b5",
+  "conclusion": "failure",
+  "failedJobs": [
+   "java (unit, integration, coverage, static analysis, sonar)",
+   "secret-scan"
+  ],
+  "minutes": 14.7
+ },
+ {
+  "id": 46386408346,
+  "createdAt": "2026-11-30T08:59:28Z",
+  "event": "push",
+  "sha": "afa52aa",
+  "conclusion": "failure",
+  "failedJobs": [
+   "secret-scan",
+   "system (compose stack, Keycloak sign-in, Playwright)"
+  ],
+  "minutes": 25.3
+ },
+ {
+  "id": 46378527242,
+  "createdAt": "2026-11-30T08:03:51Z",
+  "event": "push",
+  "sha": "622baa2",
+  "conclusion": "failure",
+  "failedJobs": [
+   "secret-scan",
+   "system (compose stack, Keycloak sign-in, Playwright)"
+  ],
+  "minutes": 26.2
+ },
+ {
+  "id": 46374980318,
+  "createdAt": "2026-11-30T07:36:09Z",
+  "event": "push",
+  "sha": "0a59c6f",
+  "conclusion": "success",
+  "failedJobs": [
+   "secret-scan"
+  ],
+  "minutes": 26.6
+ },
+ {
+  "id": 46374874769,
+  "createdAt": "2026-11-30T07:35:20Z",
+  "event": "push",
+  "sha": "75d442e",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46374867145,
+  "createdAt": "2026-11-30T07:35:17Z",
+  "event": "push",
+  "sha": "730ddad",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46374859155,
+  "createdAt": "2026-11-30T07:35:13Z",
+  "event": "push",
+  "sha": "969b81b",
+  "conclusion": "failure",
+  "failedJobs": [
+   "java (unit, integration, coverage, static analysis, sonar)",
+   "secret-scan"
+  ],
+  "minutes": 19.1
+ },
+ {
+  "id": 46273927805,
+  "createdAt": "2026-11-29T14:38:19Z",
+  "event": "push",
+  "sha": "cf2178d",
+  "conclusion": "failure",
+  "failedJobs": [
+   "secret-scan",
+   "system (compose stack, Keycloak sign-in, Playwright)"
+  ],
+  "minutes": 24.2
+ },
+ {
+  "id": 46273860209,
+  "createdAt": "2026-11-29T14:37:34Z",
+  "event": "push",
+  "sha": "2ff9a49",
+  "conclusion": "cancelled",
+  "failedJobs": [],
+  "minutes": null
+ },
+ {
+  "id": 46273856142,
+  "createdAt": "2026-11-29T14:37:31Z",
+  "event": "push",
+  "sha": "0a1a9c3",
+  "conclusion": "success",
+  "failedJobs": [
+   "secret-scan"
+  ],
+  "minutes": 32.4
+ },
+ {
+  "id": 46254041138,
+  "createdAt": "2026-11-29T10:47:34Z",
+  "event": "schedule",
+  "sha": "cdb1198",
+  "conclusion": "success",
+  "failedJobs": [
+   "dependency-scan (Dependency-Check, licences, npm audit)",
+   "image-scan (Trivy)",
+   "secret-scan"
+  ],
+  "minutes": 33.2
+ }
+]

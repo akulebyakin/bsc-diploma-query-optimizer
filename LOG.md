@@ -1263,3 +1263,39 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/api/examples/streamLiveIngest/`, `ApiExamplesIT`, `qopt-web/src/shared/api/schema.gen.ts`, `LOG.md`.
 - Next: owner reviews and merges the pull request.
 - Open questions: as before (live execution time and p95 per endpoint).
+
+## 2026-12-03 - review role (testing criterion: evidence for "Qualitative or Quantitative Testing")
+- Step 0: `main` red since 2026-11-30 20:04 (last green 46486622580, last red 47006614567). Causes from the job logs:
+  Sonar gate (java:S5998 and S2259 in the assistant code), 14 outdated visual references, Trivy HIGH CVEs in the base
+  images, empty `NVD_API_KEY`; earlier runs: no Sonar server on the runner. Fixed in separate commits: the regex
+  recursion (reproduced first by a failing unit test: `StackOverflowError` within `MAX_SQL`) and the nullable id
+  (2687c38; PR 258 fixed the same on `main` meanwhile, its version kept in the merge of `main`, both tests pass); the references, remade in the Playwright container (3975617). Environment causes recorded (DEF-21,
+  DEF-22, DEF-23); no CI speed, runner or cache setting changed; `ci.yml` header now says 80 %.
+- Cycle 1 (`main` 4ac0a48) and cycle 2 (this branch): Maven 996/671 → 997/687 tests, 0 failed; SPA 500 → 501
+  component, 202 e2e, 0 flaky; Newman 232 assertions, 0 failed; PIT 99.0/97.7/95.4 %; Trivy red on both (DEF-21).
+  The system test cannot run on macOS with colima (DEF-25: copy folder not readable in the VM); its result comes from
+  the CI job `system`. Retest of E2E-1..7 on the `main` stack: 7 of 7 passed (Newman, Playwright UI script, tests).
+- Found and fixed: DEF-26, the progress page printed the queue position as the number of jobs ahead (d945579, with a
+  component test). Found, not fixed: DEF-24 (UX spec shows cancelling a running job), UX-01..UX-07 (heuristic
+  evaluation; UX-06 major: a large speedup is shown on an inconclusive result).
+- Added: `docs/testing/qa/` (plan, traceability, 60 cases with `check-test-cases.py`, test design with 17 new test
+  inputs, execution report, defect log, metrics with `qa-metrics.py` and SVG charts, tools, heuristic evaluation,
+  methods comparison, criterion mapping), `docs/testing/report/technical-report.md`, the Postman collection
+  (`docs/testing/api/`, `scripts/testing/api/`); stale figures of `strategy.md` updated without renumbering.
+- Files: `docs/testing/qa/**`, `docs/testing/report/technical-report.md`, `docs/testing/api/**`,
+  `scripts/testing/{check-test-cases.py,qa-metrics.py,test_check_test_cases.py,test_qa_metrics.py}`,
+  `scripts/testing/api/**`, `docs/testing/{README.md,strategy.md}`, `README.md`, `.github/workflows/ci.yml` (comment),
+  `qopt-worker` (assistant fix and test), `qopt-migrate`/`qopt-api` tests, `qopt-web` (DEF-26 fix, references),
+  `PLAN.md`, `LOG.md`.
+- Next: owner reviews and merges the pull request, sets `NVD_API_KEY`, decides on the base images (DEF-21) and UX-06;
+  the writing role aligns `docs/ux` with ADR 0021 (DEF-24).
+- Open questions: should the Newman collection run in the CI job `system` (recommendation 1 of 10-methods-comparison)?
+- Update 2026-12-05: CI run 47144580796 of the pull request failed in `web`: 4 component tests hit the 5 s Vitest
+  timeout while the runner also ran the Java jobs (test files took 30-40 s; the same 4 files pass locally in 3 s; no
+  test or timeout changed). `main` merged in again (PR 259 assistant, PR 261 containerization; LOG conflict only);
+  after the merge the SPA checks, 531 component tests, 205 Playwright tests and the 42 visual comparisons in the
+  Playwright container pass without new references. DEF-21 note added: PR 261 patched the images (not retested here).
+- Update 2026-12-05 (later): CI run 47491980235 failed only in `system`: its `npm ci` step hung without output on
+  the runner until the job was cancelled (no test ran). `main` merged in again (PR 262, LOG conflict only).
+  PR 262 added the live ingest card to SCR-04 without new references: 6 SCR-04 comparisons failed in the Playwright
+  container; only those 6 references remade (36 others unchanged and passing).

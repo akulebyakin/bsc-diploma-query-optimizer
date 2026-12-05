@@ -4,6 +4,9 @@ How to run each kind of test and where the reports are. Why the suite looks like
 [`strategy.md`](strategy.md) (defects found: [section 9](strategy.md#9-real-defects-found-by-the-tests); criterion
 map: [section 10](strategy.md#10-criterion-map)).
 
+Evidence for the criterion "Qualitative or Quantitative Testing" (test plan, cases, cycles, defects, metrics, API
+collection, technical report): [`qa/README.md`](qa/README.md).
+
 ## Requirements
 - JDK 25 (Temurin) and the Maven wrapper `./mvnw`; JDK 17 only for the Java 17 libraries.
 - Docker for every `*IT` class (Testcontainers, PostgreSQL 18.0) and the load test. With colima:
@@ -29,6 +32,10 @@ From the repository root unless noted.
 | System test (compose stack, Keycloak, Playwright) | `scripts/docker/build-images.sh && scripts/system/system-test.sh` | on failure `qopt-web/test-results/system*/` |
 | Load and stress test (k6, local only) | `scripts/testing/load/run.sh` | `docs/testing/load/` |
 | Coverage summary / test counts | `python3 scripts/testing/coverage-summary.py`, `test-summary.py` | console (Markdown) |
+| API collection (Postman, Newman) on the compose stack | `scripts/testing/api/run-newman.sh` | `docs/testing/qa/metrics/newman-cycle-<N>.json` |
+| Test case catalogue check and index | `python3 scripts/testing/check-test-cases.py --write-index` | `docs/testing/qa/03-test-cases/index.md` |
+| Process metrics, charts, dashboard | `python3 scripts/testing/qa-metrics.py report` (after `collect` per cycle and `ci`) | `docs/testing/qa/metrics/` |
+| Tests of these scripts | `python3 -m unittest discover -s scripts/testing -p 'test_*.py'` | console |
 | Naming rule (`*Test` / `*IT`) | `scripts/testing/check-test-names.sh` | console |
 
 ## Continuous integration
