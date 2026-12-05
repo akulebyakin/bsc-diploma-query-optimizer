@@ -231,6 +231,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LiveIngest' }
+              examples:
+                200-no-recent-batches: { $ref: ./examples/getLiveIngest/200-no-recent-batches.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -263,6 +265,8 @@ paths:
           content:
             text/event-stream:
               schema: { $ref: '#/components/schemas/LiveIngest' }
+              examples:
+                200-first-snapshot: { $ref: ./examples/streamLiveIngest/200-first-snapshot.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1738,6 +1742,7 @@ components:
       properties:
         projectId:
           type: integer
+          description: 'Project the figures belong to'
         generatedAt:
           type: string
           format: date-time
@@ -1773,8 +1778,10 @@ components:
           description: 'Length of the window (60 or 300)'
         batches:
           type: integer
+          description: 'Collector batches stored in the window'
         statements:
           type: integer
+          description: 'Statements in those batches'
         statementsPerSecond:
           type: number
           description: 'statements / seconds, rounded to two decimals'

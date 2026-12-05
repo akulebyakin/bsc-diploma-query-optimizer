@@ -1007,6 +1007,7 @@ export interface components {
         };
         /** @description Live ingest telemetry of a project at `generatedAt` (counts and times only) */
         LiveIngest: {
+            /** @description Project the figures belong to */
             projectId: number;
             /**
              * Format: date-time
@@ -1036,7 +1037,9 @@ export interface components {
         LiveIngestWindow: {
             /** @description Length of the window (60 or 300) */
             seconds: number;
+            /** @description Collector batches stored in the window */
             batches: number;
+            /** @description Statements in those batches */
             statements: number;
             /** @description statements / seconds, rounded to two decimals */
             statementsPerSecond: number;

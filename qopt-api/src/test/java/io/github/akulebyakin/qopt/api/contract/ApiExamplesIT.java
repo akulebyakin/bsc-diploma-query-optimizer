@@ -131,6 +131,13 @@ class ApiExamplesIT extends AbstractApiIT {
                 get("/api/v1/projects/" + petclinic + "/connection").with(asDeveloper()));
         capture("getConnection", "200", "200-waiting", "Registered, nothing received yet",
                 get("/api/v1/projects/" + empty + "/connection").with(asDeveloper()));
+        capture("getLiveIngest", "200", "200-no-recent-batches",
+                "Totals of the demo project; no batch in the last five minutes, so both windows are empty",
+                get("/api/v1/projects/" + petclinic + "/live").with(asDeveloper()));
+        firstStreamEvent("200-first-snapshot",
+                "The data of the first event (snapshot) of a new stream; every event carries the same object",
+                get("/api/v1/projects/" + petclinic + "/live/stream").with(asDeveloper())
+                        .accept(MediaType.TEXT_EVENT_STREAM));
         capture("listEndpoints", "200", "200-endpoints", "Endpoints with recorded statements",
                 get("/api/v1/projects/" + petclinic + "/endpoints").with(asDeveloper()));
         capture("getLatestAnalysis", "200", "200-partial", "The latest run stopped planning at its time limit",
@@ -516,6 +523,23 @@ class ApiExamplesIT extends AbstractApiIT {
             EXAMPLES.check(operationId, name, summary, body);
         }
         return result;
+    }
+
+    /**
+     * Opens the live stream, which stays open, and compares the {@code data} of its first event (sent before the
+     * handler returns) with the example: event ids and times differ on every run, the object does not.
+     */
+    void firstStreamEvent(String name, String summary, MockHttpServletRequestBuilder request) throws Exception {
+        MvcResult result = mvc.perform(request).andReturn();
+        assertThat(result.getRequest().isAsyncStarted()).as("streamLiveIngest opens a stream").isTrue();
+        String content = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(content).as("first event").startsWith("event:snapshot");
+        String data = content.lines().filter(line -> line.startsWith("data:")).findFirst().orElseThrow()
+                .substring("data:".length());
+        JsonNode body = JSON.readTree(data);
+        assertThat(CONTRACT.check("streamLiveIngest", "200", "text/event-stream", body)).as("event data: %s", data)
+                .isEmpty();
+        EXAMPLES.check("streamLiveIngest", name, summary, body);
     }
 
     /** Compares (or records) a request example and returns it as the JSON body to send. */
