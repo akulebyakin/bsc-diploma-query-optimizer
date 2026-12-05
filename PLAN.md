@@ -165,6 +165,15 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [ ] After the keys: capture the 15 dialogs (`scripts/assistant/capture-dialogs.py`), k6 run with 10 users (`scripts/testing/load/assistant.js`), Grafana screenshot; fill `08-benchmarks.md` and `09-evidence.md`
 - [ ] Could: summarization of long conversations, SSE streaming
 
+## Containerization criterion (materials to the expert by 2026-12-04; `docs/containerization/`)
+- [x] Trivy fix: `apk upgrade` in the runtime stages (busybox, openssl; nightly run 47006614567); CVE-2026-54428 accepted with reason and expiry; local `scan-images.sh` passes for all five images
+- [x] `docs/containerization/`: criterion map, images, containers, variables, diagrams, minimum RAM/CPU; one link in the root README
+- [x] `scripts/docker/measure-images.sh` run on `2ced2dc`: build times, sizes before and after, cold start, `docker stats` (`metrics.md`)
+- [x] Compose: CPU limits, `json-file` rotation, `stop_grace_period`, Alloy health check, named networks (none `internal:`); `docker-compose.debug.yml`; `scripts/docker/cleanup-ghcr.sh`; stack smoke test and system test pass
+- [ ] Owner: make the repository private and give `id23cat` read access (it is public on 2026-12-03; check GitHub Pages and the demo first)
+- [ ] Owner: merge the pull request; confirm the next nightly `image-scan` is green and record its run id in `metrics.md` section 6
+- [ ] Later: measure on the Hetzner VM after the first deployment; memory of a replay container during a verification
+
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
 - **Extended:** Should stories (10) - sampling, missing-index ranking, query rewrite, LLM assistant, write-overhead report, plans view, live metrics, roles.

@@ -42,8 +42,23 @@ LABEL org.opencontainers.image.title="qopt-web" \
 # Origin of Keycloak, allowed as a form target in the content security policy: sign-out posts to /logout, which
 # redirects to Keycloak's end-session endpoint. Empty = same origin only.
 ENV QOPT_KEYCLOAK_ORIGIN=""
+# Alpine security updates on top of the pinned base (same reason as docker/java-service.Dockerfile: Trivy run
+# 47006614567 of 2026-12-03, busybox and openssl fixed in the Alpine repository but not yet in the base image).
+# nginx itself is left out (--ignore nginx): it comes from nginx.org, and without the flag apk replaces it with Alpine's
+# package of the same version, which has another layout (no /etc/nginx/conf.d) and broke the build.
 # Unprivileged: no "user" directive, pid file in /tmp, cache and the rendered templates writable by nginx (uid 101).
-RUN sed -i -e '/^user /d' -e 's,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
+# nginx logs: the base image links /var/log/nginx/access.log to /dev/stdout and error.log to /dev/stderr, so the
+# container logs (and Alloy) get them; nothing is written inside the container.
+RUN --mount=type=secret,id=extra_ca,required=false \
+    set -eu; \
+    if [ -s /run/secrets/extra_ca ]; then \
+      cat /etc/ssl/certs/ca-certificates.crt /run/secrets/extra_ca > /tmp/apk-ca.pem; \
+      export SSL_CERT_FILE=/tmp/apk-ca.pem; \
+    fi; \
+    apk upgrade --no-cache --ignore nginx; \
+    rm -f /tmp/apk-ca.pem; \
+    test -L /var/log/nginx/access.log && test -L /var/log/nginx/error.log; \
+    sed -i -e '/^user /d' -e 's,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
  && chown -R 101:0 /var/cache/nginx /etc/nginx/conf.d \
  && chmod -R g+w /var/cache/nginx /etc/nginx/conf.d
 COPY nginx.conf /etc/nginx/conf.d/default.conf

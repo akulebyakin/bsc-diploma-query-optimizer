@@ -15,8 +15,20 @@
 # generated values. Paths are relative to this directory (deploy/).
 name: qopt
 
+# Container logs: json-file with size rotation on every service (at most 3 x 10 MB per container); Alloy reads them
+# through the Docker API (deploy/alloy/config.alloy). nginx in qopt-web writes to stdout/stderr (qopt-web/Dockerfile).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Spring Boot shuts down gracefully on SIGTERM (server.shutdown=graceful, default since Boot 3.4); 30 s covers the
+# shutdown phase of the web server and the Kafka listeners before compose sends SIGKILL.
 x-java-service: &java-service
   restart: unless-stopped
+  stop_grace_period: 30s
+  logging: *default-logging
   depends_on: &java-depends
     qopt-migrate:
       condition: service_completed_successfully
@@ -39,6 +51,9 @@ include:
 services:
   postgres:
     image: postgres:18.0
+    stop_grace_period: 60s
+    logging: *default-logging
+    networks: [data, observability]
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -64,9 +79,13 @@ services:
       resources:
         limits:
           memory: 512M
+          cpus: "2.0"
 
   qopt-migrate:
     image: ghcr.io/akulebyakin/qopt-migrate:${IMAGE_TAG:?set IMAGE_TAG (commit SHA of the images)}
+    stop_grace_period: 30s
+    logging: *default-logging
+    networks: [data]
     restart: "no"
     environment:
       QOPT_DB_URL: jdbc:postgresql://postgres:5432/qopt
@@ -78,9 +97,13 @@ services:
       resources:
         limits:
           memory: 384M
+          cpus: "1.0"
 
   kafka:
     image: apache/kafka:4.1.1
+    stop_grace_period: 60s
+    logging: *default-logging
+    networks: [backend]
     restart: unless-stopped
     environment:
       KAFKA_NODE_ID: 1
@@ -109,9 +132,12 @@ services:
       resources:
         limits:
           memory: 768M
+          cpus: "1.0"
 
   redis:
     image: redis:8.2.2-alpine
+    logging: *default-logging
+    networks: [data]
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD}
@@ -131,9 +157,13 @@ services:
       resources:
         limits:
           memory: 128M
+          cpus: "0.5"
 
   keycloak:
     image: keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    stop_grace_period: 60s
+    logging: *default-logging
+    networks: [frontend, backend, data]
     restart: unless-stopped
     command: ["start", "--import-realm"]
     depends_on:
@@ -188,10 +218,12 @@ services:
       resources:
         limits:
           memory: 768M
+          cpus: "2.0"
 
   qopt-api:
     <<: *java-service
     image: ghcr.io/akulebyakin/qopt-api:${IMAGE_TAG:?set IMAGE_TAG}
+    networks: [frontend, backend, data, observability]
     depends_on:
       <<: *java-depends
       redis:
@@ -258,10 +290,12 @@ services:
         limits:
           # 512M was killed by the kernel under 20 concurrent clients (load test of step B17)
           memory: 768M
+          cpus: "2.0"
 
   qopt-ingest:
     <<: *java-service
     image: ghcr.io/akulebyakin/qopt-ingest:${IMAGE_TAG:?set IMAGE_TAG}
+    networks: [frontend, backend, data, observability]
     depends_on:
       <<: *java-depends
       redis:
@@ -284,10 +318,12 @@ services:
       resources:
         limits:
           memory: 512M
+          cpus: "2.0"
 
   qopt-worker:
     <<: *java-service
     image: ghcr.io/akulebyakin/qopt-worker:${IMAGE_TAG:?set IMAGE_TAG}
+    networks: [backend, data, observability]
     group_add:
       - "${DOCKER_GID:?set DOCKER_GID to the group id of the Docker socket on the VM}"
     environment:
@@ -305,9 +341,12 @@ services:
       resources:
         limits:
           memory: 512M
+          cpus: "1.0"
 
   qopt-web:
     image: ghcr.io/akulebyakin/qopt-web:${IMAGE_TAG:?set IMAGE_TAG}
+    logging: *default-logging
+    networks: [frontend]
     restart: unless-stopped
     environment:
       QOPT_KEYCLOAK_ORIGIN: https://${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}
@@ -329,6 +368,21 @@ services:
       resources:
         limits:
           memory: 64M
+          cpus: "0.5"
+
+# Named networks (docs/containerization/containers.md section 2). None is `internal:`: a container only on an
+# internal network cannot publish a port (checked with Docker 29.9.3), and the local postgres publishes a loopback port
+# for ./mvnw runs and psql. The same definitions are repeated in deploy/compose.observability.yml (identical
+# definitions merge under `include`).
+networks:
+  # browser-facing: reverse proxy, SPA, the two HTTP services, Keycloak (and Grafana in the observability file)
+  frontend: {}
+  # service-to-service: Kafka, the Keycloak back channel
+  backend: {}
+  # state: PostgreSQL and Redis with the services that use them
+  data: {}
+  # metrics and logs: Prometheus scrapes the services' management port, postgres_exporter reads postgres
+  observability: {}
 
 volumes:
   qopt-metadata:
