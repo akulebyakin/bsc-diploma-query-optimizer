@@ -121,3 +121,11 @@ export const C = {
     cancel: 'Cancel',
   },
 } as const;
+
+/** Live ingest card on SCR-04 (I-15 to I-17 of the UX specification; docs/realtime/README.md). */
+export const L = {
+  NOTE: 'Counts of received statements, updated as batches arrive. Problems and suggestions come from the analysis, which runs at most every 5 minutes.',
+  UNAVAILABLE_TITLE: 'Live data is unavailable.',
+  UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,
+  UNAVAILABLE_NO_DATA: 'Reconnecting automatically.',
+} as const;

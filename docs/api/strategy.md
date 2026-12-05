@@ -12,7 +12,7 @@ Epic: #199.
 | Operator of a monitored application | Connecting the collector to the ingest endpoint | [Ingest API](reference/ingest.openapi.yaml), [Tutorial](guides/tutorial-verify-a-suggestion.md) step 2 |
 | Reviewer of the diploma | Completeness, accuracy, method | This page, [README](README.md) |
 
-Documented: the REST API of `qopt-api` under `/api/v1` (29 operations), the ingest endpoint of `qopt-ingest` and the
+Documented: the REST API of `qopt-api` under `/api/v1` (36 operations), the ingest endpoint of `qopt-ingest` and the
 Kafka events between the services (cross-service contracts). Not documented as API: Actuator endpoints (management
 port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not repeated).
 

@@ -1221,3 +1221,45 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/backend/deployment.md` (section 10 marked historical), `README.md` (one link), `PLAN.md`, `LOG.md`.
 - Next: owner makes the repository private with read access for `id23cat`, merges, records the green nightly run id.
 - Open questions: should `data` become `internal:` in production once Coolify's network handling is known?
+
+## 2026-12-03 - coding role (Real-time analytics criterion: live ingest telemetry)
+- Decision: ADR 0047 (proposed, for the owner's review). Live ingest telemetry, not problems, suggestions or
+  verdicts: `qopt-api` reads `qopt.ingest.batch-received` in its own consumer group `qopt-api-live` (the worker's group
+  and the event contract are unchanged), keeps 1- and 5-minute windows in a Redis sorted set seeded from
+  `ingest_batch`, and fans snapshots out over Redis publish/subscribe to Server-Sent Events streams. Analysis interval,
+  analysis and verification are unchanged.
+- API: `GET /projects/{id}/live` (`getLiveIngest`) and `GET /projects/{id}/live/stream` (`streamLiveIngest`),
+  `@Allowed(VIEW)`, contract 0.10.0; payload has counts and times only. Traefik: own router and service for the stream
+  path with `flushinterval: -1` (local and production compose).
+- SPA: "Live ingest" card on the Connection page; EventSource with backoff 1 s to 30 s, fallback poll every 5 s, banner
+  "Live data is unavailable." (I-16, I-17; not ERR-13).
+- Measured on the local compose stack (`scripts/testing/realtime/measure.sh`, results in
+  `docs/realtime/results/2026-12-03T162437Z/`): 202 to SSE event median 26.2 ms, p95 39.7 ms, n = 250 (5 streams,
+  50 batches). Browser check with screenshots in `docs/realtime/results/2026-12-03-ui-check/`; it found "1 statements",
+  fixed. The Vite stack proxy passes the stream without buffering (checked with `curl -N`).
+- Checked: `./mvnw -pl qopt-api clean verify` after merging `main` (321 unit, 376 integration, 15 example tests; an earlier run found a logger in the
+  web layer, against `ArchitectureTest`, moved to `LiveMetrics` with counter `qopt_live_refresh_failures_total`);
+  web format, lint, typecheck, `api:check`, all unit tests; gitleaks 8.30.1 over the history. Not run here:
+  Playwright e2e; `ReplayIT` fails here only on its cgroup assertions, as recorded before (module unchanged).
+- Files: `qopt-api` (`live/` package, `SecurityConfig`, `KafkaConfig`, `OpenApiConfig`, `application.yml`, tests),
+  `docs/api/` (openapi.yaml, changelog, guides, counts), `docker-compose.yml`, `deploy/compose.prod.yml`, `qopt-web`
+  (`entities/project/api/live.ts`, `widgets/live-ingest/`, Connection page, mocks, messages), `scripts/testing/realtime/`,
+  `docs/realtime/`, `docs/decisions/0047-...`, `docs/backend/architecture.md`, `docs/ux/ux-specification.md`,
+  `README.md` (one link line), `PLAN.md`, `LOG.md`.
+- Next: owner reviews the pull request and ADR 0047, then sends `docs/realtime/README.md` to the expert.
+- Open questions: the diploma application and US6.1 promise live execution time and p95 per endpoint; only counts and
+  rates are live now. Extend the snapshot, or state the narrower claim to the expert?
+
+## 2026-12-05 - coding role (Real-time analytics criterion: CI fixes for the pull request)
+- `api-docs` failed on six Spectral errors in the live telemetry contract. Fixed: captured examples for `getLiveIngest`
+  and for the `data` of the first `streamLiveIngest` event (`ApiExamplesIT`, compared like every other example),
+  descriptions of three properties, and one override in `.spectral.yaml` that exempts only the 200 body of
+  `streamLiveIngest` from "success bodies are JSON" (it is `text/event-stream` by design, ADR 0047). The override's
+  JSON pointer needs `%7B`/`%7D` for the path braces, which Spectral otherwise reads as a glob.
+- Merged `main` (containerization criterion); only `LOG.md` conflicted.
+- Checked: `docs/api` lint (Redocly, Spectral, ruleset self-test), diagrams, site build; `./mvnw -pl qopt-api clean
+  verify` (321 unit, 376 integration, 15 example tests); web `api:check`, format, mock contract tests.
+- Files: `docs/api/openapi.yaml`, `docs/api/.spectral.yaml`, `docs/api/examples/getLiveIngest/`,
+  `docs/api/examples/streamLiveIngest/`, `ApiExamplesIT`, `qopt-web/src/shared/api/schema.gen.ts`, `LOG.md`.
+- Next: owner reviews and merges the pull request.
+- Open questions: as before (live execution time and p95 per endpoint).

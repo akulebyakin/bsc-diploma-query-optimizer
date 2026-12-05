@@ -1,0 +1,21 @@
+commit: faddd1bcfe06ebcde5ed6a3dc1a966274f06d4f1
+measured: 2026-12-03T162437Z
+base URL: http://localhost:8088 (local Traefik of docker-compose.yml)
+samples: 50, clients: 5, interval: 1000 ms
+kernel: Linux 6.18.44-fc-v1157
+cpus: 4
+memory: 15.7 GiB
+cpu model: Intel(R) Xeon(R) Processor @ 2.10GHz
+docker: 29.9.3
+python: Python 3.13.18
+images:
+  apache/kafka:4.1.1 sha256:0bc1bb2478f4
+  redis:8.2.2-alpine sha256:59b6e6946534
+  postgres:18.0 sha256:41fc5342eefb
+  qopt-migrate:dev sha256:a73ff03dee78
+  qopt-ingest:dev sha256:f04da16da6e6
+  traefik:v3.6.2 sha256:aaf0f6185419
+  keycloak/keycloak: sha256:7e66a96e4739
+  qopt-api:dev sha256:92ac0cd5ec68
+  qopt-worker:dev sha256:f83a252540e9
+  qopt-web:dev sha256:e60f356a9de4

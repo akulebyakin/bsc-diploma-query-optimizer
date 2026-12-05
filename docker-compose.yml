@@ -290,7 +290,17 @@ services:
       traefik.http.routers.qopt-api.rule: PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`) || PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/api-docs/`)
       traefik.http.routers.qopt-api.priority: "50"
       traefik.http.routers.qopt-api.entrypoints: web
+      traefik.http.routers.qopt-api.service: qopt-api
       traefik.http.services.qopt-api.loadbalancer.server.port: "8080"
+      # Live telemetry stream (Server-Sent Events, docs/realtime/README.md): its own router and service that pass
+      # every event on at once (no response buffering); no compression middleware on this path. The server sends an
+      # event at least every 15 s, below any idle timeout of the proxy.
+      traefik.http.routers.qopt-api-live.rule: PathRegexp(`^/api/v1/projects/[0-9]+/live/stream$`)
+      traefik.http.routers.qopt-api-live.priority: "60"
+      traefik.http.routers.qopt-api-live.entrypoints: web
+      traefik.http.routers.qopt-api-live.service: qopt-api-live
+      traefik.http.services.qopt-api-live.loadbalancer.server.port: "8080"
+      traefik.http.services.qopt-api-live.loadbalancer.responseforwarding.flushinterval: "-1"
     deploy:
       resources:
         limits:

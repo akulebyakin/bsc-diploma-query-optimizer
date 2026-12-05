@@ -107,6 +107,12 @@ qopt:
     # latency added before every replayed statement of an N+1 suggestion, in ms, a model of the network between the
     # application and its database; 0 = only the round trip to the copy's container (ADR 0005, ADR 0035)
     n-plus-one-latency-ms: ${QOPT_VERIFICATION_N_PLUS_ONE_LATENCY_MS:0}
+  live:
+    # live ingest telemetry (docs/realtime/README.md): Kafka consumer group qopt-api-live, Redis window and fan-out,
+    # Server-Sent Events to the SPA
+    enabled: ${QOPT_LIVE_ENABLED:true}
+    refresh-interval: ${QOPT_LIVE_REFRESH_INTERVAL:15s}   # fresh snapshot on every open stream; keeps proxies busy
+    stream-lifetime: ${QOPT_LIVE_STREAM_LIFETIME:15m}     # then the client reconnects and is authorized again
   cache:
     # fallback lifetimes; the worker's completion events evict the entries earlier (proposals, ADR 0022)
     verification-options-ttl: ${QOPT_CACHE_VERIFICATION_OPTIONS_TTL:5m}

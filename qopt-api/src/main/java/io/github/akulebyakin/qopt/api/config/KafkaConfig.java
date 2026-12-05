@@ -47,6 +47,11 @@ public class KafkaConfig {
             Topics.PROJECT_KEY_ROTATED);
     /** Topics the API consumes (published by the worker); each has a dead-letter topic. */
     static final List<String> CONSUMED = List.of(Topics.VERIFICATION_COMPLETED, Topics.ANALYSIS_COMPLETED);
+    /**
+     * Read by the live telemetry in its own group ({@code LiveIngestListener}); created if missing, so the listener
+     * can start before the ingest service. No dead-letter topic of the API: the listener never fails a record.
+     */
+    static final List<String> LIVE_CONSUMED = List.of(Topics.INGEST_BATCH_RECEIVED);
 
     /** Retries of a failing record before it goes to the dead-letter topic, one second apart. */
     static final long LISTENER_RETRIES = 2;
@@ -96,8 +101,9 @@ public class KafkaConfig {
     }
 
     static List<NewTopic> topics(KafkaTopicsProperties properties) {
-        return Stream.concat(Stream.concat(PRODUCED.stream(), CONSUMED.stream()),
-                        CONSUMED.stream().map(Topics::deadLetter))
+        return Stream.of(PRODUCED.stream(), CONSUMED.stream(), CONSUMED.stream().map(Topics::deadLetter),
+                        LIVE_CONSUMED.stream())
+                .flatMap(names -> names)
                 .map(name -> TopicBuilder.name(name).partitions(properties.partitions())
                         .replicas(properties.replicas()).build())
                 .toList();

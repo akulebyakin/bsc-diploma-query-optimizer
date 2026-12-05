@@ -10,6 +10,7 @@ import type {
   AnalysisSummary,
   CurrentUser,
   DecisionRequest,
+  LiveIngest,
   ProblemDetail,
   ProblemSummary,
   Role,
@@ -409,6 +410,34 @@ export const handlers = [
       endpoints: p.endpoints,
       tokenHint: p.tokenHint,
       tokenCreatedAt: p.tokenCreatedAt,
+    });
+  }),
+  http.get(api('/projects/:projectId/live'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json(liveIngestOf(p));
+  }),
+  // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
+  http.get(api('/projects/:projectId/live/stream'), ({ params }) => {
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const snapshot = liveIngestOf(p);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(
+            `event: snapshot\nid: ${Date.parse(snapshot.generatedAt)}\ndata: ${JSON.stringify(snapshot)}\n\n`,
+          ),
+        );
+      },
+    });
+    return new HttpResponse(body, {
+      headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-store' },
     });
   }),
   http.post(api('/projects/:projectId/access-key'), async ({ params }) => {
@@ -990,3 +1019,22 @@ export const handlers = [
     ]);
   }),
 ];
+
+/**
+ * Live telemetry of a mock project. The demo receives no batches, so the windows are empty; the totals are the
+ * project's figures, one batch per 100 statements (the collector's default batch size is larger; any split will do).
+ */
+function liveIngestOf(p: (typeof db.projects)[number]): LiveIngest {
+  const window = (seconds: number) => ({ seconds, batches: 0, statements: 0, statementsPerSecond: 0 });
+  return {
+    projectId: p.id,
+    generatedAt: new Date().toISOString(),
+    totalStatements: p.queries,
+    totalBatches: Math.ceil(p.queries / 100),
+    endpoints: p.endpoints,
+    lastReceivedAt: p.firstQueryAt,
+    lastBatchId: null,
+    lastMinute: window(60),
+    lastFiveMinutes: window(300),
+  };
+}

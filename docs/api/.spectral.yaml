@@ -162,6 +162,11 @@ rules:
       functionOptions: { properties: [example, examples] }
 
 overrides:
+  # streamLiveIngest is a Server-Sent Events stream (ADR 0047): its success body is text/event-stream by design, the
+  # schema describes the data of each event. Only this one operation is exempt from "success bodies are JSON".
+  - files: ['openapi.yaml#/paths/~1projects~1%7BprojectId%7D~1live~1stream/get/responses/200/content/text~1event-stream']
+    rules:
+      qopt-success-json: off
   # The ingest contract (qopt-protocol) answers errors with {"error": "..."}, not Problem Details, and its 415 body is
   # Spring Boot's default; documented in reference/ingest.openapi.yaml. Every other rule applies to it.
   - files: ['reference/ingest.openapi.yaml']

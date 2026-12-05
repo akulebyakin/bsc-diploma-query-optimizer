@@ -5,6 +5,7 @@ export const projectKeys = {
   all: ['projects'] as const,
   one: (id: number) => ['projects', id] as const,
   connection: (id: number) => ['projects', id, 'connection'] as const,
+  live: (id: number) => ['projects', id, 'live'] as const,
 };
 
 export function useProjects() {

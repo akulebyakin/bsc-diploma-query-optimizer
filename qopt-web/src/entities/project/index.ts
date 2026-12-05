@@ -6,5 +6,15 @@ export {
   useProjects,
   useRegisterProject,
 } from './api/projects';
+export {
+  BACKOFF_MAX_MS,
+  BACKOFF_START_MS,
+  backoffDelay,
+  FALLBACK_POLL_MS,
+  liveStreamUrl,
+  useLiveIngest,
+  type LiveIngestState,
+  type LiveStatus,
+} from './api/live';
 export { useProjectId } from './model/current';
 export { forgetProject, homePath, homeProject, lastProject, rememberProject } from './model/last-project';

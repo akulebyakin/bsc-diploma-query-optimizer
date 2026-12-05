@@ -272,7 +272,19 @@ services:
       traefik.http.routers.qopt-api.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
       traefik.http.routers.qopt-api.tls: "true"
       traefik.http.routers.qopt-api.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.qopt-api.service: qopt-api
       traefik.http.services.qopt-api.loadbalancer.server.port: "8080"
+      # Live telemetry stream (Server-Sent Events, docs/realtime/README.md): own router and service that pass every
+      # event on at once (no response buffering), no compression on this path; the server sends an event at least
+      # every 15 s, below the idle timeouts of Traefik and of the browser.
+      traefik.http.routers.qopt-api-live.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && PathRegexp(`^/api/v1/projects/[0-9]+/live/stream$`)
+      traefik.http.routers.qopt-api-live.priority: "60"
+      traefik.http.routers.qopt-api-live.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
+      traefik.http.routers.qopt-api-live.tls: "true"
+      traefik.http.routers.qopt-api-live.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.qopt-api-live.service: qopt-api-live
+      traefik.http.services.qopt-api-live.loadbalancer.server.port: "8080"
+      traefik.http.services.qopt-api-live.loadbalancer.responseforwarding.flushinterval: "-1"
     deploy:
       resources:
         limits:
