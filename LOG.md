@@ -1504,5 +1504,6 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/.../live/` (`LiveIngestReads`, `LiveIngestService`, `LiveSnapshot`, `LiveMapper`, `LiveIngest`),
   `LiveIngestApiIT`, `docs/api/openapi.yaml`, `docs/api/CHANGELOG.md`, two examples, `qopt-web` (`LiveIngestCard`,
   messages, mock, generated types), `docs/realtime/README.md`, ADR 0047, `docs/ux/ux-specification.md`, `PLAN.md`.
-- Next: regenerate the SCR-04 snapshots, take the screenshot, check the card on production after the deployment.
+- Later the same day: the six SCR-04 reference images were regenerated in the Playwright container (6 passed).
+- Next: take the screenshot of the table, check the card on production after the deployment.
 - Open questions: ADR 0047 is still `proposed`; the owner has not reviewed it.
