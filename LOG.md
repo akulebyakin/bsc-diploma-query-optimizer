@@ -1443,3 +1443,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   same way if it fails; then remove the hand-made copies on the server.
 - Open questions: should `deploy.yml` return the resource to the previous commit and tag when Coolify reports
   `failed`? Until then a failed deployment needs a person.
+## 2026-12-07 - review role (CI/CD page: runs after the refresh)
+- The pull request of the refresh (271) was merged before its last commit was pushed, so `main` lacked the runs of
+  the afternoon. This change adds them to `docs/cicd/README.md` and `docs/testing/qa/`: `ci` 427 (component tests
+  timed out), nightly `ci` 429 (Dependency-Check completes with `NVD_API_KEY` and fails on findings with CVSS 7.0
+  or higher; SonarQube server not UP), `ci` 430 green, `deploy.yml` 80 failed in Coolify.
+- Cause of deploy 80 taken from the entry "failed deployment: Coolify and a new single-file mount" of the coding
+  role (pull request 272); not investigated a second time.
+- Files: `docs/cicd/README.md`, `docs/testing/qa/README.md`, `docs/testing/qa/06-defect-log.md`, `LOG.md`.
+- Next: after pull request 272 is deployed, record its `deploy.yml` run in `docs/cicd/README.md` section 9; triage
+  the Dependency-Check findings.
+- Open questions: none.
