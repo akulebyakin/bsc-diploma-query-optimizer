@@ -1371,3 +1371,21 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the open points of `docs/backend/deployment.md` section 11.8 (first sign-in, Telegram bot, role files outside
   `deploy/`, ingest, copy, backup); `rollback.yml` has never been run.
 - Open questions: unchanged (downtime of about 3 minutes per deployment).
+
+## 2026-12-07 - coding role (database role files inside deploy/)
+- Level: System. Coolify copies only `deploy/` to the server, so the two mounts of `deploy/compose.prod.yml` outside
+  it had been served from files copied by hand (first deployment). `docker/db-init/01_roles.sh` moved to
+  `deploy/db-init/01_roles.sh`; `deploy/db-init/01_roles.sql` is a copy of the reference script
+  `docs/database/sql/01_roles.sql`, mounted only by the production compose file. The reference script stays where
+  the tests, `run_all.sh` and the local stack read it.
+- Decision (small, no ADR): a copy guarded by a check instead of moving the reference script or a symbolic link (the
+  integration tests copy the file into containers by path; Coolify would not follow a link out of `deploy/`).
+  `scripts/checks/check-deploy-copies.sh` runs as the first step of the `ci` job `changes`, on every run.
+- Checked: the check passes and fails on a changed copy; `docker compose config` of both compose files resolves the
+  new paths. Not checked locally: initialisation of an empty volume with the moved script (the `system` job of `ci`
+  does it for `docker-compose.yml`); through Coolify no deployment has read the new mounts, the volume already exists.
+- Files: `deploy/db-init/`, `deploy/compose.prod.yml`, `docker-compose.yml`, `scripts/checks/check-deploy-copies.sh`,
+  `.github/workflows/ci.yml`, `docs/backend/deployment.md` (sections 8, 11.8), path in `README.md`, `.env.example`,
+  `docs/run-locally.md`, `docs/database/security.md`, `docs/containerization/`, `docs/backend/observability.md`.
+- Next: after the deployment, remove `/data/coolify/applications/docker` and `/data/coolify/applications/docs` on
+  the server (needs SSH).

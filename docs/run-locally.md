@@ -46,7 +46,7 @@ docker compose up -d --build
 ```
 
 PostgreSQL 18 runs on `127.0.0.1:55433`. On an empty volume the container creates the roles and the databases `qopt`
-and `keycloak` once (`docker/db-init/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)).
+and `keycloak` once (`deploy/db-init/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)).
 The migration job applies the migrations as `app_admin`; each service connects with its own role (`qopt_api`,
 `qopt_ingest`, `qopt_worker`). A volume created before the service roles (step B3) lacks them; recreate it with
 `docker compose down -v` (local development data only). On a volume created before step B11 the role `qopt_app` of

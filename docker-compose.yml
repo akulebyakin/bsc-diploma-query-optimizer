@@ -11,7 +11,7 @@
 # Observability (Prometheus, Grafana, Loki, Alloy, Alertmanager) is optional and added by a second file:
 #   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
 #
-# Accounts (docs/database/security.md): the container superuser is used only once, by docker/db-init/01_roles.sh on an
+# Accounts (docs/database/security.md): the container superuser is used only once, by deploy/db-init/01_roles.sh on an
 # empty volume, to create the roles and the databases qopt and keycloak. qopt-migrate applies the migrations as
 # app_admin; qopt-api, qopt-ingest and qopt-worker connect as qopt_api, qopt_ingest and qopt_worker; Keycloak as
 # keycloak to its own database.
@@ -72,7 +72,7 @@ services:
       - "127.0.0.1:${QOPT_DB_HOST_PORT:-55433}:5432"
     volumes:
       - qopt-metadata:/var/lib/postgresql
-      - ./docker/db-init/01_roles.sh:/docker-entrypoint-initdb.d/01_roles.sh:ro
+      - ./deploy/db-init/01_roles.sh:/docker-entrypoint-initdb.d/01_roles.sh:ro
       - ./docs/database/sql/01_roles.sql:/qopt-sql/01_roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d qopt"]

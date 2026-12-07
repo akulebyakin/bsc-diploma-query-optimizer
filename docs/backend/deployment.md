@@ -135,7 +135,7 @@ Idle web container: 5.1 MiB. Java services: section 10.
 
 | Service | Image | Memory | Health check | Notes |
 |---|---|---|---|---|
-| `postgres` | `postgres:18.0` | 512 MB | `pg_isready` | roles and databases `qopt`, `keycloak` from `docker/db-init/01_roles.sh` on an empty volume; `127.0.0.1:55433` |
+| `postgres` | `postgres:18.0` | 512 MB | `pg_isready` | roles and databases `qopt`, `keycloak` from `deploy/db-init/01_roles.sh` on an empty volume; `127.0.0.1:55433` |
 | `qopt-migrate` | `qopt-migrate:<tag>` (`job`) | 384 MB | none (exits) | all services wait for `service_completed_successfully` |
 | `kafka` | `apache/kafka:4.1.1` | 768 MB | `kafka-broker-api-versions.sh` | KRaft, one node, heap 256 MB, internal network only |
 | `redis` | `redis:8.2.2-alpine` | 128 MB | `redis-cli ping` | password, no persistence, `maxmemory 96mb`, `volatile-lru` |
@@ -195,10 +195,15 @@ Idle web container: 5.1 MiB. Java services: section 10.
     default `/srv/qopt/snapshots` and is no longer required;
   - Coolify escapes `${...}` in labels by default, which breaks the `Host(...)` rules; "Escape special characters in
     labels" is off on the resource;
-  - the two mounts outside `deploy/` (`../docker/db-init/01_roles.sh`, `../docs/database/sql/01_roles.sql`) resolve
-    to `/data/coolify/applications/docker/...` and `/data/coolify/applications/docs/...`, which Coolify does not
-    fill. Both files were copied there by hand. PostgreSQL reads them only when it initialises an empty volume, so a
-    stale copy does no harm to a running database, but the copy is not updated by a deployment (open, section 11.8).
+  - a mount whose source is outside `deploy/` resolves to a path next to the resource directory
+    (`/data/coolify/applications/docker/...`, `/data/coolify/applications/docs/...`), which Coolify does not fill.
+    The first deployment had two such mounts and both files were copied to the server by hand. Since then the
+    bootstrap script is `deploy/db-init/01_roles.sh` and the compose file mounts `deploy/db-init/01_roles.sql`, a
+    copy of the reference script `docs/database/sql/01_roles.sql`; `scripts/checks/check-deploy-copies.sh` (first
+    step of the `ci` job `changes`, every run) fails when the two differ. The local stack (`docker-compose.yml`)
+    mounts the reference script itself. PostgreSQL reads both files only when it initialises an empty volume, so
+    the change does not touch a running database. The hand-made copies on the server are no longer mounted and
+    can be removed (`/data/coolify/applications/docker`, `/data/coolify/applications/docs`).
 
 ## 9. Smoke test (`scripts/docker/stack-smoke.sh`)
 
@@ -487,4 +492,6 @@ Not done or not checked:
 - alerts: the Telegram token file holds a placeholder and `TELEGRAM_CHAT_ID` is `1`, so Alertmanager runs but cannot
   deliver; replace both when the bot exists (11.1 step 4);
 - ingest over the internet with PetClinic (11.2 step 4), a database copy (11.4), a backup (11.5);
-- the role files outside `deploy/` (section 8): to be moved into the Coolify copy by a repository change.
+- initialisation of an empty database volume through Coolify with the files of `deploy/db-init/` (section 8): the
+  volume existed before the change, so the new mounts have been read by no deployment yet;
+- removal of the two hand-made copies on the server (section 8).
