@@ -264,7 +264,7 @@ services:
       QOPT_ASSISTANT_REQUESTS_PER_MINUTE: ${QOPT_ASSISTANT_REQUESTS_PER_MINUTE:-10}
       QOPT_ASSISTANT_DAILY_TOKEN_BUDGET: ${QOPT_ASSISTANT_DAILY_TOKEN_BUDGET:-200000}
     volumes:
-      - ${QOPT_SNAPSHOT_HOST_DIR:?set QOPT_SNAPSHOT_HOST_DIR (absolute folder of the database copies on the VM)}:/srv/qopt/snapshots:ro
+      - ${QOPT_SNAPSHOT_HOST_DIR:-/srv/qopt/snapshots}:/srv/qopt/snapshots:ro
     labels:
       traefik.enable: "true"
       traefik.http.routers.qopt-api.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && (PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`) || PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/api-docs/`))
@@ -336,7 +336,7 @@ services:
       QOPT_REPLAY_CPUS: "2.0"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${QOPT_SNAPSHOT_HOST_DIR:?set QOPT_SNAPSHOT_HOST_DIR}:/srv/qopt/snapshots:ro
+      - ${QOPT_SNAPSHOT_HOST_DIR:-/srv/qopt/snapshots}:/srv/qopt/snapshots:ro
     deploy:
       resources:
         limits:

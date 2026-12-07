@@ -314,6 +314,7 @@ Coolify or the password manager, never in Git.
    | secret | `COOLIFY_RESOURCE_UUID` | UUID of step 6 |
    | variable | `PUBLIC_HOST` | platform host, e.g. `qopt.<domain>` (no scheme) |
    | variable | `COOLIFY_RESOURCE_KIND` | optional: `applications` (default) or `services` |
+   | secret | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | only when Coolify is behind Cloudflare Access: a service token allowed by a Service Auth policy of the Access application; `coolify-deploy.sh` sends both as headers |
    | secret | `NVD_API_KEY` | key of step 5 |
 
 9. **Secrets in Coolify** (hidden values). The authoritative list is every `${VAR:?}` in `deploy/compose.prod.yml`;

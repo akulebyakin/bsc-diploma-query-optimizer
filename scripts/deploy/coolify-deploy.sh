@@ -19,6 +19,9 @@
 #   COOLIFY_RESOURCE_KIND  "applications" (default: a Docker Compose application from the Git repository) or
 #                          "services" (a Docker Compose service pasted into Coolify)
 #   DEPLOY_TIMEOUT         seconds to wait for the deployment (default 900)
+#   CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET
+#                          optional, both or neither: service token of Cloudflare Access when the Coolify instance
+#                          is behind it; sent as the headers CF-Access-Client-Id and CF-Access-Client-Secret
 set -euo pipefail
 
 : "${COOLIFY_URL:?set COOLIFY_URL}"
@@ -38,6 +41,12 @@ if [[ ! "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]]; then
   exit 2
 fi
 
+if [[ -n "${CF_ACCESS_CLIENT_ID:-}" && -z "${CF_ACCESS_CLIENT_SECRET:-}" ]] ||
+  [[ -z "${CF_ACCESS_CLIENT_ID:-}" && -n "${CF_ACCESS_CLIENT_SECRET:-}" ]]; then
+  echo "set both CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET, or neither" >&2
+  exit 2
+fi
+
 api="${COOLIFY_URL%/}/api/v1"
 body_file="$(mktemp)"
 trap 'rm -f "$body_file"' EXIT
@@ -47,6 +56,9 @@ call() {
   local method="$1" path="$2" data="${3:-}"
   local args=(-sS -o "$body_file" -w '%{http_code}' -X "$method" --max-time 60
     -H "Authorization: Bearer ${COOLIFY_TOKEN}" -H 'Accept: application/json')
+  if [[ -n "${CF_ACCESS_CLIENT_ID:-}" ]]; then
+    args+=(-H "CF-Access-Client-Id: ${CF_ACCESS_CLIENT_ID}" -H "CF-Access-Client-Secret: ${CF_ACCESS_CLIENT_SECRET}")
+  fi
   if [[ -n "$data" ]]; then args+=(-H 'Content-Type: application/json' --data "$data"); fi
   curl "${args[@]}" "${api}${path}"
 }
