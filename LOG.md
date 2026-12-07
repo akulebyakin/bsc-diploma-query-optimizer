@@ -1345,3 +1345,18 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Open questions: should the pipeline use the Coolify API token shared with other projects, or a token of its own?
   Should the three hosts go behind the Cloudflare proxy once the certificates exist?
 
+## 2026-12-07 - coding role (pipeline deployment: Traefik chose an unreachable network)
+- Level: System. GitHub secrets for the pipeline set (Coolify URL, token, resource UUID, Cloudflare Access service
+  token; variable `PUBLIC_HOST`); the owner chose the Coolify token shared with other projects. PR 264 merged; the
+  Coolify resource follows `main`.
+- First pipeline run (`deploy.yml` 47737442251, images `c110024ae618`): deployment `finished`, smoke check failed.
+  `/api/**` and Keycloak timed out for about 15 minutes with all containers healthy. Cause shown from the proxy
+  container: only the address in Coolify's network answers, Traefik had picked another network. Fix: label
+  `traefik.docker.network: ${COOLIFY_RESOURCE_UUID}` on the five routed services; deployed from the fix branch,
+  smoke check passes, 5 rounds over the four routes as expected.
+- Files: `deploy/compose.prod.yml`, `deploy/compose.observability.prod.yml`, `docs/backend/deployment.md` (sections 8
+  and 11.8), `PLAN.md`, `LOG.md`.
+- Next: merge, resource back to `main`, a green pipeline run; then the open points of section 11.8.
+- Open questions: a deployment recreates every container (about 3 minutes without service); acceptable for the
+  diploma, or should stateful services be left running when only the application images change?
+

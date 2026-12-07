@@ -209,6 +209,10 @@ services:
       start_period: 60s
     labels:
       traefik.enable: "true"
+      # Coolify puts every service on its own network (named after the resource UUID) and connects its proxy only
+      # to that one; without this label Traefik may pick the address of another network and time out (seen on the
+      # second deployment, 2026-12-07). The default only keeps `docker compose config` valid outside Coolify.
+      traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}
       traefik.http.routers.qopt-keycloak.rule: Host(`${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}`)
       traefik.http.routers.qopt-keycloak.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
       traefik.http.routers.qopt-keycloak.tls: "true"
@@ -267,6 +271,7 @@ services:
       - ${QOPT_SNAPSHOT_HOST_DIR:-/srv/qopt/snapshots}:/srv/qopt/snapshots:ro
     labels:
       traefik.enable: "true"
+      traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}
       traefik.http.routers.qopt-api.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && (PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`) || PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/api-docs/`))
       traefik.http.routers.qopt-api.priority: "50"
       traefik.http.routers.qopt-api.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
@@ -308,6 +313,7 @@ services:
       QOPT_REDIS_PASSWORD: ${QOPT_REDIS_PASSWORD:?set QOPT_REDIS_PASSWORD}
     labels:
       traefik.enable: "true"
+      traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}
       traefik.http.routers.qopt-ingest.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`) && PathPrefix(`/api/v1/ingest`)
       traefik.http.routers.qopt-ingest.priority: "100"
       traefik.http.routers.qopt-ingest.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
@@ -358,6 +364,7 @@ services:
       start_period: 10s
     labels:
       traefik.enable: "true"
+      traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}
       traefik.http.routers.qopt-web.rule: Host(`${QOPT_DOMAIN:?set QOPT_DOMAIN}`)
       traefik.http.routers.qopt-web.priority: "1"
       traefik.http.routers.qopt-web.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}

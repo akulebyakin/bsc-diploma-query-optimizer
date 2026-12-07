@@ -14,6 +14,7 @@ services:
       QOPT_ENVIRONMENT: production
     labels:
       traefik.enable: "true"
+      traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}
       traefik.http.routers.qopt-grafana.rule: Host(`${QOPT_GRAFANA_DOMAIN:?set QOPT_GRAFANA_DOMAIN}`)
       traefik.http.routers.qopt-grafana.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
       traefik.http.routers.qopt-grafana.tls: "true"
