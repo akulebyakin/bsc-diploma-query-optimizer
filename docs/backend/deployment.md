@@ -135,7 +135,7 @@ Idle web container: 5.1 MiB. Java services: section 10.
 
 | Service | Image | Memory | Health check | Notes |
 |---|---|---|---|---|
-| `postgres` | `postgres:18.0` | 512 MB | `pg_isready` | roles and databases `qopt`, `keycloak` from `deploy/db-init/01_roles.sh` on an empty volume; `127.0.0.1:55433` |
+| `postgres` | `postgres:18.0` | 512 MB | `pg_isready` | roles and databases `qopt`, `keycloak` from `deploy/db-init/initdb/01_roles.sh` on an empty volume; `127.0.0.1:55433` |
 | `qopt-migrate` | `qopt-migrate:<tag>` (`job`) | 384 MB | none (exits) | all services wait for `service_completed_successfully` |
 | `kafka` | `apache/kafka:4.1.1` | 768 MB | `kafka-broker-api-versions.sh` | KRaft, one node, heap 256 MB, internal network only |
 | `redis` | `redis:8.2.2-alpine` | 128 MB | `redis-cli ping` | password, no persistence, `maxmemory 96mb`, `volatile-lru` |
@@ -197,13 +197,19 @@ Idle web container: 5.1 MiB. Java services: section 10.
     labels" is off on the resource;
   - a mount whose source is outside `deploy/` resolves to a path next to the resource directory
     (`/data/coolify/applications/docker/...`, `/data/coolify/applications/docs/...`), which Coolify does not fill.
-    The first deployment had two such mounts and both files were copied to the server by hand. Since then the
-    bootstrap script is `deploy/db-init/01_roles.sh` and the compose file mounts `deploy/db-init/01_roles.sql`, a
-    copy of the reference script `docs/database/sql/01_roles.sql`; `scripts/checks/check-deploy-copies.sh` (first
-    step of the `ci` job `changes`, every run) fails when the two differ. The local stack (`docker-compose.yml`)
-    mounts the reference script itself. PostgreSQL reads both files only when it initialises an empty volume, so
-    the change does not touch a running database. The hand-made copies on the server are no longer mounted and
-    can be removed (`/data/coolify/applications/docker`, `/data/coolify/applications/docs`).
+    The first deployment had two such mounts and both files were copied to the server by hand;
+  - for a bind mount whose source does not exist on the server yet, Coolify creates a directory of that name before
+    it copies `deploy/`. A single-file mount added to the compose file later therefore makes the copy fail
+    (`cannot overwrite directory ... with non-directory`), after the old containers are already removed (incident in
+    section 11.8). The file mounts that existed when the resource was created are not affected. Rule: a mount added
+    to `deploy/compose.prod.yml` has a directory as its source, not a single file.
+  Because of the last two points the bootstrap files are in `deploy/db-init/`: `initdb/01_roles.sh` is mounted as
+  the directory `/docker-entrypoint-initdb.d`, and `sql/01_roles.sql`, a copy of the reference script
+  `docs/database/sql/01_roles.sql`, as the directory `/qopt-sql` (two directories, because PostgreSQL would run a
+  `.sql` file in `initdb/` by itself, without the password variables). `scripts/checks/check-deploy-copies.sh`
+  (first step of the `ci` job `changes`, every run) fails when the copy differs from the reference script. The local
+  stack (`docker-compose.yml`) mounts the script and the reference file themselves. PostgreSQL reads both only when
+  it initialises an empty volume, so the change does not touch a running database.
 
 ## 9. Smoke test (`scripts/docker/stack-smoke.sh`)
 
@@ -486,6 +492,17 @@ First green pipeline run (same day): the merge of the label (`26f8d3b327a8`) pas
 the new containers; the smoke check's waiting covers that gap. Three rounds over the four routes afterwards answered
 as expected. No manual step was involved.
 
+Failed deployment of the role files (same day): the change that moved the two bootstrap files into `deploy/db-init/`
+as single-file mounts (`ab2415e61bda`) passed `ci` with the full set, and `deploy.yml` run 47827432319 failed in
+Coolify. Coolify removed the old containers, then could not copy `deploy/` to the server: at 13:13 UTC it had
+created the empty directories `db-init/01_roles.sh` and `db-init/01_roles.sql` in the resource directory (seen on
+the server). All four routes answered 503 from about 13:13 to 13:22 UTC. Restored without a repository change: the
+resource pinned to the commit before the change (`b49f7d8`) and `IMAGE_TAG` set back to `26f8d3b327a8`, deployment
+`finished`, smoke check passed, three rounds over the four routes as expected. The empty directories were removed
+by hand. The full `ci` set could not have caught this: it never runs Coolify. Consequences: the rule of section 8
+(directories, not single files), and a failed Coolify deployment leaves the platform down, because the old
+containers are removed first; `coolify-deploy.sh` reports the failure but nothing rolls back automatically.
+
 Not done or not checked:
 - sign-in with the first administrator and the change of the temporary password (11.3), by the owner;
 - the Keycloak `master` administrator (11.3);
@@ -493,5 +510,7 @@ Not done or not checked:
   deliver; replace both when the bot exists (11.1 step 4);
 - ingest over the internet with PetClinic (11.2 step 4), a database copy (11.4), a backup (11.5);
 - initialisation of an empty database volume through Coolify with the files of `deploy/db-init/` (section 8): the
-  volume existed before the change, so the new mounts have been read by no deployment yet;
-- removal of the two hand-made copies on the server (section 8).
+  volume existed before the change, so PostgreSQL has not read the new mounts in production;
+- removal of the two hand-made copies on the server (`/data/coolify/applications/docker`,
+  `/data/coolify/applications/docs`), unused once a deployment with the directory mounts has succeeded;
+- an automatic return to the previous version when a Coolify deployment fails (today by hand, see above).

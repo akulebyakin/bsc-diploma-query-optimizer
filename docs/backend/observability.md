@@ -181,7 +181,7 @@ UIDs and data sources of the dashboards; `docker compose config` with placeholde
 |---|---|---|
 | 1 | **Meters** of section 2.1 with these names and tags | done (B4, B5, B14) |
 | 2 | **Service settings**: management port 8081; exposure `health,info,prometheus`; percentile histograms for `http.server.requests` and the worker timers (otherwise the p95 alert and quantile panels stay empty); ECS console logs; `traceId`/`spanId` in the MDC | done, section 11 |
-| 3 | **Monitoring role** `qopt_monitor` (member of `pg_monitor`, no platform data) | done: `docs/database/sql/01_roles.sql`, `deploy/db-init/01_roles.sh`, `docs/database/security.md` |
+| 3 | **Monitoring role** `qopt_monitor` (member of `pg_monitor`, no platform data) | done: `docs/database/sql/01_roles.sql`, `deploy/db-init/initdb/01_roles.sh`, `docs/database/security.md` |
 | 4 | **Keycloak realm**: client `grafana` with roles and mapper as in section 7 | done (B7) |
 | 5 | **Compose wiring**: `docker-compose.observability.yml` locally, `include:` with Traefik route for Grafana in `deploy/compose.prod.yml`; `POSTGRES_EXPORTER_PASSWORD` passed to the `postgres` container | done (B13) |
 | 6 | **CI**: job `observability` runs `check-observability.sh` | done |

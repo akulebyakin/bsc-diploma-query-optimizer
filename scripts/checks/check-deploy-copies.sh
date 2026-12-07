@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 
 # "source copy" pairs
 pairs=(
-  "docs/database/sql/01_roles.sql deploy/db-init/01_roles.sql"
+  "docs/database/sql/01_roles.sql deploy/db-init/sql/01_roles.sql"
 )
 
 failed=0

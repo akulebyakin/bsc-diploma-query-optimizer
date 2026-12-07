@@ -64,15 +64,17 @@ services:
       QOPT_DB_INGEST_PASSWORD: ${QOPT_DB_INGEST_PASSWORD:?set QOPT_DB_INGEST_PASSWORD}
       QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD}
       QOPT_DB_KEYCLOAK_PASSWORD: ${QOPT_DB_KEYCLOAK_PASSWORD:?set QOPT_DB_KEYCLOAK_PASSWORD}
-      # monitoring role qopt_monitor for postgres_exporter (deploy/db-init/01_roles.sh; deploy/compose.observability.prod.yml)
+      # monitoring role qopt_monitor for postgres_exporter (deploy/db-init/initdb/01_roles.sh; deploy/compose.observability.prod.yml)
       POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:?set POSTGRES_EXPORTER_PASSWORD}
     volumes:
       - qopt-metadata:/var/lib/postgresql
-      # both files inside deploy/: Coolify copies only this directory to the server (docs/backend/deployment.md
-      # section 8). 01_roles.sql is a copy of docs/database/sql/01_roles.sql, kept equal by
-      # scripts/checks/check-deploy-copies.sh
-      - ./db-init/01_roles.sh:/docker-entrypoint-initdb.d/01_roles.sh:ro
-      - ./db-init/01_roles.sql:/qopt-sql/01_roles.sql:ro
+      # Both sources are inside deploy/ (Coolify copies only this directory to the server) and both are directories:
+      # for a bind mount whose source is not on the server yet Coolify creates a directory before it copies deploy/,
+      # so a newly added single-file mount makes the copy, and with it the deployment, fail
+      # (docs/backend/deployment.md sections 8 and 11.8). sql/01_roles.sql is a copy of
+      # docs/database/sql/01_roles.sql, kept equal by scripts/checks/check-deploy-copies.sh
+      - ./db-init/initdb:/docker-entrypoint-initdb.d:ro
+      - ./db-init/sql:/qopt-sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d qopt"]
       interval: 5s

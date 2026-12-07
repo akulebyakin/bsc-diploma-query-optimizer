@@ -4,7 +4,7 @@
 # qopt_api, qopt_ingest, qopt_worker and keycloak, the monitoring role qopt_monitor when POSTGRES_EXPORTER_PASSWORD is
 # set (postgres_exporter, ADR 0023), the database qopt owned by app_admin and the database keycloak
 # owned by keycloak, using the reference script docs/database/sql/01_roles.sql (mounted read-only; in production its copy
-# deploy/db-init/01_roles.sql, kept equal by scripts/checks/check-deploy-copies.sh).
+# deploy/db-init/sql/01_roles.sql, kept equal by scripts/checks/check-deploy-copies.sh).
 # Passwords come from environment variables and are passed as psql variables; they are never written to a file.
 # The superuser is not used after this script.
 set -euo pipefail

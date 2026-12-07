@@ -93,7 +93,7 @@ the folder `QOPT_SNAPSHOT_DIR` of `qopt-api` and `qopt-worker`: copy a `pg_dump 
 (gitleaks, `secret-scan` job in `.github/workflows/ci.yml`).
 
 Database accounts (`docs/database/security.md`): on an empty volume the container runs
-`docs/database/sql/01_roles.sql` once as the superuser (`deploy/db-init/01_roles.sh`). Flyway migrations then run as
+`docs/database/sql/01_roles.sql` once as the superuser (`deploy/db-init/initdb/01_roles.sh`). Flyway migrations then run as
 `app_admin`, the owner of the objects; the services connect as `qopt_api`, `qopt_ingest` and `qopt_worker`, each
 with only the rights its service needs (migrations V14 to V16); none is a superuser or can change structure. The role
 `qopt_app` of the removed `qopt-platform` is no longer created, and V18 takes every right from its group `app_write`. Keycloak gets its own database `keycloak`. A volume created before this change has no such roles; recreate it with `docker compose down -v`
