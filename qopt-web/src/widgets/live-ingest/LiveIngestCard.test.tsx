@@ -53,6 +53,10 @@ const snapshot = (over: Partial<LiveIngest> = {}): LiveIngest => ({
   lastBatchId: 19,
   lastMinute: { seconds: 60, batches: 1, statements: 40, statementsPerSecond: 0.67 },
   lastFiveMinutes: { seconds: 300, batches: 3, statements: 120, statementsPerSecond: 0.4 },
+  slowestEndpoints: [
+    { name: 'GET /owners', statements: 100, requests: 20, meanDurationMs: 4.2, p95DurationMs: 19.05 },
+    { name: 'GET /vets', statements: 20, requests: 20, meanDurationMs: 0.4, p95DurationMs: 0.85 },
+  ],
   ...over,
 });
 
@@ -107,6 +111,45 @@ describe('LiveIngestCard with useLiveIngest (SCR-04 live ingest, docs/realtime/R
     expect(within(card).getByText(/80 statements in 2 batches/)).toBeInTheDocument();
     expect(within(card).getByText('(1.33/s)')).toBeInTheDocument();
     expect(screen.queryByText(L.UNAVAILABLE_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('lists the statement time per endpoint and replaces it when a batch arrives', () => {
+    renderCard();
+    const source = FakeEventSource.latest();
+    act(() => source.emit('snapshot', snapshot()));
+
+    const table = screen.getByRole('table', { name: L.ENDPOINTS_TITLE });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByRole('rowheader')).toHaveTextContent('GET /owners');
+    expect(rows[0]).toHaveTextContent('100');
+    expect(rows[0]).toHaveTextContent('4.2 ms');
+    expect(rows[0]).toHaveTextContent('19.1 ms');
+    expect(rows[1]).toHaveTextContent('0.85 ms');
+
+    act(() =>
+      source.emit(
+        'batch',
+        snapshot({
+          slowestEndpoints: [
+            { name: 'POST /owners', statements: 3, requests: 1, meanDurationMs: 40, p95DurationMs: 61.5 },
+          ],
+        }),
+      ),
+    );
+    const updated = within(screen.getByRole('table', { name: L.ENDPOINTS_TITLE }))
+      .getAllByRole('row')
+      .slice(1);
+    expect(updated).toHaveLength(1);
+    expect(updated[0]).toHaveTextContent('POST /owners');
+    expect(updated[0]).toHaveTextContent('61.5 ms');
+  });
+
+  it('says so when no endpoint sent statements in the last five minutes', () => {
+    renderCard();
+    act(() => FakeEventSource.latest().emit('snapshot', snapshot({ slowestEndpoints: [] })));
+    expect(screen.getByText(L.ENDPOINTS_EMPTY)).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: L.ENDPOINTS_TITLE })).not.toBeInTheDocument();
   });
 
   it('says that live data is unavailable when the stream drops and reconnects with backoff', () => {

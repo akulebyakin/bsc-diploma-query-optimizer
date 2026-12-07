@@ -11,9 +11,9 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Reads of the live telemetry from the workload tables of {@code qopt-ingest} ({@code ingest_batch},
- * {@code statement_event}, {@code endpoint}), which this service reads but does not map as entities. Counts and times
- * only: no SQL text, parameters or keys are read. Every statement uses the index {@code (project_id, ...)} of its
- * table. The database is the source of truth (ADR 0018); Redis only keeps the sliding window and fans events out.
+ * {@code statement_event}, {@code endpoint}), which this service reads but does not map as entities. Counts, times
+ * and endpoint names only: no SQL text, parameters or keys are read. Every statement starts from an index on
+ * {@code project_id} of its table. The database is the source of truth (ADR 0018); Redis only keeps the sliding window and fans events out.
  */
 @Repository
 public class LiveIngestReads {
@@ -34,6 +34,28 @@ public class LiveIngestReads {
     private static final String RECENT = """
             SELECT id, received_at, statement_count FROM ingest_batch
              WHERE project_id = :projectId AND received_at >= :since
+            """;
+
+    /**
+     * Statement time per endpoint over the batches received since a moment: the same definitions as
+     * {@code mv_endpoint_daily_stats} (mean and 95th percentile of {@code duration_ns}, statements, distinct
+     * requests), slowest first. Reads {@code ingest_batch} by {@code (project_id, received_at)} and
+     * {@code statement_event} by {@code batch_id}; statements outside an HTTP request have no endpoint and are left
+     * out.
+     */
+    private static final String ENDPOINT_LATENCY = """
+            SELECT en.name,
+                   count(*) AS statements,
+                   count(DISTINCT e.request_id) AS requests,
+                   avg(e.duration_ns) AS mean_duration_ns,
+                   percentile_cont(0.95) WITHIN GROUP (ORDER BY e.duration_ns) AS p95_duration_ns
+              FROM ingest_batch b
+              JOIN statement_event e ON e.batch_id = b.id AND e.project_id = b.project_id
+              JOIN endpoint en ON en.id = e.endpoint_id AND en.project_id = e.project_id
+             WHERE b.project_id = :projectId AND b.received_at >= :since
+             GROUP BY en.id, en.name
+             ORDER BY p95_duration_ns DESC, en.name
+             LIMIT :limit
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -61,6 +83,17 @@ public class LiveIngestReads {
                 (rs, row) -> toBatch(rs));
     }
 
+    /**
+     * The {@code limit} endpoints with the highest 95th percentile of statement time among the batches received at
+     * or after {@code since}; empty when no statement of an endpoint arrived.
+     */
+    public List<EndpointLatency> endpointLatency(long projectId, Instant since, int limit) {
+        return jdbc.query(ENDPOINT_LATENCY,
+                Map.of("projectId", projectId, "since", Timestamp.from(since), "limit", limit),
+                (rs, row) -> new EndpointLatency(rs.getString("name"), rs.getLong("statements"),
+                        rs.getLong("requests"), rs.getDouble("mean_duration_ns"), rs.getDouble("p95_duration_ns")));
+    }
+
     private static BatchRow toBatch(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new BatchRow(rs.getLong("id"), rs.getTimestamp("received_at").toInstant(), rs.getInt("statement_count"));
     }
@@ -76,6 +109,19 @@ public class LiveIngestReads {
      * @param lastReceivedAt when the newest batch was stored; {@code null} before the first
      */
     public record Totals(long statements, long batches, long endpoints, Instant lastReceivedAt) {
+    }
+
+    /**
+     * Statement time of one endpoint in a window.
+     *
+     * @param name           HTTP method and route template, e.g. {@code GET /owners/{id}}
+     * @param statements     statements of the endpoint in the window
+     * @param requests       distinct request ids among them
+     * @param meanDurationNs mean statement time in nanoseconds
+     * @param p95DurationNs  95th percentile of the statement time in nanoseconds (interpolated)
+     */
+    public record EndpointLatency(String name, long statements, long requests, double meanDurationNs,
+            double p95DurationNs) {
     }
 
     /** One {@code ingest_batch} row: id, time the ingest service stored it, number of statements in it. */

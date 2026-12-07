@@ -74,3 +74,20 @@ Options A and D.
   is visible as `qopt_live_streams`. There is no limit per user yet (limitation).
 - The contract grows by two operations (0.9.0, additive); the SPA keeps REST as fallback while the stream is down and
   says that live data is unavailable.
+
+## Amendment 2026-12-07: statement time per endpoint
+US6.1 names execution time and p95 per endpoint; the first version delivered counts and rates only. The snapshot
+now also carries `slowestEndpoints`: statements, distinct requests, mean and `percentile_cont(0.95)` of
+`duration_ns` per endpoint over the batches received in the last five minutes, at most five endpoints, highest p95
+first (the definitions of `mv_endpoint_daily_stats`).
+
+- **Chosen:** one query on every snapshot (`ingest_batch` by `(project_id, received_at)`, `statement_event` by
+  `batch_id`). The rows are committed before the event (ADR 0018), so the batch that caused the event is included;
+  every replica computes the same values; no new table, index, migration or Redis structure.
+- **Rejected:** per-endpoint histograms in Redis, updated per batch. Cheaper per event, but an exact percentile
+  needs every duration, and a bucketed one would differ from the daily statistics; more state to seed after a loss.
+- **Consequence:** the cost per event and per 15 s refresh of an open stream grows with the statements of the last
+  five minutes (a sort per endpoint). Not measured; at a high rate the result should be cached per project for a
+  few seconds or moved to bucketed histograms.
+- **Payload:** endpoint names (route templates) are now on the wire besides counts and times; still no SQL text,
+  parameters or keys.
