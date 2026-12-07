@@ -43,5 +43,5 @@
   refused messages costs nothing at a provider but is also not throttled. It is visible in
   `qopt_assistant_rejected_total`.
 - **The static demo** has no server: the panel only says that the assistant is unavailable there.
-- **Not deployed.** The settings for diploma-prod-1 are ready ([deployment.md](deployment.md)); the deployment is
-  pending.
+- **Switched off in production.** The platform is deployed (2026-12-07), but the assistant stays off until a provider
+  key is set ([deployment.md](deployment.md)).

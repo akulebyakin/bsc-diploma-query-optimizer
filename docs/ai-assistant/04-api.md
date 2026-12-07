@@ -1,6 +1,6 @@
 # 04. API
 
-The source of truth is the contract [`docs/api/openapi.yaml`](../api/openapi.yaml) (version 0.9.0, tag `assistant`),
+The source of truth is the contract [`docs/api/openapi.yaml`](../api/openapi.yaml) (version 0.10.0, tag `assistant`),
 with examples in `docs/api/examples/{getAssistant,createConversation,getConversation,sendMessage,sendFeedback}/` and
 the entry in [`docs/api/CHANGELOG.md`](../api/CHANGELOG.md). Swagger UI shows the same document (`/swagger-ui`).
 This page summarises it.

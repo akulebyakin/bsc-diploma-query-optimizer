@@ -1,52 +1,107 @@
 # Query tuning assistant (AI assistant / chatbot criterion)
 
 A chat in the SPA that explains, in English or Russian, the problems the platform found and the verification
-results. It reads the platform's own data with five read-only tools. It is off by default
-(`QOPT_ASSISTANT_CHAT_ENABLED=false`). While it is off, the API answers 404 and the SPA shows nothing. Decision:
-[ADR 0046](../decisions/0046-query-tuning-chat-assistant.md), which amends [ADR 0027](../decisions/0027-ai-assistant-behind-the-verification-gate.md).
+results. It reads the platform's own data with five read-only tools. Decision:
+[ADR 0046](../decisions/0046-query-tuning-chat-assistant.md), which amends
+[ADR 0027](../decisions/0027-ai-assistant-behind-the-verification-gate.md).
 
-**State on 2026-12-03:**
-- The assistant is built and tested against a scripted test double of the model (`src/test` only).
-- It has **not** been run against a real language model yet: no provider key was available in the build environment,
-  and the provider hosts were not reachable from it.
-- Therefore every dialog with a model, every latency, token count and cost of a real model, and the Grafana
-  screenshot after a real run are **not captured: no key** (see [09-evidence.md](09-evidence.md)).
-- The deployment on diploma-prod-1 is pending.
+## State on 2026-12-07: not ready for review
+- **Built and merged** (pull request 259, `main`). Tested only against a scripted test double of the model
+  (`src/test`).
+- **Never run against a real language model.** No provider key has been available. Every dialog, latency, token
+  count and cost of a real model is **not captured: no key** ([09-evidence.md](09-evidence.md)).
+- **The platform is deployed** at https://qopt.kulebiakin.com since 2026-12-07. **The assistant is switched off
+  there** (`QOPT_ASSISTANT_CHAT_ENABLED=false` by default): its API answers 404 and the SPA shows no button
+  ([deployment.md](deployment.md)).
+- Model ids and prices of the providers are **UNVERIFIED**.
 
-| Criterion (task of 2026-12-03) | Where implemented | How to verify | State |
+## Criterion → implementation → check
+
+Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qopt-web && npm run verify` (SPA),
+`bash scripts/ci/check-observability.sh` (dashboard, alerts). Paths under `service/`, `web/`, `persistence/` are in
+`qopt-api/.../api/assistant/`.
+
+| Criterion item | Where implemented | How to check | State |
 |---|---|---|---|
-| Chat back end: controller → ConversationService → LlmClient | `qopt-api/.../api/assistant/{web,service,persistence}` | `./mvnw -B -ntp -pl qopt-api verify` (`AssistantApiIT`, `ConversationServiceTest`, `ArchitectureTest`) | done |
-| OpenAI-compatible chat completions with tool calling, JDK HttpClient | `service/llm/OpenAiCompatibleClient` | `OpenAiCompatibleClientTest` (local HTTP server) | done; not run against a real provider |
-| Primary and fallback model from config; one retry on 429/5xx/timeout, then the fallback, then 503 | `service/llm/ModelRouter`, `AssistantProperties` | `ModelRouterTest`, `AssistantApiIT.fallsBackAndThenAnswers503` | done |
-| Fallback from a second vendor | configuration only (`QOPT_ASSISTANT_FALLBACK_*`), [deployment.md](deployment.md) | needs keys of both vendors | built, not run with real vendors |
-| 5 tools: list_problems, get_problem, list_suggestions, get_verification_result, summarize_plan_change | `service/tool/*` (plan diff `PlanDiff`) | `PlanDiffTest`, `AssistantApiIT` (tools read the real database of the test) | done |
-| Input guard: 1–2000 characters, NFC, control characters, EN/RU injection patterns from config | `service/guard/InputGuard`, `application.yml` `qopt.assistant.chat.injection-patterns` | `InputGuardTest`, `AssistantApiIT.refusesBadInputBeforeAnyModel` | done |
-| Scope guard, answer language | system prompt (Scope, Answer), `LanguageDetector` | [03-prompts.md](03-prompts.md); real behaviour needs a model | prompt done; behaviour not captured |
-| `sources` and the label "Generated, not tested" on every answer; SQL is advice only | `AssistantViews`, `AnswerCheck`, SPA `AssistantPanel` | `AnswerCheckTest`, `AssistantPanel.test.tsx` | done |
-| Redis history: TTL 24 h, last 20 messages, pinned problem kept | `persistence/ConversationStore` | `ConversationServiceTest.keepsHistory…` | done |
-| Per-user rate limit (429 + Retry-After), daily token budget | `service/UsageLimits`, `persistence/UsageCounters` | `AssistantApiIT.limitsAUserAndTellsWhenToRetry`, `ConversationServiceTest` | done |
-| 10+ concurrent users | `AssistantApiIT.servesTenConcurrentUsers` (scripted model); k6 `scripts/testing/load/assistant.js` | the IT in CI; k6 needs a key | IT done; k6 not run |
-| Structured logs with ids only | `ConversationService` (log lines), `OpenAiCompatibleClient` (provider error type only) | `ConversationServiceTest.logsNeverContainMessageTextOrSql` | done |
-| `Action.ASK_ASSISTANT`, role matrix | `security/Action`, UX spec 3.3, authentication guide | `ActionTest`, `MethodSecurityIT`, `RolesTableTest` | done |
-| API contract 0.9.0, examples, changelog, Swagger | `docs/api/openapi.yaml`, `docs/api/examples/{getAssistant,…}`, `docs/api/CHANGELOG.md` | `OpenApiContractIT`, `ApiExamplesIT`, Spectral | done; examples come from the scripted model and say so |
-| SPA: "Explain with AI assistant", chat panel preloaded with the problem, typing indicator, error with retry, new conversation, label, feedback, hidden when off | `qopt-web/src/features/ask-assistant`, `widgets/problem-details` | `npm run verify` (Vitest incl. Cyrillic, axe, Playwright `e2e/assistant.spec.ts`) | done |
-| Static demo says "assistant unavailable in the static demo" | mock handlers answer 503, panel text | `e2e/assistant.spec.ts` (static demo) | done |
-| System prompt + 3 templates, loaded from resources; doc matches file | `src/main/resources/assistant/` | `PromptDocumentationTest` | done |
-| Metrics `qopt_assistant_*`, dashboard, alerts with promtool tests | `AssistantMetrics`, `deploy/grafana/dashboards/assistant.json`, `deploy/prometheus/alerts.yml` | `scripts/ci/check-observability.sh`, `AssistantMetricsTest` | done; Grafana screenshot after a real run not captured |
-| 12+ real dialogs (6+ typical, 6+ incorrect) | `scripts/assistant/capture-dialogs.py`, [dialogs/](dialogs/) | run the script against a stack with a key | **not captured: no key** |
-| Benchmarks p50/p95 (< 10 s), 10 concurrent users | [08-benchmarks.md](08-benchmarks.md), k6 script | k6 against a stack with a key | **not captured: no key** |
-| Summarization of long conversations, SSE streaming | — | — | not done (cut order 3); history is trimmed to 20 messages instead |
-| Deployment | [deployment.md](deployment.md), `deploy/compose.prod.yml`, `.env.example` | — | settings ready; not deployed |
+| **Materials** | | | |
+| Description, audience, use cases | [01-description.md](01-description.md) | read | done |
+| Architecture diagram, model choice | [02-architecture.md](02-architecture.md) | read | done; model ids and prices UNVERIFIED |
+| System prompt explained, 3 templates | [03-prompts.md](03-prompts.md), `qopt-api/src/main/resources/assistant/` | `PromptDocumentationTest` (doc equals files) | done |
+| Typical dialogs, 10+ dialogs with incorrect requests | [dialogs/](dialogs/README.md) (15 cases: 7 typical, 8 incorrect), `scripts/assistant/capture-dialogs.py` | run the script against a stack with a key | **not captured: no key** |
+| API description | [04-api.md](04-api.md), `docs/api/openapi.yaml` 0.10.0, `docs/api/examples/` | `OpenApiContractIT`, `ApiExamplesIT`, Swagger UI | done; examples come from the test double and say so |
+| Limitations | [05-limitations.md](05-limitations.md) | read | done |
+| User guide | [06-user-guide.md](06-user-guide.md) | read | done; no screenshots |
+| Deployed application | https://qopt.kulebiakin.com, [deployment.md](deployment.md) | sign in, open a problem | platform deployed; **assistant off** |
+| **Minimum level** | | | |
+| UI → back end → LLM API, model integration separate | `web/AssistantController` → `service/ConversationService` → `service/llm/LlmClient` | `ArchitectureTest`, `AssistantApiIT` | done |
+| Model through an API (OpenAI-compatible, JDK HttpClient) | `service/llm/OpenAiCompatibleClient` | `OpenAiCompatibleClientTest` (local HTTP server) | done; not run against a real provider |
+| Input validation: 1–2000 characters, NFC, control characters | `service/guard/InputGuard` | `InputGuardTest`, `AssistantApiIT.refusesBadInputBeforeAnyModel` | done |
+| Prompt injection filter (EN/RU patterns from configuration) | `InputGuard`, `application.yml` `qopt.assistant.chat.injection-patterns` | same tests | done |
+| Scope (off-topic) and answer language | system prompt, `LanguageDetector` | [03-prompts.md](03-prompts.md) | prompt done; behaviour of a model not captured |
+| Provider errors: one retry on 429/5xx/timeout, fallback, then 503 | `service/llm/ModelRouter` | `ModelRouterTest`, `AssistantApiIT.fallsBackAndThenAnswers503` | done |
+| Rate limit per user (429 + `Retry-After`), daily token budget | `service/UsageLimits`, `persistence/UsageCounters` | `AssistantApiIT.limitsAUserAndTellsWhenToRetry` | done |
+| Keys in environment variables only | `AssistantProperties`, `.env.example` (names only) | gitleaks in CI | done |
+| Logging without message text or SQL | `ConversationService`, `OpenAiCompatibleClient` | `ConversationServiceTest.logsNeverContainMessageTextOrSql` | done |
+| Chat UI: typing indicator, error with retry, new conversation, hidden when off | `qopt-web/src/features/ask-assistant` | Vitest (incl. Cyrillic), axe, Playwright `e2e/assistant.spec.ts` | done |
+| History within a session: Redis, 24 h, last 20 messages | `persistence/ConversationStore` | `ConversationServiceTest` | done |
+| Answer under 10 s | [08-benchmarks.md](08-benchmarks.md), k6 `scripts/testing/load/assistant.js` | k6 against a stack with a key | **not captured: no key** |
+| 10 concurrent users | `AssistantApiIT.servesTenConcurrentUsers` (test double); k6 | the test in CI; k6 needs a key | test done; k6 not run |
+| Access: `Action.ASK_ASSISTANT`, project scope | `security/Action`, `service/tool/ProjectScope` | `ActionTest`, `MethodSecurityIT` | done |
+| **Maximum level** | | | |
+| Tool use, 5 tools: `list_problems`, `get_problem`, `list_suggestions`, `get_verification_result`, `summarize_plan_change` | `service/tool/*`; `sources.tools` on every answer | `AssistantApiIT` (tools read the test database), `PlanDiffTest`, `docs/api/examples/sendMessage/200-*.json` | done; a model choosing the tools **not captured** |
+| Monitoring: metrics `qopt_assistant_*` (latency, tokens, cost, feedback), dashboard, alerts | `AssistantMetrics`, `deploy/grafana/dashboards/assistant.json`, `deploy/prometheus/alerts.yml` | `AssistantMetricsTest`, `scripts/ci/check-observability.sh` (promtool) | done; screenshot after a real run not captured |
+| Several models: primary and fallback of a second vendor | `ModelRouter`, `QOPT_ASSISTANT_FALLBACK_*` | `ModelRouterTest` | built; not run with real vendors; no selection by request |
+| Sources on every answer, label "Generated, not tested", SQL flags | `AssistantViews`, `AnswerCheck` | `AnswerCheckTest`, `AssistantPanel.test.tsx` | done |
+| Developer documentation, OpenAPI, benchmarks | [07-developer-guide.md](07-developer-guide.md), `docs/api/openapi.yaml`, [08](08-benchmarks.md) | Spectral, `OpenApiContractIT` | guide done; benchmarks not captured |
+| RAG, streaming, summarization of long history, personalization, multimodality | none | none | not done ([05](05-limitations.md)) |
 
 ## Documents
-1. [Description](01-description.md): what it does and for whom.
-2. [Architecture](02-architecture.md): components, sequence, model choice and cost, why tools.
-3. [Prompts](03-prompts.md): the system prompt and templates verbatim.
-4. [API](04-api.md): the five operations.
-5. [Limitations](05-limitations.md).
-6. [User guide](06-user-guide.md).
-7. [Developer guide](07-developer-guide.md).
-8. [Benchmarks](08-benchmarks.md).
-9. [Evidence](09-evidence.md): what was captured and how to capture the rest.
-10. [Deployment](deployment.md).
-11. [Dialogs](dialogs/README.md).
+[01 Description](01-description.md) · [02 Architecture](02-architecture.md) · [03 Prompts](03-prompts.md) ·
+[04 API](04-api.md) · [05 Limitations](05-limitations.md) · [06 User guide](06-user-guide.md) ·
+[07 Developer guide](07-developer-guide.md) · [08 Benchmarks](08-benchmarks.md) · [09 Evidence](09-evidence.md) ·
+[Deployment](deployment.md) · [Dialogs](dialogs/README.md)
+
+## To finish after the provider key is set
+`$SECRET` is the secret of the Keycloak client `qopt-scripts` (stored in Coolify). `$KC` is
+`https://qopt-auth.kulebiakin.com`.
+
+1. **Providers.** Open the providers' model and pricing pages; write the model ids, prices and the date into the
+   table of [deployment.md](deployment.md).
+2. **Data.** Production holds no project data yet (`docs/backend/deployment.md` 11.8). Ingest PetClinic (11.2 step 4),
+   run an analysis and one verification (needs the database copy, 11.4). Note the project id, an open full-scan
+   problem, an open N+1 problem and a finished verification.
+3. **Account.** Set `QOPT_SCRIPTS_ACCOUNT_EMAIL` in Coolify to an existing account that can see that project (tokens of
+   `qopt-scripts` act as this account; it is empty by default).
+4. **Switch on.** In Coolify set `QOPT_ASSISTANT_CHAT_ENABLED=true`, `QOPT_ASSISTANT_BASE_URL`,
+   `QOPT_ASSISTANT_MODEL`, `QOPT_ASSISTANT_API_KEY`, the two `…_PRICE` variables and, for the fallback,
+   `QOPT_ASSISTANT_FALLBACK_*`. For the load run also raise `QOPT_ASSISTANT_REQUESTS_PER_MINUTE` (and
+   `QOPT_ASSISTANT_DAILY_TOKEN_BUDGET` if the budget is reached). Redeploy.
+5. **Check.** `curl -s -H "Authorization: Bearer $TOKEN" https://qopt.kulebiakin.com/api/v1/assistant` answers 200
+   with the model ids; in the SPA a problem shows **Explain with AI assistant**.
+6. **Dialogs** (14 cases):
+   ```bash
+   BASE_URL=https://qopt.kulebiakin.com TOKEN_URL=$KC/realms/qopt/protocol/openid-connect/token \
+   SCRIPTS_CLIENT_SECRET=$SECRET PROJECT_ID=<id> FULL_SCAN_PROBLEM=<id> N_PLUS_ONE_PROBLEM=<id> \
+   VERIFICATION_ID=<id> python3 scripts/assistant/capture-dialogs.py
+   ```
+7. **Load** (10 virtual users, 20 paid messages):
+   ```bash
+   mkdir -p docs/ai-assistant/evidence
+   k6 run -e BASE_URL=https://qopt.kulebiakin.com -e TOKEN_URL=$KC/realms/qopt/protocol/openid-connect/token \
+     -e SCRIPTS_CLIENT_SECRET=$SECRET -e PROJECT_ID=<id> -e PROBLEM_ID=<id> -e PROBLEM_TYPE=FULL_SCAN \
+     --summary-export docs/ai-assistant/evidence/k6-assistant-summary.json scripts/testing/load/assistant.js
+   ```
+8. **Screenshots.** In the browser: the dashboard `https://qopt-grafana.kulebiakin.com/d/qopt-assistant` for the time
+   range of the run, and the chat panel in the SPA; save both in `docs/ai-assistant/evidence/`.
+   `scripts/testing/load/grafana-screenshot.cjs` cannot be used as it is: it opens only the dashboard
+   `qopt-service-overview`.
+9. **Forced failure** (optional 15th case; two more redeployments, about 3 minutes without service each). Set both
+   base URLs to an unreachable address, redeploy, run
+   `python3 scripts/assistant/capture-dialogs.py incorrect-08-forced-failure` with the variables of step 6, restore
+   the URLs, redeploy.
+10. **Write down.** Fill the results table of [08-benchmarks.md](08-benchmarks.md); in
+    [dialogs/README.md](dialogs/README.md) record the date, the models and `promptVersion`; move the rows of
+    [09-evidence.md](09-evidence.md) to "Captured"; update the states above and in [05](05-limitations.md); restore
+    the limits of step 4.
+11. **Send.** Give the expert an account on https://qopt.kulebiakin.com, then send the letter with the links to the
+    repository, this README and the application.
