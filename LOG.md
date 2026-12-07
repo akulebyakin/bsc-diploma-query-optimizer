@@ -1454,3 +1454,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: after pull request 272 is deployed, record its `deploy.yml` run in `docs/cicd/README.md` section 9; triage
   the Dependency-Check findings.
 - Open questions: none.
+
+## 2026-12-07 - review role (CI/CD page: pipeline deployment green after the fix)
+- `ci` run 47835056817 (437) on `0afce29` green, then `deploy.yml` run 47843776418 (83) green: `IMAGE_TAG`
+  `0afce29823d5`, deployment `finished`, smoke check passed. Checked afterwards from outside: `/` 200,
+  `/api/v1/projects` 401. Recorded in `docs/cicd/README.md` (status table, section 9, gap 6 reworded).
+- Files: `docs/cicd/README.md`, `LOG.md`.
+- Next: owner sends the CI/CD letter. Open on the page: `rollback.yml` never run, Pages not enabled,
+  Dependency-Check findings not triaged.
+- Open questions: none.
