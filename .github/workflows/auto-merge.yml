@@ -1,0 +1,68 @@
+# auto-merge: turns on GitHub's auto-merge (squash) for a pull request of the owner when it is opened, reopened or
+# leaves draft, so that GitHub merges it once the required checks of main are green (ci-ok and attribution, ADR 0048).
+# Skipped: drafts, pull requests to another branch, from a fork or by another author, and pull requests labelled
+# "no auto-merge" or "blocked". To hold a pull request later, add the label and run `gh pr merge <n> --disable-auto`
+# (a label added after the pull request opened is not seen by this workflow).
+# A pull request that changes .github/workflows/ is skipped too and gets a comment: a change of the pipeline is merged
+# by a person (`gh pr merge <n> --squash --auto`).
+# Token: the secret AUTO_MERGE_TOKEN, a fine-grained personal access token of the owner for this repository only
+# (Contents: read and write, Pull requests: read and write). The workflow token is not used for the merge on purpose:
+# a push made with it starts no workflow, so ci would not run on main and deploy.yml would never start. Without the
+# secret the job writes a notice and changes nothing.
+name: auto-merge
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  enable:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      !contains(github.event.pull_request.labels.*.name, 'no auto-merge') &&
+      !contains(github.event.pull_request.labels.*.name, 'blocked')
+    # a GitHub-hosted runner: the job takes seconds and must not wait behind the CI jobs on the self-hosted runners
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Does it change a workflow?
+        id: files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FILES_URL: ${{ github.event.pull_request.url }}/files?per_page=100
+        run: |
+          n="$(curl -sS --fail-with-body -H "Authorization: Bearer $GH_TOKEN" \
+            "$FILES_URL&page=1" "$FILES_URL&page=2" "$FILES_URL&page=3" \
+            | jq -s '[.[][] | .filename | select(startswith(".github/workflows/"))] | length')"
+          echo "workflows=$n" >> "$GITHUB_OUTPUT"
+      - name: Say why it is skipped
+        if: steps.files.outputs.workflows != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMENTS_URL: ${{ github.event.pull_request.comments_url }}
+        run: |
+          jq -n --arg b "Auto-merge is not turned on here: this pull request changes \`.github/workflows/\`. Turn it on after review: \`gh pr merge <n> --squash --auto\`." '{body: $b}' \
+            | curl -sS --fail-with-body -X POST -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/json" -d @- "$COMMENTS_URL" >/dev/null
+      - name: Turn on auto-merge (squash)
+        if: steps.files.outputs.workflows == '0'
+        env:
+          MERGE_TOKEN: ${{ secrets.AUTO_MERGE_TOKEN }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+        run: |
+          if [[ -z "$MERGE_TOKEN" ]]; then
+            echo "::notice title=auto-merge::the secret AUTO_MERGE_TOKEN is not set; auto-merge was not turned on"
+            exit 0
+          fi
+          # shellcheck disable=SC2016 # $id is a GraphQL variable, not a shell one
+          body="$(jq -cn --arg id "$PR_ID" \
+            '{query: "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}){clientMutationId}}", variables: {id: $id}}')"
+          out="$(curl -sS -X POST https://api.github.com/graphql \
+            -H "Authorization: bearer $MERGE_TOKEN" -H "Content-Type: application/json" -d "$body")"
+          # the answer holds no token; "errors" names the reason when GitHub refuses (e.g. nothing to wait for)
+          echo "$out"
+          jq -e '(.errors // []) | length == 0' <<<"$out" >/dev/null
