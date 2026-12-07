@@ -54,6 +54,9 @@ Checklist for every migration that adds an object (`docs/database/security.md` s
   blocks the merge of a pull request with such a commit, description or comment.
 - Small focused commits. Work on branches `docs/...`, `feat/...`, `exp/...`; merge to `main` through a pull request when more than one agent is active.
 - Branch names describe the work (`docs/shorten-adaptive-ui-docs`, `fix/...`), never the tool or agent: no `claude/`, `codex/` or similar prefixes and no tool or model names. If a tool creates such a branch, rename it before pushing.
+- Auto-merge (ADR 0048): once the owner has set `AUTO_MERGE_TOKEN`, a pull request of the owner to `main` is squashed
+  and merged by GitHub when its required checks are green. Open a draft, or add the label `no auto-merge`, for work
+  that must not merge yet. A new job of `ci.yml` goes into `needs` of `ci-ok`.
 - Do not rewrite shared history.
 
 ## Ownership (to avoid agents overwriting each other)

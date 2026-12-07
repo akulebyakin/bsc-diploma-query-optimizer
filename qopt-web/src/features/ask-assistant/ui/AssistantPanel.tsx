@@ -11,6 +11,7 @@ import { env } from '@/shared/config/env';
 import { Banner, Button, Dialog, TextArea } from '@/shared/ui';
 import { useCreateConversation, useFeedback, useSendMessage } from '../api/assistant';
 import { A, assistantErrorText, isRetryable, preferredLanguage, textLength } from '../model/messages';
+import { AnswerText } from './AnswerText';
 import styles from './AssistantPanel.module.css';
 
 interface Props {
@@ -36,7 +37,7 @@ const template = (type: ProblemType): NonNullable<SendMessageRequest['template']
 /**
  * Chat with the query tuning assistant about one problem (ADR 0046). Opening it starts a conversation pinned to the
  * problem and asks the prepared question for its type; the user can then type follow-up questions. Answers are
- * shown as plain text (never as HTML), each with the label "Generated, not tested" and where it came from. The
+ * shown with their Markdown formatted (never as HTML), each with the label "Generated, not tested" and its sources. The
  * static demo has no model: its mock answers 503 and the panel says the assistant is unavailable there.
  */
 export function AssistantPanel({ open, onClose, projectId, problemId, problemType, maxLength }: Props) {
@@ -249,7 +250,7 @@ function Message({
       <p className={styles.who}>
         Assistant <span className={styles.label}>{m.label ?? A.LABEL}</span>
       </p>
-      <p className={styles.text}>{m.text}</p>
+      <AnswerText text={m.text} />
       {m.changesData ? (
         <Banner tone="warning">{A.CHANGES_DATA}</Banner>
       ) : m.containsSql ? (
