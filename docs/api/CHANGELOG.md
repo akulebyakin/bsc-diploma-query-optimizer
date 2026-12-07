@@ -9,6 +9,9 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
   project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent
   Events (ADR 0047, `docs/realtime/README.md`). Additive; existing clients need no change.
+- `LiveIngest.slowestEndpoints` (schema `LiveIngestEndpoint`): statements, requests, mean and 95th percentile of the
+  statement execution time per endpoint over the last five minutes, at most five endpoints, highest percentile
+  first. Added before 0.10.0 was released.
 
 ## 0.9.0 - unreleased
 ### Added

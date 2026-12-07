@@ -124,7 +124,11 @@ export const C = {
 
 /** Live ingest card on SCR-04 (I-15 to I-17 of the UX specification; docs/realtime/README.md). */
 export const L = {
-  NOTE: 'Counts of received statements, updated as batches arrive. Problems and suggestions come from the analysis, which runs at most every 5 minutes.',
+  NOTE: 'Counts and statement times of received statements, updated as batches arrive. Problems and suggestions come from the analysis, which runs at most every 5 minutes.',
+  ENDPOINTS_TITLE: 'Slowest endpoints, last 5 minutes',
+  ENDPOINTS_HINT:
+    'Execution time of one SQL statement, as measured in the application. At most five endpoints, highest p95 first.',
+  ENDPOINTS_EMPTY: 'No statements from an endpoint in the last 5 minutes.',
   UNAVAILABLE_TITLE: 'Live data is unavailable.',
   UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,
   UNAVAILABLE_NO_DATA: 'Reconnecting automatically.',

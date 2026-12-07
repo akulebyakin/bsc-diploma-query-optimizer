@@ -10,6 +10,7 @@ export type RegisteredProject = S['RegisteredProject'];
 export type ConnectionStatus = S['ConnectionStatus'];
 export type LiveIngest = S['LiveIngest'];
 export type LiveIngestWindow = S['LiveIngestWindow'];
+export type LiveIngestEndpoint = S['LiveIngestEndpoint'];
 export type ProblemType = S['ProblemType'];
 export type ProblemStatus = S['ProblemStatus'];
 export type Period = S['Period'];

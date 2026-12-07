@@ -3,7 +3,7 @@
 Material for the EHU criterion "Real-time analytics".
 
 **Claim.** When a monitored application sends a batch of executed SQL statements, the project's Connection page
-shows the new counts and rates without a reload.
+shows the new counts, rates and the statement execution time per endpoint (mean and p95) without a reload.
 
 | Status on 2026-12-07 | |
 |---|---|
@@ -11,7 +11,7 @@ shows the new counts and rates without a reload.
 | Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), status **proposed** (not yet accepted by the owner) |
 | Deployment | `https://qopt.kulebiakin.com` since 2026-12-07 (`docs/backend/deployment.md`, section 11.8); the deployed commits contain #262. Without a sign-in `GET /api/v1/projects/1/live` and `/live/stream` answer `401` there (checked 2026-12-07). **Not checked in production:** a signed-in stream and the Live ingest card |
 | Latency | measured only on the local Docker Compose stack, 2026-12-03: median 26.2 ms, p95 39.7 ms, n = 250 ([section 5](#5-latency)). **Not measured** through the production TLS route |
-| Known gap | only counts and rates are live; execution time and p95 per endpoint are not ([section 2](#2-what-is-live-and-what-is-not)) |
+| Per endpoint | statements, requests, mean and p95 of the statement execution time over the last five minutes are live since 2026-12-07 (branch `feat/live-endpoint-latency`; [section 2](#2-what-is-live-and-what-is-not)). **Not checked in production; the latency of section 5 was measured before this addition and not repeated; the screenshots predate it** |
 
 ## 1. Criterion map: where and how to verify
 Commands assume a running local stack ([section 6](#6-how-to-reproduce)). `live/` is
@@ -31,6 +31,7 @@ same package under `src/test`.
 | Frontend: message when the connection is lost | `LiveIngestCard` (banner I-16/I-17, `docs/ux/ux-specification.md`) | Section 6, step 5; screenshots 3 and 4; `LiveIngestCard.test.tsx` |
 | Layers, technology choice, scaling, security described | section 4; ADR 0047 (options compared) | - |
 | Windowed aggregates | `LiveWindow` (Redis sorted set, 1 and 5 min), `LiveSnapshot.WindowCounts` | `LiveWindowTest`; rows "Last minute" and "Last 5 minutes" of the card |
+| Execution time and p95 per endpoint | `LiveIngestReads.endpointLatency` (one query over the batches of the last 5 min), `LiveIngest.slowestEndpoints`; table "Slowest endpoints, last 5 minutes" of the card | `LiveIngestApiIT.theSnapshotRanksEndpointsByTheP95OfTheirStatementTime` (20 statements of 1 to 20 ms: mean 10.5 ms, p95 19.05 ms), `aStoredBatchReachesTheOpenStream`; `LiveIngestCard.test.tsx` |
 | Low latency, several clients | `LiveFanOut` (Redis publish/subscribe), `LiveConfig` | `scripts/testing/realtime/measure.sh`: 5 parallel streams on one replica (section 5). Two `qopt-api` replicas: **not tested** |
 | Fault tolerance: reconnect, errors | `live.ts` (`useLiveIngest`): backoff 1 s to 30 s with ±20 % jitter, fallback poll every 5 s; server: a failed event is counted and logged, not retried | Section 6, step 5; `LiveIngestCard.test.tsx` |
 | Authentication and authorization of the stream | `LiveIngestController` (`@Allowed(VIEW)`), `SecurityConfig` | `LiveIngestApiIT.theStreamNeedsASignIn`, `anUnknownProjectHasNoStream`, `ProjectAndUserRoleMatrixIT`; `curl -i http://localhost:8088/api/v1/projects/1/live/stream` → `401` |
@@ -39,8 +40,16 @@ same package under `src/test`.
 | Latency measured | `scripts/testing/realtime/`, `docs/realtime/results/2026-12-03T162437Z/` | `scripts/testing/realtime/measure.sh` |
 
 ## 2. What is live and what is not
-**Live** (per project, on the Connection page): cumulative statements, batches and endpoints; time of the last
-batch; batches, statements and statements per second in sliding windows of 1 and 5 minutes.
+**Live** (per project, on the Connection page):
+- cumulative statements, batches and endpoints; time of the last batch;
+- batches, statements and statements per second in sliding windows of 1 and 5 minutes;
+- per endpoint, over the batches received in the last 5 minutes: statements, distinct requests, mean and 95th
+  percentile of the execution time of one SQL statement. The five endpoints with the highest p95 are listed.
+
+The time is the duration of a statement as the collector measured it in the application (`duration_ns`), not the
+response time of the HTTP request. The percentile is `percentile_cont(0.95)` over the statements of the endpoint,
+the same definition as in `mv_endpoint_daily_stats`. Statements outside an HTTP request have no endpoint and are not
+listed.
 
 **Not live, and not claimed:**
 
@@ -52,11 +61,11 @@ batch; batches, statements and statements per second in sliding windows of 1 and
 | `mv_endpoint_daily_stats` (trend per endpoint and day) | 15 min (`QOPT_ENDPOINT_STATS_REFRESH_INTERVAL`) | materialized view refreshed by the worker |
 | Grafana dashboards | Prometheus scrape interval | operations of the platform, not the product interface |
 
-**Gap to the diploma application.** The application (`docs/university/diploma-application.md`, row "Real-time
+**Relation to the diploma application.** The application (`docs/university/diploma-application.md`, row "Real-time
 Analytics") and story US6.1 (`docs/requirements/backlog.md`, Should) name live *execution time, frequency and p95
-per endpoint*. Delivered live: frequency and freshness only. Execution time and p95 per endpoint come from the
-analysis and from `mv_endpoint_daily_stats`, with the delays above. `statement_event` rows carry `duration_ns`, so
-the live snapshot could be extended on the same path; this is not done.
+per endpoint*. All three are delivered live since 2026-12-07, with these limits: the list has at most five
+endpoints, the window is fixed at five minutes, and there is no chart of the values over time (the trend per day is
+`mv_endpoint_daily_stats`, with the delay above).
 
 ## 3. Event path, source and formats
 ```mermaid
@@ -67,7 +76,7 @@ flowchart LR
     ingest -->|"after commit:<br/>IngestBatchReceived"| kafka[["Kafka<br/>qopt.ingest.batch-received"]]
     kafka -->|"group qopt-worker"| worker["qopt-worker<br/>analysis, not live"]
     kafka -->|"group qopt-api-live"| live["qopt-api<br/>LiveIngestListener"]
-    pg -.->|"batch + totals"| live
+    pg -.->|"batch, totals,<br/>time per endpoint"| live
     live -->|"window 1 and 5 min"| redis[("Redis<br/>sorted set + pub/sub")]
     redis -->|"every replica"| sse["qopt-api LiveStreams<br/>SSE via Traefik"]
     sse -->|"snapshot / batch / reconnect"| ui["SPA: Live ingest card"]
@@ -88,7 +97,10 @@ flowchart LR
 {"projectId": 3, "generatedAt": "2026-12-03T12:00:00.120Z", "totalStatements": 1840, "totalBatches": 19,
  "endpoints": 6, "lastReceivedAt": "2026-12-03T11:59:59.950Z", "lastBatchId": 19,
  "lastMinute": {"seconds": 60, "batches": 1, "statements": 40, "statementsPerSecond": 0.67},
- "lastFiveMinutes": {"seconds": 300, "batches": 3, "statements": 120, "statementsPerSecond": 0.4}}
+ "lastFiveMinutes": {"seconds": 300, "batches": 3, "statements": 120, "statementsPerSecond": 0.4},
+ "slowestEndpoints": [
+   {"name": "GET /owners", "statements": 100, "requests": 20, "meanDurationMs": 4.2, "p95DurationMs": 19.05},
+   {"name": "GET /vets", "statements": 20, "requests": 20, "meanDurationMs": 0.4, "p95DurationMs": 0.85}]}
 ```
 
 | Stream event | When | `data` |
@@ -99,7 +111,8 @@ flowchart LR
 
 ### Screenshots
 Taken on 2026-12-03 by a Playwright script on the local stack (`results/2026-12-03-ui-check/`), before the commit
-"Use the singular for one statement", so they show "1 statements".
+"Use the singular for one statement", so they show "1 statements". They also predate the table "Slowest endpoints,
+last 5 minutes" (2026-12-07), which is below the two window rows of the card; **no screenshot of it was taken**.
 
 | | |
 |---|---|
@@ -112,7 +125,7 @@ Taken on 2026-12-03 by a Playwright script on the local stack (`results/2026-12-
 | Layer | Where | Technology and reason |
 |---|---|---|
 | Ingestion | `qopt-ingest` → Kafka | Kafka already carries the platform's events (ADR 0018): retained log, consumer groups, order per project key. The live listener is one more group, so the worker is not affected |
-| Processing | `qopt-api` `live/service` | Group `qopt-api-live`; per event two indexed reads (batch, totals) and an update of the windows; idempotent per batch id |
+| Processing | `qopt-api` `live/service` | Group `qopt-api-live`; per event three reads (batch, totals, statement time per endpoint over the last 5 min) and an update of the windows; idempotent per batch id |
 | Storage | PostgreSQL (source of truth); Redis sorted set (derived window, expires after 6 min without batches) | Redis is already in the stack for sessions and caches (ADR 0022); a lost window is re-seeded from `ingest_batch` |
 | Serving | `qopt-api` `live/web`; Redis publish/subscribe | SSE (`SseEmitter`): one direction is enough, the session cookie works as for REST, `EventSource` reconnects. Redis pub/sub so that any replica serves any stream (ADR 0047) |
 | Presentation | `qopt-web` `useLiveIngest`, `LiveIngestCard` | `EventSource`; backoff and fallback poll while the stream is down |
@@ -132,11 +145,13 @@ ADR 0047 compares the options that were rejected.
   15 min, so a removed role stops receiving at the latest then.
 - Scope: channel and window per project ID.
 - Masking: SQL is normalized in the collector; the live payload has no SQL text, parameters, keys, tokens or
-  personal data.
+  personal data. Endpoint names are route templates (`GET /owners/{id}`), never the requested URL.
 
 **Limitations.**
-- Only counts and rates are live (section 2).
-- Each event re-counts `statement_event` and `endpoint` of the project; not coalesced at high batch rates.
+- Per endpoint: five endpoints, one fixed window of five minutes, no chart over time (section 2).
+- Each event, and each 15 s refresh of each open stream, re-counts `statement_event` and `endpoint` of the project
+  and aggregates the statements of the last five minutes per endpoint (a sort for the percentile); not coalesced or
+  cached. The cost grows with the statements received in five minutes and was **not measured**.
 - No limit of open streams per user.
 - Events published while no `qopt-api` runs are not replayed; the next snapshot shows their totals.
 - A failed event is counted and logged, not retried. Redis pub/sub is at-most-once: a missed `batch` event is
@@ -167,7 +182,8 @@ batch and stream the script records the time from the `202` of the ingest servic
 - **Interpretation.** On this machine the live path adds about 26 ms (median) and under 40 ms (p95), inside the
   target. What a user sees after an SQL call is dominated by the collector's flush (up to 5 s by default).
 - **Browser check** (same stack): the card changed 82 ms after the `curl` that posted the batch was started.
-- **Limits.** One machine, one project, one batch per second, 5 streams, client and server on localhost (no network
+- **Limits.** The run predates the per-endpoint query (2026-12-07), which adds one aggregate read per event; the
+  figures were not measured again. One machine, one project, one batch per second, 5 streams, client and server on localhost (no network
   latency, no TLS). **Not measured:** the production TLS route (`https://qopt.kulebiakin.com`), more than one
   `qopt-api` replica, many projects, high batch rates, streams longer than a few minutes.
 

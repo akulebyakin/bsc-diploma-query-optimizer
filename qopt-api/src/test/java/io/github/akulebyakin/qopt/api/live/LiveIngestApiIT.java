@@ -39,6 +39,8 @@ class LiveIngestApiIT extends AbstractApiIT {
 
     static final Duration TIMEOUT = Duration.ofSeconds(30);
     static final String SQL = "select o.id from owners o where o.email = ?";
+    static final String EVENTS = "INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id,"
+            + " request_id, started_at, duration_ns, params, batch_size, success)";
 
     @Autowired
     JsonMapper json;
@@ -90,7 +92,58 @@ class LiveIngestApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.lastMinute.batches").value(1))
                 .andExpect(jsonPath("$.lastMinute.statements").value(3))
                 .andExpect(jsonPath("$.lastMinute.statementsPerSecond").value(0.05))
-                .andExpect(jsonPath("$.lastFiveMinutes.statements").value(3));
+                .andExpect(jsonPath("$.lastFiveMinutes.statements").value(3))
+                .andExpect(jsonPath("$.slowestEndpoints.length()").value(1))
+                .andExpect(jsonPath("$.slowestEndpoints[0].name").value("GET /owners"))
+                .andExpect(jsonPath("$.slowestEndpoints[0].statements").value(3))
+                .andExpect(jsonPath("$.slowestEndpoints[0].requests").value(3))
+                .andExpect(jsonPath("$.slowestEndpoints[0].meanDurationMs").value(1.0))
+                .andExpect(jsonPath("$.slowestEndpoints[0].p95DurationMs").value(1.0));
+    }
+
+    @Test
+    void theSnapshotRanksEndpointsByTheP95OfTheirStatementTime() throws Exception {
+        Suggestion statement = fixtures.suggestion(project, SQL);
+        var admin = fixtures.admin();
+        long vets = admin.queryForObject("INSERT INTO endpoint (project_id, name) VALUES (?, 'GET /vets') RETURNING id",
+                Long.class, project);
+        long batch = insertBatch(23, "now()");
+        // GET /owners: 1, 2, ..., 20 ms in 20 requests: mean 10.5 ms, p95 = 1 + 0.95 * 19 = 19.05 ms (interpolated)
+        admin.update(EVENTS + " SELECT ?, ?, ?, ?, 'req-' || g, now(), g * 1000000, '[]'::jsonb, 1, true"
+                + " FROM generate_series(1, 20) AS g", project, batch, statement.statementTextId(),
+                statement.endpointId());
+        // GET /vets: two statements of 50 ms in one request
+        admin.update(EVENTS + " SELECT ?, ?, ?, ?, 'req-vets', now(), 50000000, '[]'::jsonb, 1, true"
+                + " FROM generate_series(1, 2)", project, batch, statement.statementTextId(), vets);
+        // outside an HTTP request: no endpoint, not listed
+        admin.update(EVENTS + " VALUES (?, ?, ?, NULL, NULL, now(), 900000000, '[]'::jsonb, 1, true)", project, batch,
+                statement.statementTextId());
+        // older than the five-minute window: not counted
+        long old = insertBatch(1, "now() - interval '6 minutes'");
+        admin.update(EVENTS + " VALUES (?, ?, ?, ?, 'req-old', now(), 700000000, '[]'::jsonb, 1, true)", project, old,
+                statement.statementTextId(), statement.endpointId());
+
+        mvc.perform(get("/api/v1/projects/{id}/live", project).with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slowestEndpoints.length()").value(2))
+                .andExpect(jsonPath("$.slowestEndpoints[0].name").value("GET /vets"))
+                .andExpect(jsonPath("$.slowestEndpoints[0].statements").value(2))
+                .andExpect(jsonPath("$.slowestEndpoints[0].requests").value(1))
+                .andExpect(jsonPath("$.slowestEndpoints[0].meanDurationMs").value(50.0))
+                .andExpect(jsonPath("$.slowestEndpoints[0].p95DurationMs").value(50.0))
+                .andExpect(jsonPath("$.slowestEndpoints[1].name").value("GET /owners"))
+                .andExpect(jsonPath("$.slowestEndpoints[1].statements").value(20))
+                .andExpect(jsonPath("$.slowestEndpoints[1].requests").value(20))
+                .andExpect(jsonPath("$.slowestEndpoints[1].meanDurationMs").value(10.5))
+                .andExpect(jsonPath("$.slowestEndpoints[1].p95DurationMs").value(19.05));
+    }
+
+    @Test
+    void aProjectWithoutRecentStatementsListsNoEndpoint() throws Exception {
+        mvc.perform(get("/api/v1/projects/{id}/live", project).with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slowestEndpoints").isArray())
+                .andExpect(jsonPath("$.slowestEndpoints.length()").value(0));
     }
 
     @Test
@@ -115,9 +168,12 @@ class LiveIngestApiIT extends AbstractApiIT {
             assertThat(body(stream)).contains("event:batch").contains("\"lastBatchId\":" + batch)
                     .contains("\"totalStatements\":2");
         });
+        assertThat(body(stream)).as("the batch event carries the statement time of the endpoint")
+                .contains("\"slowestEndpoints\":[{\"name\":\"GET /owners\",\"statements\":2,\"requests\":2,"
+                        + "\"meanDurationMs\":1.0,\"p95DurationMs\":1.0}]");
         String events = body(stream);
-        assertThat(events).as("no SQL text, parameters or keys on the wire")
-                .doesNotContain("owners").doesNotContain("select").doesNotContain("token")
+        assertThat(events).as("no SQL text, parameters or keys on the wire; the endpoint name is a route template")
+                .doesNotContain("o.email").doesNotContain("select").doesNotContain("token")
                 .doesNotContain("@example.org").doesNotContain("params");
         assertThat(stream.getResponse().getHeader("Cache-Control")).contains("no-cache");
         assertThat(stream.getResponse().getHeader("X-Accel-Buffering")).isEqualTo("no");
@@ -144,18 +200,19 @@ class LiveIngestApiIT extends AbstractApiIT {
     /** A batch of {@code statements} executions of one statement on one endpoint, as the ingest service stores it. */
     private long storeBatch(int statements) {
         Suggestion statement = fixtures.suggestion(project, SQL);
-        var admin = fixtures.admin();
-        long batch = admin.queryForObject("""
-                INSERT INTO ingest_batch (project_id, received_at, sent_at, protocol_version, app_name,
-                                          collector_version, dropped_events, statement_count)
-                VALUES (?, now(), now(), 1, 'petclinic', '0.1.0', 0, ?) RETURNING id""", Long.class, project,
-                statements);
-        admin.update("""
-                INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, request_id,
-                                             started_at, duration_ns, params, batch_size, success)
-                SELECT ?, ?, ?, ?, 'req-' || g, now(), 1000000, '[]'::jsonb, 1, true
-                  FROM generate_series(1, ?) AS g""", project, batch, statement.statementTextId(),
+        long batch = insertBatch(statements, "now()");
+        fixtures.admin().update(EVENTS + " SELECT ?, ?, ?, ?, 'req-' || g, now(), 1000000, '[]'::jsonb, 1, true"
+                + " FROM generate_series(1, ?) AS g", project, batch, statement.statementTextId(),
                 statement.endpointId(), statements);
         return batch;
+    }
+
+    /** An {@code ingest_batch} row of the project; {@code receivedAt} is a fixed SQL expression of this class. */
+    private long insertBatch(int statements, String receivedAt) {
+        return fixtures.admin().queryForObject("""
+                INSERT INTO ingest_batch (project_id, received_at, sent_at, protocol_version, app_name,
+                                          collector_version, dropped_events, statement_count)
+                VALUES (?, %s, now(), 1, 'petclinic', '0.1.0', 0, ?) RETURNING id""".formatted(receivedAt),
+                Long.class, project, statements);
     }
 }
