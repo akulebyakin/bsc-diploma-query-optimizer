@@ -113,8 +113,10 @@ export interface paths {
         /**
          * Get live ingest telemetry
          * @description Live ingest telemetry of the project: cumulative statement, batch and endpoint counts, the time of the newest
-         *     stored batch, and batches and statements in the sliding windows of the last minute and the last five minutes
-         *     (`docs/realtime/README.md`). Counts and times only: no SQL text, parameter values, keys or personal data.
+         *     stored batch, batches and statements in the sliding windows of the last minute and the last five minutes, and
+         *     the statement execution time (mean and 95th percentile) of the slowest endpoints in the last five minutes
+         *     (`docs/realtime/README.md`). Counts, times and endpoint names only: no SQL text, parameter values, keys or
+         *     personal data.
          *     The same body is the `data` of every event of `streamLiveIngest`; scripts and a browser without a stream
          *     read it here. Not cached. Analyses, problems, suggestions and verifications are not part of it and are not
          *     real-time.
@@ -1005,7 +1007,7 @@ export interface components {
              */
             settings: string[];
         };
-        /** @description Live ingest telemetry of a project at `generatedAt` (counts and times only) */
+        /** @description Live ingest telemetry of a project at `generatedAt`: counts, times and endpoint names (route templates) only */
         LiveIngest: {
             /** @description Project the figures belong to */
             projectId: number;
@@ -1032,6 +1034,21 @@ export interface components {
             lastBatchId?: number | null;
             lastMinute: components["schemas"]["LiveIngestWindow"];
             lastFiveMinutes: components["schemas"]["LiveIngestWindow"];
+            /** @description Statement time per endpoint over the batches of the last five minutes, at most five endpoints, highest `p95DurationMs` first; empty when no statement of an endpoint arrived in that time */
+            slowestEndpoints: components["schemas"]["LiveIngestEndpoint"][];
+        };
+        /** @description Statement time of one endpoint in the five-minute window; the same definitions as the daily endpoint statistics */
+        LiveIngestEndpoint: {
+            /** @description HTTP method and route template, e.g. `GET /owners/{id}` */
+            name: string;
+            /** @description Statements of the endpoint in the window */
+            statements: number;
+            /** @description Distinct requests among them */
+            requests: number;
+            /** @description Mean execution time of one statement in milliseconds, three decimals */
+            meanDurationMs: number;
+            /** @description 95th percentile of the statement execution time in milliseconds (interpolated), three decimals */
+            p95DurationMs: number;
         };
         /** @description Batches and statements stored in the sliding window that ends at `generatedAt` */
         LiveIngestWindow: {

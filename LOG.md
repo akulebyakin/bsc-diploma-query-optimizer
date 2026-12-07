@@ -1489,3 +1489,20 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/.../assistant/service/llm/ToolCall.java`, `OpenAiCompatibleClient.java`,
   `OpenAiCompatibleClientTest.java`, `docs/ai-assistant/`.
 - Next: commit on a `fix/` branch, pull request, deployment by the pipeline, then one dialog in production.
+
+## 2026-12-07 - coding role (live statement time and p95 per endpoint, US6.1)
+- Level: System. The live snapshot (`getLiveIngest`, events of `streamLiveIngest`) now carries `slowestEndpoints`:
+  statements, distinct requests, mean and `percentile_cont(0.95)` of `duration_ns` per endpoint over the batches of
+  the last five minutes, five endpoints, highest p95 first. One query per snapshot (`LiveIngestReads.endpointLatency`);
+  no migration, index or Redis structure (ADR 0047, amendment). The card "Live ingest" shows them as a table.
+- Checked on macOS with colima: `LiveIngestApiIT` (7 tests, among them 20 statements of 1 to 20 ms: mean 10.5 ms,
+  p95 19.05 ms; a statement without an endpoint and a batch older than five minutes are left out),
+  `OpenApiContractIT`, `ApiExamplesIT` (the two live examples recorded again); `qopt-web`: format, lint, types,
+  contract types, 544 unit tests, demo build.
+- Not done: Playwright e2e and the nightly visual snapshots of SCR-04 (the card is taller, so the six reference
+  images must be made again on Linux); screenshot of the table; a run on production; latency with the new query.
+- Files: `qopt-api/.../live/` (`LiveIngestReads`, `LiveIngestService`, `LiveSnapshot`, `LiveMapper`, `LiveIngest`),
+  `LiveIngestApiIT`, `docs/api/openapi.yaml`, `docs/api/CHANGELOG.md`, two examples, `qopt-web` (`LiveIngestCard`,
+  messages, mock, generated types), `docs/realtime/README.md`, ADR 0047, `docs/ux/ux-specification.md`, `PLAN.md`.
+- Next: regenerate the SCR-04 snapshots, take the screenshot, check the card on production after the deployment.
+- Open questions: ADR 0047 is still `proposed`; the owner has not reviewed it.

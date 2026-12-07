@@ -16,7 +16,17 @@ final class LiveMapper {
     static LiveIngest toDto(LiveSnapshot s) {
         return new LiveIngest(s.projectId(), utc(s.generatedAt()), s.totalStatements(), s.totalBatches(),
                 s.endpoints(), utc(s.lastReceivedAt()), s.lastBatchId(), window(s.lastMinute()),
-                window(s.lastFiveMinutes()));
+                window(s.lastFiveMinutes()), s.slowestEndpoints().stream().map(LiveMapper::endpoint).toList());
+    }
+
+    private static LiveIngest.Endpoint endpoint(LiveSnapshot.EndpointTime e) {
+        return new LiveIngest.Endpoint(e.name(), e.statements(), e.requests(), millis(e.meanDurationNs()),
+                millis(e.p95DurationNs()));
+    }
+
+    /** Nanoseconds to milliseconds with three decimals (one microsecond). */
+    private static double millis(double nanos) {
+        return Math.round(nanos / 1_000.0) / 1_000.0;
     }
 
     private static LiveIngest.Window window(LiveSnapshot.WindowCounts w) {

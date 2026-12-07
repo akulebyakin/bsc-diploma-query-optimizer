@@ -3,11 +3,13 @@ package io.github.akulebyakin.qopt.api.live.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.live.persistence.LiveIngestReads;
 import io.github.akulebyakin.qopt.api.live.persistence.LiveIngestReads.BatchRow;
 import io.github.akulebyakin.qopt.api.live.persistence.LiveIngestReads.Totals;
+import io.github.akulebyakin.qopt.api.live.service.LiveSnapshot.EndpointTime;
 import io.github.akulebyakin.qopt.api.live.service.LiveWindow.Counts;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.events.IngestBatchReceived;
@@ -18,8 +20,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 /**
- * Live ingest telemetry of a project ({@code docs/realtime/README.md}): cumulative counts from the database, sliding
- * windows from {@link LiveWindow}. Processing step of the event path: for every {@code IngestBatchReceived} the
+ * Live ingest telemetry of a project ({@code docs/realtime/README.md}): cumulative counts and the statement time per
+ * endpoint from the database, sliding windows of counts from {@link LiveWindow}. Processing step of the event path: for every {@code IngestBatchReceived} the
  * batch is added to the window and the new snapshot is handed to {@link LiveFanOut}, which reaches the open streams of
  * every replica. Not real-time and not touched here: analysis, problems, suggestions and verification.
  */
@@ -52,7 +54,7 @@ public class LiveIngestService {
         Totals totals = reads.totals(projectId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "no project " + projectId));
         Instant now = clock.instant();
-        return snapshot(projectId, totals, counts(projectId, now), now, null);
+        return snapshot(projectId, totals, counts(projectId, now), endpoints(projectId, now), now, null);
     }
 
     /**
@@ -72,7 +74,8 @@ public class LiveIngestService {
         }
         Instant now = clock.instant();
         window.record(projectId, batch, now);
-        LiveSnapshot snapshot = snapshot(projectId, totals, window.counts(projectId, now), now, batch.id());
+        LiveSnapshot snapshot = snapshot(projectId, totals, window.counts(projectId, now), endpoints(projectId, now),
+                now, batch.id());
         fanOut.publish(snapshot);
         metrics.event(LiveMetrics.Result.PUBLISHED);
         metrics.publishDelay(Duration.between(batch.receivedAt(), now));
@@ -89,9 +92,21 @@ public class LiveIngestService {
         }
     }
 
-    private static LiveSnapshot snapshot(long projectId, Totals totals, Counts counts, Instant now, Long causeBatchId) {
+    /**
+     * Statement time per endpoint over the five-minute window, read from the database on every snapshot: the rows
+     * are committed before the event is published, so the batch that caused the snapshot is included.
+     */
+    private List<EndpointTime> endpoints(long projectId, Instant now) {
+        return reads.endpointLatency(projectId, now.minus(LiveWindow.RETAINED), LiveSnapshot.ENDPOINT_LIMIT).stream()
+                .map(e -> new EndpointTime(e.name(), e.statements(), e.requests(), e.meanDurationNs(),
+                        e.p95DurationNs()))
+                .toList();
+    }
+
+    private static LiveSnapshot snapshot(long projectId, Totals totals, Counts counts, List<EndpointTime> endpoints,
+            Instant now, Long causeBatchId) {
         return new LiveSnapshot(projectId, now, totals.statements(), totals.batches(), totals.endpoints(),
                 totals.lastReceivedAt(), causeBatchId != null ? causeBatchId : counts.newestBatchId(),
-                counts.lastMinute(), counts.lastFiveMinutes());
+                counts.lastMinute(), counts.lastFiveMinutes(), endpoints);
     }
 }

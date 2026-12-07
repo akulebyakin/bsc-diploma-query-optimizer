@@ -152,7 +152,8 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 ## Real-time analytics criterion (materials due 2026-12-04; `docs/realtime/`, ADR 0047)
 - [x] Live ingest telemetry (branch `feat/realtime-analytics`, contract 0.10.0): consumer group `qopt-api-live` on `qopt.ingest.batch-received`, 1- and 5-minute windows in Redis, `getLiveIngest` and SSE `streamLiveIngest`, Traefik router without buffering, "Live ingest" card on the Connection page with backoff and the "Live data is unavailable" banner; latency measured 2026-12-03 on the local stack (median 26 ms, p95 40 ms, n = 250)
 - [ ] Owner (pull request merged 2026-12-05): review ADR 0047 (proposed); send `docs/realtime/README.md` to the expert
-- [ ] Not done: US6.1 live execution time and p95 per endpoint (only counts and rates are live); latency through the production TLS route and with two `qopt-api` replicas not measured
+- [x] US6.1 live execution time and p95 per endpoint (branch `feat/live-endpoint-latency`, 2026-12-07): `LiveIngest.slowestEndpoints` (statements, requests, mean and p95 of the statement time over the last 5 minutes, five endpoints) in the snapshot and the stream, table in the "Live ingest" card; ADR 0047 amended
+- [ ] Not done: nightly visual snapshots of SCR-04 not regenerated after the card grew; screenshot of the new table; check on production; latency with the per-endpoint query, through the production TLS route and with two `qopt-api` replicas not measured
 
 ## Next engineering phase (decided 2026-11-30; T1-T4 were "after the review")
 Order: T1 and T4 first, because they close the central claim of the thesis (a suggestion is verified by replay, not only proposed); then the small defects; T2 and T3 last (T3 is a Could story).

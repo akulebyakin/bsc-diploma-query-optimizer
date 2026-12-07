@@ -29,3 +29,30 @@
 .note {
   margin: var(--spacing-8) 0 0;
 }
+
+.endpoints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin-top: var(--spacing-8);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.endpoints p {
+  margin: 0;
+}
+
+.right {
+  text-align: right;
+}
+
+.endpoint {
+  font-weight: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}

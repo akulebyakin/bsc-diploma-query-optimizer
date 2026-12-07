@@ -1036,5 +1036,6 @@ function liveIngestOf(p: (typeof db.projects)[number]): LiveIngest {
     lastBatchId: null,
     lastMinute: window(60),
     lastFiveMinutes: window(300),
+    slowestEndpoints: [],
   };
 }
