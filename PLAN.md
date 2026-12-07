@@ -119,7 +119,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [x] Cycles 1 and 2 run and reported; retest of E2E-1..7 on `main` (7 of 7 passed); defect log DEF-01..DEF-26; metrics script, charts, dashboard
 - [x] Postman/Newman collection of the API on the compose stack (58 requests, 232 assertions per pass)
 - [x] Heuristic evaluation and SC2 walkthrough (DEF-26 fixed, UX-01..UX-07 proposed); methods comparison; technical report; criterion mapping
-- [ ] Owner: merge the pull request; set `NVD_API_KEY` (DEF-22); decide on the base image update (DEF-21); writing role aligns `docs/ux` with ADR 0021 (DEF-24); decide on UX-06
+- [ ] Owner (pull request merged 2026-12-05, `NVD_API_KEY` set 2026-12-07; Dependency-Check not yet rerun, DEF-22): decide on the base image update (DEF-21); writing role aligns `docs/ux` with ADR 0021 (DEF-24); decide on UX-06
 - [ ] Not done: usability test with participants (UX spec section 9), a chartered exploratory session, load test rerun, NFR1 measurement
 
 ## Adaptive UI criterion (materials due 2026-11-25; issues with label `adaptive-ui`, #142-#149)
@@ -143,7 +143,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 - [ ] Wave 8: B16 continuous deployment (PR #168: `deploy.yml`, `rollback.yml`, runbook `docs/backend/deployment.md` section 11; not run, waits for the owner's tasks); B17 load and stress test (PR #194: run 2026-11-25 on the local compose stack, virtual threads on and off, results in `docs/testing/load/README.md` section 1; memory limits raised after qopt-api was killed at 512 MB; flaky `VerificationApiIT` fixed; not yet repeated on the Hetzner VM); B18 final documentation (`docs/backend/criterion-status.md`, PRs #189, #192 and the closing pull request); worker resilience and ESCAPE parameter shape (PR #193, ADR 0030)
 - [x] B12 follow-up (PR #193, merged 2026-11-25): an `Error` in one worker job no longer stops a listener container (ADR 0030); the collector keeps the placeholder after Hibernate's `escape '\'`, so each JDBC parameter of the PetClinic owner list has one `?` (the list statement is then refused only for its page size, which the worker does not supply)
 - [x] Defects of the manual end-to-end test on Spring PetClinic (2026-11-27, report on branch `docs/e2e-petclinic-test`, section 6): [x] E2E-1 N+1 suggestions written by the worker answered 500 in qopt-api (branch `fix/n-plus-one-orm-changes`, ADR 0033, migration V19; owner: check problem 3 and suggestion 3 on the local stack and rerun D1); [x] E2E-2 replay of `fetch first ?` and `= any (?)` (branch `fix/replay-fetch-first-and-any`, ADR 0005 amendment of 2026-11-28: configured row limit 20, offset 0, 16 array elements); [x] E2E-3 parameter shape from the latest execution only (branch `fix/replay-shapes-most-frequent`, ADR 0012 amendment: most frequent shape combination, share in the evidence); [x] E2E-4 empty pane and Verify page on a failed load, E2E-5 "Workload: null", E2E-7 texts and speedup (branch `fix/ui-error-state-and-texts`); [x] E2E-6 duplicate index suggestions (PR #228, ADR 0034, migration V20, API contract 0.5.0)
-- [ ] CI/CD criterion (materials to the expert by 2026-12-04): [x] `docs/cicd/README.md` with run evidence and criterion map; [x] Sonar step on `main` fixed (container restart, profiles pinned, 3 bugs fixed; branch `docs/cicd-criterion`); [ ] first green `ci` run on `main` after the merge; [ ] owner: Pages source "GitHub Actions"; optional: Coolify settings, review rule
+- [ ] CI/CD criterion (materials to the expert by 2026-12-04): [x] `docs/cicd/README.md` with run evidence and criterion map; [x] Sonar step on `main` fixed (container restart, profiles pinned, 3 bugs fixed; branch `docs/cicd-criterion`); [x] first green `ci` run on `main` (47728993333, 2026-12-07); [x] `docs/cicd/README.md` rewritten for the state of 2026-12-07 with screenshots; [ ] rollback workflow never run; [ ] owner: Pages source "GitHub Actions"; optional: Coolify settings, review rule
 - [x] First deployment on `diploma-prod-1` (2026-12-07, by hand through the Coolify API): https://qopt.kulebiakin.com, `docs/backend/deployment.md` section 11.8
 - [x] Deployment by the pipeline: [x] GitHub secrets and `PUBLIC_HOST` set; [x] first run deployed but failed its smoke check (Traefik network, fixed by label); [x] a green run from merge to smoke check (`deploy.yml` 47778424212, 2026-12-07)
 - [ ] Owner: first sign-in and password change, Keycloak `master` administrator; Telegram bot (placeholder token on the VM); rotate the Coolify API token
@@ -151,7 +151,7 @@ Cut order for the MVP if time is short: Hibernate metamodel export (name table/F
 
 ## Real-time analytics criterion (materials due 2026-12-04; `docs/realtime/`, ADR 0047)
 - [x] Live ingest telemetry (branch `feat/realtime-analytics`, contract 0.10.0): consumer group `qopt-api-live` on `qopt.ingest.batch-received`, 1- and 5-minute windows in Redis, `getLiveIngest` and SSE `streamLiveIngest`, Traefik router without buffering, "Live ingest" card on the Connection page with backoff and the "Live data is unavailable" banner; latency measured 2026-12-03 on the local stack (median 26 ms, p95 40 ms, n = 250)
-- [ ] Owner: review ADR 0047 (proposed) and the pull request; send `docs/realtime/README.md` to the expert
+- [ ] Owner (pull request merged 2026-12-05): review ADR 0047 (proposed); send `docs/realtime/README.md` to the expert
 - [ ] Not done: US6.1 live execution time and p95 per endpoint (only counts and rates are live); latency through the production TLS route and with two `qopt-api` replicas not measured
 
 ## Next engineering phase (decided 2026-11-30; T1-T4 were "after the review")
@@ -172,7 +172,7 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] Back end in qopt-api (branch `feat/ai-assistant`, contract 0.10.0): chat with 5 read-only tools, OpenAI-compatible client with retry and fallback, input guard with EN/RU injection patterns, per-user rate limit and daily token budget, Redis history, `ASK_ASSISTANT`, meters, logs with ids only; tested with a scripted test double
 - [x] SPA: "Explain with AI assistant" on the problem screen, chat panel (typing indicator, error with retry, new conversation, label, feedback), hidden when off, "unavailable in the static demo"; Vitest (Cyrillic), axe, Playwright
 - [x] Dashboard `assistant.json`, alert group `qopt-assistant` with promtool tests; docs `docs/ai-assistant/` (README table, 01-09, deployment, dialogs)
-- [ ] Owner: provide the provider keys; verify model ids and prices on the provider pages (UNVERIFIED on 2026-12-03); deploy on diploma-prod-1
+- [ ] Owner: provide the provider keys; verify model ids and prices on the provider pages (UNVERIFIED on 2026-12-03); the platform is deployed on diploma-prod-1 since 2026-12-07 with the assistant off; production has no project data and the expert has no account (steps in `docs/ai-assistant/README.md`)
 - [ ] After the keys: capture the 15 dialogs (`scripts/assistant/capture-dialogs.py`), k6 run with 10 users (`scripts/testing/load/assistant.js`), Grafana screenshot; fill `08-benchmarks.md` and `09-evidence.md`
 - [ ] Could: summarization of long conversations, SSE streaming
 
@@ -181,8 +181,8 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] `docs/containerization/`: criterion map, images, containers, variables, diagrams, minimum RAM/CPU; one link in the root README
 - [x] `scripts/docker/measure-images.sh` run on `2ced2dc`: build times, sizes before and after, cold start, `docker stats` (`metrics.md`)
 - [x] Compose: CPU limits, `json-file` rotation, `stop_grace_period`, Alloy health check, named networks (none `internal:`); `docker-compose.debug.yml`; `scripts/docker/cleanup-ghcr.sh`; stack smoke test and system test pass
-- [ ] Owner: make the repository private and give `id23cat` read access (it is public on 2026-12-03; check GitHub Pages and the demo first)
-- [ ] Owner: merge the pull request; confirm the next nightly `image-scan` is green and record its run id in `metrics.md` section 6
+- [ ] Owner: decide whether the repository stays public (it is public on 2026-12-07, so `id23cat` needs no grant; before making it private check GitHub Pages and the demo first)
+- [x] Pull request merged; nightly `image-scan` green in run 47639759288 (2026-12-06), recorded in `metrics.md` section 6
 - [ ] Later: measure on the Hetzner VM after the first deployment; memory of a replay container during a verification
 
 ## Scope tiers

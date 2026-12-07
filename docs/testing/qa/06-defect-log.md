@@ -87,6 +87,10 @@ CVE-2026-54428 in `.trivyignore.yaml` until 2027-02-28 (PR 261, commits f240526 
 The table keeps the state of cycle 2; DEF-21 is not retested here, because `image-scan` runs only on `main` and the
 nightly schedule.
 
+*Update 2026-12-07.* The table still keeps the state of cycle 2. DEF-21: `image-scan` passed in the nightly run
+47639759288 on `main` (2026-12-06, a974747). DEF-22: the secret `NVD_API_KEY` is set (2026-12-07); `dependency-scan`
+runs only on the nightly schedule and has not run since, so the fix is not verified. DEF-24 and DEF-25 are unchanged.
+
 **DEF-24.** Found while drawing the state-transition table of the verification job: `CancelVerificationButton`
 renders only for QUEUED, `cancelVerification` answers 409 `VERIFICATION_NOT_CANCELLABLE` for a started job, and the
 reference data describe CANCELLED as "cancelled by a user while it was queued; never started". The UX specification

@@ -147,6 +147,10 @@ DEF-18 and DEF-19 (fixed here), the outdated visual references DEF-20 (fixed her
 DEF-21 and the empty NVD key DEF-22 (owner), and earlier the missing Sonar server DEF-23 (recovered). With this branch
 merged, the remaining red causes are DEF-21 and DEF-22, both outside the code.
 
+*Update 2026-12-07.* The chart and the paragraph above keep the state of 2026-12-03. The branch was merged by PR 260
+(2026-12-05); the push runs 47728993333 and 47734741738 of `ci` on `main` are green (2026-12-07). The nightly-only
+jobs are skipped on push; see the update in [06](06-defect-log.md) for DEF-21 and DEF-22.
+
 ## 10. Load (cited, not rerun)
 ![k6](metrics/k6.svg)
 

@@ -1,19 +1,26 @@
 # Containers
 
-Level: System. Every service of the three compose files:
-[`docker-compose.yml`](../../docker-compose.yml) (local stack), [`deploy/compose.prod.yml`](../../deploy/compose.prod.yml)
-(production on Coolify, ADR 0025) and [`deploy/compose.observability.yml`](../../deploy/compose.observability.yml)
-(included by the local file [`docker-compose.observability.yml`](../../docker-compose.observability.yml) and by the
-production file). Images: [`images.md`](images.md). Variables: [`env-vars.md`](env-vars.md). Measured memory and CPU:
+Level: System. Every service of the compose files:
+
+| File | Use |
+|---|---|
+| [`docker-compose.yml`](../../docker-compose.yml) | local stack |
+| [`deploy/compose.prod.yml`](../../deploy/compose.prod.yml) | production on Coolify (ADR 0025), running since 2026-12-07 |
+| [`deploy/compose.observability.yml`](../../deploy/compose.observability.yml) | observability; included by [`docker-compose.observability.yml`](../../docker-compose.observability.yml) (local) and by the production file |
+| [`deploy/compose.observability.prod.yml`](../../deploy/compose.observability.prod.yml) | production additions for Grafana (host name, TLS, Keycloak-only sign-in) |
+| [`docker-compose.debug.yml`](../../docker-compose.debug.yml) | debug override (section 5) |
+
+Images: [`images.md`](images.md). Variables: [`env-vars.md`](env-vars.md). Measured memory and CPU:
 [`metrics.md`](metrics.md).
 
 ## 1. Platform services
 
-Memory and CPU are limits (`deploy.resources.limits`), the same in the local and the production file. CPU limits are
-caps, not reservations: their sum (13 CPUs locally, 12 in production without the local proxy) is larger than a 4-core host on purpose; they stop one
-container from taking every core (for example Keycloak or a JVM during start-up) but do not reserve cores for the
-replay container. Ports: "published" means on the host, always `127.0.0.1` locally; production publishes nothing and
-Coolify's Traefik is the only entry.
+- Memory and CPU are limits (`deploy.resources.limits`), the same in the local and the production file.
+- CPU limits are caps, not reservations: their sum (13 CPUs locally, 12 in production without the local proxy) is
+  larger than a 4-core host on purpose; they stop one container from taking every core (for example Keycloak or a JVM
+  during start-up) but do not reserve cores for the replay container.
+- "Published" means on the host, always `127.0.0.1` locally; production publishes nothing and Coolify's Traefik is the
+  only entry.
 
 | Service | Role | Ports (container) | Published locally | Volumes | Health check | Memory | CPU | Stop grace |
 |---|---|---|---|---|---|---|---|---|
@@ -29,9 +36,16 @@ Coolify's Traefik is the only entry.
 | `proxy` (local only) | Traefik v3.6 as a stand-in for Coolify's Traefik: same path rules on one origin | 8088 | `127.0.0.1:${QOPT_HTTP_PORT:-8088}` | Docker socket read-only (labels) | `traefik healthcheck --ping` | 256M | 1.0 | 10 s (default) |
 | replay container (per job) | `postgres:18.0` started by `qopt-worker` for one verification, removed afterwards | random | on the Docker host's gateway, for the worker | none | Testcontainers wait strategy | `QOPT_REPLAY_MEMORY` (1GB) | `QOPT_REPLAY_CPUS` (2.0) | removed by the worker |
 
-Production differences (`deploy/compose.prod.yml`): images `ghcr.io/akulebyakin/qopt-<module>:${IMAGE_TAG}` and no
-`build`; no published ports; Traefik labels with `Host(...)` rules and TLS; every host-specific value required; replay
-limits fixed to `1GB` and `2.0` instead of variables.
+Production differences (`deploy/compose.prod.yml`):
+
+- images `ghcr.io/akulebyakin/qopt-<module>:${IMAGE_TAG}` and no `build`; no published ports;
+- Traefik labels with `Host(...)` rules and TLS, and `traefik.docker.network` (section 2);
+- host-specific values required, except `QOPT_SNAPSHOT_HOST_DIR` (default `/srv/qopt/snapshots`: Coolify 4.7.10
+  refuses `${VAR:?}` in a volume source);
+- replay limits fixed to `1GB` and `2.0` instead of variables;
+- the two database role files are mounted from `deploy/db-init/` (the SQL file is a copy of
+  `docs/database/sql/01_roles.sql`, kept equal by `scripts/checks/check-deploy-copies.sh` in `ci`); no deployment
+  through Coolify has read the new mounts yet ([`deployment.md`](../backend/deployment.md) sections 8 and 11.8).
 
 ## 2. Networks
 
@@ -53,9 +67,14 @@ Traefik is told to use `frontend` (`--providers.docker.network`), because the ro
 connection), and the local `postgres` publishes a loopback port for `./mvnw` runs and `psql`. Making `data` internal only
 in production would need a second definition of `data`, which the observability `include` does not allow
 (definitions must be identical). The replay containers run on Docker's default bridge, outside these networks;
-`qopt-worker` reaches them through the Docker host's gateway address. Coolify adds its own network to a resource; how
-its Traefik chooses among several networks is **UNVERIFIED** (no deployment yet): if a route answers 502/504, set the
-label `traefik.docker.network` on the routed services.
+`qopt-worker` reaches them through the Docker host's gateway address.
+
+**Coolify (checked on the deployments of 2026-12-07, Coolify 4.7.10; `deployment.md` sections 8 and 11.8).** Coolify
+adds its own network, named after the resource UUID, to every service and connects its Traefik only to that network.
+On the first pipeline deployment (`deploy.yml` run 47737442251) Traefik picked an address on another network: `/api/**`
+and Keycloak timed out although every container was healthy. The five routed services (`keycloak`, `qopt-api`,
+`qopt-ingest`, `qopt-web`, `grafana`) therefore carry the label
+`traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}`; with it the smoke check passes.
 
 ## 3. Observability services
 

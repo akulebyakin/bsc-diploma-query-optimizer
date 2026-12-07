@@ -1,53 +1,68 @@
 # Deployment
 
 The assistant runs inside qopt-api. Turning it on is a configuration change: no migration and no new container.
-**State on 2026-12-03: not deployed. Do not link a URL until it answers.**
+
+**State on 2026-12-07.** The platform is deployed at https://qopt.kulebiakin.com (`docs/backend/deployment.md`
+section 11.8). **The assistant is switched off there**: no provider key is set, so `QOPT_ASSISTANT_CHAT_ENABLED` keeps
+its default `false`, the assistant API answers 404 and the SPA shows no button. It has never answered in production.
 
 ## Settings
-All are environment variables of qopt-api. `deploy/compose.prod.yml` passes them through, and `.env.example` lists
-the names. Values belong in the VM's `.env` (git-ignored) or the secret store, never in the repository.
+Environment variables of qopt-api; names in `.env.example`. In production the values are variables of the Coolify
+application `qopt-platform`, never files of the repository.
+
+Passed to the container by `deploy/compose.prod.yml`:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `QOPT_ASSISTANT_CHAT_ENABLED` | `false` | Turns the chat on. While false, every assistant operation answers 404 and the SPA hides it |
-| `QOPT_ASSISTANT_BASE_URL` | - | OpenAI-compatible base URL of the primary, without `/chat/completions` |
-| `QOPT_ASSISTANT_MODEL` | - | Model id of the primary |
-| `QOPT_ASSISTANT_API_KEY` | - | Key of the primary (**secret**) |
+| `QOPT_ASSISTANT_BASE_URL` | empty | OpenAI-compatible base URL of the primary, without `/chat/completions` |
+| `QOPT_ASSISTANT_MODEL` | empty | Model id of the primary |
+| `QOPT_ASSISTANT_API_KEY` | empty | Key of the primary (**secret**) |
 | `QOPT_ASSISTANT_REASONING_EFFORT` | empty | Sent as `reasoning_effort` when set (e.g. `low`); leave empty for a model without it |
 | `QOPT_ASSISTANT_INPUT_PRICE`, `QOPT_ASSISTANT_OUTPUT_PRICE` | `0` | USD per million tokens, for the cost metric only |
-| `QOPT_ASSISTANT_TIMEOUT` | `20s` | Timeout of one model call |
-| `QOPT_ASSISTANT_FALLBACK_BASE_URL`, `…_MODEL`, `…_API_KEY` (**secret**), `…_REASONING_EFFORT`, `…_INPUT_PRICE`, `…_OUTPUT_PRICE`, `…_TIMEOUT` | - | The same for the fallback; empty = no fallback |
+| `QOPT_ASSISTANT_FALLBACK_BASE_URL`, `…_MODEL`, `…_API_KEY` (**secret**), `…_INPUT_PRICE`, `…_OUTPUT_PRICE` | empty, `0` | The same for the fallback; empty = no fallback |
 | `QOPT_ASSISTANT_REQUESTS_PER_MINUTE` | `10` | Messages per user and minute |
 | `QOPT_ASSISTANT_DAILY_TOKEN_BUDGET` | `200000` | Tokens per user and UTC day |
+
+Read by qopt-api (`application.yml`) but **not passed by `deploy/compose.prod.yml`**, so production uses the defaults
+until the compose file passes them:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `QOPT_ASSISTANT_TIMEOUT`, `QOPT_ASSISTANT_FALLBACK_TIMEOUT` | `20s` | Timeout of one model call |
+| `QOPT_ASSISTANT_MAX_OUTPUT_TOKENS`, `QOPT_ASSISTANT_FALLBACK_MAX_OUTPUT_TOKENS` | `1200` | Output limit of one model call |
+| `QOPT_ASSISTANT_FALLBACK_REASONING_EFFORT` | empty | `reasoning_effort` of the fallback |
 | `QOPT_ASSISTANT_MAX_MESSAGE_LENGTH` | `2000` | Characters (code points) per message |
 | `QOPT_ASSISTANT_HISTORY_TTL`, `QOPT_ASSISTANT_HISTORY_MESSAGES` | `24h`, `20` | Conversation lifetime and length |
 | `QOPT_ASSISTANT_MAX_TOOL_ROUNDS`, `QOPT_ASSISTANT_TOOL_RESULT_CHARS` | `4`, `6000` | Tool loop bounds |
 
 `QOPT_ASSISTANT_ENABLED` and `QOPT_ASSISTANT_PROVIDER` belong to the **worker's** batch assistant (ADR 0027) and are
-unrelated.
+unrelated. Start-up of qopt-api fails when the chat is on but the primary model is not configured.
 
-## Recommended providers (UNVERIFIED on 2026-12-03)
+## Recommended providers (UNVERIFIED)
 | Role | Base URL | Model id | Prices (USD / 1M tokens, in / out) | Checked |
 |---|---|---|---|---|
-| Primary | `https://api.openai.com/v1` | `gpt-5-mini` (`reasoning_effort=low`) | UNVERIFIED | not reachable from the build environment |
+| Primary | `https://api.openai.com/v1` | `gpt-5-mini` (`reasoning_effort=low`) | UNVERIFIED | not reachable from the build environment on 2026-12-03; not checked since |
 | Fallback | `https://generativelanguage.googleapis.com/v1beta/openai` | Gemini Flash-Lite, exact id UNVERIFIED | UNVERIFIED | endpoint answers 400 "Missing or invalid Authorization header" without a key (2026-12-03) |
 
-Before you deploy, open the providers' model and pricing pages, fill in the ids and prices above with the date, and
+Before switching on, open the providers' model and pricing pages, fill in the ids and prices above with the date, and
 set the price variables.
 
-## Steps on diploma-prod-1
-1. Add the variables to the VM's `.env`. Keep both keys only there.
-2. Redeploy qopt-api (`scripts/deploy/coolify-deploy.sh` or the usual compose command).
+## Switch on in production
+The full list, with data, dialogs and benchmarks, is the checklist at the end of the [README](README.md).
+
+1. Set the variables in Coolify. Keep the keys only there.
+2. Redeploy (Deploy in Coolify, or `scripts/deploy/coolify-deploy.sh`). A deployment recreates every container: about
+   3 minutes without service.
 3. Check:
    ```bash
-   curl -s -H "Authorization: Bearer $TOKEN" https://$HOST/api/v1/assistant
+   curl -s -H "Authorization: Bearer $TOKEN" https://qopt.kulebiakin.com/api/v1/assistant
    ```
-   It must answer 200 with the configured model ids. Then open a problem in the SPA.
-4. Make sure the outbound HTTPS of the VM reaches both provider hosts.
-5. Import is automatic: the dashboard "QOPT assistant" and the alert group `qopt-assistant` are provisioned from
-   `deploy/`.
-6. Capture the dialogs and benchmarks ([09-evidence.md](09-evidence.md)).
+   It must answer 200 with the configured model ids. Then open a problem in the SPA. A first message shows whether
+   the VM reaches the provider hosts over HTTPS.
+4. The dashboard "QOPT assistant" and the alert group `qopt-assistant` are provisioned from `deploy/`; nothing to
+   import.
 
 ## Turn it off
-Set `QOPT_ASSISTANT_CHAT_ENABLED=false` and redeploy qopt-api. The button disappears for every user. Conversations in
-Redis expire after 24 h.
+Set `QOPT_ASSISTANT_CHAT_ENABLED=false` and redeploy. The button disappears for every user. Conversations in Redis
+expire after 24 h.

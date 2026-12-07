@@ -4,7 +4,7 @@ Transcripts of the query tuning assistant, written only by
 [`scripts/assistant/capture-dialogs.py`](../../../scripts/assistant/capture-dialogs.py) from the responses of a running
 qopt-api: `raw/<case>.json` holds the requests and the unchanged response bodies, and `<case>.md` renders them.
 
-**State on 2026-12-03: none captured (no key).** Every file below says "not captured: no key". The script wrote
+**State on 2026-12-07: none captured (no key).** Every file below says "not captured: no key". The script wrote
 these placeholders with `--not-captured "no key"`. Capturing them is described in [09-evidence.md](../09-evidence.md).
 
 | Case | Kind | What it shows | Expected behaviour |

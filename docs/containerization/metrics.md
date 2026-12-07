@@ -9,10 +9,13 @@ Level: System. Every number in this file comes from one source:
 - **[S]** `scripts/ci/scan-images.sh` on the same images ([`trivy-summary.txt`](metrics/2026-12-03-2ced2dc569fe/trivy-summary.txt));
 - **[CI]** step timings of GitHub Actions runs, cited by run id.
 
-Anything not measured says so. The branch was later brought up to date with `main`, which added the query tuning
-assistant (ADR 0046) to `qopt-api`: application code and variables only, no Dockerfile, service or limit change. The
-`qopt-api` image of that merge was not measured; its numbers here are those of `2ced2dc`. The previous idle-memory table of 2026-11-25
-([`deployment.md`](../backend/deployment.md) section 10) used older limits and is not repeated here.
+Anything not measured says so.
+
+- The numbers are those of commit `2ced2dc`. Later commits on `main` (for example the query tuning assistant in
+  `qopt-api`, ADR 0046) were not measured again.
+- Nothing here was measured on the production VM. The only VM value is one idle `docker stats` reading of 2026-12-07
+  ([`deployment.md`](../backend/deployment.md) section 11.8; summary in [`resources.md`](resources.md) section 3).
+- The idle-memory table of 2026-11-25 (`deployment.md` section 10) used older limits and is not repeated here.
 
 ## 1. Set-up of the measurement [M]
 
@@ -118,7 +121,8 @@ second, so the times have about one second of resolution. One run each.
 
 `qopt-api` is last because it waits for Keycloak to be healthy (`depends_on`), and Keycloak needs about 45 s to start
 and import the realm. Source: `cold-start-app.tsv`, `cold-start-observability.tsv`. Not measured: a cold start that
-includes pulling the images (depends on the network), and a start on the Hetzner VM.
+includes pulling the images (depends on the network), and a timed start on the Hetzner VM (`deployment.md` section
+11.8 only notes that a deployment recreates every container and takes about 3 minutes).
 
 ## 5. Runtime usage [M]
 
@@ -162,7 +166,7 @@ did not grow under this load; Kafka took the most CPU right after the ingest bur
 shows that the limits hold for a burst of ingest and page traffic, not the behaviour under sustained load (that is the
 B17 load test, `docs/testing/load/README.md`). Not measured here: a replay container during a verification
 (its limits, 1 GB and 2 CPUs, are set by `qopt-worker`; the system test ran one verification to `DONE`, without
-`docker stats`), and any value on the Hetzner VM.
+`docker stats`), and a load on the Hetzner VM (one idle reading exists: `resources.md` section 3).
 
 ## 6. Image scan [S]
 
@@ -172,8 +176,18 @@ gate: HIGH and CRITICAL findings with a fixed version). Before the change, the n
 images with busybox CVE-2026-140044 and openssl CVE-2026-107494, CVE-2026-124709 (Alpine 3.24.4 packages of the base
 images); `apk upgrade` in the runtime stages removes them ([`images.md`](images.md) section 1). `qopt-worker` also had
 CVE-2026-54428 in `httpcore5-h2` shaded inside docker-java 3.7.1, the latest release; it is accepted in
-`.trivyignore.yaml` with a reason and the expiry 2027-02-28, like CVE-2026-54399 from the same jar. The nightly job
-will be green only once this branch is on `main`; no CI run id for that exists yet.
+`.trivyignore.yaml` with a reason and the expiry 2027-02-28, like CVE-2026-54399 from the same jar.
+
+Nightly job `image-scan (Trivy)` of the workflow `ci` after the change reached `main` (PR 261, merged 2026-12-04; read
+from the GitHub API on 2026-12-07):
+
+| Scheduled run | Commit | Job `image-scan (Trivy)` | Whole run |
+|---|---|---|---|
+| [47512163347](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47512163347) (2026-12-05) | `75feba2` | failed: Trivy could not acquire its cache or database lock (job log); not a finding | failed |
+| [47639759288](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47639759288) (2026-12-06) | `a974747` | **success** (step "Build and scan every image", 10:49-10:55 UTC) | failed, because of the jobs `java` and `dependency-scan`, not the scan |
+
+No later scheduled run existed on 2026-12-07 when this was read; the `ci` runs on pushes to `main` do not include the
+nightly jobs.
 
 ## 7. Rerun
 
