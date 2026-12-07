@@ -88,8 +88,9 @@ The table keeps the state of cycle 2; DEF-21 is not retested here, because `imag
 nightly schedule.
 
 *Update 2026-12-07.* The table still keeps the state of cycle 2. DEF-21: `image-scan` passed in the nightly run
-47639759288 on `main` (2026-12-06, a974747). DEF-22: the secret `NVD_API_KEY` is set (2026-12-07); `dependency-scan`
-runs only on the nightly schedule and has not run since, so the fix is not verified. DEF-24 and DEF-25 are unchanged.
+47639759288 on `main` (2026-12-06, a974747). DEF-22: the secret `NVD_API_KEY` is set (2026-12-07); in the nightly
+run 47814542451 (2026-12-07) Dependency-Check completes and fails on dependencies with CVSS 7.0 or higher, so the
+environment cause is gone and the findings themselves are open (not triaged). DEF-24 and DEF-25 are unchanged.
 
 **DEF-24.** Found while drawing the state-transition table of the verification job: `CancelVerificationButton`
 renders only for QUEUED, `cancelVerification` answers 409 `VERIFICATION_NOT_CANCELLABLE` for a started job, and the

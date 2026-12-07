@@ -16,7 +16,7 @@ measure the research effect and are not part of this folder.
 | The branch is merged to `main` | PR 260, 2026-12-05, merge commit `a974747` |
 | `ci` on `main` is green on push | runs 47728993333 (`4690cdc`) and 47734741738 (`c110024`), 2026-12-07; 8 jobs passed |
 | Nightly-only jobs (JDK 17 libraries, PIT, Dependency-Check, Trivy) are skipped on push | last nightly 47639759288 (2026-12-06): Trivy and PIT passed; `java` (Sonar gate, fixed by PR 263) and Dependency-Check failed |
-| DEF-22: the secret `NVD_API_KEY` is set since 2026-12-07 | Dependency-Check has not run since: **not verified** |
+| DEF-22: the secret `NVD_API_KEY` is set since 2026-12-07 | nightly run 47814542451 (2026-12-07): Dependency-Check now completes and **fails on findings** with CVSS 7.0 or higher; not triaged |
 | The platform is deployed at <https://qopt.kulebiakin.com> | `docs/backend/deployment.md` section 11.8; no test cycle of this folder ran against it |
 | Not done | usability test with participants (no SUS); chartered exploratory session; load test rerun; NFR1 |
 
