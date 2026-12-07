@@ -14,7 +14,8 @@ Level: System. Sizes are from the measurement run of 2026-12-03 (images of commi
 | `qopt-migrate` | same, `job` | Flyway migrations, then exit | same | 355.8 MB | 94.2 MB | 10001 | none (`HEALTHCHECK NONE`, a job) |
 | `qopt-web` | `qopt-web/Dockerfile` | SPA on nginx, CSP, `/healthz` | `nginx:1.30.8-alpine-slim` | 42.3 MB | 12.1 MB | 101 | `wget /healthz` |
 
-Registry names: `ghcr.io/akulebyakin/qopt-<module>:<12-character commit SHA>` and `:main` (`deploy.yml`); locally
+Registry names: `ghcr.io/akulebyakin/qopt-<module>:<12-character commit SHA>` and `:main` (`deploy.yml`); the five
+packages are public since the first deployment on 2026-12-07 (`deployment.md` section 11.8), so a pull needs no login; locally
 `qopt-<module>:<SHA>` from `scripts/docker/build-images.sh`. Labels on every image: `org.opencontainers.image.title`,
 `.source`, `.revision` (full commit SHA).
 

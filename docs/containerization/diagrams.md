@@ -114,3 +114,9 @@ flowchart TB
 
 In the `system` job of `ci` the same `build-images.sh` builds the images locally for the Playwright system test; they
 are not pushed from there.
+
+State on 2026-12-07 ([`deployment.md`](../backend/deployment.md) section 11.8): the platform runs on the VM; the
+first deployment was started by hand through the Coolify API. The first pipeline run (`deploy.yml` 47737442251)
+deployed but failed its smoke check before the label `traefik.docker.network` existed
+([`containers.md`](containers.md) section 2); the next one (`deploy.yml` 47778424212, commit `26f8d3b`) is green up
+to the smoke check.
