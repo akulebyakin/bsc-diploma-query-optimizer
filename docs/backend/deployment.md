@@ -135,7 +135,7 @@ Idle web container: 5.1 MiB. Java services: section 10.
 
 | Service | Image | Memory | Health check | Notes |
 |---|---|---|---|---|
-| `postgres` | `postgres:18.0` | 512 MB | `pg_isready` | roles and databases `qopt`, `keycloak` from `docker/db-init/01_roles.sh` on an empty volume; `127.0.0.1:55433` |
+| `postgres` | `postgres:18.0` | 512 MB | `pg_isready` | roles and databases `qopt`, `keycloak` from `deploy/db-init/01_roles.sh` on an empty volume; `127.0.0.1:55433` |
 | `qopt-migrate` | `qopt-migrate:<tag>` (`job`) | 384 MB | none (exits) | all services wait for `service_completed_successfully` |
 | `kafka` | `apache/kafka:4.1.1` | 768 MB | `kafka-broker-api-versions.sh` | KRaft, one node, heap 256 MB, internal network only |
 | `redis` | `redis:8.2.2-alpine` | 128 MB | `redis-cli ping` | password, no persistence, `maxmemory 96mb`, `volatile-lru` |
@@ -195,10 +195,15 @@ Idle web container: 5.1 MiB. Java services: section 10.
     default `/srv/qopt/snapshots` and is no longer required;
   - Coolify escapes `${...}` in labels by default, which breaks the `Host(...)` rules; "Escape special characters in
     labels" is off on the resource;
-  - the two mounts outside `deploy/` (`../docker/db-init/01_roles.sh`, `../docs/database/sql/01_roles.sql`) resolve
-    to `/data/coolify/applications/docker/...` and `/data/coolify/applications/docs/...`, which Coolify does not
-    fill. Both files were copied there by hand. PostgreSQL reads them only when it initialises an empty volume, so a
-    stale copy does no harm to a running database, but the copy is not updated by a deployment (open, section 11.8).
+  - a mount whose source is outside `deploy/` resolves to a path next to the resource directory
+    (`/data/coolify/applications/docker/...`, `/data/coolify/applications/docs/...`), which Coolify does not fill.
+    The first deployment had two such mounts and both files were copied to the server by hand. Since then the
+    bootstrap script is `deploy/db-init/01_roles.sh` and the compose file mounts `deploy/db-init/01_roles.sql`, a
+    copy of the reference script `docs/database/sql/01_roles.sql`; `scripts/checks/check-deploy-copies.sh` (first
+    step of the `ci` job `changes`, every run) fails when the two differ. The local stack (`docker-compose.yml`)
+    mounts the reference script itself. PostgreSQL reads both files only when it initialises an empty volume, so
+    the change does not touch a running database. The hand-made copies on the server are no longer mounted and
+    can be removed (`/data/coolify/applications/docker`, `/data/coolify/applications/docs`).
 
 ## 9. Smoke test (`scripts/docker/stack-smoke.sh`)
 
@@ -250,8 +255,8 @@ Since then the heap is 50 % of the limit, `qopt-api` has 768 MB and the local pr
 ## 11. Continuous deployment and runbook (step B16)
 
 Decision: [ADR 0025](../decisions/0025-deployment-on-hetzner-with-coolify.md); gates:
-[ADR 0024](../decisions/0024-quality-gates-and-dependency-scanning.md). Status on 2026-12-07: first deployment done by hand through the Coolify API (section 11.8); the pipeline itself
-has pushed images but not deployed yet. Status on 2026-11-25: workflows written and
+[ADR 0024](../decisions/0024-quality-gates-and-dependency-scanning.md). Status on 2026-12-07: first deployment done by hand through the Coolify API, then a green pipeline run from the merge
+to the smoke check (`deploy.yml` 47778424212, section 11.8). Status on 2026-11-25: workflows written and
 pass actionlint; not run on GitHub and nothing deployed yet (the owner's tasks in 11.1 come first).
 
 ### 11.0 Pipeline
@@ -362,6 +367,7 @@ Coolify or the password manager, never in Git.
    a commit that fails a `ci` job leaves `deploy.yml` "skipped".
 6. On the first pipeline deployment, confirm the end states `coolify-deploy.sh` waits for (`finished`, `failed`,
    `cancelled-by-user`; the OpenAPI file has no enum) and record them here.
+   Seen on 2026-12-07: `in_progress`, then `finished` or `failed`; `cancelled-by-user` not seen.
 
 ### 11.3 First administrator
 
@@ -473,12 +479,19 @@ worked by chance. Fixed with the label `traefik.docker.network` (section 8); aft
 smoke check passes and 5 rounds over the four routes answered as expected. A deployment recreates every container,
 PostgreSQL, Kafka and Keycloak included, so the platform is unavailable for about 3 minutes each time.
 
+First green pipeline run (same day): the merge of the label (`26f8d3b327a8`) passed `ci` (run 47774787520) and
+`deploy.yml` run 47778424212 built and pushed the images in 68 s, started the deployment at 08:15:02 UTC, saw
+`finished` at 08:17:57 and passed the smoke check at 08:18:28. Between `finished` and the passing check
+`/api/v1/projects` answered 404 from the proxy for about 30 s, so Coolify reports `finished` before Traefik routes to
+the new containers; the smoke check's waiting covers that gap. Three rounds over the four routes afterwards answered
+as expected. No manual step was involved.
+
 Not done or not checked:
 - sign-in with the first administrator and the change of the temporary password (11.3), by the owner;
 - the Keycloak `master` administrator (11.3);
 - alerts: the Telegram token file holds a placeholder and `TELEGRAM_CHAT_ID` is `1`, so Alertmanager runs but cannot
   deliver; replace both when the bot exists (11.1 step 4);
 - ingest over the internet with PetClinic (11.2 step 4), a database copy (11.4), a backup (11.5);
-- a green pipeline run from push to smoke check (the secrets of 11.1 step 8 are set; the run above failed its smoke
-  check before the label existed);
-- the role files outside `deploy/` (section 8): to be moved into the Coolify copy by a repository change.
+- initialisation of an empty database volume through Coolify with the files of `deploy/db-init/` (section 8): the
+  volume existed before the change, so the new mounts have been read by no deployment yet;
+- removal of the two hand-made copies on the server (section 8).

@@ -24,7 +24,7 @@ Images: [`images.md`](images.md). Variables: [`env-vars.md`](env-vars.md). Measu
 
 | Service | Role | Ports (container) | Published locally | Volumes | Health check | Memory | CPU | Stop grace |
 |---|---|---|---|---|---|---|---|---|
-| `postgres` | PostgreSQL 18, databases `qopt` and `keycloak`; one role per service (`docs/database/security.md`) | 5432 | `127.0.0.1:${QOPT_DB_HOST_PORT:-55433}` | `qopt-metadata` (data); `docker/db-init/01_roles.sh` and `docs/database/sql/01_roles.sql` read-only | `pg_isready` every 2 s (prod 5 s) | 512M | 2.0 | 60 s |
+| `postgres` | PostgreSQL 18, databases `qopt` and `keycloak`; one role per service (`docs/database/security.md`) | 5432 | `127.0.0.1:${QOPT_DB_HOST_PORT:-55433}` | `qopt-metadata` (data); `deploy/db-init/01_roles.sh` and `docs/database/sql/01_roles.sql` read-only | `pg_isready` every 2 s (prod 5 s) | 512M | 2.0 | 60 s |
 | `qopt-migrate` | Flyway migrations as `app_admin`, then exits; every service waits for exit code 0 (ADR 0017) | none | no | none | none: a job (`HEALTHCHECK NONE`, section 4) | 384M | 1.0 | 30 s |
 | `kafka` | One KRaft node (broker and controller), events between the services (ADR 0018) | 9092, 9093 | no | `kafka-data` | `kafka-broker-api-versions.sh` every 15 s | 768M | 1.0 | 60 s |
 | `redis` | Sessions of `qopt-api`, key cache of `qopt-ingest` (ADR 0022); no persistence | 6379 | no | none | `redis-cli ping` every 5 s | 128M | 0.5 | 10 s (default) |
@@ -43,8 +43,9 @@ Production differences (`deploy/compose.prod.yml`):
 - host-specific values required, except `QOPT_SNAPSHOT_HOST_DIR` (default `/srv/qopt/snapshots`: Coolify 4.7.10
   refuses `${VAR:?}` in a volume source);
 - replay limits fixed to `1GB` and `2.0` instead of variables;
-- the two role files mounted from outside `deploy/` were copied to the VM by hand and are not updated by a deployment
-  (open; [`deployment.md`](../backend/deployment.md) sections 8 and 11.8).
+- the two database role files are mounted from `deploy/db-init/` (the SQL file is a copy of
+  `docs/database/sql/01_roles.sql`, kept equal by `scripts/checks/check-deploy-copies.sh` in `ci`); no deployment
+  through Coolify has read the new mounts yet ([`deployment.md`](../backend/deployment.md) sections 8 and 11.8).
 
 ## 2. Networks
 
