@@ -1299,3 +1299,22 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   the runner until the job was cancelled (no test ran). `main` merged in again (PR 262, LOG conflict only).
   PR 262 added the live ingest card to SCR-04 without new references: 6 SCR-04 comparisons failed in the Playwright
   container; only those 6 references remade (36 others unchanged and passing).
+
+## 2026-12-07 - coding role (Sonar gate on `main`: live window and assistant plan comparison)
+- Cause from the job log of the nightly `ci` run 47639759288 (`main` a974747): gate `qopt-overall` ERROR, reliability
+  rating 3 (4 bugs) and security rating 3 (1 vulnerability); tests green, coverage 91.3 %. The findings came with the
+  live telemetry (PR 262) and the assistant (PR 259), merged while the gate was already red.
+- Fixed: java:S5998 in `PlanDiff` (string literal pattern recursed once per character; reproduced first by a failing
+  test, `StackOverflowError` on a 200,000 character literal; possessive quantifiers, as in `AssistantAnswer`);
+  java:S2259 three times in `LiveWindow` (the score is read once; `Member.parse` refuses a null member before using
+  it; behaviour unchanged); text:S6389 in `InputGuardTest` (the right-to-left override and the other invisible
+  characters of the test input are written as `\u` escapes; the input is the same).
+- Checked: `./mvnw -pl qopt-api -am verify -DskipITs` (322 unit tests of `qopt-api`, Checkstyle, SpotBugs). Not run
+  here: the integration tests (`LiveIngestApiIT` covers `LiveWindow.counts` against Redis) and the Sonar analysis
+  itself; the gate result comes from the `ci` run of the pull request and of `main`.
+- Not fixed: `dependency-scan` fails because the secret `NVD_API_KEY` is empty (DEF-22, owner); `pages` fails in its
+  deploy step because Pages is not enabled for the repository (owner).
+- Files: `qopt-api` (`PlanDiff`, `LiveWindow`, `PlanDiffTest`, `InputGuardTest`), `LOG.md`.
+- Next: owner merges; then record the first green `ci` run on `main` in `docs/cicd/README.md` (it stays red until
+  `NVD_API_KEY` is set).
+- Open questions: none.

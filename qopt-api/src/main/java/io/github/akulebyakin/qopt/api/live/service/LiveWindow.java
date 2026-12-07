@@ -61,7 +61,8 @@ public class LiveWindow {
         List<BatchRow> batches = new ArrayList<>();
         for (TypedTuple<String> member : members == null ? Set.<TypedTuple<String>>of() : members) {
             Member parsed = Member.parse(member.getValue());
-            long millis = member.getScore() == null ? 0 : member.getScore().longValue();
+            Double score = member.getScore();
+            long millis = score == null ? 0 : score.longValue();
             batches.add(new BatchRow(parsed.batchId(), Instant.ofEpochMilli(millis), parsed.statements()));
         }
         return countsOf(batches, now);
@@ -127,7 +128,10 @@ public class LiveWindow {
     record Member(long batchId, int statements) {
 
         static Member parse(String value) {
-            int colon = value == null ? -1 : value.indexOf(':');
+            if (value == null) {
+                throw new IllegalStateException("unexpected member of a live window");
+            }
+            int colon = value.indexOf(':');
             if (colon <= 0) {
                 throw new IllegalStateException("unexpected member of a live window");
             }
