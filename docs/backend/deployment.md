@@ -185,7 +185,9 @@ Idle web container: 5.1 MiB. Java services: section 10.
 - Memory limits as in section 7; replay containers 1 GB and 2 CPUs.
 - **Checked against Coolify 4.7.10 on the first deployment (2026-12-07, section 11.8).** Entry point `https` and
   resolver `letsencrypt` match the defaults. Coolify adds its own network (named after the resource UUID) to every
-  service, also those of the included files, and connects its proxy to it. `include` with a list of files works only
+  service, also those of the included files, and connects its proxy to it. The proxy is on no other network of
+  the stack, so every routed service carries the label `traefik.docker.network` with that network
+  (`${COOLIFY_RESOURCE_UUID}`); without it Traefik may route to an address it cannot reach (section 11.8). `include` with a list of files works only
   when the base directory of the resource is `/deploy`: Coolify reads the included files relative to the base
   directory, not to the compose file. Bind mounts inside `deploy/` are served from
   `/data/coolify/applications/<uuid>/` (setting "Preserve Repository During Deployment"). Limits found:
@@ -462,12 +464,21 @@ Idle memory about 6 minutes after the start (`docker stats --no-stream`; one rea
 
 The VM used 3,066 MiB of 7,751 MiB in total (with Coolify's proxy and sentinel).
 
+First deployment by the pipeline (same day): `deploy.yml` run 47737442251 for `c110024ae618` set `IMAGE_TAG`, started
+the deployment through Cloudflare Access and saw it end with `finished` after about 3 minutes; its smoke check then
+failed. `/` answered, but `/api/**` and Keycloak timed out for about 15 minutes although every container was healthy:
+the services are on four or five networks and Traefik, connected only to Coolify's network, had picked an address of
+another one (from the proxy container only the address in Coolify's network answered). The first deployment had
+worked by chance. Fixed with the label `traefik.docker.network` (section 8); after a deployment with the label the
+smoke check passes and 5 rounds over the four routes answered as expected. A deployment recreates every container,
+PostgreSQL, Kafka and Keycloak included, so the platform is unavailable for about 3 minutes each time.
+
 Not done or not checked:
 - sign-in with the first administrator and the change of the temporary password (11.3), by the owner;
 - the Keycloak `master` administrator (11.3);
 - alerts: the Telegram token file holds a placeholder and `TELEGRAM_CHAT_ID` is `1`, so Alertmanager runs but cannot
   deliver; replace both when the bot exists (11.1 step 4);
 - ingest over the internet with PetClinic (11.2 step 4), a database copy (11.4), a backup (11.5);
-- a deployment by the pipeline: `deploy.yml` needs the secrets of 11.1 step 8, including the Cloudflare Access
-  service token, and the resource must follow `main` again (it follows the branch of this change until the merge);
+- a green pipeline run from push to smoke check (the secrets of 11.1 step 8 are set; the run above failed its smoke
+  check before the label existed);
 - the role files outside `deploy/` (section 8): to be moved into the Coolify copy by a repository change.
