@@ -69,6 +69,38 @@ class OpenAiCompatibleClientTest {
     }
 
     @Test
+    void returnsTheProvidersExtraContentOfAToolCallWithTheNextRequest() {
+        responseBody = """
+                {"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[
+                 {"id":"c1","type":"function","function":{"name":"get_problem","arguments":"{}"},
+                  "extra_content":{"google":{"thought_signature":"sig-1"}}}]}}]}""";
+        OpenAiCompatibleClient client = client(Duration.ofSeconds(5), null);
+        Completion first = client.complete(List.of(ChatMessage.user("hi")), List.of());
+
+        assertThat(JSON.readTree(first.toolCalls().get(0).extraContent()).path("google").path("thought_signature")
+                .asString()).isEqualTo("sig-1");
+
+        client.complete(List.of(ChatMessage.user("hi"), ChatMessage.toolCalls(null, first.toolCalls()),
+                ChatMessage.toolResult("c1", "{}")), List.of());
+
+        JsonNode sent = JSON.readTree(requestBody.get()).path("messages").path(1).path("tool_calls").path(0);
+        assertThat(sent.path("extra_content").path("google").path("thought_signature").asString())
+                .isEqualTo("sig-1");
+        assertThat(sent.path("function").path("name").asString()).isEqualTo("get_problem");
+    }
+
+    @Test
+    void sendsNoExtraContentForAToolCallWithoutOne() {
+        responseBody = """
+                {"choices":[{"message":{"role":"assistant","content":"ok"}}]}""";
+        client(Duration.ofSeconds(5), null).complete(List.of(ChatMessage.user("hi"), ChatMessage.toolCalls(null,
+                List.of(new ToolCall("c0", "list_problems", "{}"))), ChatMessage.toolResult("c0", "{}")), List.of());
+
+        assertThat(JSON.readTree(requestBody.get()).path("messages").path(1).path("tool_calls").path(0)
+                .has("extra_content")).isFalse();
+    }
+
+    @Test
     void sendsMessagesToolsAndSettingsAndReadsToolCallsAndUsage() {
         responseBody = """
                 {"model":"model-a-2026","choices":[{"message":{"role":"assistant","content":null,"tool_calls":[

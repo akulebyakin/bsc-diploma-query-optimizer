@@ -8,12 +8,11 @@ results. It reads the platform's own data with five read-only tools. Decision:
 ## State on 2026-12-07: not ready for review
 - **Built and merged** (pull request 259, `main`). Tested only against a scripted test double of the model
   (`src/test`).
-- **Never run against a real language model.** No provider key has been available. Every dialog, latency, token
-  count and cost of a real model is **not captured: no key** ([09-evidence.md](09-evidence.md)).
-- **The platform is deployed** at https://qopt.kulebiakin.com since 2026-12-07. **The assistant is switched off
-  there** (`QOPT_ASSISTANT_CHAT_ENABLED=false` by default): its API answers 404 and the SPA shows no button
-  ([deployment.md](deployment.md)).
-- Model ids and prices of the providers are **UNVERIFIED**.
+- **No dialog completed with a real language model.** The first try in production (2026-12-07) failed at the
+  model call after the tool result (HTTP 400). Every dialog, latency, token count and cost of a real model is **not captured** ([09-evidence.md](09-evidence.md)).
+- **The platform is deployed** at https://qopt.kulebiakin.com since 2026-12-07. **The chat is switched on there**
+  (`gemini-3.5-flash-lite`, no fallback) but does not answer yet ([deployment.md](deployment.md)).
+- Model id and prices of the configured provider were read on 2026-12-07; those of OpenAI are **UNVERIFIED**.
 
 ## Criterion → implementation → check
 
