@@ -37,7 +37,7 @@ class InputGuardTest {
     @Test
     void normalizesAndStripsControlAndFormatCharacters() {
         // decomposed e + combining acute, a zero-width space, a bell and a right-to-left override
-        InputGuard.Accepted accepted = GUARD.check("  café in​\u0007dex‮?\r\nnext\tline ");
+        InputGuard.Accepted accepted = GUARD.check("  cafe\u0301 in\u200b\u0007dex\u202e?\r\nnext\tline ");
         assertThat(accepted.text()).isEqualTo("café index?\nnext\tline");
         assertThat(accepted.language()).isEqualTo(LanguageDetector.ENGLISH);
     }

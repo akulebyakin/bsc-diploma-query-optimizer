@@ -22,7 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class PlanDiff {
 
-    private static final Pattern STRING_LITERAL = Pattern.compile("'(?:[^']|'')*'");
+    // possessive quantifiers: the literal pattern must not recurse once per character (SonarQube java:S5998)
+    private static final Pattern STRING_LITERAL = Pattern.compile("'(?:[^']++|'')*+'");
     private static final Pattern NUMBER_LITERAL = Pattern.compile("(?<![\\w.$])-?\\d+(?:\\.\\d+)?(?![\\w.])");
     private static final int MAX_CONDITION = 200;
 

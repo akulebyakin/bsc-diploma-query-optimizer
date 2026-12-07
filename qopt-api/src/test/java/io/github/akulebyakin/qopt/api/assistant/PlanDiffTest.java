@@ -34,6 +34,14 @@ class PlanDiffTest {
     }
 
     @Test
+    void masksAVeryLongLiteralWithoutStackOverflow() {
+        // SonarQube java:S5998 on main (CI run 47639759288): the literal pattern recursed once per character
+        String condition = "(note = '" + "x".repeat(200_000) + "''y'::text)";
+
+        assertThat(PlanDiff.mask(condition)).isEqualTo("(note = ?::text)");
+    }
+
+    @Test
     void masksLiteralsInConditions() {
         PlanDiff.Result diff = PlanDiff.compare(SEQ_SCAN, INDEX_SCAN, JSON, 10);
         assertThat(String.join("\n", diff.outlineBefore())).contains("Filter: ((last_name)::text ~~ ?::text)")
