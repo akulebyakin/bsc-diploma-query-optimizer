@@ -1421,6 +1421,28 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Open questions: run `rollback.yml` once and a manual full `ci` run (Dependency-Check with the key) before the
   letters? Extend the live snapshot with execution time and p95 per endpoint?
 
+## 2026-12-07 - coding role (failed deployment: Coolify and a new single-file mount)
+- Level: System. The deployment of the role files moved into `deploy/db-init/` (`ab2415e61bda`, `deploy.yml` run
+  47827432319) failed in Coolify after the old containers were removed; all four routes answered 503 from about
+  13:13 to 13:22 UTC. Cause, seen on the server: Coolify had created empty directories named `db-init/01_roles.sh`
+  and `db-init/01_roles.sql` for the two new bind mounts, then could not copy `deploy/` over them.
+- Restored through the Coolify API: resource pinned to `b49f7d8`, `IMAGE_TAG` back to `26f8d3b327a8`; deployment
+  `finished`, smoke check passes, three rounds over the four routes (200, 401, 200, 200). The empty directories
+  removed over SSH (temporary firewall rule, removed again).
+- Fix: the two files are in `deploy/db-init/initdb/` and `deploy/db-init/sql/` and the production compose file mounts
+  the directories. Rule recorded in `docs/backend/deployment.md` section 8: a mount added to
+  `deploy/compose.prod.yml` has a directory as its source.
+- Error of process: the earlier change was merged with "not checked through Coolify" in its own description, and
+  the full `ci` set cannot check Coolify. A failed Coolify deployment leaves the platform down.
+- Checked: `docker compose config` of both compose files, the copy check. Not checked: the deployment of this change
+  through Coolify (assumption: Coolify creates the two directories and the copy fills them, as it does for the
+  existing directory mounts).
+- Files: `deploy/db-init/`, `deploy/compose.prod.yml`, `docker-compose.yml`, `scripts/checks/check-deploy-copies.sh`,
+  `docs/backend/deployment.md` (sections 8, 11.8), `docs/containerization/containers.md`, path in other documents.
+- Next: merge, set the resource back to `HEAD` before the deploy job starts, watch the deployment and roll back the
+  same way if it fails; then remove the hand-made copies on the server.
+- Open questions: should `deploy.yml` return the resource to the previous commit and tag when Coolify reports
+  `failed`? Until then a failed deployment needs a person.
 ## 2026-12-07 - review role (CI/CD page: runs after the refresh)
 - The pull request of the refresh (271) was merged before its last commit was pushed, so `main` lacked the runs of
   the afternoon. This change adds them to `docs/cicd/README.md` and `docs/testing/qa/`: `ci` 427 (component tests

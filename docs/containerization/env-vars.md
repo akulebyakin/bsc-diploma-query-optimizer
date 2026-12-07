@@ -35,7 +35,7 @@ default passwords); **opt** = optional with the default shown; **fixed** = set i
 ### `postgres`
 | Variable | Kind | Meaning |
 |---|---|---|
-| `POSTGRES_USER` | fixed `postgres` | container superuser, used once by `deploy/db-init/01_roles.sh` |
+| `POSTGRES_USER` | fixed `postgres` | container superuser, used once by `deploy/db-init/initdb/01_roles.sh` |
 | `POSTGRES_PASSWORD` ← `QOPT_DB_SUPERUSER_PASSWORD` | req, secret | superuser password (first initialisation only) |
 | `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`, `QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD` | req, secret | passwords of `app_admin`, `qopt_report`, `qopt_api`, `qopt_ingest`, `qopt_worker`, `keycloak`, set by the init script |
 | `POSTGRES_EXPORTER_PASSWORD` | opt locally, req in prod; secret | creates the monitoring role `qopt_monitor` when set |
