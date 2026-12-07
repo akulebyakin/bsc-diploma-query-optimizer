@@ -3,8 +3,15 @@
 The assistant runs inside qopt-api. Turning it on is a configuration change: no migration and no new container.
 
 **State on 2026-12-07.** The platform is deployed at https://qopt.kulebiakin.com (`docs/backend/deployment.md`
-section 11.8). **The assistant is switched off there**: no provider key is set, so `QOPT_ASSISTANT_CHAT_ENABLED` keeps
-its default `false`, the assistant API answers 404 and the SPA shows no button. It has never answered in production.
+section 11.8). **The chat is switched on there** since deployment `uno6hdha0wp2l68npdt2vo5z` (19:23 UTC): primary
+`gemini-3.5-flash-lite` through Google's OpenAI-compatible endpoint, no fallback. qopt-api started with these settings
+and the smoke check passed. `GET /api/v1/assistant` answers 200 with the model id. **The chat does not answer**
+(first try 20:15 UTC, problem 3 of `petclinic-demo`): the first model call returned a tool call and `get_problem`
+ran, the second call (with the tool result) was refused with HTTP 400, and the SPA shows "no language model
+responded". Cause, reproduced with the key outside the platform: Gemini returns a thought signature in
+`extra_content` of a tool call and refuses the next request without it; `OpenAiCompatibleClient` dropped the field.
+Fixed in the client (it now sends `extra_content` back unchanged); **the fix is not deployed**, so production still
+fails. `gemini-2.5-flash-lite` is no alternative: the endpoint answers 404 for it (closed to new users).
 
 ## Settings
 Environment variables of qopt-api; names in `.env.example`. In production the values are variables of the Coolify
@@ -39,14 +46,16 @@ until the compose file passes them:
 `QOPT_ASSISTANT_ENABLED` and `QOPT_ASSISTANT_PROVIDER` belong to the **worker's** batch assistant (ADR 0027) and are
 unrelated. Start-up of qopt-api fails when the chat is on but the primary model is not configured.
 
-## Recommended providers (UNVERIFIED)
+## Providers
 | Role | Base URL | Model id | Prices (USD / 1M tokens, in / out) | Checked |
 |---|---|---|---|---|
-| Primary | `https://api.openai.com/v1` | `gpt-5-mini` (`reasoning_effort=low`) | UNVERIFIED | not reachable from the build environment on 2026-12-03; not checked since |
-| Fallback | `https://generativelanguage.googleapis.com/v1beta/openai` | Gemini Flash-Lite, exact id UNVERIFIED | UNVERIFIED | endpoint answers 400 "Missing or invalid Authorization header" without a key (2026-12-03) |
+| Primary in production | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-3.5-flash-lite` | 0.30 / 2.50 (output includes thinking tokens), paid tier | id from the endpoint's model list, prices from https://ai.google.dev/gemini-api/docs/pricing, both read 2026-12-07 |
+| Fallback | none configured | | | |
+| Alternative of ADR 0046 | `https://api.openai.com/v1` | `gpt-5-mini` (`reasoning_effort=low`) | UNVERIFIED | not checked |
 
-Before switching on, open the providers' model and pricing pages, fill in the ids and prices above with the date, and
-set the price variables.
+ADR 0046 names OpenAI as primary and Gemini as fallback. Production runs on the Gemini key alone, because it is the
+only key available; an outage of that vendor stops the chat. Whether the key is on the free or the paid tier is not
+recorded; on the free tier the cost metric shows list prices, not spending.
 
 ## Switch on in production
 The full list, with data, dialogs and benchmarks, is the checklist at the end of the [README](README.md).

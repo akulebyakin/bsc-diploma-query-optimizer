@@ -353,7 +353,7 @@ Coolify or the password manager, never in Git.
    | `qopt-api` | `QOPT_OIDC_ISSUER_URI` (`https://auth.<domain>/realms/qopt`), `QOPT_KEYCLOAK_URL`, `QOPT_ADMIN_USER`, `QOPT_ADMIN_PASSWORD` (11.3), `QOPT_SCRIPTS_ACCOUNT_EMAIL` (optional), `QOPT_REDIS_PASSWORD` |
    | `qopt-web` | `QOPT_KEYCLOAK_ORIGIN` (`https://auth.<domain>`) |
    | Observability | `TELEGRAM_CHAT_ID`, `TELEGRAM_BOT_TOKEN_FILE`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_ROOT_URL` |
-   | Optional | `LLM_API_KEY`, `LLM_MODEL` (assistant, off by default) |
+   | Optional | `QOPT_ASSISTANT_*` (chat assistant; list in `docs/ai-assistant/deployment.md`) |
    | Pipeline | `IMAGE_TAG` (set by `deploy.yml`) |
 
    `QOPT_COOKIE_SECURE` stays `true`.

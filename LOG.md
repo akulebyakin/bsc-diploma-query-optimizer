@@ -1463,3 +1463,29 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner sends the CI/CD letter. Open on the page: `rollback.yml` never run, Pages not enabled,
   Dependency-Check findings not triaged.
 - Open questions: none.
+
+## 2026-12-07 - coding role (chat assistant switched on in production)
+- Level: System. The owner set `QOPT_ASSISTANT_CHAT_ENABLED`, `_BASE_URL`, `_MODEL` (`gemini-3.5-flash-lite`),
+  `_API_KEY`, `_INPUT_PRICE` 0.30 and `_OUTPUT_PRICE` 2.50 in Coolify. Deployment `uno6hdha0wp2l68npdt2vo5z` through
+  the Coolify API: `finished` in about 3 minutes, smoke check passed, qopt-api started.
+- Found: the Coolify resource is still pinned to commit `b49f7d8` while `IMAGE_TAG` is `bdd11d4528f4`; every
+  deployment of today, the "green" pipeline run 83 included, used the compose file of `b49f7d8`. The mount fix of
+  pull request 272 has therefore not been deployed through Coolify.
+- Not checked: `GET /api/v1/assistant` with a token, a message to the model, tool calling through Gemini.
+- Files: `docs/ai-assistant/deployment.md`, `docs/backend/deployment.md` (11.1 step 9), `LOG.md`.
+- Next: owner sends one message in the SPA; then the checklist of `docs/ai-assistant/README.md`.
+- Open questions: set the resource back to `HEAD` (first Coolify deployment of the new mounts) now or after the
+  defense demo? Does `docs/cicd/README.md` need a correction about run 83?
+- Later, 20:15 UTC, signed in as the demo account in the owner's browser: `GET /api/v1/assistant` 200; one opening of
+  the assistant on problem 3 failed. Log of qopt-api: tool call `get_problem` ok, then `ModelRouter` "kind=CLIENT
+  detail=HTTP 400". The key and the network path to the provider work; the request after a tool result is refused.
+  Cause not confirmed (the log keeps no error message by design). Next: reproduce with the key outside the platform,
+  then fix `OpenAiCompatibleClient` or change the model. The button is visible to the demo account and shows an error.
+- Cause confirmed by the owner's run of a reproduction with the key: HTTP 400 "Function call is missing a
+  thought_signature"; the same request with the provider's tool call unchanged answers 200. Fix: `ToolCall` keeps
+  `extra_content` and `OpenAiCompatibleClient` sends it back; two tests added, 26 assistant unit tests green
+  (`OpenAiCompatibleClientTest`, `ConversationServiceTest`, `ModelRouterTest`). Not run: the full build, the
+  integration tests. Not committed, not deployed.
+- Files: `qopt-api/.../assistant/service/llm/ToolCall.java`, `OpenAiCompatibleClient.java`,
+  `OpenAiCompatibleClientTest.java`, `docs/ai-assistant/`.
+- Next: commit on a `fix/` branch, pull request, deployment by the pipeline, then one dialog in production.
