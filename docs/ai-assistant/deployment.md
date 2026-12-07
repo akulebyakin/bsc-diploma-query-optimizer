@@ -13,8 +13,8 @@ responded". Cause, reproduced with the key outside the platform: Gemini returns 
 Fixed in the client, which now sends `extra_content` back unchanged (pull request 275, image `4cbe45031ba6`,
 deployment `adpmrokkt4x7hh1vskczsykf`, 21:01 UTC). **First completed dialog** at 21:45 UTC on the same problem:
 `get_problem`, then an answer; 3015 input and 304 output tokens, 2.3 s (log of qopt-api). One dialog is no
-evaluation: quality, the other tools and Russian are not checked. Seen in it: the SPA shows the Markdown code fence
-of the answer as plain text. `gemini-2.5-flash-lite` is no alternative: the endpoint answers 404 for it (closed to
+evaluation: quality, the other tools and Russian are not checked. Seen in it: the SPA showed the Markdown code fence
+of the answer as plain text (formatted since pull request 278). `gemini-2.5-flash-lite` is no alternative: the endpoint answers 404 for it (closed to
 new users).
 
 ## Settings

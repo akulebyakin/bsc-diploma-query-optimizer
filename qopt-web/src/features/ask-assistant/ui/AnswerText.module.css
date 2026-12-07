@@ -1,0 +1,36 @@
+/* min-width: 0 lets a code block scroll inside the answer instead of widening the dialog on a phone. */
+.answerText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  min-width: 0;
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.answerText p,
+.answerText ul,
+.answerText ol {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.answerText ul,
+.answerText ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding-inline-start: var(--spacing-24);
+}
+
+.heading {
+  font: var(--type-body-strong);
+}
+
+.answerText :not(pre) > code {
+  padding: 0 var(--spacing-4);
+  border-radius: var(--radius-chip);
+  background: var(--color-bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}

@@ -576,3 +576,37 @@ jobs:
             qopt-web/test-results/system/
             qopt-web/test-results/system-logs/
           if-no-files-found: warn
+
+  # ci-ok: the one check of this workflow that branch protection of main requires (ADR 0048). A job skipped by its
+  # condition counts as passed for a required check, and so would every job if changes failed, so main requires this
+  # job instead of the others: it always runs and fails when a job above failed or was cancelled. A new job of this
+  # workflow goes into needs here, or main stops waiting for it.
+  ci-ok:
+    if: always()
+    needs:
+      - changes
+      - java
+      - libraries-jdk17
+      - web
+      - api-docs
+      - mutation
+      - secret-scan
+      - database-scripts
+      - observability
+      - dependency-scan
+      - image-scan
+      - system
+    # a GitHub-hosted runner: the job takes seconds and must not wait for a free self-hosted runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          bad="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "::error::\(.key): \(.value.result)"' <<<"$NEEDS")"
+          if [[ -n "$bad" ]]; then
+            echo "$bad"
+            exit 1
+          fi

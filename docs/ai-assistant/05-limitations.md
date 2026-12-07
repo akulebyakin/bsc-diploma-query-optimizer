@@ -27,7 +27,7 @@
 
   The user must check before acting. The assistant never changes anything in the platform.
 - **SQL in answers** is detected by keywords (`AnswerCheck`), not parsed. A statement hidden in prose may be missed;
-  `changesData` then stays false. The SPA shows answers as plain text and never runs them.
+  `changesData` then stays false. The SPA never interprets an answer as HTML and never runs it.
 
 ## Functional gaps
 - **Language detection** knows English and Russian only (`cyrillic letters ≥ ¼ of letters` → Russian). Other languages
@@ -35,7 +35,9 @@
 - **History** keeps the last 20 messages for 24 h in Redis. There is no summarization of older messages (cut order 3),
   so in a long conversation early context is lost. A Redis restart without persistence loses all conversations.
 - **No streaming (SSE).** The SPA waits for the whole answer and shows a typing indicator meanwhile.
-- **Markdown is shown as plain text** (line breaks kept). Lists and code blocks are readable, but not formatted.
+- **Part of Markdown is formatted**: paragraphs, lists, headings, emphasis, inline code and fenced code (with
+  "Copy"). Tables, links and nested lists stay as the text the model wrote. Checked by unit tests only, not on a
+  device.
 - **Limits are per platform account.** All `qopt-scripts` tokens of one account share one limit. The budget is per
   user and day. There is no budget per project or installation; the alert `QoptAssistantSpendHigh` watches the
   total.
@@ -45,4 +47,4 @@
 - **The static demo** has no server: the panel only says that the assistant is unavailable there.
 - **One dialog with a real model.** Production runs on one provider (Gemini) with no fallback. After the client
   fix of 2026-12-07 one dialog completed ([deployment.md](deployment.md)); answer quality, the other tools and
-  Russian are not checked, and the SPA shows a Markdown code fence of an answer as plain text.
+  Russian are not checked.

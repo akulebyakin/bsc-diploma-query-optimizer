@@ -1490,6 +1490,20 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `OpenAiCompatibleClientTest.java`, `docs/ai-assistant/`.
 - Next: commit on a `fix/` branch, pull request, deployment by the pipeline, then one dialog in production.
 
+## 2026-12-07 - coding role (auto-merge workflow and the aggregate check ci-ok)
+- Level: Implementation. Owner's task: auto-merge with squash as in his other repository, with checks split by path.
+- Added job `ci-ok` to `ci.yml` and the workflow `auto-merge.yml`; ADR 0048 (proposed). Difference from the model:
+  a token of the owner instead of the workflow token, because a merge by the workflow token starts no `ci` on
+  `main` and so no deployment; and only the owner's own pull requests, because this repository is public.
+- Checked: actionlint 1.7.12 on both files (no new finding), the condition of `ci-ok` on three cases by hand.
+  Not checked: any run on GitHub; the mutation with a real token.
+- Not done, owner's steps: create the token and the secret `AUTO_MERGE_TOKEN`; switch the required checks of `main`
+  to `attribution` and `ci-ok` after this change is on `main` and the open pull requests contain it; create the
+  labels `no auto-merge` and `blocked`.
+- Files: `.github/workflows/ci.yml`, `.github/workflows/auto-merge.yml`, `docs/decisions/0048-...md`,
+  `docs/cicd/README.md`, `AGENTS.md`, `LOG.md`.
+- Open questions: none.
+
 ## 2026-12-07 - coding role (first dialog of the chat assistant in production)
 - Pull request 275 merged 20:29 UTC; `deploy.yml` deployed image `4cbe45031ba6` (Coolify deployment
   `adpmrokkt4x7hh1vskczsykf`, `finished` 21:01 UTC). The deployment ended the sign-in session of the SPA.
