@@ -1360,3 +1360,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Open questions: a deployment recreates every container (about 3 minutes without service); acceptable for the
   diploma, or should stateful services be left running when only the application images change?
 
+
+## 2026-12-07 - coding role (first green pipeline deployment)
+- Level: System. PR 265 merged (`26f8d3b327a8`); the Coolify resource follows `main` again.
+- `ci` run 47774787520 green, then `deploy.yml` run 47778424212 green: images built and pushed, `IMAGE_TAG` set,
+  deployment `finished` after about 3 minutes, smoke check passed. For about 30 s after `finished` the API route
+  answered 404 from the proxy; the smoke check waits through it. Checked afterwards: three rounds over the four
+  public routes (200, 401, 200, 200), smoke check run by hand passes.
+- Files: `docs/backend/deployment.md` (status line, 11.2 step 6, 11.8), `PLAN.md`, `LOG.md`.
+- Next: the open points of `docs/backend/deployment.md` section 11.8 (first sign-in, Telegram bot, role files outside
+  `deploy/`, ingest, copy, backup); `rollback.yml` has never been run.
+- Open questions: unchanged (downtime of about 3 minutes per deployment).
