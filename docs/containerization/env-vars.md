@@ -26,7 +26,7 @@ default passwords); **opt** = optional with the default shown; **fixed** = set i
 | `KC_HTTP_PORT` | opt, `8180` | `keycloak` (local) | loopback port of Keycloak |
 | `QOPT_DEBUG_PORT` | opt, `5005` | `docker-compose.debug.yml` | loopback port of the JDWP agent of `qopt-api` |
 | `PROMETHEUS_PORT`, `ALERTMANAGER_PORT`, `GRAFANA_PORT` | opt, `9090`, `9093`, `3000` | observability (local) | loopback ports |
-| `QOPT_SNAPSHOT_HOST_DIR` | opt `./docker/snapshots` locally, req in prod | `qopt-api`, `qopt-worker` | host folder with the database copies, mounted read-only |
+| `QOPT_SNAPSHOT_HOST_DIR` | opt: `./docker/snapshots` locally, `/srv/qopt/snapshots` in prod | `qopt-api`, `qopt-worker` | host folder with the database copies, mounted read-only |
 | `DOCKER_GID` | req | `qopt-worker` | group id of the Docker socket, joined through `group_add` |
 | `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME` | opt | Docker Compose | file selection (e.g. with observability), project name (default `qopt`) |
 
