@@ -43,6 +43,6 @@
   refused messages costs nothing at a provider but is also not throttled. It is visible in
   `qopt_assistant_rejected_total`.
 - **The static demo** has no server: the panel only says that the assistant is unavailable there.
-- **Does not answer in production.** Since 2026-12-07 the chat runs on one provider (Gemini) with no fallback. The
-  model call that follows a tool result is refused with HTTP 400 until the client fix is deployed
-  ([deployment.md](deployment.md)). The fix is covered by a unit test only, not by a dialog with the real model.
+- **One dialog with a real model.** Production runs on one provider (Gemini) with no fallback. After the client
+  fix of 2026-12-07 one dialog completed ([deployment.md](deployment.md)); answer quality, the other tools and
+  Russian are not checked, and the SPA shows a Markdown code fence of an answer as plain text.

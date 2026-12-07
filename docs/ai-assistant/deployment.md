@@ -5,13 +5,17 @@ The assistant runs inside qopt-api. Turning it on is a configuration change: no 
 **State on 2026-12-07.** The platform is deployed at https://qopt.kulebiakin.com (`docs/backend/deployment.md`
 section 11.8). **The chat is switched on there** since deployment `uno6hdha0wp2l68npdt2vo5z` (19:23 UTC): primary
 `gemini-3.5-flash-lite` through Google's OpenAI-compatible endpoint, no fallback. qopt-api started with these settings
-and the smoke check passed. `GET /api/v1/assistant` answers 200 with the model id. **The chat does not answer**
+and the smoke check passed. `GET /api/v1/assistant` answers 200 with the model id. **The chat did not answer at first**
 (first try 20:15 UTC, problem 3 of `petclinic-demo`): the first model call returned a tool call and `get_problem`
 ran, the second call (with the tool result) was refused with HTTP 400, and the SPA shows "no language model
 responded". Cause, reproduced with the key outside the platform: Gemini returns a thought signature in
 `extra_content` of a tool call and refuses the next request without it; `OpenAiCompatibleClient` dropped the field.
-Fixed in the client (it now sends `extra_content` back unchanged); **the fix is not deployed**, so production still
-fails. `gemini-2.5-flash-lite` is no alternative: the endpoint answers 404 for it (closed to new users).
+Fixed in the client, which now sends `extra_content` back unchanged (pull request 275, image `4cbe45031ba6`,
+deployment `adpmrokkt4x7hh1vskczsykf`, 21:01 UTC). **First completed dialog** at 21:45 UTC on the same problem:
+`get_problem`, then an answer; 3015 input and 304 output tokens, 2.3 s (log of qopt-api). One dialog is no
+evaluation: quality, the other tools and Russian are not checked. Seen in it: the SPA shows the Markdown code fence
+of the answer as plain text. `gemini-2.5-flash-lite` is no alternative: the endpoint answers 404 for it (closed to
+new users).
 
 ## Settings
 Environment variables of qopt-api; names in `.env.example`. In production the values are variables of the Coolify

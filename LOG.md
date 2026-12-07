@@ -1489,3 +1489,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/.../assistant/service/llm/ToolCall.java`, `OpenAiCompatibleClient.java`,
   `OpenAiCompatibleClientTest.java`, `docs/ai-assistant/`.
 - Next: commit on a `fix/` branch, pull request, deployment by the pipeline, then one dialog in production.
+
+## 2026-12-07 - coding role (first dialog of the chat assistant in production)
+- Pull request 275 merged 20:29 UTC; `deploy.yml` deployed image `4cbe45031ba6` (Coolify deployment
+  `adpmrokkt4x7hh1vskczsykf`, `finished` 21:01 UTC). The deployment ended the sign-in session of the SPA.
+- The owner opened the assistant on problem 3 of `petclinic-demo` from a phone at 21:45 UTC: answer shown. Log:
+  `tool=get_problem ok=true`, `outcome=answered`, 3015 input and 304 output tokens, 2301 ms, no fallback.
+- Seen: the answer's Markdown code fence is shown as plain text in the SPA. Not checked: other tools, a second
+  message, Russian, the dashboard "QOPT assistant", the cost metric.
+- Files: `docs/ai-assistant/README.md`, `05-limitations.md`, `deployment.md`, `LOG.md`.
+- Next: checklist at the end of `docs/ai-assistant/README.md` (dialogs, benchmarks, evidence); decide on the
+  rendering of code blocks; the Coolify resource is still pinned to `b49f7d8`.
+- Open questions: none new.
