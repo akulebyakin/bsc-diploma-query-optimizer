@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "11.17.1",
-    "@redocly/cli": "2.84.0",
+    "@redocly/cli": "2.87.0",
     "@stoplight/spectral-cli": "6.17.1",
     "mermaid": "11.17.2",
     "vitepress": "1.6.4",
