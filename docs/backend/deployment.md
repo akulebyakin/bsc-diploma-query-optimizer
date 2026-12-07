@@ -180,12 +180,23 @@ Idle web container: 5.1 MiB. Java services: section 10.
   `deploy/compose.observability.prod.yml`: root URL, secure cookies, Keycloak-only sign-in). Entry point and resolver
   default to `https` and `letsencrypt` (`TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`).
 - Required: every secret of section 7 plus `IMAGE_TAG`, `QOPT_DOMAIN`, `QOPT_KEYCLOAK_DOMAIN`, `QOPT_GRAFANA_DOMAIN`,
-  `QOPT_SNAPSHOT_HOST_DIR`, `DOCKER_GID` and the observability secrets; `docker compose config` with an empty
+  `DOCKER_GID` and the observability secrets (`QOPT_SNAPSHOT_HOST_DIR` is optional, default `/srv/qopt/snapshots`); `docker compose config` with an empty
   environment fails (checked by the smoke test).
 - Memory limits as in section 7; replay containers 1 GB and 2 CPUs.
-- **`UNVERIFIED` against Coolify**: its entry-point and resolver names, whether it attaches services to its proxy
-  network, supports `include` with a list of files, and provides repository bind mounts (`../docker/db-init`,
-  `./keycloak/realm-qopt.json`, observability configuration). To be checked on the first deployment.
+- **Checked against Coolify 4.7.10 on the first deployment (2026-12-07, section 11.8).** Entry point `https` and
+  resolver `letsencrypt` match the defaults. Coolify adds its own network (named after the resource UUID) to every
+  service, also those of the included files, and connects its proxy to it. `include` with a list of files works only
+  when the base directory of the resource is `/deploy`: Coolify reads the included files relative to the base
+  directory, not to the compose file. Bind mounts inside `deploy/` are served from
+  `/data/coolify/applications/<uuid>/` (setting "Preserve Repository During Deployment"). Limits found:
+  - a volume source must not use `${VAR:?message}` (Coolify refuses the file), so `QOPT_SNAPSHOT_HOST_DIR` has the
+    default `/srv/qopt/snapshots` and is no longer required;
+  - Coolify escapes `${...}` in labels by default, which breaks the `Host(...)` rules; "Escape special characters in
+    labels" is off on the resource;
+  - the two mounts outside `deploy/` (`../docker/db-init/01_roles.sh`, `../docs/database/sql/01_roles.sql`) resolve
+    to `/data/coolify/applications/docker/...` and `/data/coolify/applications/docs/...`, which Coolify does not
+    fill. Both files were copied there by hand. PostgreSQL reads them only when it initialises an empty volume, so a
+    stale copy does no harm to a running database, but the copy is not updated by a deployment (open, section 11.8).
 
 ## 9. Smoke test (`scripts/docker/stack-smoke.sh`)
 
@@ -237,7 +248,8 @@ Since then the heap is 50 % of the limit, `qopt-api` has 768 MB and the local pr
 ## 11. Continuous deployment and runbook (step B16)
 
 Decision: [ADR 0025](../decisions/0025-deployment-on-hetzner-with-coolify.md); gates:
-[ADR 0024](../decisions/0024-quality-gates-and-dependency-scanning.md). Status on 2026-11-25: workflows written and
+[ADR 0024](../decisions/0024-quality-gates-and-dependency-scanning.md). Status on 2026-12-07: first deployment done by hand through the Coolify API (section 11.8); the pipeline itself
+has pushed images but not deployed yet. Status on 2026-11-25: workflows written and
 pass actionlint; not run on GitHub and nothing deployed yet (the owner's tasks in 11.1 come first).
 
 ### 11.0 Pipeline
@@ -247,7 +259,7 @@ pass actionlint; not run on GitHub and nothing deployed yet (the owner's tasks i
 | `.github/workflows/deploy.yml` | After a successful `ci` run of a push to `main`: build and push five images, set `IMAGE_TAG` in Coolify, deploy, smoke check |
 | `.github/workflows/rollback.yml` | Manual (input `sha`): deploy the images of an earlier commit of `main` |
 | `scripts/deploy/coolify-deploy.sh` | Sets `IMAGE_TAG`, starts the deployment via the Coolify API, waits for its end state |
-| `scripts/deploy/smoke-check.sh` | `/` 200 `text/html`; `/api/v1/session` 401 `application/problem+json` |
+| `scripts/deploy/smoke-check.sh` | `/` 200 `text/html`; `/api/v1/projects` 401 `application/problem+json` |
 
 ```mermaid
 flowchart LR
@@ -277,8 +289,9 @@ flowchart LR
   2026-11-25): bearer token; `PATCH /api/v1/applications/{uuid}/envs` (or `/services/{uuid}/envs`) with
   `{"key":"IMAGE_TAG","value":"<sha>","is_literal":true}`; `POST /api/v1/deploy?uuid=<uuid>&force=false` →
   `deployments[].deployment_uuid`; `GET /api/v1/deployments/{uuid}`, field `status`.
-- **Smoke check.** Up to 300 s (`SMOKE_TIMEOUT`): the SPA index, and `GET /api/v1/session` answered 401 Problem
-  Details by `qopt-api`, which proves routing, API, database and Redis are up. (Actuator is on the management port
+- **Smoke check.** Up to 300 s (`SMOKE_TIMEOUT`): the SPA index, and `GET /api/v1/projects` answered 401 Problem
+  Details by `qopt-api`, which proves routing and that the API is up (until 2026-12-07 the script asked
+  `/api/v1/session`, which is open to guests and answers 204, so the first deployment failed the check). (Actuator is on the management port
   only and not routed publicly, so it is not used, unlike ADR 0025's wording.)
 - **Concurrency.** `deploy.yml` and `rollback.yml` share the group `production` without cancellation.
 - **Not configured.** Without `COOLIFY_URL`, `COOLIFY_TOKEN`, `COOLIFY_RESOURCE_UUID` or `PUBLIC_HOST` the `deploy`
@@ -314,6 +327,7 @@ Coolify or the password manager, never in Git.
    | secret | `COOLIFY_RESOURCE_UUID` | UUID of step 6 |
    | variable | `PUBLIC_HOST` | platform host, e.g. `qopt.<domain>` (no scheme) |
    | variable | `COOLIFY_RESOURCE_KIND` | optional: `applications` (default) or `services` |
+   | secret | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | only when Coolify is behind Cloudflare Access: a service token allowed by a Service Auth policy of the Access application; `coolify-deploy.sh` sends both as headers |
    | secret | `NVD_API_KEY` | key of step 5 |
 
 9. **Secrets in Coolify** (hidden values). The authoritative list is every `${VAR:?}` in `deploy/compose.prod.yml`;
@@ -406,3 +420,54 @@ container and record it here.
    lets the older `qopt-migrate` start, but older services may not match the newer schema (`ddl-auto=validate` stops
    `qopt-api`). If a migration in between is not backward compatible, restore the 11.5 backup taken before it.
 4. Emergency without GitHub Actions: set `IMAGE_TAG` to the earlier tag in Coolify and press Deploy.
+
+### 11.8 First deployment (2026-12-07)
+
+Done through the Coolify API and SSH, not by the pipeline. Images `4690cdc5acda`, pushed by `deploy.yml` run
+47731917224 after the first green `ci` run on `main` (47728993333).
+
+| Item | Value |
+|---|---|
+| VM | `diploma-prod-1`, Hetzner cx33 (4 vCPU, 8 GB, 80 GB), Ubuntu 24.04, Docker 29.10.1; firewall: 80 and 443 open, 22 only from the Coolify host |
+| Coolify | 4.7.10 on another VM, behind Cloudflare Access; project `qopt`, environment `production`, Docker Compose application `qopt-platform`, base directory `/deploy`, file `/compose.prod.yml`, Git auto-deployment off |
+| Hosts | `qopt.kulebiakin.com`, `qopt-auth.kulebiakin.com`, `qopt-grafana.kulebiakin.com`: `A` records to the VM, not proxied by Cloudflare, so that Traefik obtains the Let's Encrypt certificates by the HTTP challenge |
+| Registry | the five `qopt-*` packages in `ghcr.io` are public; the VM pulls without a login |
+| On the VM | `DOCKER_GID=988`; `/srv/qopt/snapshots` (empty); `/srv/qopt/secrets/telegram-bot-token` with a placeholder; the two role files of section 8 |
+| Secrets | 16 generated values, stored only in Coolify |
+
+Result: the deployment ended with status `finished` (the end state `coolify-deploy.sh` waits for; `failed` was seen
+on the earlier attempts). `qopt-migrate` applied 27 migrations (schema at v23) and exited 0; the other 15 containers
+are healthy; `AdminBootstrap` created the first administrator. `scripts/deploy/smoke-check.sh` passes after its
+correction (11.0). `/` shows the sign-in page, `/oauth2/authorization/keycloak` redirects to the Keycloak sign-in
+form on `qopt-auth`, `POST /api/v1/ingest/batches` without a key answers 401, Grafana's `/login` answers 200.
+
+Idle memory about 6 minutes after the start (`docker stats --no-stream`; one reading, not a measurement series):
+
+| Container | Memory | Limit |
+|---|---|---|
+| `keycloak` | 565.7 MiB | 768 MiB |
+| `kafka` | 431.6 MiB | 768 MiB |
+| `qopt-api` | 412.7 MiB | 768 MiB |
+| `qopt-ingest` | 242.7 MiB | 512 MiB |
+| `qopt-worker` | 209.5 MiB | 512 MiB |
+| `postgres` | 124.4 MiB | 512 MiB |
+| `grafana` | 99.8 MiB | 192 MiB |
+| `loki` | 59.4 MiB | 256 MiB |
+| `alloy` | 58.6 MiB | 128 MiB |
+| `prometheus` | 33.0 MiB | 256 MiB |
+| `alertmanager` | 16.9 MiB | 64 MiB |
+| `postgres-exporter` | 7.9 MiB | 32 MiB |
+| `qopt-web` | 4.9 MiB | 64 MiB |
+| `redis` | 4.4 MiB | 128 MiB |
+
+The VM used 3,066 MiB of 7,751 MiB in total (with Coolify's proxy and sentinel).
+
+Not done or not checked:
+- sign-in with the first administrator and the change of the temporary password (11.3), by the owner;
+- the Keycloak `master` administrator (11.3);
+- alerts: the Telegram token file holds a placeholder and `TELEGRAM_CHAT_ID` is `1`, so Alertmanager runs but cannot
+  deliver; replace both when the bot exists (11.1 step 4);
+- ingest over the internet with PetClinic (11.2 step 4), a database copy (11.4), a backup (11.5);
+- a deployment by the pipeline: `deploy.yml` needs the secrets of 11.1 step 8, including the Cloudflare Access
+  service token, and the resource must follow `main` again (it follows the branch of this change until the merge);
+- the role files outside `deploy/` (section 8): to be moved into the Coolify copy by a repository change.

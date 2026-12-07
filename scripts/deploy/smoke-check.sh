@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Smoke check of the public production URL after a deployment (ADR 0025, docs/backend/deployment.md section 11):
 #   GET https://${PUBLIC_HOST}/               -> 200, text/html            (qopt-web serves the SPA)
-#   GET https://${PUBLIC_HOST}/api/v1/session -> 401, application/problem+json  (Traefik routes /api to qopt-api,
-#                                                                              which refuses a guest)
+#   GET https://${PUBLIC_HOST}/api/v1/projects -> 401, application/problem+json  (Traefik routes /api to qopt-api,
+#                                                                               which refuses a guest)
+# (GET /api/v1/session is open to guests and answers 204, so it cannot tell qopt-api from a missing route.)
 # Retries until both pass or SMOKE_TIMEOUT seconds (default 300) have passed, because containers start after
 # Coolify reports the deployment.
 #
@@ -43,7 +44,7 @@ deadline=$((SECONDS + timeout))
 while true; do
   passed=0
   check / 200 text/html && passed=$((passed + 1))
-  if check /api/v1/session 401 application/problem+json; then
+  if check /api/v1/projects 401 application/problem+json; then
     passed=$((passed + 1))
     code="$(jq -r '.code // empty' "$body" 2>/dev/null || true)"
     echo "     problem code: ${code:-none}"

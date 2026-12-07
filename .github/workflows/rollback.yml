@@ -92,6 +92,8 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_RESOURCE_UUID: ${{ secrets.COOLIFY_RESOURCE_UUID }}
           COOLIFY_RESOURCE_KIND: ${{ vars.COOLIFY_RESOURCE_KIND }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           IMAGE_TAG: ${{ steps.commit.outputs.tag }}
         run: scripts/deploy/coolify-deploy.sh
       - name: Smoke check of the public URL

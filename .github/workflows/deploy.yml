@@ -19,7 +19,8 @@
 #           (scripts/deploy/coolify-deploy.sh, which cites the API reference), then runs the public smoke check
 #           (scripts/deploy/smoke-check.sh). Skipped with a notice when the Coolify settings are not configured.
 # Settings (GitHub: Settings, Secrets and variables, Actions):
-#   secrets   COOLIFY_URL, COOLIFY_TOKEN, COOLIFY_RESOURCE_UUID
+#   secrets   COOLIFY_URL, COOLIFY_TOKEN, COOLIFY_RESOURCE_UUID,
+#             CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET (only when Coolify is behind Cloudflare Access)
 #   variables PUBLIC_HOST (host name of the platform, e.g. qopt.example.org),
 #             COOLIFY_RESOURCE_KIND (optional: "applications", the default, or "services")
 # Rollback to an earlier commit: .github/workflows/rollback.yml.
@@ -130,6 +131,8 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_RESOURCE_UUID: ${{ secrets.COOLIFY_RESOURCE_UUID }}
           COOLIFY_RESOURCE_KIND: ${{ vars.COOLIFY_RESOURCE_KIND }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           IMAGE_TAG: ${{ needs.images.outputs.tag }}
         run: scripts/deploy/coolify-deploy.sh
       - name: Smoke check of the public URL

@@ -1318,3 +1318,30 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner merges; then record the first green `ci` run on `main` in `docs/cicd/README.md` (it stays red until
   `NVD_API_KEY` is set).
 - Open questions: none.
+
+## 2026-12-07 - coding role (first production deployment on `diploma-prod-1`)
+- Level: System. The platform runs at https://qopt.kulebiakin.com (Keycloak `qopt-auth`, Grafana `qopt-grafana`),
+  images `4690cdc5acda`, deployed by hand through the Coolify API; details and the idle memory reading in
+  `docs/backend/deployment.md` section 11.8.
+- Done: DNS records (not proxied); Coolify project `qopt` and Docker Compose application `qopt-platform`; 26
+  variables (16 generated secrets, kept only in Coolify); VM prepared (snapshot folder, placeholder Telegram token
+  file, the two role files); owner made the five `ghcr.io` packages public and merged PR 263; `ci` on `main` green
+  for the first time (run 47728993333).
+- Found against Coolify 4.7.10 (the `UNVERIFIED` items of section 8): base directory must be `/deploy` for
+  `include`; `${VAR:?message}` is refused in a volume source; label escaping must be off; mounts outside `deploy/`
+  are not provided. `smoke-check.sh` expected 401 from `/api/v1/session`, which is open to guests (204); it now asks
+  `/api/v1/projects`.
+- Changed: `scripts/deploy/coolify-deploy.sh` and both workflows send the Cloudflare Access service token when it is
+  set (Coolify is behind Access); `deploy/compose.prod.yml` (default for `QOPT_SNAPSHOT_HOST_DIR`);
+  `scripts/deploy/smoke-check.sh`.
+- Checked: deployment status `finished`; 15 containers healthy, `qopt-migrate` exited 0 (27 migrations); smoke check
+  passes; sign-in redirect reaches the Keycloak form; ingest without a key answers 401. Not checked: an actual
+  sign-in, ingest with a key, alerts, a pipeline deployment, `stack-smoke.sh` after the compose change (it runs in
+  the `system` job of `ci`).
+- Files: `deploy/compose.prod.yml`, `scripts/deploy/`, `.github/workflows/deploy.yml`, `rollback.yml`,
+  `docs/backend/deployment.md`, `docs/containerization/env-vars.md`, `PLAN.md`, `LOG.md`.
+- Next: merge; point the Coolify resource back to `main`; GitHub secrets for the pipeline; repository fix for the
+  role files outside `deploy/`; Telegram bot.
+- Open questions: should the pipeline use the Coolify API token shared with other projects, or a token of its own?
+  Should the three hosts go behind the Cloudflare proxy once the certificates exist?
+
