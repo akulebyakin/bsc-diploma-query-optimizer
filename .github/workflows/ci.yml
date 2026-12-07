@@ -45,8 +45,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # changes: decides what a run checks. A push to main, a manual run or a pull request labelled full-ci: everything
-  #   (full=true). Any other pull request: only the parts its files touch, and only the fast checks (no integration
+  # changes: first checks that the copies Coolify needs inside deploy/ equal their sources
+  #   (scripts/checks/check-deploy-copies.sh, every run), then decides what a run checks. A push to main, a manual run
+  #   or a pull request labelled full-ci: everything (full=true). Any other pull request: only the parts its files touch, and only the fast checks (no integration
   #   tests, no coverage gates, no browser tests); java_modules lists the changed Maven modules (empty: whole reactor).
   changes:
     runs-on: [self-hosted, linux, hetzner-ci]
@@ -63,6 +64,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Copies inside deploy/ equal their sources
+        run: scripts/checks/check-deploy-copies.sh
       - id: diff
         env:
           FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}

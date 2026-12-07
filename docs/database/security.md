@@ -77,7 +77,7 @@ to `svc_worker` only, so no running service holds the `app_admin` password.
 
 - `qopt_report`, `qopt_api`, `qopt_ingest` and `qopt_worker` are created with
   `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION` and own no objects, so they cannot change structure or rights.
-- The superuser is used once, to run `01_roles.sql` at database creation (`docker/db-init/01_roles.sh` in the
+- The superuser is used once, to run `01_roles.sql` at database creation (`deploy/db-init/01_roles.sh` in the
   database container; the integration tests do the same), never by the application.
 - Flyway (the `qopt-migrate` job) connects as `app_admin`, each service as its own login role; passwords come from
   environment variables, with no defaults. `01_roles.sql` stops before creating anything if one password variable is
