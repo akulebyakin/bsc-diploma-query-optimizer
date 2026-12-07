@@ -114,6 +114,9 @@ public class OpenAiCompatibleClient implements LlmClient {
                     ObjectNode function = call.putObject("function");
                     function.put("name", c.name());
                     function.put("arguments", c.arguments());
+                    if (c.extraContent() != null) {
+                        call.set("extra_content", json.readTree(c.extraContent()));
+                    }
                 }
             }
             if (m.toolCallId() != null) {
@@ -157,8 +160,9 @@ public class OpenAiCompatibleClient implements LlmClient {
                 throw new LlmException(LlmException.Kind.INVALID_RESPONSE, "a tool call without a function name");
             }
             String arguments = function.path("arguments").isString() ? function.path("arguments").asString() : "{}";
+            JsonNode extra = call.path("extra_content");
             calls.add(new ToolCall(call.path("id").asString("call-" + calls.size()), function.path("name").asString(),
-                    arguments));
+                    arguments, extra.isObject() ? extra.toString() : null));
         }
         String content = message.path("content").isString() ? message.path("content").asString() : null;
         if (calls.isEmpty() && (content == null || content.isBlank())) {
