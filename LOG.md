@@ -1360,3 +1360,34 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Open questions: a deployment recreates every container (about 3 minutes without service); acceptable for the
   diploma, or should stateful services be left running when only the application images change?
 
+
+## 2026-12-07 - review role (criterion documents brought to the state of 2026-12-07)
+- Level: System (documentation of the five Stage 4 criteria; no code changed).
+- Reason: the entry documents still described 2026-12-03 (`main` red, no deployment, pull requests open), while
+  `ci` on `main` is green since run 47728993333 and the platform runs at https://qopt.kulebiakin.com.
+- CI/CD (`docs/cicd/README.md`): rewritten around the current state; the diagnosis of an earlier pull request and the
+  owner settings that are done were removed (3,724 to about 2,850 words). Evidence: green `ci` runs 418, 420, 425;
+  `deploy.yml` 77 (47778424212, commit `26f8d3b`) is the first pipeline run green from the images to the smoke check;
+  failed runs kept as examples (ci 381, ci 416, deploy 76). Four screenshots in `docs/cicd/img/` (GitHub run pages
+  and the sign-in page of the deployed platform, taken with Playwright without a sign-in).
+- Testing, Containerization, Real-time analytics, AI assistant: status table and the map "criterion item, where, how
+  to check" first; stale statements corrected (pull requests merged, repository public, deployment, Trivy job green in
+  47639759288, Traefik network finding); existing charts and screenshots embedded. No measured value changed.
+  Contract version in the assistant documents corrected to 0.10.0.
+- Checked: relative links and anchors of the 21 changed Markdown files (0 problems); `check-test-cases.py` and the
+  script unit tests; every run id against `gh run view`. Not checked: a sign-in on the deployed platform, the Live
+  ingest card and the stream in production, the reproduction steps from a clean clone of `main`.
+- Gaps against the experts' letters (not closed by this change): AI assistant has no dialog with a real model, is off
+  in production, production has no project data and the expert has no account; Testing has no chartered exploratory
+  session and no usability test with participants; Real-time has only counts and rates live (not execution time and
+  p95 per endpoint) and no production latency; Containerization has no `internal:` network, no `read_only`/`cap_drop`,
+  measurements not repeated on the VM; CI/CD: `rollback.yml` never run, Pages not enabled, Dependency-Check not rerun
+  since `NVD_API_KEY` was set.
+- Files: `docs/cicd/README.md`, `docs/cicd/img/`, `docs/testing/qa/` (README, CRITERIA_MAPPING, 06, 07),
+  `docs/testing/report/technical-report.md`, `docs/containerization/` (README, containers, diagrams, images, metrics,
+  resources), `docs/realtime/README.md`, `docs/ai-assistant/` (README, 04, 05, 08, 09, deployment, dialogs/README),
+  `PLAN.md`, `LOG.md`.
+- Next: owner sends CI/CD, Containerization, Testing and Real-time after reading the gap lists; AI assistant after the
+  provider key (steps at the end of `docs/ai-assistant/README.md`).
+- Open questions: run `rollback.yml` once and a manual full `ci` run (Dependency-Check with the key) before the
+  letters? Extend the live snapshot with execution time and p95 per endpoint?
