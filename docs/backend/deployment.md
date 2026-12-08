@@ -514,3 +514,26 @@ Not done or not checked:
 - removal of the two hand-made copies on the server (`/data/coolify/applications/docker`,
   `/data/coolify/applications/docs`), unused once a deployment with the directory mounts has succeeded;
 - an automatic return to the previous version when a Coolify deployment fails (today by hand, see above).
+
+### 11.9 Live demonstration traffic (2026-12-08)
+For the review of the criterion "Real-time analytics" a container `qopt-live-demo` (`python:3.13-alpine`, digest
+`sha256:758d0421…a8a5` on 2026-12-08; 64 MB, read-only, no capabilities) runs on the production server **outside the
+Coolify resource** and posts synthetic batches to `https://qopt.kulebiakin.com/api/v1/ingest/batches` for the
+project `live-demo` (`docs/realtime/README.md`, section 7). It is outside the resource because the resource is pinned
+to the compose file of commit `b49f7d8` (11.8), so a service added to `deploy/compose.prod.yml` would not be
+deployed, and because it needs nothing from the platform but the public ingest URL.
+
+```bash
+# on the server; both files copied to /srv/qopt/live-demo/bin/
+bash /srv/qopt/live-demo/bin/live-demo-server.sh start https://qopt.kulebiakin.com
+bash /srv/qopt/live-demo/bin/live-demo-server.sh status
+bash /srv/qopt/live-demo/bin/live-demo-server.sh stop
+```
+
+- `start` creates the project (or gives it a new key) with SQL as `qopt_api`, as `scripts/testing/realtime/measure.sh`
+  does, writes the key to `/srv/qopt/live-demo/env` (mode 600) and starts the container with
+  `--restart unless-stopped`. The key is never printed. Started over SSH with a temporary firewall rule, removed
+  afterwards.
+- `stop` removes the container and the key file. The project and its statements stay; nothing in the platform
+  depends on the container.
+- Growth: about 36 000 rows of `statement_event` per day. Stop it after the review.

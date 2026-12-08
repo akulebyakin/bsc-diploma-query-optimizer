@@ -1547,3 +1547,27 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ai-assistant/` (README, 01, 02, 08, 09, dialogs/README), `LOG.md`.
 - Next: checklist at the end of `docs/ai-assistant/README.md`.
 - Open questions: none.
+
+## 2026-12-08 - coding role (live demonstration traffic in production, card checked signed in)
+- Level: System, for the criterion "Real-time analytics"; no thesis evidence. The expert signed in as the demo
+  account saw only zeros in the "Live ingest" card: production has no monitored application, and the demo account
+  cannot create a key. Decision of the owner: a generator of synthetic batches in production.
+- `scripts/demo/live-traffic.py` (standard library; PetClinic-shaped batches, random durations, one batch per 10 s;
+  tried against a local stub with a refused batch) and `scripts/demo/live-demo-server.sh` (project and key by SQL as
+  `qopt_api`, container outside Coolify; the SQL tried on the local database in a rolled-back transaction).
+- Why not a service of `deploy/compose.prod.yml`: the Coolify resource is still pinned to `b49f7d8`.
+- Production, 08:37 UTC: project `live-demo` (id 4) created, container `qopt-live-demo` running, first batch
+  accepted. Temporary firewall rule for SSH added and removed (checked: one source left on port 22).
+- Checked signed in (owner signed in, demo account): snapshot 200 with `slowestEndpoints`, stream 200, card and table
+  change without a reload; `qopt_live_publish_delay_seconds`: 14 events, sum 1.247 s, max 0.610 s.
+- Found: a long endpoint name was cut in the card (fixed in CSS, not deployed yet); "Last batch" without a date;
+  tab title "Problems" on the Connection page; the "Status" box does not follow the live counts. A deployment
+  (docs-only pull request 280) ended the owner's sign-in session while they signed in.
+- Found, not changed: the test set loaded in production gives its projects the keys `test-token-<name>`
+  (`docs/database/sql/20_test_data.sql`), which are public in this repository; anyone can post batches to those
+  three projects.
+- Files: `scripts/demo/`, `qopt-web/src/widgets/live-ingest/LiveIngestCard.module.css`, `docs/realtime/README.md`
+  (status, section 5, new section 7, two screenshots), `docs/backend/deployment.md` (11.9), `PLAN.md`, `LOG.md`.
+- Next: owner decides on new keys for the three test projects; stop `qopt-live-demo` after the review; the Coolify
+  pin; delay to the browser in production.
+- Open questions: none.

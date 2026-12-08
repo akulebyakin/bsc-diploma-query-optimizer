@@ -5,13 +5,13 @@ Material for the EHU criterion "Real-time analytics".
 **Claim.** When a monitored application sends a batch of executed SQL statements, the project's Connection page
 shows the new counts, rates and the statement execution time per endpoint (mean and p95) without a reload.
 
-| Status on 2026-12-07 | |
+| Status on 2026-12-08 | |
 |---|---|
 | Code | merged to `main` with pull request #262 (2026-12-05); the repository is public |
 | Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), status **proposed** (not yet accepted by the owner) |
-| Deployment | `https://qopt.kulebiakin.com` since 2026-12-07 (`docs/backend/deployment.md`, section 11.8); the deployed commits contain #262. Without a sign-in `GET /api/v1/projects/1/live` and `/live/stream` answer `401` there (checked 2026-12-07). **Not checked in production:** a signed-in stream and the Live ingest card |
-| Latency | measured only on the local Docker Compose stack, 2026-12-03: median 26.2 ms, p95 39.7 ms, n = 250 ([section 5](#5-latency)). **Not measured** through the production TLS route |
-| Per endpoint | statements, requests, mean and p95 of the statement execution time over the last five minutes are live since 2026-12-07 (branch `feat/live-endpoint-latency`; [section 2](#2-what-is-live-and-what-is-not)). **Not checked in production; the latency of section 5 was measured before this addition and not repeated; the screenshots predate it** |
+| Deployment | `https://qopt.kulebiakin.com` since 2026-12-07 (`docs/backend/deployment.md`, section 11.8); the deployed commits contain #262. Without a sign-in `GET /api/v1/projects/1/live` and `/live/stream` answer `401` there (checked 2026-12-07). **Checked signed in on 2026-12-08** as the demo account: the stream answers `200`, the card shows "Live" and changes without a reload ([section 7](#7-live-demonstration-in-production)) |
+| Latency | measured only on the local Docker Compose stack, 2026-12-03: median 26.2 ms, p95 39.7 ms, n = 250 ([section 5](#5-latency)). In production only the server-side part was read (2026-12-08, 14 events); the delay to the browser through the TLS route is **not measured** |
+| Per endpoint | statements, requests, mean and p95 of the statement execution time over the last five minutes are live since 2026-12-07 (pull request 276; [section 2](#2-what-is-live-and-what-is-not)). Seen in production on 2026-12-08 with synthetic batches ([section 7](#7-live-demonstration-in-production)). The local latency run of section 5 predates this addition and was not repeated |
 
 ## 1. Criterion map: where and how to verify
 Commands assume a running local stack ([section 6](#6-how-to-reproduce)). `live/` is
@@ -112,7 +112,8 @@ flowchart LR
 ### Screenshots
 Taken on 2026-12-03 by a Playwright script on the local stack (`results/2026-12-03-ui-check/`), before the commit
 "Use the singular for one statement", so they show "1 statements". They also predate the table "Slowest endpoints,
-last 5 minutes" (2026-12-07), which is below the two window rows of the card; **no screenshot of it was taken**.
+last 5 minutes" (2026-12-07), which is below the two window rows of the card; the table is on the production
+screenshots of [section 7](#7-live-demonstration-in-production).
 
 | | |
 |---|---|
@@ -182,9 +183,14 @@ batch and stream the script records the time from the `202` of the ingest servic
 - **Interpretation.** On this machine the live path adds about 26 ms (median) and under 40 ms (p95), inside the
   target. What a user sees after an SQL call is dominated by the collector's flush (up to 5 s by default).
 - **Browser check** (same stack): the card changed 82 ms after the `curl` that posted the batch was started.
-- **Limits.** The run predates the per-endpoint query (2026-12-07), which adds one aggregate read per event; the
-  figures were not measured again. One machine, one project, one batch per second, 5 streams, client and server on localhost (no network
-  latency, no TLS). **Not measured:** the production TLS route (`https://qopt.kulebiakin.com`), more than one
+- **Production, server side only** (2026-12-08, `qopt_live_publish_delay_seconds` of qopt-api, read on the server
+  about two minutes after the synthetic batches of section 7 started): 14 events, sum 1.247 s, max 0.610 s. The first
+  two events after the start of qopt-api took 0.670 s together; the other 12 took 48 ms on average. This is the time
+  from a committed batch to the publication in Redis, with the per-endpoint query, on a project with under 100
+  statements. Too few events for a percentile.
+- **Limits.** The local run predates the per-endpoint query (2026-12-07), which adds one aggregate read per event; it
+  was not repeated. One machine, one project, one batch per second, 5 streams, client and server on localhost (no network
+  latency, no TLS). **Not measured:** the delay to the browser through the production TLS route (`https://qopt.kulebiakin.com`), more than one
   `qopt-api` replica, many projects, high batch rates, streams longer than a few minutes.
 
 ## 6. How to reproduce
@@ -209,3 +215,50 @@ curl -N -H "Authorization: Bearer $TOKEN" http://localhost:8088/api/v1/projects/
 ```
 
 7. Repeat the measurement: `scripts/testing/realtime/measure.sh` (writes a new folder under `docs/realtime/results/`).
+
+## 7. Live demonstration in production
+Production has no monitored application, so the card of the projects with the synthetic test set
+(`docs/database/test-data.md`) shows no recent batch. For the review a generator posts **synthetic** batches to the
+project `live-demo` (id 4) since 2026-12-08, 08:37 UTC.
+
+**How to see it.** Sign in at https://qopt.kulebiakin.com, choose the project `live-demo`, open
+**Project settings > Connection**. The card "Live ingest" changes about every 10 seconds without a reload: the
+counts, the two windows and the table "Slowest endpoints, last 5 minutes".
+
+**What the data is.** [`scripts/demo/live-traffic.py`](../../scripts/demo/live-traffic.py) posts one batch every 10 s
+to the public ingest URL. A batch holds 2 to 4 requests of the shape of Spring PetClinic (four endpoints, five SQL
+statements). **Every duration is a random number** (log-normal around a fixed median per statement); no SQL is
+executed and nothing is measured. The figures of this project say nothing about any application. What the
+demonstration does show is the path of section 3 in production: ingest through TLS, Kafka, the live listener, Redis,
+the stream and the card. The analysis also runs on this project; problems it reports there come from the synthetic
+statements.
+
+**How it runs.** One container `qopt-live-demo` on the production server, outside the Coolify resource, started by
+[`scripts/demo/live-demo-server.sh`](../../scripts/demo/live-demo-server.sh) (`docs/backend/deployment.md`, section
+11.9). It uses the platform only through `POST /api/v1/ingest/batches`; a deployment does not restart it, and while
+the platform restarts it waits and tries again. About 36 000 statement rows per day.
+
+**Checked on 2026-12-08** (signed in as the demo account, browser on the production URL):
+- `GET /api/v1/projects/4/live` answers 200 with `slowestEndpoints`; `/live/stream` answers 200.
+- Without a reload, between 08:38:06 and 08:38:32 UTC the card went from 12 statements in 3 batches and 3 endpoints
+  to 23 statements in 6 batches and 4 endpoints; mean and p95 of `GET /owners` changed from 11.7 / 26.7 ms to
+  9.2 / 23.4 ms.
+- The card of `petclinic-demo` (no recent batch) shows "Live" and "No statements from an endpoint in the last 5
+  minutes."
+
+| | |
+|---|---|
+| ![Live ingest card of live-demo in production](results/2026-12-08-production/1-card.jpg) | ![Table of the slowest endpoints in production](results/2026-12-08-production/2-endpoints.jpg) |
+| 5. Production, 2026-12-08: counts, windows and the first endpoint of the table. | 6. The table below the windows. The column is narrow, so each endpoint is shown as a block. |
+
+**Defects seen in this check.**
+- The name `POST /owners/{ownerId}/pets/{petId}/visits/new` was cut at the edge of the card (screenshot 6). Fixed in
+  `LiveIngestCard.module.css` (the name wraps); the fix is in production only after the next deployment.
+- "Last batch" shows a time without a date, also when the last batch is days old (`petclinic-demo`: "11:10:00" for a
+  batch of the test set). Not fixed.
+- The browser tab of the Connection page was titled "Problems". Not fixed.
+- The box "Status" above the card keeps the counts of the moment the page was opened ("12 queries from 3 endpoints")
+  while the card below counts on. Not fixed.
+
+**Not done.** The delay from an accepted batch to the browser was not measured in production (section 5). A
+monitored application with real statements is not connected in production.

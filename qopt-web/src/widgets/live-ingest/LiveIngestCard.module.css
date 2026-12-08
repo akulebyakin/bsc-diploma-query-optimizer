@@ -51,8 +51,10 @@
   text-align: right;
 }
 
-.endpoint {
+/* two classes: the shared table sets nowrap on header cells, and a long route template must wrap in the card */
+.endpoints .endpoint {
   font-weight: inherit;
   text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
