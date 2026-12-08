@@ -1,6 +1,6 @@
 # 09. Evidence
 
-State on 2026-12-07. Nothing on this page or in `dialogs/` was written by hand to look like model output.
+State on 2026-12-08. Nothing on this page or in `dialogs/` was written by hand to look like model output.
 
 ## Captured
 | Evidence | Where | Produced by |
@@ -8,17 +8,19 @@ State on 2026-12-07. Nothing on this page or in `dialogs/` was written by hand t
 | API examples of all five operations, including 422 injection, 429 with `retryAfterSeconds`, 503 | `docs/api/examples/{getAssistant,createConversation,getConversation,sendMessage,sendFeedback}/` | `ApiExamplesIT` against qopt-api with PostgreSQL and Redis; answers from the **scripted test double** (labelled in each summary). `createConversation/503-store-down.json` is hand-written and says so |
 | Test results | CI of pull request 259 and of `main`; locally `./mvnw -B -ntp -pl qopt-api verify`, `npm run verify` | unit, integration, contract, Vitest, Playwright (axe) |
 | Alert-rule tests | `deploy/prometheus/alerts.test.yml` | `promtool test rules` in `scripts/ci/check-observability.sh` |
-| Running platform | https://qopt.kulebiakin.com (`docs/backend/deployment.md` 11.8) | deployment of 2026-12-07; the assistant is **off** there |
+| Running platform | https://qopt.kulebiakin.com (`docs/backend/deployment.md` 11.8) | deployment of 2026-12-07; the assistant is **on** there since 19:23 UTC (`gemini-3.5-flash-lite`, no fallback) |
+| One completed dialog with a real model in production | [deployment.md](deployment.md), state paragraph | the owner opened the assistant on problem 3 of `petclinic-demo` on 2026-12-07, 21:45 UTC; figures from the log of qopt-api (`get_problem`, 3015 input and 304 output tokens, 2.3 s). No transcript and no screenshot were kept |
+| Model id and prices of the primary | [deployment.md](deployment.md), table "Providers" | read from the provider's model list and pricing page on 2026-12-07 |
 
 ## Not captured
 | Evidence | Reason | How to capture |
 |---|---|---|
-| Dialogs with a real model (15 cases in `capture-dialogs.py`: 7 typical, 8 incorrect) | **not captured: no key** | below |
-| Latency p50/p95, tokens, cost of a real model; k6 with 10 users | **not captured: no key** | [08-benchmarks.md](08-benchmarks.md) |
-| Grafana screenshot of "QOPT assistant" after a real run | **not captured: no key** | by hand in the browser, dashboard uid `qopt-assistant`; `scripts/testing/load/grafana-screenshot.cjs` opens only `qopt-service-overview` |
-| Screenshot of the chat in the SPA with a real answer | **not captured: no key** | by hand in the browser |
-| Verified model ids and prices | UNVERIFIED: provider pages were not reachable on 2026-12-03 and have not been opened since | open the pages, record the date in [deployment.md](deployment.md) |
-| Assistant answering in production | off: no key set | [deployment.md](deployment.md) |
+| Dialogs with a real model (15 cases in `capture-dialogs.py`: 7 typical, 8 incorrect) | **not captured: not run yet**; the files in `dialogs/` are placeholders written before the key was set | below |
+| Latency p50/p95, tokens, cost of a real model; k6 with 10 users | **not captured: not run yet**; one dialog is no measurement | [08-benchmarks.md](08-benchmarks.md) |
+| Grafana screenshot of "QOPT assistant" after a real run | **not captured: not run yet** | by hand in the browser, dashboard uid `qopt-assistant`; `scripts/testing/load/grafana-screenshot.cjs` opens only `qopt-service-overview` |
+| Screenshot of the chat in the SPA with a real answer | **not captured: not run yet** | by hand in the browser |
+| Model id and prices of OpenAI (the primary named in ADR 0046) and a fallback of a second vendor | UNVERIFIED; no fallback is configured in production | open the pages, record the date in [deployment.md](deployment.md) |
+| Behaviour in production beyond the one dialog: the other four tools, a follow-up message, Russian, refusals, the cost metric | not checked | the dialog cases below |
 
 ## Capture the dialogs
 The whole ordered list, with the prerequisites, is the checklist at the end of the [README](README.md).
@@ -47,5 +49,5 @@ The whole ordered list, with the prerequisites, is the checklist at the end of t
 
 The cases refused before any model call (empty, 5000 characters, injection in English and Russian, a foreign project
 id) need no model answer, but they need a running qopt-api with the assistant on, and that needs a configured primary
-model. They are therefore not captured either. `AssistantApiIT` and the recorded API examples cover the same
+model. Production meets this since 2026-12-07, but the script has not been run, so they are not captured either. `AssistantApiIT` and the recorded API examples cover the same
 refusals.

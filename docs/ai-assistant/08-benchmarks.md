@@ -15,12 +15,12 @@ Short form of `docs/experiments/TEMPLATE.md`. System-level measurement, not a th
 
 | Measurement | Value |
 |---|---|
-| p50 / p95 / max of an answered message, 1 user | **not captured: no key** |
-| p50 / p95 / max with 10 concurrent users | **not captured: no key** |
-| Share of 200 / 429 / 503 with 10 concurrent users | **not captured: no key** |
-| Input / output tokens per message (median) | **not captured: no key** |
-| Estimated cost per message (USD) | **not captured: no key**; formula in [02-architecture.md](02-architecture.md) |
-| Fallback share | **not captured: no key** |
+| p50 / p95 / max of an answered message, 1 user | **not captured: not run yet** |
+| p50 / p95 / max with 10 concurrent users | **not captured: not run yet** |
+| Share of 200 / 429 / 503 with 10 concurrent users | **not captured: not run yet** |
+| Input / output tokens per message (median) | **not captured: not run yet** |
+| Estimated cost per message (USD) | **not captured: not run yet**; formula in [02-architecture.md](02-architecture.md) |
+| Fallback share | **not captured: not run yet** |
 
 **Measured instead: correctness under concurrency with the scripted test double.**
 - `AssistantApiIT.servesTenConcurrentUsers`: 10 users with separate accounts send 3 messages each at the same time

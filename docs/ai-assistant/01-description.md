@@ -35,4 +35,5 @@ Typical questions:
 - It does not work in the static demo, which has no server and no model. The panel says so.
 
 ## Status
-Built and tested with a scripted test double. It has not been run with a real model (no key, see [09](09-evidence.md)).
+Built and tested with a scripted test double. With a real model it has completed one dialog in production
+(2026-12-07); nothing else is captured (see [09](09-evidence.md)).
