@@ -1563,11 +1563,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Found: a long endpoint name was cut in the card (fixed in CSS, not deployed yet); "Last batch" without a date;
   tab title "Problems" on the Connection page; the "Status" box does not follow the live counts. A deployment
   (docs-only pull request 280) ended the owner's sign-in session while they signed in.
-- Found, not changed: the test set loaded in production gives its projects the keys `test-token-<name>`
-  (`docs/database/sql/20_test_data.sql`), which are public in this repository; anyone can post batches to those
-  three projects.
+- Wrong assumption, corrected the same day: this entry first said that the three projects of the test set have the
+  public keys `test-token-<name>` of `docs/database/sql/20_test_data.sql` in production. It was read from the file
+  and not checked. A request to the ingest URL with each of these keys answered 401 before anything was changed. The
+  keys of the three projects and of `live-demo` were then replaced by random ones anyway (owner's decision, SQL as
+  `qopt_api`, never printed; no application used them); the old values answer 401 afterwards as before. The key hint
+  on the screenshots of section 7 belongs to the replaced key of `live-demo`.
 - Files: `scripts/demo/`, `qopt-web/src/widgets/live-ingest/LiveIngestCard.module.css`, `docs/realtime/README.md`
   (status, section 5, new section 7, two screenshots), `docs/backend/deployment.md` (11.9), `PLAN.md`, `LOG.md`.
-- Next: owner decides on new keys for the three test projects; stop `qopt-live-demo` after the review; the Coolify
-  pin; delay to the browser in production.
+- Next: stop `qopt-live-demo` after the review; the Coolify pin; delay to the browser in production.
 - Open questions: none.
