@@ -1533,3 +1533,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: checklist at the end of `docs/ai-assistant/README.md` (dialogs, benchmarks, evidence); decide on the
   rendering of code blocks; the Coolify resource is still pinned to `b49f7d8`.
 - Open questions: none new.
+
+## 2026-12-08 - review role (assistant evidence page brought to the state after the first dialog)
+- `docs/ai-assistant/09-evidence.md` still said that the assistant is off in production and that no key is set. Now:
+  the assistant is on, one dialog completed (figures from the log, no transcript or screenshot kept), model id and
+  prices of the primary read on 2026-12-07. Still not captured: the 15 dialog cases, latency and cost, k6, the
+  dashboard and chat screenshots; OpenAI ids and prices UNVERIFIED; no fallback configured.
+- The reason "no key" replaced by "not run yet" in `README.md` (also the rows "Deployed application" and "Model through
+  an API"), `08-benchmarks.md`, `01-description.md`, `02-architecture.md`, `dialogs/README.md`. The placeholder dialog
+  files were not touched: only the capture script writes them.
+- Nothing was checked in production for this change; the facts are those of the entry "first dialog of the chat
+  assistant in production".
+- Files: `docs/ai-assistant/` (README, 01, 02, 08, 09, dialogs/README), `LOG.md`.
+- Next: checklist at the end of `docs/ai-assistant/README.md`.
+- Open questions: none.

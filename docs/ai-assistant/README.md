@@ -26,14 +26,14 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 | Description, audience, use cases | [01-description.md](01-description.md) | read | done |
 | Architecture diagram, model choice | [02-architecture.md](02-architecture.md) | read | done; model ids and prices UNVERIFIED |
 | System prompt explained, 3 templates | [03-prompts.md](03-prompts.md), `qopt-api/src/main/resources/assistant/` | `PromptDocumentationTest` (doc equals files) | done |
-| Typical dialogs, 10+ dialogs with incorrect requests | [dialogs/](dialogs/README.md) (15 cases: 7 typical, 8 incorrect), `scripts/assistant/capture-dialogs.py` | run the script against a stack with a key | **not captured: no key** |
+| Typical dialogs, 10+ dialogs with incorrect requests | [dialogs/](dialogs/README.md) (15 cases: 7 typical, 8 incorrect), `scripts/assistant/capture-dialogs.py` | run the script against a stack with a key | **not captured: not run yet** |
 | API description | [04-api.md](04-api.md), `docs/api/openapi.yaml` 0.10.0, `docs/api/examples/` | `OpenApiContractIT`, `ApiExamplesIT`, Swagger UI | done; examples come from the test double and say so |
 | Limitations | [05-limitations.md](05-limitations.md) | read | done |
 | User guide | [06-user-guide.md](06-user-guide.md) | read | done; no screenshots |
-| Deployed application | https://qopt.kulebiakin.com, [deployment.md](deployment.md) | sign in, open a problem | platform deployed; **assistant off** |
+| Deployed application | https://qopt.kulebiakin.com, [deployment.md](deployment.md) | sign in, open a problem | platform deployed; assistant on, one dialog completed (2026-12-07) |
 | **Minimum level** | | | |
 | UI → back end → LLM API, model integration separate | `web/AssistantController` → `service/ConversationService` → `service/llm/LlmClient` | `ArchitectureTest`, `AssistantApiIT` | done |
-| Model through an API (OpenAI-compatible, JDK HttpClient) | `service/llm/OpenAiCompatibleClient` | `OpenAiCompatibleClientTest` (local HTTP server) | done; not run against a real provider |
+| Model through an API (OpenAI-compatible, JDK HttpClient) | `service/llm/OpenAiCompatibleClient` | `OpenAiCompatibleClientTest` (local HTTP server) | done; one dialog with a real provider in production, after the fix of pull request 275 |
 | Input validation: 1–2000 characters, NFC, control characters | `service/guard/InputGuard` | `InputGuardTest`, `AssistantApiIT.refusesBadInputBeforeAnyModel` | done |
 | Prompt injection filter (EN/RU patterns from configuration) | `InputGuard`, `application.yml` `qopt.assistant.chat.injection-patterns` | same tests | done |
 | Scope (off-topic) and answer language | system prompt, `LanguageDetector` | [03-prompts.md](03-prompts.md) | prompt done; behaviour of a model not captured |
@@ -43,7 +43,7 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 | Logging without message text or SQL | `ConversationService`, `OpenAiCompatibleClient` | `ConversationServiceTest.logsNeverContainMessageTextOrSql` | done |
 | Chat UI: typing indicator, error with retry, new conversation, hidden when off | `qopt-web/src/features/ask-assistant` | Vitest (incl. Cyrillic), axe, Playwright `e2e/assistant.spec.ts` | done |
 | History within a session: Redis, 24 h, last 20 messages | `persistence/ConversationStore` | `ConversationServiceTest` | done |
-| Answer under 10 s | [08-benchmarks.md](08-benchmarks.md), k6 `scripts/testing/load/assistant.js` | k6 against a stack with a key | **not captured: no key** |
+| Answer under 10 s | [08-benchmarks.md](08-benchmarks.md), k6 `scripts/testing/load/assistant.js` | k6 against a stack with a key | **not captured: not run yet** |
 | 10 concurrent users | `AssistantApiIT.servesTenConcurrentUsers` (test double); k6 | the test in CI; k6 needs a key | test done; k6 not run |
 | Access: `Action.ASK_ASSISTANT`, project scope | `security/Action`, `service/tool/ProjectScope` | `ActionTest`, `MethodSecurityIT` | done |
 | **Maximum level** | | | |

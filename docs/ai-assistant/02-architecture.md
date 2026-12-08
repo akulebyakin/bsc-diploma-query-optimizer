@@ -99,8 +99,8 @@ the provider's invoice. With the defaults (price 0) the metric stays 0.
 
 **Bounds.** The daily budget per user is `QOPT_ASSISTANT_DAILY_TOKEN_BUDGET` (default 200 000 tokens). Each model call
 has `max_completion_tokens` 1200. There are at most 4 tool rounds, and tool results are cut at 6000 characters. The
-real token use per message is **not captured** (no key). [08-benchmarks.md](08-benchmarks.md) gives the formula to
-fill in after a run.
+real token use per message is **not captured** (one dialog in production: 3015 input and 304 output tokens).
+[08-benchmarks.md](08-benchmarks.md) gives the formula to fill in after a run.
 
 ## State
 Redis keys (prefix `qopt:api:assistant:`):
