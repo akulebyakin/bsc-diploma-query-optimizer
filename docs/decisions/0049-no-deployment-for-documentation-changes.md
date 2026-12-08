@@ -37,6 +37,12 @@ Option A, and D as a habit during the review. Option C stays open for after the 
 - A file under `docs/` that an image or the production stack starts to read would be skipped wrongly. Today none
   does: `deploy/db-init/sql/01_roles.sql` is a copy, checked by `scripts/checks/check-deploy-copies.sh`. Such a file
   must be added to the script first.
+- **Defect of the first version, found in its first run (2026-12-08, run 48032087054).** The run was for the commit
+  of pull request 281, which is older than the script; the checkout of that commit had no
+  `scripts/deploy/deployment-needed.sh`, the step did not fail (output piped to `tee`, shell without `pipefail`), the
+  job output stayed empty, and `images` ran only for `deploy == 'true'`. The deployment was skipped although code had
+  changed: the opposite of failing open. Fixed: the step accepts only the literal answer `deploy=false` as a reason
+  to skip, and `images` runs unless the output is `false`.
 - Not tested in the pipeline before the merge: a `workflow_run` workflow is read from `main` only. The script was run
   locally on the commits of pull requests 280 and 281 and on five edge cases; the lookup of the last deployment was
   run locally against the API.

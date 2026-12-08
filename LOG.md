@@ -1603,3 +1603,20 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/realtime/README.md`, `LOG.md`.
 - Next: owner reads the page before the merge (draft pull request).
 - Open questions: none.
+
+## 2026-12-08 - coding role (the deployment decision skipped a deployment of code; fixed)
+- First run of the job `changes` (`deploy.yml` run 48032087054, after `ci` of `f600dcd`): the checked-out commit is
+  older than `scripts/deploy/deployment-needed.sh`, the script was not found, the step stayed green with an empty
+  output, and `images` and `deploy` were skipped. The log entry of the first version said "fails open"; for this
+  case that was wrong and had not been tried.
+- State of production because of it and of the next point: still the images of `ad196b1`. Pull requests 281 (card
+  style), 282 and 283 are on `main` and not deployed.
+- `ci` of `11d6ef4` (push, run 48028587439) failed in `java`: the SonarQube server of the runner did not come up
+  within 10 minutes (Elasticsearch error in its log). Not caused by the commit, which changes documentation only.
+  The nightly run of the same commit passed `java` and failed in `dependency-scan` (known findings).
+- Fix: the step runs with `shell: bash`, treats everything but the literal `deploy=false` as `deploy=true`, and
+  `images` runs unless the output is `false`. Tried locally with the lines of the step: script missing (true),
+  documentation only (false), code since the deployment (true), no deployment known (true). `actionlint` passes.
+- Files: `.github/workflows/deploy.yml`, ADR 0049, `docs/cicd/README.md`, `LOG.md`.
+- Next: merge by hand; the `ci` run of the merge must pass and then deploy `main`; check the card in production.
+- Open questions: none.
