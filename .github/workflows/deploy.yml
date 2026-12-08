@@ -63,6 +63,7 @@ jobs:
           persist-credentials: false
       - name: Compare with the last deployment that succeeded
         id: decide
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           API: ${{ github.api_url }}/repos/${{ github.repository }}/actions
@@ -81,13 +82,17 @@ jobs:
               | jq -r '[.jobs[] | select(.name == "deploy to Coolify and smoke check" and .conclusion == "success")] | length' || echo 0)"
             if [[ "$ok" == 1 ]]; then deployed="$sha"; break; fi
           done <<<"$runs"
-          DEPLOYED_SHA="$deployed" scripts/deploy/deployment-needed.sh 2> reason.txt | tee -a "$GITHUB_OUTPUT"
-          echo "::notice title=Deployment needed?::$(cat reason.txt)"
+          # only the literal answer deploy=false skips a deployment: a missing script (a commit older than the
+          # script), an error or an empty answer deploys
+          decision="$(DEPLOYED_SHA="$deployed" scripts/deploy/deployment-needed.sh 2> reason.txt || true)"
+          [[ "$decision" == "deploy=false" ]] || decision="deploy=true"
+          echo "$decision" | tee -a "$GITHUB_OUTPUT"
+          echo "::notice title=Deployment needed?::$decision: $(tr '\n' ' ' < reason.txt)"
 
   images:
     name: build and push images
     needs: changes
-    if: needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.deploy != 'false'
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 60
     permissions:
