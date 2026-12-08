@@ -252,6 +252,6 @@ up by hand).
 2. **GitHub Pages not live.** Owner setting: Settings → Pages → Source: GitHub Actions, then re-run `pages`.
 3. **No review rule** on `main` (see the table above).
 4. **Dependency-Check is red** on real findings (ci 429); they are not triaged yet.
-5. **A deployment recreates every container** (about 3 minutes without service).
+5. **A deployment recreates every container** (about 3 minutes without service; every user is signed out, ADR 0022). Since 2026-12-08 a push that changes documentation alone is not deployed (ADR 0049; not yet seen in a pipeline run).
 6. **A failed Coolify deployment is not rolled back automatically**: deploy 80 took the platform down for about 9 minutes until the previous commit was pinned by hand.
 7. **Runner load**: component tests timed out once (ci 427) and the SonarQube server did not start once (ci 429).

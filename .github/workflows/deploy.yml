@@ -12,6 +12,10 @@
 # nightly and do not).
 #
 # Jobs:
+#   changes decides whether this commit has to be deployed (scripts/deploy/deployment-needed.sh): it compares the
+#           commit with the one of the last deployment that succeeded. When only documentation changed (docs/, root
+#           Markdown files), images and deploy are skipped: a deployment recreates every container and signs every
+#           user out. When the last deployment cannot be found, it deploys.
 #   images  builds qopt-api, qopt-ingest, qopt-worker, qopt-migrate and qopt-web with scripts/docker/build-images.sh
 #           (docker/java-service.Dockerfile, qopt-web/Dockerfile) and pushes them to ghcr.io/<owner>/ with the tags
 #           <12-character commit SHA> and "main"; the workflow token is enough (permission packages: write).
@@ -37,13 +41,53 @@ concurrency:
   group: production
   cancel-in-progress: false
 jobs:
-  images:
-    name: build and push images
+  changes:
+    name: deployment needed?
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: [self-hosted, linux, hetzner-ci]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare with the last deployment that succeeded
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.api_url }}/repos/${{ github.repository }}/actions
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          THIS_RUN: ${{ github.run_id }}
+        run: |
+          # newest successful run of this workflow whose job "deploy" itself succeeded (in a run that skipped the
+          # deployment the job is skipped); any failure of the lookup leaves the commit empty, and then we deploy
+          get() { curl -sS --fail -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$1"; }
+          deployed=""
+          runs="$(get "$API/workflows/deploy.yml/runs?branch=main&status=success&per_page=30" \
+            | jq -r --arg this "$THIS_RUN" '.workflow_runs[] | select((.id | tostring) != $this) | "\(.id) \(.head_sha)"' || true)"
+          while read -r id sha; do
+            [[ -n "$id" ]] || continue
+            ok="$(get "$API/runs/$id/jobs?per_page=100" \
+              | jq -r '[.jobs[] | select(.name == "deploy to Coolify and smoke check" and .conclusion == "success")] | length' || echo 0)"
+            if [[ "$ok" == 1 ]]; then deployed="$sha"; break; fi
+          done <<<"$runs"
+          DEPLOYED_SHA="$deployed" scripts/deploy/deployment-needed.sh 2> reason.txt | tee -a "$GITHUB_OUTPUT"
+          echo "::notice title=Deployment needed?::$(cat reason.txt)"
+
+  images:
+    name: build and push images
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 60
     permissions:
