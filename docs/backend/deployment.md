@@ -269,7 +269,8 @@ pass actionlint; not run on GitHub and nothing deployed yet (the owner's tasks i
 
 | File | Purpose |
 |---|---|
-| `.github/workflows/deploy.yml` | After a successful `ci` run of a push to `main`: build and push five images, set `IMAGE_TAG` in Coolify, deploy, smoke check |
+| `.github/workflows/deploy.yml` | After a successful `ci` run of a push to `main`: decide whether a deployment is needed, build and push five images, set `IMAGE_TAG` in Coolify, deploy, smoke check |
+| `scripts/deploy/deployment-needed.sh` | `deploy=false` when only documentation (`docs/`, root Markdown files) changed since the last deployment that succeeded (ADR 0049) |
 | `.github/workflows/rollback.yml` | Manual (input `sha`): deploy the images of an earlier commit of `main` |
 | `scripts/deploy/coolify-deploy.sh` | Sets `IMAGE_TAG`, starts the deployment via the Coolify API, waits for its end state |
 | `scripts/deploy/smoke-check.sh` | `/` 200 `text/html`; `/api/v1/projects` 401 `application/problem+json` |
@@ -293,6 +294,11 @@ flowchart LR
   nightly only and do not stop a deployment. Since PR #252 none of these gates runs with `continue-on-error`
   (status on 2026-12-03: [`docs/cicd/README.md`](../cicd/README.md)). A `workflow_run` trigger is read from the
   default branch.
+- **Documentation alone is not deployed** (ADR 0049, since 2026-12-08). The job `changes` compares the commit with the
+  one of the last successful deployment; when only files under `docs/` or Markdown files of the repository root
+  changed, `images` and `deploy` are skipped and the run is green. Reason: a deployment recreates every container
+  (about 3 minutes without service) and signs every user out, because Redis holds the sessions without persistence.
+  The diagram below shows the path of a commit that is deployed.
 - **Images.** `build-images.sh` for all five modules with `IMAGE_PREFIX=ghcr.io/<owner>/` (stops if one is missing,
   so no partial set is pushed); tags: 12-character SHA and `main`; digests in the job summary; login with the
   workflow token (`packages: write`).

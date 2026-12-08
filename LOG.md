@@ -1573,3 +1573,20 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (status, section 5, new section 7, two screenshots), `docs/backend/deployment.md` (11.9), `PLAN.md`, `LOG.md`.
 - Next: stop `qopt-live-demo` after the review; the Coolify pin; delay to the browser in production.
 - Open questions: none.
+
+## 2026-12-08 - coding role (no deployment for a change of documentation alone)
+- Level: Implementation (pipeline). Cause of the sign-outs during the review: a deployment recreates every
+  container, Redis included, and Redis holds the sessions without persistence (ADR 0022). Pull request 280
+  (documentation only) signed the owner out while they signed in.
+- `deploy.yml` has a first job `changes`; `scripts/deploy/deployment-needed.sh` compares the commit with the one of
+  the last successful deployment and answers `deploy=false` when only `docs/` or root Markdown files changed.
+  ADR 0049 (proposed).
+- Checked: `actionlint`, `shellcheck`; the script on the commits of pull requests 280 (false) and 281 (true) and on
+  five edge cases (no deployment known, unknown commit, not an ancestor, same commit, documentation then code); the
+  lookup of the last deployment against the API (found `ad196b1`). Not checked: a run of the workflow itself, which
+  is read from `main` only.
+- Files: `.github/workflows/deploy.yml`, `scripts/deploy/deployment-needed.sh`, ADR 0049,
+  `docs/backend/deployment.md` (11.0), `docs/cicd/README.md`, `LOG.md`.
+- Next: owner merges by hand (auto-merge skips changes of `.github/workflows/`); watch the first two runs, one with
+  documentation only. Later: Redis persistence (option C of ADR 0049).
+- Open questions: none.
