@@ -1590,3 +1590,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner merges by hand (auto-merge skips changes of `.github/workflows/`); watch the first two runs, one with
   documentation only. Later: Redis persistence (option C of ADR 0049).
 - Open questions: none.
+
+## 2026-12-08 - writing role (real-time page shortened)
+- `docs/realtime/README.md` cut from 3171 to 2186 words at the owner's request; the page is the one sent to the
+  expert, so the section numbers and titles are unchanged. New at the top: how to see the live card in production in
+  one minute, and a status table of five short rows with one row "Not done".
+- Shortened: the criterion map (commands of the local Kafka tools removed, the Maven command given once), the
+  latency results (one table), the scaling and security paragraphs, the production section and the captions of the
+  screenshots. Removed as repetition: the second statement of the limits per endpoint, the Grafana row, the browser
+  check of 82 ms, the machine details that are in `results/2026-12-03T162437Z/environment.txt`.
+- No fact added. Checked: relative links and anchors (0 broken).
+- Files: `docs/realtime/README.md`, `LOG.md`.
+- Next: owner reads the page before the merge (draft pull request).
+- Open questions: none.
