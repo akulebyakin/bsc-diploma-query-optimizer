@@ -34,9 +34,11 @@ The demo at https://qopt-demo.pages.dev was uploaded by hand to Cloudflare Pages
 ## 2. Tool and runners
 
 - **GitHub Actions**, five workflows in [`.github/workflows/`](../../.github/workflows/).
-- Every job except one runs on the self-hosted runners labelled `hetzner-ci` (`hetzner-ci`, `hetzner-ci-2`; one
-  Hetzner VM, 4 vCPU, 8 GB). They keep Maven, npm, SonarQube scanner, NVD, Trivy and Docker caches between jobs
-  ([`docs/testing/README.md`](../testing/README.md#continuous-integration)).
+- Every job except one runs on the self-hosted runners labelled `hetzner-ci` (Hetzner VMs `qopt-ci-1` and
+  `qopt-ci-2`, each 4 vCPU, 8 GB, 80 GB disk). They keep Maven, npm, SonarQube scanner, NVD, Trivy and Docker caches
+  between jobs ([`docs/testing/README.md`](../testing/README.md#continuous-integration)). The jobs `java` and `system`
+  start with [`scripts/ci/prune-runner-docker.sh`](../../scripts/ci/prune-runner-docker.sh): when the disk is at
+  least 70 % full it removes Docker volumes and images that no container uses.
 - `attribution.yml` runs on GitHub's `ubuntu-latest`, so that its status does not wait behind the CI jobs (ADR 0039).
 
 ## 3. Pipeline
@@ -181,7 +183,8 @@ section 5.
 | `main` red although every test passed: SonarQube gate ERROR (4 bugs, 1 vulnerability; reliability and security rating C) | [ci 416](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47639759288), 2026-12-06 | PR #263; green in ci 418 |
 | Dependency-Check cannot load the NVD data without a key | [ci 416](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47639759288), job `dependency-scan` | secret `NVD_API_KEY` set; the scan runs since ci 429 |
 | Dependency-Check finds dependencies with known vulnerabilities at CVSS 7.0 or higher and fails the nightly run | [ci 429](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47814542451), job `dependency-scan`, 2026-12-07 | open: update or justify each finding |
-| Nightly run red although the tests passed: the SonarQube server was not UP after 10 minutes | [ci 429](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47814542451), job `java` | open (runner); the gate was OK in ci 430 on the next push |
+| Nightly run red although the tests passed: the SonarQube server was not UP after 10 minutes | [ci 429](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47814542451), job `java` | the gate was OK in ci 430 on the next push; cause not recorded for this run |
+| `main` red twice although the tests passed: the SonarQube container stopped about 2 minutes after its start (`no_shard_available_action_exception` from its Elasticsearch) and did not come up again | [ci 463](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/48028587439), [ci 466](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/48089043087), 2026-12-08, job `java` (the nightly ci 464 in between passed `java`) | cause: the disk of `qopt-ci-1` was 94 % full (unused Docker images 29 GB, volumes of old test databases 16.5 GB); Elasticsearch does not allocate shards above 90 %. Unused volumes and images were removed by hand on both runners (94 % → 34 %, 87 % → 37 %); the re-run of ci 466 was green and deployed `main`. Prevention: `scripts/ci/prune-runner-docker.sh` at the start of `java` and `system` |
 | Component tests timed out (5 s limit) while the runner was busy; no test changed | [ci 427](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47792877546), job `web` | the next run, ci 430, is green; the cause (runner load) is open |
 | Pipeline deployment ended with status `failed` in Coolify, so the run is red and the smoke check did not start | [deploy 80](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47827432319), 2026-12-07, commit `ab2415e` | cause: Coolify creates a directory for a newly added single-file bind mount and then cannot copy the file over it. Production was restored through the Coolify API (previous commit and image tag). Fix: the files are mounted as directories (PR #272); green in deploy 83 |
 | Deployment blocked by red CI: `deploy` after a failed `ci` is skipped | [deploy 74](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47642454798) | by design |
@@ -255,3 +258,5 @@ up by hand).
 5. **A deployment recreates every container** (about 3 minutes without service; every user is signed out, ADR 0022). Since 2026-12-08 a push that changes documentation alone is not deployed (ADR 0049). Its first run (48032087054) skipped a deployment of code by mistake; fixed the same day, and a skipped deployment of documentation is not yet seen in a pipeline run.
 6. **A failed Coolify deployment is not rolled back automatically**: deploy 80 took the platform down for about 9 minutes until the previous commit was pinned by hand.
 7. **Runner load**: component tests timed out once (ci 427) and the SonarQube server did not start once (ci 429).
+   A full runner disk stopped SonarQube in ci 463 and ci 466; pruning now runs at 70 %, but no run has yet shown it
+   (the disks were cleaned by hand first).
