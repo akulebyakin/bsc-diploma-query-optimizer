@@ -1620,3 +1620,24 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `.github/workflows/deploy.yml`, ADR 0049, `docs/cicd/README.md`, `LOG.md`.
 - Next: merge by hand; the `ci` run of the merge must pass and then deploy `main`; check the card in production.
 - Open questions: none.
+
+## 2026-12-08 - coding role (full runner disk stopped SonarQube; cleaned and pruned in CI)
+- Cause of the red `java` job in ci 463 and ci 466 (tests passed; the nightly ci 464 in between passed `java`): the
+  SonarQube container stopped about 2 minutes after its start with `no_shard_available_action_exception` from its
+  Elasticsearch and did not come up again. On the runner host `qopt-ci-1` the root disk was 94 % full (unused
+  Docker images 29 GB, 87 volumes of old test databases 16.5 GB); Elasticsearch does not allocate shards above 90 %.
+  `qopt-ci-2` was at 87 %. Memory was not the cause (peak 4383 MB used, 3367 MB available).
+- With the owner's approval each time: a temporary firewall rule for SSH to `qopt-ci-1` and `qopt-ci-2`, read the
+  disk usage, rule removed; then a second temporary rule, `docker volume prune -af` and `docker image prune -af` on
+  both hosts (no container in use touched), rule removed and checked closed. Result: 94 % to 34 %, 87 % to 37 %.
+- Re-run of the failed jobs of ci 466 (`620de90`): green. `deploy` run 48103186879: the job "deployment needed?"
+  answered `deploy=true` and listed the changed files outside documentation; images, Coolify deployment and smoke
+  check passed. Production runs `main` with pull requests 281 to 284.
+- Prevention: `scripts/ci/prune-runner-docker.sh`, first step of the jobs `java` and `system`; at 70 % disk use or
+  more it removes volumes not attached to a container and unused images older than 24 h. Tried in a Linux container
+  with a stub `docker` (below and above the threshold).
+- Not changed: a compose stack `qopt-system-3205665` from an older run was still running on `qopt-ci-2`
+  (10 containers, two hours); it was left alone. No `PLAN.md` item covers the runners.
+- Files: `scripts/ci/prune-runner-docker.sh`, `.github/workflows/ci.yml`, `docs/cicd/README.md`, `LOG.md`.
+- Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
+- Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?

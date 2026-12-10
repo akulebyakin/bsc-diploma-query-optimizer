@@ -114,6 +114,8 @@ jobs:
       FAST_ARGS: -B -ntp -T 1C -DskipITs -Djacoco.skip=true -Dspring-boot.repackage.skip=true -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
     steps:
       - uses: actions/checkout@v7
+      - name: Free runner disk when it is 70 % full (unused Docker images and volumes)
+        run: scripts/ci/prune-runner-docker.sh
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -550,6 +552,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: Free runner disk when it is 70 % full (unused Docker images and volumes)
+        run: scripts/ci/prune-runner-docker.sh
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
