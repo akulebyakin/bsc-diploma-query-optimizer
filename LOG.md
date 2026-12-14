@@ -1641,3 +1641,19 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `scripts/ci/prune-runner-docker.sh`, `.github/workflows/ci.yml`, `docs/cicd/README.md`, `LOG.md`.
 - Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
 - Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?
+
+## 2026-12-14 - coding role (dependency layer in the Java build stage, containerization review A1.2)
+- Review of the Containerization criterion (commit `ef1ca17`): item A1.2 only partly met, because
+  `docker/java-service.Dockerfile` copied the whole context before `./mvnw package` and had no dependency layer.
+- Fix: the build stage copies `mvnw`, `.mvn/` and the POM of every reactor module, runs `dependency:go-offline`
+  (reactor group excluded) and the package lifecycle on the POMs alone (go-offline misses plugin dependencies such as
+  the enforcer rules), then `COPY . .` and `./mvnw -o -pl $MODULE -am package`. `ARG MODULE` moved after the
+  dependency layer, so all four Java images share it. The Maven cache mount was removed: it would hide the layer's
+  `/root/.m2`. The proxy CA import is a small script used by the dependency step.
+- Tested locally (Colima, 4 CPUs): all four images build (`qopt-migrate` as `job`); after a one-line source change the
+  dependency layer is `CACHED`, nothing is downloaded, the `qopt-api` build takes 12.4 s; image runs as uid 10001.
+  Not tested: a build behind the TLS proxy, the CI runner build, a compose start with the new images.
+- Files: `docker/java-service.Dockerfile`, `docs/containerization/README.md`, `images.md`, `metrics.md`,
+  `docs/backend/deployment.md`, `LOG.md`.
+- Next: pull request; the `system` job of CI must build and start the images; answer the reviewer.
+- Open questions: none.

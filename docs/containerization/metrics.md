@@ -47,10 +47,17 @@ Seconds, one run each (no repetitions, so no spread can be given).
 Reading: the cold time includes downloading every Maven and npm dependency through the proxy and, for the Java
 images, importing the proxy's CA bundle into the build JDK, which a CI build without a proxy does not do; base images
 were already present. A warm build with no change is about one second per image: every layer comes from the cache. After
-a one-line change the Java build compiles the module and the modules it depends on again (the Maven repository stays
-in the cache mount, nothing is downloaded); only the last Spring Boot layer (`application`) of the runtime image is
+a one-line change the Java build compiles the module and the modules it depends on again (in the Dockerfile measured
+here the Maven repository was a cache mount, so nothing was downloaded); only the last Spring Boot layer (`application`) of the runtime image is
 new. "Unoptimized" build times in `build-times.tsv` (`unopt`) were taken with a warm cache and only serve the size
 comparison.
+
+**Dependency layer, 2026-12-14 [M]** (after the review of the Dockerfile; developer laptop, Docker 29.5.2 in a
+Colima VM with 4 CPUs and 8 GB, no proxy, base images present; one run each, `qopt-api`). The build stage now copies
+the wrapper and the POMs, downloads the dependencies in its own layer and builds offline after `COPY . .`. Cold build
+of the dependency layer: 143 s; offline package step after it: 8 s. After a one-line change in a `qopt-api` source
+file: the dependency layer came from the cache (`CACHED`), no artifact was downloaded, whole build 12.4 s. Sizes and the
+other numbers of this page were not measured again.
 
 **CI, for comparison [CI]** (self-hosted `hetzner-ci` runner with its own BuildKit cache; all five images in one step
 of the `system` job, `build-images.sh`):
