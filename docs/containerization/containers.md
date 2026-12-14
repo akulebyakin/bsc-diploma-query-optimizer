@@ -63,11 +63,14 @@ Effect: `qopt-web` and the proxy cannot reach PostgreSQL, Redis or Kafka; Kafka 
 services; the observability containers see only the management ports of the services and PostgreSQL. The local
 Traefik is told to use `frontend` (`--providers.docker.network`), because the routed services sit on several networks.
 
-**No network is `internal:`.** A container that is only on an internal network cannot publish a port (checked on
-2026-12-03 with Docker 29.9.3: a Redis container on an internal network with `127.0.0.1:16379:6379` refused the
-connection), and the local `postgres` publishes a loopback port for `./mvnw` runs and `psql`. Making `data` internal only
-in production would need a second definition of `data`, which the observability `include` does not allow
-(definitions must be identical). The replay containers run on Docker's default bridge, outside these networks;
+**`data` is `internal:` in production only** (since 2026-12-14). A container that is only on an internal network
+cannot publish a port (checked on 2026-12-03 with Docker 29.9.3: a Redis container on an internal network with
+`127.0.0.1:16379:6379` refused the connection), and the local `postgres` publishes a loopback port for `./mvnw` runs
+and `psql`, so `docker-compose.yml` keeps `data` as a plain bridge. `deploy/compose.prod.yml` publishes no port, and
+the observability `include` does not define `data`, so there it is `internal: true`: the network has no gateway out of
+the host. Limit: Coolify adds its own network to every service (below), so a container on `data` can still reach the
+outside through that network; `internal` removes the route of `data` itself, not every route. `frontend`, `backend`
+and `observability` are unchanged. The replay containers run on Docker's default bridge, outside these networks;
 `qopt-worker` reaches them through the Docker host's gateway address.
 
 **Coolify (checked on the deployments of 2026-12-07, Coolify 4.7.10; `deployment.md` sections 8 and 11.8).** Coolify
@@ -100,7 +103,10 @@ Totals: 928 MB memory and 2.5 CPUs as limits.
   one container keeps at most 30 MB of logs on the host. Alloy reads the logs through the Docker API, which works with
   `json-file`. nginx in `qopt-web` writes its access and error logs to stdout and stderr (the base image links both
   files to `/dev/stdout` and `/dev/stderr`; the image build fails if the links are missing). The Spring Boot services
-  log ECS JSON to stdout.
+  log ECS JSON to stdout; since 2026-12-14 the nginx access log is JSON with the same flat ECS keys (`log.level`,
+  `http.request.method`, `url.original`, `http.response.status_code`, `event.duration_s`, ...; `qopt-web/nginx.conf`),
+  so Alloy labels it with `level=info`. Plain text remains: the nginx error log (nginx has no JSON format for it) and
+  the logs of the official images (PostgreSQL, Kafka, Redis, Keycloak, Traefik).
 - **Shutdown.** `docker compose stop` sends `SIGTERM`, then `SIGKILL` after `stop_grace_period`. Spring Boot shuts down
   gracefully on `SIGTERM` (`server.shutdown=graceful` is the default since Spring Boot 3.4; no service overrides it),
   so the Java services have 30 s; PostgreSQL, Kafka and Keycloak have 60 s to flush and close cleanly. nginx and
@@ -111,6 +117,7 @@ Totals: 928 MB memory and 2.5 CPUs as limits.
   the three services (and `redis`, `keycloak` healthy where needed) → `proxy` after `qopt-web` healthy.
 - **Users.** The Java images run as uid 10001, `qopt-web` as uid 101; `qopt-worker` joins the group of the Docker socket
   (`group_add: ${DOCKER_GID}`).
+- **Hardening.** Section 6.
 - **`qopt-migrate` has no health check on purpose.** It is a job: it runs the migrations and exits. A health check
   would never become "healthy" before the process ends; the services wait for `service_completed_successfully`, which
   is the stronger condition (exit code 0).
@@ -128,3 +135,24 @@ Then attach the IDE ("Remote JVM Debug" in IntelliJ IDEA) to `localhost:5005` (`
 port). `suspend=n`, so the service starts without a debugger. While a breakpoint stops all threads the health check
 fails; after six failures compose shows the container as unhealthy but does not restart it. The override is not used
 by CI or production.
+
+## 6. Hardening of the containers
+
+Set in `docker-compose.yml` and `deploy/compose.prod.yml` (anchor `x-hardened`) since 2026-12-14:
+
+| Container | `cap_drop` | `no-new-privileges` | `read_only` | Writable | User |
+|---|---|---|---|---|---|
+| `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate` | `ALL` | yes | yes | tmpfs `/tmp` (64 MB: JVM and Tomcat temporary files) | 10001 |
+| `qopt-web` | `ALL` | yes | yes | tmpfs `/tmp` (pid file, rendered CSP map, temporary files) | 101 |
+| `redis` | `ALL` | yes | yes | the image's `/data` volume (unused: no persistence) | `redis` (before: root) |
+| `proxy` (Traefik, local only) | `ALL` | yes | yes | nothing | root (reads the Docker socket it owns) |
+
+Redis ran as root before: the compose command starts with `sh`, so the entry point of the image does not switch to
+its user `redis`; `user: redis` fixes that. The nginx image now renders its template to `/tmp`
+(`NGINX_ENVSUBST_OUTPUT_DIR=/tmp`, included by `qopt-web/nginx.conf`) instead of `/etc/nginx/conf.d`, so its root file
+system can be read-only.
+
+Not hardened: `postgres`, `kafka` and `keycloak` (their entry points change file owners or users at start, which needs
+capabilities, and they write to their image file systems), and the observability images. `qopt-worker` keeps the
+Docker socket (ADR 0025): with it the container can start any container on the host, which no capability setting
+limits. Checked by `scripts/docker/stack-smoke.sh` (`LOG.md`, 2026-12-14).

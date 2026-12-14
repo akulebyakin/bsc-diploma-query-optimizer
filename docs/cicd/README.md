@@ -100,6 +100,7 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `deploy.yml` / `images` | after a green `ci` on a push to `main` | builds and pushes `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate`, `qopt-web` to `ghcr.io/akulebyakin/` | one immutable image set per commit (ADR 0025) |
 | `deploy.yml` / `deploy` | after `images` | sets `IMAGE_TAG` in Coolify, starts the deployment, smoke check; skipped with a notice when not configured | continuous deployment to the VM |
 | `rollback.yml` | manual, input `sha` | checks the commit is on `main` and its images exist, deploys them, smoke check | return to an earlier image set; database not rolled back (deployment.md 11.7) |
+| `cleanup-images.yml` | weekly (Monday 03:17 UTC), manual | `scripts/docker/cleanup-ghcr.sh`: deletes SHA-tagged image versions outside the newest 20, keeps `main`, other tags and untagged versions; dry run unless `GHCR_CLEANUP_APPLY=true` or the input `apply` | registry does not grow without bound; rollback window kept |
 | `pages.yml` | push to `main` touching `qopt-web/` or `docs/api/` | static demo (mock API) and API documentation site to GitHub Pages | public demo without a server |
 | `attribution.yml` | PR events, comments, reviews | `scripts/ci/check_attribution.py`; commit status `attribution` | AGENTS.md rule, ADR 0039 |
 | `ci` / `ci-ok` | every run | fails when any job of `ci` failed or was cancelled; a skipped job passes | one check for branch protection instead of a list of jobs (ADR 0048) |

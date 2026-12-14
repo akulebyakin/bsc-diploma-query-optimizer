@@ -23,9 +23,21 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+# Own images (Java services, the migration job, qopt-web): no Linux capabilities, no privilege gain through setuid
+# binaries, read-only root file system with a tmpfs for /tmp (JVM and Tomcat temporary files, nginx pid and the
+# rendered templates). The images already run as non-root users (uid 10001, 101). docs/containerization/containers.md
+# section 6.
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+
 # Spring Boot shuts down gracefully on SIGTERM (server.shutdown=graceful, default since Boot 3.4); 30 s covers the
 # shutdown phase of the web server and the Kafka listeners before compose sends SIGKILL.
 x-java-service: &java-service
+  <<: *hardened
   restart: unless-stopped
   stop_grace_period: 30s
   logging: *default-logging
@@ -87,6 +99,7 @@ services:
           cpus: "2.0"
 
   qopt-migrate:
+    <<: *hardened
     image: ghcr.io/akulebyakin/qopt-migrate:${IMAGE_TAG:?set IMAGE_TAG (commit SHA of the images)}
     stop_grace_period: 30s
     logging: *default-logging
@@ -142,6 +155,12 @@ services:
   redis:
     image: redis:8.2.2-alpine
     logging: *default-logging
+    # The command starts with sh, so the image's entrypoint does not switch to its user redis by itself: without this
+    # line Redis ran as root. No capabilities, read-only root file system; no persistence (--save "", no AOF).
+    user: redis
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
     networks: [data]
     restart: unless-stopped
     environment:
@@ -355,6 +374,9 @@ services:
           cpus: "1.0"
 
   qopt-web:
+    <<: *hardened
+    tmpfs:
+      - /tmp:size=16m
     image: ghcr.io/akulebyakin/qopt-web:${IMAGE_TAG:?set IMAGE_TAG}
     logging: *default-logging
     networks: [frontend]
@@ -382,17 +404,19 @@ services:
           memory: 64M
           cpus: "0.5"
 
-# Named networks (docs/containerization/containers.md section 2). None is `internal:`: a container only on an
-# internal network cannot publish a port (checked with Docker 29.9.3), and the local postgres publishes a loopback port
-# for ./mvnw runs and psql. The same definitions are repeated in deploy/compose.observability.yml (identical
+# Named networks (docs/containerization/containers.md section 2). In production `data` is `internal:`: no route out of
+# the host, and nothing on it publishes a port here. Locally (docker-compose.yml) it is not, because a container only
+# on an internal network cannot publish a port (checked with Docker 29.9.3) and the local postgres publishes a loopback
+# port for ./mvnw runs and psql. The same definitions are repeated in deploy/compose.observability.yml (identical
 # definitions merge under `include`).
 networks:
   # browser-facing: reverse proxy, SPA, the two HTTP services, Keycloak (and Grafana in the observability file)
   frontend: {}
   # service-to-service: Kafka, the Keycloak back channel
   backend: {}
-  # state: PostgreSQL and Redis with the services that use them
-  data: {}
+  # state: PostgreSQL and Redis with the services that use them; no outbound traffic
+  data:
+    internal: true
   # metrics and logs: Prometheus scrapes the services' management port, postgres_exporter reads postgres
   observability: {}
 
