@@ -1686,6 +1686,32 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner signs in once as the demo account and sets its password; replace the synthetic set by an ingest from
   PetClinic with a snapshot on the VM (11.2 step 4), which gives current dates and real figures.
 - Open questions: should the test data use dates relative to the load, so that a demonstration does not expire?
+
+## 2026-12-14 - coding role (container hardening, JSON access log, registry clean-up workflow)
+- Optional points of the Containerization review (B3.4, B2.5, B1.3, networks), at the owner's request.
+- Hardening (`docker-compose.yml`, `deploy/compose.prod.yml`, anchor `x-hardened`): `cap_drop: [ALL]`,
+  `no-new-privileges`, `read_only` with a tmpfs `/tmp` for `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate`
+  and `qopt-web`; Redis now runs as its user `redis` (before root, because the command starts with `sh` and the image's
+  entry point did not switch users), with the same three settings; the local Traefik too.
+- `qopt-web`: the CSP template is rendered to `/tmp` (`NGINX_ENVSUBST_OUTPUT_DIR`) and the nginx temporary files moved
+  to `/tmp`, so the root file system can be read-only (first smoke run failed: nginx could not create
+  `/var/cache/nginx/client_temp`); access log as JSON with flat ECS keys, so Alloy labels it `level=info`.
+- `deploy/compose.prod.yml`: network `data` is `internal: true`. Limit: Coolify's own network still gives every
+  container a route out.
+- `.github/workflows/cleanup-images.yml`: weekly `scripts/docker/cleanup-ghcr.sh` with `KEEP=20`; deletes only when the
+  variable `GHCR_CLEANUP_APPLY` is `true` (or the manual input `apply`), dry run otherwise. `actionlint` passes.
+- Tested: `scripts/docker/stack-smoke.sh` passed (all services healthy, Keycloak, routing, ingest 202, analysis by
+  `qopt-worker` after the Kafka event); `qopt-web` alone with the read-only settings served the SPA with the policy
+  header and wrote JSON lines. Not tested: a replay by `qopt-worker` under `read_only` (needs a snapshot), the workflow
+  in Actions (the local `gh` token has no `read:packages`), production (Coolify is pinned to the compose file of
+  `b49f7d8`, so none of this is deployed).
+- Files: both compose files, `qopt-web/Dockerfile`, `qopt-web/nginx.conf`, `qopt-web/nginx/csp.conf.template`,
+  `.github/workflows/cleanup-images.yml`, `scripts/docker/cleanup-ghcr.sh`, `docs/containerization/README.md`,
+  `containers.md`, `diagrams.md`, `docs/cicd/README.md`, `LOG.md`.
+- Next: run `cleanup-images` by hand as a dry run after the merge, then set `GHCR_CLEANUP_APPLY=true`; a replay on the
+  hardened worker.
+- Open questions: none.
+
 ## 2026-12-16 - coding role (SpotBugs 4.10 findings in the dependency update)
 - Done: the Maven group update (pull request 288) raises SpotBugs to 4.10.5, which reports five new findings; all
   fixed in code, no exclusions. `SnapshotDatabase`: host config of the container may be null, and the analysis copy is
