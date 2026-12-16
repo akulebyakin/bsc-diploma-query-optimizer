@@ -1642,6 +1642,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
 - Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?
 
+## 2026-12-16 - coding role (SpotBugs 4.10 findings in the dependency update)
+- Done: the Maven group update (pull request 288) raises SpotBugs to 4.10.5, which reports five new findings; all
+  fixed in code, no exclusions. `SnapshotDatabase`: host config of the container may be null, and the analysis copy is
+  guarded by a private lock instead of the instance monitor. `AssistantRepository.insert`, `CurrentUserJpaTransactionManager`
+  and `ProblemSecurityHandlers.write`: nullable return values checked. Fast PR build (`verify`, unit tests,
+  Checkstyle, SpotBugs, JDK 25) passes locally.
+- Files: the four classes above, `LOG.md`.
 ## 2026-12-16 - coding role (attribution check removed)
 - Done: on the owner's request the rule against attribution to AI tools is dropped and its check removed. Deleted
   `.github/workflows/attribution.yml`, `scripts/ci/check_attribution.py` and its tests; ADR 0039 marked withdrawn.
