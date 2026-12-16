@@ -109,7 +109,7 @@ flowchart TB
     vm --> smoke["scripts/deploy/smoke-check.sh"]
     rollback["rollback.yml (manual, input sha)"] -->|"checks the five SHA images exist"| deploy
     nightly["ci nightly: job image-scan<br/>scripts/ci/scan-images.sh (Trivy)"] -.->|"builds and scans the same Dockerfiles"| tag
-    cleanup["cleanup-images.yml, weekly<br/>(scripts/docker/cleanup-ghcr.sh, dry run until enabled)"] -.->|"deletes old SHA-only versions,<br/>keeps main and the newest N"| ghcr
+    cleanup["scripts/docker/cleanup-ghcr.sh<br/>(manual, dry run by default)"] -.->|"deletes old SHA-only versions,<br/>keeps main and the newest N"| ghcr
 ```
 
 In the `system` job of `ci` the same `build-images.sh` builds the images locally for the Playwright system test; they
