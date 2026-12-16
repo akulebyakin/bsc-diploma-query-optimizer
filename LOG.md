@@ -1744,3 +1744,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: the above, `LOG.md`.
 - Next: the owner removes `attribution` from the required status checks of `main` (Settings, Branches); until then
   every pull request waits for a status nobody sets.
+
+## 2026-12-16 - coding role (main repaired: three merges reverted)
+- The `system` job has failed on `main` since #290/#291 were merged (the analysis never answers within 180 s), and
+  the `java` job since #288 (Spring Boot 4.2 and springdoc 3.2.1: problem details without `instance`, swagger-core 3).
+  The PR builds of all three skipped those jobs. Reverted the code of #290 (dependency layer) and #291 (container
+  hardening, nginx JSON log, registry clean-up) and the version changes of #288 (its SpotBugs fixes stay). Lifting
+  only `read_only` from the worker did not help (#297, first run). Their LOG entries stay as history.
+- Next: bring #290 and #291 back one at a time with the label `full-ci`, and read `test-results/system-logs` of a
+  failing run; the Maven update needs re-recorded API examples and a swagger-parser for Jackson 3.
