@@ -22,8 +22,9 @@ deployment and runbook (B16).
 
 ## 2. Java image (`docker/java-service.Dockerfile`)
 
-- **Build stage** `eclipse-temurin:25.0.5.1_2-jdk`: `./mvnw -pl $MODULE -am -DskipTests package` with a BuildKit
-  cache on `/root/.m2` (tests run in CI).
+- **Build stage** `eclipse-temurin:25.0.5.1_2-jdk`: a dependency layer (wrapper and all POMs, `dependency:go-offline`
+  and the package lifecycle on the POMs alone), then the sources and `./mvnw -o -pl $MODULE -am -DskipTests package`
+  (tests run in CI). A module added to the reactor needs its POM copied in the dependency layer.
 - **Jar**: `qopt-migrate` writes its executable jar with classifier `exec`; the Dockerfile takes `*-exec.jar` or else
   the single repackaged jar, and fails unless it finds exactly one.
 - **Layers**: `java -Djarmode=tools -jar app.jar extract --layers`; a code change replaces only the application layer

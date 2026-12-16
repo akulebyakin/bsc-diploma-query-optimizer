@@ -29,9 +29,21 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+# Own images (Java services, the migration job, qopt-web): no Linux capabilities, no privilege gain through setuid
+# binaries, read-only root file system with a tmpfs for /tmp (JVM and Tomcat temporary files, nginx pid and the
+# rendered templates). The images already run as non-root users (uid 10001, 101). docs/containerization/containers.md
+# section 6.
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+
 # Spring Boot shuts down gracefully on SIGTERM (server.shutdown=graceful, default since Boot 3.4); 30 s covers the
 # shutdown phase of the web server and the Kafka listeners before compose sends SIGKILL.
 x-java-service: &java-service
+  <<: *hardened
   restart: unless-stopped
   stop_grace_period: 30s
   logging: *default-logging
@@ -87,6 +99,7 @@ services:
 
   # Applies the Flyway migrations as app_admin and exits; every service waits for exit code 0 (ADR 0017).
   qopt-migrate:
+    <<: *hardened
     image: ${QOPT_IMAGE_PREFIX:-}qopt-migrate:${QOPT_IMAGE_TAG:-dev}
     stop_grace_period: 30s
     logging: *default-logging
@@ -155,6 +168,12 @@ services:
   redis:
     image: redis:8.2.2-alpine
     logging: *default-logging
+    # The command starts with sh, so the image's entrypoint does not switch to its user redis by itself: without this
+    # line Redis ran as root. No capabilities, read-only root file system; no persistence (--save "", no AOF).
+    user: redis
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
     networks: [data]
     restart: unless-stopped
     environment:
@@ -379,6 +398,9 @@ services:
 
   # Production build of the SPA (unprivileged nginx, content security policy).
   qopt-web:
+    <<: *hardened
+    tmpfs:
+      - /tmp:size=16m
     image: ${QOPT_IMAGE_PREFIX:-}qopt-web:${QOPT_IMAGE_TAG:-dev}
     logging: *default-logging
     networks: [frontend]
@@ -413,6 +435,10 @@ services:
     # 3.6.x: 3.5.3 asks the Docker API for version 1.24, which Docker 29 refuses ("client version 1.24 is too old")
     image: traefik:v3.6.2
     logging: *default-logging
+    # listens on 8088, so it needs no capability; it reads the socket as root, the socket's owner
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
     networks: [frontend]
     restart: unless-stopped
     command:

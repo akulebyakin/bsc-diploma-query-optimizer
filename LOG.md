@@ -1642,6 +1642,22 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
 - Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?
 
+## 2026-12-14 - coding role (dependency layer in the Java build stage, containerization review A1.2)
+- Review of the Containerization criterion (commit `ef1ca17`): item A1.2 only partly met, because
+  `docker/java-service.Dockerfile` copied the whole context before `./mvnw package` and had no dependency layer.
+- Fix: the build stage copies `mvnw`, `.mvn/` and the POM of every reactor module, runs `dependency:go-offline`
+  (reactor group excluded) and the package lifecycle on the POMs alone (go-offline misses plugin dependencies such as
+  the enforcer rules), then `COPY . .` and `./mvnw -o -pl $MODULE -am package`. `ARG MODULE` moved after the
+  dependency layer, so all four Java images share it. The Maven cache mount was removed: it would hide the layer's
+  `/root/.m2`. The proxy CA import is a small script used by the dependency step.
+- Tested locally (Colima, 4 CPUs): all four images build (`qopt-migrate` as `job`); after a one-line source change the
+  dependency layer is `CACHED`, nothing is downloaded, the `qopt-api` build takes 12.4 s; image runs as uid 10001.
+  Not tested: a build behind the TLS proxy, the CI runner build, a compose start with the new images.
+- Files: `docker/java-service.Dockerfile`, `docs/containerization/README.md`, `images.md`, `metrics.md`,
+  `docs/backend/deployment.md`, `LOG.md`.
+- Next: pull request; the `system` job of CI must build and start the images; answer the reviewer.
+- Open questions: none.
+
 ## 2026-12-07 - coding role (demo account and synthetic data in production)
 - Recorded on 2026-12-14: the entry stayed uncommitted in a local branch; moved to a branch from `main` unchanged.
 - Level: System. The owner asked for an account that experts can use on https://qopt.kulebiakin.com, with demo data.
@@ -1693,6 +1709,38 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/ai-assistant/README.md`, `LOG.md`.
 - Next: owner runs the refresh in production before sending the account, then signs in once as the demo account.
 - Open questions: run the refresh on a schedule (daily) for the review weeks, or by hand before each review?
+## 2026-12-14 - coding role (container hardening, JSON access log, registry clean-up workflow)
+- Optional points of the Containerization review (B3.4, B2.5, B1.3, networks), at the owner's request.
+- Hardening (`docker-compose.yml`, `deploy/compose.prod.yml`, anchor `x-hardened`): `cap_drop: [ALL]`,
+  `no-new-privileges`, `read_only` with a tmpfs `/tmp` for `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate`
+  and `qopt-web`; Redis now runs as its user `redis` (before root, because the command starts with `sh` and the image's
+  entry point did not switch users), with the same three settings; the local Traefik too.
+- `qopt-web`: the CSP template is rendered to `/tmp` (`NGINX_ENVSUBST_OUTPUT_DIR`) and the nginx temporary files moved
+  to `/tmp`, so the root file system can be read-only (first smoke run failed: nginx could not create
+  `/var/cache/nginx/client_temp`); access log as JSON with flat ECS keys, so Alloy labels it `level=info`.
+- `deploy/compose.prod.yml`: network `data` is `internal: true`. Limit: Coolify's own network still gives every
+  container a route out.
+- `.github/workflows/cleanup-images.yml`: weekly `scripts/docker/cleanup-ghcr.sh` with `KEEP=20`; deletes only when the
+  variable `GHCR_CLEANUP_APPLY` is `true` (or the manual input `apply`), dry run otherwise. `actionlint` passes.
+- Tested: `scripts/docker/stack-smoke.sh` passed (all services healthy, Keycloak, routing, ingest 202, analysis by
+  `qopt-worker` after the Kafka event); `qopt-web` alone with the read-only settings served the SPA with the policy
+  header and wrote JSON lines. Not tested: a replay by `qopt-worker` under `read_only` (needs a snapshot), the workflow
+  in Actions (the local `gh` token has no `read:packages`), production (Coolify is pinned to the compose file of
+  `b49f7d8`, so none of this is deployed).
+- Files: both compose files, `qopt-web/Dockerfile`, `qopt-web/nginx.conf`, `qopt-web/nginx/csp.conf.template`,
+  `.github/workflows/cleanup-images.yml`, `scripts/docker/cleanup-ghcr.sh`, `docs/containerization/README.md`,
+  `containers.md`, `diagrams.md`, `docs/cicd/README.md`, `LOG.md`.
+- Next: run `cleanup-images` by hand as a dry run after the merge, then set `GHCR_CLEANUP_APPLY=true`; a replay on the
+  hardened worker.
+- Open questions: none.
+
+## 2026-12-16 - coding role (SpotBugs 4.10 findings in the dependency update)
+- Done: the Maven group update (pull request 288) raises SpotBugs to 4.10.5, which reports five new findings; all
+  fixed in code, no exclusions. `SnapshotDatabase`: host config of the container may be null, and the analysis copy is
+  guarded by a private lock instead of the instance monitor. `AssistantRepository.insert`, `CurrentUserJpaTransactionManager`
+  and `ProblemSecurityHandlers.write`: nullable return values checked. Fast PR build (`verify`, unit tests,
+  Checkstyle, SpotBugs, JDK 25) passes locally.
+- Files: the four classes above, `LOG.md`.
 ## 2026-12-16 - coding role (attribution check removed)
 - Done: on the owner's request the rule against attribution to AI tools is dropped and its check removed. Deleted
   `.github/workflows/attribution.yml`, `scripts/ci/check_attribution.py` and its tests; ADR 0039 marked withdrawn.
