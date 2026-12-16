@@ -100,11 +100,12 @@ class AssistantRepository {
         if (existing != null) {
             return existing;
         }
-        return jdbc.queryForObject("""
+        Long id = jdbc.queryForObject("""
                 INSERT INTO recommendation (project_id, problem_id, recommendation_key, kind, status, origin, summary,
                                             before_sql)
                 VALUES (?, ?, ?, ?, 'UNVERIFIED', 'ASSISTANT', ?, ?)
                 RETURNING id""", Long.class, projectId, problemId, key, kind, summary, beforeSql);
+        return Objects.requireNonNull(id, "INSERT ... RETURNING id returned no id");
     }
 
     /** US3.4: an assistant proposal is labelled as generated and unverified. */

@@ -16,7 +16,7 @@
     <!-- library and command line next to qopt-replay; Java 17 like the other libraries (ADR 0020) -->
     <maven.compiler.release>17</maven.compiler.release>
     <!-- Jackson 2: the JSON Schema validator below is built on it; the services' Jackson 3 is not affected -->
-    <jackson2.version>2.21.7</jackson2.version>
+    <jackson2.version>2.23.0</jackson2.version>
     <json-schema-validator.version>1.5.9</json-schema-validator.version>
   </properties>
 
