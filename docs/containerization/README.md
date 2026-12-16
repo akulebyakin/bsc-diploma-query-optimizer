@@ -80,12 +80,12 @@ flowchart LR
 | Requirement | Evidence | State |
 |---|---|---|
 | No secrets in images or commits, no default passwords | section 1; run-time variables only; proxy CA as a BuildKit secret mount | yes |
-| Layers ordered by change frequency | runtime: Spring Boot layers, `application` last; web: `package*.json` and `npm ci` before the sources | partly: the Java build stage copies the whole context before Maven (section 6) |
+| Layers ordered by change frequency | runtime: Spring Boot layers, `application` last; web: `package*.json` and `npm ci` before the sources | yes: the Java build stage copies the Maven wrapper and the POMs, downloads the dependencies, then copies the sources (section 6) |
 | Settings through `ENV`, nothing hardcoded | `env-vars.md` | yes |
 | Volumes for persistent data | `qopt-metadata`, `kafka-data`, five observability volumes | yes; no upload volume (no file upload exists; database copies come from a read-only host folder) |
 | `EXPOSE` | 8080 and 8081 (Java), 8080 (web) | yes |
 | Size below 1 GB (backend), 500 MB (frontend) | 356-549 MB; 42.3 MB | yes |
-| Multi-stage, no package cache, no build tools | both Dockerfiles; `apk upgrade --no-cache`; Maven and npm caches as BuildKit cache mounts; JRE and nginx only | yes |
+| Multi-stage, no package cache, no build tools | both Dockerfiles; `apk upgrade --no-cache`; Maven repository only in the build stage, npm cache as a BuildKit cache mount; JRE and nginx only | yes |
 | Non-root (`USER`) | uid 10001 (Java), 101 (nginx) | yes for the five own images |
 | Versioned images, no `latest` | version tags; own images by commit SHA | yes; bases by tag, not digest (Keycloak by digest) |
 | All services start with `docker compose up`, `depends_on` | health and completion conditions | yes; CI job `system` |
@@ -119,7 +119,7 @@ flowchart LR
 |---|---|---|
 | No `--privileged`, no root | not used; no published ports in production, loopback only locally | `qopt-worker` mounts the Docker socket read-write (root-equivalent on the host, ADR 0025); no `read_only` file system or `cap_drop` |
 | No private images in public registries | the repository and the five GHCR packages are public; the images hold no secret | none |
-| No `COPY . .` without filtering | both contexts filtered by `.dockerignore` | `COPY . .` is used in both build stages |
+| No `COPY . .` without filtering | both contexts filtered by `.dockerignore` | `COPY . .` is used in both build stages, after the dependency layer |
 | No images with known CVEs | Trivy gate on HIGH and CRITICAL with a fix | two accepted CVEs with expiry; official images not scanned |
 | Isolated database copies (diploma application) | one limited `postgres:18.0` container per job, removed afterwards (ADR 0005) | on Docker's default bridge |
 
@@ -150,7 +150,9 @@ versions. The token needs `read:packages`, and `delete:packages` for `--apply`.
 
 ### Layer cache
 
-The Java build stage copies the whole context before `./mvnw package`. The Maven repository is a BuildKit cache mount:
-after a source change nothing is downloaded, but the reactor is compiled again (`metrics.md` section 2). A
-`dependency:go-offline` layer would save only that download. Distroless was not chosen: the health check uses BusyBox
+The Java build stage has a dependency layer: it copies the Maven wrapper and the POM of every reactor module, runs
+`dependency:go-offline` and the package lifecycle on the POMs alone, and only then copies the sources and builds the
+module offline (`-o`). A source change reuses the dependency layer from the layer cache, also on a runner without a
+BuildKit cache mount, and downloads nothing; the reactor is still compiled again (`metrics.md` section 2). A POM
+change rebuilds the dependency layer for all four Java images, which share it. Distroless was not chosen: the health check uses BusyBox
 `wget`.
