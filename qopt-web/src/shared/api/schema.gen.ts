@@ -1178,7 +1178,9 @@ export interface components {
             name: string;
             /** @description English label */
             label: string;
+            /** @description Value formatted by the worker (a number, an index name, a SQL fragment or advice text) */
             value: string;
+            /** @description Unit of the value, e.g. statements or rows; null when the value has none */
             unit?: string | null;
         };
         /** @description Evidence of an N+1 problem from a sample request of the same endpoint */

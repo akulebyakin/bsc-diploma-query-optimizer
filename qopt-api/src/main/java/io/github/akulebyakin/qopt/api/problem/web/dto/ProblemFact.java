@@ -7,6 +7,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record ProblemFact(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Stable key, e.g. repeats_max") String name,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "English label") String label,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String value,
-        @Schema(types = {"string", "null"}) String unit) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Value formatted by the worker (a number, an index name, a SQL fragment or advice text)")
+        String value,
+        @Schema(types = {"string", "null"},
+                description = "Unit of the value, e.g. statements or rows; null when the value has none")
+        String unit) {
 }

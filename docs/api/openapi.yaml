@@ -1992,8 +1992,10 @@ components:
           description: 'English label'
         value:
           type: string
+          description: 'Value formatted by the worker (a number, an index name, a SQL fragment or advice text)'
         unit:
           type: [string, 'null']
+          description: 'Unit of the value, e.g. statements or rows; null when the value has none'
     NPlusOneEvidence:
       type: object
       description: Evidence of an N+1 problem from a sample request of the same endpoint
