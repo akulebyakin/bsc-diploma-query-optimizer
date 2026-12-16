@@ -1670,6 +1670,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner signs in once as the demo account and sets its password; replace the synthetic set by an ingest from
   PetClinic with a snapshot on the VM (11.2 step 4), which gives current dates and real figures.
 - Open questions: should the test data use dates relative to the load, so that a demonstration does not expire?
+## 2026-12-16 - coding role (SpotBugs 4.10 findings in the dependency update)
+- Done: the Maven group update (pull request 288) raises SpotBugs to 4.10.5, which reports five new findings; all
+  fixed in code, no exclusions. `SnapshotDatabase`: host config of the container may be null, and the analysis copy is
+  guarded by a private lock instead of the instance monitor. `AssistantRepository.insert`, `CurrentUserJpaTransactionManager`
+  and `ProblemSecurityHandlers.write`: nullable return values checked. Fast PR build (`verify`, unit tests,
+  Checkstyle, SpotBugs, JDK 25) passes locally.
+- Files: the four classes above, `LOG.md`.
 ## 2026-12-16 - coding role (attribution check removed)
 - Done: on the owner's request the rule against attribution to AI tools is dropped and its check removed. Deleted
   `.github/workflows/attribution.yml`, `scripts/ci/check_attribution.py` and its tests; ADR 0039 marked withdrawn.
