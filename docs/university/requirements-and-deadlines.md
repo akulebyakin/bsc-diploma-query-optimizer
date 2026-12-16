@@ -33,7 +33,7 @@ Summary of the university documents in this folder, received 2026-10-29. Exact w
 AS-IS process diagram (BPMN or UML activity) plus TO-BE; source conclusions visible in Chapter 2 requirements; analogs actually tried, with screenshots; each problem linked to an epic or KPI; 2-4 KPIs with baseline and target; 1-2 personas; assumptions and constraints table (3-5 rows); 2 alternatives with rationale; Given/When/Then criteria; mockups for 3-4 key stories; traceability goal → epic → story; a second use case and a sequence or activity diagram; NFRs linked to KPIs and stories; WCAG 2.1 AA if applicable; risk table with probability, impact, mitigation, dependency; evaluation criteria linked to KPIs.
 
 ## AI-use rule
-The BA file must contain a statement on the use of AI: **which tool and for what**. Undeclared AI-generated text leads to a grade of 1-4. The statement must therefore name the tools truthfully. This is the one place where tool names are required; the repo rule against AI attribution (`AGENTS.md`) has an explicit exception for it.
+The BA file must contain a statement on the use of AI: **which tool and for what**. Undeclared AI-generated text leads to a grade of 1-4. The statement must therefore name the tools truthfully.
 
 ## Defense
 - Talk **5-7 minutes**, English, title slide + **8 content slides**, English slides. Backup slides after the talk: full analog table, full backlog, risk table, full use case text.

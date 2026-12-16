@@ -1657,3 +1657,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/backend/deployment.md`, `LOG.md`.
 - Next: pull request; the `system` job of CI must build and start the images; answer the reviewer.
 - Open questions: none.
+
+## 2026-12-16 - coding role (attribution check removed)
+- Done: on the owner's request the rule against attribution to AI tools is dropped and its check removed. Deleted
+  `.github/workflows/attribution.yml`, `scripts/ci/check_attribution.py` and its tests; ADR 0039 marked withdrawn.
+  AGENTS.md no longer forbids tool names, trailers, footers or `claude/`-style branch prefixes; the university AI-use
+  statement stays required. `.claude/settings.json` keeps the owner's git identity and no longer switches off
+  trailers and pull request footers. References removed from `docs/cicd/README.md`, `docs/testing/README.md`,
+  ADR 0048, `auto-merge.yml` and `docs/university/requirements-and-deadlines.md`.
+- Files: the above, `LOG.md`.
+- Next: the owner removes `attribution` from the required status checks of `main` (Settings, Branches); until then
+  every pull request waits for a status nobody sets.
