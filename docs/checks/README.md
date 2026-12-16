@@ -1,6 +1,7 @@
 # Check catalog
 
-Status: proposal of 2026-12-16 (coding role, owner's request in the project thread). Decision on the mechanism:
+Status: proposal of 2026-12-16 (coding role, owner's request in the project thread); batch 1 (C03-C09) is implemented
+in the same pull request, advice only (no suggestion rows yet). Decision on the mechanism:
 [ADR 0050](../decisions/0050-check-catalog-and-generic-evidence.md). Defense walk-through:
 [defense-scenario.md](defense-scenario.md).
 
@@ -31,13 +32,13 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 |---|---|---|---|---|---|---|---|
 | C01 | `N_PLUS_ONE` | one fingerprint with a placeholder repeated >= 10 times in a request after a parent statement | T, C | `@BatchSize`, `JOIN FETCH`/entity graph, SQL `IN (...)` after-variant | yes | **exists** (US2.1) | [1], [L11] |
 | C02 | `FULL_SCAN` | generic plan has a Seq Scan on a table above the row threshold | P, C | `CREATE INDEX` (btree, `text_pattern_ops`) | yes | **exists** (US2.2) | [3] 5.2.2, [5] |
-| C03 | `REPEATED_QUERY` | a SELECT without placeholders runs >= 2 times in one request (the repeats are identical by construction) | T | reuse the result (local variable, request-scoped or second-level cache) | no | batch 1 | [2] "per-transaction cache", [3] 5.1.2 |
-| C04 | `CHATTY_REQUEST` | median statements per request of an endpoint >= 20 (setting) | T | triage: lists the top repeated fingerprints of the endpoint; points to C01/C03/C05 | no | batch 1 | [1] "one-by-one processing", [3] 5.1.3 |
-| C05 | `WRITE_ONE_BY_ONE` | one INSERT/UPDATE/DELETE fingerprint >= 10 times in a request, every execution with JDBC batch size 1 | T | `hibernate.jdbc.batch_size`, `hibernate.order_inserts/updates`; bulk `UPDATE ... WHERE` for update loops | no | batch 1 | [4], [3] Table 7 "each.update => update_all" |
-| C06 | `SEQUENCE_PER_ROW` | a `nextval(...)` SELECT >= 10 times in a request | T | pooled optimizer: `allocationSize` = sequence `INCREMENT BY` (Hibernate default 50) | no | batch 1 | [9], [10] |
-| C07 | `PAGE_COUNT_SCAN` | a `count(...)` SELECT whose plan scans a large table sequentially, in an endpoint that also runs a paged (`LIMIT`/`FETCH`/`OFFSET`) SELECT on the same table | P, C, T | return `Slice` instead of `Page`; keyset pagination; index if the filter allows it | yes (count with/without index) | batch 1 | [11], [12], [3] 5.3.1 |
-| C08 | `UNBOUNDED_RESULT` | a SELECT without `LIMIT`/`FETCH` whose generic plan estimates >= 1000 result rows (setting) | P | pagination, projection (DTO), `JOIN FETCH` + pagination split into two queries | yes (paged after-variant) | batch 1 | [1] "excessive data", [3] 5.3.1, [13] |
-| C09 | `DUPLICATE_INDEX` | two indexes of one table with the same columns, operator classes, expressions and predicate | C | `DROP INDEX` of the duplicate | neutral | batch 1 | [6], [7] "index overuse" |
+| C03 | `REPEATED_QUERY` | a SELECT without placeholders runs >= 2 times in one request (the repeats are identical by construction) | T | reuse the result (local variable, request-scoped or second-level cache) | no | **implemented** (batch 1) | [2] "per-transaction cache", [3] 5.1.2 |
+| C04 | `CHATTY_REQUEST` | median statements per request of an endpoint >= 20 (setting) | T | triage: lists the top repeated fingerprints of the endpoint; points to C01/C03/C05 | no | **implemented** (batch 1) | [1] "one-by-one processing", [3] 5.1.3 |
+| C05 | `WRITE_ONE_BY_ONE` | one INSERT/UPDATE/DELETE fingerprint >= 10 times in a request, every execution with JDBC batch size 1 | T | `hibernate.jdbc.batch_size`, `hibernate.order_inserts/updates`; bulk `UPDATE ... WHERE` for update loops | no | **implemented** (batch 1) | [4], [3] Table 7 "each.update => update_all" |
+| C06 | `SEQUENCE_PER_ROW` | a `nextval(...)` SELECT >= 10 times in a request | T | pooled optimizer: `allocationSize` = sequence `INCREMENT BY` (Hibernate default 50) | no | **implemented** (batch 1) | [9], [10] |
+| C07 | `PAGE_COUNT_SCAN` | a `count(...)` SELECT whose plan scans a large table sequentially, in an endpoint that also runs a paged (`LIMIT`/`FETCH`/`OFFSET`) SELECT on the same table | P, C, T | return `Slice` instead of `Page`; keyset pagination; index if the filter allows it | yes (count with/without index) | **implemented** (batch 1) | [11], [12], [3] 5.3.1 |
+| C08 | `UNBOUNDED_RESULT` | a SELECT without `LIMIT`/`FETCH` whose generic plan estimates >= 1000 result rows (setting) | P | pagination, projection (DTO), `JOIN FETCH` + pagination split into two queries | yes (paged after-variant) | **implemented** (batch 1) | [1] "excessive data", [3] 5.3.1, [13] |
+| C09 | `DUPLICATE_INDEX` | two indexes of one table with the same columns, operator classes, expressions and predicate | C | `DROP INDEX` of the duplicate | neutral | **implemented** (batch 1) | [6], [7] "index overuse" |
 | C10 | `IDENTITY_BLOCKS_BATCHING` | C05 on an INSERT whose column list lacks the primary key of a table whose key has an identity/serial default | T, C | `GenerationType.SEQUENCE` with pooled optimizer | no | batch 2 | [4], [14] |
 | C11 | `TOP_N_SORT` | plan `Limit -> Sort -> Seq Scan` on a large table | P, C | index on the `ORDER BY` columns (Indexes and ORDER BY) | yes | batch 2 | [6] 11.4, [11] |
 | C12 | `PATTERN_MATCH` | C02 where the filter is `LIKE`/`ILIKE` with a leading `%` (value shape) and no btree can help | P, T | `pg_trgm` GIN index (extension needed on the snapshot) | yes | batch 2 (today C02 records "no suggestion" with this reason) | [8], [7] "pattern matching" |
@@ -90,8 +91,8 @@ optimizer with `allocationSize` equal to the sequence `INCREMENT BY` [9], [10].
 **C07 PAGE_COUNT_SCAN.** Rule: a SELECT whose projection is `count(...)`, whose generic plan has a Seq Scan on a
 table above `full-scan-row-threshold`, and whose endpoint also runs a SELECT with `LIMIT`, `FETCH FIRST` or `OFFSET`
 on the same table. Evidence: table, estimated rows, the paged statement. Fix: `Slice` (no count query) [12], keyset
-pagination [12], or an index when the filter allows one (C02). Takes precedence over C02 for the count statement, so
-the same statement is not reported twice.
+pagination [12], or an index when the filter allows one (C02). C02 may report the same count statement as a full
+scan; both findings are kept, because they propose different fixes (an index for the filter, no count query at all).
 
 **C08 UNBOUNDED_RESULT.** Rule: a SELECT without `LIMIT`/`FETCH` whose generic plan root estimates
 `>= qopt.analysis.large-result-rows` (default 1000) rows. Generic plans estimate without the parameter values, so the
@@ -111,21 +112,28 @@ change (ADR 0004, ADR 0029) and is not part of batch 1 or 2.
 ## 5. How a check is added (checklist)
 1. **Card** in this file: rule, thresholds, evidence, false positives, fix, verifiability, at least one source opened
    and listed in `docs/literature.md` (status `opened`), or the card says `UNVERIFIED`.
-2. **Code** in `qopt-worker/.../analysis/checks/`: a class implementing one of `RequestCheck` (trace), `PlanCheck`
-   (generic plan of one fingerprint) or `CatalogCheck` (analysis copy), returning `CheckFinding`s (ADR 0050).
-3. **Reference data**: the problem type code in `R__reference_data.sql` and `ProblemType`; `ReferenceDataIT` keeps
-   them equal.
-4. **Evidence**: no new table. A finding stores its facts as named values in `problem_fact` (ADR 0050); the API
-   returns them as `facts`, the SPA shows them as a list, the assistant reads them through `get_problem`.
-5. **Tests**: one positive and one negative unit test per rule; a ground-truth defect in a bench app for Exp.1 with
-   the check id, so precision and recall can be counted per check.
-6. **Labels and prompt**: the type's label in `qopt-web/src/entities/problem/model/labels.ts`, one explanation line
-   in the assistant's prompt library (`docs/ai-assistant/03-prompts.md`).
+2. **Code** in `qopt-worker/src/main/java/io/github/akulebyakin/qopt/worker/analysis/checks/`: a class implementing
+   one of `RequestCheck` (trace of one request), `PlanCheck` (generic plan of one SELECT fingerprint) or
+   `CatalogCheck` (index catalog of the analysis copy), returning `CheckFinding`s (ADR 0050), registered in `Checks`.
+   Thresholds go to `CheckProperties` (`qopt.analysis.checks.*`). A check that throws is logged and dropped for the
+   rest of the run; the other checks and the run go on.
+3. **Reference data**: the problem type code in `qopt-migrate/src/main/resources/db/migration/R__reference_data.sql`,
+   `docs/database/sql/10_reference_data.sql` and `ProblemType` (`qopt-service-commons`); `ReferenceDataIT` keeps them
+   equal. The OpenAPI enum `ProblemType` and its description in `docs/api/openapi.yaml`.
+4. **Evidence**: no new table. A finding stores its facts as named values in `problem_fact` (ADR 0050); the last two
+   facts are always `advice` (what to change) and `no_suggestion_reason`. The API returns them as `facts`, the SPA
+   shows them as a list with the advice above the query, the assistant reads them through `get_problem`.
+5. **Tests**: one positive and one negative unit test per rule (`RequestChecksTest`, `PlanAndCatalogChecksTest`); a
+   ground-truth defect in a bench app for Exp.1 with the check id, so precision and recall can be counted per check.
+6. **Labels and prompt**: the type's label in `qopt-web/src/entities/problem/model/labels.ts` (the filter lists every
+   label), one line in the "Problem types" section of
+   `qopt-api/src/main/resources/assistant/system-prompt.md`, quoted verbatim in `docs/ai-assistant/03-prompts.md`.
 
 ## 6. The AI assistant and the checks
 - The detectors are rules, not the model. The assistant never decides that a problem exists (ADR 0027).
 - For any problem type the assistant gets the card text of its check (rule, fix, source) and the stored facts through
-  `get_problem`, so a new check needs no new tool, only its card line in the prompt library.
+  `get_problem`, so a new check needs no new tool, only its card line in the prompt library. The SPA asks the prepared
+  question `EXPLAIN_CHECK` for every type except N+1 and full scan, which keep their own templates.
 - For the "rewrite" checks (C07, C08, C14, C15) the assistant may propose a candidate SQL or ORM change; it becomes a
   suggestion only through the existing path of ADR 0027, and a verification decides.
 - It explains why a configuration defect (C05, C06, C09) is not measured by the replay, using the card's

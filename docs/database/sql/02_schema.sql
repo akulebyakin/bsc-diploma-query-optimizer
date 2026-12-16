@@ -337,6 +337,26 @@ COMMENT ON TABLE full_scan_evidence IS 'Details of a full table scan detection (
 COMMENT ON COLUMN full_scan_evidence.no_suggestion_reason IS
     'Why the analysis proposed no index for this scan; NULL when it proposed one';
 
+-- Evidence of the checks of the catalog (ADR 0050, V24): named facts per detection
+CREATE TABLE problem_fact (
+    problem_id      bigint       NOT NULL,
+    analysis_run_id bigint       NOT NULL,
+    position        smallint     NOT NULL CHECK (position >= 1),
+    name            varchar(40)  NOT NULL CHECK (name ~ '^[a-z][a-z0-9_]*$'),
+    label           varchar(100) NOT NULL CHECK (btrim(label) <> ''),
+    value           text         NOT NULL,
+    unit            varchar(20)  CHECK (btrim(unit) <> ''),
+    PRIMARY KEY (problem_id, analysis_run_id, position),
+    UNIQUE (problem_id, analysis_run_id, name),
+    FOREIGN KEY (problem_id, analysis_run_id) REFERENCES problem_detection (problem_id, analysis_run_id)
+        ON DELETE CASCADE
+);
+COMMENT ON TABLE problem_fact IS
+    'Evidence of a detection by a check of the catalog (ADR 0050): named facts in display order; append-only';
+COMMENT ON COLUMN problem_fact.name IS 'Stable key of the fact, e.g. repeats_max';
+COMMENT ON COLUMN problem_fact.label IS 'English label shown in the interface';
+COMMENT ON COLUMN problem_fact.value IS 'Value formatted by the worker';
+
 -- =====================================================================================================
 -- Block 6. Recommendations (US3.1-US3.4)
 -- =====================================================================================================

@@ -9,7 +9,8 @@ import jakarta.validation.constraints.Pattern;
 @Schema(name = "SendMessageRequest")
 public record SendMessageRequest(
         String text,
-        @Schema(allowableValues = {"EXPLAIN_FULL_SCAN", "EXPLAIN_N_PLUS_ONE", "INTERPRET_VERIFICATION"})
+        @Schema(allowableValues = {"EXPLAIN_FULL_SCAN", "EXPLAIN_N_PLUS_ONE", "EXPLAIN_CHECK",
+                "INTERPRET_VERIFICATION"})
         PromptLibrary.Template template,
         @Schema(format = "int64", minimum = "1") @Min(1) Long verificationId,
         @Schema(allowableValues = {"EN", "RU"}) @Pattern(regexp = "EN|RU") String language) {

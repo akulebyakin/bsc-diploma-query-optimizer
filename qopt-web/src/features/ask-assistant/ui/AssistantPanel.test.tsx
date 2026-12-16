@@ -145,6 +145,17 @@ describe('AskAssistantButton and AssistantPanel (ADR 0046)', () => {
     expect(sent).toEqual([{ template: 'EXPLAIN_N_PLUS_ONE', language: 'EN' }]);
   });
 
+  it('asks the generic check question for the types of the check catalog (ADR 0050)', async () => {
+    signInAs('developer@example.org');
+    const sent = assistantOn(() => exchange('Explain this problem.', 'Test answer.', 'EN'));
+    const user = userEvent.setup();
+    renderWithProviders(<AskAssistantButton projectId={1} problemId={101} problemType="CHATTY_REQUEST" />);
+    await user.click(await screen.findByRole('button', { name: 'Explain with AI assistant' }));
+    const dialog = screen.getByRole('dialog', { name: 'AI assistant' });
+    await within(dialog).findByRole('article', { name: 'Answer of the assistant' });
+    expect(sent).toEqual([{ template: 'EXPLAIN_CHECK', language: 'EN' }]);
+  });
+
   it('shows the typing indicator until the answer arrives', async () => {
     signInAs('developer@example.org');
     let release: () => void = () => undefined;

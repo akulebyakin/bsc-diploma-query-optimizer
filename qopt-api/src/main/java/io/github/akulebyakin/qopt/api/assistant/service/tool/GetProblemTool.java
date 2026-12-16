@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * {@code get_problem}: one problem with its evidence: the statement with placeholders (never values), the place in
  * code (the call path the collector recorded), N+1 or full-scan facts with the analysis' reason for proposing no index
- * (ADR 0040), and the suggestions with their latest verdict.
+ * (ADR 0040), the facts of a check of the catalog (ADR 0050), and the suggestions with their latest verdict.
  */
 public class GetProblemTool implements AssistantTool {
 
@@ -33,7 +33,8 @@ public class GetProblemTool implements AssistantTool {
     public ToolSpec spec() {
         return new ToolSpec("get_problem",
                 "Get one problem of this project with its evidence: the SQL statement with placeholders, the place "
-                        + "in code, N+1 or full-scan numbers, why no index was proposed, and its suggestions with "
+                        + "in code, N+1 or full-scan numbers, why no index was proposed, the facts of the other checks, and its "
+                        + "suggestions with "
                         + "their latest verification verdict. Omit problemId for the problem this conversation is "
                         + "about.",
                 """
@@ -83,6 +84,13 @@ public class GetProblemTool implements AssistantTool {
             f.put("scanFilter", p.fullScan().filter());
             f.put("noSuggestionReason", p.fullScan().noSuggestionReason());
             data.put("fullScan", f);
+        }
+        if (!p.facts().isEmpty()) {
+            // checks of the catalog (ADR 0050): label and value, in the order the analysis stored them
+            Map<String, Object> facts = new LinkedHashMap<>();
+            p.facts().forEach(fact -> facts.put(fact.label(), fact.unit() == null ? fact.value()
+                    : fact.value() + " " + fact.unit()));
+            data.put("facts", facts);
         }
         List<Map<String, Object>> list = new ArrayList<>();
         for (SuggestionDetails s : suggestions.suggestionsOfProblem(p.summary().id())) {

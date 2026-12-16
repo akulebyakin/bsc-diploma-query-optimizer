@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.worker.analysis.checks.CheckProperties;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.ProblemDraft;
 import io.github.akulebyakin.qopt.worker.analysis.JdbcAnalysisDatabase.AnalysisDatabaseException;
@@ -57,9 +58,30 @@ class AnalysisServiceTest {
                 StatementFingerprint.of(Rows.OWNERS_SQL), "GET /owners", Rows.OWNERS_SQL, 1, 100_000, Rows.CONTROLLER)));
     }
 
+    /** N+1 and full scan only; the checks of ADR 0050 have their own tests and {@link #checksRunWithoutTheCopy}. */
     AnalysisService service(AnalysisDatabase database, AnalysisProperties properties) {
-        return new AnalysisService(repository, database, properties,
+        return service(database, properties, new CheckProperties(false, 20, 1000));
+    }
+
+    AnalysisService service(AnalysisDatabase database, AnalysisProperties properties, CheckProperties checks) {
+        return new AnalysisService(repository, database, properties, checks,
                 Clock.fixed(Instant.parse("2026-11-01T12:00:00Z"), ZoneOffset.UTC));
+    }
+
+    @Test
+    void checksRunWithoutTheCopy() {
+        // the spike's owner page has 21 statements in one request: the trace checks need no analysis copy
+        AnalysisDatabase down = new StubDatabase(null) {
+            @Override
+            public Session open() {
+                throw new AnalysisDatabaseException("cannot connect to the analysis database", null);
+            }
+        };
+        service(down, CONFIGURED, CheckProperties.defaults()).analyze(1);
+        verify(repository).saveRun(any(), any(), drafts.capture());
+        assertThat(drafts.getValue()).extracting(d -> d.problem().type())
+                .containsExactly(Problem.N_PLUS_ONE, "CHATTY_REQUEST");
+        assertThat(drafts.getValue().get(1).recommendations()).isEmpty();
     }
 
     @Test

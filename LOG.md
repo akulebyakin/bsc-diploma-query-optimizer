@@ -1666,3 +1666,24 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Not measured: every number in the scenario is from the spike or expected; section 4 of the scenario lists the run.
 - Next: implement batch 1 (ADR 0050) in a follow-up pull request; run the scenario and save the records.
 - Open questions: does the owner accept ADR 0050 option B (generic facts) for new checks?
+
+## 2026-12-16 - coding role (check catalog batch 1 implemented)
+- Level: System. Batch 1 of ADR 0050 in the same pull request as the catalog.
+- Done: worker package `analysis/checks` with `RequestCheck`/`PlanCheck`/`CatalogCheck`, the registry `Checks`, settings
+  `qopt.analysis.checks.*` and seven checks: `REPEATED_QUERY`, `CHATTY_REQUEST`, `WRITE_ONE_BY_ONE`,
+  `SEQUENCE_PER_ROW` (trace), `PAGE_COUNT_SCAN`, `UNBOUNDED_RESULT` (generic plan), `DUPLICATE_INDEX` (index catalog of
+  the analysis copy). Findings are advice only: facts in the new table `problem_fact` (migration V24, grants worker
+  `SELECT, INSERT`, api `SELECT`), the last two facts `advice` and `no_suggestion_reason`. The trace query reads the
+  JDBC batch size. API: `ProblemDetail.facts`, `get_problem` returns them, `list_problems` lists every type, new
+  prepared question `EXPLAIN_CHECK`, a "Problem types" section in the system prompt (DROP allowed for a duplicate
+  index). Contract 0.10.0 (unreleased) extended. SPA: labels for the new types, the type filter lists them all, the
+  facts list and the advice in the problem details, `EXPLAIN_CHECK` for the new types.
+- Checked here: worker 230 unit tests, API 324, SPA 553 (typecheck, lint, format, `api:check`); Checkstyle and
+  SpotBugs of commons, worker and api; `docs/database/run_all.sh --recreate` passed with the new table; data
+  dictionary regenerated. Not run here (no Docker): the `*IT` tests, so the V24 migration itself, the privilege test
+  and the coverage gate (63% line coverage without the ITs; the new package 98%).
+- Next: CI runs the ITs; run the defense scenario (`docs/checks/defense-scenario.md` section 4) and keep its records;
+  Exp.1 ground truth per check id.
+- Open questions: does the owner accept ADR 0050 (status still proposed)? Should batch 2 start with C10 and C14, the
+  two that matter for the defense scenario?
+

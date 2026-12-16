@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { hasActiveFilters, type ProblemFilters } from '@/entities/problem';
+import { hasActiveFilters, problemTypes, problemTypeValues, type ProblemFilters } from '@/entities/problem';
 import { Button, FilterSelect, Icon } from '@/shared/ui';
 import styles from './FilterBar.module.css';
 
@@ -44,8 +44,7 @@ export function FilterBar({ filters, endpoints, onChange, onClear }: Props) {
         value={filters.type}
         options={[
           { value: 'ALL', label: 'All' },
-          { value: 'N_PLUS_ONE', label: 'Repeated queries (N+1)' },
-          { value: 'FULL_SCAN', label: 'Full table scan' },
+          ...problemTypeValues.map((t) => ({ value: t, label: problemTypes[t].long })),
         ]}
         onChange={(type) => onChange({ type: type as ProblemFilters['type'] })}
       />

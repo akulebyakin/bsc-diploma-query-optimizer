@@ -84,6 +84,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("problem_detection", Access.READ_WRITE),
             Map.entry("n_plus_one_evidence", Access.READ_WRITE),
             Map.entry("full_scan_evidence", Access.READ_WRITE),
+            // V24, ADR 0050: facts of the checks of the catalog; no personal data
+            Map.entry("problem_fact", Access.EVIDENCE),
             Map.entry("recommendation", Access.READ_WRITE),
             Map.entry("index_recommendation", Access.READ_WRITE),
             Map.entry("orm_fix_recommendation", Access.READ_WRITE),
@@ -156,6 +158,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("problem_detection", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("n_plus_one_evidence", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("full_scan_evidence", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("problem_fact", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("recommendation", new Rights("SELECT UPDATE(status)", NONE,
                     "SELECT INSERT UPDATE(before_sql,problem_id,status,summary)")),
             Map.entry("recommendation_problem", new Rights(READ, NONE, "SELECT INSERT")),

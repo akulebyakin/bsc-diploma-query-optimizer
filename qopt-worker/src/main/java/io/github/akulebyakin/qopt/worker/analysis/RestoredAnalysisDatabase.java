@@ -108,6 +108,11 @@ final class RestoredAnalysisDatabase implements AnalysisDatabase {
         }
 
         @Override
+        public List<IndexEntry> indexCatalog() {
+            return session.indexCatalog();
+        }
+
+        @Override
         public void close() {
             try {
                 session.close();

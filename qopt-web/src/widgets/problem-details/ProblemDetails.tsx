@@ -19,6 +19,9 @@ interface Props {
   split?: boolean;
 }
 
+/** The check's advice (ADR 0050): what to change, shown above the query. */
+const advice = (p: ProblemDetail) => p.facts.find((f) => f.name === 'advice')?.value;
+
 /** SCR-06 content: the same blocks and order in the pane and on the full page. */
 export function ProblemDetails({
   problem: p,
@@ -92,6 +95,20 @@ export function ProblemDetails({
             </dl>
           </>
         ) : null}
+
+        {p.facts.length > 0 ? (
+          <dl className={styles.facts}>
+            {p.facts
+              .filter((f) => f.name !== 'advice' && f.name !== 'no_suggestion_reason')
+              .map((f) => (
+                <div key={f.name}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.unit ? `${f.value} ${f.unit}` : f.value}</dd>
+                </div>
+              ))}
+          </dl>
+        ) : null}
+        {advice(p) ? <Banner tone="info">{advice(p)}</Banner> : null}
 
         <CodeBlock label={p.nPlusOne ? 'Repeated query' : 'Query'} code={p.query} />
         <CodeBlock

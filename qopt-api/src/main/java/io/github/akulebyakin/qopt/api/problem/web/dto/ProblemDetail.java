@@ -39,11 +39,15 @@ public record ProblemDetail(
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<String> callPath,
         @JsonInclude(JsonInclude.Include.NON_NULL) NPlusOneEvidence nPlusOne,
         @JsonInclude(JsonInclude.Include.NON_NULL) FullScanEvidence fullScan,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Evidence of a check of the catalog (ADR 0050); empty for N_PLUS_ONE and FULL_SCAN"))
+        List<ProblemFact> facts,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<Suggestion> suggestions,
         @Schema(types = {"string", "null"}) String noSuggestionReason) {
 
     public ProblemDetail {
         callPath = List.copyOf(callPath);
+        facts = List.copyOf(facts);
         suggestions = List.copyOf(suggestions);
     }
 }

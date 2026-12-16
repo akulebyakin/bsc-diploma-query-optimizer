@@ -1,5 +1,7 @@
 import type { ProblemSummary, ProblemType } from '@/shared/api/types';
 
+import { problemTypeValues } from './labels';
+
 export type StatusFilter = 'OPEN' | 'NOT_DETECTED' | 'ALL';
 export type PeriodFilter = '24h' | '7d' | '30d';
 export type SortKey = 'share' | 'calls';
@@ -31,7 +33,7 @@ const pick = <T extends string>(value: string | null, allowed: readonly T[], fal
 export function filtersFromParams(params: URLSearchParams): ProblemFilters {
   return {
     endpoint: params.get('endpoint') ?? '',
-    type: pick(params.get('type'), ['ALL', 'N_PLUS_ONE', 'FULL_SCAN'] as const, 'ALL'),
+    type: pick<ProblemType | 'ALL'>(params.get('type'), ['ALL', ...problemTypeValues], 'ALL'),
     status: pick(params.get('status'), ['OPEN', 'NOT_DETECTED', 'ALL'] as const, 'OPEN'),
     period: pick(params.get('period'), ['24h', '7d', '30d'] as const, '24h'),
     q: params.get('q') ?? '',

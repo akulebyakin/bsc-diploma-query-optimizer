@@ -299,7 +299,7 @@ public class ConversationService {
         String language = LanguageDetector.RUSSIAN.equals(command.language()) ? LanguageDetector.RUSSIAN
                 : LanguageDetector.ENGLISH;
         return switch (command.template()) {
-            case EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE -> {
+            case EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK -> {
                 if (conversation.problemId() == null) {
                     throw fieldError("template", FieldErrorCode.FORMAT);
                 }
@@ -318,8 +318,11 @@ public class ConversationService {
 
     /** The template for a problem's type, for clients that do not know it. */
     public static PromptLibrary.Template templateFor(ProblemType type) {
-        return type == ProblemType.N_PLUS_ONE ? PromptLibrary.Template.EXPLAIN_N_PLUS_ONE
-                : PromptLibrary.Template.EXPLAIN_FULL_SCAN;
+        return switch (type) {
+            case N_PLUS_ONE -> PromptLibrary.Template.EXPLAIN_N_PLUS_ONE;
+            case FULL_SCAN -> PromptLibrary.Template.EXPLAIN_FULL_SCAN;
+            default -> PromptLibrary.Template.EXPLAIN_CHECK; // the checks of the catalog, ADR 0050
+        };
     }
 
     private ProblemDetails pinnedProblem(long projectId, long problemId) {

@@ -9,6 +9,7 @@ import io.github.akulebyakin.qopt.api.problem.web.dto.FullScanEvidence;
 import io.github.akulebyakin.qopt.api.problem.web.dto.NPlusOneEvidence;
 import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemDetail;
+import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemFact;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemList;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemSummary;
 import io.github.akulebyakin.qopt.api.suggestion.web.dto.Suggestion;
@@ -36,7 +37,9 @@ final class ProblemMapper {
         return new ProblemDetail(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
                 item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
                 details.projectId(), details.query(), details.readQuery(), details.callPath(),
-                toEvidence(details.nPlusOne()), toEvidence(details.fullScan()), suggestions,
+                toEvidence(details.nPlusOne()), toEvidence(details.fullScan()),
+                details.facts().stream().map(f -> new ProblemFact(f.name(), f.label(), f.value(), f.unit())).toList(),
+                suggestions,
                 noSuggestionReason(details, suggestions));
     }
 
@@ -47,7 +50,11 @@ final class ProblemMapper {
 
     /** The analysis' reason of the latest detection, only while the problem has no suggestion (V21). */
     static String noSuggestionReason(ProblemDetails details, List<Suggestion> suggestions) {
-        return suggestions.isEmpty() && details.fullScan() != null ? details.fullScan().noSuggestionReason() : null;
+        if (!suggestions.isEmpty()) {
+            return null;
+        }
+        return details.fullScan() != null ? details.fullScan().noSuggestionReason()
+                : details.fact(ProblemDetails.NO_SUGGESTION_REASON);
     }
 
     static FullScanEvidence toEvidence(ProblemDetails.FullScanFacts facts) {

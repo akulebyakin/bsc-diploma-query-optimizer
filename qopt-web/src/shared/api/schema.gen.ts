@@ -1091,10 +1091,10 @@ export interface components {
             tokenCreatedAt: string;
         };
         /**
-         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table
+         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition
          * @enum {string}
          */
-        ProblemType: "N_PLUS_ONE" | "FULL_SCAN";
+        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX";
         /**
          * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
          * @enum {string}
@@ -1165,10 +1165,21 @@ export interface components {
             nPlusOne?: components["schemas"]["NPlusOneEvidence"];
             /** @description Present only for FULL_SCAN problems with evidence */
             fullScan?: components["schemas"]["FullScanEvidence"];
+            /** @description Evidence of a check of the catalog (ADR 0050); empty for N_PLUS_ONE and FULL_SCAN */
+            facts: components["schemas"]["ProblemFact"][];
             /** @description All suggestions of the problem, by id */
             suggestions: components["schemas"]["Suggestion"][];
-            /** @description Why the analysis proposed no index for a full scan without any suggestion, from its latest detection (for example a LIKE pattern with a leading wildcard); null when the problem has a suggestion, for N+1 problems, and for detections stored before this field was filled */
+            /** @description Why the analysis proposed no index for a full scan without any suggestion, from its latest detection (for example a LIKE pattern with a leading wildcard), or why a check of the catalog stores no suggestion (the fact no_suggestion_reason); null when the problem has a suggestion, for N+1 problems, and for detections stored before this field was filled */
             noSuggestionReason?: string | null;
+        };
+        /** @description One fact of a check of the catalog (ADR 0050), in display order */
+        ProblemFact: {
+            /** @description Stable key, e.g. repeats_max */
+            name: string;
+            /** @description English label */
+            label: string;
+            value: string;
+            unit?: string | null;
         };
         /** @description Evidence of an N+1 problem from a sample request of the same endpoint */
         NPlusOneEvidence: {
@@ -1810,11 +1821,12 @@ export interface components {
             /** @description The question; 1 to 2000 characters after normalization */
             text?: string;
             /**
-             * @description A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN` and `EXPLAIN_N_PLUS_ONE` need a
-             *     conversation pinned to a problem, `INTERPRET_VERIFICATION` needs `verificationId`
+             * @description A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE` and
+             *     `EXPLAIN_CHECK` (the other problem types, ADR 0050) need a conversation pinned to a problem,
+             *     `INTERPRET_VERIFICATION` needs `verificationId`
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "INTERPRET_VERIFICATION";
             /**
              * Format: int64
              * @description With `INTERPRET_VERIFICATION`, the verification to interpret
@@ -1906,7 +1918,7 @@ export interface components {
              * @description Questions only; the template the text was built from
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "INTERPRET_VERIFICATION";
         };
         /** @description Where an answer came from */
         AnswerSources: {

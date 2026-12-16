@@ -25,17 +25,23 @@ Option B.
 - **Worker:** three interfaces in `qopt-worker/.../analysis/checks/`: `RequestCheck` (sees the statements of one
   request, like `NPlusOneDetector`), `PlanCheck` (sees one SELECT fingerprint, its generic plan and the catalog),
   `CatalogCheck` (sees the analysis copy once per run). Each returns `CheckFinding(type, endpoint, fingerprint, sql,
-  calls, durationNanos, location, facts, recommendation)`. `AnalysisService` runs every registered check; a check
-  that throws is logged and skipped, the run goes on (same rule as a failed `EXPLAIN`).
-- **Database:** migration V24 adds the problem types of batch 1 to `problem_type` and a table `problem_fact
-  (problem_id, analysis_run_id, position, name, value, unit)`, evidence like `full_scan_evidence`: `svc_worker`
-  `SELECT, INSERT`, `svc_api` `SELECT`, no `UPDATE`/`DELETE`. A recommendation of a new check is a
-  `QUERY_REWRITE` or a new kind `CONFIG_CHANGE` with its text in `summary` and, where there is one, SQL in
-  `after_sql_template`.
-- **API and SPA:** `ProblemDetail` gets `facts: [{name, value, unit}]`, present for every type (the N+1 and full-scan
-  fields stay). The SPA shows facts as a definition list; a type has a label and nothing else of its own.
-- **Assistant:** `get_problem` returns the facts; the prompt library has one line per type (rule, fix, whether the
-  replay can measure it). No new tool per check.
+  calls, durationNanos, shareOfEndpointTime, location, subject, facts)`; `subject` (an index name, or "endpoint")
+  keeps two findings on one statement apart. `AnalysisService` runs every check registered in `Checks`; a check that
+  throws is logged and dropped for the rest of the run, the run goes on (same rule as a failed `EXPLAIN`). Request
+  checks also run when the analysis copy is unavailable. Settings `qopt.analysis.checks.enabled`, `chatty-threshold`
+  (20), `large-result-rows` (1000).
+- **Database:** migration `V24__problem_facts.sql` adds the table `problem_fact (problem_id, analysis_run_id,
+  position, name, label, value, unit)`, evidence like `full_scan_evidence`: `svc_worker` `SELECT, INSERT`, `svc_api`
+  `SELECT`, no `UPDATE`/`DELETE`; the problem types of batch 1 are rows of the repeatable `R__reference_data.sql`.
+  Batch 1 stores **no recommendation rows**: its advice is the fact `advice`, and `no_suggestion_reason` says why no
+  suggestion exists. Suggestions for the rewrite checks (a `QUERY_REWRITE`, or a new kind for configuration) are a
+  later decision.
+- **API and SPA:** `ProblemDetail` gets `facts: [{name, label, value, unit}]`, present for every type and empty for
+  N+1 and full scan (their fields stay). The SPA shows facts as a definition list and the advice above the query; a
+  type has a label and nothing else of its own.
+- **Assistant:** `get_problem` returns the facts; the system prompt has one line per type (rule, fix, whether the
+  replay can measure it), and one new prepared question `EXPLAIN_CHECK` serves every type of the catalog. No new tool
+  per check.
 - N+1 and full scan stay as they are; moving them to facts is not worth the risk before the defense.
 
 ## Consequences

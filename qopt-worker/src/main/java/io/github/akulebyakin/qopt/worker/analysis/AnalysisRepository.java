@@ -126,14 +126,14 @@ public class AnalysisRepository {
             List<StatementRow> current = new ArrayList<>();
             streaming.query("""
                     SELECT id, request_id, endpoint, duration_ns, normalized_sql, fingerprint,
-                           location_class, location_method, location_line
+                           location_class, location_method, location_line, batch_size
                     FROM """ + STATEMENTS + """
                      s
                     WHERE project_id = ? AND request_id IS NOT NULL""" + WINDOW + """
 
                     ORDER BY request_id, started_at, id""", (RowCallbackHandler) rs -> {
                 StatementRow row = new StatementRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
-                        rs.getString(5), rs.getString(6), location(rs, 7));
+                        rs.getString(5), rs.getString(6), location(rs, 7), rs.getInt(10));
                 if (!current.isEmpty() && !current.get(0).requestId().equals(row.requestId())) {
                     consumer.accept(List.copyOf(current));
                     current.clear();
@@ -307,6 +307,16 @@ public class AnalysisRepository {
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                         problemId, runId, f.schema(), f.table(), f.tableRows(), f.planRows(), f.filter(),
                         f.noSuggestionReason());
+            }
+            if (p.generic() != null) {
+                List<Problem.Fact> facts = p.generic().facts();
+                for (int i = 0; i < facts.size(); i++) {
+                    Problem.Fact fact = facts.get(i);
+                    jdbc.update("""
+                            INSERT INTO problem_fact (problem_id, analysis_run_id, position, name, label, value, unit)
+                            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                            problemId, runId, i + 1, fact.name(), fact.label(), fact.value(), fact.unit());
+                }
             }
             problemIds.put(draft, problemId);
         }
@@ -494,6 +504,21 @@ public class AnalysisRepository {
                 (rs, n) -> problem(rs), projectId, endpoint, endpoint, type, type, status, status);
     }
 
+    /** Facts of the latest detection of each problem of the project (ADR 0050), by problem id, in display order. */
+    public Map<Long, List<Problem.Fact>> facts(long projectId) {
+        Map<Long, List<Problem.Fact>> facts = new HashMap<>();
+        jdbc.query("""
+                SELECT f.problem_id, f.name, f.label, f.value, f.unit
+                FROM v_problem_list v
+                JOIN problem_fact f ON f.problem_id = v.problem_id AND f.analysis_run_id = v.last_run_id
+                WHERE v.project_id = ?
+                ORDER BY f.problem_id, f.position""",
+                (RowCallbackHandler) rs -> facts.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                        .add(new Problem.Fact(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5))),
+                projectId);
+        return facts;
+    }
+
     /**
      * Current recommendations of the project (v_recommendation_overview; merged duplicates left out, ADR 0034) with
      * their detail row, by primary problem; each filter is ignored when null.
@@ -527,9 +552,12 @@ public class AnalysisRepository {
         String type = rs.getString("type");
         Problem.NPlusOne n = null;
         Problem.FullScan f = null;
+        Problem.Generic g = null;
         if (Problem.N_PLUS_ONE.equals(type)) {
             n = new Problem.NPlusOne(rs.getString("parent_sql"), rs.getInt("repeat_max"),
                     rs.getDouble("repeat_median"), rs.getInt("affected_requests"));
+        } else if (!Problem.FULL_SCAN.equals(type)) {
+            g = new Problem.Generic(null, List.of()); // facts: see facts(projectId)
         } else {
             f = new Problem.FullScan(rs.getString("table_schema"), rs.getString("table_name"),
                     rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"),
@@ -538,7 +566,7 @@ public class AnalysisRepository {
         return new Problem(rs.getLong("id"), type, rs.getString("status"), rs.getString("endpoint"),
                 rs.getString("fingerprint"), rs.getString("statement_sql"), rs.getLong("calls"),
                 rs.getLong("total_duration_ns"), rs.getDouble("share_of_endpoint_time"),
-                location(rs, rs.findColumn("location_class")), n, f);
+                location(rs, rs.findColumn("location_class")), n, f, g);
     }
 
     private Recommendation recommendation(ResultSet rs) throws SQLException {

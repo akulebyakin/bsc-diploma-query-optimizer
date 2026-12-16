@@ -22,6 +22,7 @@
       "planRows" : 500.0,
       "filter" : "((last_name)::text ~~ 'a%'::text)"
     },
+    "facts" : [ ],
     "suggestions" : [ {
       "id" : 2,
       "problemId" : 1,
