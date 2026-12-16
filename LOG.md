@@ -1652,3 +1652,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: the above, `LOG.md`.
 - Next: the owner removes `attribution` from the required status checks of `main` (Settings, Branches); until then
   every pull request waits for a status nobody sets.
+
+## 2026-12-16 - coding role (check catalog, ADR 0050, defense scenario)
+- Level: Thesis and System. The owner asked for more checks than N+1 and full scan, a clear way to add them, the
+  role of the assistant, and a defense case where the platform finds real defects.
+- Done: `docs/checks/README.md` (18 checks: 2 existing, 7 for batch 1 from trace, plan and catalog, 6 for batch 2,
+  3 that need a collector change; a card per batch-1 check; checklist for a new check; assistant role), ADR 0050
+  (proposed: `RequestCheck`/`PlanCheck`/`CatalogCheck`, generic `problem_fact` evidence), `docs/checks/defense-scenario.md`
+  (PetClinic owner search: chatty page, N+1, count scan of a `Page`, prefix search, duplicate indexes from
+  `spring.sql.init.mode=always`; the "one query" fix expected to be rejected by the gate). Sources 22-32 added to
+  `docs/literature.md`, each opened on 2026-12-16. PetClinic facts checked against the pinned commit `66747e34`
+  (EAGER collections, `Page<Owner>`, page size 5, IDENTITY, unnamed indexes, `open-in-view=false`).
+- Not measured: every number in the scenario is from the spike or expected; section 4 of the scenario lists the run.
+- Next: implement batch 1 (ADR 0050) in a follow-up pull request; run the scenario and save the records.
+- Open questions: does the owner accept ADR 0050 option B (generic facts) for new checks?
