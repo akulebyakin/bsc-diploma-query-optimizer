@@ -1642,6 +1642,57 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
 - Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?
 
+## 2026-12-14 - coding role (dependency layer in the Java build stage, containerization review A1.2)
+- Review of the Containerization criterion (commit `ef1ca17`): item A1.2 only partly met, because
+  `docker/java-service.Dockerfile` copied the whole context before `./mvnw package` and had no dependency layer.
+- Fix: the build stage copies `mvnw`, `.mvn/` and the POM of every reactor module, runs `dependency:go-offline`
+  (reactor group excluded) and the package lifecycle on the POMs alone (go-offline misses plugin dependencies such as
+  the enforcer rules), then `COPY . .` and `./mvnw -o -pl $MODULE -am package`. `ARG MODULE` moved after the
+  dependency layer, so all four Java images share it. The Maven cache mount was removed: it would hide the layer's
+  `/root/.m2`. The proxy CA import is a small script used by the dependency step.
+- Tested locally (Colima, 4 CPUs): all four images build (`qopt-migrate` as `job`); after a one-line source change the
+  dependency layer is `CACHED`, nothing is downloaded, the `qopt-api` build takes 12.4 s; image runs as uid 10001.
+  Not tested: a build behind the TLS proxy, the CI runner build, a compose start with the new images.
+- Files: `docker/java-service.Dockerfile`, `docs/containerization/README.md`, `images.md`, `metrics.md`,
+  `docs/backend/deployment.md`, `LOG.md`.
+- Next: pull request; the `system` job of CI must build and start the images; answer the reviewer.
+- Open questions: none.
+
+## 2026-12-07 - coding role (demo account and synthetic data in production)
+- Recorded on 2026-12-14: the entry stayed uncommitted in a local branch; moved to a branch from `main` unchanged.
+- Level: System. The owner asked for an account that experts can use on https://qopt.kulebiakin.com, with demo data.
+- Account: `demo@qopt.kulebiakin.com` ("Demo Expert", account 2), roles `DEVELOPER`, `TECH_LEAD`, `DBA`, no
+  `ADMINISTRATOR`. Created with `POST /api/v1/users` (201) by a token of `qopt-scripts`: `QOPT_SCRIPTS_ACCOUNT_EMAIL`
+  was set to the administrator's e-mail in Coolify for the call and cleared again (ADR 0037); two deployments of the
+  pinned state (`b49f7d8`, images `26f8d3b327a8`), both `finished`, about 2.5 minutes each, smoke check passed after
+  each. After the second one the scripts token gets 401 again. The temporary password is in
+  `private/demo-account-password.txt` (git-ignored); Keycloak asks for a new one at the first sign-in.
+- Data: `docs/database/sql/20_test_data.sql` loaded with `psql` as `app_admin` in one transaction (owner's decision;
+  the file and `qopt-migrate/README.md` say it is not meant for a real installation). Not through the profile `demo`:
+  the compose file has no switch for it, and a repeatable migration recorded once would be missing for every later
+  run of `qopt-migrate`. Before: 0 projects, 2 users, 0 problems; after: 3 projects, 8 users, 5 problems, 5
+  recommendations, 5 verifications, 1406 statements. Dump taken before the load:
+  `/srv/qopt/backups/qopt-before-demo-data-20261207.dump` on the VM. SSH through a temporary firewall rule for one
+  address, removed again (port 22 is open only to the Coolify host).
+- Checked through the public API as the administrator: three projects listed; for `petclinic-demo` endpoints (4),
+  suggestions (2), verifications (2) answer 200. The problem list with the default period (24 hours) is empty: the
+  detections are dated 2026-11-20 and 2026-11-21. Not checked: the list with the period of 30 days, a sign-in as the
+  demo account, any page of the SPA with these data.
+- Limits of this demonstration: every number is made up and must not be shown as a result; six fictional users
+  (`example.org`, one with `ADMINISTRATOR`, none with a Keycloak account) are in the user list; no snapshot file
+  exists on the VM, so a new verification fails; the problems leave the 30-day list after 2026-12-20; the account is
+  shared, so decisions of one expert are seen by the next.
+- Files: `docs/backend/deployment.md` (section 11.8), `LOG.md`.
+- Next: owner signs in once as the demo account and sets its password; replace the synthetic set by an ingest from
+  PetClinic with a snapshot on the VM (11.2 step 4), which gives current dates and real figures.
+- Open questions: should the test data use dates relative to the load, so that a demonstration does not expire?
+## 2026-12-16 - coding role (SpotBugs 4.10 findings in the dependency update)
+- Done: the Maven group update (pull request 288) raises SpotBugs to 4.10.5, which reports five new findings; all
+  fixed in code, no exclusions. `SnapshotDatabase`: host config of the container may be null, and the analysis copy is
+  guarded by a private lock instead of the instance monitor. `AssistantRepository.insert`, `CurrentUserJpaTransactionManager`
+  and `ProblemSecurityHandlers.write`: nullable return values checked. Fast PR build (`verify`, unit tests,
+  Checkstyle, SpotBugs, JDK 25) passes locally.
+- Files: the four classes above, `LOG.md`.
 ## 2026-12-16 - coding role (attribution check removed)
 - Done: on the owner's request the rule against attribution to AI tools is dropped and its check removed. Deleted
   `.github/workflows/attribution.yml`, `scripts/ci/check_attribution.py` and its tests; ADR 0039 marked withdrawn.

@@ -24,8 +24,9 @@ packages are public since the first deployment on 2026-12-07 (`deployment.md` se
 One Dockerfile for the four Spring Boot modules (build argument `MODULE`), so all four are built and hardened the same
 way ([`deployment.md`](../backend/deployment.md) section 2 has the details).
 
-- **Build stage** `eclipse-temurin:25.0.5.1_2-jdk` (Ubuntu): `./mvnw -pl $MODULE -am -DskipTests package` with a
-  BuildKit cache mount on `/root/.m2`; tests run in CI, not in the image build. The executable jar is split with
+- **Build stage** `eclipse-temurin:25.0.5.1_2-jdk` (Ubuntu): first the Maven wrapper and all POMs with the
+  dependencies downloaded (`dependency:go-offline`, then the package lifecycle on the POMs alone), then the sources and
+  `./mvnw -o -pl $MODULE -am -DskipTests package`; tests run in CI, not in the image build. The executable jar is split with
   `java -Djarmode=tools -jar app.jar extract --layers`.
 - **Runtime base: Temurin 25 JRE on Alpine.** Why: Java 25 is the platform's JDK (CONTEXT.md); the JRE leaves out the
   compiler and tools, Alpine keeps the operating system small, and Eclipse Temurin is an official Docker image with
@@ -36,7 +37,9 @@ way ([`deployment.md`](../backend/deployment.md) section 2 has the details).
   2. Spring Boot layers copied from the least to the most frequently changed (`dependencies`, `spring-boot-loader`,
      `snapshot-dependencies`, `application`): after a code change only the last layer is new, so a push or pull moves
      only that layer.
-  3. Maven repository in a cache mount, not in a layer: dependencies are downloaded once per build host.
+  3. Dependency layer in the build stage: it depends only on the POMs and the wrapper, so a source change reuses it
+     and downloads nothing; the build after it runs offline, so a dependency missing from the layer fails the build.
+     The Maven repository stays in the build stage and never reaches the runtime image.
   4. Heap as 50 % of the container limit (`-XX:MaxRAMPercentage=50.0`), `-XX:+ExitOnOutOfMemoryError` so that compose
      restarts a broken JVM instead of keeping it alive (B17 load test, `docs/testing/load/README.md`).
   5. Non-root user `qopt` (uid/gid 10001), no login shell, no home directory.

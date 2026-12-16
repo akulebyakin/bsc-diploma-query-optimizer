@@ -22,8 +22,9 @@ deployment and runbook (B16).
 
 ## 2. Java image (`docker/java-service.Dockerfile`)
 
-- **Build stage** `eclipse-temurin:25.0.5.1_2-jdk`: `./mvnw -pl $MODULE -am -DskipTests package` with a BuildKit
-  cache on `/root/.m2` (tests run in CI).
+- **Build stage** `eclipse-temurin:25.0.5.1_2-jdk`: a dependency layer (wrapper and all POMs, `dependency:go-offline`
+  and the package lifecycle on the POMs alone), then the sources and `./mvnw -o -pl $MODULE -am -DskipTests package`
+  (tests run in CI). A module added to the reactor needs its POM copied in the dependency layer.
 - **Jar**: `qopt-migrate` writes its executable jar with classifier `exec`; the Dockerfile takes `*-exec.jar` or else
   the single repackaged jar, and fails unless it finds exactly one.
 - **Layers**: `java -Djarmode=tools -jar app.jar extract --layers`; a code change replaces only the application layer
@@ -543,3 +544,11 @@ bash /srv/qopt/live-demo/bin/live-demo-server.sh stop
 - `stop` removes the container and the key file. The project and its statements stay; nothing in the platform
   depends on the container.
 - Growth: about 36 000 rows of `statement_event` per day. Stop it after the review.
+
+### 11.10 Demo account and data (2026-12-07)
+For the experts: account `demo@qopt.kulebiakin.com` with the roles `DEVELOPER`,
+`TECH_LEAD` and `DBA`, added with `POST /api/v1/users`; the synthetic set `docs/database/sql/20_test_data.sql`
+(`docs/database/test-data.md`) loaded with `psql` as `app_admin`, not through the profile `demo`. The figures are made
+up, not measured. No snapshot file exists on the VM, so a new verification fails; the detections are dated
+2026-11-20 and 2026-11-21, so the problem list shows them only with the period of 30 days and until 2026-12-20. A dump
+taken before the load is in `/srv/qopt/backups/` on the VM. Not checked: a sign-in as this account.

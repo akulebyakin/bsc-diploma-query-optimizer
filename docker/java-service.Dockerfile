@@ -15,27 +15,64 @@ ARG JDK_IMAGE=eclipse-temurin:25.0.5.1_2-jdk
 ARG JRE_IMAGE=eclipse-temurin:25.0.5.1_2-jre-alpine
 
 FROM ${JDK_IMAGE} AS build
-ARG MODULE
 ARG MAVEN_OPTS=""
 WORKDIR /src
+# Behind a TLS-intercepting proxy: trusts the proxy CA from the build secret (system store and JDK cacerts) for the
+# Maven steps below. The build stage is not part of the runtime image.
+COPY --chmod=755 <<'EOF' /usr/local/bin/trust-extra-ca
+#!/bin/sh
+set -eu
+[ -s /run/secrets/extra_ca ] || exit 0
+cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates >/dev/null
+awk '/BEGIN CERTIFICATE/{n++} n{print > ("/tmp/extra-ca-" n ".pem")}' /run/secrets/extra_ca
+for c in /tmp/extra-ca-*.pem; do
+  keytool -importcert -noprompt -cacerts -storepass changeit -alias "$(basename "$c" .pem)" -file "$c" >/dev/null
+done
+rm -f /tmp/extra-ca-*.pem
+EOF
+# Layer 1, dependencies: the Maven wrapper and the POM of every reactor module, then every dependency and plugin of
+# the reactor downloaded into /root/.m2. This layer is rebuilt only when a POM or the wrapper changes; a source
+# change reuses it from the layer cache, also on a CI runner without a BuildKit cache mount. The layer is shared by
+# all modules because MODULE is declared only after it. A module added to the reactor must be added here too, or
+# Maven stops with "Child module ... does not exist".
+COPY mvnw ./
+COPY .mvn/ .mvn/
+COPY pom.xml ./
+COPY qopt-protocol/pom.xml qopt-protocol/
+COPY qopt-collector-core/pom.xml qopt-collector-core/
+COPY qopt-spring-boot3-starter/pom.xml qopt-spring-boot3-starter/
+COPY qopt-spring-boot4-starter/pom.xml qopt-spring-boot4-starter/
+COPY qopt-verdict/pom.xml qopt-verdict/
+COPY qopt-replay/pom.xml qopt-replay/
+COPY qopt-scenario/pom.xml qopt-scenario/
+COPY qopt-service-commons/pom.xml qopt-service-commons/
+COPY qopt-migrate/pom.xml qopt-migrate/
+COPY qopt-ingest/pom.xml qopt-ingest/
+COPY qopt-api/pom.xml qopt-api/
+COPY qopt-worker/pom.xml qopt-worker/
+COPY qopt-coverage/pom.xml qopt-coverage/
+# go-offline fetches the declared dependencies and plugins (the reactor's own modules are not downloadable yet, so
+# they are excluded by group id); it misses the dependencies that plugins declare or resolve while they run (e.g.
+# the enforcer rules), so the package lifecycle then runs once on the POMs alone, without sources and without the
+# Spring Boot repackaging, which needs a main class. Its empty output is removed.
+RUN --mount=type=secret,id=extra_ca,required=false \
+    set -eu; \
+    trust-extra-ca; \
+    ./mvnw -B -ntp dependency:go-offline -DexcludeGroupIds=io.github.akulebyakin.qopt; \
+    ./mvnw -B -ntp -q -DskipTests -Dspring-boot.repackage.skip=true package; \
+    rm -rf target */target
+# Layer 2, sources: everything else of the filtered context (.dockerignore), then the build of one module offline
+# (-o), so a missing dependency fails the build instead of being downloaded into this layer unseen.
 COPY . .
+ARG MODULE
 # qopt-migrate keeps its plain jar as the main artifact and puts the executable jar under the classifier "exec"
 # (other modules depend on its migrations); the services repackage their main jar. Either way exactly one executable
 # jar is taken and split into the layers of Spring Boot (dependencies, loader, snapshot dependencies, application).
-RUN --mount=type=cache,target=/root/.m2 \
-    --mount=type=secret,id=extra_ca,required=false \
-    set -eu; \
+RUN set -eu; \
     if [ -z "${MODULE:-}" ] || [ ! -f "${MODULE}/pom.xml" ]; then \
       echo "build argument MODULE must name a Maven module, got '${MODULE:-}'" >&2; exit 1; \
     fi; \
-    if [ -s /run/secrets/extra_ca ]; then \
-      cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates >/dev/null; \
-      awk '/BEGIN CERTIFICATE/{n++} n{print > ("/tmp/extra-ca-" n ".pem")}' /run/secrets/extra_ca; \
-      for c in /tmp/extra-ca-*.pem; do \
-        keytool -importcert -noprompt -cacerts -storepass changeit -alias "$(basename "$c" .pem)" -file "$c" >/dev/null; \
-      done; \
-    fi; \
-    ./mvnw -B -ntp -pl "${MODULE}" -am -DskipTests package; \
+    ./mvnw -B -ntp -o -pl "${MODULE}" -am -DskipTests package; \
     jar="$(ls "${MODULE}"/target/*-exec.jar 2>/dev/null || true)"; \
     if [ -z "${jar}" ]; then \
       jar="$(ls "${MODULE}"/target/*.jar | grep -v -e '-sources\.jar$' -e '-javadoc\.jar$' -e '-tests\.jar$' -e '-plain\.jar$')"; \
