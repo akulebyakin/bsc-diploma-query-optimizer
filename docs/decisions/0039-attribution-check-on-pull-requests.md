@@ -1,6 +1,7 @@
 # ADR 0039: Attribution check on pull requests
 
-- Status: accepted (owner's request of 2026-11-30; the owner reviews it with the pull request)
+- Status: withdrawn on 2026-12-16 at the owner's request. The rule against AI attribution is dropped, and the
+  workflow, script and tests are removed. The text below is kept as history.
 - Date: 2026-11-30
 - Enforces: AGENTS.md, "Commits and branches" (no attribution to AI tools in commits, pull requests, code,
   comments, documentation, logs)
