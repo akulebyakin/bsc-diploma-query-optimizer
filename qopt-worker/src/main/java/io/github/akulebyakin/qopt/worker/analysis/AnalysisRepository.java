@@ -481,6 +481,22 @@ public class AnalysisRepository {
      * null. Ordered by endpoint, then share of time.
      */
     public List<Problem> problems(long projectId, String endpoint, String type, String status) {
+        List<Problem> problems = problemRows(projectId, endpoint, type, status);
+        if (problems.stream().noneMatch(p -> p.generic() != null)) {
+            return problems;
+        }
+        // facts of the checks of the catalog (ADR 0050) are rows of their own, read in one query
+        Map<Long, List<Problem.Fact>> facts = facts(projectId);
+        List<Problem> withFacts = new ArrayList<>(problems.size());
+        for (Problem p : problems) {
+            withFacts.add(p.generic() == null ? p : new Problem(p.id(), p.type(), p.status(), p.endpoint(),
+                    p.fingerprint(), p.statementSql(), p.calls(), p.totalDurationNanos(), p.shareOfEndpointTime(),
+                    p.location(), null, null, new Problem.Generic(null, facts.getOrDefault(p.id(), List.of()))));
+        }
+        return withFacts;
+    }
+
+    private List<Problem> problemRows(long projectId, String endpoint, String type, String status) {
         // v_problem_list (V11): latest detection, endpoint, fingerprint text, location; evidence of that detection
         return jdbc.query("""
                 SELECT v.problem_id AS id, v.type, v.status, v.endpoint, f.fingerprint, v.statement_sql,
@@ -557,7 +573,8 @@ public class AnalysisRepository {
             n = new Problem.NPlusOne(rs.getString("parent_sql"), rs.getInt("repeat_max"),
                     rs.getDouble("repeat_median"), rs.getInt("affected_requests"));
         } else if (!Problem.FULL_SCAN.equals(type)) {
-            g = new Problem.Generic(null, List.of()); // facts: see facts(projectId)
+            // facts are added by problems(); the subject is not stored, it is part of problem_key
+            g = new Problem.Generic(null, List.of());
         } else {
             f = new Problem.FullScan(rs.getString("table_schema"), rs.getString("table_name"),
                     rs.getDouble("table_rows"), rs.getDouble("plan_rows"), rs.getString("scan_filter"),

@@ -68,7 +68,8 @@ class WorkloadMigrationIT extends AbstractWorkerIT {
         AnalysisRepository reference = readModelAsOwner();
         List<String> expectedProblems = problems(reference, projectId);
         List<String> expectedRecommendations = recommendations(reference, projectId);
-        assertThat(expectedProblems).hasSize(3);
+        // N+1, two full scans and the chatty owner list (CHATTY_REQUEST, ADR 0050)
+        assertThat(expectedProblems).hasSize(4);
 
         // a separate database at V6 with the same batches stored the way V3/V4 stored them
         String url = createPlatformDatabase("qopt_from_v6");
@@ -127,7 +128,7 @@ class WorkloadMigrationIT extends AbstractWorkerIT {
         return repo.problems(projectId, null, null, null).stream()
                 .map(p -> new Problem(null, p.type(), p.status(), p.endpoint(), p.fingerprint(), p.statementSql(),
                         p.calls(), p.totalDurationNanos(), p.shareOfEndpointTime(), p.location(), p.nPlusOne(),
-                        p.fullScan()).toString())
+                        p.fullScan(), p.generic()).toString())
                 .sorted().toList();
     }
 

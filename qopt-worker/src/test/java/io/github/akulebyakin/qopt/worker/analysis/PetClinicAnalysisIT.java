@@ -45,6 +45,9 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
         registry.add("qopt.analysis.jdbc-url", () -> ANALYSIS_URL);
         registry.add("qopt.analysis.username", AbstractWorkerIT::databaseUser);
         registry.add("qopt.analysis.password", AbstractWorkerIT::databasePassword);
+        // the counts below are those of the two original detectors; the checks of the catalog (ADR 0050) on the
+        // same spike are checked by CatalogChecksIT
+        registry.add("qopt.analysis.checks.enabled", () -> "false");
     }
 
     static final String INDEX_DDL = "CREATE INDEX \"qopt_owners_last_name_pattern_idx\" ON \"public\".\"owners\""
