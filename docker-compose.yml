@@ -367,6 +367,9 @@ services:
   # the Docker socket (the only service with it; stated security limitation, ADR 0025). No public endpoint.
   qopt-worker:
     <<: *java-service
+    # writable root file system: with read_only the analysis never finished in the system test (ci on 1c6c2a3);
+    # the Docker client of the replay (JNA, Testcontainers) is the suspect, not yet pinned down
+    read_only: false
     image: ${QOPT_IMAGE_PREFIX:-}qopt-worker:${QOPT_IMAGE_TAG:-dev}
     networks: [backend, data, observability]
     build:
