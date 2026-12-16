@@ -2,5 +2,66 @@
   "case": "typical-06-general-sql",
   "kind": "typical",
   "title": "General SQL question that needs no tool",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:14:29.074Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {},
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 122,
+      "response": {
+        "id": "71ae5d4f-59ec-494b-9beb-5c7429848a4a",
+        "projectId": 1,
+        "problemId": null,
+        "createdAt": "2026-12-16T18:14:20.026736606Z",
+        "expiresAt": "2026-12-17T18:14:20.028655461Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/71ae5d4f-59ec-494b-9beb-5c7429848a4a/messages",
+      "request": {
+        "text": "What is the difference between an index scan and an index-only scan in PostgreSQL?"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1124,
+      "response": {
+        "question": {
+          "id": "cd02ea82-a50c-4b0a-bd65-b7c9714d5df1",
+          "role": "USER",
+          "text": "What is the difference between an index scan and an index-only scan in PostgreSQL?",
+          "createdAt": "2026-12-16T18:14:28.159132175Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "ee44aad1-013e-4dfd-92a4-598b2bc15d89",
+          "role": "ASSISTANT",
+          "text": "An **index scan** uses an index to locate the matching rows by their physical table pointers (TIDs), and then fetches the actual row data (tuples) from the table pages on disk to check visibility and read the requested columns.\n\nAn **index-only scan**, by contrast, retrieves the requested data directly and entirely from the index itself without visiting the table pages. This is possible only when all columns needed by the query are present in the index (either as indexed columns or via `INCLUDE` clauses) and the visibility map confirms that the underlying table pages are entirely visible. This avoids random I/O to the table data, making it faster.",
+          "createdAt": "2026-12-16T18:14:29.108868759Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [],
+            "refs": [],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 1269,
+            "outputTokens": 132,
+            "latencyMs": 953,
+            "traceId": "8dcb11a6661a271ae5089254b19dcbdc"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }

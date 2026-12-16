@@ -2,5 +2,75 @@
   "case": "typical-01-explain-full-scan",
   "kind": "typical",
   "title": "Explain a full table scan (template)",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:13:33.533Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {
+        "problemId": 1
+      },
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 211,
+      "response": {
+        "id": "fa467579-0842-4b1a-97b6-e5e0e5388ce9",
+        "projectId": 1,
+        "problemId": 1,
+        "createdAt": "2026-12-16T18:13:24.117021943Z",
+        "expiresAt": "2026-12-17T18:13:24.137322593Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/fa467579-0842-4b1a-97b6-e5e0e5388ce9/messages",
+      "request": {
+        "template": "EXPLAIN_FULL_SCAN",
+        "language": "EN"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 2427,
+      "response": {
+        "question": {
+          "id": "1724b475-73b3-46e4-9284-b856a01a8a54",
+          "role": "USER",
+          "text": "Explain problem 1, a full table scan. Read it with get_problem. Say which table is scanned, how many rows the planner expects to read and to return, and why that is slow for this statement. If the platform proposed no index, explain its reason (noSuggestionReason). If there is a suggestion, say what it changes and what its latest verification says; if it was never verified, say that its effect is not measured yet.",
+          "createdAt": "2026-12-16T18:13:31.299640491Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false,
+          "template": "EXPLAIN_FULL_SCAN"
+        },
+        "answer": {
+          "id": "bd2cf8c6-1ce0-4e8a-9597-59506544a0cb",
+          "role": "ASSISTANT",
+          "text": "Problem 1 is a full table scan on the `owners` table (`SELECT o.id,o.first_name,o.last_name FROM owners o WHERE o.last_name LIKE ? ESCAPE ?`) called from `OwnerController.processFindForm()`.\n\n- **Table scanned:** `owners`\n- **Rows expected to read:** 100,010\n- **Rows expected to return:** 500\n- **Why it is slow:** The database has to scan every single row in the large `owners` table to check the `last_name` condition because there is no suitable index for the `LIKE` prefix search.\n\nThe platform proposed suggestion 2, which creates a specialized index for prefix searches:\n```sql\nCREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops);\n```\n\nVerification 2 measured this change and reported the verdict **IMPROVES** with a speedup ratio of approximately 8.12.",
+          "createdAt": "2026-12-16T18:13:33.553401841Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_problem"
+            ],
+            "refs": [
+              "problem:1",
+              "suggestion:2"
+            ],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 3044,
+            "outputTokens": 228,
+            "latencyMs": 2281,
+            "traceId": "e72bd37952f97a402708e42bec9b121d"
+          },
+          "containsSql": true,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }

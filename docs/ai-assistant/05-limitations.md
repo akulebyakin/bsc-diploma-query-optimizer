@@ -1,9 +1,13 @@
 # 05. Limitations
 
 ## Not measured
-- **No run with a real model.** Answer quality, refusal behaviour for off-topic and "drop the table" requests, the
-  language of answers, latency, tokens and cost of a real model are unknown. Everything automated uses a scripted test
-  double. A real run is described in [09-evidence.md](09-evidence.md).
+- **Small real-model sample.** 14 dialog cases ran once each with the real model in production on 2026-12-16
+  ([dialogs/review.md](dialogs/review.md)); latency was measured for one user and 10 messages
+  ([08-benchmarks.md](08-benchmarks.md)). Behaviour under load, the variation between runs and the forced provider
+  failure in production are not measured. Everything automated uses a scripted test double.
+- **Answers can be wrong in details.** One of 8 fact-stating answers gave a wrong count (typical-02). The label
+  "Generated, not tested" and the sources on every answer are the mitigation; nothing checks the numbers in an
+  answer against the tool results.
 - **Real providers.** The client follows the OpenAI chat-completions protocol and is tested against a local HTTP
   server that speaks it. Differences in a real provider's tool-calling format, such as Gemini's compatibility layer,
   are possible and untested.
@@ -45,6 +49,5 @@
   refused messages costs nothing at a provider but is also not throttled. It is visible in
   `qopt_assistant_rejected_total`.
 - **The static demo** has no server: the panel only says that the assistant is unavailable there.
-- **One dialog with a real model.** Production runs on one provider (Gemini) with no fallback. After the client
-  fix of 2026-12-07 one dialog completed ([deployment.md](deployment.md)); answer quality, the other tools and
-  Russian are not checked.
+- **One provider.** Production runs on one provider (Gemini) with no fallback; an outage of that vendor stops the
+  chat.
