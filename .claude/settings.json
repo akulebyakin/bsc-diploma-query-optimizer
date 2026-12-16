@@ -1,9 +1,4 @@
 {
-  "attribution": {
-    "commit": "",
-    "pr": "",
-    "sessionUrl": false
-  },
   "env": {
     "GIT_AUTHOR_NAME": "Andrei Kulebiakin",
     "GIT_AUTHOR_EMAIL": "46869924+akulebyakin@users.noreply.github.com",
