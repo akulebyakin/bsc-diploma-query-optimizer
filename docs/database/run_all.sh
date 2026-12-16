@@ -49,6 +49,9 @@ for service in "qopt_api:$QOPT_DB_API_PASSWORD" "qopt_ingest:$QOPT_DB_INGEST_PAS
   echo "== 93 service role checks (${service%%:*})"
   as_service "${service%%:*}" "${service#*:}" -f 93_check_service_roles.sql 2>&1 | grep -E 'ok |ERROR' | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  //'
 done
+echo "== demo dates refresh (app_admin, scripts/demo/refresh-demo-dates.sql)"
+as_admin -f ../../../scripts/demo/refresh-demo-dates.sql > /dev/null 2>&1
+as_admin -c "DO \$\$ BEGIN IF (SELECT count(*) FROM v_problem_list v JOIN project p ON p.id = v.project_id WHERE p.name = 'petclinic-demo' AND v.status = 'OPEN' AND v.last_detected_at >= now() - interval '24 hours' AND v.last_detected_at <= now()) <> 2 OR EXISTS (SELECT 1 FROM statement_event WHERE started_at > now()) THEN RAISE EXCEPTION 'demo dates refresh: petclinic-demo does not show 2 open problems of the last 24 hours'; END IF; RAISE NOTICE 'ok demo dates refresh'; END \$\$" 2>&1 | grep -E 'ok |ERROR' | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  //;s/^NOTICE:  //'
 echo "== row counts"
 as_admin -c "SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I', table_name), false, true, '')))[1]::text::int AS rows FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name"
 echo "ALL CHECKS PASSED"
