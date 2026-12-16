@@ -10,8 +10,10 @@ import styles from './ProblemsTable.module.css';
 interface Props {
   items: ProblemSummary[];
   selectedId: number | null;
-  /** Narrow layout while the detail pane is open: place in code under the title, no status column (5.5). */
+  /** Narrow layout while the detail pane is open: place in code under the title instead of its own column (5.5). */
   compact: boolean;
+  /** The status column is shown only when the list mixes statuses ("All"); otherwise the status tab names it. */
+  showStatus: boolean;
   sort: ProblemFilters['sort'];
   order: ProblemFilters['order'];
   hrefFor: (id: number) => string;
@@ -23,6 +25,7 @@ const Row = memo(function Row({
   p,
   selected,
   compact,
+  showStatus,
   href,
   onOpen,
   onKey,
@@ -30,6 +33,7 @@ const Row = memo(function Row({
   p: ProblemSummary;
   selected: boolean;
   compact: boolean;
+  showStatus: boolean;
   href: string;
   onOpen: (id: number) => void;
   onKey: (e: KeyboardEvent<HTMLTableRowElement>, id: number) => void;
@@ -42,18 +46,18 @@ const Row = memo(function Row({
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
     >
-      <td data-label="Type">
-        <ProblemTypeChip type={p.type} />
-      </td>
       <td className={styles.problem}>
-        <Link
-          className={tableStyles.rowLink}
-          to={href}
-          onClick={(e) => e.stopPropagation()}
-          aria-current={selected ? 'true' : undefined}
-        >
-          {p.title}
-        </Link>
+        <span className={styles.titleLine}>
+          <ProblemTypeChip type={p.type} />
+          <Link
+            className={tableStyles.rowLink}
+            to={href}
+            onClick={(e) => e.stopPropagation()}
+            aria-current={selected ? 'true' : undefined}
+          >
+            {p.title}
+          </Link>
+        </span>
         <span className={compact ? tableStyles.code : styles.summary}>
           {compact ? p.placeInCode : p.summary}
         </span>
@@ -69,17 +73,27 @@ const Row = memo(function Row({
       <td className={tableStyles.num} data-label="Share of time">
         <ShareBar share={p.shareOfTime} />
       </td>
-      {compact ? null : (
+      {showStatus ? (
         <td data-label="Status">
           <ProblemStatusChip status={p.status} />
         </td>
-      )}
+      ) : null}
     </tr>
   );
 });
 
 /** SCR-05 table: whole row opens the problem; the title is the link for keyboard users; Up/Down step through rows. */
-export function ProblemsTable({ items, selectedId, compact, sort, order, hrefFor, onOpen, onSort }: Props) {
+export function ProblemsTable({
+  items,
+  selectedId,
+  compact,
+  showStatus,
+  sort,
+  order,
+  hrefFor,
+  onOpen,
+  onSort,
+}: Props) {
   const onKey = useCallback(
     (e: KeyboardEvent<HTMLTableRowElement>, id: number) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -99,7 +113,6 @@ export function ProblemsTable({ items, selectedId, compact, sort, order, hrefFor
     <Table caption="Problems, sorted by the chosen column" stack>
       <thead>
         <tr>
-          <th scope="col">Type</th>
           <th scope="col">Problem</th>
           {compact ? null : <th scope="col">Place in code</th>}
           <SortHeader
@@ -116,7 +129,7 @@ export function ProblemsTable({ items, selectedId, compact, sort, order, hrefFor
             direction={order}
             onSort={() => onSort('share')}
           />
-          {compact ? null : <th scope="col">Status</th>}
+          {showStatus ? <th scope="col">Status</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -126,6 +139,7 @@ export function ProblemsTable({ items, selectedId, compact, sort, order, hrefFor
             p={p}
             selected={p.id === selectedId}
             compact={compact}
+            showStatus={showStatus}
             href={hrefFor(p.id)}
             onOpen={onOpen}
             onKey={onKey}

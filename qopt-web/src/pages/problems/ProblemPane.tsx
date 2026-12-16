@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip, useProblem } from '@/entities/problem';
 import { useProjectId } from '@/entities/project';
+import { AskAssistantButton } from '@/features/ask-assistant';
 import { serverErrorReference } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { useDevice } from '@/shared/lib/device';
@@ -54,6 +55,14 @@ export function ProblemPane() {
           <span />
         )}
         <span>
+          {problem.data ? (
+            <AskAssistantButton
+              projectId={projectId}
+              problemId={problem.data.id}
+              problemType={problem.data.type}
+              iconOnly
+            />
+          ) : null}
           <IconButton
             icon="external-link"
             label="Open full page"
@@ -72,6 +81,7 @@ export function ProblemPane() {
           projectId={projectId}
           headingLevel={2}
           showChips={false}
+          showAssistant={false}
           split={device.panes === 3}
         />
       ) : problem.isError ? (

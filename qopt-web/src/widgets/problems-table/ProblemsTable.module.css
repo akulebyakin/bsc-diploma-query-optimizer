@@ -8,3 +8,10 @@
 .summary {
   color: var(--color-text-secondary);
 }
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}

@@ -1641,3 +1641,25 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `scripts/ci/prune-runner-docker.sh`, `.github/workflows/ci.yml`, `docs/cicd/README.md`, `LOG.md`.
 - Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
 - Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?
+
+## 2026-12-16 - coding role (UI polish of Problems and Verification result)
+- The owner approved mockups of a lighter UI that keeps the reviewed design: less text, no repeated chips, readable
+  charts on phones. Implemented in `qopt-web`:
+  - SCR-05: shorter subtitle ("Spring PetClinic · last 24 hours"); the status filter is a row of segments with counts
+    in the page header (Open / No longer found / All); the Status column shows only for "All"; the type chip sits
+    next to the title instead of its own column. On phones the Endpoint, Type and Period selects are one row that
+    scrolls sideways.
+  - SCR-06: the N+1 numbers are one sentence ("14 of 21 queries in one request repeat the same statement"); the
+    detection threshold is no longer shown; in the pane the AI assistant is an icon next to "Open full page";
+    a suggestion with a verdict no longer also shows "Tested".
+  - SCR-09: the verdict and the four numbers are one strip above the charts (two by two on phones); the decision
+    panel shows only the status chip, not the verdict again; the subtitle is shorter; the certainty chart draws at
+    the card's width, so its labels keep their size on phones (about 6 px before).
+- Checks: unit tests 554 passed, e2e (chromium) 37 passed, e2e/adaptive layout, zoom and accessibility 168 passed;
+  the 24 reference images of `visual.spec.ts` were made again in the Playwright container.
+- Not done: counts in the side menu (from the mockup) would need extra requests on every page.
+- Files: `qopt-web/src/...` (pages problems and verification, widgets problems-table, problem-details,
+  verification-result, features filter-problems, decide-suggestion, ask-assistant, shared SegmentedControl),
+  `qopt-web/e2e/pages/`, `qopt-web/e2e/__screenshots__/`, `LOG.md`.
+- Next: the owner reviews the pull request; screenshots in `docs/adaptive-ui/screenshots/` still show the old look.
+- Open questions: none.

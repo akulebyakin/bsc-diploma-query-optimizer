@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { can, useCurrentUser } from '@/entities/session';
-import { SuggestionStatusChip, useDecide, VerdictChip } from '@/entities/suggestion';
+import { SuggestionStatusChip, useDecide } from '@/entities/suggestion';
 import { isApiError, type Suggestion, type Verdict } from '@/shared/api';
 import { C, ERR, I, S } from '@/shared/config/messages';
 import { formatDateTime, formatTime } from '@/shared/lib/format';
@@ -89,9 +89,9 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
       <h2 id="decision-title" className={styles.title}>
         Decision
       </h2>
+      {/* The verdict stands in the summary strip above; here only the state of the decision. */}
       <span className={styles.chips}>
         <SuggestionStatusChip status={suggestion.status} />
-        <VerdictChip verdict={verdict} />
       </span>
       {conflict ? <Banner tone="error">{conflict}</Banner> : null}
       {mayDecide ? (

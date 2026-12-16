@@ -49,7 +49,8 @@ export function SuggestionCard({
       <div className={styles.suggestionFoot}>
         <span className={styles.chips}>
           {s.verdict ? <VerdictChip verdict={s.verdict} /> : null}
-          <SuggestionStatusChip status={s.status} />
+          {/* "Tested" next to a verdict says nothing new; decisions and "Not tested" still show. */}
+          {s.verdict && s.status === 'VERIFIED' ? null : <SuggestionStatusChip status={s.status} />}
         </span>
         <span className={styles.actions}>
           {tested && s.lastVerificationId ? (

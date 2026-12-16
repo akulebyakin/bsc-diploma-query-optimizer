@@ -8,7 +8,7 @@ import {
   type ProblemFilters,
 } from '@/entities/problem';
 import { useProject, useProjectId } from '@/entities/project';
-import { FilterBar, useProblemFilters } from '@/features/filter-problems';
+import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { useDevice } from '@/shared/lib/device';
@@ -17,6 +17,12 @@ import { Banner, Button, ButtonLink, EmptyState, InlineError, PageHeader, Skelet
 import { ProblemsTable } from '@/widgets/problems-table';
 import { ProblemFullPage } from './ProblemPane';
 import styles from './ProblemsPage.module.css';
+
+const PERIOD_LABEL: Record<ProblemFilters['period'], string> = {
+  '24h': '24 hours',
+  '7d': '7 days',
+  '30d': '30 days',
+};
 
 /** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane when there is room (D19). */
 export function ProblemsPage() {
@@ -45,6 +51,14 @@ export function ProblemsPage() {
     () => applyProblemFilters(problems.data?.items ?? [], filters),
     [problems.data, filters],
   );
+  // Counts for the status segments: every other filter applies, so the numbers match what a click shows.
+  const counts = useMemo(() => {
+    const items = problems.data?.items;
+    if (!items) return undefined;
+    const count = (status: ProblemFilters['status']) =>
+      applyProblemFilters(items, { ...filters, status }).length;
+    return { OPEN: count('OPEN'), NOT_DETECTED: count('NOT_DETECTED'), ALL: count('ALL') };
+  }, [problems.data, filters]);
   const query = search ? `?${search}` : '';
   const hrefFor = useCallback((id: number) => `${paths.problem(projectId, id)}${query}`, [projectId, query]);
   const open = useCallback((id: number) => void navigate(hrefFor(id)), [navigate, hrefFor]);
@@ -92,6 +106,7 @@ export function ProblemsPage() {
         items={visible}
         selectedId={selectedId}
         compact={selectedId !== null}
+        showStatus={filters.status === 'ALL'}
         sort={filters.sort}
         order={filters.order}
         hrefFor={hrefFor}
@@ -105,7 +120,10 @@ export function ProblemsPage() {
     <>
       <PageHeader
         title="Problems"
-        subtitle={`Found in queries collected in the last ${filters.period === '24h' ? '24 hours' : filters.period === '7d' ? '7 days' : '30 days'}${project.data ? ` in ${project.data.name}` : ''}`}
+        subtitle={[project.data?.name, `last ${PERIOD_LABEL[filters.period]}`].filter(Boolean).join(' · ')}
+        actions={
+          <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
+        }
       />
       {data?.fullScanSkipped ? (
         <Banner tone="info">

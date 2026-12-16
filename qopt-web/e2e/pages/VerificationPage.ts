@@ -18,7 +18,9 @@ export class VerificationPage {
   constructor(readonly page: Page) {
     this.resultHeading = page.getByRole('heading', { level: 1, name: 'Verification result' });
     this.progressHeading = page.getByRole('heading', { level: 1, name: 'Verification progress' });
-    this.summary = page.getByRole('complementary', { name: 'Summary and decision' });
+    this.summary = page
+      .getByRole('region', { name: 'Summary' })
+      .or(page.getByRole('complementary', { name: 'Decision and next steps' }));
     this.decision = page.getByRole('region', { name: 'Decision' });
     this.accept = this.decision.getByRole('button', { name: 'Accept' });
     this.reject = this.decision.getByRole('button', { name: 'Reject' });
@@ -34,7 +36,7 @@ export class VerificationPage {
     await this.page.goto(`/projects/${projectId}/verifications/${verificationId}`);
   }
 
-  /** Text inside the summary column (verdict, sentence, metrics, status chips). */
+  /** Text in the summary strip (verdict, sentence, numbers) or the decision column (status chip). */
   inSummary(text: string): Locator {
     return this.summary.getByText(text, { exact: true }).first();
   }

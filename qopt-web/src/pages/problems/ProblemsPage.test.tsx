@@ -36,9 +36,20 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Problems' })).toBeInTheDocument();
     expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
-    expect(
-      await screen.findByText('Found in queries collected in the last 24 hours in Spring PetClinic'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Spring PetClinic · last 24 hours')).toBeInTheDocument();
+  });
+
+  it('switches status with the segments, which count the problems of each status', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    const status = await screen.findByRole('group', { name: 'Status' });
+    const open = expectedTitles((p) => p.status === 'OPEN');
+    const all = expectedTitles(() => true);
+    expect(await within(status).findByRole('radio', { name: `Open ${open.length}` })).toBeChecked();
+    expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();
+    await user.click(within(status).getByRole('radio', { name: `All ${all.length}` }));
+    expect(await listedTitles()).toEqual(all);
+    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
   });
 
   it('filters by type and endpoint through the address', async () => {
