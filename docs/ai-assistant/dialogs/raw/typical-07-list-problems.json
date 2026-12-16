@@ -2,5 +2,71 @@
   "case": "typical-07-list-problems",
   "kind": "typical",
   "title": "Overview of the open problems",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:14:38.216Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {},
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 102,
+      "response": {
+        "id": "c64d7607-766a-46c6-b5dc-cd01615e26c2",
+        "projectId": 1,
+        "problemId": null,
+        "createdAt": "2026-12-16T18:14:29.225951449Z",
+        "expiresAt": "2026-12-17T18:14:29.227454817Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/c64d7607-766a-46c6-b5dc-cd01615e26c2/messages",
+      "request": {
+        "text": "Which open problems of this project should I fix first?"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1266,
+      "response": {
+        "question": {
+          "id": "689ed7b7-fc06-41a0-991d-d00a0fa07917",
+          "role": "USER",
+          "text": "Which open problems of this project should I fix first?",
+          "createdAt": "2026-12-16T18:14:37.093344485Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "b12b2964-cc38-44f5-8c73-6139260f2516",
+          "role": "ASSISTANT",
+          "text": "You should fix **problem 3** first. \n\nIt is an N+1 query problem (\"Repeated queries on visits\") in `OwnerController.showOwner()` (`GET /owners/{ownerId}`) that accounts for 89.1% of the endpoint's time across 360 calls. \n\n**Problem 1** (full table scan of owners in `OwnerController.processFindForm()`, `GET /owners`) is also open and takes more total duration (385.0 ms vs 79.2 ms), but problem 3 has a much larger share of its endpoint's time and is typically easier to fix via ORM fetching or batching.",
+          "createdAt": "2026-12-16T18:14:38.263372638Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "list_problems"
+            ],
+            "refs": [
+              "problem:3",
+              "problem:1"
+            ],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 2748,
+            "outputTokens": 155,
+            "latencyMs": 1172,
+            "traceId": "c343e2657e8c8cb208793daaa4cfdc93"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }

@@ -1,7 +1,8 @@
 # 08. Benchmarks
 
 Short form of `docs/experiments/TEMPLATE.md`. System-level measurement, not a thesis experiment.
-**State on 2026-12-07: no run with a real model; every value below is not captured.**
+**State on 2026-12-16: one user, sequential messages measured with the real model (from the dialogs); 10
+concurrent users with the real model not captured.**
 
 | | |
 |---|---|
@@ -15,12 +16,20 @@ Short form of `docs/experiments/TEMPLATE.md`. System-level measurement, not a th
 
 | Measurement | Value |
 |---|---|
-| p50 / p95 / max of an answered message, 1 user | **not captured: not run yet** |
+| p50 / p95 / max of an answered message, 1 user, sequential (n = 10) | server (`latencyMs`) 1363 / 2281 / 2281 ms; client 1448 / 2427 / 2427 ms; min 617 ms (server) |
+| Answered messages over 10 s, 1 user | 0 of 10 |
 | p50 / p95 / max with 10 concurrent users | **not captured: not run yet** |
 | Share of 200 / 429 / 503 with 10 concurrent users | **not captured: not run yet** |
-| Input / output tokens per message (median) | **not captured: not run yet** |
-| Estimated cost per message (USD) | **not captured: not run yet**; formula in [02-architecture.md](02-architecture.md) |
-| Fallback share | **not captured: not run yet** |
+| Input / output tokens per message (median, n = 10) | 2943 / 192 (range 1259–3447 / 11–323); 25 168 / 1831 in total |
+| Estimated cost per message (USD) | about 0.0012 on average (0.0121 for the 10 messages), computed from the tokens with the list prices of [deployment.md](deployment.md) (0.30 / 2.50 per million); not the provider's invoice; whether production sets the price variables was not checked |
+| Fallback share | 0 of 10; no fallback is configured, so this measures nothing |
+| Refusals before the model (5 cases) | client 92–132 ms, no tokens |
+
+Source of the 1-user rows: the 10 answered messages of [dialogs/](dialogs/README.md) (typical-01 to -07 with one
+follow-up, incorrect-05, incorrect-06), production, 2026-12-16 18:13–18:15 UTC, `gemini-3.5-flash-lite`,
+`promptVersion` `35cea12c1cdf`, from a browser on a home network. p95 of 10 values is the maximum. The messages were
+sent one after another with a 7 s pause, so this is latency without load, not the k6 run below. Answers with a tool
+take 1.3–2.3 s on the server, answers without a tool 0.6–1.0 s.
 
 **Measured instead: correctness under concurrency with the scripted test double.**
 - `AssistantApiIT.servesTenConcurrentUsers`: 10 users with separate accounts send 3 messages each at the same time
@@ -48,5 +57,7 @@ k6 run -e BASE_URL=https://$HOST -e TOKEN_URL=https://$KEYCLOAK/realms/qopt/prot
   hand. `scripts/testing/load/grafana-screenshot.cjs` opens only the dashboard `qopt-service-overview`.
 
 ## Interpretation and limitations
-To be written after a run. A k6 run measures one installation, one network path and the providers' load at that
+For one user the target of 10 s is met with a wide margin (largest value 2.4 s at the client). Ten values from one
+evening are a small sample: they say nothing about provider load at other times, about the tail beyond the maximum,
+or about concurrency. The k6 run with 10 users is still needed for the "10 concurrent users" item. A k6 run measures one installation, one network path and the providers' load at that
 time. It is not a general latency property of the models.

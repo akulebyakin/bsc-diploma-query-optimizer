@@ -1642,6 +1642,21 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
 - Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?
 
+## 2026-12-16 - review role (dialogs of the chat assistant captured with the real model)
+- `scripts/assistant/capture-dialogs.py` has a browser mode: `--browser-script` prints the same cases as a script for
+  the developer console of the signed-in SPA (session cookie and CSRF token, like the SPA's client), `--import` writes
+  its output as `dialogs/raw/*.json` and `*.md`. Both modes pause 7 s before a message (limit 10 per minute). Reason:
+  the `qopt-scripts` secret is only in Coolify.
+- Run in production on 2026-12-16, 18:13–18:15 UTC, with the owner's signed-in session of the demonstration account:
+  14 of 15 cases (project 1, problems 1 and 3, verification 2; `gemini-3.5-flash-lite`, `promptVersion`
+  `35cea12c1cdf`). The output was copied out of the browser and matched by SHA-256 before import.
+- Result: all five tools chosen by the model, follow-up, Russian, refusals as designed. Deviations: empty and too long
+  messages answer `VALIDATION_FAILED`, not `ASSISTANT_INPUT_REFUSED`; typical-02 states a wrong count. 1 user,
+  10 answers: p50 1.4 s, max 2.4 s at the client; median 2943 / 192 tokens. Review in `dialogs/review.md`.
+- Files: `scripts/assistant/capture-dialogs.py`, `docs/ai-assistant/` (README, 01, 02, 05, 08, 09, dialogs/), `PLAN.md`,
+  `LOG.md`.
+- Next: k6 with 10 users and the forced failure (need the secret and redeployments), screenshots.
+- Open questions: keep `VALIDATION_FAILED` for empty and too long messages, or change the design text?
 ## 2026-12-14 - coding role (dependency layer in the Java build stage, containerization review A1.2)
 - Review of the Containerization criterion (commit `ef1ca17`): item A1.2 only partly met, because
   `docker/java-service.Dockerfile` copied the whole context before `./mvnw package` and had no dependency layer.
@@ -1686,6 +1701,32 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner signs in once as the demo account and sets its password; replace the synthetic set by an ingest from
   PetClinic with a snapshot on the VM (11.2 step 4), which gives current dates and real figures.
 - Open questions: should the test data use dates relative to the load, so that a demonstration does not expire?
+
+## 2026-12-14 - coding role (container hardening, JSON access log, registry clean-up workflow)
+- Optional points of the Containerization review (B3.4, B2.5, B1.3, networks), at the owner's request.
+- Hardening (`docker-compose.yml`, `deploy/compose.prod.yml`, anchor `x-hardened`): `cap_drop: [ALL]`,
+  `no-new-privileges`, `read_only` with a tmpfs `/tmp` for `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate`
+  and `qopt-web`; Redis now runs as its user `redis` (before root, because the command starts with `sh` and the image's
+  entry point did not switch users), with the same three settings; the local Traefik too.
+- `qopt-web`: the CSP template is rendered to `/tmp` (`NGINX_ENVSUBST_OUTPUT_DIR`) and the nginx temporary files moved
+  to `/tmp`, so the root file system can be read-only (first smoke run failed: nginx could not create
+  `/var/cache/nginx/client_temp`); access log as JSON with flat ECS keys, so Alloy labels it `level=info`.
+- `deploy/compose.prod.yml`: network `data` is `internal: true`. Limit: Coolify's own network still gives every
+  container a route out.
+- `.github/workflows/cleanup-images.yml`: weekly `scripts/docker/cleanup-ghcr.sh` with `KEEP=20`; deletes only when the
+  variable `GHCR_CLEANUP_APPLY` is `true` (or the manual input `apply`), dry run otherwise. `actionlint` passes.
+- Tested: `scripts/docker/stack-smoke.sh` passed (all services healthy, Keycloak, routing, ingest 202, analysis by
+  `qopt-worker` after the Kafka event); `qopt-web` alone with the read-only settings served the SPA with the policy
+  header and wrote JSON lines. Not tested: a replay by `qopt-worker` under `read_only` (needs a snapshot), the workflow
+  in Actions (the local `gh` token has no `read:packages`), production (Coolify is pinned to the compose file of
+  `b49f7d8`, so none of this is deployed).
+- Files: both compose files, `qopt-web/Dockerfile`, `qopt-web/nginx.conf`, `qopt-web/nginx/csp.conf.template`,
+  `.github/workflows/cleanup-images.yml`, `scripts/docker/cleanup-ghcr.sh`, `docs/containerization/README.md`,
+  `containers.md`, `diagrams.md`, `docs/cicd/README.md`, `LOG.md`.
+- Next: run `cleanup-images` by hand as a dry run after the merge, then set `GHCR_CLEANUP_APPLY=true`; a replay on the
+  hardened worker.
+- Open questions: none.
+
 ## 2026-12-16 - coding role (SpotBugs 4.10 findings in the dependency update)
 - Done: the Maven group update (pull request 288) raises SpotBugs to 4.10.5, which reports five new findings; all
   fixed in code, no exclusions. `SnapshotDatabase`: host config of the container may be null, and the analysis copy is

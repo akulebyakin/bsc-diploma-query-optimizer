@@ -2,5 +2,75 @@
   "case": "typical-03-interpret-verification",
   "kind": "typical",
   "title": "Interpret a verification result (template)",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:13:51.937Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {},
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 91,
+      "response": {
+        "id": "b3020f03-4e7b-4de1-900d-87ae7e1d7b2e",
+        "projectId": 1,
+        "problemId": null,
+        "createdAt": "2026-12-16T18:13:42.521828040Z",
+        "expiresAt": "2026-12-17T18:13:42.523101651Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/b3020f03-4e7b-4de1-900d-87ae7e1d7b2e/messages",
+      "request": {
+        "template": "INTERPRET_VERIFICATION",
+        "verificationId": 2,
+        "language": "EN"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1986,
+      "response": {
+        "question": {
+          "id": "5facb3cd-96d4-4866-9890-36922472b5a4",
+          "role": "USER",
+          "text": "Interpret verification 2. Read it with get_verification_result and summarize_plan_change. Say what the verdict means, how large the change is (speedup and its confidence interval against the neutral zone), whether the variation of the runs was acceptable, and what changed in the execution plan. Say what the user can decide next.",
+          "createdAt": "2026-12-16T18:13:50.082573985Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false,
+          "template": "INTERPRET_VERIFICATION"
+        },
+        "answer": {
+          "id": "e21affe9-8016-4555-b974-b0b99cfc307c",
+          "role": "ASSISTANT",
+          "text": "For verification 2 (suggestion 2 on problem 1):\n\n- **Verdict:** `IMPROVES`. The index `CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)` successfully sped up the query.\n- **Speedup and Confidence Interval:** The after/before ratio is 0.123, representing an 8.13x speedup. The 95% confidence interval is [0.118, 0.128], which is well below the neutral zone of [0.95, 1.05].\n- **Variation:** The baseline coefficient of variation was 0.04 (measured over 20 runs), which is well within the `0.1` limit, meaning run-to-run variation was acceptable.\n- **Execution Plan:** The access method for the `owners` table changed from a costly `Seq Scan` (total cost 2137.0) to an `Index Scan` using the new `owners_last_name_idx` index (total cost 12.1). Median execution time dropped from 97.4 ms to 11.75 ms.\n- **Next Steps:** The user can now accept the suggestion in the platform or keep it as verified.",
+          "createdAt": "2026-12-16T18:13:51.975987775Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_verification_result",
+              "summarize_plan_change"
+            ],
+            "refs": [
+              "verification:2",
+              "suggestion:2"
+            ],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 3170,
+            "outputTokens": 318,
+            "latencyMs": 1899,
+            "traceId": "14aa8b425df8397beb4edb66a0300f1d"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }

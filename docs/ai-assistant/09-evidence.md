@@ -1,6 +1,6 @@
 # 09. Evidence
 
-State on 2026-12-08. Nothing on this page or in `dialogs/` was written by hand to look like model output.
+State on 2026-12-16. Nothing on this page or in `dialogs/` was written by hand to look like model output.
 
 ## Captured
 | Evidence | Where | Produced by |
@@ -11,23 +11,28 @@ State on 2026-12-08. Nothing on this page or in `dialogs/` was written by hand t
 | Running platform | https://qopt.kulebiakin.com (`docs/backend/deployment.md` 11.8) | deployment of 2026-12-07; the assistant is **on** there since 19:23 UTC (`gemini-3.5-flash-lite`, no fallback) |
 | One completed dialog with a real model in production | [deployment.md](deployment.md), state paragraph | the owner opened the assistant on problem 3 of `petclinic-demo` on 2026-12-07, 21:45 UTC; figures from the log of qopt-api (`get_problem`, 3015 input and 304 output tokens, 2.3 s). No transcript and no screenshot were kept |
 | Model id and prices of the primary | [deployment.md](deployment.md), table "Providers" | read from the provider's model list and pricing page on 2026-12-07 |
+| 14 dialog cases with the real model in production (7 typical, 7 incorrect): all five tools chosen by the model, a follow-up, Russian, refusals before the model and by the model | [dialogs/](dialogs/README.md): `raw/<case>.json` (unchanged response bodies with tokens, latency, trace id) and `<case>.md`; checked against the stored data in [dialogs/review.md](dialogs/review.md) | `capture-dialogs.py --browser-script` run in the signed-in SPA on 2026-12-16, 18:13–18:15 UTC, then `--import`. The JSON was copied out of the browser and compared by SHA-256 with the original before import |
+| Latency and tokens of the real model, one user, 10 answered messages | [08-benchmarks.md](08-benchmarks.md) | the same run |
 
 ## Not captured
 | Evidence | Reason | How to capture |
 |---|---|---|
-| Dialogs with a real model (15 cases in `capture-dialogs.py`: 7 typical, 8 incorrect) | **not captured: not run yet**; the files in `dialogs/` are placeholders written before the key was set | below |
-| Latency p50/p95, tokens, cost of a real model; k6 with 10 users | **not captured: not run yet**; one dialog is no measurement | [08-benchmarks.md](08-benchmarks.md) |
+| Case `incorrect-08-forced-failure` with the real deployment (503 after retry and fallback) | **not captured: not run yet**; needs two redeployments with broken provider URLs. `ModelRouterTest` and `AssistantApiIT.fallsBackAndThenAnswers503` cover it with the test double | step 3 below |
+| k6 with 10 concurrent users against the real model | **not captured: not run yet**; needs the `qopt-scripts` secret and a raised rate limit | [08-benchmarks.md](08-benchmarks.md) |
+| Repeated runs of the dialogs (variation of answers) | not done: one run per case | run the script again |
+| Conversation for an existing project the account cannot see | not tried: case incorrect-07 uses a project id that does not exist | a second account |
 | Grafana screenshot of "QOPT assistant" after a real run | **not captured: not run yet** | by hand in the browser, dashboard uid `qopt-assistant`; `scripts/testing/load/grafana-screenshot.cjs` opens only `qopt-service-overview` |
 | Screenshot of the chat in the SPA with a real answer | **not captured: not run yet** | by hand in the browser |
 | Model id and prices of OpenAI (the primary named in ADR 0046) and a fallback of a second vendor | UNVERIFIED; no fallback is configured in production | open the pages, record the date in [deployment.md](deployment.md) |
-| Behaviour in production beyond the one dialog: the other four tools, a follow-up message, Russian, refusals, the cost metric | not checked | the dialog cases below |
+| The cost metric `qopt_assistant_cost_usd_total` in production | not checked; the cost in [08](08-benchmarks.md) is computed from the tokens and the list prices | Grafana |
 
 ## Capture the dialogs
 The whole ordered list, with the prerequisites, is the checklist at the end of the [README](README.md).
 
 1. Run qopt-api with the assistant on and a real key ([deployment.md](deployment.md)). The project must hold an open
    full-scan problem, an open N+1 problem and a finished verification (PetClinic data).
-2. Run:
+2. Run (with a client secret; without one, see "Browser mode" in the header of the script: it prints a script for
+   the developer console of the signed-in SPA and imports its output):
    ```bash
    BASE_URL=https://$HOST TOKEN_URL=https://$KEYCLOAK/realms/qopt/protocol/openid-connect/token \
    SCRIPTS_CLIENT_SECRET=$SECRET PROJECT_ID=1 FULL_SCAN_PROBLEM=12 N_PLUS_ONE_PROBLEM=13 VERIFICATION_ID=302 \
@@ -47,7 +52,6 @@ The whole ordered list, with the prerequisites, is the checklist at the end of t
 4. Commit `dialogs/` and record the date, the models and `promptVersion` (`GET /assistant`) in
    [dialogs/README.md](dialogs/README.md).
 
-The cases refused before any model call (empty, 5000 characters, injection in English and Russian, a foreign project
-id) need no model answer, but they need a running qopt-api with the assistant on, and that needs a configured primary
-model. Production meets this since 2026-12-07, but the script has not been run, so they are not captured either. `AssistantApiIT` and the recorded API examples cover the same
-refusals.
+The cases refused before any model call (empty, 5000 characters, injection in English and Russian, a non-existent
+project) were captured in production on 2026-12-16 with the other cases. `AssistantApiIT` and the recorded API
+examples cover the same refusals with the test double.

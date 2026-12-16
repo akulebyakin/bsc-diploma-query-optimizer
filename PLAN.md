@@ -175,7 +175,9 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] SPA: "Explain with AI assistant" on the problem screen, chat panel (typing indicator, error with retry, new conversation, label, feedback), hidden when off, "unavailable in the static demo"; Vitest (Cyrillic), axe, Playwright
 - [x] Dashboard `assistant.json`, alert group `qopt-assistant` with promtool tests; docs `docs/ai-assistant/` (README table, 01-09, deployment, dialogs)
 - [ ] Owner: provide the provider keys; verify model ids and prices on the provider pages (UNVERIFIED on 2026-12-03); the platform is deployed on diploma-prod-1 since 2026-12-07 with the assistant off; production has no project data and the expert has no account (steps in `docs/ai-assistant/README.md`)
-- [ ] After the keys: capture the 15 dialogs (`scripts/assistant/capture-dialogs.py`), k6 run with 10 users (`scripts/testing/load/assistant.js`), Grafana screenshot; fill `08-benchmarks.md` and `09-evidence.md`
+- [x] Capture the dialogs with the real model: 14 of 15 cases in production on 2026-12-16, reviewed in `docs/ai-assistant/dialogs/review.md`; 1-user latency and tokens in `08-benchmarks.md`
+- [ ] Still open: k6 run with 10 users (`scripts/testing/load/assistant.js`, needs the `qopt-scripts` secret), forced provider failure (case 8), Grafana and chat screenshots
+- [ ] Decide whether empty and too long messages should answer `ASSISTANT_INPUT_REFUSED` (design) or keep `VALIDATION_FAILED` (observed)
 - [ ] Could: summarization of long conversations, SSE streaming
 
 ## Containerization criterion (materials to the expert by 2026-12-04; `docs/containerization/`)

@@ -19,7 +19,7 @@
 #   OWNER_KIND     users (default) or orgs
 #   KEEP           number of SHA-tagged versions to keep per package (default 10, at least 1)
 #   GITHUB_API_URL API base URL (default https://api.github.com)
-# Needs curl and jq. Not run by CI: the owner runs it by hand.
+# Needs curl and jq. Run weekly by .github/workflows/cleanup-images.yml, or by hand.
 set -euo pipefail
 
 apply=0
