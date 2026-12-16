@@ -133,8 +133,9 @@ test('the engineer registers the database copy and the collector sends PetClinic
   }
   await collector.dispose();
 
-  // qopt-worker analyses after the Kafka event; with the copy: 1 N+1 and 2 full scans (PetClinicAnalysisIT)
-  const expected = systemEnv.snapshotFile ? 3 : 1;
+  // qopt-worker analyses after the Kafka event; with the copy: 1 N+1 and 2 full scans (PetClinicAnalysisIT), and
+  // always the chatty owner list (CHATTY_REQUEST, CatalogChecksIT)
+  const expected = systemEnv.snapshotFile ? 4 : 2;
   await expect
     .poll(
       async () => {
@@ -155,7 +156,7 @@ test('projects and problems show the analysed data', async () => {
   const problems = new ProblemsPage(page);
   await problems.goto(project.id);
   await expect(problems.heading).toBeVisible();
-  await expect(problems.rows).toHaveCount(systemEnv.snapshotFile ? 3 : 1);
+  await expect(problems.rows).toHaveCount(systemEnv.snapshotFile ? 4 : 2);
   // the N+1 on visits of PetClinicAnalysisIT: 17 repeats at most, found in OwnerController.processFindForm()
   const nPlusOne = problems.rows.filter({ hasText: 'Repeated queries on visits' });
   await expect(nPlusOne).toContainText('17 repeated queries per request');
