@@ -1,5 +1,5 @@
 # auto-merge: turns on GitHub's auto-merge (squash) for a pull request of the owner when it is opened, reopened or
-# leaves draft, so that GitHub merges it once the required checks of main are green (ci-ok and attribution, ADR 0048).
+# leaves draft, so that GitHub merges it once the required checks of main are green (ci-ok, ADR 0048).
 # Skipped: drafts, pull requests to another branch, from a fork or by another author, and pull requests labelled
 # "no auto-merge" or "blocked". To hold a pull request later, add the label and run `gh pr merge <n> --disable-auto`
 # (a label added after the pull request opened is not seen by this workflow).
