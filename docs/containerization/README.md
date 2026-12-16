@@ -80,16 +80,16 @@ flowchart LR
 | Requirement | Evidence | State |
 |---|---|---|
 | No secrets in images or commits, no default passwords | section 1; run-time variables only; proxy CA as a BuildKit secret mount | yes |
-| Layers ordered by change frequency | runtime: Spring Boot layers, `application` last; web: `package*.json` and `npm ci` before the sources | yes: the Java build stage copies the Maven wrapper and the POMs, downloads the dependencies, then copies the sources (section 6) |
+| Layers ordered by change frequency | runtime: Spring Boot layers, `application` last; web: `package*.json` and `npm ci` before the sources | partly: the Java build stage copies the whole context before Maven (section 6) |
 | Settings through `ENV`, nothing hardcoded | `env-vars.md` | yes |
 | Volumes for persistent data | `qopt-metadata`, `kafka-data`, five observability volumes | yes; no upload volume (no file upload exists; database copies come from a read-only host folder) |
 | `EXPOSE` | 8080 and 8081 (Java), 8080 (web) | yes |
 | Size below 1 GB (backend), 500 MB (frontend) | 356-549 MB; 42.3 MB | yes |
-| Multi-stage, no package cache, no build tools | both Dockerfiles; `apk upgrade --no-cache`; Maven repository only in the build stage, npm cache as a BuildKit cache mount; JRE and nginx only | yes |
+| Multi-stage, no package cache, no build tools | both Dockerfiles; `apk upgrade --no-cache`; Maven and npm caches as BuildKit cache mounts; JRE and nginx only | yes |
 | Non-root (`USER`) | uid 10001 (Java), 101 (nginx) | yes for the five own images |
 | Versioned images, no `latest` | version tags; own images by commit SHA | yes; bases by tag, not digest (Keycloak by digest) |
 | All services start with `docker compose up`, `depends_on` | health and completion conditions | yes; CI job `system` |
-| Isolated networks (maximum: network policies) | `frontend`, `backend`, `data`, `observability` | partly: `data` is `internal:` in production; locally none is, and Coolify's own network still gives egress (`containers.md` section 2) |
+| Isolated networks (maximum: network policies) | `frontend`, `backend`, `data`, `observability` | partly: none is `internal:` (`containers.md` section 2) |
 | `.env`, `.env.example` | section 1 | yes |
 
 ### Maximum
@@ -98,12 +98,12 @@ flowchart LR
 |---|---|---|
 | Custom base image | reason in `images.md` | no |
 | No rebuild when code is unchanged | warm build 1.0-1.3 s per image (`metrics.md` section 2) | yes |
-| Clean-up of old images | [`scripts/docker/cleanup-ghcr.sh`](../../scripts/docker/cleanup-ghcr.sh) (section 6) | yes: weekly workflow [`cleanup-images.yml`](../../.github/workflows/cleanup-images.yml), keeps `main` and 20 SHA tags; deletes only after the owner sets `GHCR_CLEANUP_APPLY=true`, dry run before; not yet run in Actions |
+| Clean-up of old images | [`scripts/docker/cleanup-ghcr.sh`](../../scripts/docker/cleanup-ghcr.sh) (section 6) | partly: manual, not a pipeline step; tested against an API stub only |
 | Distroless or Alpine; caching strategy documented | Alpine JRE, nginx Alpine slim; `images.md`, section 6 | yes |
 | Health check for each container | Dockerfiles and compose | yes; `qopt-migrate` is a job without one |
 | Memory and CPU limits | `deploy.resources.limits` in every file; replay 1 GB, 2 CPUs | yes |
 | Graceful shutdown, restart policy | `stop_grace_period`, exec-form entry point; `unless-stopped` (`containers.md` section 4) | yes |
-| JSON logs | Spring Boot services: ECS JSON on stdout; rotation 10 MB × 3 | partly: Spring Boot services and the nginx access log in ECS JSON; nginx error log and the official images in plain text |
+| JSON logs | Spring Boot services: ECS JSON on stdout; rotation 10 MB × 3 | partly: nginx and the official images log plain text |
 | Compose files for dev, test, prod | local and production files | partly: no test file; CI runs the local file with the production images |
 | Override files | [`docker-compose.debug.yml`](../../docker-compose.debug.yml), [`docker-compose.observability.yml`](../../docker-compose.observability.yml), [`deploy/compose.observability.prod.yml`](../../deploy/compose.observability.prod.yml) | yes |
 | Secrets management | Docker secret for the Telegram token; all others are variables from `.env` or Coolify | partly: no vault |
@@ -117,9 +117,9 @@ flowchart LR
 
 | Restriction | How it is met | Leftover |
 |---|---|---|
-| No `--privileged`, no root | not used; no published ports in production, loopback only locally | `qopt-worker` mounts the Docker socket read-write (root-equivalent on the host, ADR 0025); `cap_drop: [ALL]`, `no-new-privileges` and `read_only` only for the own images, Redis and the local Traefik (`containers.md` section 6) |
+| No `--privileged`, no root | not used; no published ports in production, loopback only locally | `qopt-worker` mounts the Docker socket read-write (root-equivalent on the host, ADR 0025); no `read_only` file system or `cap_drop` |
 | No private images in public registries | the repository and the five GHCR packages are public; the images hold no secret | none |
-| No `COPY . .` without filtering | both contexts filtered by `.dockerignore` | `COPY . .` is used in both build stages, after the dependency layer |
+| No `COPY . .` without filtering | both contexts filtered by `.dockerignore` | `COPY . .` is used in both build stages |
 | No images with known CVEs | Trivy gate on HIGH and CRITICAL with a fix | two accepted CVEs with expiry; official images not scanned |
 | Isolated database copies (diploma application) | one limited `postgres:18.0` container per job, removed afterwards (ADR 0005) | on Docker's default bridge |
 
@@ -133,10 +133,7 @@ flowchart LR
 
 ### Registry clean-up
 
-The workflow [`cleanup-images.yml`](../../.github/workflows/cleanup-images.yml) runs the script every Monday with
-`KEEP=20` and the `GITHUB_TOKEN` (`packages: write`). Scheduled runs delete only when the repository variable
-`GHCR_CLEANUP_APPLY` is `true`; until then they list what they would delete. A manual run deletes with the input
-`apply`. By hand, dry run unless `--apply` is given:
+Dry run unless `--apply` is given:
 
 ```bash
 GITHUB_TOKEN="$(gh auth token)" scripts/docker/cleanup-ghcr.sh            # dry run, keep main + 10 newest SHA tags
@@ -153,9 +150,7 @@ versions. The token needs `read:packages`, and `delete:packages` for `--apply`.
 
 ### Layer cache
 
-The Java build stage has a dependency layer: it copies the Maven wrapper and the POM of every reactor module, runs
-`dependency:go-offline` and the package lifecycle on the POMs alone, and only then copies the sources and builds the
-module offline (`-o`). A source change reuses the dependency layer from the layer cache, also on a runner without a
-BuildKit cache mount, and downloads nothing; the reactor is still compiled again (`metrics.md` section 2). A POM
-change rebuilds the dependency layer for all four Java images, which share it. Distroless was not chosen: the health check uses BusyBox
+The Java build stage copies the whole context before `./mvnw package`. The Maven repository is a BuildKit cache mount:
+after a source change nothing is downloaded, but the reactor is compiled again (`metrics.md` section 2). A
+`dependency:go-offline` layer would save only that download. Distroless was not chosen: the health check uses BusyBox
 `wget`.
