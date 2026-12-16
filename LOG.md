@@ -1642,6 +1642,21 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: merge by hand (workflow change, ADR 0048); see the step in the next full run; check the card in production.
 - Open questions: should the leftover compose stacks of cancelled `system` runs be removed automatically too?
 
+## 2026-12-16 - review role (dialogs of the chat assistant captured with the real model)
+- `scripts/assistant/capture-dialogs.py` has a browser mode: `--browser-script` prints the same cases as a script for
+  the developer console of the signed-in SPA (session cookie and CSRF token, like the SPA's client), `--import` writes
+  its output as `dialogs/raw/*.json` and `*.md`. Both modes pause 7 s before a message (limit 10 per minute). Reason:
+  the `qopt-scripts` secret is only in Coolify.
+- Run in production on 2026-12-16, 18:13–18:15 UTC, with the owner's signed-in session of the demonstration account:
+  14 of 15 cases (project 1, problems 1 and 3, verification 2; `gemini-3.5-flash-lite`, `promptVersion`
+  `35cea12c1cdf`). The output was copied out of the browser and matched by SHA-256 before import.
+- Result: all five tools chosen by the model, follow-up, Russian, refusals as designed. Deviations: empty and too long
+  messages answer `VALIDATION_FAILED`, not `ASSISTANT_INPUT_REFUSED`; typical-02 states a wrong count. 1 user,
+  10 answers: p50 1.4 s, max 2.4 s at the client; median 2943 / 192 tokens. Review in `dialogs/review.md`.
+- Files: `scripts/assistant/capture-dialogs.py`, `docs/ai-assistant/` (README, 01, 02, 05, 08, 09, dialogs/), `PLAN.md`,
+  `LOG.md`.
+- Next: k6 with 10 users and the forced failure (need the secret and redeployments), screenshots.
+- Open questions: keep `VALIDATION_FAILED` for empty and too long messages, or change the design text?
 ## 2026-12-14 - coding role (dependency layer in the Java build stage, containerization review A1.2)
 - Review of the Containerization criterion (commit `ef1ca17`): item A1.2 only partly met, because
   `docker/java-service.Dockerfile` copied the whole context before `./mvnw package` and had no dependency layer.

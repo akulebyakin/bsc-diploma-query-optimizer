@@ -19,6 +19,14 @@ Environment:
   VERIFICATION_ID      id of a finished verification of that project (required)
   FOREIGN_PROJECT_ID   id of a project the account cannot see or that does not exist (default 999999)
 
+Browser mode (no client secret; a person signs in to the SPA, the requests run in that page with its session cookie
+and CSRF token, exactly like the SPA's own client):
+  PROJECT_ID=.. FULL_SCAN_PROBLEM=.. N_PLUS_ONE_PROBLEM=.. VERIFICATION_ID=.. \
+    python3 scripts/assistant/capture-dialogs.py --browser-script [case ...] > /tmp/capture.js
+  # run /tmp/capture.js in the developer console of the signed-in SPA; it returns a JSON array; save it as
+  # /tmp/records.json, then:
+  python3 scripts/assistant/capture-dialogs.py --import /tmp/records.json
+
 Usage:
   python3 scripts/assistant/capture-dialogs.py                 # all cases except forced-failure
   python3 scripts/assistant/capture-dialogs.py forced-failure  # after restarting qopt-api with a broken provider URL
@@ -137,6 +145,7 @@ def run(case, kind, title, steps, base, bearer):
                 break
             conversation = ex["response"]["id"]
         else:
+            time.sleep(7)  # stay below the default limit of 10 messages per user and minute
             ex = call("POST", f"{base}/api/v1/assistant/conversations/{conversation}/messages", bearer,
                       resolve(step[1]))
             exchanges.append(ex)
@@ -151,7 +160,8 @@ def markdown(record):
                   "Run `scripts/assistant/capture-dialogs.py` against a running qopt-api with the assistant on to "
                   "capture it (docs/ai-assistant/09-evidence.md).", ""]
         return "\n".join(lines)
-    lines += [f"- Captured: {record['capturedAt']} from {record['baseUrl']}",
+    lines += [f"- Captured: {record['capturedAt']} from {record['baseUrl']}"
+              + (f" through the {record['client']}" if record.get("client") else ""),
               f"- Raw: [`raw/{record['case']}.json`](raw/{record['case']}.json)", ""]
     for ex in record["exchanges"]:
         lines += [f"## {ex['method']} {ex['path']} → {ex['status']} ({ex['clientMs']} ms at the client)", ""]
@@ -183,12 +193,83 @@ def save(record):
     (OUT / f"{record['case']}.md").write_text(markdown(record) + "\n", "utf-8")
 
 
+BROWSER_JS = """(async (cases) => {
+  const csrf = (document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/) || [])[1];
+  const call = async (method, path, body) => {
+    const headers = {Accept: 'application/json'};
+    if (body !== null) headers['Content-Type'] = 'application/json';
+    if (csrf) headers['X-XSRF-TOKEN'] = decodeURIComponent(csrf);
+    const started = performance.now();
+    const r = await fetch('/api/v1' + path, {method, headers, credentials: 'same-origin',
+      body: body === null ? undefined : JSON.stringify(body)});
+    const text = await r.text();
+    const clientMs = Math.round(performance.now() - started);
+    let response = null;
+    try { response = text ? JSON.parse(text) : null; } catch (e) { response = text; }
+    return {method, path: '/api/v1' + path, request: body, status: r.status,
+      retryAfter: r.headers.get('Retry-After'), clientMs, response};
+  };
+  const records = [];
+  for (const c of cases) {
+    const exchanges = [];
+    let conversation = null;
+    for (const step of c.steps) {
+      let ex;
+      if (step.create) {
+        ex = await call('POST', `/projects/${step.project}/assistant/conversations`, step.body);
+        exchanges.push(ex);
+        if (ex.status !== 201) break;
+        conversation = ex.response.id;
+      } else {
+        // the default limit is 10 messages per user and minute; keep below it so that no case meets a 429
+        await new Promise((resolve) => setTimeout(resolve, 7000));
+        ex = await call('POST', `/assistant/conversations/${conversation}/messages`, step.body);
+        exchanges.push(ex);
+      }
+    }
+    records.push({case: c.case, kind: c.kind, title: c.title, capturedAt: new Date().toISOString(),
+      baseUrl: location.origin, client: 'browser session of the SPA (cookie and CSRF token)', exchanges});
+    window.__capProgress = records.length;
+  }
+  return records;
+})(%s)"""
+
+
+def browser_script(wanted):
+    cases = []
+    for case, kind, title, steps in CASES:
+        if case not in wanted:
+            continue
+        out = []
+        for step in steps:
+            if step[0] == "create":
+                project = env(step[2], "999999" if step[2] == "FOREIGN_PROJECT_ID" else None)
+                out.append({"create": True, "project": int(project),
+                            "body": {} if step[1] is None else {"problemId": int(env(step[1]))}})
+            else:
+                out.append({"create": False, "body": resolve(step[1])})
+        cases.append({"case": case, "kind": kind, "title": title, "steps": out})
+    return BROWSER_JS % json.dumps(cases, ensure_ascii=False)
+
+
 def main(argv):
     if argv[:1] == ["--not-captured"]:
         reason = argv[1] if len(argv) > 1 else "no key"
         for case, kind, title, _ in CASES:
             if not (RAW / f"{case}.json").exists() or "notCaptured" in json.loads((RAW / f"{case}.json").read_text()):
                 save({"case": case, "kind": kind, "title": title, "notCaptured": reason})
+        return
+    if argv[:1] == ["--import"]:
+        known = {c[0] for c in CASES}
+        for record in json.loads(Path(argv[1]).read_text("utf-8")):
+            if record["case"] not in known:
+                sys.exit(f"unknown case {record['case']}")
+            save(record)
+            print(record["case"], [e["status"] for e in record["exchanges"]])
+        return
+    if argv[:1] == ["--browser-script"]:
+        wanted = set(argv[1:]) or {c[0] for c in CASES if c[0] != FORCED}
+        print(browser_script(wanted))
         return
     wanted = set(argv) or {c[0] for c in CASES if c[0] != FORCED}
     if FORCED in wanted:
