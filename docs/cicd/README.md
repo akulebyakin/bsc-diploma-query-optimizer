@@ -6,8 +6,7 @@ in [`docs/testing/README.md`](../testing/README.md#continuous-integration), depl
 [`docs/backend/deployment.md` section 11](../backend/deployment.md#11-continuous-deployment-and-runbook-step-b16),
 decisions in ADR [0013](../decisions/0013-ci-runs-every-test-type.md),
 [0024](../decisions/0024-quality-gates-and-dependency-scanning.md),
-[0025](../decisions/0025-deployment-on-hetzner-with-coolify.md),
-[0039](../decisions/0039-attribution-check-on-pull-requests.md).
+[0025](../decisions/0025-deployment-on-hetzner-with-coolify.md).
 
 ## 1. Status at a glance
 
@@ -39,7 +38,6 @@ The demo at https://qopt-demo.pages.dev was uploaded by hand to Cloudflare Pages
   between jobs ([`docs/testing/README.md`](../testing/README.md#continuous-integration)). The jobs `java` and `system`
   start with [`scripts/ci/prune-runner-docker.sh`](../../scripts/ci/prune-runner-docker.sh): when the disk is at
   least 70 % full it removes Docker volumes and images that no container uses.
-- `attribution.yml` runs on GitHub's `ubuntu-latest`, so that its status does not wait behind the CI jobs (ADR 0039).
 
 ## 3. Pipeline
 
@@ -53,11 +51,9 @@ flowchart TD
         chg1 --> pj["java: compile, unit tests, Checkstyle, SpotBugs"]
         chg1 --> pw["web: Prettier, ESLint, types, contract types, component tests"]
         chg1 --> pa["api-docs: Redocly, Spectral, diagrams, site build"]
-        pr --> att["attribution (ubuntu-latest)"]
         pj --> req{"required checks green?"}
         pw --> req
         pa --> req
-        att --> req
         req -->|yes| merge["merge to main"]
     end
     subgraph MAIN["Push to main (every merge) and nightly 02:30 UTC"]
@@ -101,7 +97,6 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `deploy.yml` / `deploy` | after `images` | sets `IMAGE_TAG` in Coolify, starts the deployment, smoke check; skipped with a notice when not configured | continuous deployment to the VM |
 | `rollback.yml` | manual, input `sha` | checks the commit is on `main` and its images exist, deploys them, smoke check | return to an earlier image set; database not rolled back (deployment.md 11.7) |
 | `pages.yml` | push to `main` touching `qopt-web/` or `docs/api/` | static demo (mock API) and API documentation site to GitHub Pages | public demo without a server |
-| `attribution.yml` | PR events, comments, reviews | `scripts/ci/check_attribution.py`; commit status `attribution` | AGENTS.md rule, ADR 0039 |
 | `ci` / `ci-ok` | every run | fails when any job of `ci` failed or was cancelled; a skipped job passes | one check for branch protection instead of a list of jobs (ADR 0048) |
 | `auto-merge.yml` | PR opened, reopened, ready for review | turns on auto-merge (squash) for the owner's pull request with `AUTO_MERGE_TOKEN`; skips drafts, forks, the labels `no auto-merge` and `blocked`, and changes of `.github/workflows/` | no waiting for a person after green checks (ADR 0048) |
 
@@ -141,7 +136,7 @@ secrets of the running stack (16 generated values) are stored only in Coolify.
 
 | Name | Kind | Used by | Set on 2026-12-07 |
 |---|---|---|---|
-| `GITHUB_TOKEN` | automatic | GHCR login and push, attribution status | yes |
+| `GITHUB_TOKEN` | automatic | GHCR login and push | yes |
 | `COOLIFY_URL`, `COOLIFY_TOKEN`, `COOLIFY_RESOURCE_UUID` | secrets | `deploy.yml`, `rollback.yml` | yes |
 | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | secrets | `deploy.yml`, `rollback.yml` (Coolify is behind Cloudflare Access) | yes |
 | `PUBLIC_HOST` | variable | smoke check | yes (`qopt.kulebiakin.com`) |
@@ -157,7 +152,6 @@ secrets of the running stack (16 generated values) are stored only in Coolify.
 | Secrets in history | gitleaks 8.30.1 (checksum verified) | `main` | yes |
 | Dependencies | OWASP Dependency-Check, licence allow list, `npm audit --omit=dev` | nightly | the nightly run, not a deployment |
 | Images | Trivy | nightly | the nightly run, not a deployment |
-| AI attribution | `check_attribution.py` | every PR | yes (required status) |
 
 ## 9. Evidence: runs
 
@@ -243,7 +237,7 @@ Row labels paraphrase the items of the criterion. "Run" names refer to section 9
 |---|---|---|
 | SonarQube gate | `scripts/ci/sonar-gate.sh`, step in `java` on `main` | gate table in the `java` summary: OK in ci 420, ERROR in ci 416 |
 | Coverage gates | JaCoCo per module (`pom.xml`), Vitest lines (`qopt-web/vite.config.ts`), Sonar overall coverage ≥ 80 % | coverage tables in the summaries of ci 420 |
-| Required checks on `main` | branch protection: `attribution`, `changes`, `java`, `web`, `api-docs`; admins included. Planned by ADR 0048: `attribution` and `ci-ok` only, **not switched yet** | API `branches/main/protection` |
+| Required checks on `main` | branch protection: `attribution`, `changes`, `java`, `web`, `api-docs`; admins included. Planned by ADR 0048: `ci-ok` only, **not switched yet**; `attribution` is to be removed (ADR 0039 withdrawn) | API `branches/main/protection` |
 | Required review | **not configured** (one owner; a review rule would block the owner's own pull requests) | section 11 |
 
 Not claimed: blue-green or canary deployment, automatic rollback, infrastructure as code (the VM and Coolify are set

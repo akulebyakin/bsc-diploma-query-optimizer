@@ -26,7 +26,7 @@ merge made with the workflow token starts no workflow, so nothing would be deplo
 ## Decision
 Option B, with the structure of the other repository.
 - **`ci-ok`** in `ci.yml`: runs always, needs every job, fails when one failed or was cancelled, passes when the
-  rest succeeded or were skipped. Branch protection then requires `ci-ok` and `attribution` only.
+  rest succeeded or were skipped. Branch protection then requires `ci-ok` only (`attribution` was dropped with ADR 0039 on 2026-12-16).
 - **`auto-merge.yml`**: on `opened`, `reopened` and `ready_for_review` it turns on auto-merge (squash) with the
   secret `AUTO_MERGE_TOKEN`. It skips drafts, forks, other authors (the repository is public), other base branches,
   the labels `no auto-merge` and `blocked`, and pull requests that change `.github/workflows/`. Without the secret
