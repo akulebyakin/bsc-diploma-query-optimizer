@@ -50,7 +50,7 @@ GRANT SELECT ON ingest_batch, endpoint, code_location, query_fingerprint, statem
 -- analysis results: a run is created and completed, problems and recommendations are upserted across runs
 GRANT SELECT, INSERT, UPDATE ON analysis_run, problem, recommendation, index_recommendation,
     orm_fix_recommendation, rewrite_recommendation TO svc_worker;
-GRANT SELECT, INSERT ON problem_detection, n_plus_one_evidence, full_scan_evidence, problem_fact TO svc_worker;
+GRANT SELECT, INSERT ON problem_detection, n_plus_one_evidence, full_scan_evidence TO svc_worker;
 -- verification jobs: the worker claims and finishes a job; it cannot move it to another recommendation, snapshot
 -- or requester
 GRANT SELECT ON verification_run TO svc_worker;
@@ -71,7 +71,7 @@ GRANT SELECT, INSERT, UPDATE ON project TO svc_api;
 GRANT SELECT, INSERT ON database_snapshot TO svc_api;
 -- read models of the screens
 GRANT SELECT ON ingest_batch, endpoint, code_location, query_fingerprint, statement_text, statement_event,
-    analysis_run, problem, problem_detection, n_plus_one_evidence, full_scan_evidence, problem_fact, recommendation,
+    analysis_run, problem, problem_detection, n_plus_one_evidence, full_scan_evidence, recommendation,
     index_recommendation, orm_fix_recommendation, rewrite_recommendation, recommendation_status_history,
     verification_run, verification_measurement, verification_verdict TO svc_api;
 GRANT SELECT ON v_user_account_masked, v_problem_list, v_verification_summary, v_recommendation_overview,
@@ -100,3 +100,7 @@ GRANT SELECT ON assistant_answer, assistant_recommendation TO svc_api;
 -- stored scenario versions of a suggestion, append-only (V23, ADR 0042)
 GRANT SELECT, INSERT ON scenario_version TO svc_api;
 GRANT SELECT ON scenario_version TO svc_worker;
+
+-- facts of the checks of the catalog, append-only evidence (V24, ADR 0050)
+GRANT SELECT, INSERT ON problem_fact TO svc_worker;
+GRANT SELECT ON problem_fact TO svc_api;
