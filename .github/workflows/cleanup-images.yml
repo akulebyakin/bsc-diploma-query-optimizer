@@ -1,0 +1,50 @@
+# Registry clean-up: removes old SHA-tagged versions of the platform images from ghcr.io with
+# scripts/docker/cleanup-ghcr.sh (docs/containerization/README.md section 6). The script keeps the version tagged
+# "main", the newest KEEP SHA-tagged versions (the rollback window of rollback.yml), every version with another tag and
+# every untagged version.
+#
+# Weekly, and by hand (Actions, cleanup-images, Run workflow). It deletes only when the repository variable
+# GHCR_CLEANUP_APPLY is "true" (scheduled runs) or the input "apply" is set (manual runs); otherwise it is a dry run
+# that lists what it would delete. The GITHUB_TOKEN deletes versions of packages that this repository's workflows
+# published (deploy.yml), with the permission packages: write.
+name: cleanup-images
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Delete (otherwise dry run)
+        required: false
+        type: boolean
+        default: false
+      keep:
+        description: SHA-tagged versions to keep per image
+        required: false
+        type: string
+        default: "20"
+permissions:
+  contents: read
+concurrency:
+  group: cleanup-images
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    name: delete old image versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Clean up ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_OWNER: ${{ github.repository_owner }}
+          KEEP: ${{ inputs.keep || '20' }}
+          APPLY: ${{ (github.event_name == 'workflow_dispatch' && inputs.apply) || (github.event_name == 'schedule' && vars.GHCR_CLEANUP_APPLY == 'true') }}
+        run: |
+          args=()
+          if [[ "$APPLY" == true ]]; then args+=(--apply); fi
+          scripts/docker/cleanup-ghcr.sh "${args[@]}"

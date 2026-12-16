@@ -16,7 +16,7 @@
     <!-- library: runs inside target applications or is used by the services; Java 17 (ADR 0020) -->
     <maven.compiler.release>17</maven.compiler.release>
     <!-- test only: parses the hand-written JSON in unit tests; never a runtime dependency (ADR 0008) -->
-    <jackson-test.version>2.19.2</jackson-test.version>
+    <jackson-test.version>2.23.0</jackson-test.version>
   </properties>
 
   <dependencies>
