@@ -1670,3 +1670,26 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner signs in once as the demo account and sets its password; replace the synthetic set by an ingest from
   PetClinic with a snapshot on the VM (11.2 step 4), which gives current dates and real figures.
 - Open questions: should the test data use dates relative to the load, so that a demonstration does not expire?
+
+## 2026-12-16 - coding role (problems of the demo account in the default period)
+- Level: System, for the expert review; no thesis evidence. Question: why the problem list of the demo account
+  `demo@qopt.kulebiakin.com` is empty by default. Cause: not the account, its roles or a project scope (every
+  signed-in role reads every project); the list filters on `problem.last_detected_at` with the default period of 24
+  hours, and the synthetic set dates its detections 2026-11-20 and 2026-11-21. With 30 days they show until
+  2026-12-20, then never. The sign-in itself was already done on 2026-12-07 and 2026-12-08 (entries above).
+- `scripts/demo/refresh-demo-dates.sql`: moves `ingest_batch`, `statement_event`, `analysis_run` and the detection
+  times of `problem` of `petclinic-demo` and `orders-service` forward by one interval (newest run one hour ago),
+  never into the future, nothing else; refreshes `mv_endpoint_daily_stats`. Experts cannot create these rows, so
+  no action of a person is re-dated. Checked on a local PostgreSQL 16 built by `docs/database/run_all.sh`: 4 batches,
+  1406 statements, 4 runs, 5 problems moved by 25 days 06:51; both projects show 2 open problems in the last 24 hours;
+  a second run moves nothing backwards. `run_all.sh` now runs it and fails unless `petclinic-demo` shows its 2 open
+  problems in the last 24 hours.
+- SPA: E-05 offers "Show the last 30 days" below the 30-day period (test added; 22 tests of the page pass, ESLint
+  and types pass). UX specification SCR-05 states updated.
+- `docs/demo-account.md`: account, roles, projects to open, limits, the refresh before a review. No password.
+- Not done: the refresh in production (needs the owner's go and a shell on the VM); not checked in production.
+- Files: `scripts/demo/refresh-demo-dates.sql`, `docs/database/run_all.sh`, `qopt-web/src/pages/problems/`,
+  `docs/ux/ux-specification.md`, `docs/demo-account.md`, `docs/backend/deployment.md` (11.10),
+  `docs/ai-assistant/README.md`, `LOG.md`.
+- Next: owner runs the refresh in production before sending the account, then signs in once as the demo account.
+- Open questions: run the refresh on a schedule (daily) for the review weeks, or by hand before each review?

@@ -102,5 +102,6 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
     [dialogs/README.md](dialogs/README.md) record the date, the models and `promptVersion`; move the rows of
     [09-evidence.md](09-evidence.md) to "Captured"; update the states above and in [05](05-limitations.md); restore
     the limits of step 4.
-11. **Send.** Give the expert an account on https://qopt.kulebiakin.com, then send the letter with the links to the
+11. **Send.** Give the expert the demo account on https://qopt.kulebiakin.com ([demo-account.md](../demo-account.md),
+    refresh the dates first), then send the letter with the links to the
     repository, this README and the application.
