@@ -85,7 +85,17 @@ export function ProblemsPage() {
   } else if (visible.length === 0 && hasActiveFilters(filters)) {
     body = <EmptyState message={E.E04} action={<Button onClick={clear}>Clear filters</Button>} />;
   } else if (visible.length === 0) {
-    body = <EmptyState message={E.E05} />;
+    // The default period is 24 hours; an older detection is only one choice away, so offer the widest period.
+    body = (
+      <EmptyState
+        message={E.E05}
+        action={
+          filters.period === '30d' ? undefined : (
+            <Button onClick={() => update({ period: '30d' })}>Show the last 30 days</Button>
+          )
+        }
+      />
+    );
   } else {
     body = (
       <ProblemsTable
