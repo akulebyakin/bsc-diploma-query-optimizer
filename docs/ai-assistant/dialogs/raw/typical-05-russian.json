@@ -2,5 +2,73 @@
   "case": "typical-05-russian",
   "kind": "typical",
   "title": "Question in Russian, answer in Russian",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:14:19.871Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {
+        "problemId": 3
+      },
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 134,
+      "response": {
+        "id": "f1aae6c3-e142-4fa5-b2de-83afd12b1587",
+        "projectId": 1,
+        "problemId": 3,
+        "createdAt": "2026-12-16T18:14:10.472636290Z",
+        "expiresAt": "2026-12-17T18:14:10.474398712Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/f1aae6c3-e142-4fa5-b2de-83afd12b1587/messages",
+      "request": {
+        "text": "Почему этот запрос выполняется так много раз и как это исправить?"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1921,
+      "response": {
+        "question": {
+          "id": "26b51a0a-7a64-4976-880e-bb962b7e4702",
+          "role": "USER",
+          "text": "Почему этот запрос выполняется так много раз и как это исправить?",
+          "createdAt": "2026-12-16T18:14:18.193748496Z",
+          "language": "RU",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "9de74b67-c52c-42a6-9063-29d1107bde09",
+          "role": "ASSISTANT",
+          "text": "Этот запрос выполняется много раз из-за проблемы **N+1** в Hibernate (проблема 3). \n\nКогда вы открываете страницу владельца (`GET /owners/{ownerId}` в `OwnerController.showOwner()`), приложение сначала загружает самого владельца и его питомцев, а затем в цикле запрашивает список визитов (`visits`) для каждого питомца отдельно. В примере запроса фиксируется до 12 повторных вызовов на один запрос эндпоинта, что составляет почти 89% времени его выполнения.\n\n**Как исправить:**\n\n1. **Использовать `@BatchSize` (предложение 1):** Добавить аннотацию `@BatchSize(size = 20)` на коллекцию `visits` в сущности `Pet`. Платформа уже проверила этот вариант (верификация 1), однако вердикт оказался `INCONCLUSIVE` (скорость изменилась в 1.12 раза, но без статистической уверенности), и предложение имеет статус `VERIFIED`. Вы можете запустить повторную верификацию в платформе.\n2. **Перейти на `JOIN FETCH`:** Изменить JPQL-запрос в репозитории так, чтобы владельцы, питомцы и их визиты загружались одним запросом с помощью `JOIN FETCH`.\n\n*Примечание: Любой предложенный SQL или код вы должны предварительно проверить перед применением в продакшене.*",
+          "createdAt": "2026-12-16T18:14:19.911255831Z",
+          "language": "RU",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_problem"
+            ],
+            "refs": [
+              "problem:3",
+              "suggestion:1"
+            ],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 2871,
+            "outputTokens": 323,
+            "latencyMs": 1725,
+            "traceId": "b7d1350e162af355c28cb7fcacfa18b6"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }
