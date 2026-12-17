@@ -4,9 +4,9 @@ import java.util.Arrays;
 
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
-import io.github.akulebyakin.qopt.api.assistant.settings.ModelProvider;
-import io.github.akulebyakin.qopt.api.assistant.settings.ModelSettingsService;
-import io.github.akulebyakin.qopt.api.assistant.settings.ModelSlot;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelProvider;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingsService;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSlot;
 import io.github.akulebyakin.qopt.api.assistant.web.dto.AssistantModelRequest;
 import io.github.akulebyakin.qopt.api.assistant.web.dto.AssistantModelSetting;
 import io.github.akulebyakin.qopt.api.assistant.web.dto.AssistantModelTestResult;

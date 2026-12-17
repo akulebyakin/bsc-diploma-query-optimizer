@@ -39,6 +39,8 @@ class ActionTest {
             Map.entry(Action.MANAGE_USERS, EnumSet.of(ADMINISTRATOR)),
             // AI assistant (only if turned on): every role, like the views it explains (ADR 0046)
             Map.entry(Action.ASK_ASSISTANT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
+            // Administration > Assistant, the models of the assistant: administrator only (ADR 0054)
+            Map.entry(Action.CONFIGURE_ASSISTANT, EnumSet.of(ADMINISTRATOR)),
             // contract startAnalysis: ADMINISTRATOR or the experiment script client
             Map.entry(Action.START_ANALYSIS, EnumSet.of(ADMINISTRATOR)));
 

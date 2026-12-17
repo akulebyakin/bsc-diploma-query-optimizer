@@ -1915,7 +1915,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (`assistant_model_setting`), 4 operations (`getAssistantSettings`, `saveAssistantModel`, `removeAssistantModel`,
   `testAssistantModel`), action `CONFIGURE_ASSISTANT` (ADMINISTRATOR).
 - Files: `qopt-migrate/.../V25__assistant_model_settings.sql`, `docs/database/` (schema, grants, read-role check, data
-  dictionary, security), `qopt-api/.../assistant/settings/`, `AssistantConfiguration`, `ConversationService`,
+  dictionary, security), `qopt-api/.../assistant/service/settings/`, `AssistantConfiguration`, `ConversationService`,
   `AssistantSettingsController` and DTOs, `Action`, `application.yml`, `deploy/compose.prod.yml`, `docs/api/`
   (contract, examples, CHANGELOG, roles table), `qopt-web/src/features/configure-assistant/`,
   `qopt-web/src/pages/admin/AssistantSettingsPage.tsx`, mocks, `docs/ai-assistant/{deployment,04-api,06-user-guide}.md`,

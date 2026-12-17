@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.api.assistant.settings;
+package io.github.akulebyakin.qopt.api.assistant.service.settings;
 
 import java.math.BigDecimal;
 import java.util.List;

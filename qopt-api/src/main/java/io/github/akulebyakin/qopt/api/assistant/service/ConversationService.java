@@ -20,7 +20,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.guard.LanguageDetector;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ChatMessage;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.Completion;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ModelRouter;
-import io.github.akulebyakin.qopt.api.assistant.settings.AssistantModels;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolCall;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolSpec;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.AssistantTool;

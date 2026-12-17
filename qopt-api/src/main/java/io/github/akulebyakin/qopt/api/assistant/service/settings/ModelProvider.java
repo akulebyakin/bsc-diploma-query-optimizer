@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.api.assistant.settings;
+package io.github.akulebyakin.qopt.api.assistant.service.settings;
 
 /**
  * Providers the administration page offers (ADR 0054). Each one is reached through the same OpenAI-compatible

@@ -14,10 +14,10 @@ import io.github.akulebyakin.qopt.api.assistant.service.tool.GetVerificationResu
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListSuggestionsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.SummarizePlanChangeTool;
-import io.github.akulebyakin.qopt.api.assistant.settings.AssistantModels;
-import io.github.akulebyakin.qopt.api.assistant.settings.ModelSettingRows;
-import io.github.akulebyakin.qopt.api.assistant.settings.ModelSettingsService;
-import io.github.akulebyakin.qopt.api.assistant.settings.SecretCipher;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRows;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingsService;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.SecretCipher;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;

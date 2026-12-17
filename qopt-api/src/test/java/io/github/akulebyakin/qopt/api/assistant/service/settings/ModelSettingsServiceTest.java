@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.api.assistant.settings;
+package io.github.akulebyakin.qopt.api.assistant.service.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
