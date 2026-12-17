@@ -7,10 +7,19 @@ import {
   type ProblemType,
   type SendMessageRequest,
 } from '@/shared/api';
+import { useCurrentUser } from '@/entities/session';
 import { env } from '@/shared/config/env';
 import { cx } from '@/shared/lib/cx';
+import { formatDateTime } from '@/shared/lib/format';
 import { Banner, Button, Dialog, Icon, TextArea } from '@/shared/ui';
-import { useCreateConversation, useFeedback, useSendMessage } from '../api/assistant';
+import { useCreateConversation, useFeedback, useOpenConversation, useSendMessage } from '../api/assistant';
+import {
+  forgetConversation,
+  latestAbout,
+  readHistory,
+  rememberConversation,
+  type HistoryEntry,
+} from '../model/history';
 import { A, assistantErrorText, isRetryable, preferredLanguage, textLength } from '../model/messages';
 import { AnswerText } from './AnswerText';
 import styles from './AssistantPanel.module.css';
@@ -50,8 +59,10 @@ const question = (type: ProblemType) => {
 };
 
 /**
- * Chat with the query tuning assistant about one problem (ADR 0046). Opening it starts a conversation pinned to the
- * problem and asks the prepared question for its type; the user can then type follow-up questions. Answers are
+ * Chat with the query tuning assistant about one problem (ADR 0046). Opening it continues the last conversation about
+ * the problem that this browser remembers and that the server still keeps (ADR 0052); otherwise it starts a
+ * conversation pinned to the problem and asks the prepared question for its type. The user can then type follow-up
+ * questions, start a new conversation or open an earlier one from the history. Answers are
  * shown with their Markdown formatted (never as HTML), each with the label "Generated, not tested" and its sources. The
  * static demo has no model: its mock answers 503 and the panel says the assistant is unavailable there.
  */
@@ -66,8 +77,14 @@ export function AssistantPanel({
   inline = false,
 }: Props) {
   const create = useCreateConversation(projectId);
+  const load = useOpenConversation();
   const send = useSendMessage();
   const feedback = useFeedback();
+  const userId = useCurrentUser()?.id;
+  const [history, setHistory] = useState<HistoryEntry[]>(() =>
+    userId === undefined ? [] : readHistory(userId, projectId),
+  );
+  const [showHistory, setShowHistory] = useState(false);
   const [conversation, setConversation] = useState<AssistantConversation | null>(null);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
@@ -77,53 +94,84 @@ export function AssistantPanel({
   const started = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const busy = create.isPending || send.isPending;
+  const busy = create.isPending || send.isPending || load.isPending;
 
-  function ask(conversationId: string, body: SendMessageRequest, shown: string) {
+  function ask(c: AssistantConversation, body: SendMessageRequest, shown: string) {
     setFailed(null);
     setPendingQuestion(shown);
     send.mutate(
-      { conversationId, body },
+      { conversationId: c.id, body },
       {
         onSuccess: (exchange) => {
           setPendingQuestion(null);
           setMessages((m) => [...m, exchange.question, exchange.answer]);
           if (body.text !== undefined) setText('');
+          if (userId !== undefined)
+            setHistory(
+              rememberConversation(userId, projectId, {
+                id: c.id,
+                problemId: c.problemId,
+                title: shown,
+                updatedAt: exchange.answer.createdAt,
+              }),
+            );
         },
         onError: (error) => {
           setPendingQuestion(null);
-          setFailed({ error, retry: isRetryable(error) ? () => ask(conversationId, body, shown) : null });
+          setFailed({ error, retry: isRetryable(error) ? () => ask(c, body, shown) : null });
         },
       },
     );
   }
 
-  function explain(conversationId: string) {
-    ask(
-      conversationId,
-      { template: template(problemType), language: preferredLanguage() },
-      question(problemType),
-    );
+  function explain(c: AssistantConversation) {
+    ask(c, { template: template(problemType), language: preferredLanguage() }, question(problemType));
   }
 
   function start(explainNow: boolean) {
     setFailed(null);
+    setShowHistory(false);
     setMessages([]);
     setConversation(null);
     create.mutate(problemId, {
       onSuccess: (c) => {
         setConversation(c);
-        if (explainNow && firstQuestion) ask(c.id, { text: firstQuestion }, firstQuestion);
-        else if (explainNow) explain(c.id);
+        if (explainNow && firstQuestion) ask(c, { text: firstQuestion }, firstQuestion);
+        else if (explainNow) explain(c);
       },
       onError: (error) => setFailed({ error, retry: () => start(explainNow) }),
+    });
+  }
+
+  /**
+   * Shows an earlier conversation with its messages. `opening`: it is the one the panel opened with, so the offered
+   * question is asked in it, and a conversation the server no longer keeps is replaced by a new one.
+   */
+  function resume(id: string, opening: boolean) {
+    setFailed(null);
+    setShowHistory(false);
+    load.mutate(id, {
+      onSuccess: (c) => {
+        setConversation(c);
+        setMessages(c.messages);
+        if (opening && firstQuestion) ask(c, { text: firstQuestion }, firstQuestion);
+      },
+      onError: (error) => {
+        if (isApiError(error) && error.code === 'NOT_FOUND') {
+          if (userId !== undefined) setHistory(forgetConversation(userId, projectId, id));
+          if (opening) return start(true);
+        }
+        setFailed({ error, retry: isRetryable(error) ? () => resume(id, opening) : null });
+      },
     });
   }
 
   useEffect(() => {
     if (open && !started.current) {
       started.current = true;
-      start(true);
+      const previous = userId === undefined ? undefined : latestAbout(userId, projectId, problemId);
+      if (previous) resume(previous.id, true);
+      else start(true);
     }
     // Starts once per opening of the panel; start() is stable enough for that.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,7 +194,7 @@ export function AssistantPanel({
     const length = textLength(question);
     if (length > maxLength) return setInputError(A.TOO_LONG(maxLength, length));
     setInputError(undefined);
-    ask(conversation.id, { text: question }, question);
+    ask(conversation, { text: question }, question);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -166,9 +214,47 @@ export function AssistantPanel({
 
   const close = () => {
     started.current = false;
+    setShowHistory(false);
     onClose();
   };
-  const content = (
+  const historyButton = (
+    <Button
+      variant={inline ? 'ghost' : undefined}
+      aria-expanded={showHistory}
+      onClick={() => setShowHistory((s) => !s)}
+      disabled={busy}
+    >
+      {showHistory ? 'Back to the conversation' : `History (${history.length})`}
+    </Button>
+  );
+  const historyList = (
+    <nav className={styles.history} aria-label="Conversation history">
+      <p className={styles.intro}>{A.HISTORY_INTRO}</p>
+      {history.length === 0 ? (
+        <p className={styles.note}>{A.HISTORY_EMPTY}</p>
+      ) : (
+        <ul className={styles.historyList}>
+          {history.map((e) => (
+            <li key={e.id}>
+              <button
+                type="button"
+                className={styles.historyItem}
+                aria-current={e.id === conversation?.id ? 'true' : undefined}
+                onClick={() => resume(e.id, false)}
+              >
+                <span className={styles.historyTitle}>{e.title}</span>
+                <span className={styles.note}>
+                  {e.problemId === null ? 'Project' : `Problem #${e.problemId}`}
+                  {e.problemId === problemId ? ' (this problem)' : ''} · {formatDateTime(e.updatedAt)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </nav>
+  );
+  const chat = (
     <>
       <p className={styles.intro}>
         <span className={styles.label}>{A.LABEL}</span> {A.INTRO}
@@ -194,6 +280,12 @@ export function AssistantPanel({
             </p>
           </>
         ) : null}
+        {load.isPending ? (
+          <p className={styles.working} role="status">
+            <span className={styles.dots} aria-hidden="true" />
+            Loading the conversation…
+          </p>
+        ) : null}
         {create.isPending ? (
           <p className={styles.working} role="status">
             <span className={styles.dots} aria-hidden="true" />
@@ -217,7 +309,7 @@ export function AssistantPanel({
         </Banner>
       ) : null}
       {conversation && messages.length === 0 && !busy && !failed ? (
-        <Button onClick={() => explain(conversation.id)}>Explain this problem</Button>
+        <Button onClick={() => explain(conversation)}>Explain this problem</Button>
       ) : null}
       <form className={styles.form} onSubmit={submit} noValidate>
         <TextArea
@@ -241,6 +333,7 @@ export function AssistantPanel({
       </form>
     </>
   );
+  const content = showHistory ? historyList : chat;
 
   if (inline)
     return (
@@ -249,9 +342,12 @@ export function AssistantPanel({
           <Button variant="ghost" onClick={close}>
             {A.BACK}
           </Button>
-          <Button variant="ghost" onClick={() => start(false)} disabled={busy}>
-            New conversation
-          </Button>
+          <span className={styles.inlineActions}>
+            {historyButton}
+            <Button variant="ghost" onClick={() => start(false)} disabled={busy}>
+              New conversation
+            </Button>
+          </span>
         </div>
         <h2 className={styles.inlineTitle} id="assistant-inline-title" tabIndex={-1} ref={heading}>
           <Icon name="sparkles" size={20} className={styles.inlineIcon} />
@@ -269,6 +365,7 @@ export function AssistantPanel({
       onClose={close}
       footer={
         <>
+          {historyButton}
           <Button onClick={() => start(false)} disabled={busy}>
             New conversation
           </Button>
