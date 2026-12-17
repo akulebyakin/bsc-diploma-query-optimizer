@@ -9,8 +9,9 @@ is not deterministic, so wording and small numbers can differ.
 1. **No deployment before the review.** A Coolify deployment restarts every container: about 3 minutes without
    service, and every SPA session is signed out. The only deployment of the review is step 7.
 2. **Demo data.** Refresh the dates (`scripts/demo/refresh-demo-dates.sql`, [`docs/demo-account.md`](../demo-account.md)),
-   otherwise the problem list of the last 24 hours is empty. If the check examples C03–C09 should be shown, load
-   `docs/database/sql/21_test_data_checks.sql` once, before the refresh (same page).
+   otherwise the problem list of the last 24 hours is empty. The dates were last moved on 2026-12-17, so the list
+   empties again from about 11:00 UTC on 2026-12-18. The check examples C03–C09 are already in production (loaded
+   2026-12-17, 12:55 UTC): 12 open problems, 5 in `petclinic-demo` and 7 in `orders-service`.
 3. **Sign in** as the demo account and open `petclinic-demo` → Problems. The hint "AI assistant is on for this
    project" must be above the list. Send one question: the answer comes in 1–3 s and shows
    `Model: gemini-3.5-flash-lite`.
