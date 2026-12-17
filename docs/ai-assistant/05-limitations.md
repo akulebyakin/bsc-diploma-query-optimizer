@@ -40,6 +40,10 @@
   so in a long conversation early context is lost. A Redis restart without persistence loses all conversations.
   The list of earlier conversations (ADR 0052) is kept in the browser's `localStorage`: it does not follow the user
   to another device or browser, and it cannot bring back a conversation the server has already dropped.
+- **Dictation** (ADR 0053) uses the browser's Web Speech API: it works in Chrome, Edge and Safari, not in Firefox,
+  and in Chrome and Edge the audio goes to the browser vendor's speech service (Google for Chrome), outside the
+  platform and outside its privacy rules. Users who must not send audio there should type. Recognition quality and
+  the language follow the browser; the platform cannot test them in CI (unit tests use a fake recognizer).
 - **No streaming (SSE).** The SPA waits for the whole answer and shows a typing indicator meanwhile.
 - **Part of Markdown is formatted**: paragraphs, lists, headings, emphasis, inline code and fenced code (with
   "Copy"). Tables, links and nested lists stay as the text the model wrote. Checked by unit tests only, not on a
