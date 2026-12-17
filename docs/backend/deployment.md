@@ -550,4 +550,6 @@ For the experts: account `demo@qopt.kulebiakin.com` with the roles `DEVELOPER`,
 (`docs/database/test-data.md`) loaded with `psql` as `app_admin`, not through the profile `demo`. The figures are made
 up, not measured. No snapshot file exists on the VM, so a new verification fails; the detections are dated
 2026-11-20 and 2026-11-21, so the problem list shows them only with the period of 30 days and until 2026-12-20. A dump
-taken before the load is in `/srv/qopt/backups/` on the VM. Not checked: a sign-in as this account.
+taken before the load is in `/srv/qopt/backups/` on the VM. Signed in as this account on 2026-12-07 and 2026-12-08
+(`LOG.md`). Use and limits for the experts, and the script that moves the synthetic dates forward before a review:
+[`docs/demo-account.md`](../demo-account.md).
