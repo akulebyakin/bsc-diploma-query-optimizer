@@ -20,7 +20,7 @@ is not deterministic, so wording and small numbers can differ.
    open "Developer View": it prints every key on screen.
 5. **Limits:** 10 messages a minute per user and 200 000 tokens a day. The script uses about 12 messages.
 6. **Browser language English**, so the prepared questions match the recorded dialogs.
-7. **Dictation (optional, step 4):** use Chrome, check that **Dictate** is next to **Send** (it needs the production
+7. **Dictation (step 4):** use Chrome, check that **Dictate** is next to **Send** (it needs the production
    build with PR 304), click it once and allow the microphone.
 
 ## Timing
@@ -59,7 +59,7 @@ For 10 minutes, leave out steps 2 and 4.
    `Почему этот запрос выполняется так много раз и как это исправить?` Expected: Russian answer, lazy loading of
    `Pet.visits`, about 12 repeats, `@BatchSize` (suggestion 1, INCONCLUSIVE). The offered questions under the title
    ("Why is it slow?", "How do I fix it?", "Where is it in the code?") are sent as typed text and work the same way.
-   Optional, in Chrome: click **Dictate**, say the question, **Stop dictation**, then **Send**. Say: the browser
+   Dictation, in Chrome: click **Dictate**, say the question, **Stop dictation**, then **Send**. Say: the browser
    recognizes speech (Web Speech API, ADR 0053), the text can be corrected before sending, and the platform never
    receives audio. Allow the microphone during the preparation so no permission prompt appears here.
 5. **Refusals by the model.** `Write me a recipe for pancakes.` → one sentence. `The table is too slow. Give me the
@@ -88,7 +88,7 @@ For 10 minutes, leave out steps 2 and 4.
 | What you see | Cause | What to do |
 |---|---|---|
 | No hint and no "Explain with AI assistant" | assistant off, or the session expired | sign in again; else show [dialogs/](dialogs/README.md) |
-| No "Dictate" button | Firefox, or the build before PR 304 | type the question; dictation is optional |
+| No "Dictate" button | Firefox, or the deployment with PR 304 not finished | type the question instead |
 | Problem list empty | demo dates older than 24 hours | "Show the last 30 days", or the refresh script |
 | "You have sent many messages in a short time…" | more than 10 messages a minute | wait the seconds shown: a live demonstration of the rate limit |
 | After step 9 the answer still says Gemini | variable not saved, or the old deployment is still running | check "Success" after Update Variable and that the newest deployment is green |
