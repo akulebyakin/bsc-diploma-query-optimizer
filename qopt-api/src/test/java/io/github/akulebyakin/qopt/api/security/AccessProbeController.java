@@ -74,6 +74,12 @@ public class AccessProbeController {
         return "ASK_ASSISTANT";
     }
 
+    @Allowed(Action.CONFIGURE_ASSISTANT)
+    @GetMapping("/CONFIGURE_ASSISTANT")
+    public String configureAssistant() {
+        return "CONFIGURE_ASSISTANT";
+    }
+
     @Allowed(Action.START_ANALYSIS)
     @GetMapping("/START_ANALYSIS")
     public String startAnalysis() {
