@@ -35,6 +35,9 @@ export const A = {
   BUDGET: 'You have used today’s limit of the assistant. Try again tomorrow.',
   UNAVAILABLE: 'The assistant cannot answer right now: no language model responded. Try again in a minute.',
   EXPIRED: 'This conversation has expired. Start a new conversation.',
+  HISTORY_INTRO:
+    'Your conversations in this project from this browser. The platform keeps a conversation for 24 hours after its last message.',
+  HISTORY_EMPTY: 'No earlier conversations yet.',
 } as const;
 
 /** What the panel says about a failed call to the assistant. */
