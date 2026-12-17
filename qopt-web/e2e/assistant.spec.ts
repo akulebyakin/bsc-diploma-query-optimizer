@@ -22,10 +22,11 @@ test.describe('static demo', () => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await SignInPage.as(page, 'developer', '/projects/1/problems/101');
       await page.getByRole('button', { name: 'Explain with AI assistant' }).click();
-      const dialog = page.getByRole('dialog', { name: 'AI assistant' });
-      await expect(dialog.getByText('The AI assistant is unavailable in the static demo.')).toBeVisible();
-      await expect(dialog.getByRole('article')).toHaveCount(0);
-      await expect(dialog.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+      // The chat opens in place of the problem details in the detail pane (ADR 0051).
+      const chat = page.getByRole('region', { name: 'AI assistant' });
+      await expect(chat.getByText('The AI assistant is unavailable in the static demo.')).toBeVisible();
+      await expect(chat.getByRole('article')).toHaveCount(0);
+      await expect(chat.getByRole('button', { name: 'Try again' })).toHaveCount(0);
       const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
       expect(
         result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
@@ -97,23 +98,26 @@ test.describe('chat with a stubbed API', () => {
     });
     await page.goto('/projects/1/problems/3');
     await page.getByRole('button', { name: 'Explain with AI assistant' }).click();
-    const dialog = page.getByRole('dialog', { name: 'AI assistant' });
-    const answers = dialog.getByRole('article', { name: 'Answer of the assistant' });
+    const chat = page.getByRole('region', { name: 'AI assistant' });
+    const answers = chat.getByRole('article', { name: 'Answer of the assistant' });
     await expect(answers).toHaveCount(1);
     await expect(answers.first().getByText('Generated, not tested')).toBeVisible();
     expect(api.sent[0]).toEqual({ template: 'EXPLAIN_N_PLUS_ONE', language: 'EN' });
 
     const question = 'Почему этот запрос выполняется так часто?';
-    await dialog.getByLabel('Your question').fill(question);
-    await dialog.getByRole('button', { name: 'Send' }).click();
-    const alert = dialog.getByRole('alert');
+    await chat.getByLabel('Your question').fill(question);
+    await chat.getByRole('button', { name: 'Send' }).click();
+    const alert = chat.getByRole('alert');
     await expect(alert).toContainText('Try again in 53 seconds');
     await alert.getByRole('button', { name: 'Try again' }).click();
     await expect(answers).toHaveCount(2);
     await expect(answers.nth(1)).toHaveAttribute('lang', 'ru');
     expect(api.sent.slice(1)).toEqual([{ text: question }, { text: question }]);
 
-    const result = await new AxeBuilder({ page }).include('dialog').withTags(AXE_TAGS).analyze();
+    const result = await new AxeBuilder({ page })
+      .include('section[aria-labelledby="assistant-inline-title"]')
+      .withTags(AXE_TAGS)
+      .analyze();
     expect(result.violations.map((v) => v.id)).toEqual([]);
     expect(api.unmatched).toEqual([]);
   });

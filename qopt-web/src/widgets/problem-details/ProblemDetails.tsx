@@ -15,8 +15,12 @@ interface Props {
   headingLevel: 1 | 2;
   /** The pane shows the chips in its own header row (Figma SCR-05 selected). */
   showChips?: boolean;
-  /** The pane puts the assistant as an icon in its own header row. */
+  /** Shows "Explain with AI assistant" and its offered questions under the title (ADR 0051). */
   showAssistant?: boolean;
+  /** The pane opens the chat in place of these details; without it the chat is a dialog. */
+  onAskAssistant?: (question?: string) => void;
+  /** Opens the assistant at once ("Explain the top problem" on a narrow screen). */
+  autoOpenAssistant?: boolean;
   /** Ultrawide screens (ADR 0014): the suggestions get their own column next to the details. */
   split?: boolean;
 }
@@ -31,6 +35,8 @@ export function ProblemDetails({
   headingLevel,
   showChips = true,
   showAssistant = true,
+  onAskAssistant,
+  autoOpenAssistant = false,
   split = false,
 }: Props) {
   const Title = headingLevel === 1 ? 'h1' : 'h2';
@@ -57,7 +63,13 @@ export function ProblemDetails({
           {p.endpoint ? <code className={styles.endpoint}>{p.endpoint}</code> : null}
           {showAssistant ? (
             <span className={styles.assistant}>
-              <AskAssistantButton projectId={projectId} problemId={p.id} problemType={p.type} />
+              <AskAssistantButton
+                projectId={projectId}
+                problemId={p.id}
+                problemType={p.type}
+                onOpen={onAskAssistant}
+                autoOpen={autoOpenAssistant}
+              />
             </span>
           ) : null}
         </div>

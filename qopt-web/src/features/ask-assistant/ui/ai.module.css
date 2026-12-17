@@ -1,0 +1,152 @@
+/*
+ * The look of the AI assistant's entry points (ADR 0051): a gradient of three text colours of the palette, so it passes
+ * the same contrast checks and follows Light and Dark. The flow runs three times and stops (D22 keeps motion short);
+ * hover plays it again; Reduce Motion turns it off.
+ */
+.fill,
+.hint,
+.badge,
+.text,
+.prompt {
+  --ai-gradient: linear-gradient(
+    100deg,
+    var(--color-action-primary),
+    var(--color-type-nplusone-text),
+    var(--color-type-fullscan-text),
+    var(--color-type-nplusone-text),
+    var(--color-action-primary)
+  );
+}
+
+/* Doubled class: wins over the primary button's own background whatever the order of the style sheets. */
+.fill.fill,
+.fill.fill:hover:not(:disabled) {
+  background: var(--ai-gradient);
+  background-size: 300% 100%;
+  color: var(--color-text-on-action);
+  animation: flow 4s linear 3;
+}
+
+.fill.fill:hover:not(:disabled) {
+  animation-iteration-count: infinite;
+}
+
+.text {
+  background: var(--ai-gradient);
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: flow 4s linear 3;
+}
+
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-12);
+  padding: var(--spacing-12) var(--spacing-16);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(var(--color-bg-surface), var(--color-bg-surface)) padding-box,
+    var(--ai-gradient) border-box;
+  background-size:
+    100% 100%,
+    300% 100%;
+  animation: flow-border 4s linear 3;
+}
+
+.badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-button-large);
+  height: var(--size-button-large);
+  border-radius: var(--radius-card);
+  background: var(--ai-gradient, var(--color-action-primary));
+  color: var(--color-text-on-action);
+}
+
+.hintText {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.hintTitle {
+  font: var(--type-subtitle);
+}
+
+.hintBody {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.hintActions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.cta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  width: 100%;
+}
+
+/* The label wraps on very narrow screens (watch, 198 px) instead of overflowing. */
+.cta > button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.prompt {
+  min-height: 1.75rem;
+  padding: 0 var(--spacing-12);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--color-bg-surface), var(--color-bg-surface)) padding-box,
+    var(--ai-gradient) border-box;
+  font: var(--type-caption-strong);
+  color: var(--color-action-primary);
+  cursor: pointer;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.prompt:hover {
+  background:
+    linear-gradient(var(--color-bg-subtle), var(--color-bg-subtle)) padding-box,
+    var(--ai-gradient) border-box;
+}
+
+@keyframes flow {
+  to {
+    background-position: -300% 0;
+  }
+}
+
+@keyframes flow-border {
+  to {
+    background-position:
+      0 0,
+      -300% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill.fill,
+  .fill.fill:hover:not(:disabled),
+  .text,
+  .hint {
+    animation: none;
+  }
+}

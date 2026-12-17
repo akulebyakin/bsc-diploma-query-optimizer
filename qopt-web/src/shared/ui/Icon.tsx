@@ -13,6 +13,7 @@ export type IconName =
   | 'chevron-down'
   | 'chevron-right'
   | 'lightbulb'
+  | 'sparkles'
   | 'flask-conical'
   | 'sliders-horizontal'
   | 'users'

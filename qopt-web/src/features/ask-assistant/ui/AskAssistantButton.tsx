@@ -1,50 +1,63 @@
 import { useState } from 'react';
-import { can, useCurrentUser } from '@/entities/session';
 import type { ProblemType } from '@/shared/api';
-import { env } from '@/shared/config/env';
-import { Button, IconButton } from '@/shared/ui';
-import { useAssistantInfo } from '../api/assistant';
+import { Button } from '@/shared/ui';
+import { useAssistantAvailable } from '../model/available';
 import { A } from '../model/messages';
 import { AssistantPanel } from './AssistantPanel';
+import ai from './ai.module.css';
 
 interface Props {
   projectId: number;
   problemId: number;
   problemType: ProblemType;
-  /** Icon with a tooltip, for a header row of icon buttons (the detail pane); the full page keeps the text. */
-  iconOnly?: boolean;
+  /**
+   * Opens the chat in place (the detail pane, ADR 0051) with the prepared question, or with one of the offered
+   * questions. Without it the chat opens as a dialog.
+   */
+  onOpen?: (question?: string) => void;
+  /** Opens the dialog at once, e.g. after "Explain the top problem" on a narrow screen. */
+  autoOpen?: boolean;
 }
 
 /**
- * "Explain with AI assistant" on the problem screen (ADR 0046). Shown only when the server says the assistant is on
- * (GET /assistant answers 200); while it is off the server answers 404 and nothing is rendered. The static demo has
- * no server: there the button opens a panel whose first call fails with 503 and which then says the assistant is
- * unavailable in the static demo; no answer is invented.
+ * "Explain with AI assistant" on the problem screen (ADR 0046, ADR 0051): a gradient button and three follow-up
+ * questions under it, so the assistant is seen before it is used.
  */
-export function AskAssistantButton({ projectId, problemId, problemType, iconOnly = false }: Props) {
-  const user = useCurrentUser();
-  const allowed = can(user, 'askAssistant');
-  const info = useAssistantInfo(allowed);
-  const [open, setOpen] = useState(false);
-  // The static demo (mock API) shows the button so that the panel can say the assistant is unavailable there.
-  if (!allowed || (!info.data && !env.useMockApi)) return null;
+export function AskAssistantButton({ projectId, problemId, problemType, onOpen, autoOpen = false }: Props) {
+  const { available, maxLength } = useAssistantAvailable();
+  const [dialog, setDialog] = useState<{ question?: string } | null>(autoOpen ? {} : null);
+  if (!available) return null;
+  const open = (question?: string) => (onOpen ? onOpen(question) : setDialog({ question }));
   return (
     <>
-      {iconOnly ? (
-        <IconButton icon="lightbulb" label={A.BUTTON} onClick={() => setOpen(true)} />
-      ) : (
-        <Button icon="lightbulb" onClick={() => setOpen(true)}>
+      <div className={ai.cta}>
+        <Button
+          variant="primary"
+          size="large"
+          block
+          icon="sparkles"
+          className={ai.fill}
+          onClick={() => open()}
+        >
           {A.BUTTON}
         </Button>
-      )}
-      {open ? (
+        <div className={ai.prompts} role="group" aria-label={A.PROMPTS_LABEL}>
+          {A.PROMPTS.map((question) => (
+            <button key={question} type="button" className={ai.prompt} onClick={() => open(question)}>
+              {question}
+            </button>
+          ))}
+        </div>
+      </div>
+      {dialog ? (
         <AssistantPanel
           open
-          onClose={() => setOpen(false)}
+          onClose={() => setDialog(null)}
           projectId={projectId}
           problemId={problemId}
           problemType={problemType}
-          maxLength={info.data?.maxMessageLength ?? 2000}
+          question={dialog.question}
+          maxLength={maxLength}
         />
       ) : null}
     </>

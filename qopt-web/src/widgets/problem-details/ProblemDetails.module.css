@@ -27,17 +27,11 @@ h1.title {
 
 .assistant {
   display: flex;
+  margin-top: var(--spacing-4);
 }
 
 .assistant:empty {
   display: none;
-}
-
-/* The label wraps on very narrow screens (watch, 198 px) instead of overflowing. */
-.assistant > button {
-  max-width: 100%;
-  white-space: normal;
-  text-align: start;
 }
 
 .endpoint {

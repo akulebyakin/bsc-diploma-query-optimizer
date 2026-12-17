@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
 import { E, ERR, I } from '@/shared/config/messages';
+import type { AssistantInfo, MessageExchange } from '@/shared/api/types';
 import { renderApp } from '@/test/render';
 
 const problemsUrl = '*/api/v1/projects/:projectId/problems';
@@ -305,5 +306,91 @@ describe('Problem details (SCR-06, SC2.2)', () => {
       'href',
       '/projects/1/verifications/399',
     );
+  });
+});
+
+describe('AI assistant in the pane (ADR 0051)', () => {
+  // Test data only: the answer below is written by this test, not by a language model.
+  const info: AssistantInfo = {
+    model: 'test-model',
+    fallbackModel: null,
+    maxMessageLength: 2000,
+    historyMessages: 20,
+    historyTtlHours: 24,
+    label: 'Generated, not tested',
+    promptVersion: '000000000000',
+  };
+  const message = (id: string, role: 'USER' | 'ASSISTANT', text: string) => ({
+    id,
+    role,
+    text,
+    createdAt: '2026-12-03T10:00:01Z',
+    language: 'EN' as const,
+    containsSql: false,
+    changesData: false,
+  });
+
+  function assistantOn() {
+    const sent: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/assistant', () => HttpResponse.json(info)),
+      http.post('*/api/v1/projects/:projectId/assistant/conversations', async ({ request }) => {
+        const body = (await request.json()) as { problemId: number };
+        return HttpResponse.json(
+          {
+            id: 'c-1',
+            projectId: 1,
+            problemId: body.problemId,
+            createdAt: '2026-12-03T10:00:00Z',
+            expiresAt: '2026-12-04T10:00:00Z',
+            messages: [],
+          },
+          { status: 201 },
+        );
+      }),
+      http.post('*/api/v1/assistant/conversations/:id/messages', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({
+          question: message('q-1', 'USER', 'Explain this N+1 problem.'),
+          answer: {
+            ...message('a-1', 'ASSISTANT', 'Test answer: visits load one pet at a time.'),
+            label: 'Generated, not tested',
+          },
+        } satisfies MessageExchange);
+      }),
+    );
+    return sent;
+  }
+
+  it('opens the chat in place of the details and goes back to them', async () => {
+    const sent = assistantOn();
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems/101', { as: 'developer@example.org' });
+    const pane = await screen.findByRole('complementary', {
+      name: 'Details: Visits loaded one pet at a time',
+    });
+    await user.click(await within(pane).findByRole('button', { name: 'Explain with AI assistant' }));
+    expect(within(pane).getByRole('heading', { level: 2, name: 'AI assistant' })).toHaveFocus();
+    expect(await within(pane).findByRole('article', { name: 'Answer of the assistant' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sent).toEqual([{ template: 'EXPLAIN_N_PLUS_ONE', language: 'EN' }]);
+
+    await user.click(within(pane).getByRole('button', { name: 'Back to the problem' }));
+    expect(
+      within(pane).getByRole('heading', { level: 2, name: 'Visits loaded one pet at a time' }),
+    ).toHaveFocus();
+  });
+
+  it('explains the top problem from the hint on the list', async () => {
+    const sent = assistantOn();
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Explain the top problem' }));
+    const pane = await screen.findByRole('complementary', { name: /^Details: / });
+    const [topTitle] = expectedTitles((p) => p.status === 'OPEN');
+    const top = db.problems.find((p) => p.title === topTitle);
+    expect(window.location.pathname).toBe(`/projects/1/problems/${top?.id}`);
+    expect(await within(pane).findByRole('article', { name: 'Answer of the assistant' })).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
   });
 });
