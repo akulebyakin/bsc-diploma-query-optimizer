@@ -41,6 +41,7 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 | API description | [04-api.md](04-api.md), `docs/api/openapi.yaml` 0.10.0, `docs/api/examples/` | `OpenApiContractIT`, `ApiExamplesIT`, Swagger UI | done; examples come from the test double and say so |
 | Limitations | [05-limitations.md](05-limitations.md) | read | done |
 | User guide | [06-user-guide.md](06-user-guide.md) | read | done; no screenshots |
+| Demonstration script for the review, with the live switch to the fallback | [10-demo.md](10-demo.md) | follow it on production | written 2026-12-17 |
 | Deployed application | https://qopt.kulebiakin.com, [deployment.md](deployment.md) | sign in, open a problem | platform deployed; assistant on; 14 dialog cases captured (2026-12-16) |
 | **Minimum level** | | | |
 | UI → back end → LLM API, model integration separate | `web/AssistantController` → `service/ConversationService` → `service/llm/LlmClient` | `ArchitectureTest`, `AssistantApiIT` | done |
@@ -53,7 +54,8 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 | Keys in environment variables only | `AssistantProperties`, `.env.example` (names only) | gitleaks in CI | done |
 | Logging without message text or SQL | `ConversationService`, `OpenAiCompatibleClient` | `ConversationServiceTest.logsNeverContainMessageTextOrSql` | done |
 | Chat UI: typing indicator, error with retry, new conversation, hidden when off | `qopt-web/src/features/ask-assistant` | Vitest (incl. Cyrillic), axe, Playwright `e2e/assistant.spec.ts` | done |
-| History within a session: Redis, 24 h, last 20 messages | `persistence/ConversationStore` | `ConversationServiceTest` | done |
+| Visible entry points: hint on the Problems page, "Explain with AI assistant" with three offered questions, chat in the detail pane ([ADR 0051](../decisions/0051-visible-entry-points-of-the-ai-assistant.md)) | `AssistantHint`, `AskAssistantButton`, `AssistantPanel` (inline mode) | `AssistantHint.test.tsx`, `ProblemsPage.test.tsx`, `e2e/assistant.spec.ts` | done; in production since 2026-12-17 |
+| History within a session: Redis, 24 h, last 20 messages; reopening a problem continues its conversation, "History" lists earlier ones in this browser (ADR 0052) | `persistence/ConversationStore`; `qopt-web/src/features/ask-assistant/model/history.ts` | `ConversationServiceTest`; Vitest of the panel | done; list per browser (PR 303) |
 | Answer under 10 s | [08-benchmarks.md](08-benchmarks.md), k6 `scripts/testing/load/assistant.js` | dialogs (1 user); k6 against a stack with a key | 1 user: max 2.4 s of 10 messages (2026-12-16); under load **not captured** |
 | 10 concurrent users | `AssistantApiIT.servesTenConcurrentUsers` (test double); k6 | the test in CI; k6 needs a key | test done; k6 not run |
 | Access: `Action.ASK_ASSISTANT`, project scope | `security/Action`, `service/tool/ProjectScope` | `ActionTest`, `MethodSecurityIT` | done |
@@ -68,7 +70,7 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 ## Documents
 [01 Description](01-description.md) · [02 Architecture](02-architecture.md) · [03 Prompts](03-prompts.md) ·
 [04 API](04-api.md) · [05 Limitations](05-limitations.md) · [06 User guide](06-user-guide.md) ·
-[07 Developer guide](07-developer-guide.md) · [08 Benchmarks](08-benchmarks.md) · [09 Evidence](09-evidence.md) ·
+[07 Developer guide](07-developer-guide.md) · [08 Benchmarks](08-benchmarks.md) · [09 Evidence](09-evidence.md) · [10 Demo](10-demo.md) ·
 [Deployment](deployment.md) · [Dialogs](dialogs/README.md)
 
 ## To finish after the provider key is set

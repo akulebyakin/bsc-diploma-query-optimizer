@@ -37,6 +37,13 @@ Click **Helpful** or **Not helpful** under an answer. You can change your rating
 **Explain this problem** or type a question. A conversation is kept for 24 hours after its last message, and only you
 can see it.
 
+## Earlier conversations
+Opening the assistant again on the same problem continues your last conversation about it. **History (N)**, next to
+**New conversation** (in the pane header, or at the foot of the dialog), lists your conversations in this project with
+the first question, the problem number and the time; click one to open it. The list is kept in this browser only
+(ids and titles, no answers), so it does not follow you to another device. A conversation older than 24 hours after
+its last message is gone on the server: it drops out of the list and a new one starts (ADR 0052).
+
 ## Messages you may see
 | Message | Meaning | What to do |
 |---|---|---|
