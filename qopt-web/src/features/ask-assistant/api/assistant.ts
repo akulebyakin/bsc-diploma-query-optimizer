@@ -35,6 +35,15 @@ export function useCreateConversation(projectId: number) {
   });
 }
 
+/** Reads a conversation of the caller to continue it; 404 when it expired or is someone else's. */
+export function useOpenConversation() {
+  return useMutation({
+    mutationFn: (conversationId: string) =>
+      api.get<AssistantConversation>(`/assistant/conversations/${conversationId}`),
+    meta: { handlesErrors: true },
+  });
+}
+
 export function useSendMessage() {
   return useMutation({
     mutationFn: ({ conversationId, body }: { conversationId: string; body: SendMessageRequest }) =>
