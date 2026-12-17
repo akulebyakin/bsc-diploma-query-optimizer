@@ -1904,3 +1904,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (dictation in step 4, preparation item, troubleshooting row).
 - Files: `docs/ai-assistant/{README,05-limitations,06-user-guide,10-demo}.md`, `LOG.md`.
 - Next: none for the documents.
+
+## 2026-12-17 - coding role (assistant weak points from the expert's pre-review)
+- Done: an empty final answer of the primary model (no text, e.g. a tool call in the last round) now goes once to
+  the fallback without tools instead of 503 at once (`ModelRouter.fallbackAfterEmptyAnswer`). Tests show that
+  without Redis the assistant fails closed: 503, no model call, counted as unavailable (a store outage on send is now
+  counted too). Docs: production models named in `02-architecture.md`, "14 of the 15" dialog cases, Redis as a
+  single point of failure in `05-limitations.md` (sessions stay in Redis per ADR 0022).
+- Files: `qopt-api/.../assistant/service/{ConversationService,llm/ModelRouter}.java`,
+  `ConversationServiceTest`, `ModelRouterTest`, `docs/ai-assistant/{02-architecture,05-limitations,README,...}.md`,
+  `LOG.md`.
+- Next: none.
