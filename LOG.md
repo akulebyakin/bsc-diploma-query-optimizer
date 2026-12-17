@@ -1849,3 +1849,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/ai-assistant/dialogs/README.md`, `docs/ai-assistant/dialogs/fallback/`, `PLAN.md`, `LOG.md`.
 - Next: case 8 (both providers unreachable, 503) still not captured; k6 with 10 users; screenshots.
 - Open questions: should ADR 0046 record the swapped roles (Gemini primary, OpenAI fallback)?
+
+## 2026-12-17 - coding role (visible AI assistant)
+- Done: the owner found the AI assistant invisible (grey lightbulb in the pane header, the same icon as Suggestions).
+  After mockups of three variants he chose B: hint on the Problems page with "Explain the top problem", a large
+  gradient button "Explain with AI assistant" with three offered questions under the problem title, and the chat in
+  place of the details in the detail pane (dialog on the full page and on phones). New `sparkles` icon; the gradient
+  flows three times and stops, off with Reduce Motion. ADR 0051.
+- Files: `qopt-web/src/features/ask-assistant/` (AskAssistantButton, AssistantPanel inline mode, AssistantHint,
+  ai.module.css, model/available.ts, messages), `qopt-web/src/pages/problems/`, `qopt-web/src/widgets/problem-details/`,
+  `qopt-web/public/icons/sprite.svg`, `qopt-web/e2e/assistant.spec.ts`, `docs/decisions/0051-*.md`,
+  `docs/ai-assistant/06-user-guide.md`, `LOG.md`.
+- Next: renew the visual snapshots of SCR-05/SCR-06 (`npm run test:visual:update`, nightly job). Ideas after the
+  review: link from the place in code to the repository, patch to copy, verification from the chat, launcher (C).

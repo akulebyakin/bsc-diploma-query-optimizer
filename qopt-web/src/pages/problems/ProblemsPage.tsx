@@ -8,6 +8,7 @@ import {
   type ProblemFilters,
 } from '@/entities/problem';
 import { useProject, useProjectId } from '@/entities/project';
+import { AssistantHint } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -15,7 +16,7 @@ import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Banner, Button, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { ProblemsTable } from '@/widgets/problems-table';
-import { ProblemFullPage } from './ProblemPane';
+import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
 import styles from './ProblemsPage.module.css';
 
 const PERIOD_LABEL: Record<ProblemFilters['period'], string> = {
@@ -78,6 +79,10 @@ export function ProblemsPage() {
     );
 
   const data = problems.data;
+  const top = visible[0];
+  const explainTop = top
+    ? () => void navigate(hrefFor(top.id), { state: { assistant: true } satisfies ProblemNavigationState })
+    : undefined;
   let body;
   if (problems.isError && !data) {
     body = (
@@ -135,6 +140,7 @@ export function ProblemsPage() {
           <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
         }
       />
+      {data?.hasQueries ? <AssistantHint onExplainTop={explainTop} /> : null}
       {data?.fullScanSkipped ? (
         <Banner tone="info">
           {I.I03} <Link to={paths.snapshots(projectId)}>Open Database copies</Link>

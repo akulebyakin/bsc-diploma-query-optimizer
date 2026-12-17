@@ -102,3 +102,35 @@
 .form > :first-child {
   align-self: stretch;
 }
+
+/* In place of the problem details in the detail pane (ADR 0051): the pane scrolls, so the log is not capped. */
+.inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  min-width: 0;
+}
+
+.inlineHead {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+  margin-inline: calc(-1 * var(--spacing-12));
+}
+
+.inlineTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: var(--type-title);
+}
+
+.inlineIcon {
+  color: var(--color-type-nplusone-text);
+}
+
+.inlineLog {
+  max-height: none;
+  overflow-y: visible;
+}
