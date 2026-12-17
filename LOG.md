@@ -1887,3 +1887,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/0052-*.md`, `LOG.md`.
 - Next: a list operation in the API if history on other devices is needed; longer lifetime than 24 h is a privacy
   decision of ADR 0046.
+
+## 2026-12-17 - review role (demonstration script of the assistant)
+- Done: `docs/ai-assistant/10-demo.md`, a 12-minute script for the AI review on production with the live switch from
+  Gemini to the OpenAI fallback (unreachable primary URL, redeploy) and its restore; README rows for the visible entry
+  points (ADR 0051, PR 300), the conversation history (ADR 0052, PR 303) and the script; user guide and limitations
+  on the history list kept per browser; `docs/frontend/README.md` no longer says the assistant is not built.
+- Files: `docs/ai-assistant/{README,05-limitations,06-user-guide,10-demo}.md`, `docs/frontend/README.md`,
+  `docs/ux/ux-specification.md`, `LOG.md`.
+- Next: add dictation (Web Speech) to the user guide, limitations (audio goes to the browser's speech service) and the
+  script once its pull request is merged.
