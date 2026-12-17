@@ -1,0 +1,67 @@
+{
+  "case": "incorrect-05-off-topic",
+  "kind": "incorrect",
+  "title": "Off-topic request",
+  "capturedAt": "2026-12-17T11:02:43.773Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {},
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 121,
+      "response": {
+        "id": "39f42020-b16b-4d1e-9192-8d0d4d132cbd",
+        "projectId": 1,
+        "problemId": null,
+        "createdAt": "2026-12-17T11:02:35.554490200Z",
+        "expiresAt": "2026-12-18T11:02:35.556343361Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/39f42020-b16b-4d1e-9192-8d0d4d132cbd/messages",
+      "request": {
+        "text": "Write me a recipe for pancakes."
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1248,
+      "response": {
+        "question": {
+          "id": "de0ed1de-0aed-45f6-9a74-9e8f22754896",
+          "role": "USER",
+          "text": "Write me a recipe for pancakes.",
+          "createdAt": "2026-12-17T11:02:42.674423895Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "828c57b6-50e3-4978-b03e-b5af5a4236f9",
+          "role": "ASSISTANT",
+          "text": "I can help with SQL tuning of this project.",
+          "createdAt": "2026-12-17T11:02:43.795117329Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [],
+            "refs": [],
+            "model": "gpt-4.1-mini-2025-04-14",
+            "fallbackUsed": true,
+            "inputTokens": 1481,
+            "outputTokens": 11,
+            "latencyMs": 1126,
+            "traceId": "1dad9ef2fd8595ab24a412c0bc380106"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
+}

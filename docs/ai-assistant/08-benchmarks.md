@@ -22,7 +22,7 @@ concurrent users with the real model not captured.**
 | Share of 200 / 429 / 503 with 10 concurrent users | **not captured: not run yet** |
 | Input / output tokens per message (median, n = 10) | 2943 / 192 (range 1259–3447 / 11–323); 25 168 / 1831 in total |
 | Estimated cost per message (USD) | about 0.0012 on average (0.0121 for the 10 messages), computed from the tokens with the list prices of [deployment.md](deployment.md) (0.30 / 2.50 per million); not the provider's invoice; whether production sets the price variables was not checked |
-| Fallback share | 0 of 10; no fallback is configured, so this measures nothing |
+| Fallback share | 0 of 10 (no fallback was configured on 2026-12-16). With the primary made unreachable on 2026-12-17: 7 of 7 answered by the fallback, client p50 4.5 s, max 7.3 s ([dialogs/fallback/](dialogs/fallback/README.md)) |
 | Refusals before the model (5 cases) | client 92–132 ms, no tokens |
 
 Source of the 1-user rows: the 10 answered messages of [dialogs/](dialogs/README.md) (typical-01 to -07 with one

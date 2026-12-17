@@ -1,0 +1,117 @@
+{
+  "case": "typical-04-follow-up",
+  "kind": "typical",
+  "title": "Follow-up question that relies on the history",
+  "capturedAt": "2026-12-17T11:02:23.620Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {
+        "problemId": 1
+      },
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 132,
+      "response": {
+        "id": "c27ad029-af51-4556-a8e3-f7cb0e16d8a0",
+        "projectId": 1,
+        "problemId": 1,
+        "createdAt": "2026-12-17T11:02:02.926610721Z",
+        "expiresAt": "2026-12-18T11:02:02.929430644Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/c27ad029-af51-4556-a8e3-f7cb0e16d8a0/messages",
+      "request": {
+        "template": "EXPLAIN_FULL_SCAN",
+        "language": "EN"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 4516,
+      "response": {
+        "question": {
+          "id": "3db3970b-f0b1-49cd-87fb-0095fb08cb89",
+          "role": "USER",
+          "text": "Explain problem 1, a full table scan. Read it with get_problem. Say which table is scanned, how many rows the planner expects to read and to return, and why that is slow for this statement. If the platform proposed no index, explain its reason (noSuggestionReason). If there is a suggestion, say what it changes and what its latest verification says; if it was never verified, say that its effect is not measured yet.",
+          "createdAt": "2026-12-17T11:02:10.071296182Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false,
+          "template": "EXPLAIN_FULL_SCAN"
+        },
+        "answer": {
+          "id": "ba233f2e-c252-45dd-87b9-98b1db9773b8",
+          "role": "ASSISTANT",
+          "text": "Problem 1 is a full table scan on the \"owners\" table in the statement:\n\n```sql\nselect o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?\n```\n\nThe query planner expects to scan about 100,010 rows and return about 500 rows. It is slow because the table scan reads many rows and applies a filter with a prefix pattern on last_name, which without an index requires reading the whole table.\n\nThe platform proposed creating an index on owners(last_name) using text_pattern_ops for prefix search:\n\n```sql\nCREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)\n```\n\nThis suggestion is accepted and has been verified with a verdict \"IMPROVES\" and a speedup of about 8.1x. So, this index makes the query much faster by enabling an index scan for the prefix search.",
+          "createdAt": "2026-12-17T11:02:14.419081654Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_problem"
+            ],
+            "refs": [
+              "problem:1",
+              "suggestion:2"
+            ],
+            "model": "gpt-4.1-mini-2025-04-14",
+            "fallbackUsed": true,
+            "inputTokens": 3447,
+            "outputTokens": 201,
+            "latencyMs": 4351,
+            "traceId": "ec89c8fe1e2a63ac2eacdc1aa46c0557"
+          },
+          "containsSql": true,
+          "changesData": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/c27ad029-af51-4556-a8e3-f7cb0e16d8a0/messages",
+      "request": {
+        "text": "Has the suggested index been verified, and what should I do next?"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 2218,
+      "response": {
+        "question": {
+          "id": "b681b9c4-8750-463c-bd94-146571ffd2de",
+          "role": "USER",
+          "text": "Has the suggested index been verified, and what should I do next?",
+          "createdAt": "2026-12-17T11:02:21.781224771Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "ff919f06-0d41-474b-a19c-46f9d2890f27",
+          "role": "ASSISTANT",
+          "text": "Yes, the suggested index on owners(last_name text_pattern_ops) has been verified with an \"IMPROVES\" verdict showing a significant speedup (about 8.1x).\n\nNext, you can consider applying this index in your database to speed up the problematic query. The effect is measured and confirmed, so applying the index is a safe and effective fix.",
+          "createdAt": "2026-12-17T11:02:23.485594869Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [],
+            "refs": [],
+            "model": "gpt-4.1-mini-2025-04-14",
+            "fallbackUsed": true,
+            "inputTokens": 1800,
+            "outputTokens": 74,
+            "latencyMs": 1737,
+            "traceId": "ca09022b1ab662459753d446fbc54dd0"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
+}
