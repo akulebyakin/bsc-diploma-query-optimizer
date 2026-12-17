@@ -65,6 +65,11 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, calc(2 * var(--size-detail-pane) + var(--spacing-24)));
 }
 
+/* The AI assistant in the pane (ADR 0051) needs room for its answers: the pane widens while it is open. */
+.withPane[data-panes='2']:not([data-fold]):has([data-assistant-open]) {
+  grid-template-columns: minmax(0, 1fr) min(36rem, 50%);
+}
+
 /* Phone landscape and other short screens: the pane is not sticky, the whole page scrolls. */
 @media (max-height: 30rem) {
   .pane {

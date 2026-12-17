@@ -8,11 +8,13 @@ import {
   type SendMessageRequest,
 } from '@/shared/api';
 import { env } from '@/shared/config/env';
-import { Banner, Button, Dialog, TextArea } from '@/shared/ui';
+import { cx } from '@/shared/lib/cx';
+import { Banner, Button, Dialog, Icon, TextArea } from '@/shared/ui';
 import { useCreateConversation, useFeedback, useSendMessage } from '../api/assistant';
 import { A, assistantErrorText, isRetryable, preferredLanguage, textLength } from '../model/messages';
 import { AnswerText } from './AnswerText';
 import styles from './AssistantPanel.module.css';
+import ai from './ai.module.css';
 
 interface Props {
   open: boolean;
@@ -22,6 +24,10 @@ interface Props {
   problemType: ProblemType;
   /** Longest message the server accepts (AssistantInfo.maxMessageLength). */
   maxLength: number;
+  /** A question to send as typed text instead of the prepared one (the offered questions, ADR 0051). */
+  question?: string;
+  /** In place of the problem details in the detail pane (ADR 0051) instead of a dialog; onClose goes back. */
+  inline?: boolean;
 }
 
 /** The step that failed, so "Try again" repeats exactly it. */
@@ -49,7 +55,16 @@ const question = (type: ProblemType) => {
  * shown with their Markdown formatted (never as HTML), each with the label "Generated, not tested" and its sources. The
  * static demo has no model: its mock answers 503 and the panel says the assistant is unavailable there.
  */
-export function AssistantPanel({ open, onClose, projectId, problemId, problemType, maxLength }: Props) {
+export function AssistantPanel({
+  open,
+  onClose,
+  projectId,
+  problemId,
+  problemType,
+  maxLength,
+  question: firstQuestion,
+  inline = false,
+}: Props) {
   const create = useCreateConversation(projectId);
   const send = useSendMessage();
   const feedback = useFeedback();
@@ -61,6 +76,7 @@ export function AssistantPanel({ open, onClose, projectId, problemId, problemTyp
   const [inputError, setInputError] = useState<string | undefined>();
   const started = useRef(false);
   const end = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const busy = create.isPending || send.isPending;
 
   function ask(conversationId: string, body: SendMessageRequest, shown: string) {
@@ -97,7 +113,8 @@ export function AssistantPanel({ open, onClose, projectId, problemId, problemTyp
     create.mutate(problemId, {
       onSuccess: (c) => {
         setConversation(c);
-        if (explainNow) explain(c.id);
+        if (explainNow && firstQuestion) ask(c.id, { text: firstQuestion }, firstQuestion);
+        else if (explainNow) explain(c.id);
       },
       onError: (error) => setFailed({ error, retry: () => start(explainNow) }),
     });
@@ -111,6 +128,10 @@ export function AssistantPanel({ open, onClose, projectId, problemId, problemTyp
     // Starts once per opening of the panel; start() is stable enough for that.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (inline) heading.current?.focus({ preventScroll: true });
+  }, [inline]);
 
   useEffect(() => {
     const node = end.current;
@@ -143,35 +164,21 @@ export function AssistantPanel({ open, onClose, projectId, problemId, problemTyp
     );
   }
 
-  return (
-    <Dialog
-      open={open}
-      title={A.TITLE}
-      size="wide"
-      onClose={() => {
-        started.current = false;
-        onClose();
-      }}
-      footer={
-        <>
-          <Button onClick={() => start(false)} disabled={busy}>
-            New conversation
-          </Button>
-          <Button
-            onClick={() => {
-              started.current = false;
-              onClose();
-            }}
-          >
-            Close
-          </Button>
-        </>
-      }
-    >
+  const close = () => {
+    started.current = false;
+    onClose();
+  };
+  const content = (
+    <>
       <p className={styles.intro}>
         <span className={styles.label}>{A.LABEL}</span> {A.INTRO}
       </p>
-      <div className={styles.log} role="log" aria-label="Conversation" aria-live="polite">
+      <div
+        className={cx(styles.log, inline && styles.inlineLog)}
+        role="log"
+        aria-label="Conversation"
+        aria-live="polite"
+      >
         {messages.map((m) => (
           <Message key={m.id} message={m} onRate={(r) => rate(m, r)} rating={feedback.isPending} />
         ))}
@@ -232,6 +239,44 @@ export function AssistantPanel({ open, onClose, projectId, problemId, problemTyp
           Send
         </Button>
       </form>
+    </>
+  );
+
+  if (inline)
+    return (
+      <section className={styles.inline} aria-labelledby="assistant-inline-title">
+        <div className={styles.inlineHead}>
+          <Button variant="ghost" onClick={close}>
+            {A.BACK}
+          </Button>
+          <Button variant="ghost" onClick={() => start(false)} disabled={busy}>
+            New conversation
+          </Button>
+        </div>
+        <h2 className={styles.inlineTitle} id="assistant-inline-title" tabIndex={-1} ref={heading}>
+          <Icon name="sparkles" size={20} className={styles.inlineIcon} />
+          <span className={ai.text}>{A.TITLE}</span>
+        </h2>
+        {content}
+      </section>
+    );
+
+  return (
+    <Dialog
+      open={open}
+      title={A.TITLE}
+      size="wide"
+      onClose={close}
+      footer={
+        <>
+          <Button onClick={() => start(false)} disabled={busy}>
+            New conversation
+          </Button>
+          <Button onClick={close}>Close</Button>
+        </>
+      }
+    >
+      {content}
     </Dialog>
   );
 }

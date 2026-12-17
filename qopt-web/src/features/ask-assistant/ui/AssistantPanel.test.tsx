@@ -145,6 +145,20 @@ describe('AskAssistantButton and AssistantPanel (ADR 0046)', () => {
     expect(sent).toEqual([{ template: 'EXPLAIN_N_PLUS_ONE', language: 'EN' }]);
   });
 
+  it('sends an offered question as typed text instead of the prepared one (ADR 0051)', async () => {
+    signInAs('developer@example.org');
+    const user = userEvent.setup();
+    const sent = assistantOn((body) =>
+      exchange(body.text ?? '', 'Test answer: OwnerController.processFindForm() loads the pets.', 'EN'),
+    );
+    renderButton();
+    const offered = await screen.findByRole('group', { name: 'Ask the AI assistant' });
+    await user.click(within(offered).getByRole('button', { name: 'Where is it in the code?' }));
+    const dialog = screen.getByRole('dialog', { name: 'AI assistant' });
+    expect(await within(dialog).findByText(/processFindForm/)).toBeInTheDocument();
+    expect(sent).toEqual([{ text: 'Where is it in the code?' }]);
+  });
+
   it('asks the generic check question for the types of the check catalog (ADR 0050)', async () => {
     signInAs('developer@example.org');
     const sent = assistantOn(() => exchange('Explain this problem.', 'Test answer.', 'EN'));
