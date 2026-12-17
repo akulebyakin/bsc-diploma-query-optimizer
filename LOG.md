@@ -1849,3 +1849,18 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/ai-assistant/dialogs/README.md`, `docs/ai-assistant/dialogs/fallback/`, `PLAN.md`, `LOG.md`.
 - Next: case 8 (both providers unreachable, 503) still not captured; k6 with 10 users; screenshots.
 - Open questions: should ADR 0046 record the swapped roles (Gemini primary, OpenAI fallback)?
+
+## 2026-12-17 - coding role (demo examples of the check catalog)
+- Done: at the owner's request the demo data now show the checks of batch 1. New `docs/database/sql/21_test_data_checks.sql`
+  adds 8 problems (C03-C09) with facts in the worker's wording to `petclinic-demo` and `orders-service`, with 522
+  statements that produce them (2 new endpoints of `orders-service`). It only adds rows and dates them from the newest
+  analysis run of each project, so it can be loaded into the production database that already holds the demo set and
+  the experts' actions; it refuses to run twice. Flyway copy `db/testdata-checks/R__test_data_checks.sql`, added to
+  the profile `demo` only; the integration tests keep loading `db/testdata` alone, so their data and the recorded API
+  examples do not change. `run_all.sh` loads it and now expects 5 open problems of `petclinic-demo` after the dates
+  refresh. Checked locally on PostgreSQL 16: `run_all.sh` passes; on a database refreshed first, the script then a
+  second refresh leaves all 12 open problems in the last 24 hours. `TestDataScriptTest` passes.
+- Files: `docs/database/sql/21_test_data_checks.sql`, `qopt-migrate/src/main/resources/db/testdata-checks/R__test_data_checks.sql`,
+  `qopt-migrate/src/main/resources/qopt-migrate.yml`, `TestDataScriptTest`, `docs/database/run_all.sh`,
+  `docs/database/{README,test-data}.md`, `docs/demo-account.md`, `README.md`, `LOG.md`.
+- Next: the owner loads the script on the production server once (command in `docs/demo-account.md`).

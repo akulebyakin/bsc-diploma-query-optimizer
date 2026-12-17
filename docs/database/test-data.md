@@ -19,6 +19,25 @@ locations, 3 projects, 3 snapshots, 4 analysis runs, 5 problems with 7 detection
 verifications with 52 raw run times and 2 verdicts, 6 users, 28 audit entries (exact counts are printed by
 `run_all.sh`).
 
+`sql/21_test_data_checks.sql` adds examples of the 7 checks of batch 1 of the check catalog
+([`../checks/README.md`](../checks/README.md), C03-C09) to the same two projects: 8 problems with their facts
+(`problem_fact`, the names, labels and advice texts of the worker's checks), 2 new endpoints, 3 code locations, 5
+fingerprints and 522 statements in one batch. It only adds rows and takes its times from the newest analysis run of
+each project, so it can also be loaded into a database that already holds `20_test_data.sql` and was used (the
+production demo account, [`../demo-account.md`](../demo-account.md)); it refuses to run twice. In the application it
+is `db/testdata-checks/R__test_data_checks.sql` (profile `demo` only, kept in step by `TestDataScriptTest`). The
+integration tests load `db/testdata` alone, so their data set does not change.
+
+| Check | Project, endpoint | What the data show |
+|---|---|---|
+| C03 `REPEATED_QUERY` | `orders-service`, `GET /orders/{id}` | the currency table (`select ... from currencies`, no parameter) read 3-4 times per request |
+| C04 `CHATTY_REQUEST` | `orders-service`, `POST /orders/import` | 57-87 statements per request, median 72 |
+| C05 `WRITE_ONE_BY_ONE` | `orders-service`, `POST /orders/import` | one `insert into order_items` per line, JDBC batch size 1 |
+| C06 `SEQUENCE_PER_ROW` | `orders-service`, `POST /orders/import` | one `select nextval(?)` per line (allocation size 1) |
+| C07 `PAGE_COUNT_SCAN` | `petclinic-demo`, `GET /owners` | the count query of the paged owner search scans `owners` |
+| C08 `UNBOUNDED_RESULT` | `orders-service`, `GET /products/export` | all products without `LIMIT`, planner estimate 48,250 rows |
+| C09 `DUPLICATE_INDEX` | `petclinic-demo`, no endpoint | `pets_name_idx1` and `vets_last_name_idx1`, copies left by `spring.sql.init.mode=always` |
+
 Scenario: two applications. `petclinic-demo` mirrors the Spring PetClinic case of the project (N+1 on
 `Pet.visits`, full scan on `owners.last_name`); `orders-service` is an invented second application.
 

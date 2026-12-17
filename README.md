@@ -115,7 +115,8 @@ npm run verify              # format, lint, types, unit tests, build, Playwright
 SPRING_PROFILES_ACTIVE=demo QOPT_DB_ADMIN_PASSWORD=... java -jar qopt-migrate/target/qopt-migrate-0.1.0-SNAPSHOT-exec.jar
 ```
 The migration job with the profile `demo` loads `docs/database/sql/20_test_data.sql` (3 projects, 5 problems, 5
-recommendations, 5 verifications, 1406 statements) into an empty database after the schema migrations
+recommendations, 5 verifications, 1406 statements) and `21_test_data_checks.sql` (8 problems of the checks C03-C09,
+522 statements) into an empty database after the schema migrations
 ([`qopt-migrate/README.md`](qopt-migrate/README.md)). The data are synthetic: names are fictional, e-mail addresses
 use the reserved domain `example.org`, and every number is made up; they are not experiment results. Sign-in is at
 Keycloak (ADR 0019); the seed users have no Keycloak account. Without the profile the database holds only reference

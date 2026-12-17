@@ -15,11 +15,11 @@ spring:
   flyway:
     locations: classpath:db/migration
 ---
-# Profile "demo": also loads the synthetic test data of docs/database/sql/20_test_data.sql (db/testdata). Never use
-# it for a real installation.
+# Profile "demo": also loads the synthetic test data of docs/database/sql/20_test_data.sql (db/testdata) and the
+# examples of the check catalog of 21_test_data_checks.sql (db/testdata-checks). Never use it for a real installation.
 spring:
   config:
     activate:
       on-profile: demo
   flyway:
-    locations: classpath:db/migration,classpath:db/testdata
+    locations: classpath:db/migration,classpath:db/testdata,classpath:db/testdata-checks
