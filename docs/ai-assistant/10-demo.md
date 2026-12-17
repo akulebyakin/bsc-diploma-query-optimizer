@@ -46,7 +46,9 @@ For 10 minutes, leave out steps 2 and 4.
    **Read:** `problem:1`, `suggestion:2`, **Tools:** `get_problem`, **Model:** `gemini-3.5-flash-lite`. Say: the
    numbers come from the platform, here is the same problem card.
 2. **Follow-up (history).** `Has the suggested index been verified, and what should I do next?` The answer builds
-   on the first one. History: Redis, 24 hours, last 20 messages.
+   on the first one. History: Redis, 24 hours, last 20 messages. Then **Back to the problem**, open another problem
+   and come back: the conversation continues. **History (N)** lists the conversations of this project (kept in this
+   browser, ADR 0052).
 3. **Verification, two tools.** `Interpret verification 2: what does the verdict mean, how large is the change and
    what changed in the plan?` Expected: `get_verification_result` and `summarize_plan_change`; ratio 0.123, 95 %
    interval [0.118, 0.128] against the neutral zone [0.95, 1.05], CV 0.04 under 0.1, Seq Scan → Index Scan, median
