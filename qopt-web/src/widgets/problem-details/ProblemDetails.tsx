@@ -15,6 +15,8 @@ interface Props {
   headingLevel: 1 | 2;
   /** The pane shows the chips in its own header row (Figma SCR-05 selected). */
   showChips?: boolean;
+  /** The pane puts the assistant as an icon in its own header row. */
+  showAssistant?: boolean;
   /** Ultrawide screens (ADR 0014): the suggestions get their own column next to the details. */
   split?: boolean;
 }
@@ -28,6 +30,7 @@ export function ProblemDetails({
   projectId,
   headingLevel,
   showChips = true,
+  showAssistant = true,
   split = false,
 }: Props) {
   const Title = headingLevel === 1 ? 'h1' : 'h2';
@@ -52,27 +55,19 @@ export function ProblemDetails({
             {p.title}
           </Title>
           {p.endpoint ? <code className={styles.endpoint}>{p.endpoint}</code> : null}
-          <span className={styles.assistant}>
-            <AskAssistantButton projectId={projectId} problemId={p.id} problemType={p.type} />
-          </span>
+          {showAssistant ? (
+            <span className={styles.assistant}>
+              <AskAssistantButton projectId={projectId} problemId={p.id} problemType={p.type} />
+            </span>
+          ) : null}
         </div>
 
         {p.nPlusOne ? (
           <>
-            <dl className={styles.numbers}>
-              <div>
-                <dt>repeated queries</dt>
-                <dd>{p.nPlusOne.repeated}</dd>
-              </div>
-              <div>
-                <dt>queries in the request</dt>
-                <dd>{p.nPlusOne.queriesInRequest}</dd>
-              </div>
-              <div>
-                <dt>detection threshold</dt>
-                <dd>{p.nPlusOne.threshold}</dd>
-              </div>
-            </dl>
+            <p className={styles.lead}>
+              <strong>{p.nPlusOne.repeated}</strong>
+              {` of ${p.nPlusOne.queriesInRequest} queries in one request repeat the same statement`}
+            </p>
             <RequestStrip sequence={p.nPlusOne.sequence} />
           </>
         ) : null}

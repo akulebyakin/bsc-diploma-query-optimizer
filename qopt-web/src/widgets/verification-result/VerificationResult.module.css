@@ -1,3 +1,61 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+
+/* Verdict and the four numbers in one strip: read first, before any chart (SCR-09). */
+.overview {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  overflow: hidden;
+}
+
+.overview .verdictBox {
+  border-radius: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: var(--spacing-16);
+  border-left: 1px solid var(--color-border-default);
+}
+
+.tile dt {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.tile dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--spacing-8);
+}
+
+.tileValue {
+  font: var(--type-metric);
+  font-variant-numeric: tabular-nums;
+}
+
+.tileBefore {
+  font: var(--type-caption);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--size-summary-column);
@@ -58,10 +116,15 @@
   fill: var(--color-success-strong);
 }
 
+.certaintyBox {
+  width: 100%;
+  max-width: 47.5rem;
+}
+
 .certainty {
+  display: block;
   width: 100%;
   height: auto;
-  max-width: 40rem;
 }
 
 .band {
@@ -365,6 +428,24 @@
 @container content (width < 52rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Phone and narrow tablet: verdict above, the numbers two by two. */
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile {
+    border-left: 0;
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  .tile:nth-child(even) {
+    border-left: 1px solid var(--color-border-default);
   }
 
   .summary {

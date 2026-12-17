@@ -10,7 +10,10 @@ interface Props {
   onClear: () => void;
 }
 
-/** SCR-05 filter bar: Endpoint, Type, Status, Period, search, and "Clear filters" when any is set. */
+/**
+ * SCR-05 filter bar: search, Endpoint, Type, Period, and "Clear filters" when any is set. Status sits in the page
+ * header (StatusTabs). On a narrow bar the selects form one row that scrolls sideways.
+ */
 export function FilterBar({ filters, endpoints, onChange, onClear }: Props) {
   const [q, setQ] = useState(filters.q);
   useEffect(() => setQ(filters.q), [filters.q]);
@@ -33,46 +36,38 @@ export function FilterBar({ filters, endpoints, onChange, onClear }: Props) {
           onChange={(e) => setQ(e.target.value)}
         />
       </label>
-      <FilterSelect
-        label="Endpoint"
-        value={filters.endpoint}
-        options={[{ value: '', label: 'All' }, ...endpoints.map((e) => ({ value: e, label: e }))]}
-        onChange={(endpoint) => onChange({ endpoint })}
-      />
-      <FilterSelect
-        label="Type"
-        value={filters.type}
-        options={[
-          { value: 'ALL', label: 'All' },
-          ...problemTypeValues.map((t) => ({ value: t, label: problemTypes[t].long })),
-        ]}
-        onChange={(type) => onChange({ type: type as ProblemFilters['type'] })}
-      />
-      <FilterSelect
-        label="Status"
-        value={filters.status}
-        options={[
-          { value: 'OPEN', label: 'Open' },
-          { value: 'NOT_DETECTED', label: 'Not found in the latest analysis' },
-          { value: 'ALL', label: 'All' },
-        ]}
-        onChange={(status) => onChange({ status: status as ProblemFilters['status'] })}
-      />
-      <FilterSelect
-        label="Period"
-        value={filters.period}
-        options={[
-          { value: '24h', label: '24 hours' },
-          { value: '7d', label: '7 days' },
-          { value: '30d', label: '30 days' },
-        ]}
-        onChange={(period) => onChange({ period: period as ProblemFilters['period'] })}
-      />
-      {hasActiveFilters(filters) ? (
-        <Button variant="ghost" onClick={onClear}>
-          Clear filters
-        </Button>
-      ) : null}
+      <div className={styles.selects}>
+        <FilterSelect
+          label="Endpoint"
+          value={filters.endpoint}
+          options={[{ value: '', label: 'All' }, ...endpoints.map((e) => ({ value: e, label: e }))]}
+          onChange={(endpoint) => onChange({ endpoint })}
+        />
+        <FilterSelect
+          label="Type"
+          value={filters.type}
+          options={[
+            { value: 'ALL', label: 'All' },
+            ...problemTypeValues.map((t) => ({ value: t, label: problemTypes[t].long })),
+          ]}
+          onChange={(type) => onChange({ type: type as ProblemFilters['type'] })}
+        />
+        <FilterSelect
+          label="Period"
+          value={filters.period}
+          options={[
+            { value: '24h', label: '24 hours' },
+            { value: '7d', label: '7 days' },
+            { value: '30d', label: '30 days' },
+          ]}
+          onChange={(period) => onChange({ period: period as ProblemFilters['period'] })}
+        />
+        {hasActiveFilters(filters) ? (
+          <Button variant="ghost" onClick={onClear}>
+            Clear filters
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
