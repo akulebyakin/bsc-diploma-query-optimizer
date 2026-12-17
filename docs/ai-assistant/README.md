@@ -23,7 +23,8 @@ results. It reads the platform's own data with five read-only tools. Decision:
 - **Not proven:** 10 concurrent users with the real model (k6), the forced failure of both providers in production
   (case 8), the Grafana and chat screenshots. The project data is demonstration data loaded
   into production, not the result of an ingest there.
-- Model id and prices of the configured provider were read on 2026-12-07; those of OpenAI are **UNVERIFIED**.
+- Model ids and prices were read from the providers on 2026-12-07 (Gemini) and 2026-12-17 (OpenAI
+  `gpt-4.1-mini`) ([deployment.md](deployment.md)).
 
 ## Criterion → implementation → check
 
@@ -42,7 +43,7 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 | Limitations | [05-limitations.md](05-limitations.md) | read | done |
 | User guide | [06-user-guide.md](06-user-guide.md) | read | done; no screenshots |
 | Demonstration script for the review, with the live switch to the fallback | [10-demo.md](10-demo.md) | follow it on production | written 2026-12-17 |
-| Deployed application | https://qopt.kulebiakin.com, [deployment.md](deployment.md) | sign in, open a problem | platform deployed; assistant on; 14 dialog cases captured (2026-12-16) |
+| Deployed application | https://qopt.kulebiakin.com, [deployment.md](deployment.md) | sign in, open a problem | platform deployed; assistant on; 14 of 15 dialog cases captured (2026-12-16) |
 | **Minimum level** | | | |
 | UI → back end → LLM API, model integration separate | `web/AssistantController` → `service/ConversationService` → `service/llm/LlmClient` | `ArchitectureTest`, `AssistantApiIT` | done |
 | Model through an API (OpenAI-compatible, JDK HttpClient) | `service/llm/OpenAiCompatibleClient` | `OpenAiCompatibleClientTest` (local HTTP server) | done; 10 answered messages with the real provider in production (2026-12-16) |
@@ -91,7 +92,8 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
    `QOPT_ASSISTANT_DAILY_TOKEN_BUDGET` if the budget is reached). Redeploy.
 5. **Check.** `curl -s -H "Authorization: Bearer $TOKEN" https://qopt.kulebiakin.com/api/v1/assistant` answers 200
    with the model ids; in the SPA a problem shows **Explain with AI assistant**.
-6. **Dialogs** (14 cases; done on 2026-12-16 in browser mode, see the header of the script):
+6. **Dialogs** (14 of the 15 cases; done on 2026-12-16 in browser mode, see the header of the script; the 15th
+   case is the forced failure of step 9):
    ```bash
    BASE_URL=https://qopt.kulebiakin.com TOKEN_URL=$KC/realms/qopt/protocol/openid-connect/token \
    SCRIPTS_CLIENT_SECRET=$SECRET PROJECT_ID=<id> FULL_SCAN_PROBLEM=<id> N_PLUS_ONE_PROBLEM=<id> \
