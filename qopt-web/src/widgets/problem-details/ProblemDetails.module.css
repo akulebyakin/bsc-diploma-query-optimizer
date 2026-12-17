@@ -211,3 +211,12 @@ h1.title {
   gap: var(--spacing-24);
   align-items: start;
 }
+
+.lead {
+  color: var(--color-text-secondary);
+}
+
+.lead strong {
+  font: var(--type-title);
+  color: var(--color-text-primary);
+}

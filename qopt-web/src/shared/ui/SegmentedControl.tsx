@@ -15,6 +15,8 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   /** Hint under the group, linked with aria-describedby. */
   hint?: string;
+  /** Keep the legend for screen readers only, when the place on the page already names the group. */
+  hideLegend?: boolean;
 }
 
 /** Radio group drawn as one row of segments: arrow keys move between choices (native radio behaviour). */
@@ -25,11 +27,12 @@ export function SegmentedControl<T extends string>({
   options,
   onChange,
   hint,
+  hideLegend = false,
 }: SegmentedControlProps<T>) {
   const hintId = hint ? `${name}-hint` : undefined;
   return (
     <fieldset className={styles.group} aria-describedby={hintId}>
-      <legend className={styles.legend}>{legend}</legend>
+      <legend className={hideLegend ? 'visually-hidden' : styles.legend}>{legend}</legend>
       <div className={styles.options}>
         {options.map((o) => (
           <label key={o.value} className={styles.option}>

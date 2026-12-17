@@ -55,3 +55,9 @@
 .reason {
   color: var(--color-text-primary);
 }
+
+/* First in its column (nothing above to separate it from): no rule on top. */
+.panel:first-child {
+  padding-top: 0;
+  border-top: 0;
+}

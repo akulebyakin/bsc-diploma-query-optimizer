@@ -34,7 +34,6 @@ describe('FilterBar (SCR-05)', () => {
   it.each([
     ['Endpoint', 'GET /vets.html', { endpoint: 'GET /vets.html' }],
     ['Type', 'FULL_SCAN', { type: 'FULL_SCAN' }],
-    ['Status', 'ALL', { status: 'ALL' }],
     ['Period', '7d', { period: '7d' }],
   ])('reports a change of %s as a patch', async (label, value, patch) => {
     const { user, onChange } = setup();

@@ -12,11 +12,13 @@ const items: ProblemSummary[] = initialProblems().filter((p) => p.projectId === 
 
 function setup({
   compact = false,
+  showStatus = false,
   selectedId = null,
   sort = 'share',
   order = 'desc',
 }: {
   compact?: boolean;
+  showStatus?: boolean;
   selectedId?: number | null;
   sort?: ProblemFilters['sort'];
   order?: ProblemFilters['order'];
@@ -30,6 +32,7 @@ function setup({
         items={sorted}
         selectedId={selectedId}
         compact={compact}
+        showStatus={showStatus}
         sort={sort}
         order={order}
         hrefFor={(id) => `/projects/1/problems/${id}`}
@@ -97,7 +100,12 @@ describe('ProblemsTable (SCR-05)', () => {
     expect(linkOf(sorted.length - 1)).toHaveFocus();
   });
 
-  it('marks the selected row and drops the place-in-code and status columns when compact', () => {
+  it('shows the status column only when the list mixes statuses', () => {
+    setup({ showStatus: true });
+    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+  });
+
+  it('marks the selected row and drops the place-in-code column when compact', () => {
     const { sorted } = setup({ compact: true, selectedId: sorted0() });
     expect(screen.queryByRole('columnheader', { name: 'Place in code' })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();

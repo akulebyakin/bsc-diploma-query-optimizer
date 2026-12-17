@@ -46,7 +46,7 @@ export function VerificationPage() {
         title={title}
         subtitle={
           done && result.data
-            ? `Fix: ${result.data.suggestion.change}. Workload: ${result.data.workload ?? WORKLOAD_FALLBACK} on database copy ${result.data.snapshotName}.`
+            ? `Fix: ${result.data.suggestion.change} · Workload: ${result.data.workload ?? WORKLOAD_FALLBACK} · Database copy: ${result.data.snapshotName}`
             : undefined
         }
         breadcrumbs={[
