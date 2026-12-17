@@ -135,6 +135,34 @@
   overflow-y: visible;
 }
 
+/* Dictation (ADR 0053): the buttons under the question field, and the button while the microphone listens. */
+.actions {
+  display: flex;
+  gap: var(--spacing-8);
+  align-items: center;
+}
+
+.listening {
+  border-color: var(--color-danger-strong);
+  color: var(--color-danger-text);
+}
+
+.listening svg {
+  animation: listening 1.2s ease-in-out infinite;
+}
+
+@keyframes listening {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listening svg {
+    animation: none;
+  }
+}
+
 .inlineActions {
   display: flex;
   flex-wrap: wrap;
