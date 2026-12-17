@@ -342,4 +342,73 @@ describe('AskAssistantButton and AssistantPanel (ADR 0046)', () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(await screen.findAllByRole('article', { name: 'Answer of the assistant' })).toHaveLength(1);
   });
+  it('continues the last conversation about the problem when it is opened again (ADR 0052)', async () => {
+    signInAs('developer@example.org');
+    const first = explained();
+    const sent = assistantOn(() => first);
+    let created = 0;
+    let read = 0;
+    server.use(
+      http.post(api('/projects/:projectId/assistant/conversations'), () => {
+        created += 1;
+        return HttpResponse.json(conversation, { status: 201 });
+      }),
+      http.get(api('/assistant/conversations/:id'), () => {
+        read += 1;
+        return HttpResponse.json({ ...conversation, messages: [first.question, first.answer] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderButton();
+    await user.click(await screen.findByRole('button', { name: 'Explain with AI assistant' }));
+    await screen.findByRole('article', { name: 'Answer of the assistant' });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(await screen.findByRole('button', { name: 'Explain with AI assistant' }));
+    const dialog = await screen.findByRole('dialog', { name: 'AI assistant' });
+    expect(
+      await within(dialog).findByText('Test answer: the visits are loaded one pet at a time.'),
+    ).toBeInTheDocument();
+    expect(read).toBe(1);
+    expect(created).toBe(1);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('starts a new conversation when the remembered one has expired', async () => {
+    signInAs('developer@example.org');
+    const sent = assistantOn(() => explained());
+    server.use(http.get(api('/assistant/conversations/:id'), () => problem(404, { code: 'NOT_FOUND' })));
+    const user = userEvent.setup();
+    renderButton();
+    await user.click(await screen.findByRole('button', { name: 'Explain with AI assistant' }));
+    await screen.findByRole('article', { name: 'Answer of the assistant' });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(await screen.findByRole('button', { name: 'Explain with AI assistant' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(await screen.findAllByRole('article', { name: 'Answer of the assistant' })).toHaveLength(1);
+    expect(screen.queryByText(/expired/)).toBeNull();
+  });
+
+  it('lists earlier conversations and opens one from the history', async () => {
+    signInAs('developer@example.org');
+    const first = explained();
+    assistantOn(() => first);
+    server.use(
+      http.get(api('/assistant/conversations/:id'), () =>
+        HttpResponse.json({ ...conversation, messages: [first.question, first.answer] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderButton();
+    await user.click(await screen.findByRole('button', { name: 'Explain with AI assistant' }));
+    await screen.findByRole('article', { name: 'Answer of the assistant' });
+    await user.click(screen.getByRole('button', { name: 'New conversation' }));
+    await screen.findByRole('button', { name: 'Explain this problem' });
+    expect(screen.queryByRole('article', { name: 'Answer of the assistant' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'History (1)' }));
+    const list = screen.getByRole('navigation', { name: 'Conversation history' });
+    await user.click(within(list).getByRole('button', { name: /Explain this N\+1 problem\./ }));
+    expect(
+      await screen.findByText('Test answer: the visits are loaded one pet at a time.'),
+    ).toBeInTheDocument();
+  });
 });
