@@ -23,6 +23,7 @@
       "affectedRequests" : 30,
       "sequence" : [ false, true, true, true, true, true, true, true, true, true, true, true, true ]
     },
+    "facts" : [ ],
     "suggestions" : [ {
       "id" : 1,
       "problemId" : 3,

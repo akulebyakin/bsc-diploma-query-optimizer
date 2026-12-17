@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.worker.analysis.checks.CheckProperties;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Column;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Index;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
@@ -151,7 +152,8 @@ class AnalysisServiceScenarioTest {
     }
 
     private AnalysisService service(AnalysisDatabase database, AnalysisProperties properties, Clock clock) {
-        return new AnalysisService(repository, database, properties, clock);
+        // N+1 and full scan only: the checks of ADR 0050 are tested in the checks package
+        return new AnalysisService(repository, database, properties, new CheckProperties(false, 20, 1000), clock);
     }
 
     private AnalysisService service(AnalysisDatabase database, AnalysisProperties properties) {

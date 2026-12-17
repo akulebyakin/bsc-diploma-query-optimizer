@@ -25,6 +25,17 @@ Status: `opened` = primary page opened on 2026-10-26 and facts taken from it; `n
 | 19 | J. Brooke, SUS, 1996, pp. 189-194 | book chapter | not opened | check | NFR7, KPI4 |
 | 20 | Datadog, Database Monitoring recommendations | vendor blog | opened | pricing | Analog |
 | 21 | Hypersistence Optimizer (V. Mihalcea) | product page | opened | trial availability | Analog ($99 to $2,999 per year) |
+| 22 | P. Dintyala, A. Narechania, J. Arulraj, SQLCheck: Automated detection and diagnosis of SQL anti-patterns, SIGMOD 2020, doi 10.1145/3318464.3389754 (arXiv:2004.10232) | paper | opened (arXiv) | pages | Related work: rule-based SQL anti-pattern detection (index overuse, pattern matching); checks C09, C12 (`docs/checks/`) |
+| 23 | Hibernate ORM User Guide 5.1, Batching | docs | opened | current-version page | IDENTITY disables insert batching; `hibernate.jdbc.batch_size`; checks C05, C10 |
+| 24 | Hibernate ORM 6.6 Javadoc, SequenceStyleGenerator | docs | opened | - | `increment_size` default 50; check C06 |
+| 25 | PostgreSQL 17 docs, ch. 11 Indexes (11.4, 11.7, 11.10) | docs | opened | - | Index overhead, ORDER BY, expression indexes, `text_pattern_ops`; checks C02, C09, C11, C13 |
+| 26 | PostgreSQL docs, F.35 pg_trgm | docs | opened | - | Trigram index for `LIKE '%x%'`; check C12 |
+| 27 | PostgreSQL docs, 7.6 LIMIT and OFFSET | docs | opened | - | Large OFFSET computed and skipped; checks C07, C11 |
+| 28 | V. Mihalcea, How to detect HHH000104 issues with hibernate.query.fail_on_pagination_over_collection_fetch | blog | opened | - | In-memory pagination of collection fetch; checks C08, C15, defense scenario F1 |
+| 29 | V. Mihalcea, PostgreSQL SERIAL or IDENTITY column and Hibernate IDENTITY generator | blog | opened | - | IDENTITY disables batch inserts, prefer SEQUENCE; check C10 |
+| 30 | V. Mihalcea, Hibernate pooled and pooled-lo identifier generators | blog | opened | - | Pooled optimizer when allocationSize > 1; check C06 |
+| 31 | T. Janssen, Offset and keyset pagination with Spring Data JPA | blog | opened | primary Spring Data reference page | `Page` adds a count query, `Slice` does not; check C07 |
+| 32 | Spring Boot issue 47547 (default of spring.jpa.open-in-view) | issue | opened | reference-manual page | Open session in view; check C17 |
 
 ## Search backlog (before any novelty claim)
 - Replay-based verification of index/ORM recommendations in Java/PostgreSQL (Google Scholar, arXiv, ACM DL, IEEE Xplore).

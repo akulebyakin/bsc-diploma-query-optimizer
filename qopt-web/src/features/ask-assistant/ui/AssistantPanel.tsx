@@ -31,8 +31,17 @@ type Failed = { error: unknown; retry: (() => void) | null };
 const staticDemo = (error: unknown) =>
   env.useMockApi && isApiError(error) && error.code === 'ASSISTANT_UNAVAILABLE';
 
-const template = (type: ProblemType): NonNullable<SendMessageRequest['template']> =>
-  type === 'N_PLUS_ONE' ? 'EXPLAIN_N_PLUS_ONE' : 'EXPLAIN_FULL_SCAN';
+const template = (type: ProblemType): NonNullable<SendMessageRequest['template']> => {
+  if (type === 'N_PLUS_ONE') return 'EXPLAIN_N_PLUS_ONE';
+  if (type === 'FULL_SCAN') return 'EXPLAIN_FULL_SCAN';
+  return 'EXPLAIN_CHECK';
+};
+
+const question = (type: ProblemType) => {
+  if (type === 'N_PLUS_ONE') return 'Explain this N+1 problem.';
+  if (type === 'FULL_SCAN') return 'Explain this full table scan.';
+  return 'Explain this problem.';
+};
 
 /**
  * Chat with the query tuning assistant about one problem (ADR 0046). Opening it starts a conversation pinned to the
@@ -77,7 +86,7 @@ export function AssistantPanel({ open, onClose, projectId, problemId, problemTyp
     ask(
       conversationId,
       { template: template(problemType), language: preferredLanguage() },
-      problemType === 'N_PLUS_ONE' ? 'Explain this N+1 problem.' : 'Explain this full table scan.',
+      question(problemType),
     );
   }
 

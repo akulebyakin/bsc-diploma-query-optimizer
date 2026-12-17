@@ -10,12 +10,32 @@ import java.util.List;
  *                    none, because the collector stores one frame per statement
  * @param nPlusOne    evidence of an N+1 problem, null for other types
  * @param fullScan    evidence of a full scan, null for other types
+ * @param facts       evidence of a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan
  */
 public record ProblemDetails(ProblemItem summary, long projectId, String query, boolean readQuery,
-        List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan) {
+        List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan, List<Fact> facts) {
+
+    /** Name of the fact that says why a check of the catalog stores no suggestion. */
+    public static final String NO_SUGGESTION_REASON = "no_suggestion_reason";
 
     public ProblemDetails {
         callPath = List.copyOf(callPath);
+        facts = List.copyOf(facts);
+    }
+
+    /** Without facts (N+1 and full scan). */
+    public ProblemDetails(ProblemItem summary, long projectId, String query, boolean readQuery,
+            List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan) {
+        this(summary, projectId, query, readQuery, callPath, nPlusOne, fullScan, List.of());
+    }
+
+    /** The value of the fact {@code name}, or null. */
+    public String fact(String name) {
+        return facts.stream().filter(f -> f.name().equals(name)).map(Fact::value).findFirst().orElse(null);
+    }
+
+    /** One named fact of a check of the catalog; {@code unit} null without one. */
+    public record Fact(String name, String label, String value, String unit) {
     }
 
     /** Evidence of an N+1 problem: repetitions, the sample request and the threshold of the detecting run. */

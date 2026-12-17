@@ -13,7 +13,21 @@ INSERT INTO problem_type (code, name, description) VALUES
     ('N_PLUS_ONE', 'N+1 queries',
      'One statement followed by many statements of the same form inside one request (US2.1)'),
     ('FULL_SCAN',  'Full table scan',
-     'Execution plan on the snapshot copy reads a large table by sequential scan (US2.2)')
+     'Execution plan on the snapshot copy reads a large table by sequential scan (US2.2)'),
+    ('REPEATED_QUERY', 'Repeated identical query',
+     'A SELECT without parameters runs more than once in one request (check C03, ADR 0050)'),
+    ('CHATTY_REQUEST', 'Too many statements per request',
+     'The median number of statements per request of an endpoint reaches the threshold (check C04)'),
+    ('WRITE_ONE_BY_ONE', 'Writes without batching',
+     'One INSERT, UPDATE or DELETE repeated in one request without JDBC batching (check C05)'),
+    ('SEQUENCE_PER_ROW', 'Sequence call per row',
+     'select nextval repeated in one request: one round trip per generated id (check C06)'),
+    ('PAGE_COUNT_SCAN', 'Page count scans a table',
+     'The count query of a paged endpoint reads a large table by sequential scan (check C07)'),
+    ('UNBOUNDED_RESULT', 'Unbounded result',
+     'A SELECT without LIMIT whose plan estimates many result rows (check C08)'),
+    ('DUPLICATE_INDEX', 'Duplicate index',
+     'Two indexes of one table with the same definition on the snapshot copy (check C09)')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
 
 INSERT INTO problem_status (code, name, description) VALUES

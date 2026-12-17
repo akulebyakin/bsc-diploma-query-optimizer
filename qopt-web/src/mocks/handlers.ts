@@ -572,7 +572,7 @@ export const handlers = [
       .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
       .map((s) => toSuggestion(s.id))
       .filter((s): s is Suggestion => Boolean(s));
-    const detail: ProblemDetail = { ...p, suggestions };
+    const detail: ProblemDetail = { ...p, facts: p.facts ?? [], suggestions };
     return HttpResponse.json(detail);
   }),
 

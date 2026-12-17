@@ -92,6 +92,22 @@ class ProblemSearchImpl implements ProblemSearch {
     }
 
     @Override
+    public List<ProblemFactRow> facts(long problemId, long analysisRunId) {
+        Query query = entityManager.createNativeQuery("""
+                        SELECT name, label, value, unit FROM problem_fact
+                         WHERE problem_id = :problemId AND analysis_run_id = :analysisRunId
+                         ORDER BY position""")
+                .setParameter("problemId", problemId)
+                .setParameter("analysisRunId", analysisRunId);
+        List<ProblemFactRow> facts = new ArrayList<>();
+        for (Object result : query.getResultList()) {
+            Object[] row = (Object[]) result;
+            facts.add(new ProblemFactRow((String) row[0], (String) row[1], (String) row[2], (String) row[3]));
+        }
+        return facts;
+    }
+
+    @Override
     public RequestSample requestSample(long problemId, long analysisRunId) {
         Query query = entityManager.createNativeQuery(SAMPLE_SQL)
                 .setParameter("problemId", problemId)

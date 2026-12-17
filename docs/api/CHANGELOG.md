@@ -12,6 +12,11 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `LiveIngest.slowestEndpoints` (schema `LiveIngestEndpoint`): statements, requests, mean and 95th percentile of the
   statement execution time per endpoint over the last five minutes, at most five endpoints, highest percentile
   first. Added before 0.10.0 was released.
+- Checks of the catalog (ADR 0050, `docs/checks/README.md`): `ProblemType` gains `REPEATED_QUERY`,
+  `CHATTY_REQUEST`, `WRITE_ONE_BY_ONE`, `SEQUENCE_PER_ROW`, `PAGE_COUNT_SCAN`, `UNBOUNDED_RESULT` and
+  `DUPLICATE_INDEX`; `ProblemDetail.facts` (schema `ProblemFact`, always present, empty for N_PLUS_ONE and
+  FULL_SCAN) carries their evidence; `noSuggestionReason` is also set for them. A client with an exhaustive switch
+  over `ProblemType` must handle the new values. Added before 0.10.0 was released.
 
 ## 0.9.0 - unreleased
 ### Added

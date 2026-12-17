@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,12 @@ import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.ProblemDraf
 import io.github.akulebyakin.qopt.worker.analysis.FilterPredicates.Kind;
 import io.github.akulebyakin.qopt.worker.analysis.FilterPredicates.Predicate;
 import io.github.akulebyakin.qopt.worker.analysis.JdbcAnalysisDatabase.AnalysisDatabaseException;
+import io.github.akulebyakin.qopt.worker.analysis.checks.CatalogCheck;
+import io.github.akulebyakin.qopt.worker.analysis.checks.CheckFinding;
+import io.github.akulebyakin.qopt.worker.analysis.checks.CheckProperties;
+import io.github.akulebyakin.qopt.worker.analysis.checks.Checks;
+import io.github.akulebyakin.qopt.worker.analysis.checks.PlanCheck;
+import io.github.akulebyakin.qopt.worker.analysis.checks.RequestCheck;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,8 +34,10 @@ import org.springframework.stereotype.Service;
 /**
  * On-demand analysis of one project (PLAN.md Phase 2a steps 7 and 8): fingerprints, N+1 detection (US2.1), full-scan
  * detection on the analysis database (US2.2) and recommendations (US3.1, US3.2). Synchronous in the MVP; the
- * full-scan step is bounded by {@code qopt.analysis.max-planning-time} and {@code max-fingerprints}. Logs carry counts
- * and fingerprints only, never SQL text.
+ * full-scan step is bounded by {@code qopt.analysis.max-planning-time} and {@code max-fingerprints}. The checks of the
+ * catalog (ADR 0050) run alongside: request checks with the N+1 detector, plan checks on every plan the full-scan step
+ * takes, catalog checks once on the analysis copy. A check that fails is logged and left out; the run goes on. Logs
+ * carry counts and fingerprints only, never SQL text.
  */
 @Service
 public class AnalysisService {
@@ -40,21 +49,34 @@ public class AnalysisService {
     private final AnalysisRepository repository;
     private final AnalysisCopies copies;
     private final AnalysisProperties properties;
+    private final CheckProperties checks;
     private final Clock clock;
 
     @Autowired
     AnalysisService(AnalysisRepository repository, AnalysisCopies copies, AnalysisProperties properties,
-                    Clock clock) {
+                    CheckProperties checks, Clock clock) {
         this.repository = repository;
         this.copies = copies;
         this.properties = properties;
+        this.checks = checks;
         this.clock = clock;
+    }
+
+    /** With the default checks (tests). */
+    AnalysisService(AnalysisRepository repository, AnalysisCopies copies, AnalysisProperties properties, Clock clock) {
+        this(repository, copies, properties, CheckProperties.defaults(), clock);
+    }
+
+    /** With one analysis database for every project and the default checks (tests). */
+    public AnalysisService(AnalysisRepository repository, AnalysisDatabase database, AnalysisProperties properties,
+                           Clock clock) {
+        this(repository, database, properties, CheckProperties.defaults(), clock);
     }
 
     /** With one analysis database for every project (tests). */
     public AnalysisService(AnalysisRepository repository, AnalysisDatabase database, AnalysisProperties properties,
-                           Clock clock) {
-        this(repository, projectId -> database, properties, clock);
+                           CheckProperties checks, Clock clock) {
+        this(repository, projectId -> database, properties, checks, clock);
     }
 
     /** Runs the analysis; empty if the project does not exist. */
@@ -68,8 +90,16 @@ public class AnalysisService {
         long[] counts = repository.counts(projectId, since);
         Map<String, Long> endpointTotals = repository.endpointTotals(projectId, since);
         NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());
-        repository.forEachRequest(projectId, since, detector::acceptRequest);
+        List<RequestCheck> requestChecks = new ArrayList<>(Checks.requestChecks(checks, properties.nPlusOneThreshold()));
+        repository.forEachRequest(projectId, since, request -> {
+            detector.acceptRequest(request);
+            requestChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(request)));
+        });
         List<NPlusOneFinding> nPlusOne = detector.findings(endpointTotals);
+        List<ProblemDraft> traceDrafts = new ArrayList<>();
+        for (RequestCheck check : requestChecks) {
+            safely(projectId, check, () -> check.findings(endpointTotals).forEach(f -> traceDrafts.add(draft(f))));
+        }
 
         FullScanResult fullScan;
         List<ProblemDraft> drafts = new ArrayList<>();
@@ -78,18 +108,24 @@ public class AnalysisService {
         if (!database.configured()) {
             fullScan = FullScanResult.skipped(database.unavailableReason());
             nPlusOne.forEach(f -> drafts.add(nPlusOneDraft(f, null)));
+            drafts.addAll(traceDrafts);
         } else {
             try (Session session = database.open()) {
                 snapshotId = database.snapshotId();
                 int version = session.serverMajorVersion();
+                List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, since);
                 if (version < MIN_GENERIC_PLAN_VERSION) {
                     fullScan = FullScanResult.skipped("analysis database is PostgreSQL " + version
                             + "; EXPLAIN (GENERIC_PLAN) needs " + MIN_GENERIC_PLAN_VERSION + " or later");
                 } else {
-                    fullScan = detectFullScans(projectId, since, session, endpointTotals, started);
+                    fullScan = detectFullScans(projectId, since, session, groups, endpointTotals, started);
                 }
                 for (NPlusOneFinding f : nPlusOne) {
                     drafts.add(nPlusOneDraft(f, session));
+                }
+                drafts.addAll(traceDrafts);
+                for (CatalogCheck check : Checks.catalogChecks(checks)) {
+                    safely(projectId, check, () -> check.check(session, groups).forEach(f -> drafts.add(draft(f))));
                 }
             } catch (AnalysisDatabaseException e) {
                 log.warn("Analysis database failed for project={}: {}", projectId, e.getMessage());
@@ -97,6 +133,7 @@ public class AnalysisService {
                 snapshotId = null;
                 drafts.clear();
                 nPlusOne.forEach(f -> drafts.add(nPlusOneDraft(f, null)));
+                drafts.addAll(traceDrafts);
             }
             drafts.addAll(fullScan.drafts());
         }
@@ -125,13 +162,17 @@ public class AnalysisService {
      * (a planning aid: a pattern index needs a constant), all other parameters stay generic.
      */
     private FullScanResult detectFullScans(long projectId, Instant since, Session session,
-                                           Map<String, Long> endpointTotals, Instant started) {
+                                           List<FingerprintGroup> groups, Map<String, Long> endpointTotals,
+                                           Instant started) {
         Map<String, List<FingerprintGroup>> byFingerprint = new LinkedHashMap<>();
-        for (FingerprintGroup g : repository.fingerprintGroups(projectId, since)) {
+        Map<String, List<FingerprintGroup>> byEndpoint = new HashMap<>();
+        for (FingerprintGroup g : groups) {
+            byEndpoint.computeIfAbsent(g.endpoint(), k -> new ArrayList<>()).add(g);
             if (Fingerprints.isQuery(g.sql())) {
                 byFingerprint.computeIfAbsent(g.fingerprint(), k -> new ArrayList<>()).add(g);
             }
         }
+        List<PlanCheck> planChecks = new ArrayList<>(Checks.planChecks(checks, properties.fullScanRowThreshold()));
         List<Map.Entry<String, List<FingerprintGroup>>> ordered = new ArrayList<>(byFingerprint.entrySet());
         ordered.sort(Comparator.comparingLong((Map.Entry<String, List<FingerprintGroup>> e) ->
                 e.getValue().stream().mapToLong(FingerprintGroup::durationNanos).sum()).reversed());
@@ -167,6 +208,14 @@ public class AnalysisService {
                         e.getMessage());
                 continue; // e.g. a masked literal in a position where PostgreSQL needs a constant
             }
+            String planned = plan;
+            for (Iterator<PlanCheck> it = planChecks.iterator(); it.hasNext();) {
+                PlanCheck check = it.next();
+                if (!safely(projectId, check, () -> check.check(entry.getValue(), planned, session, byEndpoint,
+                        endpointTotals).forEach(f -> drafts.add(draft(f))))) {
+                    it.remove();
+                }
+            }
             for (PlanParser.SeqScan scan : PlanParser.seqScans(plan)) {
                 Optional<Table> table = tables.computeIfAbsent(scan.schema() + "." + scan.relation(),
                         k -> session.table(scan.schema(), scan.relation()));
@@ -199,6 +248,28 @@ public class AnalysisService {
         }
         return new FullScanResult(limit == null ? AnalysisRun.DONE : AnalysisRun.PARTIAL,
                 notes.isEmpty() ? null : String.join("; ", notes), explained, failed, drafts);
+    }
+
+    /** A finding of a check as a problem without suggestions (ADR 0050: batch 1 gives advice only). */
+    private static ProblemDraft draft(CheckFinding finding) {
+        return new ProblemDraft(finding.toProblem(), List.of());
+    }
+
+    /**
+     * Runs one step of a check; a runtime failure is logged with the check's class and the check is dropped for the
+     * rest of the run, so one faulty check cannot stop the analysis.
+     *
+     * @return false if the step failed
+     */
+    private static boolean safely(long projectId, Object check, Runnable step) {
+        try {
+            step.run();
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Check {} failed for project={}; left out of this run: {}", check.getClass().getSimpleName(),
+                    projectId, e.toString());
+            return false;
+        }
     }
 
     /** Placeholders whose stored value shapes include a prefix pattern, planned with a constant prefix. */

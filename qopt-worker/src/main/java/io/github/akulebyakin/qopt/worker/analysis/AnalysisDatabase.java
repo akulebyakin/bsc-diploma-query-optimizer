@@ -55,6 +55,14 @@ public interface AnalysisDatabase {
         /** Table referenced by a single-column foreign key on {@code table.column}, if one exists. */
         Optional<String> referencedTable(long tableOid, String column);
 
+        /**
+         * Every valid index of the user schemas with the signature that decides whether two indexes are the same
+         * (check C09, ADR 0050); empty where the catalog cannot be read this way.
+         */
+        default List<IndexEntry> indexCatalog() {
+            return List.of();
+        }
+
         @Override
         void close();
     }
@@ -92,5 +100,16 @@ public interface AnalysisDatabase {
      */
     record Index(String name, String accessMethod, boolean valid, boolean partial, List<String> columns,
                  List<String> opclasses) {
+    }
+
+    /**
+     * An index for the duplicate check: two indexes of one table with equal {@code signature} (access method, key and
+     * included columns, operator classes, collations, options, expressions and predicate) answer the same queries.
+     *
+     * @param constraint the index backs a constraint (primary key, unique, exclusion)
+     * @param definition {@code pg_get_indexdef}
+     */
+    record IndexEntry(String schema, String table, String name, boolean primary, boolean unique, boolean constraint,
+                      String definition, String signature) {
     }
 }

@@ -237,6 +237,36 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
         }
 
         @Override
+        public List<IndexEntry> indexCatalog() {
+            String sql = """
+                    SELECT n.nspname, t.relname, c.relname, i.indisprimary, i.indisunique,
+                           EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.indexrelid),
+                           pg_get_indexdef(i.indexrelid),
+                           concat_ws('|', c.relam, i.indnkeyatts, i.indkey::text, i.indclass::text,
+                                     i.indcollation::text, i.indoption::text,
+                                     coalesce(pg_get_expr(i.indexprs, i.indrelid), ''),
+                                     coalesce(pg_get_expr(i.indpred, i.indrelid), ''))
+                    FROM pg_index i
+                    JOIN pg_class c ON c.oid = i.indexrelid
+                    JOIN pg_class t ON t.oid = i.indrelid
+                    JOIN pg_namespace n ON n.oid = t.relnamespace
+                    WHERE i.indisvalid AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                      AND n.nspname NOT LIKE 'pg\\_toast%'
+                    ORDER BY n.nspname, t.relname, c.oid""";
+            List<IndexEntry> entries = new ArrayList<>();
+            try (PreparedStatement ps = connection.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    entries.add(new IndexEntry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
+                            rs.getBoolean(5), rs.getBoolean(6), rs.getString(7), rs.getString(8)));
+                }
+                return entries;
+            } catch (SQLException e) {
+                throw new AnalysisDatabaseException("cannot read the index catalog", e);
+            }
+        }
+
+        @Override
         public void close() {
             try {
                 connection.close();

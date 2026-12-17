@@ -14,7 +14,7 @@ BLOCKS = [
     ("4. Collected workload", "SQL statements reported by the collector (US1.1, US1.2, US1.4). No bind values are ever stored.",
      ["ingest_batch", "endpoint", "code_location", "query_fingerprint", "statement_text", "statement_event"]),
     ("5. Analysis and problems", "Analysis runs and the problems they detect (US2.1-US2.4, US5.1).",
-     ["analysis_run", "problem", "problem_detection", "n_plus_one_evidence", "full_scan_evidence"]),
+     ["analysis_run", "problem", "problem_detection", "n_plus_one_evidence", "full_scan_evidence", "problem_fact"]),
     ("6. Recommendations", "Proposed changes for a problem and their life cycle (US3.1-US3.4, US5.2).",
      ["recommendation", "index_recommendation", "orm_fix_recommendation", "rewrite_recommendation",
       "recommendation_problem", "recommendation_status_history", "assistant_answer", "assistant_recommendation"]),
@@ -47,6 +47,7 @@ TABLES = {
  "problem_detection": ("Many-to-many link between problems and the runs that found them, with the measured load in that run.", "One row per problem and run; calls at least 1; share of endpoint time between 0 and 1, and the shares of one endpoint in one run do not add up to more than 1 (checked by the analysis, see design.md)."),
  "n_plus_one_evidence": ("Details of an N+1 detection; one-to-one with problem_detection.", "Only for problems of type N_PLUS_ONE (trigger); repeat_max at least 2 and not below the median."),
  "full_scan_evidence": ("Details of a full table scan detection; one-to-one with problem_detection.", "Only for problems of type FULL_SCAN (trigger); row estimates not negative."),
+ "problem_fact": ("Evidence of a detection by a check of the catalog (ADR 0050, docs/checks/README.md): named facts in display order; many per problem_detection.", "Positions start at 1; a name appears once per detection; written by the worker for the types of the catalog, not for N_PLUS_ONE and FULL_SCAN; append-only."),
  "recommendation": ("A proposed change; problem_id is its primary problem, whose statement verification replays. A CREATE_INDEX recommendation can address further problems through recommendation_problem (ADR 0034).", "recommendation_key unique per project (for CREATE_INDEX the SHA-256 of kind and DDL only, so one row per index and project); same project as the problem; merged_into_id, set only by V20, points from a merged duplicate to its survivor in the same project; kind never changes; status changes only along recommendation_status_transition; VERIFIED only with a finished verification (trigger). ASSISTANT proposals are labeled generated and unverified (US3.4)."),
  "index_recommendation": ("CREATE INDEX proposal; one-to-one with recommendation.", "Only for kind CREATE_INDEX (trigger); the DDL starts with CREATE INDEX or CREATE UNIQUE INDEX."),
  "orm_fix_recommendation": ("Fix for an N+1 problem; one-to-one with recommendation.", "Only for kind N_PLUS_ONE_FIX (trigger); either an after-variant or a note why none exists; orm_changes is a JSON array of objects with type (BATCH_SIZE, DEFAULT_BATCH_FETCH_SIZE or JOIN_FETCH), target and snippet, written by qopt-worker and read by qopt-api through one shared record (ADR 0033); the snippet is code that can be pasted, never prose. V19 converted the elements {kind, text} that the worker wrote before (defect E2E-1)."),
@@ -148,6 +149,11 @@ COLS = {
 }
 # table-specific overrides
 COLS_T = {
+ ("problem_fact", "position"): "Display order of the fact, from 1",
+ ("problem_fact", "name"): "Stable key of the fact, e.g. repeats_max",
+ ("problem_fact", "label"): "English label shown in the interface",
+ ("problem_fact", "value"): "Value formatted by the worker (counts, names, shortened SQL with placeholders, advice)",
+ ("problem_fact", "unit"): "Unit of the value; NULL without one",
  ("statement_event", "batch_size"): "Rows in a JDBC batch (1 = single statement)",
  ("orm_fix_recommendation", "batch_size"): "Proposed batch fetch size (@BatchSize); NULL for a fetch join",
  ("ingest_batch", "statement_count"): "Number of statements in the batch",

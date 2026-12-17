@@ -29,10 +29,17 @@ public final class ProblemTexts {
      */
     public static String title(ProblemType type, String statementSql, String scannedTable) {
         String table = scannedTable != null ? scannedTable : firstTable(statementSql);
-        if (type == ProblemType.N_PLUS_ONE) {
-            return table == null ? "Repeated queries" : "Repeated queries on " + table;
-        }
-        return table == null ? "Full table scan" : "Full scan of " + table;
+        return switch (type) {
+            case N_PLUS_ONE -> table == null ? "Repeated queries" : "Repeated queries on " + table;
+            case FULL_SCAN -> table == null ? "Full table scan" : "Full scan of " + table;
+            case REPEATED_QUERY -> table == null ? "Identical query repeated" : "Identical query repeated on " + table;
+            case CHATTY_REQUEST -> "Too many statements per request";
+            case WRITE_ONE_BY_ONE -> "Writes without batching";
+            case SEQUENCE_PER_ROW -> "Sequence call per new row";
+            case PAGE_COUNT_SCAN -> table == null ? "Page count scans a table" : "Page count scans " + table;
+            case UNBOUNDED_RESULT -> table == null ? "Unbounded result" : "Unbounded result from " + table;
+            case DUPLICATE_INDEX -> "Duplicate index";
+        };
     }
 
     /**
@@ -43,9 +50,26 @@ public final class ProblemTexts {
         if (type == ProblemType.N_PLUS_ONE) {
             return repeatMax == null ? "Repeated queries (N+1)" : repeatMax + " repeated queries per request";
         }
+        if (type != ProblemType.FULL_SCAN) {
+            return checkSummary(type);
+        }
         return tableRows == null ? "Full table scan"
                 : "about " + NumberFormat.getIntegerInstance(Locale.ENGLISH).format(Math.round(tableRows))
                         + " rows read";
+    }
+
+    /** The one-line description of a check of the catalog (ADR 0050); the facts are in the detail. */
+    static String checkSummary(ProblemType type) {
+        return switch (type) {
+            case REPEATED_QUERY -> "The same SELECT runs more than once in one request";
+            case CHATTY_REQUEST -> "Many SQL statements per request of this endpoint";
+            case WRITE_ONE_BY_ONE -> "One write per row without JDBC batching";
+            case SEQUENCE_PER_ROW -> "One sequence call per generated id";
+            case PAGE_COUNT_SCAN -> "Every page view counts a large table";
+            case UNBOUNDED_RESULT -> "Many rows without LIMIT (planner estimate)";
+            case DUPLICATE_INDEX -> "Two indexes with the same definition";
+            case N_PLUS_ONE, FULL_SCAN -> throw new IllegalArgumentException(type + " has its own summary");
+        };
     }
 
     /** {@code Class.method()} of the place in code, or null when no application frame was recorded. */

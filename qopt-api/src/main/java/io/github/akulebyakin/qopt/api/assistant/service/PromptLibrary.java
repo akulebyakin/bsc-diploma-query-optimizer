@@ -25,6 +25,7 @@ public class PromptLibrary {
     public enum Template {
         EXPLAIN_FULL_SCAN("assistant/templates/explain-full-scan.md"),
         EXPLAIN_N_PLUS_ONE("assistant/templates/explain-n-plus-one.md"),
+        EXPLAIN_CHECK("assistant/templates/explain-check.md"),
         INTERPRET_VERIFICATION("assistant/templates/interpret-verification.md");
 
         private final String resource;

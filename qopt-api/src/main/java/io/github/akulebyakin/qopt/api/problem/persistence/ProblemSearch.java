@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.problem.persistence;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -19,6 +20,9 @@ public interface ProblemSearch {
 
     /** One problem with the evidence of its latest detection; empty when unknown or never detected. */
     Optional<ProblemRow> findRow(long problemId);
+
+    /** Facts of one detection by a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan. */
+    List<ProblemFactRow> facts(long problemId, long analysisRunId);
 
     /** Threshold of the detecting run and the statements of the request that ran the problem's statement most often. */
     RequestSample requestSample(long problemId, long analysisRunId);

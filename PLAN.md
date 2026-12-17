@@ -189,6 +189,13 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] Pull request merged; nightly `image-scan` green in run 47639759288 (2026-12-06), recorded in `metrics.md` section 6
 - [ ] Later: measure on the Hetzner VM after the first deployment; memory of a replay container during a verification
 
+## Check catalog (owner's request 2026-12-16; `docs/checks/`, ADR 0050)
+- [x] Catalog C01-C18 with sources, defense scenario, ADR 0050 (proposed)
+- [x] Batch 1 (C03-C09) in worker, API, SPA and assistant, advice only (PR 295)
+- [ ] Owner: accept or change ADR 0050
+- [ ] Run the defense scenario on PetClinic and keep the records (`docs/checks/defense-scenario.md` section 4)
+- [ ] Batch 2 (C10-C15), suggestions for the rewrite checks; ground-truth defects per check id for Exp.1
+
 ## Scope tiers
 - **MVP / core thesis:** Must stories (12) - collection with code link, N+1 and full-scan detection, index and ORM recommendations, replay verification with verdict, problem list and comparison view, project token.
 - **Extended:** Should stories (10) - sampling, missing-index ranking, query rewrite, LLM assistant, write-overhead report, plans view, live metrics, roles.

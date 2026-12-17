@@ -30,6 +30,21 @@ public final class PlanParser {
         return scans;
     }
 
+    /**
+     * Estimated rows of the plan's top node ({@code Plan Rows} of the first statement), the planner's estimate of the
+     * result size; 0 when the plan has no top node.
+     */
+    public static double rootRows(String explainJson) {
+        JsonNode root = JSON.readTree(explainJson);
+        for (JsonNode statement : root) {
+            JsonNode plan = statement.get("Plan");
+            if (plan != null && !plan.isNull()) {
+                return plan.path("Plan Rows").asDouble();
+            }
+        }
+        return 0;
+    }
+
     private static void collect(JsonNode node, List<SeqScan> scans) {
         if (node == null || node.isNull()) {
             return;

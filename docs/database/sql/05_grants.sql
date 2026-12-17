@@ -100,3 +100,7 @@ GRANT SELECT ON assistant_answer, assistant_recommendation TO svc_api;
 -- stored scenario versions of a suggestion, append-only (V23, ADR 0042)
 GRANT SELECT, INSERT ON scenario_version TO svc_api;
 GRANT SELECT ON scenario_version TO svc_worker;
+
+-- facts of the checks of the catalog, append-only evidence (V24, ADR 0050)
+GRANT SELECT, INSERT ON problem_fact TO svc_worker;
+GRANT SELECT ON problem_fact TO svc_api;

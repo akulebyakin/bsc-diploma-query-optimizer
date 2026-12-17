@@ -2,9 +2,11 @@ package io.github.akulebyakin.qopt.api.assistant.service.tool;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolSpec;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemFilter;
@@ -19,6 +21,9 @@ import tools.jackson.databind.JsonNode;
 public class ListProblemsTool implements AssistantTool {
 
     static final int DEFAULT_LIMIT = 10;
+    /** Every problem type as a JSON string list, so a new check needs no change here (ADR 0050). */
+    static final String TYPES = Arrays.stream(ProblemType.values()).map(t -> "\"" + t.name() + "\"")
+            .collect(Collectors.joining(","));
     static final int MAX_LIMIT = 20;
     private static final Duration PERIOD = Duration.ofDays(30);
 
@@ -31,14 +36,15 @@ public class ListProblemsTool implements AssistantTool {
     @Override
     public ToolSpec spec() {
         return new ToolSpec("list_problems",
-                "List the open problems (N+1 queries, full table scans) the platform detected in this project in the "
+                "List the open problems (N+1 queries, full table scans, the other checks) the platform detected in "
+                        + "this project in the "
                         + "last 30 days, largest share of endpoint time first. Use it when the user asks which "
                         + "problems exist or which one matters most.",
                 """
                 {"type":"object","properties":{
-                  "type":{"type":"string","enum":["N_PLUS_ONE","FULL_SCAN"],"description":"only this problem type"},
+                  "type":{"type":"string","enum":[TYPES],"description":"only this problem type"},
                   "limit":{"type":"integer","minimum":1,"maximum":20,"description":"at most this many, default 10"}
-                },"additionalProperties":false}""");
+                },"additionalProperties":false}""".replace("[TYPES]", "[" + TYPES + "]"));
     }
 
     @Override

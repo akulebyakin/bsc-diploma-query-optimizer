@@ -1788,6 +1788,40 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the owner removes `attribution` from the required status checks of `main` (Settings, Branches); until then
   every pull request waits for a status nobody sets.
 
+## 2026-12-16 - coding role (check catalog, ADR 0050, defense scenario)
+- Level: Thesis and System. The owner asked for more checks than N+1 and full scan, a clear way to add them, the
+  role of the assistant, and a defense case where the platform finds real defects.
+- Done: `docs/checks/README.md` (18 checks: 2 existing, 7 for batch 1 from trace, plan and catalog, 6 for batch 2,
+  3 that need a collector change; a card per batch-1 check; checklist for a new check; assistant role), ADR 0050
+  (proposed: `RequestCheck`/`PlanCheck`/`CatalogCheck`, generic `problem_fact` evidence), `docs/checks/defense-scenario.md`
+  (PetClinic owner search: chatty page, N+1, count scan of a `Page`, prefix search, duplicate indexes from
+  `spring.sql.init.mode=always`; the "one query" fix expected to be rejected by the gate). Sources 22-32 added to
+  `docs/literature.md`, each opened on 2026-12-16. PetClinic facts checked against the pinned commit `66747e34`
+  (EAGER collections, `Page<Owner>`, page size 5, IDENTITY, unnamed indexes, `open-in-view=false`).
+- Not measured: every number in the scenario is from the spike or expected; section 4 of the scenario lists the run.
+- Next: implement batch 1 (ADR 0050) in a follow-up pull request; run the scenario and save the records.
+- Open questions: does the owner accept ADR 0050 option B (generic facts) for new checks?
+
+## 2026-12-16 - coding role (check catalog batch 1 implemented)
+- Level: System. Batch 1 of ADR 0050 in the same pull request as the catalog.
+- Done: worker package `analysis/checks` with `RequestCheck`/`PlanCheck`/`CatalogCheck`, the registry `Checks`, settings
+  `qopt.analysis.checks.*` and seven checks: `REPEATED_QUERY`, `CHATTY_REQUEST`, `WRITE_ONE_BY_ONE`,
+  `SEQUENCE_PER_ROW` (trace), `PAGE_COUNT_SCAN`, `UNBOUNDED_RESULT` (generic plan), `DUPLICATE_INDEX` (index catalog of
+  the analysis copy). Findings are advice only: facts in the new table `problem_fact` (migration V24, grants worker
+  `SELECT, INSERT`, api `SELECT`), the last two facts `advice` and `no_suggestion_reason`. The trace query reads the
+  JDBC batch size. API: `ProblemDetail.facts`, `get_problem` returns them, `list_problems` lists every type, new
+  prepared question `EXPLAIN_CHECK`, a "Problem types" section in the system prompt (DROP allowed for a duplicate
+  index). Contract 0.10.0 (unreleased) extended. SPA: labels for the new types, the type filter lists them all, the
+  facts list and the advice in the problem details, `EXPLAIN_CHECK` for the new types.
+- Checked here: worker 230 unit tests, API 324, SPA 553 (typecheck, lint, format, `api:check`); Checkstyle and
+  SpotBugs of commons, worker and api; `docs/database/run_all.sh --recreate` passed with the new table; data
+  dictionary regenerated. Not run here (no Docker): the `*IT` tests, so the V24 migration itself, the privilege test
+  and the coverage gate (63% line coverage without the ITs; the new package 98%).
+- Next: CI runs the ITs; run the defense scenario (`docs/checks/defense-scenario.md` section 4) and keep its records;
+  Exp.1 ground truth per check id.
+- Open questions: does the owner accept ADR 0050 (status still proposed)? Should batch 2 start with C10 and C14, the
+  two that matter for the defense scenario?
+
 ## 2026-12-16 - coding role (main repaired: three merges reverted)
 - The `system` job has failed on `main` since #290/#291 were merged (the analysis never answers within 180 s), and
   the `java` job since #288 (Spring Boot 4.2 and springdoc 3.2.1: problem details without `instance`, swagger-core 3).

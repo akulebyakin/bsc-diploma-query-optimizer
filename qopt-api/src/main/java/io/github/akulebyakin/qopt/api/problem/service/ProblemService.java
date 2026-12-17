@@ -75,16 +75,20 @@ public class ProblemService {
         ProblemItem summary = summary(row);
         ProblemDetails.NPlusOneFacts nPlusOne = null;
         ProblemDetails.FullScanFacts fullScan = null;
+        List<ProblemDetails.Fact> facts = List.of();
         if (view.getType() == ProblemType.N_PLUS_ONE) {
             nPlusOne = nPlusOne(row.nPlusOne(), problems.requestSample(problemId, view.getLastRunId()));
         } else if (row.fullScan() != null) {
             FullScanEvidenceEntity evidence = row.fullScan();
             fullScan = new ProblemDetails.FullScanFacts(evidence.getTableName(), evidence.getTableRows(),
                     evidence.getPlanRows(), evidence.getScanFilter(), evidence.getNoSuggestionReason());
+        } else if (view.getType() != ProblemType.FULL_SCAN && view.getLastRunId() != null) {
+            facts = problems.facts(problemId, view.getLastRunId()).stream()
+                    .map(f -> new ProblemDetails.Fact(f.name(), f.label(), f.value(), f.unit())).toList();
         }
         List<String> callPath = summary.placeInCode() == null ? List.of() : List.of(summary.placeInCode());
         return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
-                ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan);
+                ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts);
     }
 
     private static ProblemDetails.NPlusOneFacts nPlusOne(NPlusOneEvidenceEntity evidence, RequestSample sample) {
