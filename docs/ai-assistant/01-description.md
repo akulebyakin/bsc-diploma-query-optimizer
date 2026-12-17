@@ -35,6 +35,6 @@ Typical questions:
 - It does not work in the static demo, which has no server and no model. The panel says so.
 
 ## Status
-Built and tested with a scripted test double. With the real model it ran 14 dialog cases in production on
+Built and tested with a scripted test double. With the real model it ran 14 of the 15 dialog cases in production on
 2026-12-16 ([dialogs](dialogs/README.md)); the load test and the forced failure are not captured (see
 [09](09-evidence.md)).

@@ -79,18 +79,19 @@ down, the result is also 503 `ASSISTANT_UNAVAILABLE`.
 The client speaks the OpenAI chat-completions protocol (`/chat/completions`, `tools`, `tool_choice: auto`,
 `max_completion_tokens`, optional `reasoning_effort`). Any provider with that protocol works without code changes.
 
-| Role | Recommended (owner's task) | Base URL | Why |
+| Role | In production | Base URL | Why |
 |---|---|---|---|
-| Primary | OpenAI `gpt-5-mini`, `reasoning_effort=low` | `https://api.openai.com/v1` | small, cheap model with tool calling; low effort keeps latency down |
-| Fallback | Google Gemini Flash-Lite through its OpenAI-compatible endpoint | `https://generativelanguage.googleapis.com/v1beta/openai` | second vendor, so one vendor's outage does not stop the chat |
+| Primary | Google Gemini `gemini-3.5-flash-lite` (since 2026-12-07) through its OpenAI-compatible endpoint | `https://generativelanguage.googleapis.com/v1beta/openai` | small, cheap model with tool calling; its key came first and works |
+| Fallback | OpenAI `gpt-4.1-mini` (since 2026-12-17) | `https://api.openai.com/v1` | second vendor, so one vendor's outage does not stop the chat; takes tools without `reasoning_effort` |
 
-The facts behind this table, checked on 2026-12-03 from the build environment:
-- `platform.openai.com`, `openai.com` and `ai.google.dev` were not reachable, so the **model ids and prices are
-  UNVERIFIED**. Check them on the providers' pricing pages before deployment and record the date in
-  [deployment.md](deployment.md).
-- `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` answered 400 "Missing or invalid
-  Authorization header" without a key. So the endpoint exists and expects a bearer key. Nothing more was tested.
-- `api.openai.com` was not reachable from the build environment.
+The model ids, prices and the dates they were read are in [deployment.md](deployment.md) (Gemini 2026-12-07, OpenAI
+2026-12-17). The fallback was shown in production with the primary made unreachable
+([dialogs/fallback/](dialogs/fallback/README.md)).
+
+ADR 0046 recommended the opposite order: OpenAI `gpt-5-mini` (`reasoning_effort=low`) as primary and Gemini
+Flash-Lite as fallback. Production swapped them because the Gemini key came first; `gpt-5-mini` was not used because
+`compose.prod.yml` does not pass `QOPT_ASSISTANT_FALLBACK_REASONING_EFFORT` ([deployment.md](deployment.md)). The
+code does not depend on the order: both are configured by environment variables only.
 
 **Cost model.** Cost per message = Σ over the model calls of a message of (input tokens × input price + output
 tokens × output price) / 10⁶. The prices come from `QOPT_ASSISTANT_*_PRICE` (USD per million tokens). The result is
