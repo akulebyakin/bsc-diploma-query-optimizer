@@ -1,7 +1,7 @@
 # 05. Limitations
 
 ## Not measured
-- **Small real-model sample.** 14 dialog cases ran once each with the real model in production on 2026-12-16
+- **Small real-model sample.** 14 of the 15 dialog cases ran once each with the real model in production on 2026-12-16
   ([dialogs/review.md](dialogs/review.md)); latency was measured for one user and 10 messages
   ([08-benchmarks.md](08-benchmarks.md)). Behaviour under load, the variation between runs and the forced provider
   failure in production are not measured. Everything automated uses a scripted test double.
@@ -40,6 +40,12 @@
   so in a long conversation early context is lost. A Redis restart without persistence loses all conversations.
   The list of earlier conversations (ADR 0052) is kept in the browser's `localStorage`: it does not follow the user
   to another device or browser, and it cannot bring back a conversation the server has already dropped.
+- **Redis is a single point of failure.** HTTP sessions live in Redis (ADR 0022), so that several qopt-api instances
+  share them. When Redis is down, nobody can sign in to the SPA and signed-in users lose their session: the whole
+  platform stops for browser users, not only the assistant. This is accepted in ADR 0022 and not changed here. The
+  assistant itself fails closed: its conversations, rate limit and token budget are in Redis, so without Redis it
+  answers 503 `ASSISTANT_UNAVAILABLE` and sends nothing to a model. It never answers without the limits. Redis runs
+  without persistence, so a restart also resets the counters of the day.
 - **Dictation** (ADR 0053) uses the browser's Web Speech API: it works in Chrome, Edge and Safari, not in Firefox,
   and in Chrome and Edge the audio goes to the browser vendor's speech service (Google for Chrome), outside the
   platform and outside its privacy rules. Users who must not send audio there should type. Recognition quality and
