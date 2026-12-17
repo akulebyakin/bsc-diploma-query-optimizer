@@ -12,8 +12,10 @@ import { cx } from '@/shared/lib/cx';
 import { Banner, Button, Dialog, Icon, TextArea } from '@/shared/ui';
 import { useCreateConversation, useFeedback, useSendMessage } from '../api/assistant';
 import { A, assistantErrorText, isRetryable, preferredLanguage, textLength } from '../model/messages';
+import { useDictation } from '../model/useDictation';
 import { AnswerText } from './AnswerText';
 import styles from './AssistantPanel.module.css';
+import { DictationButton } from './DictationButton';
 import ai from './ai.module.css';
 
 interface Props {
@@ -74,6 +76,7 @@ export function AssistantPanel({
   const [failed, setFailed] = useState<Failed | null>(null);
   const [text, setText] = useState('');
   const [inputError, setInputError] = useState<string | undefined>();
+  const dictation = useDictation(text, setText);
   const started = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -146,6 +149,7 @@ export function AssistantPanel({
     const length = textLength(question);
     if (length > maxLength) return setInputError(A.TOO_LONG(maxLength, length));
     setInputError(undefined);
+    dictation.cancel();
     ask(conversation.id, { text: question }, question);
   }
 
@@ -227,7 +231,7 @@ export function AssistantPanel({
           rows={3}
           counterMax={maxLength}
           counterValue={textLength(text)}
-          error={inputError}
+          error={inputError ?? dictation.error ?? undefined}
           disabled={!conversation}
           onChange={(e) => {
             setText(e.target.value);
@@ -235,9 +239,19 @@ export function AssistantPanel({
           }}
           onKeyDown={onKeyDown}
         />
-        <Button type="submit" variant="primary" loading={send.isPending} disabled={!conversation}>
-          Send
-        </Button>
+        <div className={styles.actions}>
+          {dictation.supported ? (
+            <DictationButton
+              listening={dictation.listening}
+              disabled={!conversation}
+              onStart={dictation.start}
+              onStop={dictation.stop}
+            />
+          ) : null}
+          <Button type="submit" variant="primary" loading={send.isPending} disabled={!conversation}>
+            Send
+          </Button>
+        </div>
       </form>
     </>
   );
