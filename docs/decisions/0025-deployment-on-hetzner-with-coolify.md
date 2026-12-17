@@ -65,6 +65,5 @@ Option A.
 - Traefik also routes `/swagger-ui*`, `/v3/api-docs*` and `/api-docs/**` to `qopt-api`, so Swagger UI with the
   reviewed contract (ADR 0031) is available at `https://<QOPT_DOMAIN>/swagger-ui.html` after a deployment. These paths
   stay behind sign-in (`SecurityConfig.DOCUMENTATION_PATHS`); a guest is sent to the Keycloak sign-in.
-- The static documentation site of `docs/api` is published with the SPA demo by `.github/workflows/pages.yml` (under
-  `/docs/`) or uploaded to Cloudflare Pages by `npm run deploy:cloudflare` in `docs/api`; it is not part of the
+- The static documentation site of `docs/api` is uploaded to Cloudflare Pages by `npm run deploy:cloudflare` in `docs/api`; it is not part of the
   production stack.

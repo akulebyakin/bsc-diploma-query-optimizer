@@ -136,7 +136,7 @@ from the application itself (no CDN).
 | What | Where |
 |---|---|
 | Start page of the documentation | [`docs/api/README.md`](docs/api/README.md) |
-| Published site (guides, rendered reference, search, diagrams) | built by `cd docs/api && npm ci && npm run site:build` (output `docs/api/.vitepress/dist`); published to GitHub Pages under `/docs/` by [`pages.yml`](.github/workflows/pages.yml) once Actions run, or to Cloudflare Pages with `npm run deploy:cloudflare` (owner's account) |
+| Published site (guides, rendered reference, search, diagrams) | built by `cd docs/api && npm ci && npm run site:build` (output `docs/api/.vitepress/dist`); published to Cloudflare Pages with `npm run deploy:cloudflare` (owner's account) |
 | Swagger UI | `qopt-api` at `/swagger-ui.html` (signed-in users): locally http://localhost:8088/swagger-ui.html, after the deployment `https://<QOPT_DOMAIN>/swagger-ui.html` |
 | Run the platform for the examples | [`docs/run-locally.md`](docs/run-locally.md); without a back end: `cd qopt-web && npm run dev` (mock API from the same contract) |
 | Check the documentation | `cd docs/api && npm run lint` (Redocly, Spectral, ruleset self-test), `npm run lint:diagrams`; `./mvnw -pl qopt-api verify` (contract, examples, roles tests) |

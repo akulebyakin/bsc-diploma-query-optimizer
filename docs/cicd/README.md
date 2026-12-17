@@ -18,7 +18,6 @@ decisions in ADR [0013](../decisions/0013-ci-runs-every-test-type.md),
 | Deployment to production | **live** at https://qopt.kulebiakin.com (Coolify on a Hetzner VM). The first deployment was started by hand through the Coolify API ([deployment.md 11.8](../backend/deployment.md#118-first-deployment-2026-12-07)); since [deploy 77](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47778424212) the pipeline deploys on its own: images, Coolify deployment and smoke check green. The next pipeline deployment, [deploy 80](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47827432319), **failed** in Coolify and production answered 503 for about 9 minutes; it was restored by pinning the previous commit. After the fix (PR #272) the pipeline deploys again: [deploy 83](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47843776418), image tag `0afce29823d5` (section 9) | section 9 |
 | Rollback workflow | **never run** (0 runs) | `rollback.yml` |
 | Nightly scans | Trivy and PIT green. **Dependency-Check red**: with `NVD_API_KEY` set it now completes and reports dependencies with CVSS 7.0 or higher (among them `jackson-databind`, `netty`, `spring-core`, `kafka-clients`); not yet triaged. In the same nightly run the SonarQube server did not come up within 10 minutes | [ci 429](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47814542451), 2026-12-07 |
-| GitHub Pages | **not live**: Pages is not enabled for the repository, the deploy step answers 404 | [pages 43](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47526621294) |
 
 ![Green ci run on main](img/ci-main-green.png)
 
@@ -96,7 +95,6 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `deploy.yml` / `images` | after a green `ci` on a push to `main` | builds and pushes `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate`, `qopt-web` to `ghcr.io/akulebyakin/` | one immutable image set per commit (ADR 0025) |
 | `deploy.yml` / `deploy` | after `images` | sets `IMAGE_TAG` in Coolify, starts the deployment, smoke check; skipped with a notice when not configured | continuous deployment to the VM |
 | `rollback.yml` | manual, input `sha` | checks the commit is on `main` and its images exist, deploys them, smoke check | return to an earlier image set; database not rolled back (deployment.md 11.7) |
-| `pages.yml` | push to `main` touching `qopt-web/` or `docs/api/` | static demo (mock API) and API documentation site to GitHub Pages | public demo without a server |
 | `ci` / `ci-ok` | every run | fails when any job of `ci` failed or was cancelled; a skipped job passes | one check for branch protection instead of a list of jobs (ADR 0048) |
 | `auto-merge.yml` | PR opened, reopened, ready for review | turns on auto-merge (squash) for the owner's pull request with `AUTO_MERGE_TOKEN`; skips drafts, forks, the labels `no auto-merge` and `blocked`, and changes of `.github/workflows/` | no waiting for a person after green checks (ADR 0048) |
 
@@ -183,7 +181,7 @@ section 5.
 | Pipeline deployment ended with status `failed` in Coolify, so the run is red and the smoke check did not start | [deploy 80](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47827432319), 2026-12-07, commit `ab2415e` | cause: Coolify creates a directory for a newly added single-file bind mount and then cannot copy the file over it. Production was restored through the Coolify API (previous commit and image tag). Fix: the files are mounted as directories (PR #272); green in deploy 83 |
 | Deployment blocked by red CI: `deploy` after a failed `ci` is skipped | [deploy 74](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47642454798) | by design |
 | Pipeline deployment `finished`, but the smoke check of the public URL failed: `/api/v1/projects` answered 404 instead of 401 (Traefik had chosen a network it could not reach) | [deploy 76](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47737442251), 2026-12-07 | PR #265 (label `traefik.docker.network`); green in deploy 77 |
-| GitHub Pages: build green, deploy 404 | [pages 43](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47526621294) | open (section 11) |
+| GitHub Pages: build green, deploy 404 (Pages was never enabled) | [pages 43](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47526621294) | `pages.yml` removed on 2026-12-17; the demo is on Cloudflare Pages |
 
 ![Failed smoke check in deploy run 76](img/deploy-smoke-failed.png)
 
@@ -246,11 +244,10 @@ up by hand).
 ## 11. Known gaps
 
 1. **Rollback never run.** `rollback.yml` exists and uses the same settings as `deploy.yml`, but has 0 runs.
-2. **GitHub Pages not live.** Owner setting: Settings → Pages → Source: GitHub Actions, then re-run `pages`.
-3. **No review rule** on `main` (see the table above).
-4. **Dependency-Check is red** on real findings (ci 429); they are not triaged yet.
-5. **A deployment recreates every container** (about 3 minutes without service; every user is signed out, ADR 0022). Since 2026-12-08 a push that changes documentation alone is not deployed (ADR 0049). Its first run (48032087054) skipped a deployment of code by mistake; fixed the same day, and a skipped deployment of documentation is not yet seen in a pipeline run.
-6. **A failed Coolify deployment is not rolled back automatically**: deploy 80 took the platform down for about 9 minutes until the previous commit was pinned by hand.
-7. **Runner load**: component tests timed out once (ci 427) and the SonarQube server did not start once (ci 429).
+2. **No review rule** on `main` (see the table above).
+3. **Dependency-Check is red** on real findings (ci 429); they are not triaged yet.
+4. **A deployment recreates every container** (about 3 minutes without service; every user is signed out, ADR 0022). Since 2026-12-08 a push that changes documentation alone is not deployed (ADR 0049). Its first run (48032087054) skipped a deployment of code by mistake; fixed the same day, and a skipped deployment of documentation is not yet seen in a pipeline run.
+5. **A failed Coolify deployment is not rolled back automatically**: deploy 80 took the platform down for about 9 minutes until the previous commit was pinned by hand.
+6. **Runner load**: component tests timed out once (ci 427) and the SonarQube server did not start once (ci 429).
    A full runner disk stopped SonarQube in ci 463 and ci 466; pruning now runs at 70 %, but no run has yet shown it
    (the disks were cleaned by hand first).

@@ -1830,3 +1830,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   only `read_only` from the worker did not help (#297, first run). Their LOG entries stay as history.
 - Next: bring #290 and #291 back one at a time with the label `full-ci`, and read `test-results/system-logs` of a
   failing run; the Maven update needs re-recorded API examples and a swagger-parser for Jackson 3.
+
+## 2026-12-17 - CI role
+- Done: removed the GitHub Pages deploy at the owner's request. Pages was never enabled, so its `deploy` job failed with 404 on every push to `main`. Deleted `.github/workflows/pages.yml` and the `build:pages` script; docs now name Cloudflare Pages as the only place for the static demo and the API documentation site.
+- Files: `.github/workflows/pages.yml` (deleted), `qopt-web/package.json`, `qopt-web/vite.config.ts`, `README.md`, `PLAN.md`, `docs/cicd/README.md`, `docs/frontend/README.md`, `docs/api/strategy.md`, ADR 0025, `LOG.md`.
+- Next: none.
