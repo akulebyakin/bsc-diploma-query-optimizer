@@ -21,6 +21,14 @@ AI assistant" on a problem, it is off. Nothing about it is shown then.
 5. Ask follow-up questions in the field **Your question** (up to 2000 characters) and click **Send** (or press
    Ctrl+Enter). Write in English or Russian; the answer comes in the language of your question.
 
+## Dictate a question
+In Chrome, Edge and Safari a **Dictate** button is next to **Send** (Firefox has no speech recognition, so the button
+is not shown there). Click it and speak: the words appear in **Your question** as you talk, after any text already
+there. Click **Stop dictation** when you are done, correct the text if needed and click **Send**; nothing is sent by
+voice alone. The language is your browser's language (English or Russian). The first time, the browser asks for the
+microphone. The browser recognizes the speech itself: in Chrome and Edge the audio goes to the browser maker's speech
+service (Google for Chrome), never to the platform (ADR 0053).
+
 ## SQL in answers
 - "Advice only: the SQL in this answer was not run or tested by the platform." The platform never runs what the
   assistant writes.
@@ -36,6 +44,13 @@ Click **Helpful** or **Not helpful** under an answer. You can change your rating
 **New conversation** forgets the current one and starts an empty conversation about the same problem. Then click
 **Explain this problem** or type a question. A conversation is kept for 24 hours after its last message, and only you
 can see it.
+
+## Earlier conversations
+Opening the assistant again on the same problem continues your last conversation about it. **History (N)**, next to
+**New conversation** (in the pane header, or at the foot of the dialog), lists your conversations in this project with
+the first question, the problem number and the time; click one to open it. The list is kept in this browser only
+(ids and titles, no answers), so it does not follow you to another device. A conversation older than 24 hours after
+its last message is gone on the server: it drops out of the list and a new one starts (ADR 0052).
 
 ## Messages you may see
 | Message | Meaning | What to do |

@@ -134,3 +134,81 @@
   max-height: none;
   overflow-y: visible;
 }
+
+/* Dictation (ADR 0053): the buttons under the question field, and the button while the microphone listens. */
+.actions {
+  display: flex;
+  gap: var(--spacing-8);
+  align-items: center;
+}
+
+.listening {
+  border-color: var(--color-danger-strong);
+  color: var(--color-danger-text);
+}
+
+.listening svg {
+  animation: listening 1.2s ease-in-out infinite;
+}
+
+@keyframes listening {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listening svg {
+    animation: none;
+  }
+}
+
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+}
+
+.historyList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  max-height: min(28rem, 50dvh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.historyItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  width: 100%;
+  padding: var(--spacing-12);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.historyItem:hover {
+  background: var(--color-bg-subtle);
+}
+
+.historyItem[aria-current='true'] {
+  border-color: var(--color-border-control);
+}
+
+.historyTitle {
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}

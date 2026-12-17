@@ -49,9 +49,9 @@ deployment and runbook (B16).
   not cached); everything else `no-cache`; existing files are served, other paths fall back to `index.html`; `/api/`
   answers 404 instead of HTML when the proxy did not route it; `/healthz` for the health check.
 - **Security headers**: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone, geolocation, payment,
-  USB off), `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`; `server_tokens off`. HSTS
-  belongs to the TLS terminator (Traefik).
+  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, geolocation, payment, USB off;
+  microphone for this origin only, for dictation in the assistant, ADR 0053), `Cross-Origin-Opener-Policy` and
+  `Cross-Origin-Resource-Policy: same-origin`; `server_tokens off`. HSTS belongs to the TLS terminator (Traefik).
 - **Content security policy**:
   `default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self'; img-src 'self'; font-src 'self';
   connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self';

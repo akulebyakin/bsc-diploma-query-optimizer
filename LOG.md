@@ -1877,3 +1877,30 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `qopt-migrate/src/main/resources/qopt-migrate.yml`, `TestDataScriptTest`, `docs/database/run_all.sh`,
   `docs/database/{README,test-data}.md`, `docs/demo-account.md`, `README.md`, `LOG.md`.
 - Next: the owner loads the script on the production server once (command in `docs/demo-account.md`).
+
+## 2026-12-17 - coding role (assistant conversation history)
+- Done: the owner found that reopening the AI assistant always started a new conversation. The SPA now remembers the
+  conversations of a user per project in `localStorage` (ids, problem, short title, time; no answer text), continues
+  the last conversation about a problem when the assistant is opened on it again (new one if the server answers 404),
+  and shows a "History (N)" list in the panel to open an earlier conversation. No API change. ADR 0052.
+- Files: `qopt-web/src/features/ask-assistant/` (model/history.ts, api/assistant.ts, AssistantPanel, messages),
+  `docs/decisions/0052-*.md`, `LOG.md`.
+- Next: a list operation in the API if history on other devices is needed; longer lifetime than 24 h is a privacy
+  decision of ADR 0046.
+
+## 2026-12-17 - review role (demonstration script of the assistant)
+- Done: `docs/ai-assistant/10-demo.md`, a 12-minute script for the AI review on production with the live switch from
+  Gemini to the OpenAI fallback (unreachable primary URL, redeploy) and its restore; README rows for the visible entry
+  points (ADR 0051, PR 300), the conversation history (ADR 0052, PR 303) and the script; user guide and limitations
+  on the history list kept per browser; `docs/frontend/README.md` no longer says the assistant is not built.
+- Files: `docs/ai-assistant/{README,05-limitations,06-user-guide,10-demo}.md`, `docs/frontend/README.md`,
+  `docs/ux/ux-specification.md`, `LOG.md`.
+- Next: add dictation (Web Speech) to the user guide, limitations (audio goes to the browser's speech service) and the
+  script once its pull request is merged.
+
+## 2026-12-17 - review role (dictation in the assistant documents)
+- Done: dictation (ADR 0053, PR 304) added to the user guide (section "Dictate a question"), the limitations (browser
+  support, audio goes to the browser vendor's speech service), the README criterion table and the demonstration script
+  (dictation in step 4, preparation item, troubleshooting row).
+- Files: `docs/ai-assistant/{README,05-limitations,06-user-guide,10-demo}.md`, `LOG.md`.
+- Next: none for the documents.

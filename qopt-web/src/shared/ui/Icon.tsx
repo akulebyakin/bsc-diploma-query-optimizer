@@ -42,7 +42,8 @@ export type IconName =
   | 'menu'
   | 'folder'
   | 'panel-left-open'
-  | 'panel-left-close';
+  | 'panel-left-close'
+  | 'mic';
 
 interface IconProps {
   name: IconName;
