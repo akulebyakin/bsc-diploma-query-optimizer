@@ -5,11 +5,11 @@ results. It reads the platform's own data with five read-only tools. Decision:
 [ADR 0046](../decisions/0046-query-tuning-chat-assistant.md), which amends
 [ADR 0027](../decisions/0027-ai-assistant-behind-the-verification-gate.md).
 
-## State on 2026-12-16: minimum level shown with the real model; three items still open
+## State on 2026-12-17: minimum level shown with the real model, fallback shown; three items still open
 - **Built and merged** (pull request 259, `main`). Automated tests use a scripted test double of the model
   (`src/test`).
 - **The platform is deployed** at https://qopt.kulebiakin.com since 2026-12-07. **The chat is switched on there**
-  (`gemini-3.5-flash-lite`, no fallback) ([deployment.md](deployment.md)).
+  (`gemini-3.5-flash-lite`; fallback OpenAI `gpt-4.1-mini` since 2026-12-17) ([deployment.md](deployment.md)).
 - **Proven with the real model in production (2026-12-16):** 14 of the 15 dialog cases, 7 typical and 7 incorrect
   ([dialogs/](dialogs/README.md)); every answer and refusal is kept unchanged with its tokens, latency and trace id,
   and checked by hand against the stored data ([dialogs/review.md](dialogs/review.md)). The model called all five
@@ -18,8 +18,10 @@ results. It reads the platform's own data with five read-only tools. Decision:
   tokens; about 0.0012 USD per message at list prices ([08-benchmarks.md](08-benchmarks.md)).
 - **Found:** one answer (typical-02) gives a wrong count and mislabels a ratio; empty and too long messages are
   refused with `VALIDATION_FAILED`, not `ASSISTANT_INPUT_REFUSED` as the design says.
-- **Not proven:** 10 concurrent users with the real model (k6), the forced provider failure in production (case 8),
-  the Grafana and chat screenshots, a fallback of a second vendor. The project data is demonstration data loaded
+- **Fallback of a second vendor proven (2026-12-17):** with the primary made unreachable for one deployment, six
+  cases were answered by OpenAI `gpt-4.1-mini` with `fallbackUsed: true` ([dialogs/fallback/](dialogs/fallback/README.md)).
+- **Not proven:** 10 concurrent users with the real model (k6), the forced failure of both providers in production
+  (case 8), the Grafana and chat screenshots. The project data is demonstration data loaded
   into production, not the result of an ingest there.
 - Model id and prices of the configured provider were read on 2026-12-07; those of OpenAI are **UNVERIFIED**.
 
@@ -58,7 +60,7 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 | **Maximum level** | | | |
 | Tool use, 5 tools: `list_problems`, `get_problem`, `list_suggestions`, `get_verification_result`, `summarize_plan_change` | `service/tool/*`; `sources.tools` on every answer | `AssistantApiIT` (tools read the test database), `PlanDiffTest`, `docs/api/examples/sendMessage/200-*.json` | done; the real model chose each of the five tools in the dialogs |
 | Monitoring: metrics `qopt_assistant_*` (latency, tokens, cost, feedback), dashboard, alerts | `AssistantMetrics`, `deploy/grafana/dashboards/assistant.json`, `deploy/prometheus/alerts.yml` | `AssistantMetricsTest`, `scripts/ci/check-observability.sh` (promtool) | done; screenshot after a real run not captured |
-| Several models: primary and fallback of a second vendor | `ModelRouter`, `QOPT_ASSISTANT_FALLBACK_*` | `ModelRouterTest` | built; not run with real vendors; no selection by request |
+| Several models: primary and fallback of a second vendor | `ModelRouter`, `QOPT_ASSISTANT_FALLBACK_*` | `ModelRouterTest`; [dialogs/fallback/](dialogs/fallback/README.md) | done: Gemini primary, OpenAI fallback in production, fallback shown with the primary unreachable; no selection by request |
 | Sources on every answer, label "Generated, not tested", SQL flags | `AssistantViews`, `AnswerCheck` | `AnswerCheckTest`, `AssistantPanel.test.tsx` | done |
 | Developer documentation, OpenAPI, benchmarks | [07-developer-guide.md](07-developer-guide.md), `docs/api/openapi.yaml`, [08](08-benchmarks.md) | Spectral, `OpenApiContractIT` | guide done; benchmarks not captured |
 | RAG, streaming, summarization of long history, personalization, multimodality | none | none | not done ([05](05-limitations.md)) |

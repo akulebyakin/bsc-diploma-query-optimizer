@@ -176,6 +176,7 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] Dashboard `assistant.json`, alert group `qopt-assistant` with promtool tests; docs `docs/ai-assistant/` (README table, 01-09, deployment, dialogs)
 - [ ] Owner: provide the provider keys; verify model ids and prices on the provider pages (UNVERIFIED on 2026-12-03); the platform is deployed on diploma-prod-1 since 2026-12-07 with the assistant off; production has no project data and the expert has no account (steps in `docs/ai-assistant/README.md`)
 - [x] Capture the dialogs with the real model: 14 of 15 cases in production on 2026-12-16, reviewed in `docs/ai-assistant/dialogs/review.md`; 1-user latency and tokens in `08-benchmarks.md`
+- [x] Fallback of a second vendor in production: OpenAI `gpt-4.1-mini` behind Gemini, six cases answered by it with the primary unreachable (2026-12-17, `docs/ai-assistant/dialogs/fallback/`)
 - [ ] Still open: k6 run with 10 users (`scripts/testing/load/assistant.js`, needs the `qopt-scripts` secret), forced provider failure (case 8), Grafana and chat screenshots
 - [ ] Decide whether empty and too long messages should answer `ASSISTANT_INPUT_REFUSED` (design) or keep `VALIDATION_FAILED` (observed)
 - [ ] Could: summarization of long conversations, SSE streaming

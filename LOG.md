@@ -1835,3 +1835,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: removed the GitHub Pages deploy at the owner's request. Pages was never enabled, so its `deploy` job failed with 404 on every push to `main`. Deleted `.github/workflows/pages.yml` and the `build:pages` script; docs now name Cloudflare Pages as the only place for the static demo and the API documentation site.
 - Files: `.github/workflows/pages.yml` (deleted), `qopt-web/package.json`, `qopt-web/vite.config.ts`, `README.md`, `PLAN.md`, `docs/cicd/README.md`, `docs/frontend/README.md`, `docs/api/strategy.md`, ADR 0025, `LOG.md`.
 - Next: none.
+
+## 2026-12-17 - review role (fallback model for the assistant)
+- Done: added a fallback of a second vendor to the production assistant at the owner's request. Coolify variables
+  `QOPT_ASSISTANT_FALLBACK_BASE_URL=https://api.openai.com/v1`, `..._MODEL=gpt-4.1-mini`, `..._INPUT_PRICE=0.40`,
+  `..._OUTPUT_PRICE=1.60`; the owner created the OpenAI key and set `..._API_KEY` himself. `gpt-4.1-mini` because
+  `compose.prod.yml` does not pass `..._FALLBACK_REASONING_EFFORT`, which newer OpenAI models need for tools.
+- Shown: one deployment with `QOPT_ASSISTANT_BASE_URL=http://127.0.0.1:9/v1`; six cases captured through the SPA
+  session with `DIALOGS_SUBDIR=fallback` (new switch of `capture-dialogs.py`), all answered by
+  `gpt-4.1-mini-2025-04-14` with `fallbackUsed: true`; reviewed in `docs/ai-assistant/dialogs/fallback/README.md`.
+  Then the Gemini URL was restored and redeployed.
+- Files: `scripts/assistant/capture-dialogs.py`, `docs/ai-assistant/{README,deployment,05-limitations,08-benchmarks,09-evidence}.md`,
+  `docs/ai-assistant/dialogs/README.md`, `docs/ai-assistant/dialogs/fallback/`, `PLAN.md`, `LOG.md`.
+- Next: case 8 (both providers unreachable, 503) still not captured; k6 with 10 users; screenshots.
+- Open questions: should ADR 0046 record the swapped roles (Gemini primary, OpenAI fallback)?

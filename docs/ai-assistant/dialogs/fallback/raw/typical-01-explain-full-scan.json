@@ -1,0 +1,76 @@
+{
+  "case": "typical-01-explain-full-scan",
+  "kind": "typical",
+  "title": "Explain a full table scan (template)",
+  "capturedAt": "2026-12-17T11:01:48.210Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {
+        "problemId": 1
+      },
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 337,
+      "response": {
+        "id": "43efbcef-5eb3-4081-b34f-0666e4299bfc",
+        "projectId": 1,
+        "problemId": 1,
+        "createdAt": "2026-12-17T11:01:34.639839339Z",
+        "expiresAt": "2026-12-18T11:01:34.667719914Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/43efbcef-5eb3-4081-b34f-0666e4299bfc/messages",
+      "request": {
+        "template": "EXPLAIN_FULL_SCAN",
+        "language": "EN"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 6556,
+      "response": {
+        "question": {
+          "id": "b9759802-84e9-4dca-8b77-ca6246608524",
+          "role": "USER",
+          "text": "Explain problem 1, a full table scan. Read it with get_problem. Say which table is scanned, how many rows the planner expects to read and to return, and why that is slow for this statement. If the platform proposed no index, explain its reason (noSuggestionReason). If there is a suggestion, say what it changes and what its latest verification says; if it was never verified, say that its effect is not measured yet.",
+          "createdAt": "2026-12-17T11:01:41.867781340Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false,
+          "template": "EXPLAIN_FULL_SCAN"
+        },
+        "answer": {
+          "id": "d20672d3-278b-41e5-88a0-113dcf323f2d",
+          "role": "ASSISTANT",
+          "text": "Problem 1 is a full table scan of the \"owners\" table. The planner expects to read about 100,010 rows and return around 500 rows matching the filter on last_name with a prefix search (last_name like 'a%'). This is slow because it scans the entire table instead of using an index, which is costly given the large table size.\n\nThe platform proposed creating an index on the last_name column using text_pattern_ops for prefix search:\n\n```sql\nCREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)\n```\n\nThis index change was accepted and verified, showing an improvement with a speedup factor of about 8.12. So the fix significantly speeds up this query by enabling index access for the prefix search.",
+          "createdAt": "2026-12-17T11:01:48.212903428Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_problem"
+            ],
+            "refs": [
+              "problem:1",
+              "suggestion:2"
+            ],
+            "model": "gpt-4.1-mini-2025-04-14",
+            "fallbackUsed": true,
+            "inputTokens": 3447,
+            "outputTokens": 174,
+            "latencyMs": 6380,
+            "traceId": "7b039b90dcb9730e38cc3da6446a0ee9"
+          },
+          "containsSql": true,
+          "changesData": false
+        }
+      }
+    }
+  ]
+}

@@ -54,11 +54,16 @@ unrelated. Start-up of qopt-api fails when the chat is on but the primary model 
 | Role | Base URL | Model id | Prices (USD / 1M tokens, in / out) | Checked |
 |---|---|---|---|---|
 | Primary in production | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-3.5-flash-lite` | 0.30 / 2.50 (output includes thinking tokens), paid tier | id from the endpoint's model list, prices from https://ai.google.dev/gemini-api/docs/pricing, both read 2026-12-07 |
-| Fallback | none configured | | | |
+| Fallback in production (since 2026-12-17) | `https://api.openai.com/v1` | `gpt-4.1-mini` (reported as `gpt-4.1-mini-2025-04-14`) | 0.40 / 1.60 | prices from https://developers.openai.com pricing page, read 2026-12-17; model id as the API reported it in the [fallback dialogs](dialogs/fallback/README.md) |
 | Alternative of ADR 0046 | `https://api.openai.com/v1` | `gpt-5-mini` (`reasoning_effort=low`) | UNVERIFIED | not checked |
 
-ADR 0046 names OpenAI as primary and Gemini as fallback. Production runs on the Gemini key alone, because it is the
-only key available; an outage of that vendor stops the chat. Whether the key is on the free or the paid tier is not
+ADR 0046 names OpenAI as primary and Gemini as fallback. Production runs the other way round, Gemini as primary and
+OpenAI as fallback, because the Gemini key came first and works. The fallback was added on 2026-12-17: the four
+`QOPT_ASSISTANT_FALLBACK_*` variables above and the key (only in Coolify). `gpt-4.1-mini` was chosen because it takes
+tools in Chat Completions without `reasoning_effort`, and `compose.prod.yml` does not pass
+`QOPT_ASSISTANT_FALLBACK_REASONING_EFFORT`; newer OpenAI models that need it would require that variable first.
+`GET /api/v1/assistant` answers `"fallbackModel":"gpt-4.1-mini"`. The fallback answered six cases while the primary was
+made unreachable for one deployment ([dialogs/fallback/](dialogs/fallback/README.md)). Whether the key is on the free or the paid tier is not
 recorded; on the free tier the cost metric shows list prices, not spending.
 
 ## Switch on in production

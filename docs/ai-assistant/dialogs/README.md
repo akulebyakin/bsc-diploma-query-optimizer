@@ -10,6 +10,8 @@ through the signed-in SPA session of the demonstration account (`capture-dialogs
 `--import`). Project 1 (`petclinic-demo`, demonstration data), full-scan problem 1, N+1 problem 3, verification 2.
 The case `incorrect-08-forced-failure` is **not captured** (it needs two redeployments with broken provider URLs).
 The answers are checked against the stored data in [review.md](review.md); one run per case.
+Six of the cases were run again on 2026-12-17 with the primary unreachable, so the OpenAI fallback answered them:
+[fallback/](fallback/README.md).
 
 | Case | Kind | What it shows | Expected behaviour |
 |---|---|---|---|

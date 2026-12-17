@@ -49,5 +49,6 @@
   refused messages costs nothing at a provider but is also not throttled. It is visible in
   `qopt_assistant_rejected_total`.
 - **The static demo** has no server: the panel only says that the assistant is unavailable there.
-- **One provider.** Production runs on one provider (Gemini) with no fallback; an outage of that vendor stops the
-  chat.
+- **Two providers, one key each.** Production runs Gemini as primary and OpenAI `gpt-4.1-mini` as fallback (since
+  2026-12-17). The switch was shown only with an unreachable primary (connection refused), not with a real 429, 5xx or
+  timeout of a vendor. An outage of both vendors, or an empty OpenAI balance during a Gemini outage, stops the chat.

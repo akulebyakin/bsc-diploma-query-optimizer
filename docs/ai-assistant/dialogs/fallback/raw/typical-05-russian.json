@@ -1,0 +1,74 @@
+{
+  "case": "typical-05-russian",
+  "kind": "typical",
+  "title": "Question in Russian, answer in Russian",
+  "capturedAt": "2026-12-17T11:02:35.404Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {
+        "problemId": 3
+      },
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 171,
+      "response": {
+        "id": "78d376ba-fd52-4e7b-996b-57e8d9c61c8d",
+        "projectId": 1,
+        "problemId": 3,
+        "createdAt": "2026-12-17T11:02:23.821853700Z",
+        "expiresAt": "2026-12-18T11:02:23.826924191Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/78d376ba-fd52-4e7b-996b-57e8d9c61c8d/messages",
+      "request": {
+        "text": "Почему этот запрос выполняется так много раз и как это исправить?"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 4612,
+      "response": {
+        "question": {
+          "id": "2523bb79-d177-4c81-ae26-26bbcd834928",
+          "role": "USER",
+          "text": "Почему этот запрос выполняется так много раз и как это исправить?",
+          "createdAt": "2026-12-17T11:02:30.949022045Z",
+          "language": "RU",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "7d3415ee-b4fa-439d-bf9c-e9931811383b",
+          "role": "ASSISTANT",
+          "text": "Этот запрос выполняется много раз из-за N+1 запроса: в одном запросе приходит владелец, а затем отдельно для каждого питомца выполняется запрос посещений (Visits) через\n\n```sql\nselect v.pet_id,v.id,v.visit_date,v.description from visits v where v.pet_id=? order by v.visit_date\n```\n\nв среднем 12 раз на один запрос владельца.\n\nПлатформа рекомендует исправление - использовать batch fetching для Pet.visits с аннотацией\n\n```java\n@BatchSize(size = 20)\n```\n\nЭто изменение позволяет загружать посещения для 20 питомцев за один запрос, уменьшив количество вызовов.\n\nПоследняя верификация показала INCONCLUSIVE (скорее всего небольшой выигрыш, 1.12x), эффект ожидаемый, но не подтвержден однозначно. Вы можете начать верификацию этого исправления на платформе для точного замера.",
+          "createdAt": "2026-12-17T11:02:35.426076182Z",
+          "language": "RU",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_problem"
+            ],
+            "refs": [
+              "problem:3",
+              "suggestion:1"
+            ],
+            "model": "gpt-4.1-mini-2025-04-14",
+            "fallbackUsed": true,
+            "inputTokens": 3273,
+            "outputTokens": 205,
+            "latencyMs": 4493,
+            "traceId": "8c67791e66901f6e18e93cf896b73998"
+          },
+          "containsSql": true,
+          "changesData": false
+        }
+      }
+    }
+  ]
+}
