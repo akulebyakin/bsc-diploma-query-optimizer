@@ -1191,6 +1191,141 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /assistant/settings:
+    get:
+      tags: [assistant]
+      operationId: getAssistantSettings
+      summary: Models of the assistant
+      description: |
+        The primary and the fallback model of the assistant as they are used now (ADR 0054): for each slot whether
+        it comes from the web interface (`APPLICATION`), from the deployment's `QOPT_ASSISTANT_*` variables
+        (`ENVIRONMENT`) or is not configured (`NONE`), with the provider, model, prices and whether a key is set. The
+        key itself is never returned; for a key saved in the web interface its last four characters are. Works while
+        the assistant is off, so that an administrator can switch it on.
+      x-qopt-roles: [ADMINISTRATOR]
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantSettings' }
+              examples:
+                200-from-the-environment: { $ref: ./examples/getAssistantSettings/200-from-the-environment.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /assistant/settings/{slotId}:
+    parameters:
+      - { $ref: '#/components/parameters/AssistantSlot' }
+    put:
+      tags: [assistant]
+      operationId: saveAssistantModel
+      summary: Choose the model of a slot
+      description: |
+        Saves provider, model, key and prices of the primary or the fallback model; the next message of any user uses
+        them, without a restart, and the saved slot wins over the environment's. Saving the primary switches the
+        assistant on even when `QOPT_ASSISTANT_CHAT_ENABLED` is false. `baseUrl` may be left out for a provider with a
+        default address (required for `CUSTOM`). The key is stored encrypted (AES-256-GCM) and is write-only: left
+        out, the stored key of the slot is kept, which is allowed only while the provider stays the same (otherwise
+        422 `REQUIRED` on `apiKey`; `CUSTOM` may have no key). 503 `ASSISTANT_UNAVAILABLE` when a key is given but
+        the API has no secret to encrypt it.
+      x-qopt-roles: [ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistantModelRequest' }
+            examples:
+              request-openai: { $ref: ./examples/saveAssistantModel/request-openai.json }
+      responses:
+        '200':
+          description: Saved; the next message uses it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantSettings' }
+              examples:
+                200-saved: { $ref: ./examples/saveAssistantModel/200-saved.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: Invalid field, or another provider without its key (code `VALIDATION_FAILED`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-new-provider-without-key: { $ref: ./examples/saveAssistantModel/422-new-provider-without-key.json }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: A key was given but no secret to encrypt it is configured (code `ASSISTANT_UNAVAILABLE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                503-no-secret: { $ref: ./examples/saveAssistantModel/503-no-secret.json }
+    delete:
+      tags: [assistant]
+      operationId: removeAssistantModel
+      summary: Give a slot back to the environment
+      description: |
+        Removes the model saved for the slot, with its key; the slot uses the environment's `QOPT_ASSISTANT_*` again
+        from the next message. Without a saved primary and with `QOPT_ASSISTANT_CHAT_ENABLED=false` the assistant is
+        off afterwards. Removing a slot that has nothing saved changes nothing.
+      x-qopt-roles: [ADMINISTRATOR]
+      responses:
+        '200':
+          description: Removed, or there was nothing to remove
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantSettings' }
+              examples:
+                200-removed: { $ref: ./examples/removeAssistantModel/200-removed.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /assistant/settings/{slotId}/test:
+    parameters:
+      - { $ref: '#/components/parameters/AssistantSlot' }
+    post:
+      tags: [assistant]
+      operationId: testAssistantModel
+      summary: Send one test request to a model
+      description: |
+        Sends one short request without tools to the model the body describes, before or after it is saved, and says
+        whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider) or, for a
+        slot from the environment, the environment's key when the address is the same. A provider's refusal (wrong
+        key, unknown model) is a 200 with `ok` false and the kind of failure; the key is never repeated.
+      x-qopt-roles: [ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistantModelRequest' }
+            examples:
+              request-openai: { $ref: ./examples/testAssistantModel/request-openai.json }
+      responses:
+        '200':
+          description: Whether the model answered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantModelTestResult' }
+              examples:
+                200-answered: { $ref: ./examples/testAssistantModel/200-answered.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /users:
     get:
       tags: [users]
@@ -1392,6 +1527,13 @@ components:
         for experiment scripts. Its service account must be linked to an active platform account.
 
   parameters:
+    AssistantSlot:
+      name: slotId
+      in: path
+      required: true
+      description: |
+        `primary` (the model asked first) or `fallback` (asked when the primary fails after its retry)
+      schema: { type: string, enum: [primary, fallback] }
     ConversationId:
       name: conversationId
       in: path
@@ -2810,6 +2952,154 @@ components:
         promptVersion:
           type: string
           description: First 12 hex characters of the SHA-256 of the system prompt and the templates
+    AssistantSettings:
+      type: object
+      description: The models of the assistant as an administrator sees them (ADR 0054)
+      required: [enabled, keysCanBeStored, models, providers]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the assistant answers now (a primary model is configured and switched on)
+        keysCanBeStored:
+          type: boolean
+          description: |
+            Whether the API has a secret to encrypt keys (`QOPT_ASSISTANT_SETTINGS_SECRET`, else the API's client
+            secret); false = a key cannot be saved here
+        models:
+          type: array
+          description: The primary, then the fallback
+          items: { $ref: '#/components/schemas/AssistantModelSetting' }
+        providers:
+          type: array
+          description: Providers the page offers, with their default base URLs
+          items: { $ref: '#/components/schemas/AssistantProvider' }
+    AssistantProvider:
+      type: object
+      description: A provider with an OpenAI-compatible chat-completions endpoint
+      required: [code, name, baseUrl]
+      properties:
+        code:
+          type: string
+          enum: [OPENAI, GEMINI, ANTHROPIC, OPENROUTER, CUSTOM]
+          description: Code of the provider
+        name:
+          type: string
+          description: Display name
+        baseUrl:
+          type: [string, 'null']
+          description: Default base URL without `/chat/completions`; null for `CUSTOM`
+    AssistantModelSetting:
+      type: object
+      description: One model of the assistant as it is used now; the key itself is never returned
+      required: [slot, source, provider, baseUrl, model, keySet, keyHint, keyUnreadable, reasoningEffort,
+        inputUsdPerMillion, outputUsdPerMillion, updatedAt]
+      properties:
+        slot:
+          type: string
+          enum: [PRIMARY, FALLBACK]
+          description: Asked first, or asked when the primary fails after its retry
+        source:
+          type: string
+          enum: [APPLICATION, ENVIRONMENT, NONE]
+          description: Saved in the web interface, from the `QOPT_ASSISTANT_*` variables, or not configured
+        provider:
+          type: [string, 'null']
+          description: |
+            `OPENAI`, `GEMINI`, `ANTHROPIC`, `OPENROUTER` or `CUSTOM`; for the environment the provider whose default
+            address it is, else `CUSTOM`; null when not configured
+        baseUrl:
+          type: [string, 'null']
+          description: OpenAI-compatible base URL; null when not configured
+        model:
+          type: [string, 'null']
+          description: Model id as the provider names it; null when not configured
+        keySet:
+          type: boolean
+          description: Whether a key is sent to the provider
+        keyHint:
+          type: [string, 'null']
+          description: Last four characters of a key saved in the web interface; null otherwise
+        keyUnreadable:
+          type: boolean
+          description: The saved key cannot be decrypted (the secret changed); enter it again
+        reasoningEffort:
+          type: [string, 'null']
+          description: '`reasoning_effort` sent with each request; null = not sent'
+        inputUsdPerMillion:
+          type: [number, 'null']
+          description: Price of a million input tokens in US dollars, for the cost meter; null when not configured
+        outputUsdPerMillion:
+          type: [number, 'null']
+          description: Price of a million output tokens in US dollars
+        updatedAt:
+          type: [string, 'null']
+          format: date-time
+          description: When it was saved in the web interface; null for the environment
+    AssistantModelRequest:
+      type: object
+      description: A model to save or test
+      required: [provider, model]
+      properties:
+        provider:
+          type: string
+          enum: [OPENAI, GEMINI, ANTHROPIC, OPENROUTER, CUSTOM]
+          pattern: 'OPENAI|GEMINI|ANTHROPIC|OPENROUTER|CUSTOM'
+          description: The provider
+        baseUrl:
+          type: string
+          maxLength: 500
+          pattern: '^https?://\S+$'
+          description: OpenAI-compatible base URL; left out = the provider's default (required for `CUSTOM`)
+        model:
+          type: string
+          maxLength: 200
+          pattern: '^\S+$'
+          description: Model id as the provider names it, e.g. `gpt-4.1-mini`
+        apiKey:
+          type: string
+          maxLength: 500
+          pattern: '^\S*$'
+          writeOnly: true
+          description: The provider's key, stored encrypted; left out or empty = keep the slot's stored key
+        reasoningEffort:
+          type: string
+          maxLength: 20
+          pattern: '^[a-z]*$'
+          description: '`reasoning_effort` of the requests, e.g. `low`; empty = not sent'
+        inputUsdPerMillion:
+          type: number
+          minimum: 0
+          maximum: 1000
+          description: Price of a million input tokens in US dollars; left out = 0
+        outputUsdPerMillion:
+          type: number
+          minimum: 0
+          maximum: 1000
+          description: Price of a million output tokens in US dollars; left out = 0
+    AssistantModelTestResult:
+      type: object
+      description: Whether one request to the model was answered
+      required: [ok, model, latencyMs, error, detail]
+      properties:
+        ok:
+          type: boolean
+          description: The model answered
+        model:
+          type: [string, 'null']
+          description: Model id the provider reported; null when it did not answer
+        latencyMs:
+          type: integer
+          format: int64
+          description: Time of the request in milliseconds
+        error:
+          type: [string, 'null']
+          description: |
+            Kind of failure (`TIMEOUT`, `RATE_LIMITED`, `SERVER`, `CLIENT`, `INVALID_RESPONSE`, `INVALID_SETTINGS`);
+            null when the model answered. `CLIENT` = the provider refused (wrong key, unknown model),
+            `INVALID_SETTINGS` = the address cannot be used
+        detail:
+          type: [string, 'null']
+          description: Technical detail (HTTP status and error type of the provider), never the key
     CreateConversationRequest:
       type: object
       description: A new conversation, optionally pinned to a problem of the project

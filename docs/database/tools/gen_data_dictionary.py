@@ -21,6 +21,8 @@ BLOCKS = [
     ("7. Verification by replay", "Replay jobs, raw run times and the statistical verdict (US4.1, US4.2, US5.2, ADR 0005, ADR 0006).",
      ["scenario_version", "verification_run", "verification_measurement", "verification_verdict"]),
     ("8. Audit", "Who changed what (no values, no personal data).", ["audit_log"]),
+    ("9. Platform settings", "Settings an administrator changes in the web interface instead of in the deployment's environment.",
+     ["assistant_model_setting"]),
 ]
 
 TABLES = {
@@ -53,6 +55,7 @@ TABLES = {
  "orm_fix_recommendation": ("Fix for an N+1 problem; one-to-one with recommendation.", "Only for kind N_PLUS_ONE_FIX (trigger); either an after-variant or a note why none exists; orm_changes is a JSON array of objects with type (BATCH_SIZE, DEFAULT_BATCH_FETCH_SIZE or JOIN_FETCH), target and snippet, written by qopt-worker and read by qopt-api through one shared record (ADR 0033); the snippet is code that can be pasted, never prose. V19 converted the elements {kind, text} that the worker wrote before (defect E2E-1)."),
  "rewrite_recommendation": ("Query rewrite proposal; one-to-one with recommendation.", "Only for kind QUERY_REWRITE (trigger); rewritten SQL not blank."),
  "assistant_answer": ("Answer of the AI assistant for one problem (ADR 0027): who answered (provider, model), the SHA-256 of the prompt, token counts, the raw answer and whether it was used.", "Problem of the same project; prompt_sha256 is 64 hex characters; outcome is USED, NO_ANSWER, INVALID or UNSAFE; written by qopt-worker, never updated or deleted. The prompt itself is not stored, only its hash."),
+ "assistant_model_setting": ("Provider, model, encrypted key and prices of one model of the query tuning assistant, chosen by an administrator in the web interface (ADR 0054); one row per slot (PRIMARY, FALLBACK). Without a PRIMARY row the environment of qopt-api (QOPT_ASSISTANT_*) decides.", "Slot PRIMARY or FALLBACK; provider from a fixed list; base URL starts with http:// or https://; key and its hint both present or both NULL; the key only as AES-256-GCM ciphertext whose key is in the environment of qopt-api, never in the database; prices not negative. Read and written by qopt-api only; app_read sees every column except the key."),
  "assistant_recommendation": ("Recommendation that an assistant answer produced (ADR 0027).", "Answer and recommendation of the same project; one row per pair; written by qopt-worker, never updated or deleted."),
  "recommendation_problem": ("Further problem that one recommendation addresses besides its primary problem: the same index for several statement forms or endpoints (ADR 0034).", "Recommendation and problem of the same project; one row per pair; added by qopt-worker, never updated or deleted."),
  "recommendation_status_history": ("Append-only history of status changes.", "Written only by the trigger; the application cannot change or delete rows; old and new status differ."),
@@ -149,6 +152,17 @@ COLS = {
 }
 # table-specific overrides
 COLS_T = {
+ ("assistant_model_setting", "slot"): "PRIMARY (asked first) or FALLBACK (asked when the primary fails after its retry)",
+ ("assistant_model_setting", "provider"): "OPENAI, GEMINI, ANTHROPIC, OPENROUTER or CUSTOM; picks the default base URL in the interface",
+ ("assistant_model_setting", "base_url"): "OpenAI-compatible base URL without /chat/completions",
+ ("assistant_model_setting", "model"): "Model id as the provider names it",
+ ("assistant_model_setting", "api_key_encrypted"): "Key of the provider: 12-byte nonce, then AES-256-GCM ciphertext and tag; NULL for a server without a key",
+ ("assistant_model_setting", "api_key_hint"): "Last four characters of the key, shown to administrators; NULL without a key",
+ ("assistant_model_setting", "reasoning_effort"): "reasoning_effort sent with each request; NULL = not sent",
+ ("assistant_model_setting", "input_usd_per_million"): "Price of a million input tokens in US dollars, for the cost meter; 0 when unknown",
+ ("assistant_model_setting", "output_usd_per_million"): "Price of a million output tokens in US dollars",
+ ("assistant_model_setting", "updated_by_user_id"): "Administrator who saved the row; NULL after the user was deleted",
+ ("assistant_model_setting", "updated_at"): "When the row was saved",
  ("problem_fact", "position"): "Display order of the fact, from 1",
  ("problem_fact", "name"): "Stable key of the fact, e.g. repeats_max",
  ("problem_fact", "label"): "English label shown in the interface",

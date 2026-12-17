@@ -138,6 +138,10 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | `getConversation` | `GET /assistant/conversations/{conversationId}` | - | yes | yes | yes | yes |
 | `sendMessage` | `POST /assistant/conversations/{conversationId}/messages` | - | yes | yes | yes | yes |
 | `sendFeedback` | `PUT /assistant/conversations/{conversationId}/messages/{messageId}/feedback` | - | yes | yes | yes | yes |
+| `getAssistantSettings` | `GET /assistant/settings` | - | - | - | - | yes |
+| `saveAssistantModel` | `PUT /assistant/settings/{slotId}` | - | - | - | - | yes |
+| `removeAssistantModel` | `DELETE /assistant/settings/{slotId}` | - | - | - | - | yes |
+| `testAssistantModel` | `POST /assistant/settings/{slotId}/test` | - | - | - | - | yes |
 
 ¹ Also allowed for any token of the client `qopt-scripts` (experiment scripts), whatever the roles of its account.
 

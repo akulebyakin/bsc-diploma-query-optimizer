@@ -1,0 +1,10 @@
+{
+  "summary" : "The model answered; nothing was saved (scripted test model of src/test, not a language model)",
+  "value" : {
+    "ok" : true,
+    "model" : "scripted-saved",
+    "latencyMs" : 0,
+    "error" : null,
+    "detail" : null
+  }
+}

@@ -19,6 +19,7 @@ export const paths = {
   displaySettings: '/settings/display',
   adminUsers: '/admin/users',
   adminProjects: '/admin/projects',
+  adminAssistant: '/admin/assistant',
   accessDenied: '/access-denied',
   notFound: '/not-found',
 } as const;

@@ -67,7 +67,11 @@ describe('ProjectsList (SCR-02, SC1.2)', () => {
     const projects = within(tabs).getByRole('link', { name: 'Projects' });
     projects.focus();
     await user.keyboard('{ArrowRight}');
+    expect(within(tabs).getByRole('link', { name: 'Assistant' })).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
     expect(within(tabs).getByRole('link', { name: 'Users' })).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(within(tabs).getByRole('link', { name: 'Assistant' })).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
     expect(projects).toHaveFocus();
   });

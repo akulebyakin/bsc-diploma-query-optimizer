@@ -52,6 +52,15 @@ the first question, the problem number and the time; click one to open it. The l
 (ids and titles, no answers), so it does not follow you to another device. A conversation older than 24 hours after
 its last message is gone on the server: it drops out of the list and a new one starts (ADR 0052).
 
+## Choose the models (administrators)
+**Administration > Assistant** shows the main model, which answers every message, and the fallback, which answers
+when the main model fails. Each card says where its settings come from: **Set here**, **From the deployment** or
+**Not configured**. To change a model, choose the provider, type the model id (for example `gpt-4.1-mini`) and the
+key, then **Test connection**: it sends one short request and shows whether the model answered and how long it took.
+**Save** applies it from the next message, for every user, without a restart. The key is never shown again, only its
+last four characters; leave the field empty to keep it. **Remove** goes back to the settings of the deployment (ADR
+0054).
+
 ## Messages you may see
 | Message | Meaning | What to do |
 |---|---|---|

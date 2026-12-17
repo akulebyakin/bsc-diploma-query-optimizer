@@ -2,13 +2,11 @@ package io.github.akulebyakin.qopt.api.assistant.service;
 
 import java.time.Clock;
 import java.util.List;
-import java.util.Optional;
 
 import io.github.akulebyakin.qopt.api.assistant.persistence.ConversationStore;
 import io.github.akulebyakin.qopt.api.assistant.persistence.UsageCounters;
 import io.github.akulebyakin.qopt.api.assistant.service.guard.InputGuard;
-import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmClient;
-import io.github.akulebyakin.qopt.api.assistant.service.llm.ModelRouter;
+import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmClientFactory;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.OpenAiCompatibleClient;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.AssistantTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.GetProblemTool;
@@ -16,6 +14,10 @@ import io.github.akulebyakin.qopt.api.assistant.service.tool.GetVerificationResu
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListSuggestionsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.SummarizePlanChangeTool;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRows;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingsService;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.SecretCipher;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
@@ -25,15 +27,16 @@ import io.micrometer.tracing.Tracer;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * Beans of the assistant (ADR 0046). The service, tools and guards always exist, so the operations are in the API
- * document whether the assistant is on or off; the {@link ModelRouter} exists only when
- * {@code qopt.assistant.chat.enabled=true}, and without it every assistant operation answers 404.
+ * document whether the assistant is on or off. Which models answer is decided at every message by
+ * {@link AssistantModels} from the environment and the settings an administrator saved (ADR 0054); while no primary
+ * model is on, every assistant operation answers 404.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AssistantProperties.class)
@@ -89,21 +92,35 @@ public class AssistantConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(name = "qopt.assistant.chat.enabled", havingValue = "true")
-    ModelRouter assistantModelRouter(AssistantProperties properties, JsonMapper json, AssistantMetrics metrics) {
-        LlmClient primary = new OpenAiCompatibleClient(properties.primary(), json);
-        Optional<LlmClient> fallback = properties.fallback().configured()
-                ? Optional.of(new OpenAiCompatibleClient(properties.fallback(), json)) : Optional.empty();
-        return new ModelRouter(primary, fallback, metrics);
+    LlmClientFactory assistantClients(JsonMapper json) {
+        return settings -> new OpenAiCompatibleClient(settings, json);
+    }
+
+    @Bean
+    SecretCipher assistantSecretCipher(@Value("${qopt.assistant.settings-secret:}") String secret,
+            @Value("${qopt.security.oidc.client-secret:}") String clientSecret) {
+        return new SecretCipher(secret == null || secret.isBlank() ? clientSecret : secret);
+    }
+
+    @Bean
+    AssistantModels assistantModels(AssistantProperties properties, ModelSettingRows rows, SecretCipher cipher,
+            LlmClientFactory clients, AssistantMetrics metrics) {
+        return new AssistantModels(properties, rows, cipher, clients, metrics);
+    }
+
+    @Bean
+    ModelSettingsService assistantModelSettings(AssistantModels models, ModelSettingRows rows, SecretCipher cipher,
+            CurrentUser currentUser) {
+        return new ModelSettingsService(models, rows, cipher, currentUser);
     }
 
     @Bean
     @SuppressWarnings("java:S107")
     ConversationService conversationService(AssistantProperties properties, ConversationStore store,
-            UsageLimits limits, InputGuard guard, PromptLibrary prompts, ObjectProvider<ModelRouter> router,
+            UsageLimits limits, InputGuard guard, PromptLibrary prompts, AssistantModels models,
             List<AssistantTool> tools, AssistantMetrics metrics, ProblemService problems, CurrentUser currentUser,
             ObjectProvider<Tracer> tracer, JsonMapper json, Clock clock) {
-        return new ConversationService(properties, store, limits, guard, prompts, router, tools, metrics, problems,
+        return new ConversationService(properties, store, limits, guard, prompts, models, tools, metrics, problems,
                 currentUser, tracer, json, clock);
     }
 

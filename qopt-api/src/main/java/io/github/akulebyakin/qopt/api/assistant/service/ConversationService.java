@@ -20,6 +20,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.guard.LanguageDetector;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ChatMessage;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.Completion;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ModelRouter;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolCall;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolSpec;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.AssistantTool;
@@ -68,7 +69,7 @@ public class ConversationService {
     private final UsageLimits limits;
     private final InputGuard guard;
     private final PromptLibrary prompts;
-    private final ObjectProvider<ModelRouter> router;
+    private final AssistantModels models;
     private final Map<String, AssistantTool> tools = new LinkedHashMap<>();
     private final AssistantMetrics metrics;
     private final ProblemService problems;
@@ -79,7 +80,7 @@ public class ConversationService {
 
     @SuppressWarnings("java:S107") // the collaborators of one use case; a parameter object would only hide them
     public ConversationService(AssistantProperties properties, ConversationStore store, UsageLimits limits,
-            InputGuard guard, PromptLibrary prompts, ObjectProvider<ModelRouter> router, List<AssistantTool> tools,
+            InputGuard guard, PromptLibrary prompts, AssistantModels models, List<AssistantTool> tools,
             AssistantMetrics metrics, ProblemService problems, CurrentUser currentUser, ObjectProvider<Tracer> tracer,
             JsonMapper json, Clock clock) {
         this.properties = properties;
@@ -87,7 +88,7 @@ public class ConversationService {
         this.limits = limits;
         this.guard = guard;
         this.prompts = prompts;
-        this.router = router;
+        this.models = models;
         tools.forEach(t -> this.tools.put(t.name(), t));
         this.metrics = metrics;
         this.problems = problems;
@@ -99,8 +100,8 @@ public class ConversationService {
 
     /** Settings the client shows. */
     public AssistantViews.Info info() {
-        ModelRouter models = requireEnabled();
-        return new AssistantViews.Info(models.primaryModel(), models.fallbackModel().orElse(null),
+        ModelRouter router = requireEnabled().router();
+        return new AssistantViews.Info(router.primaryModel(), router.fallbackModel().orElse(null),
                 properties.maxMessageLength(), properties.historyMessages(), properties.historyTtl().toHours(),
                 AssistantViews.LABEL, prompts.version());
     }
@@ -141,7 +142,7 @@ public class ConversationService {
      */
     public AssistantViews.Exchange send(String conversationId, SendCommand command) {
         long started = System.nanoTime();
-        ModelRouter models = requireEnabled();
+        AssistantModels.Active active = requireEnabled();
         StoredConversation conversation;
         try {
             conversation = owned(conversationId);
@@ -173,7 +174,7 @@ public class ConversationService {
                         : command.template().name());
         Turn turn = new Turn();
         try {
-            String answer = answer(models, conversation, question, turn);
+            String answer = answer(active, conversation, question, turn);
             long latencyMs = (System.nanoTime() - started) / 1_000_000;
             AnswerCheck.Flags flags = AnswerCheck.of(answer);
             StoredSources sources = new StoredSources(turn.toolNames, new ArrayList<>(turn.refs), turn.model,
@@ -226,7 +227,8 @@ public class ConversationService {
         return message(rated);
     }
 
-    private String answer(ModelRouter models, StoredConversation conversation, StoredMessage question, Turn turn) {
+    private String answer(AssistantModels.Active active, StoredConversation conversation, StoredMessage question,
+            Turn turn) {
         ToolContext context = new ToolContext(conversation.projectId(), conversation.problemId());
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(prompts.system(conversation.projectId(), question.language(),
@@ -238,15 +240,17 @@ public class ConversationService {
         List<ToolSpec> specs = tools.values().stream().map(AssistantTool::spec).toList();
         for (int round = 0; round < properties.maxToolRounds(); round++) {
             boolean last = round == properties.maxToolRounds() - 1;
-            ModelRouter.Routed routed = models.complete(messages, last ? List.of() : specs, turn.fallbackUsed);
-            turn.add(routed, properties);
+            ModelRouter.Routed routed = active.router().complete(messages, last ? List.of() : specs,
+                    turn.fallbackUsed);
+            turn.add(routed, active);
             Completion completion = routed.completion();
             if (completion.toolCalls().isEmpty() || last) {
                 if (blank(completion) && !turn.fallbackUsed) {
                     // an empty final answer counts as a failure of the primary: the fallback answers without tools
-                    Optional<ModelRouter.Routed> retried = models.fallbackAfterEmptyAnswer(messages, List.of());
+                    Optional<ModelRouter.Routed> retried =
+                            active.router().fallbackAfterEmptyAnswer(messages, List.of());
                     if (retried.isPresent()) {
-                        turn.add(retried.get(), properties);
+                        turn.add(retried.get(), active);
                         completion = retried.get().completion();
                     }
                 }
@@ -365,12 +369,9 @@ public class ConversationService {
         };
     }
 
-    private ModelRouter requireEnabled() {
-        ModelRouter models = properties.enabled() ? router.getIfAvailable() : null;
-        if (models == null) {
-            throw new ApiException(ErrorCode.NOT_FOUND, "the assistant is not enabled");
-        }
-        return models;
+    private AssistantModels.Active requireEnabled() {
+        return models.current()
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "the assistant is not enabled"));
     }
 
     private long user() {
@@ -437,14 +438,14 @@ public class ConversationService {
         long outputTokens;
         double cost;
 
-        void add(ModelRouter.Routed routed, AssistantProperties settings) {
+        void add(ModelRouter.Routed routed, AssistantModels.Active settings) {
             Completion c = routed.completion();
             model = c.model();
             configuredModel = routed.client().model();
             fallbackUsed |= routed.fallbackUsed();
             inputTokens += c.inputTokens();
             outputTokens += c.outputTokens();
-            AssistantProperties.Model priced = routed.fallbackUsed() ? settings.fallback() : settings.primary();
+            AssistantProperties.Model priced = settings.settings(routed.fallbackUsed());
             cost += priced.costUsd(c.inputTokens(), c.outputTokens());
         }
 

@@ -1,9 +1,6 @@
 package io.github.akulebyakin.qopt.api.assistant;
 
-import java.util.Optional;
-
-import io.github.akulebyakin.qopt.api.assistant.service.AssistantMetrics;
-import io.github.akulebyakin.qopt.api.assistant.service.llm.ModelRouter;
+import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmClientFactory;
 
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -29,9 +26,14 @@ public class ScriptedModels {
             "qopt.assistant.chat.fallback.base-url=http://127.0.0.1:9/v1",
             "qopt.assistant.chat.fallback.model=scripted-fallback"};
 
+    /** The scripted model of the configured id; any other id (a model saved in a test) answers by the same rules. */
     @Bean
     @Primary
-    ModelRouter scriptedModelRouter(AssistantMetrics metrics) {
-        return new ModelRouter(PRIMARY, Optional.of(FALLBACK), metrics);
+    LlmClientFactory scriptedClients() {
+        return settings -> switch (settings.model()) {
+            case "scripted-primary" -> PRIMARY;
+            case "scripted-fallback" -> FALLBACK;
+            default -> ScriptedLlmClient.reading(settings.model());
+        };
     }
 }

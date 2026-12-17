@@ -8,6 +8,7 @@ export function AdminTabs() {
       tabs={[
         { to: paths.adminUsers, label: 'Users' },
         { to: paths.adminProjects, label: 'Projects' },
+        { to: paths.adminAssistant, label: 'Assistant' },
       ]}
     />
   );

@@ -259,6 +259,9 @@ services:
       # query tuning assistant (ADR 0046, docs/ai-assistant/deployment.md); off unless QOPT_ASSISTANT_CHAT_ENABLED=true.
       # Keys come from the VM's .env, never from the repository.
       QOPT_ASSISTANT_CHAT_ENABLED: ${QOPT_ASSISTANT_CHAT_ENABLED:-false}
+      # models chosen in Administration > Assistant win per slot over the variables below (ADR 0054); their keys are
+      # encrypted with a key derived from this secret, empty = QOPT_API_CLIENT_SECRET
+      QOPT_ASSISTANT_SETTINGS_SECRET: ${QOPT_ASSISTANT_SETTINGS_SECRET:-}
       QOPT_ASSISTANT_BASE_URL: ${QOPT_ASSISTANT_BASE_URL:-}
       QOPT_ASSISTANT_MODEL: ${QOPT_ASSISTANT_MODEL:-}
       QOPT_ASSISTANT_API_KEY: ${QOPT_ASSISTANT_API_KEY:-}

@@ -425,6 +425,38 @@ const cases: Case[] = [
   },
   { operationId: 'setUserRoles', path: '/users/2/roles', as: 'admin', body: { roles: [] }, status: 422 },
   { operationId: 'listRoles', path: '/roles', as: 'developer', status: 200 },
+  // models of the assistant (ADR 0054): the static demo cannot store a key
+  { operationId: 'getAssistantSettings', path: '/assistant/settings', as: 'admin', status: 200 },
+  { operationId: 'getAssistantSettings', path: '/assistant/settings', as: 'developer', status: 403 },
+  {
+    operationId: 'saveAssistantModel',
+    path: '/assistant/settings/primary',
+    as: 'admin',
+    body: { provider: 'OPENAI', model: 'gpt-4.1-mini', apiKey: 'sk-EXAMPLE-not-a-real-key' },
+    status: 503,
+  },
+  {
+    operationId: 'saveAssistantModel',
+    path: '/assistant/settings/primary',
+    as: 'admin',
+    body: { provider: 'OPENAI', model: ' ' },
+    status: 422,
+  },
+  {
+    operationId: 'saveAssistantModel',
+    path: '/assistant/settings/primary',
+    as: 'dba',
+    body: { provider: 'OPENAI', model: 'gpt-4.1-mini' },
+    status: 403,
+  },
+  { operationId: 'removeAssistantModel', path: '/assistant/settings/fallback', as: 'admin', status: 200 },
+  {
+    operationId: 'testAssistantModel',
+    path: '/assistant/settings/primary/test',
+    as: 'admin',
+    body: { provider: 'OPENAI', model: 'gpt-4.1-mini' },
+    status: 200,
+  },
   // assistant (ADR 0046): off or unavailable in the static demo
   { operationId: 'getAssistant', path: '/assistant', as: 'developer', status: 404 },
   {
@@ -508,6 +540,8 @@ const allowedGaps: Record<string, string> = {
   getConversation: noAssistant,
   sendMessage: noAssistant,
   sendFeedback: noAssistant,
+  saveAssistantModel:
+    'the static demo cannot store an encrypted key, so saving a model answers 503 (ADR 0054)',
 };
 
 /**

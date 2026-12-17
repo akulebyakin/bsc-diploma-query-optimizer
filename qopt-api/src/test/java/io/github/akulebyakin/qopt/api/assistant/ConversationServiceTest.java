@@ -35,12 +35,14 @@ import io.github.akulebyakin.qopt.api.assistant.service.guard.InputGuard;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ChatMessage;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.Completion;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmException;
-import io.github.akulebyakin.qopt.api.assistant.service.llm.ModelRouter;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolCall;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolSpec;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.AssistantTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.GetProblemTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRows;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.SecretCipher;
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemItem;
@@ -137,13 +139,14 @@ class ConversationServiceTest {
         List<AssistantTool> tools = List.of(new ListProblemsTool(problems), new GetProblemTool(problems, suggestions));
         metrics = new AssistantMetrics(registry, "primary-model", "fallback-model",
                 tools.stream().map(AssistantTool::name).toList());
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("router", new ModelRouter(primary, Optional.of(fallback), metrics));
-        ObjectProvider<ModelRouter> router = beans.getBeanProvider(ModelRouter.class);
+        ModelSettingRows saved = mock(ModelSettingRows.class);
+        when(saved.all()).thenReturn(List.of());
+        AssistantModels models = new AssistantModels(properties, saved, new SecretCipher(null),
+                settings -> settings.model().equals("primary-model") ? primary : fallback, metrics);
         ObjectProvider<Tracer> noTracer = new StaticListableBeanFactory().getBeanProvider(Tracer.class);
         return new ConversationService(properties, store, new UsageLimits(usage, properties,
                 Clock.fixed(NOW, ZoneOffset.UTC)), new InputGuard(properties.maxMessageLength(),
-                properties.injectionPatterns()), new PromptLibrary(), router, tools, metrics, problems, currentUser,
+                properties.injectionPatterns()), new PromptLibrary(), models, tools, metrics, problems, currentUser,
                 noTracer, json, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

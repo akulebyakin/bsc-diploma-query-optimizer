@@ -1,0 +1,55 @@
+{
+  "summary" : "The primary comes from the environment again",
+  "value" : {
+    "enabled" : true,
+    "keysCanBeStored" : true,
+    "models" : [ {
+      "slot" : "PRIMARY",
+      "source" : "ENVIRONMENT",
+      "provider" : "CUSTOM",
+      "baseUrl" : "http://127.0.0.1:9/v1",
+      "model" : "scripted-primary",
+      "keySet" : false,
+      "keyHint" : null,
+      "keyUnreadable" : false,
+      "reasoningEffort" : null,
+      "inputUsdPerMillion" : 0.0,
+      "outputUsdPerMillion" : 0.0,
+      "updatedAt" : null
+    }, {
+      "slot" : "FALLBACK",
+      "source" : "ENVIRONMENT",
+      "provider" : "CUSTOM",
+      "baseUrl" : "http://127.0.0.1:9/v1",
+      "model" : "scripted-fallback",
+      "keySet" : false,
+      "keyHint" : null,
+      "keyUnreadable" : false,
+      "reasoningEffort" : null,
+      "inputUsdPerMillion" : 0.0,
+      "outputUsdPerMillion" : 0.0,
+      "updatedAt" : null
+    } ],
+    "providers" : [ {
+      "code" : "OPENAI",
+      "name" : "OpenAI",
+      "baseUrl" : "https://api.openai.com/v1"
+    }, {
+      "code" : "GEMINI",
+      "name" : "Google Gemini",
+      "baseUrl" : "https://generativelanguage.googleapis.com/v1beta/openai"
+    }, {
+      "code" : "ANTHROPIC",
+      "name" : "Anthropic Claude",
+      "baseUrl" : "https://api.anthropic.com/v1"
+    }, {
+      "code" : "OPENROUTER",
+      "name" : "OpenRouter",
+      "baseUrl" : "https://openrouter.ai/api/v1"
+    }, {
+      "code" : "CUSTOM",
+      "name" : "Other OpenAI-compatible server",
+      "baseUrl" : null
+    } ]
+  }
+}

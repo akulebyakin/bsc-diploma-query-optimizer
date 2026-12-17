@@ -1915,3 +1915,21 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `ConversationServiceTest`, `ModelRouterTest`, `docs/ai-assistant/{02-architecture,05-limitations,README,...}.md`,
   `LOG.md`.
 - Next: none.
+
+## 2026-12-17 - coding role (assistant models in the web interface)
+- Done: at the owner's request an administrator chooses the assistant's models in the SPA (Administration >
+  Assistant) instead of Coolify: provider (OpenAI, Gemini, Anthropic, OpenRouter, other OpenAI-compatible), model,
+  key, optional address, `reasoning_effort` and prices, per slot (main and fallback), with "Test connection". Saved
+  settings override the environment per slot and apply from the next message without a restart. Keys are stored
+  AES-256-GCM encrypted with a key derived from `QOPT_ASSISTANT_SETTINGS_SECRET` or the existing API client secret,
+  never returned (last four characters only), not readable by `app_read`. ADR 0054. Migration V25
+  (`assistant_model_setting`), 4 operations (`getAssistantSettings`, `saveAssistantModel`, `removeAssistantModel`,
+  `testAssistantModel`), action `CONFIGURE_ASSISTANT` (ADMINISTRATOR).
+- Files: `qopt-migrate/.../V25__assistant_model_settings.sql`, `docs/database/` (schema, grants, read-role check, data
+  dictionary, security), `qopt-api/.../assistant/service/settings/`, `AssistantConfiguration`, `ConversationService`,
+  `AssistantSettingsController` and DTOs, `Action`, `application.yml`, `deploy/compose.prod.yml`, `docs/api/`
+  (contract, examples, CHANGELOG, roles table), `qopt-web/src/features/configure-assistant/`,
+  `qopt-web/src/pages/admin/AssistantSettingsPage.tsx`, mocks, `docs/ai-assistant/{deployment,04-api,06-user-guide}.md`,
+  `docs/decisions/0054-*.md`.
+- Next: deploy after the expert demo; the owner signs in with the ADMINISTRATOR account to use the page (the demo
+  account has no such role). Then move the production keys from Coolify into the page if wanted.

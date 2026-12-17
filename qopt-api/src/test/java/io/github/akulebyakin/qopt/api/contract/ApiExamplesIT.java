@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.api.contract;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -65,7 +66,9 @@ class ApiExamplesIT extends AbstractApiIT {
     static final Map<String, String> HAND_WRITTEN = Map.of(
             "hand-written/500-internal.json", "a 500 cannot be caused on purpose; shape from ProblemFactory",
             "createConversation/503-store-down.json", "needs Redis to fail while the shared test Redis serves the "
-                    + "sessions; shape from ConversationService.storeUnavailable");
+                    + "sessions; shape from ConversationService.storeUnavailable",
+            "saveAssistantModel/503-no-secret.json", "needs a context without any client secret; shape from "
+                    + "ModelSettingsService.save");
 
     static final ObjectMapper JSON = new ObjectMapper();
     static final ExampleFiles EXAMPLES = new ExampleFiles();
@@ -492,10 +495,42 @@ class ApiExamplesIT extends AbstractApiIT {
     }
 
     @Test
+    @Order(19)
+    void assistantSettings() throws Exception {
+        String settings = "/api/v1/assistant/settings";
+        capture("getAssistantSettings", "200", "200-from-the-environment",
+                "Both models come from the environment; the keys are never shown" + SCRIPTED,
+                get(settings).with(asAdmin()));
+        Map<String, Object> openai = Map.of("provider", "OPENAI", "model", "scripted-saved", "apiKey",
+                "sk-EXAMPLE-not-a-real-key-4cd2", "inputUsdPerMillion", 0.4, "outputUsdPerMillion", 1.6);
+        String test = request("testAssistantModel", "request-openai", "An OpenAI model with a new key", openai);
+        capture("testAssistantModel", "200", "200-answered", "The model answered; nothing was saved" + SCRIPTED,
+                post(settings + "/primary/test").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(test));
+        String save = request("saveAssistantModel", "request-openai",
+                "An OpenAI model with a new key; the default address of the provider", openai);
+        capture("saveAssistantModel", "200", "200-saved",
+                "The primary comes from the application now; the key shows only its last four characters"
+                        + SCRIPTED,
+                put(settings + "/primary").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(save));
+        capture("saveAssistantModel", "422", "422-new-provider-without-key",
+                "Another provider without its key; the stored key belongs to OpenAI",
+                put(settings + "/primary").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"ANTHROPIC\",\"model\":\"claude-haiku-4-5\"}"));
+        capture("removeAssistantModel", "200", "200-removed", "The primary comes from the environment again",
+                delete(settings + "/primary").with(asAdmin()).with(SignedIn.csrfToken()));
+    }
+
+    @Test
     @Order(20)
     void handWrittenExamplesValidate() throws Exception {
         JsonNode internal = JSON.readTree(ExampleFiles.ROOT.resolve("hand-written/500-internal.json").toFile());
         assertThat(CONTRACT.check("listRoles", "500", "application/problem+json", internal.get("value"))).isEmpty();
+        JsonNode noSecret = JSON.readTree(ExampleFiles.ROOT.resolve("saveAssistantModel/503-no-secret.json").toFile());
+        assertThat(CONTRACT.check("saveAssistantModel", "503", "application/problem+json", noSecret.get("value")))
+                .isEmpty();
         JsonNode store = JSON.readTree(ExampleFiles.ROOT.resolve("createConversation/503-store-down.json").toFile());
         assertThat(CONTRACT.check("createConversation", "503", "application/problem+json", store.get("value")))
                 .isEmpty();
