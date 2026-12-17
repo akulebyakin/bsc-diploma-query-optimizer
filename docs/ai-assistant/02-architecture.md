@@ -62,8 +62,12 @@ sequenceDiagram
   S-->>U: 200 {question, answer}
 ```
 
-If no model answers, the result is 503 `ASSISTANT_UNAVAILABLE`, and a log line and a meter record it. If Redis is
-down, the result is also 503 `ASSISTANT_UNAVAILABLE`.
+If no model answers, the result is 503 `ASSISTANT_UNAVAILABLE`, and a log line and a meter record it. A final
+answer without text (for example a tool call in the last round, where no tools are offered) counts as a failure of the
+primary: the same messages go once to the fallback without tools, and only if that is empty too, or no fallback is
+configured, the result is 503 (`ConversationServiceTest.anEmptyFinalAnswerOfThePrimaryGoesToTheFallback`). If Redis
+is down, the result is also 503 `ASSISTANT_UNAVAILABLE` and no model is called: the assistant never answers without
+its rate limit and budget (`ConversationServiceTest.withoutRedis*`).
 
 ## Why tools and not a big prompt
 - **Correct numbers.** The answer must quote verdicts, intervals and row counts exactly. With tools, the model reads

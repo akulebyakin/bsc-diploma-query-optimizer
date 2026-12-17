@@ -49,7 +49,9 @@ import org.springframework.dao.DataAccessException;
  * The query tuning assistant (ADR 0046): conversations of a user about one project, optionally pinned to a problem.
  * For each message: guard ({@link InputGuard}), limits ({@link UsageLimits}), prompt (system prompt, the last
  * messages, the new one), then the tool loop: the model may call the read-only tools for up to
- * {@code maxToolRounds - 1} rounds, and the last round offers no tools so that it answers in text. The answer is
+ * {@code maxToolRounds - 1} rounds, and the last round offers no tools so that it answers in text. A final answer
+ * without text from the primary goes once to the fallback model (without tools); only when that is empty too, or no
+ * fallback is configured, the message is answered with 503 {@code ASSISTANT_UNAVAILABLE}. The answer is
  * stored with its sources (tools, ids read, model, tokens, latency, trace id) and the label "Generated, not tested".
  * Logs carry ids, tool names, model, tokens and outcome, never message text or SQL.
  */
@@ -140,7 +142,15 @@ public class ConversationService {
     public AssistantViews.Exchange send(String conversationId, SendCommand command) {
         long started = System.nanoTime();
         ModelRouter models = requireEnabled();
-        StoredConversation conversation = owned(conversationId);
+        StoredConversation conversation;
+        try {
+            conversation = owned(conversationId);
+        } catch (ApiException e) {
+            if (e.code() == ErrorCode.ASSISTANT_UNAVAILABLE) {
+                metrics.unavailable(System.nanoTime() - started); // the store is down: counted like a model outage
+            }
+            throw e;
+        }
         InputGuard.Accepted input;
         try {
             input = input(conversation, command);
@@ -232,7 +242,15 @@ public class ConversationService {
             turn.add(routed, properties);
             Completion completion = routed.completion();
             if (completion.toolCalls().isEmpty() || last) {
-                if (completion.content() == null || completion.content().isBlank()) {
+                if (blank(completion) && !turn.fallbackUsed) {
+                    // an empty final answer counts as a failure of the primary: the fallback answers without tools
+                    Optional<ModelRouter.Routed> retried = models.fallbackAfterEmptyAnswer(messages, List.of());
+                    if (retried.isPresent()) {
+                        turn.add(retried.get(), properties);
+                        completion = retried.get().completion();
+                    }
+                }
+                if (blank(completion)) {
                     throw new ModelRouter.Unavailable("the model gave no text in the last round", null);
                 }
                 return completion.content().strip();
@@ -243,6 +261,10 @@ public class ConversationService {
             }
         }
         throw new IllegalStateException("unreachable: the last round returns");
+    }
+
+    private static boolean blank(Completion completion) {
+        return completion.content() == null || completion.content().isBlank();
     }
 
     String runTool(ToolCall call, ToolContext context, Turn turn) {

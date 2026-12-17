@@ -88,6 +88,26 @@ public class ModelRouter {
         }
     }
 
+    /**
+     * Asks the fallback once more after a model answered without text (for example a tool call in the last round,
+     * where no tools are offered). Without a fallback the answer stays empty and the caller gives up.
+     *
+     * @return the fallback's completion, or empty when no fallback is configured
+     * @throws Unavailable when the fallback fails too
+     */
+    public Optional<Routed> fallbackAfterEmptyAnswer(List<ChatMessage> messages, List<ToolSpec> tools) {
+        if (fallback.isEmpty()) {
+            return Optional.empty();
+        }
+        listener.fallback(primary.model(), fallback.get().model());
+        log.warn("Assistant model {} gave no text, asking fallback {}", primary.model(), fallback.get().model());
+        try {
+            return Optional.of(new Routed(attempt(fallback.get(), messages, tools), fallback.get(), true));
+        } catch (LlmException e) {
+            throw new Unavailable("the primary gave no text, fallback failed (" + e.kind() + ")", e);
+        }
+    }
+
     private Completion attempt(LlmClient client, List<ChatMessage> messages, List<ToolSpec> tools) {
         try {
             Completion completion = client.complete(messages, tools);
