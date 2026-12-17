@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ['VITE_', 'QOPT_']);
   const useMockApi = env.VITE_API_MOCK === 'true';
   return {
-    // The static demo (GitHub Pages) lives under /<repository>/; VITE_BASE overrides it, "/" everywhere else.
+    // The static demo is served from "/" unless VITE_BASE sets another base path.
     base: mode === 'demo' ? (process.env.VITE_BASE ?? '/') : '/',
     plugins: [
       react(),

@@ -39,7 +39,7 @@ npm run verify                    # everything CI runs: format, lint, types, con
 | `npm run build` | Production build on the real API; mock and `mockServiceWorker.js` left out |
 | `npm run check:production` | `build`, then fail if `dist/` contains the mock or the demo session |
 | `npm run test:system` | System test on the compose stack ([docs/testing/README.md](../testing/README.md)) |
-| `npm run build:demo` / `build:pages` | Demo build with the mock / the same for GitHub Pages |
+| `npm run build:demo` | Demo build with the mock |
 | `npm run analyze` / `lighthouse` | Bundle treemap / Lighthouse user flow into `docs/frontend/lighthouse/` |
 | `npm run deploy:cloudflare` | Upload the demo build to Cloudflare Pages (`qopt-demo`) |
 
@@ -82,8 +82,7 @@ queries (E-03).
 *Verification result (SCR-09), signed in as the tech lead.*
 
 Redeploy with `npm run deploy:cloudflare` (needs `npx wrangler login` once with the owner's account). Deep links work
-without extra rules; the demo has no source maps (private repository). Prepared but unused: `build:pages` and
-[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) for GitHub Pages.
+without extra rules; the demo has no source maps (private repository).
 
 ## Where each part of the Front-end criterion is implemented
 Paths are relative to `qopt-web/` unless they start with `docs/`.

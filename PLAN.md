@@ -185,7 +185,7 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] `docs/containerization/`: criterion map, images, containers, variables, diagrams, minimum RAM/CPU; one link in the root README
 - [x] `scripts/docker/measure-images.sh` run on `2ced2dc`: build times, sizes before and after, cold start, `docker stats` (`metrics.md`)
 - [x] Compose: CPU limits, `json-file` rotation, `stop_grace_period`, Alloy health check, named networks (none `internal:`); `docker-compose.debug.yml`; `scripts/docker/cleanup-ghcr.sh`; stack smoke test and system test pass
-- [ ] Owner: decide whether the repository stays public (it is public on 2026-12-07, so `id23cat` needs no grant; before making it private check GitHub Pages and the demo first)
+- [ ] Owner: decide whether the repository stays public (it is public on 2026-12-07, so `id23cat` needs no grant; before making it private check the demo first)
 - [x] Pull request merged; nightly `image-scan` green in run 47639759288 (2026-12-06), recorded in `metrics.md` section 6
 - [ ] Later: measure on the Hetzner VM after the first deployment; memory of a replay container during a verification
 
