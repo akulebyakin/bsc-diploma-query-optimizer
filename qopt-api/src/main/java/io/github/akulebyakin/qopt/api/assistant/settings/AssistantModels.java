@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 
 /**
- * The models the assistant uses now (ADR 0053). Per slot, a row of {@code assistant_model_setting} that an
+ * The models the assistant uses now (ADR 0054). Per slot, a row of {@code assistant_model_setting} that an
  * administrator saved wins over the environment ({@code QOPT_ASSISTANT_*}); a slot without a row keeps the
  * environment's model. The assistant is on when the primary is configured and either
  * {@code QOPT_ASSISTANT_CHAT_ENABLED=true} or the primary was saved in the application, so an administrator can

@@ -64,7 +64,7 @@ async function open(settings = stored()) {
   return { user, main, fallback: screen.getByRole('region', { name: 'Fallback model' }) };
 }
 
-describe('AssistantSettingsPage (ADR 0053)', () => {
+describe('AssistantSettingsPage (ADR 0054)', () => {
   it('shows where each model comes from and never the key, only its last characters', async () => {
     const { main, fallback } = await open();
     expect(within(main).getByText('Set here')).toBeInTheDocument();

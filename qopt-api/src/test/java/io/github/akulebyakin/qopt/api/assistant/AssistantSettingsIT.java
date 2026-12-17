@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
- * Models chosen in the web interface (ADR 0053) through the whole service: an administrator switches an assistant on
+ * Models chosen in the web interface (ADR 0054) through the whole service: an administrator switches an assistant on
  * that the environment leaves off, the next message uses the saved model, the key is stored encrypted and never
  * returned, and removing the model gives the slot back to the environment. Scripted models, no provider.
  */

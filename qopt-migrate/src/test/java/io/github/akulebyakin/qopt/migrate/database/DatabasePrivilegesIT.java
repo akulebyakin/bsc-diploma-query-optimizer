@@ -94,7 +94,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             // V22, ADR 0027: answers of the AI assistant and their recommendations; no personal data
             Map.entry("assistant_answer", Access.EVIDENCE),
             Map.entry("assistant_recommendation", Access.EVIDENCE),
-            // V25, ADR 0053: model settings of the assistant; the encrypted key is hidden from app_read
+            // V25, ADR 0054: model settings of the assistant; the encrypted key is hidden from app_read
             Map.entry("assistant_model_setting", Access.PERSONAL),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),

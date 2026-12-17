@@ -1,4 +1,4 @@
--- ADR 0053: the administrator chooses the provider, model and key of the query tuning assistant in the web interface
+-- ADR 0054: the administrator chooses the provider, model and key of the query tuning assistant in the web interface
 -- instead of in the deployment's environment. One row per slot (the primary model and the fallback); without a row
 -- for the primary the environment (QOPT_ASSISTANT_*) still decides. The key is stored only encrypted by qopt-api
 -- (AES-256-GCM, key from the API's environment, never from the database); the API never returns it, only whether
@@ -26,7 +26,7 @@ CREATE TABLE assistant_model_setting (
     CONSTRAINT assistant_model_setting_key_hint_ck CHECK ((api_key_encrypted IS NULL) = (api_key_hint IS NULL))
 );
 COMMENT ON TABLE assistant_model_setting IS
-    'Model of the query tuning assistant chosen in the web interface (ADR 0053): one row per slot, key encrypted';
+    'Model of the query tuning assistant chosen in the web interface (ADR 0054): one row per slot, key encrypted';
 COMMENT ON COLUMN assistant_model_setting.api_key_encrypted IS
     'AES-256-GCM: 12-byte nonce then ciphertext and tag; the key is in the environment of qopt-api only';
 COMMENT ON COLUMN assistant_model_setting.api_key_hint IS 'Last four characters of the key, shown to administrators';

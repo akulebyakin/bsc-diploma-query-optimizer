@@ -606,7 +606,7 @@ CREATE INDEX audit_log_table_row_idx ON audit_log (table_name, row_pk);
 CREATE INDEX audit_log_occurred_brin ON audit_log USING brin (occurred_at);
 COMMENT ON TABLE audit_log IS 'Append-only record of changes to users, roles, projects, snapshots, recommendations and verifications';
 
--- Model of the query tuning assistant chosen by an administrator (V25, ADR 0053)
+-- Model of the query tuning assistant chosen by an administrator (V25, ADR 0054)
 CREATE TABLE assistant_model_setting (
     slot                   varchar(20)   PRIMARY KEY CHECK (slot IN ('PRIMARY', 'FALLBACK')),
     provider               varchar(20)   NOT NULL
@@ -623,7 +623,7 @@ CREATE TABLE assistant_model_setting (
     CONSTRAINT assistant_model_setting_key_hint_ck CHECK ((api_key_encrypted IS NULL) = (api_key_hint IS NULL))
 );
 COMMENT ON TABLE assistant_model_setting IS
-    'Model of the query tuning assistant chosen in the web interface (ADR 0053): one row per slot, key encrypted';
+    'Model of the query tuning assistant chosen in the web interface (ADR 0054): one row per slot, key encrypted';
 COMMENT ON COLUMN assistant_model_setting.api_key_encrypted IS
     'AES-256-GCM: 12-byte nonce then ciphertext and tag; the key is in the environment of qopt-api only';
 COMMENT ON COLUMN assistant_model_setting.api_key_hint IS 'Last four characters of the key, shown to administrators';

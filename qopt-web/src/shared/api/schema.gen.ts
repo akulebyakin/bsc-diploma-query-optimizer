@@ -728,7 +728,7 @@ export interface paths {
         };
         /**
          * Models of the assistant
-         * @description The primary and the fallback model of the assistant as they are used now (ADR 0053): for each slot whether
+         * @description The primary and the fallback model of the assistant as they are used now (ADR 0054): for each slot whether
          *     it comes from the web interface (`APPLICATION`), from the deployment's `QOPT_ASSISTANT_*` variables
          *     (`ENVIRONMENT`) or is not configured (`NONE`), with the provider, model, prices and whether a key is set. The
          *     key itself is never returned; for a key saved in the web interface its last four characters are. Works while
@@ -1895,7 +1895,7 @@ export interface components {
             /** @description First 12 hex characters of the SHA-256 of the system prompt and the templates */
             promptVersion: string;
         };
-        /** @description The models of the assistant as an administrator sees them (ADR 0053) */
+        /** @description The models of the assistant as an administrator sees them (ADR 0054) */
         AssistantSettings: {
             /** @description Whether the assistant answers now (a primary model is configured and switched on) */
             enabled: boolean;

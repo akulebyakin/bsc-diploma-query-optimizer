@@ -6,7 +6,7 @@ import {
   type AssistantSettings,
 } from '@/shared/api';
 
-/** Slot of a model in a path (ADR 0053). */
+/** Slot of a model in a path (ADR 0054). */
 export type SlotId = 'primary' | 'fallback';
 
 export const assistantSettingsKey = ['assistant', 'settings'] as const;

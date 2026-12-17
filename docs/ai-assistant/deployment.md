@@ -66,6 +66,27 @@ tools in Chat Completions without `reasoning_effort`, and `compose.prod.yml` doe
 made unreachable for one deployment ([dialogs/fallback/](dialogs/fallback/README.md)). Whether the key is on the free or the paid tier is not
 recorded; on the free tier the cost metric shows list prices, not spending.
 
+## Settings in the web interface (ADR 0054)
+An administrator can choose the models without Coolify: **Administration > Assistant** in the SPA (API
+`/api/v1/assistant/settings`, role ADMINISTRATOR). For each of the two models (main and fallback) the page takes the
+provider (OpenAI, Google Gemini, Anthropic Claude, OpenRouter or another OpenAI-compatible server), the model id, the
+key, an optional server address and `reasoning_effort`, and the prices for the cost metric. "Test connection" sends
+one request without tools and shows whether the model answered.
+
+- **Precedence per model:** a model saved in the web interface replaces the environment variables of that model; a
+  model not saved there keeps using them. "Remove" goes back to the environment. Saving a main model switches the
+  chat on even while `QOPT_ASSISTANT_CHAT_ENABLED=false`; removing it switches the chat off again if the environment
+  has none.
+- **No restart:** qopt-api reads the table `assistant_model_setting` (migration V25) before each message and rebuilds
+  its model clients only when a row changed. If the database cannot be read, the last models stay in use.
+- **Keys:** stored encrypted (AES-256-GCM) with a key derived from `QOPT_ASSISTANT_SETTINGS_SECRET`, or, when that is
+  empty, from the client secret of qopt-api (`QOPT_API_CLIENT_SECRET`), which production already has. The API never
+  returns a key; it shows the last four characters of a key saved in the web interface. The read-only database role
+  `app_read` cannot select the key columns. Changing the secret makes stored keys unreadable: the page says so and
+  the key has to be entered again. Timeouts and output limits stay those of the environment.
+- **Who can call what:** "Test connection" lets an administrator make qopt-api call any address they type. That is
+  accepted because only the platform administrator has the role.
+
 ## Switch on in production
 The full list, with data, dialogs and benchmarks, is the checklist at the end of the [README](README.md).
 
@@ -82,5 +103,5 @@ The full list, with data, dialogs and benchmarks, is the checklist at the end of
    import.
 
 ## Turn it off
-Set `QOPT_ASSISTANT_CHAT_ENABLED=false` and redeploy. The button disappears for every user. Conversations in Redis
+Remove the models saved under Administration > Assistant, set `QOPT_ASSISTANT_CHAT_ENABLED=false` and redeploy. The button disappears for every user. Conversations in Redis
 expire after 24 h.

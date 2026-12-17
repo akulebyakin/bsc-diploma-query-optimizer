@@ -122,7 +122,7 @@ qopt:
   # answers 404 and the web interface shows nothing. Model ids, addresses and prices are configuration, the key comes
   # from the environment or a secret only. Prices are US dollars per million tokens (docs/ai-assistant/02-architecture.md).
   assistant:
-    # Secret from which the key that encrypts the provider keys saved in the web interface is derived (ADR 0053,
+    # Secret from which the key that encrypts the provider keys saved in the web interface is derived (ADR 0054,
     # HKDF-SHA256 then AES-256-GCM); at least 16 characters. Empty = qopt.security.oidc.client-secret
     # (QOPT_API_CLIENT_SECRET), so a deployment needs no new variable; a changed secret makes the saved keys
     # unreadable until they are entered again.

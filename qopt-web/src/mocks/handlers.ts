@@ -1039,7 +1039,7 @@ export const handlers = [
     if (g.error) return g.error;
     return problem(404, { code: 'NOT_FOUND' });
   }),
-  // Models of the assistant (ADR 0053). The static demo has no server to keep an encrypted key nor a model to call:
+  // Models of the assistant (ADR 0054). The static demo has no server to keep an encrypted key nor a model to call:
   // the settings show the assistant off, saving answers like a server without an encryption secret (503) and a
   // test reports that the model did not answer.
   http.get(api('/assistant/settings'), () => {

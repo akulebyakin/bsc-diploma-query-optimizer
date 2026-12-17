@@ -862,7 +862,7 @@ Settings an administrator changes in the web interface instead of in the deploym
 
 ### assistant_model_setting
 
-**Purpose.** Provider, model, encrypted key and prices of one model of the query tuning assistant, chosen by an administrator in the web interface (ADR 0053); one row per slot (PRIMARY, FALLBACK). Without a PRIMARY row the environment of qopt-api (QOPT_ASSISTANT_*) decides.
+**Purpose.** Provider, model, encrypted key and prices of one model of the query tuning assistant, chosen by an administrator in the web interface (ADR 0054); one row per slot (PRIMARY, FALLBACK). Without a PRIMARY row the environment of qopt-api (QOPT_ASSISTANT_*) decides.
 
 **Data quality.** Slot PRIMARY or FALLBACK; provider from a fixed list; base URL starts with http:// or https://; key and its hint both present or both NULL; the key only as AES-256-GCM ciphertext whose key is in the environment of qopt-api, never in the database; prices not negative. Read and written by qopt-api only; app_read sees every column except the key.
 

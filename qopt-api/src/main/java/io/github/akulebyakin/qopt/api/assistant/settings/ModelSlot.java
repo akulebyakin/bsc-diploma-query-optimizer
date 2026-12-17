@@ -2,7 +2,7 @@ package io.github.akulebyakin.qopt.api.assistant.settings;
 
 import java.util.Locale;
 
-/** Which model of the assistant a setting is for (ADR 0046, ADR 0053). */
+/** Which model of the assistant a setting is for (ADR 0046, ADR 0054). */
 public enum ModelSlot {
     /** Asked first. */
     PRIMARY,

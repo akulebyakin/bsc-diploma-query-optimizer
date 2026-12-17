@@ -5,7 +5,7 @@ import { AdminTabs } from './AdminTabs';
 import styles from './AssistantSettingsPage.module.css';
 
 /**
- * Administration > Assistant (Administrator only, ADR 0053): which language models the query tuning assistant uses.
+ * Administration > Assistant (Administrator only, ADR 0054): which language models the query tuning assistant uses.
  * Settings saved here override the deployment's environment per model and apply from the next message.
  */
 export function AssistantSettingsPage() {

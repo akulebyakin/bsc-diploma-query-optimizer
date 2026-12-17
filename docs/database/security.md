@@ -56,7 +56,7 @@ fails for a missing or extra right). None of them has `TRUNCATE`, `TEMPORARY` on
 | `verification_measurement`, `verification_verdict` | read | - | read, insert |
 | `assistant_answer`, `assistant_recommendation` (V22) | read | - | read, insert |
 | `scenario_version` (V23) | read, insert | - | read |
-| `assistant_model_setting` (V25, ADR 0053) | read, insert, update, delete | - | - |
+| `assistant_model_setting` (V25, ADR 0054) | read, insert, update, delete | - | - |
 | Views, `mv_endpoint_daily_stats` | read | - | - |
 | Functions | `mask_email`, `mask_full_name`, `current_platform_user_id` (called inside the views) | - | `complete_analysis_run`, `refresh_endpoint_daily_stats` |
 

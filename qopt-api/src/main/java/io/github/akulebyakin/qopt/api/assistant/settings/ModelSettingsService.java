@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The administration of the assistant's models (ADR 0053): what each slot uses and where it comes from, saving and
+ * The administration of the assistant's models (ADR 0054): what each slot uses and where it comes from, saving and
  * removing a slot, and a connection test. A key goes in but never comes out: views carry only whether a key is set
  * and its last four characters, and neither the logs nor an error repeat it.
  */

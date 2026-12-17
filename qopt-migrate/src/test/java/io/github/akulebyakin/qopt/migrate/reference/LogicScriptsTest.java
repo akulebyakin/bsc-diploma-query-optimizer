@@ -96,7 +96,7 @@ class LogicScriptsTest {
      * statements on {@code app_write}, which V18 takes back (step B11), then the grants of V14 (service roles), V15
      * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034),
      * V22 (assistant answers), V23 (scenario versions), V24 (problem facts, ADR 0050) and V25 (assistant model
-     * settings, ADR 0053), in this order.
+     * settings, ADR 0054), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {

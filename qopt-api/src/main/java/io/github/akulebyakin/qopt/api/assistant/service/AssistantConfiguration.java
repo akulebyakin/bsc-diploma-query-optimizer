@@ -35,7 +35,7 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Beans of the assistant (ADR 0046). The service, tools and guards always exist, so the operations are in the API
  * document whether the assistant is on or off. Which models answer is decided at every message by
- * {@link AssistantModels} from the environment and the settings an administrator saved (ADR 0053); while no primary
+ * {@link AssistantModels} from the environment and the settings an administrator saved (ADR 0054); while no primary
  * model is on, every assistant operation answers 404.
  */
 @Configuration(proxyBeanMethods = false)

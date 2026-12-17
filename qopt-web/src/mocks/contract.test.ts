@@ -425,7 +425,7 @@ const cases: Case[] = [
   },
   { operationId: 'setUserRoles', path: '/users/2/roles', as: 'admin', body: { roles: [] }, status: 422 },
   { operationId: 'listRoles', path: '/roles', as: 'developer', status: 200 },
-  // models of the assistant (ADR 0053): the static demo cannot store a key
+  // models of the assistant (ADR 0054): the static demo cannot store a key
   { operationId: 'getAssistantSettings', path: '/assistant/settings', as: 'admin', status: 200 },
   { operationId: 'getAssistantSettings', path: '/assistant/settings', as: 'developer', status: 403 },
   {
@@ -541,7 +541,7 @@ const allowedGaps: Record<string, string> = {
   sendMessage: noAssistant,
   sendFeedback: noAssistant,
   saveAssistantModel:
-    'the static demo cannot store an encrypted key, so saving a model answers 503 (ADR 0053)',
+    'the static demo cannot store an encrypted key, so saving a model answers 503 (ADR 0054)',
 };
 
 /**

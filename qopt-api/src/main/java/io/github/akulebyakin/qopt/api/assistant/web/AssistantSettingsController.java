@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Operations {@code getAssistantSettings}, {@code saveAssistantModel}, {@code removeAssistantModel} and
- * {@code testAssistantModel} (ADR 0053, ADMINISTRATOR): the provider, model and key of each model of the assistant,
+ * {@code testAssistantModel} (ADR 0054, ADMINISTRATOR): the provider, model and key of each model of the assistant,
  * chosen in the web interface instead of the deployment's environment. They work while the assistant is off, so an
  * administrator can switch it on.
  */

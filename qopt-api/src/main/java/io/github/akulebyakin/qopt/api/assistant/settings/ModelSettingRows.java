@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Table {@code assistant_model_setting} (V25, ADR 0053), read and written by qopt-api only. */
+/** Table {@code assistant_model_setting} (V25, ADR 0054), read and written by qopt-api only. */
 @Repository
 public class ModelSettingRows {
 

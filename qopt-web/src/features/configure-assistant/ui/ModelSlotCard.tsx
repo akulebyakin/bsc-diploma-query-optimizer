@@ -105,7 +105,7 @@ function keyHint(setting: AssistantModelSetting | undefined, sameProvider: boole
   return 'The key of the provider. It is stored encrypted and never shown again.';
 }
 
-/** One model slot of the assistant (ADR 0053): what is in use now and a form to replace it. */
+/** One model slot of the assistant (ADR 0054): what is in use now and a form to replace it. */
 export function ModelSlotCard({
   slot,
   setting,

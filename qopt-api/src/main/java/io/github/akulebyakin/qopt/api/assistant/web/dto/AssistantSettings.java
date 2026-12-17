@@ -5,7 +5,7 @@ import java.util.List;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Schema {@code AssistantSettings}: the models of the assistant as an administrator sees them (ADR 0053). */
+/** Schema {@code AssistantSettings}: the models of the assistant as an administrator sees them (ADR 0054). */
 @Schema(name = "AssistantSettings")
 public record AssistantSettings(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,

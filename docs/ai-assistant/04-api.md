@@ -19,6 +19,18 @@ All operations need a signed-in user (session cookie or a `qopt-scripts` bearer 
 | `sendMessage` | `POST /api/v1/assistant/conversations/{conversationId}/messages`, body `{"text": "…"}` or `{"template": "EXPLAIN_FULL_SCAN", "language": "RU"}` or `{"template": "INTERPRET_VERIFICATION", "verificationId": 302}` | 200 `MessageExchange` (`question`, `answer`) | 404; 422 `VALIDATION_FAILED` (text and template both or neither, template without pinned problem or verification id) or `ASSISTANT_INPUT_REFUSED`; 429 `ASSISTANT_RATE_LIMITED` / `ASSISTANT_BUDGET_EXCEEDED` with `Retry-After`; 503 `ASSISTANT_UNAVAILABLE` |
 | `sendFeedback` | `PUT /api/v1/assistant/conversations/{conversationId}/messages/{messageId}/feedback`, body `{"rating": "UP"}` | 200 the rated `AssistantMessage` | 404 unknown or not an answer |
 
+### Models of the assistant (ADR 0054)
+Action `CONFIGURE_ASSISTANT` (ADMINISTRATOR only); these operations answer also while the assistant is off. Examples in
+`docs/api/examples/{getAssistantSettings,saveAssistantModel,removeAssistantModel,testAssistantModel}/`. A key is
+write-only: no answer contains it; a key saved here is shown by its last four characters (`keyHint`).
+
+| Operation | Method and path | Success | Errors |
+|---|---|---|---|
+| `getAssistantSettings` | `GET /api/v1/assistant/settings` | 200 `AssistantSettings` (on or off, both models with their source, the providers) | 403 |
+| `saveAssistantModel` | `PUT /api/v1/assistant/settings/{slotId}` (`primary` or `fallback`), body `{"provider": "OPENAI", "model": "gpt-4.1-mini", "apiKey": "…"}` | 200 `AssistantSettings` | 422 (`apiKey` required for a new provider, `baseUrl` required for `CUSTOM`); 503 `ASSISTANT_UNAVAILABLE` no encryption secret |
+| `removeAssistantModel` | `DELETE /api/v1/assistant/settings/{slotId}` | 200 `AssistantSettings`, the environment decides again | 403 |
+| `testAssistantModel` | `POST /api/v1/assistant/settings/{slotId}/test`, same body; empty key = the stored or the environment key | 200 `AssistantModelTestResult` (`ok`, `latencyMs`, `error`, `detail`) | 422 |
+
 ## The answer object
 ```json
 {

@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Encrypts the provider keys of {@code assistant_model_setting} (ADR 0053): AES-256-GCM with a random 96-bit nonce
+ * Encrypts the provider keys of {@code assistant_model_setting} (ADR 0054): AES-256-GCM with a random 96-bit nonce
  * per value, stored as nonce followed by ciphertext and tag. The AES key is derived with HKDF-SHA256 (RFC 5869) from
  * a secret in the environment of qopt-api ({@code QOPT_ASSISTANT_SETTINGS_SECRET}, else the API's Keycloak client
  * secret), so a copy of the database alone does not reveal a key. Without a secret of at least

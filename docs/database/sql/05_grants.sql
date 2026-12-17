@@ -105,7 +105,7 @@ GRANT SELECT ON scenario_version TO svc_worker;
 GRANT SELECT, INSERT ON problem_fact TO svc_worker;
 GRANT SELECT ON problem_fact TO svc_api;
 
--- model settings of the query tuning assistant, key encrypted; app_read without the key (V25, ADR 0053)
+-- model settings of the query tuning assistant, key encrypted; app_read without the key (V25, ADR 0054)
 REVOKE SELECT ON assistant_model_setting FROM app_read;
 GRANT SELECT (slot, provider, base_url, model, reasoning_effort, input_usd_per_million, output_usd_per_million,
     updated_by_user_id, updated_at) ON assistant_model_setting TO app_read;
