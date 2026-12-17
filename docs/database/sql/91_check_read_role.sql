@@ -19,6 +19,7 @@ BEGIN
         ('read e-mail in clear text',   'SELECT email FROM user_account'),
         ('read password hashes',        'SELECT password_hash FROM user_account'),
         ('read project token digests',  'SELECT token_sha256 FROM project'),
+        ('read assistant model keys',   'SELECT api_key_encrypted FROM assistant_model_setting'),
         ('insert a project',            $q$INSERT INTO project (name, token_sha256) VALUES ('x', sha256('x'))$q$),
         ('update a recommendation',     $q$UPDATE recommendation SET summary = 'x'$q$),
         ('delete statements',           'DELETE FROM statement_event'),
