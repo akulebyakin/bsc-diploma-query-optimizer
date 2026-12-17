@@ -1897,3 +1897,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/ux/ux-specification.md`, `LOG.md`.
 - Next: add dictation (Web Speech) to the user guide, limitations (audio goes to the browser's speech service) and the
   script once its pull request is merged.
+
+## 2026-12-17 - review role (dictation in the assistant documents)
+- Done: dictation (ADR 0053, PR 304) added to the user guide (section "Dictate a question"), the limitations (browser
+  support, audio goes to the browser vendor's speech service), the README criterion table and the demonstration script
+  (optional dictation in step 4, preparation item, troubleshooting row).
+- Files: `docs/ai-assistant/{README,05-limitations,06-user-guide,10-demo}.md`, `LOG.md`.
+- Next: none for the documents.

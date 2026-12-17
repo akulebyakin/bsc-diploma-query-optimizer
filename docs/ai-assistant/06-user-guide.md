@@ -21,6 +21,14 @@ AI assistant" on a problem, it is off. Nothing about it is shown then.
 5. Ask follow-up questions in the field **Your question** (up to 2000 characters) and click **Send** (or press
    Ctrl+Enter). Write in English or Russian; the answer comes in the language of your question.
 
+## Dictate a question
+In Chrome, Edge and Safari a **Dictate** button is next to **Send** (Firefox has no speech recognition, so the button
+is not shown there). Click it and speak: the words appear in **Your question** as you talk, after any text already
+there. Click **Stop dictation** when you are done, correct the text if needed and click **Send**; nothing is sent by
+voice alone. The language is your browser's language (English or Russian). The first time, the browser asks for the
+microphone. The browser recognizes the speech itself: in Chrome and Edge the audio goes to the browser maker's speech
+service (Google for Chrome), never to the platform (ADR 0053).
+
 ## SQL in answers
 - "Advice only: the SQL in this answer was not run or tested by the platform." The platform never runs what the
   assistant writes.
