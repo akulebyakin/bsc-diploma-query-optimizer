@@ -1663,3 +1663,136 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `qopt-web/e2e/pages/`, `qopt-web/e2e/__screenshots__/`, `LOG.md`.
 - Next: the owner reviews the pull request; screenshots in `docs/adaptive-ui/screenshots/` still show the old look.
 - Open questions: none.
+## 2026-12-16 - review role (dialogs of the chat assistant captured with the real model)
+- `scripts/assistant/capture-dialogs.py` has a browser mode: `--browser-script` prints the same cases as a script for
+  the developer console of the signed-in SPA (session cookie and CSRF token, like the SPA's client), `--import` writes
+  its output as `dialogs/raw/*.json` and `*.md`. Both modes pause 7 s before a message (limit 10 per minute). Reason:
+  the `qopt-scripts` secret is only in Coolify.
+- Run in production on 2026-12-16, 18:13–18:15 UTC, with the owner's signed-in session of the demonstration account:
+  14 of 15 cases (project 1, problems 1 and 3, verification 2; `gemini-3.5-flash-lite`, `promptVersion`
+  `35cea12c1cdf`). The output was copied out of the browser and matched by SHA-256 before import.
+- Result: all five tools chosen by the model, follow-up, Russian, refusals as designed. Deviations: empty and too long
+  messages answer `VALIDATION_FAILED`, not `ASSISTANT_INPUT_REFUSED`; typical-02 states a wrong count. 1 user,
+  10 answers: p50 1.4 s, max 2.4 s at the client; median 2943 / 192 tokens. Review in `dialogs/review.md`.
+- Files: `scripts/assistant/capture-dialogs.py`, `docs/ai-assistant/` (README, 01, 02, 05, 08, 09, dialogs/), `PLAN.md`,
+  `LOG.md`.
+- Next: k6 with 10 users and the forced failure (need the secret and redeployments), screenshots.
+- Open questions: keep `VALIDATION_FAILED` for empty and too long messages, or change the design text?
+## 2026-12-14 - coding role (dependency layer in the Java build stage, containerization review A1.2)
+- Review of the Containerization criterion (commit `ef1ca17`): item A1.2 only partly met, because
+  `docker/java-service.Dockerfile` copied the whole context before `./mvnw package` and had no dependency layer.
+- Fix: the build stage copies `mvnw`, `.mvn/` and the POM of every reactor module, runs `dependency:go-offline`
+  (reactor group excluded) and the package lifecycle on the POMs alone (go-offline misses plugin dependencies such as
+  the enforcer rules), then `COPY . .` and `./mvnw -o -pl $MODULE -am package`. `ARG MODULE` moved after the
+  dependency layer, so all four Java images share it. The Maven cache mount was removed: it would hide the layer's
+  `/root/.m2`. The proxy CA import is a small script used by the dependency step.
+- Tested locally (Colima, 4 CPUs): all four images build (`qopt-migrate` as `job`); after a one-line source change the
+  dependency layer is `CACHED`, nothing is downloaded, the `qopt-api` build takes 12.4 s; image runs as uid 10001.
+  Not tested: a build behind the TLS proxy, the CI runner build, a compose start with the new images.
+- Files: `docker/java-service.Dockerfile`, `docs/containerization/README.md`, `images.md`, `metrics.md`,
+  `docs/backend/deployment.md`, `LOG.md`.
+- Next: pull request; the `system` job of CI must build and start the images; answer the reviewer.
+- Open questions: none.
+
+## 2026-12-07 - coding role (demo account and synthetic data in production)
+- Recorded on 2026-12-14: the entry stayed uncommitted in a local branch; moved to a branch from `main` unchanged.
+- Level: System. The owner asked for an account that experts can use on https://qopt.kulebiakin.com, with demo data.
+- Account: `demo@qopt.kulebiakin.com` ("Demo Expert", account 2), roles `DEVELOPER`, `TECH_LEAD`, `DBA`, no
+  `ADMINISTRATOR`. Created with `POST /api/v1/users` (201) by a token of `qopt-scripts`: `QOPT_SCRIPTS_ACCOUNT_EMAIL`
+  was set to the administrator's e-mail in Coolify for the call and cleared again (ADR 0037); two deployments of the
+  pinned state (`b49f7d8`, images `26f8d3b327a8`), both `finished`, about 2.5 minutes each, smoke check passed after
+  each. After the second one the scripts token gets 401 again. The temporary password is in
+  `private/demo-account-password.txt` (git-ignored); Keycloak asks for a new one at the first sign-in.
+- Data: `docs/database/sql/20_test_data.sql` loaded with `psql` as `app_admin` in one transaction (owner's decision;
+  the file and `qopt-migrate/README.md` say it is not meant for a real installation). Not through the profile `demo`:
+  the compose file has no switch for it, and a repeatable migration recorded once would be missing for every later
+  run of `qopt-migrate`. Before: 0 projects, 2 users, 0 problems; after: 3 projects, 8 users, 5 problems, 5
+  recommendations, 5 verifications, 1406 statements. Dump taken before the load:
+  `/srv/qopt/backups/qopt-before-demo-data-20261207.dump` on the VM. SSH through a temporary firewall rule for one
+  address, removed again (port 22 is open only to the Coolify host).
+- Checked through the public API as the administrator: three projects listed; for `petclinic-demo` endpoints (4),
+  suggestions (2), verifications (2) answer 200. The problem list with the default period (24 hours) is empty: the
+  detections are dated 2026-11-20 and 2026-11-21. Not checked: the list with the period of 30 days, a sign-in as the
+  demo account, any page of the SPA with these data.
+- Limits of this demonstration: every number is made up and must not be shown as a result; six fictional users
+  (`example.org`, one with `ADMINISTRATOR`, none with a Keycloak account) are in the user list; no snapshot file
+  exists on the VM, so a new verification fails; the problems leave the 30-day list after 2026-12-20; the account is
+  shared, so decisions of one expert are seen by the next.
+- Files: `docs/backend/deployment.md` (section 11.8), `LOG.md`.
+- Next: owner signs in once as the demo account and sets its password; replace the synthetic set by an ingest from
+  PetClinic with a snapshot on the VM (11.2 step 4), which gives current dates and real figures.
+- Open questions: should the test data use dates relative to the load, so that a demonstration does not expire?
+
+## 2026-12-16 - coding role (problems of the demo account in the default period)
+- Level: System, for the expert review; no thesis evidence. Question: why the problem list of the demo account
+  `demo@qopt.kulebiakin.com` is empty by default. Cause: not the account, its roles or a project scope (every
+  signed-in role reads every project); the list filters on `problem.last_detected_at` with the default period of 24
+  hours, and the synthetic set dates its detections 2026-11-20 and 2026-11-21. With 30 days they show until
+  2026-12-20, then never. The sign-in itself was already done on 2026-12-07 and 2026-12-08 (entries above).
+- `scripts/demo/refresh-demo-dates.sql`: moves `ingest_batch`, `statement_event`, `analysis_run` and the detection
+  times of `problem` of `petclinic-demo` and `orders-service` forward by one interval (newest run one hour ago),
+  never into the future, nothing else; refreshes `mv_endpoint_daily_stats`. Experts cannot create these rows, so
+  no action of a person is re-dated. Checked on a local PostgreSQL 16 built by `docs/database/run_all.sh`: 4 batches,
+  1406 statements, 4 runs, 5 problems moved by 25 days 06:51; both projects show 2 open problems in the last 24 hours;
+  a second run moves nothing backwards. `run_all.sh` now runs it and fails unless `petclinic-demo` shows its 2 open
+  problems in the last 24 hours.
+- SPA: E-05 offers "Show the last 30 days" below the 30-day period (test added; 22 tests of the page pass, ESLint
+  and types pass). UX specification SCR-05 states updated.
+- `docs/demo-account.md`: account, roles, projects to open, limits, the refresh before a review. No password.
+- Not done: the refresh in production (needs the owner's go and a shell on the VM); not checked in production.
+- Files: `scripts/demo/refresh-demo-dates.sql`, `docs/database/run_all.sh`, `qopt-web/src/pages/problems/`,
+  `docs/ux/ux-specification.md`, `docs/demo-account.md`, `docs/backend/deployment.md` (11.10),
+  `docs/ai-assistant/README.md`, `LOG.md`.
+- Next: owner runs the refresh in production before sending the account, then signs in once as the demo account.
+- Open questions: run the refresh on a schedule (daily) for the review weeks, or by hand before each review?
+## 2026-12-14 - coding role (container hardening, JSON access log, registry clean-up workflow)
+- Optional points of the Containerization review (B3.4, B2.5, B1.3, networks), at the owner's request.
+- Hardening (`docker-compose.yml`, `deploy/compose.prod.yml`, anchor `x-hardened`): `cap_drop: [ALL]`,
+  `no-new-privileges`, `read_only` with a tmpfs `/tmp` for `qopt-api`, `qopt-ingest`, `qopt-worker`, `qopt-migrate`
+  and `qopt-web`; Redis now runs as its user `redis` (before root, because the command starts with `sh` and the image's
+  entry point did not switch users), with the same three settings; the local Traefik too.
+- `qopt-web`: the CSP template is rendered to `/tmp` (`NGINX_ENVSUBST_OUTPUT_DIR`) and the nginx temporary files moved
+  to `/tmp`, so the root file system can be read-only (first smoke run failed: nginx could not create
+  `/var/cache/nginx/client_temp`); access log as JSON with flat ECS keys, so Alloy labels it `level=info`.
+- `deploy/compose.prod.yml`: network `data` is `internal: true`. Limit: Coolify's own network still gives every
+  container a route out.
+- `.github/workflows/cleanup-images.yml`: weekly `scripts/docker/cleanup-ghcr.sh` with `KEEP=20`; deletes only when the
+  variable `GHCR_CLEANUP_APPLY` is `true` (or the manual input `apply`), dry run otherwise. `actionlint` passes.
+- Tested: `scripts/docker/stack-smoke.sh` passed (all services healthy, Keycloak, routing, ingest 202, analysis by
+  `qopt-worker` after the Kafka event); `qopt-web` alone with the read-only settings served the SPA with the policy
+  header and wrote JSON lines. Not tested: a replay by `qopt-worker` under `read_only` (needs a snapshot), the workflow
+  in Actions (the local `gh` token has no `read:packages`), production (Coolify is pinned to the compose file of
+  `b49f7d8`, so none of this is deployed).
+- Files: both compose files, `qopt-web/Dockerfile`, `qopt-web/nginx.conf`, `qopt-web/nginx/csp.conf.template`,
+  `.github/workflows/cleanup-images.yml`, `scripts/docker/cleanup-ghcr.sh`, `docs/containerization/README.md`,
+  `containers.md`, `diagrams.md`, `docs/cicd/README.md`, `LOG.md`.
+- Next: run `cleanup-images` by hand as a dry run after the merge, then set `GHCR_CLEANUP_APPLY=true`; a replay on the
+  hardened worker.
+- Open questions: none.
+
+## 2026-12-16 - coding role (SpotBugs 4.10 findings in the dependency update)
+- Done: the Maven group update (pull request 288) raises SpotBugs to 4.10.5, which reports five new findings; all
+  fixed in code, no exclusions. `SnapshotDatabase`: host config of the container may be null, and the analysis copy is
+  guarded by a private lock instead of the instance monitor. `AssistantRepository.insert`, `CurrentUserJpaTransactionManager`
+  and `ProblemSecurityHandlers.write`: nullable return values checked. Fast PR build (`verify`, unit tests,
+  Checkstyle, SpotBugs, JDK 25) passes locally.
+- Files: the four classes above, `LOG.md`.
+## 2026-12-16 - coding role (attribution check removed)
+- Done: on the owner's request the rule against attribution to AI tools is dropped and its check removed. Deleted
+  `.github/workflows/attribution.yml`, `scripts/ci/check_attribution.py` and its tests; ADR 0039 marked withdrawn.
+  AGENTS.md no longer forbids tool names, trailers, footers or `claude/`-style branch prefixes; the university AI-use
+  statement stays required. `.claude/settings.json` keeps the owner's git identity and no longer switches off
+  trailers and pull request footers. References removed from `docs/cicd/README.md`, `docs/testing/README.md`,
+  ADR 0048, `auto-merge.yml` and `docs/university/requirements-and-deadlines.md`.
+- Files: the above, `LOG.md`.
+- Next: the owner removes `attribution` from the required status checks of `main` (Settings, Branches); until then
+  every pull request waits for a status nobody sets.
+
+## 2026-12-16 - coding role (main repaired: three merges reverted)
+- The `system` job has failed on `main` since #290/#291 were merged (the analysis never answers within 180 s), and
+  the `java` job since #288 (Spring Boot 4.2 and springdoc 3.2.1: problem details without `instance`, swagger-core 3).
+  The PR builds of all three skipped those jobs. Reverted the code of #290 (dependency layer) and #291 (container
+  hardening, nginx JSON log, registry clean-up) and the version changes of #288 (its SpotBugs fixes stay). Lifting
+  only `read_only` from the worker did not help (#297, first run). Their LOG entries stay as history.
+- Next: bring #290 and #291 back one at a time with the label `full-ci`, and read `test-results/system-logs` of a
+  failing run; the Maven update needs re-recorded API examples and a swagger-parser for Jackson 3.

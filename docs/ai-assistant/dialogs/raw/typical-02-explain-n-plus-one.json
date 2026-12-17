@@ -2,5 +2,75 @@
   "case": "typical-02-explain-n-plus-one",
   "kind": "typical",
   "title": "Explain an N+1 problem (template)",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:13:42.383Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {
+        "problemId": 3
+      },
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 160,
+      "response": {
+        "id": "1bea9fad-054c-4e09-afa7-d7b0b8302f27",
+        "projectId": 1,
+        "problemId": 3,
+        "createdAt": "2026-12-16T18:13:33.741811330Z",
+        "expiresAt": "2026-12-17T18:13:33.743535105Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/1bea9fad-054c-4e09-afa7-d7b0b8302f27/messages",
+      "request": {
+        "template": "EXPLAIN_N_PLUS_ONE",
+        "language": "EN"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1688,
+      "response": {
+        "question": {
+          "id": "c9615f3b-0d56-48c4-9863-ff261c967f07",
+          "role": "USER",
+          "text": "Explain problem 3, an N+1 query. Read it with get_problem. Say which statement repeats, how many times in one request, from which place in code, and which ORM pattern usually causes it (a lazy association loaded in a loop). Describe the usual fixes (a join fetch, an entity graph, batch fetching) and say what the platform's suggestion is and what its latest verification says.",
+          "createdAt": "2026-12-16T18:13:40.830120815Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false,
+          "template": "EXPLAIN_N_PLUS_ONE"
+        },
+        "answer": {
+          "id": "499cbf8f-56cf-4ecb-8466-895c6d711d16",
+          "role": "ASSISTANT",
+          "text": "Problem 3 (`get_problem`) is an N+1 query in `GET /owners/{ownerId}` called from `OwnerController.showOwner()`. \n\nThe repeated query is:\n```sql\nselect v.pet_id,v.id,v.visit_date,v.description from visits v where v.pet_id=? order by v.visit_date\n```\nIn a sample request, it runs 13 times (1 initial query plus 12 repeated queries), taking 89.1% of endpoint time. This is typically caused by lazy loading a collection (like `Pet.visits`) in a loop when accessing owner pets.\n\n**Usual fixes:**\n- **Join fetch**: fetching associations eagerly in the primary query (`JOIN FETCH` in JPQL).\n- **Entity graph**: specifying `@EntityGraph` on the repository method.\n- **Batch fetching**: loading collections in batches using `@BatchSize`.\n\n**Platform suggestion & verification:**\nSuggestion 1 proposes adding `@BatchSize(size = 20)` on `Pet.visits`. Its latest verification (verification 1) gave an **INCONCLUSIVE** verdict with a speedup ratio of 1.12 (after/before), meaning the change was measured but did not reach conclusive statistical significance.",
+          "createdAt": "2026-12-16T18:13:42.415967850Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_problem"
+            ],
+            "refs": [
+              "problem:3",
+              "suggestion:1"
+            ],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 3015,
+            "outputTokens": 283,
+            "latencyMs": 1588,
+            "traceId": "e8d5fd56e58c1e4a0da929fa88850c38"
+          },
+          "containsSql": true,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }

@@ -129,6 +129,15 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(await screen.findByText(E.E05)).toBeInTheDocument();
   });
 
+  it('offers the period of 30 days when the default period has no problems', async () => {
+    const user = userEvent.setup();
+    db.problems = db.problems.filter((p) => p.projectId !== 1);
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Show the last 30 days' }));
+    expect(window.location.search).toBe('?period=30d');
+    expect(screen.queryByRole('button', { name: 'Show the last 30 days' })).not.toBeInTheDocument();
+  });
+
   it('shows I-03 when full table scans are skipped for lack of a database copy', async () => {
     renderApp('/projects/2/problems', { as: 'developer@example.org' });
     expect(await screen.findByText(I.I03, { exact: false })).toBeInTheDocument();

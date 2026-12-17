@@ -543,3 +543,13 @@ bash /srv/qopt/live-demo/bin/live-demo-server.sh stop
 - `stop` removes the container and the key file. The project and its statements stay; nothing in the platform
   depends on the container.
 - Growth: about 36 000 rows of `statement_event` per day. Stop it after the review.
+
+### 11.10 Demo account and data (2026-12-07)
+For the experts: account `demo@qopt.kulebiakin.com` with the roles `DEVELOPER`,
+`TECH_LEAD` and `DBA`, added with `POST /api/v1/users`; the synthetic set `docs/database/sql/20_test_data.sql`
+(`docs/database/test-data.md`) loaded with `psql` as `app_admin`, not through the profile `demo`. The figures are made
+up, not measured. No snapshot file exists on the VM, so a new verification fails; the detections are dated
+2026-11-20 and 2026-11-21, so the problem list shows them only with the period of 30 days and until 2026-12-20. A dump
+taken before the load is in `/srv/qopt/backups/` on the VM. Signed in as this account on 2026-12-07 and 2026-12-08
+(`LOG.md`). Use and limits for the experts, and the script that moves the synthetic dates forward before a review:
+[`docs/demo-account.md`](../demo-account.md).

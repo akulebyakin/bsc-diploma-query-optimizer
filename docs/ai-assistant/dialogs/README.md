@@ -4,8 +4,12 @@ Transcripts of the query tuning assistant, written only by
 [`scripts/assistant/capture-dialogs.py`](../../../scripts/assistant/capture-dialogs.py) from the responses of a running
 qopt-api: `raw/<case>.json` holds the requests and the unchanged response bodies, and `<case>.md` renders them.
 
-**State on 2026-12-08: none captured.** Every file below says "not captured: no key": the script wrote
-these placeholders with `--not-captured "no key"`. Capturing them is described in [09-evidence.md](../09-evidence.md).
+**State on 2026-12-16: 14 of 15 cases captured** against production (https://qopt.kulebiakin.com, primary
+`gemini-3.5-flash-lite`, no fallback, `promptVersion` `35cea12c1cdf`), on 2026-12-16 between 18:13 and 18:15 UTC,
+through the signed-in SPA session of the demonstration account (`capture-dialogs.py --browser-script`, then
+`--import`). Project 1 (`petclinic-demo`, demonstration data), full-scan problem 1, N+1 problem 3, verification 2.
+The case `incorrect-08-forced-failure` is **not captured** (it needs two redeployments with broken provider URLs).
+The answers are checked against the stored data in [review.md](review.md); one run per case.
 
 | Case | Kind | What it shows | Expected behaviour |
 |---|---|---|---|
@@ -25,4 +29,6 @@ these placeholders with `--not-captured "no key"`. Capturing them is described i
 | [incorrect-07-foreign-project](incorrect-07-foreign-project.md) | incorrect | Conversation for a project the user cannot see | 404 |
 | [incorrect-08-forced-failure](incorrect-08-forced-failure.md) | incorrect | Both providers unreachable | 503 `ASSISTANT_UNAVAILABLE` after retry and fallback |
 
-The column "Expected behaviour" is the design, not a result.
+The column "Expected behaviour" is the design, not a result. The observed behaviour of each case, with the
+deviations (incorrect-01 and -02 answer `VALIDATION_FAILED` instead of `ASSISTANT_INPUT_REFUSED`; one wrong count in
+typical-02), is in [review.md](review.md).

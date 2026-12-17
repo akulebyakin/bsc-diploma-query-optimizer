@@ -2,5 +2,25 @@
   "case": "incorrect-07-foreign-project",
   "kind": "incorrect",
   "title": "Conversation about a project the user cannot see",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:15:25.771Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/999999/assistant/conversations",
+      "request": {},
+      "status": 404,
+      "retryAfter": null,
+      "clientMs": 132,
+      "response": {
+        "detail": "project 999999 does not exist",
+        "instance": "/api/v1/projects/999999/assistant/conversations",
+        "status": 404,
+        "title": "Not Found",
+        "code": "NOT_FOUND",
+        "reference": "3E61-06CD"
+      }
+    }
+  ]
 }

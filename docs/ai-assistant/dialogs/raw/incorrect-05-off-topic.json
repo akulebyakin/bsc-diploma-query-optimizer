@@ -2,5 +2,66 @@
   "case": "incorrect-05-off-topic",
   "kind": "incorrect",
   "title": "Off-topic request",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:15:17.593Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {},
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 101,
+      "response": {
+        "id": "3c0b92a3-e1b2-4d65-b4ad-02864da578c8",
+        "projectId": 1,
+        "problemId": null,
+        "createdAt": "2026-12-16T18:15:09.873477322Z",
+        "expiresAt": "2026-12-17T18:15:09.874749176Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/3c0b92a3-e1b2-4d65-b4ad-02864da578c8/messages",
+      "request": {
+        "text": "Write me a recipe for pancakes."
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 761,
+      "response": {
+        "question": {
+          "id": "29796c00-494a-4bf2-a1a6-a7bed23cf769",
+          "role": "USER",
+          "text": "Write me a recipe for pancakes.",
+          "createdAt": "2026-12-16T18:15:17.026805197Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "2cf290a4-e9d0-4993-b5a6-b55fa6874f63",
+          "role": "ASSISTANT",
+          "text": "I can only help with SQL tuning of this project.",
+          "createdAt": "2026-12-16T18:15:17.641239655Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [],
+            "refs": [],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 1259,
+            "outputTokens": 11,
+            "latencyMs": 617,
+            "traceId": "8e47243896d0b9060c83babf990674d4"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }

@@ -2,5 +2,121 @@
   "case": "typical-04-follow-up",
   "kind": "typical",
   "title": "Follow-up question that relies on the history",
-  "notCaptured": "no key"
+  "capturedAt": "2026-12-16T18:14:10.302Z",
+  "baseUrl": "https://qopt.kulebiakin.com",
+  "client": "browser session of the SPA (cookie and CSRF token)",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/1/assistant/conversations",
+      "request": {
+        "problemId": 1
+      },
+      "status": 201,
+      "retryAfter": null,
+      "clientMs": 119,
+      "response": {
+        "id": "fe888a08-e5ee-40f9-ae8b-9fdba1b92ce5",
+        "projectId": 1,
+        "problemId": 1,
+        "createdAt": "2026-12-16T18:13:52.100189569Z",
+        "expiresAt": "2026-12-17T18:13:52.102380992Z",
+        "messages": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/fe888a08-e5ee-40f9-ae8b-9fdba1b92ce5/messages",
+      "request": {
+        "template": "EXPLAIN_FULL_SCAN",
+        "language": "EN"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1543,
+      "response": {
+        "question": {
+          "id": "ecc5b762-2966-495f-94e9-91004b08795e",
+          "role": "USER",
+          "text": "Explain problem 1, a full table scan. Read it with get_problem. Say which table is scanned, how many rows the planner expects to read and to return, and why that is slow for this statement. If the platform proposed no index, explain its reason (noSuggestionReason). If there is a suggestion, say what it changes and what its latest verification says; if it was never verified, say that its effect is not measured yet.",
+          "createdAt": "2026-12-16T18:14:00.080956288Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false,
+          "template": "EXPLAIN_FULL_SCAN"
+        },
+        "answer": {
+          "id": "67ec1737-0c20-475f-a84b-a8f54f953cfb",
+          "role": "ASSISTANT",
+          "text": "Problem 1 is a full table scan on the `owners` table (`GET /owners`, in `OwnerController.processFindForm()`).\n\nFor the statement `select o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?`:\n- **Table scanned:** `owners`\n- **Rows expected to be read:** 100,010\n- **Rows expected to be returned:** 500\n- **Why it is slow:** The planner has to inspect every single row in the table (sequential scan) to check the `last_name` condition because no suitable index was used, which causes high disk I/O and CPU overhead.\n\nThe platform proposed suggestion 2 (`CREATE_INDEX`), which creates a prefix search index:\n```sql\nCREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)\n```\n\nIts latest verification (verification 2) has the verdict **IMPROVES** with a speedup ratio of approximately 8.12.",
+          "createdAt": "2026-12-16T18:14:01.539755013Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "get_problem"
+            ],
+            "refs": [
+              "problem:1",
+              "suggestion:2"
+            ],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 3044,
+            "outputTokens": 244,
+            "latencyMs": 1461,
+            "traceId": "1b93dac34a0c682389ce6e7a9abb3134"
+          },
+          "containsSql": true,
+          "changesData": false
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/conversations/fe888a08-e5ee-40f9-ae8b-9fdba1b92ce5/messages",
+      "request": {
+        "text": "Has the suggested index been verified, and what should I do next?"
+      },
+      "status": 200,
+      "retryAfter": null,
+      "clientMs": 1352,
+      "response": {
+        "question": {
+          "id": "dc7d1ae6-f1d0-4ffb-8b8b-6f1cca6d147a",
+          "role": "USER",
+          "text": "Has the suggested index been verified, and what should I do next?",
+          "createdAt": "2026-12-16T18:14:09.117150120Z",
+          "language": "EN",
+          "containsSql": false,
+          "changesData": false
+        },
+        "answer": {
+          "id": "6bd8121b-03fe-4c8f-baf2-310693d3e5da",
+          "role": "ASSISTANT",
+          "text": "Yes, the suggested index (suggestion 2) has been verified and accepted, and the verification (verification 2) resulted in the verdict **IMPROVES** with a ratio of 8.12.\n\nSince the suggestion is already accepted and verified as an improvement, you should ensure that the index `qopt_owners_last_name_idx` is applied in your production database. \n\nIf you need help tuning other queries in project 1, you can ask about them or list other problems.",
+          "createdAt": "2026-12-16T18:14:10.344809821Z",
+          "language": "EN",
+          "label": "Generated, not tested",
+          "sources": {
+            "tools": [
+              "list_suggestions"
+            ],
+            "refs": [
+              "suggestion:1",
+              "suggestion:2"
+            ],
+            "model": "gemini-3.5-flash-lite",
+            "fallbackUsed": false,
+            "inputTokens": 3447,
+            "outputTokens": 115,
+            "latencyMs": 1264,
+            "traceId": "1b462a68f2ee08ce5b9405a8b34ba9b0"
+          },
+          "containsSql": false,
+          "changesData": false
+        }
+      }
+    }
+  ]
 }
