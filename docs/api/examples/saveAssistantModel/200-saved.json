@@ -1,0 +1,55 @@
+{
+  "summary" : "The primary comes from the application now; the key shows only its last four characters (scripted test model of src/test, not a language model)",
+  "value" : {
+    "enabled" : true,
+    "keysCanBeStored" : true,
+    "models" : [ {
+      "slot" : "PRIMARY",
+      "source" : "APPLICATION",
+      "provider" : "OPENAI",
+      "baseUrl" : "https://api.openai.com/v1",
+      "model" : "scripted-saved",
+      "keySet" : true,
+      "keyHint" : "4cd2",
+      "keyUnreadable" : false,
+      "reasoningEffort" : null,
+      "inputUsdPerMillion" : 0.4,
+      "outputUsdPerMillion" : 1.6,
+      "updatedAt" : "2026-12-17T14:31:11.195852Z"
+    }, {
+      "slot" : "FALLBACK",
+      "source" : "ENVIRONMENT",
+      "provider" : "CUSTOM",
+      "baseUrl" : "http://127.0.0.1:9/v1",
+      "model" : "scripted-fallback",
+      "keySet" : false,
+      "keyHint" : null,
+      "keyUnreadable" : false,
+      "reasoningEffort" : null,
+      "inputUsdPerMillion" : 0.0,
+      "outputUsdPerMillion" : 0.0,
+      "updatedAt" : null
+    } ],
+    "providers" : [ {
+      "code" : "OPENAI",
+      "name" : "OpenAI",
+      "baseUrl" : "https://api.openai.com/v1"
+    }, {
+      "code" : "GEMINI",
+      "name" : "Google Gemini",
+      "baseUrl" : "https://generativelanguage.googleapis.com/v1beta/openai"
+    }, {
+      "code" : "ANTHROPIC",
+      "name" : "Anthropic Claude",
+      "baseUrl" : "https://api.anthropic.com/v1"
+    }, {
+      "code" : "OPENROUTER",
+      "name" : "OpenRouter",
+      "baseUrl" : "https://openrouter.ai/api/v1"
+    }, {
+      "code" : "CUSTOM",
+      "name" : "Other OpenAI-compatible server",
+      "baseUrl" : null
+    } ]
+  }
+}

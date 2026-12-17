@@ -1,0 +1,14 @@
+{
+  "summary" : "Another provider without its key; the stored key belongs to OpenAI",
+  "value" : {
+    "instance" : "/api/v1/assistant/settings/primary",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "VALIDATION_FAILED",
+    "reference" : "04A0-8936",
+    "fieldErrors" : [ {
+      "field" : "apiKey",
+      "code" : "REQUIRED"
+    } ]
+  }
+}

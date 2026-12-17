@@ -17,6 +17,13 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `DUPLICATE_INDEX`; `ProblemDetail.facts` (schema `ProblemFact`, always present, empty for N_PLUS_ONE and
   FULL_SCAN) carries their evidence; `noSuggestionReason` is also set for them. A client with an exhaustive switch
   over `ProblemType` must handle the new values. Added before 0.10.0 was released.
+- Models of the assistant chosen in the web interface (ADR 0053), ADMINISTRATOR only: `getAssistantSettings`
+  (`GET /assistant/settings`), `saveAssistantModel` (`PUT /assistant/settings/{slotId}`), `removeAssistantModel`
+  (`DELETE /assistant/settings/{slotId}`) and `testAssistantModel` (`POST /assistant/settings/{slotId}/test`); schemas
+  `AssistantSettings`, `AssistantProvider`, `AssistantModelSetting`, `AssistantModelRequest`,
+  `AssistantModelTestResult`. The key is write-only. A saved primary switches the assistant on, so `getAssistant` and
+  the other assistant operations may answer although `QOPT_ASSISTANT_CHAT_ENABLED` is false. Added before 0.10.0
+  was released.
 
 ## 0.9.0 - unreleased
 ### Added

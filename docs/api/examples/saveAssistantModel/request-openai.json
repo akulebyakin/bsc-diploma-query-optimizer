@@ -1,0 +1,10 @@
+{
+  "summary" : "An OpenAI model with a new key; the default address of the provider",
+  "value" : {
+    "apiKey" : "sk-EXAMPLE-not-a-real-key-4cd2",
+    "inputUsdPerMillion" : 0.4,
+    "model" : "scripted-saved",
+    "outputUsdPerMillion" : 1.6,
+    "provider" : "OPENAI"
+  }
+}
