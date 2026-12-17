@@ -459,7 +459,7 @@ Why a detail pane: the developer usually checks the two or three most expensive 
 list and its filters visible, so no page change and no Back step is needed between problems (D19).
 
 States: loading (5 skeleton rows), empty E-03 (no data yet), E-04 (filters match nothing), E-05 (no problems
-found), error ERR-11. Why the share of time is a bar plus a number: the bar gives order at a glance, the number is
+found; below the 30-day period it offers "Show the last 30 days"), error ERR-11. Why the share of time is a bar plus a number: the bar gives order at a glance, the number is
 the exact value and does not rely on colour (D6).
 
 **Figma frames**
