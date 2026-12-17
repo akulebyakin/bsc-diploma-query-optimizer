@@ -8,6 +8,8 @@ import { delay, http, HttpResponse, type DefaultBodyType } from 'msw';
 import type {
   AddUserRequest,
   AnalysisSummary,
+  AssistantModelRequest,
+  AssistantSettings,
   CurrentUser,
   DecisionRequest,
   LiveIngest,
@@ -51,6 +53,39 @@ function problem(status: number, body: ProblemBody) {
     status,
     headers: { 'Content-Type': 'application/problem+json' },
   });
+}
+
+function demoAssistantSettings(): AssistantSettings {
+  const none = (slot: 'PRIMARY' | 'FALLBACK') => ({
+    slot,
+    source: 'NONE' as const,
+    provider: null,
+    baseUrl: null,
+    model: null,
+    keySet: false,
+    keyHint: null,
+    keyUnreadable: false,
+    reasoningEffort: null,
+    inputUsdPerMillion: null,
+    outputUsdPerMillion: null,
+    updatedAt: null,
+  });
+  return {
+    enabled: false,
+    keysCanBeStored: false,
+    models: [none('PRIMARY'), none('FALLBACK')],
+    providers: [
+      { code: 'OPENAI', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1' },
+      {
+        code: 'GEMINI',
+        name: 'Google Gemini',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      },
+      { code: 'ANTHROPIC', name: 'Anthropic Claude', baseUrl: 'https://api.anthropic.com/v1' },
+      { code: 'OPENROUTER', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' },
+      { code: 'CUSTOM', name: 'Other OpenAI-compatible server', baseUrl: null },
+    ],
+  };
 }
 
 async function latency() {
@@ -1003,6 +1038,42 @@ export const handlers = [
     const g = requireUser();
     if (g.error) return g.error;
     return problem(404, { code: 'NOT_FOUND' });
+  }),
+  // Models of the assistant (ADR 0053). The static demo has no server to keep an encrypted key nor a model to call:
+  // the settings show the assistant off, saving answers like a server without an encryption secret (503) and a
+  // test reports that the model did not answer.
+  http.get(api('/assistant/settings'), () => {
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    return HttpResponse.json(demoAssistantSettings());
+  }),
+  http.put(api('/assistant/settings/:slotId'), async ({ request }) => {
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const body = (await request.json()) as Partial<AssistantModelRequest>;
+    if (!body.model?.trim())
+      return problem(422, { code: 'VALIDATION_FAILED', fieldErrors: [{ field: 'model', code: 'REQUIRED' }] });
+    return problem(503, { code: 'ASSISTANT_UNAVAILABLE', detail: DEMO_ASSISTANT });
+  }),
+  http.delete(api('/assistant/settings/:slotId'), () => {
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    return HttpResponse.json(demoAssistantSettings());
+  }),
+  http.post(api('/assistant/settings/:slotId/test'), async ({ request }) => {
+    const g = requireUser('ADMINISTRATOR');
+    if (g.error) return g.error;
+    const body = (await request.json()) as Partial<AssistantModelRequest>;
+    if (!body.model?.trim())
+      return problem(422, { code: 'VALIDATION_FAILED', fieldErrors: [{ field: 'model', code: 'REQUIRED' }] });
+    await latency();
+    return HttpResponse.json({
+      ok: false,
+      model: null,
+      latencyMs: 0,
+      error: 'SERVER',
+      detail: DEMO_ASSISTANT,
+    });
   }),
   http.get(api('/roles'), () => {
     const g = requireUser();

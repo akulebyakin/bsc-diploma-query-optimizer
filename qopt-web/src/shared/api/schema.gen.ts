@@ -719,6 +719,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models of the assistant
+         * @description The primary and the fallback model of the assistant as they are used now (ADR 0053): for each slot whether
+         *     it comes from the web interface (`APPLICATION`), from the deployment's `QOPT_ASSISTANT_*` variables
+         *     (`ENVIRONMENT`) or is not configured (`NONE`), with the provider, model, prices and whether a key is set. The
+         *     key itself is never returned; for a key saved in the web interface its last four characters are. Works while
+         *     the assistant is off, so that an administrator can switch it on.
+         */
+        get: operations["getAssistantSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/settings/{slotId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `primary` (the model asked first) or `fallback` (asked when the primary fails after its retry) */
+                slotId: components["parameters"]["AssistantSlot"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the model of a slot
+         * @description Saves provider, model, key and prices of the primary or the fallback model; the next message of any user uses
+         *     them, without a restart, and the saved slot wins over the environment's. Saving the primary switches the
+         *     assistant on even when `QOPT_ASSISTANT_CHAT_ENABLED` is false. `baseUrl` may be left out for a provider with a
+         *     default address (required for `CUSTOM`). The key is stored encrypted (AES-256-GCM) and is write-only: left
+         *     out, the stored key of the slot is kept, which is allowed only while the provider stays the same (otherwise
+         *     422 `REQUIRED` on `apiKey`; `CUSTOM` may have no key). 503 `ASSISTANT_UNAVAILABLE` when a key is given but
+         *     the API has no secret to encrypt it.
+         */
+        put: operations["saveAssistantModel"];
+        post?: never;
+        /**
+         * Give a slot back to the environment
+         * @description Removes the model saved for the slot, with its key; the slot uses the environment's `QOPT_ASSISTANT_*` again
+         *     from the next message. Without a saved primary and with `QOPT_ASSISTANT_CHAT_ENABLED=false` the assistant is
+         *     off afterwards. Removing a slot that has nothing saved changes nothing.
+         */
+        delete: operations["removeAssistantModel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/settings/{slotId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `primary` (the model asked first) or `fallback` (asked when the primary fails after its retry) */
+                slotId: components["parameters"]["AssistantSlot"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one test request to a model
+         * @description Sends one short request without tools to the model the body describes, before or after it is saved, and says
+         *     whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider) or, for a
+         *     slot from the environment, the environment's key when the address is the same. A provider's refusal (wrong
+         *     key, unknown model) is a 200 with `ok` false and the kind of failure; the key is never repeated.
+         */
+        post: operations["testAssistantModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -1810,6 +1895,111 @@ export interface components {
             /** @description First 12 hex characters of the SHA-256 of the system prompt and the templates */
             promptVersion: string;
         };
+        /** @description The models of the assistant as an administrator sees them (ADR 0053) */
+        AssistantSettings: {
+            /** @description Whether the assistant answers now (a primary model is configured and switched on) */
+            enabled: boolean;
+            /**
+             * @description Whether the API has a secret to encrypt keys (`QOPT_ASSISTANT_SETTINGS_SECRET`, else the API's client
+             *     secret); false = a key cannot be saved here
+             */
+            keysCanBeStored: boolean;
+            /** @description The primary, then the fallback */
+            models: components["schemas"]["AssistantModelSetting"][];
+            /** @description Providers the page offers, with their default base URLs */
+            providers: components["schemas"]["AssistantProvider"][];
+        };
+        /** @description A provider with an OpenAI-compatible chat-completions endpoint */
+        AssistantProvider: {
+            /**
+             * @description Code of the provider
+             * @enum {string}
+             */
+            code: "OPENAI" | "GEMINI" | "ANTHROPIC" | "OPENROUTER" | "CUSTOM";
+            /** @description Display name */
+            name: string;
+            /** @description Default base URL without `/chat/completions`; null for `CUSTOM` */
+            baseUrl: string | null;
+        };
+        /** @description One model of the assistant as it is used now; the key itself is never returned */
+        AssistantModelSetting: {
+            /**
+             * @description Asked first, or asked when the primary fails after its retry
+             * @enum {string}
+             */
+            slot: "PRIMARY" | "FALLBACK";
+            /**
+             * @description Saved in the web interface, from the `QOPT_ASSISTANT_*` variables, or not configured
+             * @enum {string}
+             */
+            source: "APPLICATION" | "ENVIRONMENT" | "NONE";
+            /**
+             * @description `OPENAI`, `GEMINI`, `ANTHROPIC`, `OPENROUTER` or `CUSTOM`; for the environment the provider whose default
+             *     address it is, else `CUSTOM`; null when not configured
+             */
+            provider: string | null;
+            /** @description OpenAI-compatible base URL; null when not configured */
+            baseUrl: string | null;
+            /** @description Model id as the provider names it; null when not configured */
+            model: string | null;
+            /** @description Whether a key is sent to the provider */
+            keySet: boolean;
+            /** @description Last four characters of a key saved in the web interface; null otherwise */
+            keyHint: string | null;
+            /** @description The saved key cannot be decrypted (the secret changed); enter it again */
+            keyUnreadable: boolean;
+            /** @description `reasoning_effort` sent with each request; null = not sent */
+            reasoningEffort: string | null;
+            /** @description Price of a million input tokens in US dollars, for the cost meter; null when not configured */
+            inputUsdPerMillion: number | null;
+            /** @description Price of a million output tokens in US dollars */
+            outputUsdPerMillion: number | null;
+            /**
+             * Format: date-time
+             * @description When it was saved in the web interface; null for the environment
+             */
+            updatedAt: string | null;
+        };
+        /** @description A model to save or test */
+        AssistantModelRequest: {
+            /**
+             * @description The provider
+             * @enum {string}
+             */
+            provider: "OPENAI" | "GEMINI" | "ANTHROPIC" | "OPENROUTER" | "CUSTOM";
+            /** @description OpenAI-compatible base URL; left out = the provider's default (required for `CUSTOM`) */
+            baseUrl?: string;
+            /** @description Model id as the provider names it, e.g. `gpt-4.1-mini` */
+            model: string;
+            /** @description The provider's key, stored encrypted; left out or empty = keep the slot's stored key */
+            apiKey?: string;
+            /** @description `reasoning_effort` of the requests, e.g. `low`; empty = not sent */
+            reasoningEffort?: string;
+            /** @description Price of a million input tokens in US dollars; left out = 0 */
+            inputUsdPerMillion?: number;
+            /** @description Price of a million output tokens in US dollars; left out = 0 */
+            outputUsdPerMillion?: number;
+        };
+        /** @description Whether one request to the model was answered */
+        AssistantModelTestResult: {
+            /** @description The model answered */
+            ok: boolean;
+            /** @description Model id the provider reported; null when it did not answer */
+            model: string | null;
+            /**
+             * Format: int64
+             * @description Time of the request in milliseconds
+             */
+            latencyMs: number;
+            /**
+             * @description Kind of failure (`TIMEOUT`, `RATE_LIMITED`, `SERVER`, `CLIENT`, `INVALID_RESPONSE`, `INVALID_SETTINGS`);
+             *     null when the model answered. `CLIENT` = the provider refused (wrong key, unknown model),
+             *     `INVALID_SETTINGS` = the address cannot be used
+             */
+            error: string | null;
+            /** @description Technical detail (HTTP status and error type of the provider), never the key */
+            detail: string | null;
+        };
         /** @description A new conversation, optionally pinned to a problem of the project */
         CreateConversationRequest: {
             /**
@@ -2038,6 +2228,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description `primary` (the model asked first) or `fallback` (asked when the primary fails after its retry) */
+        AssistantSlot: "primary" | "fallback";
         /** @description Id of the conversation (from `createConversation`) */
         ConversationId: string;
         /** @description Id of the project */
@@ -3227,6 +3419,143 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAssistantSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    saveAssistantModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `primary` (the model asked first) or `fallback` (asked when the primary fails after its retry) */
+                slotId: components["parameters"]["AssistantSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; the next message uses it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSettings"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description Invalid field, or another provider without its key (code `VALIDATION_FAILED`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            /** @description A key was given but no secret to encrypt it is configured (code `ASSISTANT_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeAssistantModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `primary` (the model asked first) or `fallback` (asked when the primary fails after its retry) */
+                slotId: components["parameters"]["AssistantSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or there was nothing to remove */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    testAssistantModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `primary` (the model asked first) or `fallback` (asked when the primary fails after its retry) */
+                slotId: components["parameters"]["AssistantSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantModelRequest"];
+            };
+        };
+        responses: {
+            /** @description Whether the model answered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantModelTestResult"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             406: components["responses"]["NotAcceptable"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
