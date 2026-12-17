@@ -93,4 +93,18 @@ class ModelRouterTest {
         assertThat(routed.client().model()).isEqualTo("f");
         assertThat(primary.requests()).isEmpty();
     }
+
+    @Test
+    void anEmptyAnswerGoesToTheFallbackOnlyWhenOneExists() {
+        ScriptedLlmClient fallback = answering("f");
+        Optional<ModelRouter.Routed> routed = new ModelRouter(answering("p"), Optional.of(fallback), listener)
+                .fallbackAfterEmptyAnswer(question(), List.of());
+        assertThat(routed).hasValueSatisfying(r -> assertThat(r.client()).isSameAs(fallback));
+        assertThat(fallbacks).containsExactly("p->f");
+        assertThat(new ModelRouter(answering("p"), Optional.empty(), listener)
+                .fallbackAfterEmptyAnswer(question(), List.of())).isEmpty();
+        fallback.failWith(LlmException.Kind.SERVER);
+        assertThatThrownBy(() -> new ModelRouter(answering("p"), Optional.of(fallback), listener)
+                .fallbackAfterEmptyAnswer(question(), List.of())).isInstanceOf(ModelRouter.Unavailable.class);
+    }
 }

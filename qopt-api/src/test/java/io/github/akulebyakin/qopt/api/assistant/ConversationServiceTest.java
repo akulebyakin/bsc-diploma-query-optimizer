@@ -36,6 +36,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.llm.ChatMessage;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.Completion;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmException;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolCall;
+import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolSpec;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.AssistantTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.GetProblemTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
@@ -60,6 +61,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The conversation use case with the scripted models, an in-memory conversation store and mocked platform reads. */
@@ -84,6 +86,10 @@ class ConversationServiceTest {
     ScriptedLlmClient fallback = ScriptedLlmClient.reading("fallback-model");
     AssistantProperties properties = properties(true, 4, 10);
     AssistantMetrics metrics;
+    /** When set, every Redis call of the conversation store and the usage counters fails with it. */
+    RuntimeException redisDown;
+    /** When set, only the usage counters fail with it (the conversation store still works). */
+    RuntimeException countersDown;
 
     @BeforeEach
     void setUp() {
@@ -121,13 +127,14 @@ class ConversationServiceTest {
 
     ConversationService service() {
         ConversationStore store = mock(ConversationStore.class);
-        doAnswer(i -> conversations.put(i.<StoredConversation>getArgument(0).id(), i.getArgument(0))).when(store)
-                .save(any(), any());
-        when(store.find(anyString())).thenAnswer(i -> Optional.ofNullable(conversations.get(i.<String>getArgument(0))));
+        doAnswer(i -> conversations.put(redis(i.<StoredConversation>getArgument(0)).id(), i.getArgument(0)))
+                .when(store).save(any(), any());
+        when(store.find(anyString()))
+                .thenAnswer(i -> Optional.ofNullable(conversations.get(redis(i.<String>getArgument(0)))));
         UsageCounters usage = mock(UsageCounters.class);
-        when(usage.countMessage(anyLong(), anyLong())).thenAnswer(i -> counters.merge("rate", 1L, Long::sum));
-        when(usage.tokensUsed(anyLong(), anyString())).thenAnswer(i -> counters.getOrDefault("tokens", 0L));
-        doAnswer(i -> counters.merge("tokens", i.<Long>getArgument(2), Long::sum)).when(usage)
+        when(usage.countMessage(anyLong(), anyLong())).thenAnswer(i -> usage(counters.merge("rate", 1L, Long::sum)));
+        when(usage.tokensUsed(anyLong(), anyString())).thenAnswer(i -> usage(counters.getOrDefault("tokens", 0L)));
+        doAnswer(i -> counters.merge("tokens", usage(i.<Long>getArgument(2)), Long::sum)).when(usage)
                 .addTokens(anyLong(), anyString(), anyLong());
         List<AssistantTool> tools = List.of(new ListProblemsTool(problems), new GetProblemTool(problems, suggestions));
         metrics = new AssistantMetrics(registry, "primary-model", "fallback-model",
@@ -141,6 +148,21 @@ class ConversationServiceTest {
                 Clock.fixed(NOW, ZoneOffset.UTC)), new InputGuard(properties.maxMessageLength(),
                 properties.injectionPatterns()), new PromptLibrary(), models, tools, metrics, problems, currentUser,
                 noTracer, json, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    /** Passes the value through, or fails like Redis when {@link #redisDown} is set. */
+    <T> T redis(T value) {
+        if (redisDown != null) {
+            throw redisDown;
+        }
+        return value;
+    }
+
+    <T> T usage(T value) {
+        if (countersDown != null) {
+            throw countersDown;
+        }
+        return redis(value);
     }
 
     SendCommand text(String text) {
@@ -291,6 +313,87 @@ class ConversationServiceTest {
                 e -> assertThat(e.code()).isEqualTo(ErrorCode.ASSISTANT_UNAVAILABLE));
         assertThat(registry.get("qopt.assistant.requests").tags("outcome", "unavailable", "model", "none").counter()
                 .count()).isEqualTo(1);
+        assertThat(service.get(id).messages()).isEmpty();
+    }
+
+    @Test
+    void anEmptyFinalAnswerOfThePrimaryGoesToTheFallback() {
+        primary = new ScriptedLlmClient("primary-model", m -> new Completion("primary-model", " ", List.of(), 10, 5));
+        ConversationService service = service();
+        String id = service.create(PROJECT, null).id();
+        AssistantViews.Message answer = service.send(id, text("hello")).answer();
+        assertThat(answer.text()).startsWith(ScriptedLlmClient.MARK);
+        assertThat(answer.sources().fallbackUsed()).isTrue();
+        assertThat(answer.sources().model()).isEqualTo("fallback-model");
+        // the empty answer is counted, the fallback is asked once and without tools
+        assertThat(answer.sources().inputTokens()).isEqualTo(210);
+        assertThat(primary.requests()).hasSize(1);
+        assertThat(fallback.offeredTools()).containsExactly(List.of());
+        assertThat(registry.get("qopt.assistant.fallback").counter().count()).isEqualTo(1);
+    }
+
+    @Test
+    void aToolCallInTheLastRoundGoesToTheFallback() {
+        properties = properties(true, 2, 10);
+        // a model that keeps calling tools, also when none are offered
+        primary = new ScriptedLlmClient("primary-model", m -> new Completion("primary-model", null,
+                List.of(new ToolCall("c", "list_problems", "{}")), 1, 1)) {
+            @Override
+            public Completion complete(List<ChatMessage> messages, List<ToolSpec> tools) {
+                requests().add(List.copyOf(messages));
+                return new Completion("primary-model", null, List.of(new ToolCall("c", "list_problems", "{}")), 1,
+                        1);
+            }
+        };
+        ConversationService service = service();
+        String id = service.create(PROJECT, null).id();
+        AssistantViews.Message answer = service.send(id, text("loop forever")).answer();
+        assertThat(primary.requests()).hasSize(2);
+        assertThat(answer.sources().fallbackUsed()).isTrue();
+        assertThat(answer.text()).startsWith(ScriptedLlmClient.MARK);
+    }
+
+    @Test
+    void isUnavailableWhenTheFallbackGivesNoTextEither() {
+        primary = new ScriptedLlmClient("primary-model", m -> new Completion("primary-model", "", List.of(), 1, 1));
+        fallback = new ScriptedLlmClient("fallback-model", m -> new Completion("fallback-model", null, List.of(), 1,
+                1));
+        ConversationService service = service();
+        String id = service.create(PROJECT, null).id();
+        assertThatThrownBy(() -> service.send(id, text("hello"))).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.ASSISTANT_UNAVAILABLE));
+        assertThat(fallback.requests()).hasSize(1);
+        assertThat(service.get(id).messages()).isEmpty();
+        // the tokens of both empty answers are still spent
+        assertThat(counters).containsEntry("tokens", 4L);
+    }
+
+    @Test
+    void withoutRedisTheAssistantClosesInsteadOfAnsweringWithoutLimits() {
+        ConversationService service = service();
+        String id = service.create(PROJECT, null).id();
+        redisDown = new RedisConnectionFailureException("Redis is down");
+        assertThatThrownBy(() -> service.send(id, text("hello"))).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.ASSISTANT_UNAVAILABLE));
+        assertThatThrownBy(() -> service.get(id)).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.ASSISTANT_UNAVAILABLE));
+        assertThatThrownBy(() -> service.create(PROJECT, null)).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.ASSISTANT_UNAVAILABLE));
+        assertThat(primary.requests()).isEmpty();
+        assertThat(fallback.requests()).isEmpty();
+        assertThat(registry.get("qopt.assistant.requests").tags("outcome", "unavailable", "model", "none").counter()
+                .count()).isEqualTo(1);
+    }
+
+    @Test
+    void withoutRedisCountersNoMessageReachesAModel() {
+        ConversationService service = service();
+        String id = service.create(PROJECT, null).id();
+        // the conversation is still readable, only the rate limit and the budget cannot be checked
+        countersDown = new RedisConnectionFailureException("Redis is down");
+        assertThatThrownBy(() -> service.send(id, text("hello"))).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.ASSISTANT_UNAVAILABLE));
+        assertThat(primary.requests()).isEmpty();
         assertThat(service.get(id).messages()).isEmpty();
     }
 
