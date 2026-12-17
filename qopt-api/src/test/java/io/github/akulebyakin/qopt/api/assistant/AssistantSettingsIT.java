@@ -93,7 +93,7 @@ class AssistantSettingsIT {
                         .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON).content(body(fields)))
                 .andExpect(status().is(expected)).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
-        assertThat(content).doesNotContain(KEY).doesNotContain("integration-test-key");
+        assertThat(content).doesNotContain(KEY).doesNotContain(KEY);
         return JSON.readTree(content);
     }
 
@@ -122,11 +122,11 @@ class AssistantSettingsIT {
         JsonNode primary = saved.path("models").path(0);
         assertThat(primary.path("source").asText()).isEqualTo("APPLICATION");
         assertThat(primary.path("baseUrl").asText()).isEqualTo("https://api.openai.com/v1");
-        assertThat(primary.path("keyHint").asText()).isEqualTo("9876");
+        assertThat(primary.path("keyHint").asText()).isEqualTo(KEY.substring(KEY.length() - 4));
         assertThat(primary.has("apiKey")).isFalse();
         byte[] stored = DB.queryForObject("SELECT api_key_encrypted FROM assistant_model_setting WHERE slot = "
                 + "'PRIMARY'", byte[].class);
-        assertThat(new String(stored, StandardCharsets.ISO_8859_1)).doesNotContain("integration-test-key");
+        assertThat(new String(stored, StandardCharsets.ISO_8859_1)).doesNotContain(KEY);
         assertThat(DB.queryForObject("SELECT updated_by_user_id FROM assistant_model_setting", Long.class))
                 .isEqualTo(admin);
 
@@ -144,7 +144,7 @@ class AssistantSettingsIT {
         // another provider needs its own key; the same provider keeps the stored one
         savePrimary(Map.of("provider", "ANTHROPIC", "model", "scripted-other"), 422);
         JsonNode kept = savePrimary(Map.of("provider", "OPENAI", "model", "scripted-renamed"), 200);
-        assertThat(kept.path("models").path(0).path("keyHint").asText()).isEqualTo("9876");
+        assertThat(kept.path("models").path(0).path("keyHint").asText()).isEqualTo(KEY.substring(KEY.length() - 4));
         savePrimary(Map.of("provider", "OPENAI", "model", "has space"), 422);
         savePrimary(Map.of("provider", "CUSTOM", "model", "local"), 422);
 
