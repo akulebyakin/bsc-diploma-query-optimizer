@@ -27,7 +27,7 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
     <>
       <PageHeader
         title={title}
-        subtitle="Applications that send their queries to the platform."
+        info="Applications that send their queries to the platform."
         actions={registerButton}
       />
       {tabs}

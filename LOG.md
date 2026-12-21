@@ -1966,6 +1966,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   account menu, routes, mocks, icon sprite, `docs/decisions/0056-profile-page-and-own-name.md`.
 - Next: deploy with the next release.
 
+## 2026-12-21 - coding role (less text in the web interface)
+- Done: at the owner's request hints and explanations moved behind an "i" button (`InfoTip`, ADR 0058): field and
+  segmented-control hints, page purpose lines, Connection and Live ingest notes, privacy note, I-08, AI assistant
+  banner and panel intro, demo sign-in note. "Restart it as usual" shortened. Prompt chips of the assistant are 44 px
+  high on touch screens (the adaptive layout check of SCR-06 failed on main).
+- Files: `qopt-web/src/shared/ui/{InfoTip,Field,SegmentedControl,Layout}*`, pages and widgets that used the hints,
+  `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
+- Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
 
 ## 2026-12-21 - coding role (new sign-in page)
 - Done: SCR-01 rebuilt as mockup variant 3 "Big name" chosen by the owner (ADR 0059): large product name, one status

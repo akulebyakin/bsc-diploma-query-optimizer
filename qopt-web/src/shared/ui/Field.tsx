@@ -10,6 +10,7 @@ import {
 import { cx } from '@/shared/lib/cx';
 import styles from './Field.module.css';
 import { Icon } from './Icon';
+import { InfoTip } from './InfoTip';
 
 interface FieldShellProps {
   id: string;
@@ -21,15 +22,21 @@ interface FieldShellProps {
   className?: string;
 }
 
-/** Label, control, hint, error (red border + icon + text, 5.11) and an optional counter. */
+/**
+ * Label, control, error (red border + icon + text, 5.11) and an optional counter. The hint sits behind an "i" next
+ * to the label and stays in the field's description for screen readers.
+ */
 export function FieldShell({ id, label, hint, error, counter, children, className }: FieldShellProps) {
   const over = counter ? counter.value > counter.max : false;
   return (
     <div className={cx(styles.field, className)}>
       <div className={styles.labelRow}>
-        <label htmlFor={id} className={styles.label}>
-          {label}
-        </label>
+        <span className={styles.labelWithInfo}>
+          <label htmlFor={id} className={styles.label}>
+            {label}
+          </label>
+          {hint ? <InfoTip>{hint}</InfoTip> : null}
+        </span>
         {counter ? (
           <span id={`${id}-counter`} className={cx(styles.counter, over && styles.counterOver)}>
             {counter.value} / {counter.max}
@@ -49,9 +56,9 @@ export function FieldShell({ id, label, hint, error, counter, children, classNam
       ) : null}
       {children}
       {hint ? (
-        <p id={`${id}-hint`} className={styles.hint}>
+        <span id={`${id}-hint`} className="visually-hidden">
           {hint}
-        </p>
+        </span>
       ) : null}
       {error ? (
         <p id={`${id}-error`} className={styles.error}>
