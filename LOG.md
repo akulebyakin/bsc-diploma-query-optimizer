@@ -1960,3 +1960,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/shared/styles/tokens.css`, `qopt-web/src/features/ask-assistant/ui/ai.module.css`,
   `docs/decisions/0055-*.md`, `docs/decisions/0051-*.md`, `LOG.md`.
 - Next: renew the visual snapshots of SCR-05/06 in Dark if they show the assistant.
+
+## 2026-12-21 - review role (repository cleanup, part 2: back end)
+- Done: shortened `docs/backend/` (deployment, implementation plan, criterion status, architecture, observability,
+  Keycloak): prose turned into tables, an observability flow diagram, stale statements corrected; section numbers kept
+  because code and workflows cite them.
+- Next: `docs/ux`, `docs/database`, `docs/api`, module READMEs, the remaining sections.
