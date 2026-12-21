@@ -1,0 +1,10 @@
+{
+  "id": 23,
+  "status": "DONE",
+  "verdict": "INCONCLUSIVE",
+  "repetitions": 40,
+  "requestedAt": "2026-12-21T05:47:10.923170Z",
+  "startedAt": "2026-12-21T05:47:10.942881Z",
+  "finishedAt": "2026-12-21T05:48:57.504742Z",
+  "failureReason": null
+}

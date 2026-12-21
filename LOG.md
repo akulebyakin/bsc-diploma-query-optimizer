@@ -1934,6 +1934,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: deploy after the expert demo; the owner signs in with the ADMINISTRATOR account to use the page (the demo
   account has no such role). Then move the production keys from Coolify into the page if wanted.
 
+## 2026-12-21 - coding role (security review)
+- Done: at the owner's request a security review; fixes: CI does not run pull requests from forks on the self-hosted
+  runners (`changes` skipped, `ci-ok` fails); a saved assistant key is reused only for the same provider and
+  base URL; replay accepts one statement per text and runs in read-only transactions; HSTS on the SPA pages.
+- Files: `.github/workflows/ci.yml`, `qopt-api/.../settings/ModelSettingsService.java`,
+  `qopt-replay/.../{Workloads,workload/JdbcRunExecutor}.java`, tests, `qopt-web/nginx/security-headers.conf`,
+  `docs/api/openapi.yaml`, `schema.gen.ts`, ADR 0054, `docs/backend/deployment.md`.
+- Next (owner): GitHub setting "Require approval for all external contributors"; OTP for the Keycloak administrator (the admin console
+  stays public: the owner signs in from changing addresses). Open: `docker.sock` in qopt-worker (root on the VM) as an accepted risk; dev npm dependencies.
+
 ## 2026-12-21 - review role (usability session kit)
 - Done: after the Refined UX review (9/10, gap: no participant results in section 9.7) prepared the kit for the
   owner to run the sessions: participant profile, pre-session checklist, consent and intro script, moderator rules,
@@ -2040,12 +2050,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/0061-ui-refresh-with-small-charts.md`, `docs/decisions/0051-*.md`, `docs/ai-assistant/README.md`.
 - Next: visual snapshots renewal (Docker); second change with hourly activity and before/after medians in the API.
 
-## 2026-12-21 - coding role (security review)
-- Done: at the owner's request a security review; fixes: CI does not run pull requests from forks on the self-hosted
-  runners (`changes` skipped, `ci-ok` fails); a saved assistant key is reused only for the same provider and
-  base URL; replay accepts one statement per text and runs in read-only transactions; HSTS on the SPA pages.
-- Files: `.github/workflows/ci.yml`, `qopt-api/.../settings/ModelSettingsService.java`,
-  `qopt-replay/.../{Workloads,workload/JdbcRunExecutor}.java`, tests, `qopt-web/nginx/security-headers.conf`,
-  `docs/api/openapi.yaml`, `schema.gen.ts`, ADR 0054, `docs/backend/deployment.md`.
-- Next (owner): GitHub setting "Require approval for all external contributors"; OTP for the Keycloak administrator (the admin console
-  stays public: the owner signs in from changing addresses). Open: `docker.sock` in qopt-worker (root on the VM) as an accepted risk; dev npm dependencies.
+## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
+- Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
+  Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
+  suggestions: 9 accepted, median speedup 56.15x, 9/9 faster again in the independent replay, 0 harmful; without
+  the gate (B2) 2/20 harmful (date-range indexes). 7 refused (masked LIMIT literal), 1 failed (`@BatchSize` on a
+  `count(*)` child). T4 rerun: full scan INCONCLUSIVE twice (CV > 10%), N+1 IMPROVES (0.672).
+- Files: `docs/experiments/evaluation/` (PROTOCOL, ground truth, injected code, scripts, results, figures, README),
+  `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
+- Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
+  advice for aggregate children.
