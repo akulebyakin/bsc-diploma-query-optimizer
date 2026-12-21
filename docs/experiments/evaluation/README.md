@@ -82,8 +82,46 @@ read with the limitations below; the strongest is that the defects were written 
   `results/exp1/<app>/<run>/labels.tsv`.
 
 ## Experiments 2 and 3: speedup and harmful share (KPI2, KPI3)
-Status: running (`scripts/verify.sh`); this section is completed from `results/summary.md` when all 20 suggestions
-are verified.
+- **Research question.** Do the suggestions the verification gate accepts make the replayed workload faster, and
+  does the gate keep harmful suggestions out?
+- **Hypothesis.** KPI2: median speedup of accepted suggestions >= 2x. KPI3: harmful share <= 5% (harmful = lower
+  95% bound of after/before above 1.05 in the independent replay).
+- **Setup.** All 20 suggestions of Experiment 1 (14 indexes, 6 `@BatchSize`). Exp. 2: replay on the snapshot copy,
+  20 runs per variant (40 more after INCONCLUSIVE). Exp. 3: a second, independent replay with 20 runs. P = accepted
+  by the gate (IMPROVES); B2 = every suggestion without the gate. Full table: `results/summary.md`.
+
+### Results
+| Group | Suggestions | Measured | Median speedup | Range | Exp. 3: faster | no clear effect | harmful | no measurement |
+|---|---|---|---|---|---|---|---|---|
+| P: accepted by the gate | 9 | 9 | **56.15x** | 7.99x-204.46x | 9 | 0 | **0** | 0 |
+| B2: every suggestion | 20 | 12 | 24.50x | 0.70x-204.46x | 9 | 1 | **2** | 8 |
+
+Exp. 2 verdicts: IMPROVES 9, DEGRADES 2, INCONCLUSIVE 1, FAILED 1, REFUSED 7.
+
+![Ratio after/before per suggestion](results/figures/exp2-3-ratios.png)
+![Independent replay outcome](results/figures/exp3-outcomes.png)
+
+| Case | Suggestion | Result |
+|---|---|---|
+| Harmful, blocked | PetClinic #9 index `visits(visit_date)` | ratio 1.435, again 1.405 in Exp. 3 |
+| Harmful, blocked | JHipster #29 index `operation(date)` | ratio 1.400, again 1.368 in Exp. 3 |
+| No clear effect | RealWorld #19 index `comments(created_at)` | ratio 1.097, CV 11.3% |
+| Failed | PetClinic #7 `@BatchSize` on a `count(*)` child | batched variant reads other rows |
+| Refused (7) | 5 `@BatchSize`, 2 indexes in RealWorld/JHipster | a `LIMIT`/`FETCH` literal masked by the collector cannot be restored |
+
+### Interpretation
+- KPI2 met: median 56.15x >= 2x; every accepted suggestion was faster again in the independent replay (9/9).
+- KPI3 met for P: 0/9 harmful. Without the gate (B2) 2/20 = 10% would be harmful, above the 5% limit: both are
+  indexes for wide date-range queries, where an index scan reads more pages than the sequential scan.
+
+### Limitations
+- 8 of 20 suggestions could not be measured (7 refused, 1 failed); the gate is silent on them, so the platform
+  cannot claim a benefit there. The refusal comes from literal masking in the collector, the failure shows that
+  the `@BatchSize` advice is wrong for aggregate child queries (`count(*)` per parent).
+- Many Exp. 3 verdicts are INCONCLUSIVE only because the baseline CV is just above 10% (ADR 0006) while their
+  intervals lie far below 1; the class "faster" uses the interval.
+- Replay measures database time on a copy, not end-to-end latency under concurrent load. B3 (LLM suggestions) was
+  not part of this run.
 
 ## Candidate applications
 Checked on 2026-12-21 through the GitHub API and the build files of each default branch.

@@ -38,13 +38,30 @@ Injected: platform 31/31, B1 17/31. Natural: platform 13/13, B1 10/13.
 | PetClinic | 6 | N_PLUS_ONE_FIX | `@BatchSize(size = 64)` | IMPROVES | 0.125 (0.117-0.134) | 329.4 / 41.0 | 5.1% | INCONCLUSIVE | 0.127 (0.114-0.140) | faster |
 | PetClinic | 7 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | FAILED | - (---) | - / - | -% | FAILED | - (---) | no measurement |
 | PetClinic | 8 | CREATE_INDEX | `CREATE INDEX "qopt_owners_last_name_pattern_idx" ON "public"."owners" ("last_name" text_pattern_ops)` | IMPROVES | 0.028 (0.025-0.030) | 2070.9 / 58.5 | 9.3% | INCONCLUSIVE | 0.023 (0.021-0.025) | faster |
+| PetClinic | 9 | CREATE_INDEX | `CREATE INDEX "qopt_visits_visit_date_idx" ON "public"."visits" ("visit_date")` | DEGRADES | 1.435 (1.355-1.520) | 3634.5 / 5500.0 | 7.6% | INCONCLUSIVE | 1.405 (1.321-1.494) | harmful |
+| PetClinic | 10 | CREATE_INDEX | `CREATE INDEX "qopt_owners_telephone_idx" ON "public"."owners" ("telephone")` | IMPROVES | 0.018 (0.017-0.019) | 2661.2 / 47.8 | 7.0% | INCONCLUSIVE | 0.017 (0.015-0.018) | faster |
+| RealWorld | 11 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| RealWorld | 12 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| RealWorld | 13 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| RealWorld | 14 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| RealWorld | 19 | CREATE_INDEX | `CREATE INDEX "qopt_comments_created_at_idx" ON "public"."comments" ("created_at")` | INCONCLUSIVE | 1.097 (1.043-1.155) | 1074.2 / 1183.9 | 11.3% | INCONCLUSIVE | 1.080 (0.978-1.192) | no clear effect |
+| RealWorld | 20 | CREATE_INDEX | `CREATE INDEX "qopt_comments_article_id_idx" ON "public"."comments" ("article_id")` | IMPROVES | 0.008 (0.008-0.009) | 5862.6 / 47.5 | 5.9% | IMPROVES | 0.009 (0.008-0.010) | faster |
+| RealWorld | 21 | CREATE_INDEX | `CREATE INDEX "qopt_articles_created_at_idx" ON "public"."articles" ("created_at")` | IMPROVES | 0.014 (0.013-0.015) | 2580.4 / 36.7 | 7.0% | IMPROVES | 0.015 (0.013-0.016) | faster |
+| RealWorld | 22 | CREATE_INDEX | `CREATE INDEX "qopt_articles_slug_idx" ON "public"."articles" ("slug")` | IMPROVES | 0.013 (0.013-0.014) | 4039.9 / 54.3 | 6.1% | INCONCLUSIVE | 0.015 (0.014-0.016) | faster |
+| RealWorld | 23 | CREATE_INDEX | `CREATE INDEX "qopt_articles_tags_tag_id_idx" ON "public"."articles_tags" ("tag_id")` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| RealWorld | 24 | CREATE_INDEX | `CREATE INDEX "qopt_article_favorites_user_id_idx" ON "public"."article_favorites" ("user_id")` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| RealWorld | 25 | CREATE_INDEX | `CREATE INDEX "qopt_users_name_idx" ON "public"."users" ("name")` | IMPROVES | 0.106 (0.095-0.119) | 517.6 / 52.8 | 9.0% | INCONCLUSIVE | 0.089 (0.083-0.097) | faster |
+| RealWorld | 26 | CREATE_INDEX | `CREATE INDEX "qopt_users_email_idx" ON "public"."users" ("email")` | IMPROVES | 0.079 (0.073-0.085) | 507.0 / 40.3 | 9.1% | INCONCLUSIVE | 0.082 (0.076-0.088) | faster |
+| JHipster | 27 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| JHipster | 28 | CREATE_INDEX | `CREATE INDEX "qopt_operation_description_idx" ON "public"."operation" ("description")` | IMPROVES | 0.005 (0.004-0.006) | 8387.4 / 40.6 | 4.6% | IMPROVES | 0.005 (0.005-0.005) | faster |
+| JHipster | 29 | CREATE_INDEX | `CREATE INDEX "qopt_operation_date_idx" ON "public"."operation" ("date")` | DEGRADES | 1.400 (1.309-1.497) | 2336.1 / 3174.0 | 9.3% | DEGRADES | 1.368 (1.281-1.461) | harmful |
 
 | Group | Suggestions | Measured | Median speedup (1/ratio) | Range | Exp. 3: faster | no clear effect | harmful | no measurement |
 |---|---|---|---|---|---|---|---|---|
-| P: accepted by the gate (IMPROVES) | 2 | 2 | 22.16x | 7.99x-36.33x | 100% | 0% | 0% | 0% |
-| B2: every suggestion, no gate | 3 | 2 | 22.16x | 7.99x-36.33x | 67% | 0% | 0% | 33% |
+| P: accepted by the gate (IMPROVES) | 9 | 9 | 56.15x | 7.99x-204.46x | 100% | 0% | 0% | 0% |
+| B2: every suggestion, no gate | 20 | 12 | 24.50x | 0.70x-204.46x | 45% | 5% | 10% | 40% |
 
-Exp. 2 verdicts: FAILED 1, IMPROVES 2.
+Exp. 2 verdicts: DEGRADES 2, FAILED 1, IMPROVES 9, INCONCLUSIVE 1, REFUSED 7.
 
-Accepted suggestions whose independent replay was again faster (interval below 0.95): 2/2.
+Accepted suggestions whose independent replay was again faster (interval below 0.95): 9/9.
 

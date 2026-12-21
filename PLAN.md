@@ -32,7 +32,7 @@ Each step: what, why, result, dependencies, done-criterion are in the ADR/issue.
 7. [ ] Recommenders (index, ORM) (E3)
 8. [ ] Verification service: Docker replay, >= 10 runs, CI, verdicts (E4)
 9. [ ] Web UI: problem list, comparison view (E5)
-10. [ ] Experiments 1-3 + usability study (KPI1-KPI4), analysis with confidence intervals and failure cases
+10. [ ] Experiments 1-3 + usability study (KPI1-KPI4), analysis with confidence intervals and failure cases (Exp. 1-3 run 2026-12-21: `docs/experiments/evaluation/`; usability study open)
 11. [ ] Should/Could stories only if time remains
 12. [ ] Reproducibility: README, scripts, seeds, Docker Compose
 13. [ ] Thesis writing (structure: Introduction, Problem, Background, Related Work, Methodology, System Design, Implementation, Experimental Setup, Results, Discussion, Limitations, Conclusion, Future Work; follow official EHU guidelines when they differ)

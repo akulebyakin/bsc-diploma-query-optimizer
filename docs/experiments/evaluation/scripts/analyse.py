@@ -134,6 +134,7 @@ def figures(rows, per_app, sv):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    import matplotlib.patches
     figdir = os.path.join(ROOT, "results", "figures")
     os.makedirs(figdir, exist_ok=True)
     blue, orange, grey, ink, ink2 = "#257de0", "#f47230", "#9c9c9c", "#191919", "#666666"
@@ -212,6 +213,34 @@ def figures(rows, per_app, sv):
                      loc="left")
         fig.tight_layout()
         fig.savefig(os.path.join(figdir, "exp2-3-ratios.png"))
+        plt.close(fig)
+
+    # Figure 4: outcome of the independent replay (Exp. 3) for P and B2, share of suggestions
+    if sv:
+        groups = [("B2: every suggestion\n(no gate)", sv),
+                  ("P: accepted\nby the gate", [s for s in sv if s["exp2_verdict"] == "IMPROVES"])]
+        classes = [("faster", blue), ("no clear effect", grey), ("harmful", orange), ("no measurement", "#dddddd")]
+        fig, ax = plt.subplots(figsize=(7.2, 2.4), dpi=200)
+        for i, (name, g) in enumerate(groups):
+            left = 0
+            cls = [classify(s["exp3_lo"], s["exp3_hi"]) for s in g]
+            for c, col in classes:
+                n = cls.count(c)
+                if n:
+                    share = n / len(g)
+                    ax.barh(i, share, left=left, color=col, edgecolor="white", linewidth=2, height=0.6)
+                    ax.text(left + share / 2, i, str(n), ha="center", va="center", fontsize=9,
+                            color="white" if col in (blue, orange) else ink)
+                    left += share
+        ax.set_yticks([0, 1], [g[0] for g in groups])
+        ax.set_xlim(0, 1)
+        ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+        handles = [matplotlib.patches.Patch(color=col, label=c) for c, col in classes]
+        ax.legend(handles=handles, frameon=False, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.25), fontsize=8)
+        ax.set_title("Experiment 3: independent replay of each suggestion (count in bar)", color=ink, fontsize=11,
+                     loc="left")
+        fig.tight_layout()
+        fig.savefig(os.path.join(figdir, "exp3-outcomes.png"))
         plt.close(fig)
 
 

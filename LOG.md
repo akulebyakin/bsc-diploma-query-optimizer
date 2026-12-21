@@ -1944,3 +1944,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (link in section 9), `LOG.md`.
 - Next: owner runs 5 sessions (at least one tech lead); then fill section 9.7 from the workbook and record the design
   changes in section 10.
+
+## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
+- Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
+  Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
+  suggestions: 9 accepted, median speedup 56.15x, 9/9 faster again in the independent replay, 0 harmful; without
+  the gate (B2) 2/20 harmful (date-range indexes). 7 refused (masked LIMIT literal), 1 failed (`@BatchSize` on a
+  `count(*)` child). T4 rerun: full scan INCONCLUSIVE twice (CV > 10%), N+1 IMPROVES (0.672).
+- Files: `docs/experiments/evaluation/` (PROTOCOL, ground truth, injected code, scripts, results, figures, README),
+  `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
+- Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
+  advice for aggregate children.
+
