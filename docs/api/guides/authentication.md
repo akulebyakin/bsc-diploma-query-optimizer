@@ -103,6 +103,8 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | Operation | Method and path | Guest | DEVELOPER | TECH_LEAD | DBA | ADMINISTRATOR |
 |---|---|---|---|---|---|---|
 | `getSession` | `GET /session` | yes | yes | yes | yes | yes |
+| `getProfile` | `GET /profile` | - | yes | yes | yes | yes |
+| `updateProfile` | `PATCH /profile` | - | yes | yes | yes | yes |
 | `listProjects` | `GET /projects` | - | yes | yes | yes | yes |
 | `registerProject` | `POST /projects` | - | - | - | - | yes |
 | `getProject` | `GET /projects/{projectId}` | - | yes | yes | yes | yes |

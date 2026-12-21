@@ -74,6 +74,12 @@ public class AccessProbeController {
         return "ASK_ASSISTANT";
     }
 
+    @Allowed(Action.MANAGE_OWN_PROFILE)
+    @GetMapping("/MANAGE_OWN_PROFILE")
+    public String manageOwnProfile() {
+        return "MANAGE_OWN_PROFILE";
+    }
+
     @Allowed(Action.CONFIGURE_ASSISTANT)
     @GetMapping("/CONFIGURE_ASSISTANT")
     public String configureAssistant() {

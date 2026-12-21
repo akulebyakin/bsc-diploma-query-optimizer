@@ -37,6 +37,9 @@ public enum Action {
     MANAGE_USERS(roles(PlatformRole.ADMINISTRATOR)),
     /** The query tuning assistant: every role that may read problems may ask about them (ADR 0046). */
     ASK_ASSISTANT(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA, PlatformRole.ADMINISTRATOR)),
+    /** The own profile page: read the own account and change the own name ({@code getProfile}, {@code updateProfile}). */
+    MANAGE_OWN_PROFILE(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA,
+            PlatformRole.ADMINISTRATOR)),
     /** Models, providers and keys of the assistant ({@code getAssistantSettings} and the other settings, ADR 0054). */
     CONFIGURE_ASSISTANT(roles(PlatformRole.ADMINISTRATOR)),
     /** {@code startAnalysis}: administrator or the experiment script client (contract). */

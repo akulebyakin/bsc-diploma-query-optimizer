@@ -11,6 +11,8 @@ import type {
   AssistantModelRequest,
   AssistantSettings,
   CurrentUser,
+  Profile,
+  ProfileUpdate,
   DecisionRequest,
   LiveIngest,
   ProblemDetail,
@@ -145,6 +147,19 @@ async function readJson(request: Request): Promise<unknown> {
 }
 
 const maskEmail = (email: string) => `${email.slice(0, 1)}***@${email.split('@')[1] ?? ''}`;
+
+/** Masked name as the database function mask_full_name writes it: "Nina van New" -> "N. v. N.". */
+function maskName(fullName: string): string {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .map((p) => `${p[0] ?? ''}.`)
+    .join(' ');
+}
+
+function toProfile(u: MockUser): Profile {
+  return { id: u.id, fullName: u.fullName, email: u.email, roles: u.roles, lastSignInAt: u.lastSignInAt };
+}
 
 function toUser(u: MockUser, viewer: MockUser): User {
   return {
@@ -338,6 +353,27 @@ export const handlers = [
     await latency();
     const user = currentUser();
     return user ? HttpResponse.json(toCurrentUser(user)) : new HttpResponse(null, { status: 204 });
+  }),
+  http.get(api('/profile'), async () => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    return HttpResponse.json(toProfile(g.user));
+  }),
+  http.patch(api('/profile'), async ({ request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const body = (await readJson(request)) as Partial<ProfileUpdate> | undefined;
+    const fullName = body?.fullName?.trim().replace(/\s+/g, ' ') ?? '';
+    if (!fullName || fullName.length > 200)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'fullName', code: fullName ? 'FORMAT' : 'REQUIRED' }],
+      });
+    g.user.fullName = fullName;
+    g.user.displayName = maskName(fullName);
+    return HttpResponse.json(toProfile(g.user));
   }),
 
   // ---- projects ----
@@ -965,11 +1001,10 @@ export const handlers = [
       return problem(409, { code: 'EMAIL_TAKEN' });
     if (!body.roles.length || body.temporaryPassword.length < 12 || !body.fullName.trim())
       return problem(422, { code: 'VALIDATION_FAILED' });
-    const parts = body.fullName.trim().split(/\s+/);
     const user: MockUser = {
       id: nextId(),
       fullName: body.fullName.trim(),
-      displayName: parts.map((p) => `${p[0] ?? ''}.`).join(' '),
+      displayName: maskName(body.fullName),
       email: body.email.trim(),
       roles: body.roles,
       active: true,
