@@ -1,11 +1,12 @@
 # Accessibility report (issue #63, NFR7)
 
-Checks of the implementation against the checklist of the UX specification, section 12 (WCAG 2.2 AA). The user
-interface is the React single page application `qopt-web` (ADR 0011); its checks are in section 1 and run in
-`npm run verify` and in CI. Sections 2 to 4 and 6 to 8 record the first pass (23-24 Nov 2026) on the earlier
-server-rendered pages, which ADR 0011 retired; section 5 is the design review in Figma. The Java test of that pass
-was removed on 25 Nov 2026, so its results are a record of the faults found then, not evidence about `qopt-web`.
-This report separates what was checked and how from what was not checked.
+Checks against the UX specification section 12 (WCAG 2.2 AA).
+
+| Section | What | Evidence for `qopt-web`? |
+|---|---|---|
+| 1, 1.1 | current checks of the React SPA (`npm run verify`, CI) | yes |
+| 2-4, 6-8 | first pass, 23-24 Nov 2026, on the server-rendered pages retired by ADR 0011 (test removed, ADR 0015) | no, record of faults found then |
+| 5 | design review in Figma page 07 | design |
 
 ## 1. Current checks in `qopt-web`
 
@@ -64,28 +65,24 @@ not speech.
 | Modes | Light and Dark (`prefers-color-scheme`) for the automated check; Light for the other checks |
 | Screen reader | not used in this pass (see section 7) |
 
-The browser asked for every page, style sheet, script, font and partial page update; the test answered with
-MockMvc, so the real templates, CSS and JavaScript ran, without a database.
-
-Since the motion of section 6.7 (24 Nov 2026), every screen check first waits until the entrance transitions have
-finished, so contrast, focus and geometry are checked in the resting state.
-
-A negative control (`engineFindsKnownFaults`) checks a page with an image without alternative text, a field without a
-label and text with low contrast; the engine reports all three. Every screen check also asserts that more than 50
-rule results came back, so "no violations" means the rules ran.
+| Method note | |
+|---|---|
+| Serving | MockMvc answered every request, so real templates, CSS and JS ran without a database |
+| Motion | each check waited for entrance transitions to end (resting state) |
+| Negative control | `engineFindsKnownFaults`: missing alt text, unlabelled field, low contrast all reported; each check also asserts > 50 rule results |
 
 ## 3. Automated check (row 25, NFR7)
 
 **Result: 0 violations on all 8 screen states in both modes (16 runs).**
 
-The first correct run found two real violations, both fixed in this issue:
+Two real violations found on the first run, both fixed:
 
 | Rule | Screen | Cause | Fix |
 |---|---|---|---|
 | `input_autocomplete_valid` | SCR-01 | `type="email"` together with `autocomplete="username"` | field is `type="text" inputmode="email" autocomplete="username"`; the e-mail check (V-02) also applies to `inputmode="email"` |
 | `aria_form_label_unique` | SCR-07 (every page with a form) | the sign-out form in the sidebar and the page form had no distinct names | every form has its own `aria-label` (Sign out, Verify suggestion, Filters, Register project, ...) |
 
-The engine also lists "potential violations" that need a person to decide. Each kind was reviewed:
+"Potential violations" (need a person) reviewed:
 
 | Rule | Count (16 runs) | Where | Decision |
 |---|---|---|---|
@@ -118,28 +115,16 @@ in `docs/ux/ui/scr-05-keyboard-walkthrough.txt` (issue #60).
 
 ## 5. Design review in Figma (page 07)
 
-Page 07 "Accessibility" of the Figma file holds one board per screen (SCR-01 default, SCR-05 with the detail pane,
-SCR-07 prefilled, SCR-09 tech lead view): a copy of the page 05 frame with numbered focus stops in document order,
-landmarks, heading levels and text alternatives, and a notes panel with accessible names, target sizes and other
-rules. Images: `docs/ux/figma/accessibility/`.
+Page 07 holds one board per screen (SCR-01, SCR-05 with pane, SCR-07, SCR-09 tech lead): numbered focus stops,
+landmarks, heading levels, text alternatives and a notes panel. Images: `docs/ux/figma/accessibility/`.
 
-- **Contrast of the frames:** every visible text layer of the four frames and of their Dark previews (9 frames, 10 to
-  77 text layers each) was measured in Figma against the nearest filled background, with the `Color` variables
-  resolved in the frame's mode. Lowest ratio 5.30:1 (Light) and 5.89:1 (Dark); no layer under 4.5:1, so no token had
-  to change.
-- **Muted text on the selected background (24 Nov 2026):** the token pair `color.text.muted` on `color.nav.active-bg`
-  would be 4.47:1 in Light (4.90:1 in Dark). A script over page 05 found no muted text layer on that background (81
-  muted layers checked); the selected problem row uses `color.text.secondary` (6.65:1 Light, 6.62:1 Dark). The build
-  also maps muted text to secondary inside `.is-selected` and `[aria-current="page"]`, so the pair cannot appear.
-- **Boards updated (24 Nov 2026):** the SCR-05, SCR-07 and SCR-09 boards show a Tech lead, so the Administration
-  link is no longer drawn in their sidebars (section 3.3) and their focus stops after Project settings move up by one;
-  page 07 also holds the whole checklist of section 12 as a board.
-- **Found while annotating, fixed in the build:** the sidebar was a complementary landmark named "Main", easy to
-  confuse with the `main` landmark for screen reader users; it is now named "Sidebar" (`structureOfEveryScreen`
-  checks it).
-- **Differences between frames and build, noted on the boards:** the build has focusable breadcrumb links on SCR-07
-  and SCR-09, and on SCR-09 the details summaries of the left column come before Accept and Reject; the SCR-07 frame
-  shows a Copy button on the change block that the build does not have.
+| Item | Result |
+|---|---|
+| Text contrast | 9 frames (Light + Dark), every text layer vs nearest background: lowest 5.30:1 Light, 5.89:1 Dark; no token changed |
+| Muted text on selected background | pair would be 4.47:1 Light; none of 81 muted layers sits on it (selected row uses `color.text.secondary`, 6.65:1); build maps muted → secondary in `.is-selected`, `[aria-current="page"]` |
+| Boards (24 Nov) | tech lead boards drop the Administration stop; whole section 12 checklist added as a board |
+| Fixed in the build | sidebar landmark renamed "Main" → "Sidebar" |
+| Frame vs build | build has focusable breadcrumbs on SCR-07, SCR-09; SCR-09 details summaries come before Accept/Reject; SCR-07 frame shows a Copy button the build lacks |
 
 ## 6. Result per checklist row in the earlier pass (section 12)
 

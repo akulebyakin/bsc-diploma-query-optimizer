@@ -1966,3 +1966,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   Keycloak): prose turned into tables, an observability flow diagram, stale statements corrected; section numbers kept
   because code and workflows cite them.
 - Next: `docs/ux`, `docs/database`, `docs/api`, module READMEs, the remaining sections.
+
+## 2026-12-21 - review role (repository cleanup, part 3: UX)
+- Done: `docs/ux/` specification (scope, other screens, grid, prototype rules, usability method and metrics), `figma.md`
+  and the accessibility report turned from prose into tables; section numbers and IDs unchanged. The PDF export was
+  not regenerated (content unchanged).
+- Next: `docs/database`, `docs/api`, module READMEs, the remaining sections.
