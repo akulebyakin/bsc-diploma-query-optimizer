@@ -1,23 +1,17 @@
 # 06. Defect log
 
-One row per defect. Sources: the PetClinic system test of 2026-11-27 (E2E-1 to E2E-7,
-[report section 6](../e2e-petclinic-2026-11-27/README.md#6-defects-and-observations)), the defects already recorded in
-[`strategy.md` section 9](../strategy.md#9-real-defects-found-by-the-tests), and the defects found in this session
-(cycle 1, 2026-12-03). Nothing is added without evidence; observations that are not defects are listed at the end.
-`scripts/testing/qa-metrics.py` reads the table below; keep its columns.
+Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-27/README.md#6-defects-and-observations)),
+[`strategy.md` §9](../strategy.md#9-real-defects-found-by-the-tests), cycle 1 (2026-12-03). Every row has evidence.
+`scripts/testing/qa-metrics.py` reads the log table: keep its columns.
 
 ## Fields
-- **Severity**: Critical = a Must scenario is blocked or a result is wrong, no workaround; Major = a Must or NFR
-  feature fails for a common case, or a quality gate blocks the pipeline; Minor = wrong message, rare edge case or a
-  Should feature; Trivial = cosmetic.
-- **Type**: product (code or configuration that ships), test (a defect in a test or test data), environment (runner,
-  secret, external service, base image, the test host), documentation (a specification that contradicts the system).
-- **Stage**: where it was found. `pre-merge` = by the automated suite or static analysis of the branch before it was
-  merged; `post-merge` = by CI on `main` (SonarQube on `main`, nightly jobs); `system` = by the manual system test;
-  `production` = by a user (none so far).
-- **Risk**: the risk of [01-test-plan.md](01-test-plan.md) section 6 the defect belongs to.
-- **Retest**: result of the retest in cycle 2 ([05](05-execution-report.md) section 6); `-` for defects closed before
-  this session that cycle 2 covers only by regression.
+| Field | Values |
+|---|---|
+| Severity | Critical: Must scenario blocked or wrong result, no workaround · Major: Must/NFR fails for a common case or a gate blocks · Minor: wrong message, rare case, Should feature · Trivial: cosmetic |
+| Type | product · test · environment (runner, secret, base image, host) · documentation (spec contradicts system) |
+| Stage | `pre-merge` (suite or static analysis of the branch) · `post-merge` (CI on `main`) · `system` (manual system test) · `production` (none) |
+| Risk | risk id of [01](01-test-plan.md) §6 |
+| Retest | cycle-2 result ([05](05-execution-report.md) §6); `-` = closed earlier, covered by regression |
 
 ## Log
 
@@ -51,69 +45,19 @@ One row per defect. Sources: the PetClinic system test of 2026-11-27 (E2E-1 to E
 | DEF-26 | Verification progress says "1 verification ahead" for the next job in the queue: the SPA prints `queuePosition` (1 = next, contract) as the number of jobs ahead | Minor | product | R12 | 2026-12-03, cycle 2 | SC2 walkthrough ([09](09-exploratory-and-heuristic.md), screenshot `h05-progress.png`) | system | Closed | d945579 (this branch) | PASS (`VerificationPage.test.tsx`; the stack not rerun after the fix) |
 
 ## Details of the defects found in this session
+| Id | Cause | Fix / state |
+|---|---|---|
+| DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
+| DEF-19 | id of `INSERT ... RETURNING id` unboxed from `Long` | `Objects.requireNonNull`; not reproducible (PostgreSQL always returns it) |
+| DEF-20 | references of SCR-07/SCR-09 made 2026-11-24, screens changed by PRs 227, 245 ([diagnosis](evidence/cycle-1/ci-main-diagnosis.txt)) | 14 references remade in the Playwright container; 42 of 42 pass ([log](evidence/cycle-2/visual-snapshots.txt)) |
+| DEF-21 | base image packages | owner's; Alpine patched and CVE-2026-54428 accepted to 2027-02-28 (PR 261); `image-scan` green 2026-12-06 |
+| DEF-22 | empty secret | key set 2026-12-07; Dependency-Check now runs and fails on CVSS ≥ 7.0 findings (not triaged) |
+| DEF-23 | runner's SonarQube down | recovered on the next nightly |
+| DEF-24 | spec 5.8 and `status-lifecycle.mmd` offer cancel for RUNNING; API answers 409 `VERIFICATION_NOT_CANCELLABLE` | system consistent; spec belongs to the writing role |
+| DEF-25 | `mktemp -d` under `/var/folders` not shared with colima; `$HOME` is mode 750, unreadable by uid 10001 → 422 `SNAPSHOT_NOT_IN_FOLDER` | runs on Linux in CI job `system` |
+| DEF-26 | SPA printed `queuePosition` (1 = next) as "jobs ahead"; tests encoded the same reading | shows position − 1; tests for positions 1, 2, 3 |
 
-**DEF-18.** SonarQube (gate `qopt-overall`, reliability rating C, 3 bugs) failed the `java` job of the nightly run
-47006614567 on `main` (6a38ace). Rule java:S5998 at `AssistantAnswer.java:131`: the pattern `'(?:[^']|'')*'` that
-blanks string literals before the check for writing keywords recurses once per character. The new test
-`AssistantAnswerTest.aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` failed with
-`java.lang.StackOverflowError` on the unchanged code (a 9,940-character literal, below `MAX_SQL` = 10,000) and passes
-with possessive quantifiers `'(?:[^']++|'')*+'`. While this work ran, PR 258 fixed the same three findings on
-`main` with `'(?:[^']|'')*+'` (b03bcc0); in the merge of `main` into this branch that version was kept, and the test
-of this branch (one run of 9,940 characters, unlike the shorter runs of the test of PR 258) passes with it. Severity Minor: the assistant (US3.4, Should) is off by default; a
-long answer would fail the assistant step of one analysis. The fix also keeps a writing keyword after a long literal
-detectable (second assertion of the test).
-
-**DEF-19.** Same run, rule java:S2259 at `AssistantRepository.java:53` and `:63`: the id of `INSERT ... RETURNING id`
-is a `Long` that is unboxed on return. PostgreSQL always returns the id, so the defect cannot be reproduced; the fix
-(`Objects.requireNonNull` with a message) turns a theoretical `NullPointerException` into a clear error. No new test;
-`AssistantIT` covers the path.
-
-**DEF-20.** The nightly step "Adaptive UI on 11 emulated devices" fails 14 visual comparisons: SCR-07 Verify
-suggestion, SCR-09 Verification result and SCR-09 Decision, Light and Dark, on iphone-15 and ipad, and SCR-07 on
-desktop-1440 ("Expected an image 393px by 1255px, received 393px by 1435px";
-[evidence/cycle-1/ci-main-diagnosis.txt](evidence/cycle-1/ci-main-diagnosis.txt)). The reference images were made on
-2026-11-24 (fe29a17); the Verify form and the result page changed since (scenario select, PR 245; workload text,
-PR 227). The nightly runs of 2026-11-28 and 2026-11-29 passed. A test defect: the product changed as intended, the
-references did not. The same 14 comparisons failed, and the other 28 passed, when the suite ran in the Playwright
-container on this arm64 host against the same references, so the CI (x64) and this host render within the 1 %
-threshold; the 14 references were remade there (`--update-snapshots=changed`) and the suite then passed 42 of 42
-([evidence/cycle-2/visual-snapshots.txt](evidence/cycle-2/visual-snapshots.txt)).
-
-**DEF-21, DEF-22.** Not fixable in the repository within the rules of this work (base images and repository secrets
-belong to the owner). They make `main` red independently of the code.
-
-*Update 2026-12-05.* After cycle 2, `main` patched the Alpine packages of the runtime images and accepted
-CVE-2026-54428 in `.trivyignore.yaml` until 2027-02-28 (PR 261, commits f240526 and 2ced2dc; merged into this branch).
-The table keeps the state of cycle 2; DEF-21 is not retested here, because `image-scan` runs only on `main` and the
-nightly schedule.
-
-*Update 2026-12-07.* The table still keeps the state of cycle 2. DEF-21: `image-scan` passed in the nightly run
-47639759288 on `main` (2026-12-06, a974747). DEF-22: the secret `NVD_API_KEY` is set (2026-12-07); in the nightly
-run 47814542451 (2026-12-07) Dependency-Check completes and fails on dependencies with CVSS 7.0 or higher, so the
-environment cause is gone and the findings themselves are open (not triaged). DEF-24 and DEF-25 are unchanged.
-
-**DEF-24.** Found while drawing the state-transition table of the verification job: `CancelVerificationButton`
-renders only for QUEUED, `cancelVerification` answers 409 `VERIFICATION_NOT_CANCELLABLE` for a started job, and the
-reference data describe CANCELLED as "cancelled by a user while it was queued; never started". The UX specification
-(section 5.8, Running row; `docs/ux/diagrams/status-lifecycle.mmd`) still offers cancelling a running job. The system
-is consistent; the specification is not. `docs/ux` belongs to the writing role, so this work does not change it.
-
-**DEF-25.** The system test failed in cycle 1 on this host with `POST /projects/1/snapshots` → 422
-`SNAPSHOT_NOT_IN_FOLDER`. A rerun gave the same result; a second rerun with `TMPDIR` under `$HOME` too, because
-`/Users/andrei` has mode 750 inside the colima VM. The CI job `system` runs the same script on Linux, where it
-passed on `main` in the nightly run 47006614567 (failed jobs of that run: java, web, image-scan, dependency-scan).
-Changing the permissions of the home folder was not an option (a security setting of the owner's machine).
-
-**DEF-26.** Found in the SC2 walkthrough on the compose stack: right after the start, with no other job in the
-queue, the progress page said "Waiting for a free worker. 1 verification ahead." The contract defines
-`queuePosition` as "position in the worker queue of all projects, 1 = next", and `qopt-api` computes it as the
-number of earlier queued jobs plus one; `VerificationProgress.tsx` printed the position itself. The component tests
-encoded the same reading (position 1 asserted as "1 verification ahead"). Fix: the page shows position − 1 jobs
-ahead; the tests now expect "0 verifications ahead." for position 1 and "2 verifications ahead." for position 3, and
-a new test checks position 2 → "1 verification ahead." (which the old code rendered as "2 verifications ahead.").
-
-**DEF-23.** Recorded as an environment defect because it made two runs on `main` red without a code cause; the next
-nightly run reached the gate, so the runner recovered.
+The table above keeps the state of cycle 2; later updates are in the last column here.
 
 ## Observations that are not defects
 - The first state-changing call of a new script client without the `XSRF-TOKEN` cookie answers 403 `FORBIDDEN` without

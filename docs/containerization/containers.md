@@ -15,12 +15,9 @@ Images: [`images.md`](images.md). Variables: [`env-vars.md`](env-vars.md). Measu
 
 ## 1. Platform services
 
-- Memory and CPU are limits (`deploy.resources.limits`), the same in the local and the production file.
-- CPU limits are caps, not reservations: their sum (13 CPUs locally, 12 in production without the local proxy) is
-  larger than a 4-core host on purpose; they stop one container from taking every core (for example Keycloak or a JVM
-  during start-up) but do not reserve cores for the replay container.
-- "Published" means on the host, always `127.0.0.1` locally; production publishes nothing and Coolify's Traefik is the
-  only entry.
+Memory and CPU are `deploy.resources.limits`, equal in both files. CPU limits are caps, not reservations (sum 13
+locally, 12 in production, on purpose larger than 4 cores). "Published" = on the host, always `127.0.0.1`; production
+publishes nothing (Coolify's Traefik is the only entry).
 
 | Service | Role | Ports (container) | Published locally | Volumes | Health check | Memory | CPU | Stop grace |
 |---|---|---|---|---|---|---|---|---|
@@ -36,17 +33,13 @@ Images: [`images.md`](images.md). Variables: [`env-vars.md`](env-vars.md). Measu
 | `proxy` (local only) | Traefik v3.6 as a stand-in for Coolify's Traefik: same path rules on one origin | 8088 | `127.0.0.1:${QOPT_HTTP_PORT:-8088}` | Docker socket read-only (labels) | `traefik healthcheck --ping` | 256M | 1.0 | 10 s (default) |
 | replay container (per job) | `postgres:18.0` started by `qopt-worker` for one verification, removed afterwards | random | on the Docker host's gateway, for the worker | none | Testcontainers wait strategy | `QOPT_REPLAY_MEMORY` (1GB) | `QOPT_REPLAY_CPUS` (2.0) | removed by the worker |
 
-Production differences (`deploy/compose.prod.yml`):
-
-- images `ghcr.io/akulebyakin/qopt-<module>:${IMAGE_TAG}` and no `build`; no published ports;
-- Traefik labels with `Host(...)` rules and TLS, and `traefik.docker.network` (section 2);
-- host-specific values required, except `QOPT_SNAPSHOT_HOST_DIR` (default `/srv/qopt/snapshots`: Coolify 4.7.10
-  refuses `${VAR:?}` in a volume source);
-- replay limits fixed to `1GB` and `2.0` instead of variables;
-- the two database role files are mounted as the directories `deploy/db-init/initdb` and `deploy/db-init/sql` (the
-  SQL file is a copy of `docs/database/sql/01_roles.sql`, kept equal by `scripts/checks/check-deploy-copies.sh` in
-  `ci`); directories because Coolify fails on a newly added single-file mount
-  ([`deployment.md`](../backend/deployment.md) sections 8 and 11.8).
+| Production difference (`deploy/compose.prod.yml`) | Why |
+|---|---|
+| images `ghcr.io/akulebyakin/qopt-<module>:${IMAGE_TAG}`, no `build`, no ports | built by CI |
+| Traefik labels `Host(...)`, TLS, `traefik.docker.network` | section 2 |
+| host values required, except `QOPT_SNAPSHOT_HOST_DIR` (default `/srv/qopt/snapshots`) | Coolify 4.7.10 refuses `${VAR:?}` in a volume source |
+| replay limits fixed `1GB`, `2.0` | |
+| role files mounted as directories `deploy/db-init/initdb`, `deploy/db-init/sql` (copy kept equal by `scripts/checks/check-deploy-copies.sh`) | Coolify fails on a new single-file mount ([`deployment.md`](../backend/deployment.md) 8, 11.8) |
 
 ## 2. Networks
 
@@ -59,23 +52,12 @@ Four named networks in every file (identical definitions, so that `include` merg
 | `data` | `postgres`, `redis`, `qopt-migrate`, `keycloak`, `qopt-api`, `qopt-ingest`, `qopt-worker` | state |
 | `observability` | `prometheus`, `alertmanager`, `grafana`, `loki`, `alloy`, `postgres-exporter`, and the scraped `qopt-api`, `qopt-ingest`, `qopt-worker`, `postgres` | metrics and logs |
 
-Effect: `qopt-web` and the proxy cannot reach PostgreSQL, Redis or Kafka; Kafka is reachable only from the three
-services; the observability containers see only the management ports of the services and PostgreSQL. The local
-Traefik is told to use `frontend` (`--providers.docker.network`), because the routed services sit on several networks.
-
-**No network is `internal:`.** A container that is only on an internal network cannot publish a port (checked on
-2026-12-03 with Docker 29.9.3: a Redis container on an internal network with `127.0.0.1:16379:6379` refused the
-connection), and the local `postgres` publishes a loopback port for `./mvnw` runs and `psql`. Making `data` internal only
-in production would need a second definition of `data`, which the observability `include` does not allow
-(definitions must be identical). The replay containers run on Docker's default bridge, outside these networks;
-`qopt-worker` reaches them through the Docker host's gateway address.
-
-**Coolify (checked on the deployments of 2026-12-07, Coolify 4.7.10; `deployment.md` sections 8 and 11.8).** Coolify
-adds its own network, named after the resource UUID, to every service and connects its Traefik only to that network.
-On the first pipeline deployment (`deploy.yml` run 47737442251) Traefik picked an address on another network: `/api/**`
-and Keycloak timed out although every container was healthy. The five routed services (`keycloak`, `qopt-api`,
-`qopt-ingest`, `qopt-web`, `grafana`) therefore carry the label
-`traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}`; with it the smoke check passes.
+| Rule | Reason |
+|---|---|
+| Isolation | `qopt-web` and the proxy cannot reach PostgreSQL, Redis, Kafka; Kafka only from the three services; observability sees only management ports and PostgreSQL. Local Traefik uses `frontend` (`--providers.docker.network`) |
+| No network is `internal:` | an internal-only container cannot publish a port (checked 2026-12-03, Docker 29.9.3), and local `postgres` publishes a loopback port; an internal `data` only in production would need a second definition, which `include` forbids |
+| Replay containers | Docker's default bridge; `qopt-worker` reaches them via the host gateway |
+| Coolify (4.7.10, 2026-12-07) | adds its own network per resource and connects Traefik only there; on the first deployment (run 47737442251) Traefik picked another network and `/api/**` timed out. Routed services (`keycloak`, `qopt-api`, `qopt-ingest`, `qopt-web`, `grafana`) carry `traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}` |
 
 ## 3. Observability services
 
@@ -96,24 +78,14 @@ Totals: 928 MB memory and 2.5 CPUs as limits.
 
 ## 4. Common settings
 
-- **Logging.** Every service uses the `json-file` driver with rotation at 10 MB and 3 files (`x-logging` anchor), so
-  one container keeps at most 30 MB of logs on the host. Alloy reads the logs through the Docker API, which works with
-  `json-file`. nginx in `qopt-web` writes its access and error logs to stdout and stderr (the base image links both
-  files to `/dev/stdout` and `/dev/stderr`; the image build fails if the links are missing). The Spring Boot services
-  log ECS JSON to stdout.
-- **Shutdown.** `docker compose stop` sends `SIGTERM`, then `SIGKILL` after `stop_grace_period`. Spring Boot shuts down
-  gracefully on `SIGTERM` (`server.shutdown=graceful` is the default since Spring Boot 3.4; no service overrides it),
-  so the Java services have 30 s; PostgreSQL, Kafka and Keycloak have 60 s to flush and close cleanly. nginx and
-  Traefik stop on `SIGTERM` (nginx's image sets `STOPSIGNAL SIGQUIT`, a graceful stop) within the default 10 s.
-  The Java entry point is `java` itself (exec form), so the signal reaches the JVM directly.
-- **Restart.** `unless-stopped` for long-running services; `"no"` for `qopt-migrate`.
-- **Start order.** `depends_on` with conditions: `postgres` healthy → `qopt-migrate` exited 0 and `kafka` healthy →
-  the three services (and `redis`, `keycloak` healthy where needed) → `proxy` after `qopt-web` healthy.
-- **Users.** The Java images run as uid 10001, `qopt-web` as uid 101; `qopt-worker` joins the group of the Docker socket
-  (`group_add: ${DOCKER_GID}`).
-- **`qopt-migrate` has no health check on purpose.** It is a job: it runs the migrations and exits. A health check
-  would never become "healthy" before the process ends; the services wait for `service_completed_successfully`, which
-  is the stronger condition (exit code 0).
+| Setting | Rule |
+|---|---|
+| Logging | `json-file`, rotation 10 MB x 3 (`x-logging`); Alloy reads via the Docker API; nginx logs linked to stdout/stderr (build fails otherwise); Spring services log ECS JSON |
+| Shutdown | `SIGTERM`, then `SIGKILL` after `stop_grace_period`: Java 30 s (graceful shutdown is the Spring Boot default; `java` is PID 1 in exec form), PostgreSQL/Kafka/Keycloak 60 s, nginx (`SIGQUIT`) and Traefik 10 s |
+| Restart | `unless-stopped`; `"no"` for `qopt-migrate` |
+| Start order | `postgres` healthy → `qopt-migrate` exited 0 + `kafka` healthy → services (+ `redis`, `keycloak`) → `proxy` after `qopt-web` |
+| Users | Java uid 10001, `qopt-web` uid 101; `qopt-worker` joins the socket group (`group_add: ${DOCKER_GID}`) |
+| `qopt-migrate` without health check | a job: `service_completed_successfully` (exit 0) is the stronger condition |
 
 ## 5. Debugging `qopt-api` (local only)
 

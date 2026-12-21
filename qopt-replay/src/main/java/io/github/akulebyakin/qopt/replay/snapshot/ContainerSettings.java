@@ -45,10 +45,6 @@ public record ContainerSettings(String image, double cpus, long memoryBytes, lon
         return new ContainerSettings(DEFAULT_IMAGE, 2.0, 2048 * MIB, 256 * MIB, "512MB", Duration.ofMinutes(30));
     }
 
-    public ContainerSettings withImage(String value) {
-        return new ContainerSettings(value, cpus, memoryBytes, shmBytes, sharedBuffers, restoreTimeout);
-    }
-
     /** The pinned digest, e.g. {@code sha256:41fc...}. */
     public String digest() {
         Matcher m = PINNED.matcher(image);

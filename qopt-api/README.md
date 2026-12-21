@@ -1,13 +1,8 @@
 # qopt-api
 
-JSON API of the single page application and of the experiment scripts (ADR 0017): Spring Boot 4 on Java 25 (ADR
-0020), JPA on the platform database (ADR 0016), Problem Details and a contract test against
-`docs/api/openapi.yaml` (ADR 0021), ECS JSON logs with trace IDs and Prometheus metrics (ADR 0023). Step B6 of
-`docs/backend/implementation-plan.md` built the foundation and the first operation, `GET /api/v1/roles`; B7 added
-sign-in through Keycloak as a backend for frontend (ADR 0019), sessions in Redis (ADR 0022), the role matrix and
-`GET /api/v1/session`; B10 added verifications and analyses on demand with Kafka events and Redis caches; B9 problems
-and suggestions; B8 projects and their keys, endpoints, database copies, user administration and the Redis cache of
-the roles.
+JSON API of the SPA and the experiment scripts (ADR 0017): Spring Boot 4, Java 25 (ADR 0020), JPA (ADR 0016),
+Problem Details and a contract test against `docs/api/openapi.yaml` (ADR 0021), ECS logs, trace IDs, Prometheus
+(ADR 0023). Built in steps B6-B10 of `docs/backend/implementation-plan.md`.
 
 ## Packages
 By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforces the rules):
@@ -28,107 +23,62 @@ By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforc
 | `error/` | `ApiExceptionHandler`, `ApiException`, `ProblemFactory`, `FieldErrorCode` |
 | `security/` | `SecurityConfig` (two filter chains, see below), `PlatformOidcUserService` and `PlatformJwtConverter` (identity → platform account), `Roles` (authority names), `Action` (the role matrix of UX spec 3.3) with `@Allowed` and `AccessRules`, `@OpenToGuests`, `CurrentUser`, `PlatformSessions` (end an account's sessions), `KeycloakAdminClient`, `AdminBootstrap`, `ProblemSecurityHandlers` |
 | `session/` | `GET /session`: `web/` (`SessionController`, `dto/CurrentUserInfo`), `service/SessionService` |
+| `assistant/` | AI assistant (ADR 0027, 0046, 0054): conversations, tools, guard, model settings; see [`docs/ai-assistant/`](../docs/ai-assistant/README.md) |
+| `live/` | live ingest telemetry over Server-Sent Events (ADR 0047); see [`docs/realtime/`](../docs/realtime/README.md) |
 | `user/service/` | `AccountSignIn` (subject → `user_account.idp_subject`, link by verified e-mail once, refusals, `last_login_at`), `AdministratorAccounts`, `UserDirectory` |
 
-Rules of the template: DTOs are records in `web/dto`, mapped by hand-written mappers; entities never leave the
-service layer; every to-one association is `LAZY`, no collections except the role codes of a user; lists read the
-database views (`v_problem_list`, `v_recommendation_overview`, `v_verification_summary`, `v_user_account_masked`) as
-immutable entities; every endpoint gets a statement-count test (`StatementCounts.assertStatementCount`, datasource-proxy
-in test scope).
+Template rules: DTO records + hand-written mappers; entities stay in the service layer; to-one `LAZY`, no collections
+except a user's role codes; lists read the views as immutable entities; every endpoint has a statement-count test
+(`StatementCounts.assertStatementCount`).
 
-## Verifications and analyses (step B10, ADR 0018, 0021, 0022)
-- Start: the job is inserted as QUEUED in one transaction with the checks (404 suggestion, `NO_SNAPSHOT`, a copy and
-  a workload of the suggestion, `NO_WORKLOAD` counted afresh); `VerificationRequested` is published after the commit,
-  keyed by the project, with the `traceparent` of the request. The partial unique index
-  `verification_run_one_active_uq` decides a concurrent start: 409 `VERIFICATION_RUNNING` with
-  `runningVerificationId`, read in a second transaction after the rollback.
-- Workload IDs are `<endpoint>|24h`, `|7d` or `|30d`: recorded requests of the suggestion's endpoint that ran its
-  statement in that period. The worker replays the statement with its recorded parameter shapes, so the period is
-  not stored with the job; `VerificationResult.workload` stays empty.
-- Cancel: the role matrix lets DEVELOPER, TECH_LEAD and DBA call it; the service allows the requesting user, or any
-  job for TECH_LEAD (`CANCEL_ANY_VERIFICATION`), else 403. The status changes with one compare-and-set statement
-  `UPDATE ... SET status = 'CANCELLED' WHERE id = ? AND status = 'QUEUED'` (the role has `UPDATE (status)` only);
-  0 rows gives 409 `VERIFICATION_NOT_CANCELLABLE`.
-- Progress: the worker records no progress inside a replay, so `step` is 4 for DONE and null otherwise, `run` and
-  `secondsLeft` are null; `queuePosition` counts QUEUED jobs of all projects requested earlier, plus one.
-- Problem title (also in the result's suggestion): type and endpoint, e.g. "Full table scan in GET /owners";
-  `changesData` is true unless the statement starts with SELECT or WITH.
-- Caches in Redis (prefix `qopt:api:`): `recordedRequests` per suggestion (the Verify form; cleared by
-  `VerificationCompleted`) and `latestAnalysis` per project (evicted by `AnalysisCompleted`). A Redis error falls back
-  to the database. Unreadable events go to `<topic>.DLT` without retry.
+## Verifications and analyses (B10, ADR 0018, 0021, 0022)
+| Topic | Behaviour |
+|---|---|
+| Start | insert QUEUED in one transaction with the checks (404, `NO_SNAPSHOT`, `NO_WORKLOAD`); `VerificationRequested` after commit, keyed by project, with `traceparent`. Concurrent start: unique index → 409 `VERIFICATION_RUNNING` + `runningVerificationId` |
+| Workload IDs | `<endpoint>\|24h`, `\|7d`, `\|30d`: recorded requests of the endpoint that ran the statement; not stored (the worker replays the statement's shapes) |
+| Cancel | DEVELOPER, TECH_LEAD, DBA; own job, or any job for TECH_LEAD (`CANCEL_ANY_VERIFICATION`), else 403. `UPDATE ... SET status = 'CANCELLED' WHERE id = ? AND status = 'QUEUED'`; 0 rows → 409 `VERIFICATION_NOT_CANCELLABLE` |
+| Progress | `step` 4 for DONE, else null; `run`, `secondsLeft` null; `queuePosition` = earlier QUEUED jobs + 1 |
+| Titles | "Full table scan in GET /owners"; `changesData` unless the statement starts with SELECT or WITH |
+| Redis caches (`qopt:api:`) | `recordedRequests` per suggestion (cleared by `VerificationCompleted`), `latestAnalysis` per project (by `AnalysisCompleted`); Redis error → database. Unreadable events → `<topic>.DLT` |
 
 ## Problems and suggestions (B9)
-- Lists read `v_problem_list` and `v_recommendation_overview` with the evidence of the latest detection joined by key;
-  only the filters that are set become predicates, sort keys come from enums, search text is a parameter with LIKE
-  wildcards escaped. A page is one query plus the count; the suggestion page adds one query for the latest finished
-  verdicts and the problem detail one for the histories of all its suggestions. Statement counts, checked for 1 and 50
-  rows: problem list 4, problem detail 7 (two read transactions), suggestion list 4, suggestion detail 5, each
-  including the `set_config` of the current user.
-- `verdict`, `speedup` and `lastTestedAt` of a suggestion come from its latest finished verification;
-  `lastVerificationId` and `runningVerificationId` from its latest verification in any status.
-- `decide` locks the row of `recommendation` with `PESSIMISTIC_WRITE` through `RecommendationStatusEntity`, which
-  maps only the root table: a lock through the JOINED entity would also lock the kind table (Hibernate's follow-on
-  locking), which needs an `UPDATE` grant that `svc_api` does not have and should not get. Then it compares
-  `expectedStatus`, sets `qopt.status_reason`, changes the status and flushes; the trigger checks the transition and
-  writes the history with user and reason. A stale `expectedStatus`, a decision that would not change the status and a
-  transition the trigger refuses (SQLSTATE 23514) answer 409 `DECISION_CONFLICT` with `currentStatus`, `decidedBy`
-  and `decidedAt` of the last history row. REJECT without a reason of 10 characters and ACCEPT without the verdict
-  IMPROVES of the latest finished verification answer 422.
-- The title of a problem is built from its evidence ("Repeated queries on visits", "Full scan of owners"); the search
-  covers query text, endpoint and place in code, so the table name of the title is found through the query text.
-  `callPath` has one entry, because the collector records one application frame per statement. `noSuggestionReason`
-  is always null and `FullScanEvidence.plan` is left out: neither is stored by the worker yet.
+| Topic | Behaviour |
+|---|---|
+| Lists | views + latest detection evidence; only set filters become predicates; sort keys from enums; search escaped. Statements (same for 1 and 50 rows): problem list 4, detail 7, suggestion list 4, detail 5 |
+| Suggestion fields | `verdict`, `speedup`, `lastTestedAt` from the latest finished verification; `lastVerificationId`, `runningVerificationId` from the latest in any status |
+| `decide` | `PESSIMISTIC_WRITE` on the root row via `RecommendationStatusEntity` (locking the JOINED entity would need an `UPDATE` grant on the kind table); compare `expectedStatus`, set `qopt.status_reason`, change, flush; trigger checks and writes history. Stale, no-op or refused (23514) → 409 `DECISION_CONFLICT` with `currentStatus`, `decidedBy`, `decidedAt`. REJECT without a 10-character reason, ACCEPT without IMPROVES → 422 |
+| Problem title | from evidence ("Repeated queries on visits"); search covers query text, endpoint, place in code; `callPath` has one frame (the collector records one) |
 
 ## Errors
-Every error is `application/problem+json` with `status`, `title`, `code` (`ErrorCode` of `qopt-service-commons`) and
-`reference`, the first eight digits of the trace ID (`7F3A-21C9`; lower case without the dash it is a prefix of the
-`traceId` in the logs). `ApiException(code, detail, properties)` carries the contract's extra members. Bean Validation
-errors, missing or malformed parameters and unreadable bodies give 422 `VALIDATION_FAILED` with `fieldErrors`
-(`NotNull/NotBlank/NotEmpty -> REQUIRED`, `Size/Length -> TOO_LONG` or `TOO_SHORT`, `Pattern/Email -> FORMAT`,
-`Min/Max/Range` and the other bounds `-> OUT_OF_RANGE`). Other Spring MVC errors keep their status (404 `NOT_FOUND`;
-405, 406, 415 with `VALIDATION_FAILED`, see open question in `LOG.md`); anything unexpected is 500 `INTERNAL` without
-exception text, logged with the stack trace.
+| Case | Answer |
+|---|---|
+| Every error | `application/problem+json`: `status`, `title`, `code` (`ErrorCode`), `reference` = first 8 digits of the trace ID (`7F3A-21C9`) |
+| Bean Validation, bad parameters, unreadable body | 422 `VALIDATION_FAILED` + `fieldErrors`: NotNull/NotBlank/NotEmpty → `REQUIRED`, Size/Length → `TOO_LONG`/`TOO_SHORT`, Pattern/Email → `FORMAT`, bounds → `OUT_OF_RANGE` |
+| Other Spring MVC errors | keep their status (404 `NOT_FOUND`; 405, 406, 415 `VALIDATION_FAILED`) |
+| Unexpected | 500 `INTERNAL`, no exception text; stack trace in the log |
 
 ## Security (ADR 0019, 0022)
-Two filter chains in `SecurityConfig`:
+```mermaid
+flowchart LR
+    B[Browser] -->|/oauth2/authorization/keycloak| K[Keycloak<br/>code + PKCE S256]
+    K -->|code| A[qopt-api oauth2Login]
+    A -->|PlatformOidcUserService| U[(user_account)]
+    A -->|SESSION cookie, Redis 30 min| B
+    S[Script] -->|Bearer JWT, azp = qopt-scripts| A
+```
 
-- **Browser** (backend for frontend). Sign-in: the browser opens `/oauth2/authorization/keycloak`; Spring Security's
-  `oauth2Login` sends it to Keycloak (client `qopt-api`, authorization code with PKCE `S256`, added explicitly because
-  Spring Security 7.1 adds PKCE by default only for public clients) and exchanges the code; tokens stay on the
-  server. `PlatformOidcUserService` maps the identity to its platform account (below); the browser returns to `/`
-  (the SPA restores the page it saved), a refusal to `/sign-in?error=ACCOUNT_DEACTIVATED` or
-  `/sign-in?error=UNAUTHENTICATED`. Session in Redis (Spring Session, namespace `qopt:api:session`, indexed by the
-  account id, 30 minutes), cookie `SESSION` HttpOnly, Secure, SameSite=Lax. CSRF: cookie `XSRF-TOKEN` (readable by
-  the SPA, Secure, SameSite=Lax), sent back in the header `X-XSRF-TOKEN` or, for the sign-out form, in the field
-  `_csrf` (raw value). Sign-out: `POST /logout` ends the session and redirects to Keycloak's end-session endpoint
-  (OIDC RP-initiated logout), which returns the browser to `{baseUrl}/`.
-- **Bearer** (requests with `Authorization: Bearer`): JWT resource server with the realm issuer. Only tokens issued
-  to `qopt-scripts` (`azp`) are accepted; they act as the platform account `QOPT_SCRIPTS_ACCOUNT_EMAIL` (linked to the
-  service account's subject on first use) with its roles plus the authority `CLIENT_SCRIPTS`. Stateless, no CSRF.
+| Chain | How |
+|---|---|
+| Browser (BFF) | `oauth2Login`, client `qopt-api`, PKCE added explicitly (Spring adds it only for public clients); tokens stay on the server. Success → `/`; refusal → `/sign-in?error=ACCOUNT_DEACTIVATED` or `UNAUTHENTICATED`. Session in Redis (`qopt:api:session`, indexed by account, 30 min); cookie `SESSION` HttpOnly, Secure, SameSite=Lax. CSRF: cookie `XSRF-TOKEN` → header `X-XSRF-TOKEN` (or field `_csrf` on sign-out). `POST /logout` → Keycloak end-session → `{baseUrl}/` |
+| Bearer | JWT resource server, realm issuer; only `azp = qopt-scripts`; acts as `QOPT_SCRIPTS_ACCOUNT_EMAIL` with its roles + `CLIENT_SCRIPTS`; stateless, no CSRF |
 
-Identity → account (`AccountSignIn`): by `user_account.idp_subject` = `sub`; otherwise, once, the account with the
-same e-mail when Keycloak marks it verified and the account is not linked to another subject; unknown identities are
-refused (`UNAUTHENTICATED`), deactivated accounts too (`ACCOUNT_DEACTIVATED`, not linked, not marked signed in).
-Authorities come from `user_role` at sign-in (`ROLE_<code>`, constants in `Roles`); `last_login_at` is updated at each
-browser sign-in and once per Bearer token. `GET /api/v1/session` reads masked name and current roles from the database
-on each call (204 for a guest).
-
-Authorization: `/api/**` needs a signed-in user; roles are checked by method security, `@Allowed(Action.X)` on the
-handler, evaluated against the matrix `Action` (UX spec 3.3, written once; `ActionTest` compares it with the
-specification's table, `MethodSecurityIT` checks every action and role). `ArchitectureTest` requires every handler to
-carry `@Allowed` or `@OpenToGuests` (only `GET /session` and `GET /roles`). Refusals under `/api/**` are Problem
-Details: 401 `UNAUTHENTICATED`, 403 `FORBIDDEN` (also for a missing or wrong CSRF token), 403 `ACCOUNT_DEACTIVATED`
-for a token of a deactivated account. `/v3/api-docs` and Swagger UI need a signed-in user (a guest is sent to the
-sign-in). Actuator `health`, `info`, `prometheus` only on the management port.
-
-First administrator (`AdminBootstrap`): at start-up, when no active account has `ADMINISTRATOR` and
-`QOPT_ADMIN_USER` / `QOPT_ADMIN_PASSWORD` are set, the Keycloak user is created through the client `qopt-api-admin`
-(e-mail verified, the password temporary) and the platform account with `ADMINISTRATOR`; if the database insert fails,
-the new Keycloak user is deleted again and the start-up stops.
-
-Known limits: authorities are fixed at sign-in; a deactivation ends the account's sessions
-(`PlatformSessions.endAll`), and the contract has no operation that changes roles. After a refusal the Keycloak session stays, so "Continue to sign in" signs the same
-Keycloak user in again until it signs out at Keycloak or the session expires. Back-channel logout is not enabled.
+| Topic | Rule |
+|---|---|
+| Identity → account (`AccountSignIn`) | by `idp_subject` = `sub`; else once by verified e-mail of an unlinked account; unknown → `UNAUTHENTICATED`; deactivated → `ACCOUNT_DEACTIVATED`. Authorities from `user_role` at sign-in; `last_login_at` per browser sign-in and once per Bearer token. `GET /session`: masked name and current roles (204 for a guest) |
+| Authorization | `/api/**` needs a user; `@Allowed(Action.X)` against the matrix `Action` (UX spec 3.3; `ActionTest` compares with the spec, `MethodSecurityIT` checks every action and role). `ArchitectureTest`: every handler has `@Allowed` or `@OpenToGuests` (only `GET /session`, `GET /roles`) |
+| Refusals | 401 `UNAUTHENTICATED`; 403 `FORBIDDEN` (also bad CSRF); 403 `ACCOUNT_DEACTIVATED`. Swagger UI and `/v3/api-docs` need a user; Actuator only on the management port |
+| First administrator (`AdminBootstrap`) | no active ADMINISTRATOR + `QOPT_ADMIN_USER`/`PASSWORD` set → Keycloak user (verified, temporary password) + platform account; Keycloak user deleted if the insert fails, start-up stops |
+| Known limits | authorities fixed at sign-in; deactivation ends sessions (`PlatformSessions.endAll`); after a refusal the Keycloak session stays until sign-out or expiry; no back-channel logout |
 
 ## Configuration
 | Variable | Default | Meaning |
@@ -156,16 +106,14 @@ Keycloak user in again until it signs out at Keycloak or the session expires. Ba
 | `QOPT_COLLECTOR_URL` | none | public base URL shown as `qopt.collector-url` with a new key (a placeholder when empty) |
 | `QOPT_SNAPSHOT_DIR` | none | folder with `pg_dump -Fc` files, mounted read-only; empty = no database copies can be added (I-10) |
 
-Logging and tracing come from `qopt-service-commons` (ECS JSON on the console, Micrometer Tracing with the
-OpenTelemetry bridge, 100% sampling, `X-Trace-Id` response header). Migrations are never run by this service
-(`spring.flyway.enabled=false`); the `qopt-migrate` job applies them.
+Logging and tracing: `qopt-service-commons` (ECS JSON, Micrometer Tracing, 100 % sampling, `X-Trace-Id`). Migrations:
+`qopt-migrate` job only (`spring.flyway.enabled=false`). Assistant variables: [`docs/ai-assistant/deployment.md`](../docs/ai-assistant/deployment.md).
 
 ## Run and test
 ```bash
 docker compose up -d                                # metadata PostgreSQL on 127.0.0.1:55433
 set -a; . ./.env; set +a
-# plus Keycloak with the realm (deploy/keycloak, KC_HTTP_PORT=8180) and Redis with QOPT_REDIS_PASSWORD; the full
-# stack comes with B13
+# plus Keycloak (deploy/keycloak, KC_HTTP_PORT=8180) and Redis; full stack: docs/run-locally.md
 ./mvnw -B -ntp -DskipTests -pl qopt-migrate,qopt-api -am install
 java -jar qopt-migrate/target/qopt-migrate-0.1.0-SNAPSHOT-exec.jar   # migrations as app_admin, then exits
 java -jar qopt-api/target/qopt-api-0.1.0-SNAPSHOT.jar
@@ -174,21 +122,14 @@ curl -i http://localhost:8080/api/v1/session                # 204 for a guest
 curl http://localhost:8081/actuator/health
 ./mvnw -pl qopt-api -am verify                      # unit tests, integration tests (Docker), coverage gate 80%
 ```
-The integration tests start PostgreSQL 18.0 with Testcontainers, run `docs/database/sql/01_roles.sql`, migrate with
-the `qopt-migrate` job (test data included) and connect as `qopt_api`. They also start Keycloak 26.8.2 with
-`deploy/keycloak/realm-qopt.json` and the login theme (testcontainers-keycloak; client secrets and redirect URIs from
-the environment, as in production) and Redis 8.2.2 with a password; the service runs on a fixed free port because the
-realm's redirect URIs name it. `BrowserSignInIT` signs in through Keycloak's login page over real HTTP (PKCE, code
-exchange, Redis session, cookies, logout); `SignInRefusalIT`, `BearerTokenIT`, `MethodSecurityIT`, `SessionApiIT`,
-`AdminBootstrapIT`, `KeycloakAdminClientIT` and `PlatformSessionsIT` cover the rest. Kafka 4.1.1 (KRaft) runs as a
-fourth container (`EventBroker`); `VerificationApiIT` and `AnalysisApiIT` build their rows with `PlatformFixtures` as
-`app_admin`, read the published records with `KafkaRecords` and check the trace ID of the HTTP request in the
-`traceparent` header. B8: `ProjectsApiIT`, `EndpointsApiIT`,
-`SnapshotsApiIT` (dump headers written by `SnapshotFolder`), `UsersApiIT` (users created and disabled in the Keycloak
-container) and `ProjectAndUserRoleMatrixIT` (every B8 operation with every role and as guest); audit rows are checked
-for the acting user with `TestAccounts.auditActors`, the key-rotation event with `EventProbe`. Do not use Spring
-Security's
-`csrf()` request post-processor in these tests: it replaces the shared filter chain's token repository with a
-session-based one; use `SignedIn.csrfToken()`. `OpenApiContractIT` compares the
-served document with the whole contract and allows no difference (step B11); it writes
-`target/contract/openapi-diff.md` (empty when they agree) and `generated-openapi.json`.
+
+| Integration tests | Containers and checks |
+|---|---|
+| Setup | PostgreSQL 18.0 (`01_roles.sql`, `qopt-migrate` with test data, connect as `qopt_api`); Keycloak 26.8.2 with the realm and theme; Redis 8.2.2; Kafka 4.1.1 KRaft (`EventBroker`); service on a fixed free port (realm redirect URIs) |
+| Sign-in | `BrowserSignInIT` (real login page: PKCE, code exchange, Redis session, cookies, logout), `SignInRefusalIT`, `BearerTokenIT`, `MethodSecurityIT`, `SessionApiIT`, `AdminBootstrapIT`, `KeycloakAdminClientIT`, `PlatformSessionsIT` |
+| B8 | `ProjectsApiIT`, `EndpointsApiIT`, `SnapshotsApiIT`, `UsersApiIT`, `ProjectAndUserRoleMatrixIT`; audit actors via `TestAccounts.auditActors`, key rotation via `EventProbe` |
+| B10 | `VerificationApiIT`, `AnalysisApiIT` (rows via `PlatformFixtures`, records via `KafkaRecords`, trace ID in `traceparent`) |
+| Contract | `OpenApiContractIT`: served document = contract, no difference allowed; writes `target/contract/openapi-diff.md` and `generated-openapi.json` |
+
+Use `SignedIn.csrfToken()`, not Spring Security's `csrf()` post-processor (it replaces the shared filter chain's token
+repository).

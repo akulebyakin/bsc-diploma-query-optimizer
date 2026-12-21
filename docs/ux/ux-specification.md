@@ -4,14 +4,10 @@
 
 Author: Andrei Kulebiakin. Stage 3 (Build and Get Assessed), UX part. Language: English.
 
-This document describes who the users are, what they need, how they move through the platform, what every key
-screen contains, which errors it prevents and reports, and how it looks. The screens are drawn in Figma from this
-specification (Figma file "Query Optimizer UX", see section 8). Every diagram and screen carries an ID, and the IDs
-link the parts: **scenario step (SC1.3) -> navigation node (SCR-03) -> screen (SCR-03) -> message (V-04)**.
-
-All values on screens are examples from the Spring PetClinic test application (`bench/petclinic/README.md`), not
-measurements. Research findings are reported only from real sources (section 2.2); usability test results do not
-exist yet and are marked as such (section 9).
+Users, navigation, key screens, errors and visual style. Screens are drawn in Figma from this document (section 8).
+IDs link the parts: **scenario step (SC1.3) → navigation node (SCR-03) → screen (SCR-03) → message (V-04)**. Screen
+values are examples from Spring PetClinic (`bench/petclinic/README.md`), not measurements; usability results come
+only from real sessions (section 9).
 
 ## Contents
 1. [Product context](#1-product-context)
@@ -43,23 +39,18 @@ exist yet and are marked as such (section 9).
 
 ## 1. Product context
 
-The platform finds inefficient SQL in Spring Boot and Hibernate applications (repeated "N+1" queries, full table
-scans), proposes a fix (an index or an ORM change) and **tests each fix on a separate copy of the database** with
-repeated runs before anyone trusts it (ADR 0001, ADR 0005, ADR 0006). The user interface is a single-page web
-application (React, TypeScript, Vite; ADR 0011) that talks to the platform through a JSON API. It is designed for a
-desktop or laptop screen and adapts to tablets, phones and other screen sizes (ADR 0014).
+The platform finds inefficient SQL in Spring Boot and Hibernate applications (N+1, full table scans), proposes a fix
+(index or ORM change) and **tests each fix on a separate copy of the database** before anyone trusts it (ADR 0001,
+0005, 0006). UI: React SPA over a JSON API (ADR 0011), desktop first, adaptive down to phone and watch (ADR 0014).
 
-Scope that shapes the interface:
-- Verification in the first release covers **read queries** (`SELECT`). Suggestions that change data are shown,
-  but cannot be verified yet (screen SCR-06, message I-06).
-- The platform never connects to and never changes the production database; changes are applied by the team
-  outside the platform (US5.5 is Won't). The interface repeats this where users could worry (SCR-07, SCR-08).
-- The AI assistant (US3.4) is **optional and off by default**. When it is off, the interface shows nothing about
-  it (no disabled buttons). When an administrator turns it on, its text is labelled "Generated, not tested".
-- Values inside queries are hidden before they leave the application (US1.4). The interface shows `?` in their
-  place and says so when the first data arrive (SCR-04).
+| Scope rule | Effect on the interface |
+|---|---|
+| Verification covers read queries (`SELECT`) | data-changing suggestions are shown but cannot be verified (SCR-06, I-06) |
+| The platform never touches the production database (US5.5 Won't) | said where users could worry (SCR-07, SCR-08) |
+| AI assistant (US3.4) is optional, off by default | off: nothing shown; on: its text is labelled "Generated, not tested" |
+| Query values are hidden in the application (US1.4) | shown as `?`, explained when the first data arrive (SCR-04) |
 
-**Words used in the interface.** The interface uses plain words and explains every abbreviation once.
+**Words used in the interface** (plain words; every abbreviation explained once):
 
 | Interface word | Meaning | Code in the database (`docs/database`) |
 |---|---|---|
@@ -73,9 +64,8 @@ Scope that shapes the interface:
 | Suggestion status | Not tested, Tested, Accepted, Rejected | `UNVERIFIED`, `VERIFIED`, `ACCEPTED`, `REJECTED` |
 | Run | One replay of the recorded workload | `verification_measurement` |
 
-Why "Tested" and not "Verified" for `VERIFIED`: in the database `VERIFIED` means "a verification finished",
-whatever the verdict. Showing "Verified" next to "Makes it worse" would read as approval and could raise the share
-of harmful suggestions (KPI3). The interface therefore shows "Tested" plus the verdict chip (decision D4).
+Why "Tested" and not "Verified": `VERIFIED` only means "a verification finished"; "Verified" next to "Makes it worse"
+would read as approval (KPI3). So: "Tested" plus the verdict chip (D4).
 
 ## 2. User research and personas
 
@@ -623,14 +613,16 @@ Dialogs:
 *Figure 5.22. SCR-09 Verification result, details expanded: runs, plans, conditions. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-7158).*
 
 ### 5.10 Other screens (short)
-- **SCR-02 Projects:** table Name, Queries in the last 24 hours, Open problems, Registered; row opens SCR-05 of that project. Empty E-01 (Administrator) or E-02 (others).
-- **SCR-10 Suggestions:** filters Status (Not tested, Tested, Accepted, Rejected), Kind, Verdict; columns Suggestion, Problem (with "and N more" for an index that addresses several problems, ADR 0034), Kind, Status, Verdict, Speedup, Last tested. Row opens SCR-09 (tested) or SCR-06 (not tested). Empty E-06.
-- **SCR-11 Verifications:** columns Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration. Running rows open SCR-08, finished rows SCR-09. Empty E-07.
-- **Project report** (from SCR-11, "Project report"; ADR 0045): period 24 hours, 7 days or 30 days; totals of problems by type, suggestions by status and verifications by verdict; tables of the problems found in the period, the suggestions for them or tested in the period, and the verifications requested in the period. "Download CSV" (one file, column `section`) and "Print" (the browser can save as PDF; navigation and buttons are not printed). Built from the list operations, so a list is cut at 200 items like the screens, and the page says so.
-- **SCR-12 Database copies:** table File, PostgreSQL version, Size, Registered, Registered by; DBA: "Add database copy" (name of a file in the folder for database copies on the platform server; PostgreSQL version, size and file check value SHA-256 filled by the platform; decision O3, ADR 0010). Validation V-12, V-16, ERR-14, ERR-15; without a configured folder I-10 and no "Add database copy". Empty E-08.
-- **SCR-13 Users:** table Name, E-mail, Roles, Active, Last sign-in; "Add user" dialog: E-mail (V-01, V-02, ERR-16), Full name (V-13), Roles (checkboxes, V-14), Temporary password (V-15). "Deactivate" with confirmation C-05; own account: I-09. "Change roles" on every row (ADR 0038): dialog with the role checkboxes preselected (V-14), the note I-14 (I-13 on the own account, which keeps Administrator; the server answers 409 `OWN_ACCOUNT` otherwise, shown as I-13), "Save roles" / "Cancel", toast "Roles changed."
-- **First-visit tour** (ADR 0057): opens by itself on a user's first signed-in page in a browser; highlights the project switcher, each section and the account menu in turn; the step "Connect your project" lists the three connection steps and links to SCR-04. "Skip tour" or Esc closes it; "Take the tour" in the account menu opens it again.
-- **SCR-14 System pages:** ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500), each with one button back to Problems.
+| Screen | Content | Empty |
+|---|---|---|
+| SCR-02 Projects | Name, Queries in the last 24 hours, Open problems, Registered; row → SCR-05 | E-01 (Administrator), E-02 |
+| SCR-10 Suggestions | filters Status, Kind, Verdict; columns Suggestion, Problem ("and N more" for a shared index, ADR 0034), Kind, Status, Verdict, Speedup, Last tested; row → SCR-09 (tested) or SCR-06 | E-06 |
+| SCR-11 Verifications | Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration; running → SCR-08, finished → SCR-09 | E-07 |
+| Project report (ADR 0045) | period 24 h / 7 d / 30 d; totals of problems, suggestions, verdicts; tables of the period; "Download CSV" (column `section`), "Print"; lists cut at 200 items and the page says so | - |
+| SCR-12 Database copies | File, PostgreSQL version, Size, Registered, Registered by; DBA "Add database copy" (file name; version, size, SHA-256 filled by the platform; O3, ADR 0010); V-12, V-16, ERR-14, ERR-15; no folder → I-10 | E-08 |
+| SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
+| First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
+| SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
 **Figma frames**
 
@@ -883,12 +875,15 @@ hosting, database clients) use 12-13 px for dense data; nothing is smaller than 
 18 px, and text can be zoomed to 200% without loss (section 12). Numbers use tabular figures so columns align.
 
 ### 6.4 Grid, spacing, shape
-- Frame 1440 x 900 (design). Adaptive layout (D23, ADR 0014, [`docs/adaptive-ui/`](../adaptive-ui/README.md)): watch under 320 px (icon row, read-only status view, I-11); mobile 320-599 px (4 columns, top bar and bottom tab bar, one pane); tablet 600-1023 px (8 columns, side rail, one pane; two on an unfolded foldable); desktop 1024-1919 px (12 columns, sidebar, list and detail pane); large and 4K from 1920 px (content at most 1760 px); ultrawide 21:9 (three panes: list, details, suggestions). Breakpoints are the Figma variable collection "Breakpoint" and `qopt-web/src/shared/config/breakpoints.json`. At 400% zoom (320 CSS px) content reflows to one column (WCAG 1.4.10).
-- Sidebar 200 px; content area fills the width, 12 columns, 16 px gutters, 24 px side padding. Problems: table plus a 368 px detail pane. Verification result: content plus a 340 px summary column.
-- Spacing scale (8 px base): 4, 8, 12, 16, 24, 32, 48. Elements in a group 8 px apart, groups 16 px, sections 24 px.
-- Radius: 6 px controls and badges (chips), 8 px cards, panes and dialogs. Edges are 1 px borders (`color.border.default`); a soft shadow is used only on dialogs, toasts and menus and always together with a border.
-- Icons: Lucide (ISC license), 16 px in text, 20 px in buttons, stroke 1.5 px; always with a text label or an accessible name.
-- Interactive size: on touch screens every target is at least 44 x 44 px (D23); with a mouse buttons are 32 px high by default, 40 px on the sign-in page and as dialog actions; icon buttons at least 32 x 32 px, checkbox hit area 24 x 24 px (WCAG 2.5.8 minimum 24 x 24 px).
+| Item | Value |
+|---|---|
+| Design frame | 1440 x 900 |
+| Adaptive layout (D23, ADR 0014, [`docs/adaptive-ui/`](../adaptive-ui/README.md)) | watch < 320 px (icon row, read-only, I-11); mobile 320-599 (4 columns, top bar + bottom tabs, one pane); tablet 600-1023 (8 columns, side rail, one pane; two on an unfolded foldable); desktop 1024-1919 (12 columns, sidebar, list + detail); large ≥ 1920 (content ≤ 1760 px); ultrawide 21:9 (three panes). Source: Figma collection "Breakpoint", `qopt-web/src/shared/config/breakpoints.json`. 400 % zoom reflows to one column (WCAG 1.4.10) |
+| Layout | sidebar 200 px; 12 columns, 16 px gutters, 24 px side padding; Problems detail pane 368 px; result summary column 340 px |
+| Spacing (8 px base) | 4, 8, 12, 16, 24, 32, 48; in a group 8, between groups 16, sections 24 |
+| Radius, edges | 6 px controls and chips, 8 px cards, panes, dialogs; 1 px border `color.border.default`; shadow only on dialogs, toasts, menus, always with a border |
+| Icons | Lucide (ISC), 16 px in text, 20 px in buttons, stroke 1.5; always with a label or accessible name |
+| Target size | touch ≥ 44 x 44 px (D23); mouse: buttons 32 px (40 on sign-in and dialog actions), icon buttons ≥ 32 x 32, checkbox hit area 24 x 24 (WCAG 2.5.8) |
 
 ### 6.5 Components and states
 Every interactive component has the states **default, hover, focus-visible, pressed, disabled**; where relevant
@@ -1002,13 +997,12 @@ The screens are produced from this specification in a **new** Figma file named *
 
 **Links.** File: https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=0-1. Prototype start points (page 06): [SC1 Connect](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-3&starting-point-node-id=64%3A3), [SC2 Verify](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-240&starting-point-node-id=64%3A240), [SC3 Decide](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-570&starting-point-node-id=64%3A570). Pages: [03 Scenarios](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-25), [04 Navigation](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-26), [06 Prototype](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=2-28).
 
-Transitions in the prototype use Smart Animate with the motion tokens of 6.7 (detail pane, dialogs, toasts, banners,
-SCR-08 steps, details, button hover and press); page changes dissolve in 200 ms.
-
-Comments: every screen frame carries a Figma comment (or an annotation) with the scenario step, the stories and
-the "why" of its main decision, using the wording of this document. Frame names start with the screen ID so that
-the PDF, the diagrams and Figma use the same names. Error and alternative branches in the prototype are reached through
-hotspots named in each frame's annotation (for example "click the Password label to see ERR-01").
+| Prototype rule | |
+|---|---|
+| Transitions | Smart Animate with the motion tokens of 6.7; page changes dissolve in 200 ms |
+| Frame names | start with the screen ID, as in the PDF and the diagrams |
+| Comments | each frame: scenario step, stories, the "why" of its main decision |
+| Error branches | hotspots named in the frame's annotation (e.g. "click the Password label to see ERR-01") |
 
 ![Scenarios page](figma/scenarios.png)
 
@@ -1041,15 +1035,19 @@ hotspots named in each frame's annotation (for example "click the Password label
 | H5 | Overall usability is acceptable | Mean SUS at least 68 |
 
 ### 9.3 Participants
-- At least 5 participants (NFR7): backend developers with Java and Spring experience of 2 years or more; at least 1 tech lead or senior engineer for T5. People who designed the platform are excluded.
-- Recruitment: colleagues and the developers from the requirements conversations, with their agreement; the survey invitation may be reused.
-- Recorded: role, years of experience, and the measures below. No names; screen recordings only with permission and kept outside the repository (`private/`, AGENTS.md, BA Section 2.8).
+| Item | Rule |
+|---|---|
+| Who | ≥ 5 backend developers (Java/Spring ≥ 2 years), ≥ 1 tech lead or senior for T5; platform designers excluded |
+| Recruitment | colleagues and developers from the requirements conversations, with their agreement |
+| Recorded | role, years of experience, the measures below; no names; recordings only with permission, kept in `private/` |
 
 ### 9.4 Method and setup
-Moderated sessions of about 40 minutes, in person or by video call, think-aloud, on the Figma prototype (page 06)
-or, when available, on the running platform with the PetClinic demo data. One moderator (the author) who does not
-help unless the participant is stuck for 2 minutes or asks (this counts as "with help"). Order: consent,
-background questions, T1-T5, SUS questionnaire, short interview ("What was hardest? What would you change?").
+| Item | Rule |
+|---|---|
+| Format | moderated, about 40 min, in person or video, think-aloud |
+| Object | Figma prototype (page 06) or the running platform with PetClinic data |
+| Help | moderator helps only after 2 min stuck or when asked; counts as "with help" |
+| Order | consent → background → T1-T5 → SUS → interview ("What was hardest? What would you change?") |
 
 ### 9.5 Tasks
 | ID | Scenario | Task given to the participant | Success when | Measures |
@@ -1061,12 +1059,14 @@ background questions, T1-T5, SUS questionnaire, short interview ("What was harde
 | T5 | SC3 | "As tech lead, decide on the two tested suggestions." (one Improves, one Makes it worse) | Accepts the first; rejects the second with a reason; explains why Accept is disabled | Success, time, errors (H4) |
 
 ### 9.6 Metrics and how they are recorded
-- **Success rate** per task: full (no help), partial (with help or wrong detail), fail.
-- **Time on task** from the end of reading the task to the declared end, in seconds; reported as median and range.
-- **Errors:** wrong navigation (click outside the shortest path that the participant had to undo), validation messages shown, wrong answers.
-- **Help count:** number of moderator hints.
-- **SUS** score per participant (0-100) and mean.
-- **Problems:** each observed problem with the task, screen ID, number of participants affected and severity: 4 = blocks the task, 3 = major delay or wrong result, 2 = minor delay, 1 = cosmetic. Priority = severity x number of participants affected; problems with severity 4 or affecting 3 or more participants are fixed first.
+| Metric | How |
+|---|---|
+| Success rate | per task: full (no help), partial (help or wrong detail), fail |
+| Time on task | end of reading → declared end, seconds; median and range |
+| Errors | wrong navigation undone, validation messages shown, wrong answers |
+| Help count | moderator hints |
+| SUS | 0-100 per participant, mean |
+| Problems | task, screen ID, participants affected, severity 4 blocks / 3 major / 2 minor / 1 cosmetic; priority = severity x participants; severity 4 or ≥ 3 participants first |
 
 ### 9.7 Results template (to be filled after the sessions)
 Participants:

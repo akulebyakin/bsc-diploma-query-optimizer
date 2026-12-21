@@ -35,7 +35,6 @@ import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.observability.TraceReferences;
-import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.micrometer.tracing.Tracer;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -339,15 +338,6 @@ public class ConversationService {
                 yield new InputGuard.Accepted(prompts.template(command.template(), null, command.verificationId()),
                         language);
             }
-        };
-    }
-
-    /** The template for a problem's type, for clients that do not know it. */
-    public static PromptLibrary.Template templateFor(ProblemType type) {
-        return switch (type) {
-            case N_PLUS_ONE -> PromptLibrary.Template.EXPLAIN_N_PLUS_ONE;
-            case FULL_SCAN -> PromptLibrary.Template.EXPLAIN_FULL_SCAN;
-            default -> PromptLibrary.Template.EXPLAIN_CHECK; // the checks of the catalog, ADR 0050
         };
     }
 

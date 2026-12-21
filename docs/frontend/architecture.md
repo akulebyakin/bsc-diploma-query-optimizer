@@ -20,10 +20,9 @@ layer in `qopt-web/eslint.config.js`), so a violation fails `npm run lint`.
 | `entities` | Domain objects: API hooks, labels, small UI (chips), business rules | `session` (permissions of UX spec 3.3), `problem` (filters), `suggestion` (verdict texts), `verification`, `project`, `user`, `snapshot` |
 | `shared` | No domain knowledge: component kit, API client, config, helpers, styles | `ui`, `api`, `config`, `lib`, `styles` |
 
-Why this approach: the screens of the specification share the same objects (a suggestion appears on SCR-06, SCR-07,
-SCR-09 and SCR-10), so placing rules and API calls once in `entities` avoids four copies; actions (accept, reject,
-verify) are independent of the page that shows them, so they live in `features`; the layer rule keeps the
-dependencies one-directional, which makes each part testable alone.
+Why: screens share objects (a suggestion is on SCR-06, 07, 09, 10), so rules and API calls live once in `entities`;
+actions (accept, reject, verify) are page-independent, so they are `features`; one-way dependencies keep each part
+testable alone.
 
 ## State
 | Kind | Where | Tool | Examples |
@@ -36,15 +35,15 @@ dependencies one-directional, which makes each part testable alone.
 The session itself is an HttpOnly cookie; the client only keeps the user object the platform returns.
 
 ## Routing and guards
-All routes are in `src/app/router/routes.tsx`; every page is a lazy chunk. `RequireAccess` wraps the signed-in shell
-and decides with `canOpen` (pure, tested):
-- guest -> `/sign-in?next=<address>`; after sign-in the user returns there (`safeNextPath` accepts only paths of this
-  application, so a link cannot redirect to another site);
-- signed in without the role -> SCR-14 "Access denied" (Administration needs ADMINISTRATOR; Verify needs DEVELOPER,
-  TECH_LEAD or DBA);
-- actions inside pages use `can(user, action)`: a role that can never do an action does not see it, an action that is
-  blocked right now is shown disabled with its reason (D10).
-The server checks every request again; the client rules only shape the interface.
+All routes in `src/app/router/routes.tsx`, one lazy chunk each. `RequireAccess` decides with `canOpen` (pure, tested):
+
+| Case | Result |
+|---|---|
+| Guest | `/sign-in?next=<address>`, back there after sign-in (`safeNextPath` accepts only own paths) |
+| Signed in without the role | SCR-14 "Access denied" (Administration: ADMINISTRATOR; Verify: DEVELOPER, TECH_LEAD, DBA) |
+| Action inside a page | `can(user, action)`: never allowed → hidden; blocked now → disabled with the reason (D10) |
+
+The server checks every request again; client rules only shape the interface.
 
 Navigation diagram and scenarios: [user-flows.md](user-flows.md).
 
@@ -71,12 +70,9 @@ Navigation diagram and scenarios: [user-flows.md](user-flows.md).
   path, status and code, never request bodies or personal data.
 
 ## Mock API
-`src/mocks/` implements `docs/api/openapi.yaml` with Mock Service Worker: in the browser (development, the static
-demo) through a service worker, in unit tests through `msw/node`. It enforces the same rules the platform must:
-roles of UX spec 3.3, validation limits, status transitions of `docs/database`, conflicts (409), and simulates a
-running verification (queued, four steps, result). Demo data follow the examples of the UX specification for Spring
-PetClinic. When the platform implements the contract, `VITE_API_MOCK=false` switches the client to it; no other code
-changes.
+`src/mocks/` implements `docs/api/openapi.yaml` with Mock Service Worker (browser for development and the static demo,
+`msw/node` in unit tests), with the platform's rules: roles (UX spec 3.3), validation limits, status transitions,
+409 conflicts, a simulated verification. `VITE_API_MOCK=false` switches to the real API; no other code changes.
 
 ## Visual system
 - Tokens: `shared/styles/tokens.css` holds the Figma variables of collection "Color" (Light and Dark), type scale,
