@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
  * True only after `delayMs` of `active`: skeletons appear after 300 ms so fast responses do not flash
@@ -15,19 +15,6 @@ export function useDelayedFlag(active: boolean, delayMs = 300): boolean {
     return () => window.clearTimeout(timer);
   }, [active, delayMs]);
   return active && shown;
-}
-
-/** Subscribes to a CSS media query, e.g. the 1280 px breakpoint of the detail pane. */
-export function useMediaQuery(query: string): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const list = window.matchMedia(query);
-      list.addEventListener('change', onChange);
-      return () => list.removeEventListener('change', onChange);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
 }
 
 /** Seconds since `since` (ISO), updated every second while mounted. */

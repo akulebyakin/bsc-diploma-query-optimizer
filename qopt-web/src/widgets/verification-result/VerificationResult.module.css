@@ -70,10 +70,6 @@
   min-width: 0;
 }
 
-.line {
-  color: var(--color-text-secondary);
-}
-
 .chart {
   margin: 0;
   display: flex;
@@ -197,22 +193,6 @@
 .explain {
   color: var(--color-text-secondary);
   max-width: 72ch;
-}
-
-.section {
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-surface);
-  padding: var(--spacing-12) var(--spacing-16);
-}
-
-.section summary {
-  cursor: pointer;
-  font: var(--type-body-strong);
-}
-
-.section[open] summary {
-  margin-bottom: var(--spacing-12);
 }
 
 /* minmax(0, 1fr): a column of 1fr is never narrower than its longest plan line, so a long line would widen the page;
@@ -387,27 +367,6 @@
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-card);
   background: var(--color-bg-surface);
-}
-
-.verdict {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-8);
-  animation: fade-in var(--motion-duration-base) var(--motion-ease-out);
-}
-
-.chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-8);
-}
-
-.next {
-  color: var(--color-text-secondary);
-}
-
-.metrics {
-  margin: 0;
 }
 
 .safety {

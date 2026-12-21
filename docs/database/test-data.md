@@ -2,31 +2,21 @@
 
 ## Reference data (fixed values)
 
-`sql/10_reference_data.sql` fills the 8 reference tables: 4 roles, 2 problem types, 2 problem statuses, 3
-recommendation kinds, 4 recommendation statuses with 6 allowed transitions, 5 verification statuses, 4 verdicts.
-It is idempotent (`ON CONFLICT DO UPDATE`); in the application it is the repeatable migration `R__reference_data.sql`.
+`sql/10_reference_data.sql` fills the 8 reference tables: 4 roles, 9 problem types, 2 problem statuses, 3
+recommendation kinds, 4 recommendation statuses with 6 transitions, 6 verification statuses, 4 verdicts. Idempotent
+(`ON CONFLICT DO UPDATE`); in the application: repeatable migration `R__reference_data.sql`.
 
 ## Test data
 
-`sql/20_test_data.sql` is synthetic data for development, demonstration and tests, not production data or
-experiment results: every number is made up, names are fictional, e-mail addresses use `example.org`. `run_all.sh`
-loads it as `app_admin`, as the migration job does. In the application the same
-statements are `db/testdata/R__test_data.sql` (kept in step by `TestDataScriptTest`), loaded only with the Spring
-profile `demo`, after all migrations and through the normal tables, so every trigger fires.
+Synthetic: every number made up, names fictional, e-mails on `example.org`. Two applications: `petclinic-demo` mirrors
+the PetClinic case (N+1 on `Pet.visits`, full scan on `owners.last_name`); `orders-service` is invented.
 
-Volume after loading: 1406 statements in 4 batches, 10 SQL texts in 9 fingerprint groups, 6 endpoints, 6 code
-locations, 3 projects, 3 snapshots, 4 analysis runs, 5 problems with 7 detections, 5 recommendations, 5
-verifications with 52 raw run times and 2 verdicts, 6 users, 28 audit entries (exact counts are printed by
-`run_all.sh`).
+| Script | Content | In the application |
+|---|---|---|
+| `sql/20_test_data.sql` (loaded as `app_admin`) | 1406 statements in 4 batches, 10 SQL texts in 9 fingerprints, 6 endpoints, 6 code locations, 3 projects, 3 snapshots, 4 analysis runs, 5 problems / 7 detections, 5 recommendations, 5 verifications with 52 run times and 2 verdicts, 6 users, 28 audit entries | `db/testdata/R__test_data.sql`, profile `demo`, after all migrations, through the normal tables (triggers fire); used by the ITs |
+| `sql/21_test_data_checks.sql` | checks C03-C09 of the [check catalogue](../checks/README.md): 8 problems with facts, 2 endpoints, 3 code locations, 5 fingerprints, 522 statements; only adds rows, times from the newest run, refuses to run twice (so it also loads into the [demo account](../demo-account.md)) | `db/testdata-checks/R__test_data_checks.sql`, profile `demo` only |
 
-`sql/21_test_data_checks.sql` adds examples of the 7 checks of batch 1 of the check catalog
-([`../checks/README.md`](../checks/README.md), C03-C09) to the same two projects: 8 problems with their facts
-(`problem_fact`, the names, labels and advice texts of the worker's checks), 2 new endpoints, 3 code locations, 5
-fingerprints and 522 statements in one batch. It only adds rows and takes its times from the newest analysis run of
-each project, so it can also be loaded into a database that already holds `20_test_data.sql` and was used (the
-production demo account, [`../demo-account.md`](../demo-account.md)); it refuses to run twice. In the application it
-is `db/testdata-checks/R__test_data_checks.sql` (profile `demo` only, kept in step by `TestDataScriptTest`). The
-integration tests load `db/testdata` alone, so their data set does not change.
+`TestDataScriptTest` keeps both pairs in step.
 
 | Check | Project, endpoint | What the data show |
 |---|---|---|
@@ -37,9 +27,6 @@ integration tests load `db/testdata` alone, so their data set does not change.
 | C07 `PAGE_COUNT_SCAN` | `petclinic-demo`, `GET /owners` | the count query of the paged owner search scans `owners` |
 | C08 `UNBOUNDED_RESULT` | `orders-service`, `GET /products/export` | all products without `LIMIT`, planner estimate 48,250 rows |
 | C09 `DUPLICATE_INDEX` | `petclinic-demo`, no endpoint | `pets_name_idx1` and `vets_last_name_idx1`, copies left by `spring.sql.init.mode=always` |
-
-Scenario: two applications. `petclinic-demo` mirrors the Spring PetClinic case of the project (N+1 on
-`Pet.visits`, full scan on `owners.last_name`); `orders-service` is an invented second application.
 
 ## Edge cases covered
 

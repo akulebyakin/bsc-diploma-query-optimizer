@@ -1,10 +1,14 @@
 # Run the project locally
 
-How to start the services (`qopt-api`, `qopt-ingest`, `qopt-worker`, with the migration job `qopt-migrate`) and the
-web interface (`qopt-web`) on a development machine. Short reference: the "Build and run" section of the root
-[`README.md`](../README.md); deployment details: [`docs/backend/deployment.md`](backend/deployment.md); front-end
-details: [`docs/frontend/README.md`](frontend/README.md). The single application `qopt-platform` that the services
-replaced was removed in step B11.
+Services (`qopt-api`, `qopt-ingest`, `qopt-worker`, job `qopt-migrate`) and the SPA on a development machine.
+Production: [`deployment.md`](backend/deployment.md); front end: [`frontend/README.md`](frontend/README.md).
+
+```mermaid
+flowchart LR
+    E[generate-env.sh → .env] --> U[docker compose up -d --build]
+    U --> A[http://localhost:8088<br/>sign in as QOPT_ADMIN_USER]
+    W[qopt-web: npm run dev<br/>mock API, :5173] -.->|npm run dev:stack| U
+```
 
 ## Requirements
 - JDK 25 (the build rejects older JDKs)
@@ -20,17 +24,12 @@ Configuration comes from environment variables (`.env.example`). Generate `.env`
 scripts/docker/generate-env.sh > .env.new && mv .env.new .env
 ```
 
-The temporary file keeps a working `.env` when the script fails: the shell empties the target of `>` before the
-script runs. The script reads the group of the Docker socket inside a container, as `qopt-worker` sees it, so it also
-works with Docker Desktop and colima, where the socket is in a virtual machine; set `DOCKER_GID` yourself to skip that.
-
-There are no default passwords; the database container and the services refuse to start without them
-(`QOPT_DB_SUPERUSER_PASSWORD`, `QOPT_DB_ADMIN_PASSWORD`, `QOPT_DB_REPORT_PASSWORD`, `QOPT_DB_API_PASSWORD`,
-`QOPT_DB_INGEST_PASSWORD`, `QOPT_DB_WORKER_PASSWORD`, `QOPT_DB_KEYCLOAK_PASSWORD`, the Keycloak and Redis secrets,
-`QOPT_ADMIN_PASSWORD` and the observability secrets `GRAFANA_ADMIN_PASSWORD`, `POSTGRES_EXPORTER_PASSWORD`; the full
-list is in `.env.example`). The script also sets `QOPT_ADMIN_USER` (default `admin@example.org`, override it in the
-environment of the script) and `DOCKER_GID`, the group of `/var/run/docker.sock` that `qopt-worker` joins to start
-replay containers.
+| Note | |
+|---|---|
+| `.env.new` then `mv` | keeps a working `.env` if the script fails (`>` empties the target first) |
+| `DOCKER_GID` | the Docker socket group `qopt-worker` joins; read inside a container, so Docker Desktop and colima work; set it yourself to skip |
+| No default passwords | database, services and observability refuse to start without them (full list in `.env.example`) |
+| `QOPT_ADMIN_USER` | default `admin@example.org`; override in the script's environment |
 
 ### 1.2 colima only
 Testcontainers and the verification job need the Docker socket location:
@@ -45,12 +44,9 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 docker compose up -d --build
 ```
 
-PostgreSQL 18 runs on `127.0.0.1:55433`. On an empty volume the container creates the roles and the databases `qopt`
-and `keycloak` once (`deploy/db-init/initdb/01_roles.sh`, accounts in [`docs/database/security.md`](database/security.md)).
-The migration job applies the migrations as `app_admin`; each service connects with its own role (`qopt_api`,
-`qopt_ingest`, `qopt_worker`). A volume created before the service roles (step B3) lacks them; recreate it with
-`docker compose down -v` (local development data only). On a volume created before step B11 the role `qopt_app` of
-the removed platform still exists without rights; recreating the volume removes it.
+On an empty volume PostgreSQL creates the roles and the databases `qopt`, `keycloak` once
+(`deploy/db-init/initdb/01_roles.sh`, [`security.md`](database/security.md)); migrations run as `app_admin`, each
+service uses its own role. An old volume (before steps B3 or B11) lacks roles or keeps `qopt_app`: `docker compose down -v`.
 
 Addresses (all bound to `127.0.0.1`; ports can be changed in `.env`):
 
@@ -60,22 +56,13 @@ Addresses (all bound to `127.0.0.1`; ports can be changed in `.env`):
 | http://localhost:8180 | Keycloak; admin console with `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | `KC_HTTP_PORT` |
 | `127.0.0.1:55433` | PostgreSQL | `QOPT_DB_HOST_PORT` |
 
-Sign in on http://localhost:8088 at Keycloak with `QOPT_ADMIN_USER` and the temporary password `QOPT_ADMIN_PASSWORD`;
-the account is created as the first administrator when none exists, and Keycloak asks for a new password (ADR 0019).
-
-The first start builds the images and waits for the migration job, Kafka and Keycloak; it takes a few minutes.
-Status, logs and shutdown:
+Sign in with `QOPT_ADMIN_USER` and the temporary password `QOPT_ADMIN_PASSWORD` (first administrator; Keycloak asks
+for a new password, ADR 0019). The first start takes a few minutes.
 
 ```bash
 docker compose ps
-```
-
-```bash
 docker compose logs -f qopt-api
-```
-
-```bash
-docker compose down        # add -v to delete the database volume as well
+docker compose down        # -v also deletes the database volume
 ```
 
 Smoke test of the stack with generated secrets (starts, checks, tears down): `scripts/docker/stack-smoke.sh`.
@@ -85,9 +72,8 @@ To run a single service with `./mvnw` or `java -jar` against a local database, s
 `qopt-worker/`, `qopt-migrate/`).
 
 ### 1.4 Demo data
-Synthetic data, not experiment results (3 projects, 5 problems, 5 recommendations, 5 verifications, 1406
-statements): the migration job with the profile `demo` loads `docs/database/sql/20_test_data.sql` into an empty
-database after the schema migrations. After a build (`./mvnw package`), with the database running:
+Synthetic data ([`test-data.md`](database/test-data.md)), loaded by the migration job with profile `demo` into an
+empty database:
 
 ```bash
 SPRING_PROFILES_ACTIVE=demo QOPT_DB_ADMIN_PASSWORD=... java -jar qopt-migrate/target/qopt-migrate-0.1.0-SNAPSHOT-exec.jar
@@ -112,11 +98,7 @@ placeholders are enough to start the stack.
 With the mock API no service and no database are needed.
 
 ```bash
-cd qopt-web && npm ci
-```
-
-```bash
-npm run dev
+cd qopt-web && npm ci && npm run dev
 ```
 
 The application opens on http://localhost:5173 with the mock API. Demo accounts (password `demo`, a public value of
@@ -141,22 +123,15 @@ Keycloak asks for a new one).
 Java unit tests, then unit and integration tests (Testcontainers, needs Docker):
 
 ```bash
-./mvnw test
-```
-
-```bash
-./mvnw verify
+./mvnw test      # unit
+./mvnw verify    # plus integration tests (Docker)
 ```
 
 Web interface: install the browser once, then run everything CI runs (format, lint, types, contract types, unit
 tests, build, end-to-end tests):
 
 ```bash
-cd qopt-web && npx playwright install chromium
-```
-
-```bash
-cd qopt-web && npm run verify
+cd qopt-web && npx playwright install chromium && npm run verify
 ```
 
 One command per test type: [`docs/testing/README.md`](testing/README.md).

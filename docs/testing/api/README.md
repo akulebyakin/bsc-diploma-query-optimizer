@@ -12,6 +12,4 @@ CYCLE=2 scripts/testing/api/run-newman.sh      # stack, seed, Newman, summary, t
 The summary goes to `docs/testing/qa/metrics/newman-cycle-<CYCLE>.json`. Purpose, authentication, what the requests
 check and the limits: [`docs/testing/qa/08-tools.md`](../qa/08-tools.md) section 2.
 
-To open the collection in the Postman application, import both files and fill `scriptsClientSecret`, `ingestKey`,
-`projectId` and the ports from a running stack (`KEEP=1 scripts/testing/api/run-newman.sh` prints where its env file
-is). Never commit an environment with values in these fields.
+In Postman: import both files, fill `scriptsClientSecret`, `ingestKey`, `projectId` and ports from a running stack (`KEEP=1` prints the env file). Never commit filled values.
