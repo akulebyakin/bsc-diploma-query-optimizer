@@ -25,7 +25,7 @@ Option A.
 |---|---|
 | Transport | MCP Streamable HTTP, stateless: one JSON-RPC message per `POST /api/v1/mcp`, JSON answer, no SSE; `GET` 405 |
 | Revisions | `2026-07-28` (stateless, `server/discover`, version in `_meta`) and `2025-11-25`, `2025-06-18`, `2025-03-26` (`initialize`) |
-| Credential | agent key `qak_` + 43 characters; SHA-256 digest and last four characters stored (`agent_key`, V26) |
+| Credential | agent key `qak_` + 43 characters; SHA-256 digest and last four characters stored (`agent_key`, V28) |
 | Key | per person and project; scope `READ` or `VERIFY`; 90 days; revoked, never deleted |
 | Rights | the owner's roles, read on every request; `VERIFY` adds `request_verification` and `cancel_verification` only where the roles allow them |
 | Tools | 10 (table in [`docs/agents/README.md`](../agents/README.md)); no decide, snapshots, keys or users |

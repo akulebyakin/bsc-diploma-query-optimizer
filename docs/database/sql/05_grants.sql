@@ -111,7 +111,15 @@ GRANT SELECT (slot, provider, base_url, model, reasoning_effort, input_usd_per_m
     updated_by_user_id, updated_at) ON assistant_model_setting TO app_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_model_setting TO svc_api;
 
--- personal keys of AI agents, digest hidden from app_read; revoked, never deleted (V26, ADR 0063)
+-- V26, ADR 0060: connection status; the digest of the replaced key is hidden from app_read
+REVOKE SELECT ON collector_contact FROM app_read;
+GRANT SELECT (project_id, last_seen_at, last_data_at, previous_token_hint, last_rejected_at, rejected_count)
+    ON collector_contact TO app_read;
+GRANT SELECT, INSERT, UPDATE (last_seen_at, last_data_at, last_rejected_at, rejected_count)
+    ON collector_contact TO svc_ingest;
+GRANT SELECT, INSERT, UPDATE (previous_token_sha256, previous_token_hint, last_rejected_at, rejected_count)
+    ON collector_contact TO svc_api;
+-- personal keys of AI agents, digest hidden from app_read; revoked, never deleted (V28, ADR 0063)
 REVOKE SELECT ON agent_key FROM app_read;
 GRANT SELECT (id, user_id, project_id, name, scope, key_hint, created_at, expires_at, last_used_at, revoked_at)
     ON agent_key TO app_read;

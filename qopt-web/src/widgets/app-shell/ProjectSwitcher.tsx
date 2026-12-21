@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { useProjects } from '@/entities/project';
+import { ConnectionBadge, useProjects } from '@/entities/project';
 import { paths } from '@/shared/config/routes';
 import { useEscape } from '@/shared/lib/use-escape';
 import { Icon } from '@/shared/ui';
@@ -49,7 +49,8 @@ export function ProjectSwitcher({ projectId }: { projectId: number | null }) {
       >
         <span className={styles.text}>
           <small>Project</small>
-          <span>{current?.name ?? 'Choose a project'}</span>
+          <span className={styles.name}>{current?.name ?? 'Choose a project'}</span>
+          {current ? <ConnectionBadge state={current.connection} className={styles.status} /> : null}
         </span>
         <Icon name="chevron-down" />
       </button>
@@ -73,7 +74,8 @@ export function ProjectSwitcher({ projectId }: { projectId: number | null }) {
                   aria-current={p.id === projectId ? 'true' : undefined}
                   onClick={() => setOpen(false)}
                 >
-                  {p.name}
+                  <ConnectionBadge state={p.connection} dotOnly />
+                  <span className={styles.itemName}>{p.name}</span>
                 </Link>
               </li>
             ))}

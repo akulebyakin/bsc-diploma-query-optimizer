@@ -18,7 +18,7 @@ function fresh() {
     verifications: initialVerifications(),
     /** Latest analysis run per project, recorded by POST /projects/{id}/analyses (none at start). */
     analyses: {} as Record<number, AnalysisSummary>,
-    /** connection polls per project after registration or a new key (WAITING -> RECEIVING on the 3rd). */
+    /** connection polls per project after registration (WAITING -> LIVE on the 3rd). */
     connectionPolls: {} as Record<number, number>,
     /** progress polls per running verification. */
     verificationPolls: {} as Record<number, number>,

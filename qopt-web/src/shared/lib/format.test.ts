@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   describeRanges,
+  formatAgo,
   formatBytes,
   formatCount,
   formatElapsed,
@@ -48,6 +49,14 @@ describe('format helpers (spec examples)', () => {
     [-5, '0:00'],
   ])('formats %d seconds as %s', (seconds, text) => {
     expect(formatElapsed(seconds)).toBe(text);
+  });
+
+  it('says how long ago something happened in short words', () => {
+    const now = Date.parse('2026-12-21T12:00:00Z');
+    expect(formatAgo('2026-12-21T11:59:30Z', now)).toBe('just now');
+    expect(formatAgo('2026-12-21T11:35:00Z', now)).toBe('25 min ago');
+    expect(formatAgo('2026-12-21T09:00:00Z', now)).toBe('3 h ago');
+    expect(formatAgo('2026-12-19T12:00:00Z', now)).toBe('2 d ago');
   });
 
   it('describes the positions of repeated queries as ranges', () => {

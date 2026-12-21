@@ -25,9 +25,10 @@ public class ConnectionStatusTool implements AgentTool {
     @Override
     public ToolSpec spec() {
         return new ToolSpec("get_connection_status",
-                "Get this project's name and whether its application is connected: statements received, endpoints, "
-                        + "first statement, open problems, whether a database copy for verification exists. Call it "
-                        + "first; an empty project has nothing to analyse yet.",
+                "Get this project's name and whether its application is connected (state WAITING, LIVE, IDLE, "
+                        + "SILENT or REJECTED): statements received, endpoints, first and last statement, open problems, "
+                        + "whether a database copy for verification exists. Call it first; an empty project has "
+                        + "nothing to analyse yet.",
                 "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}");
     }
 
@@ -43,7 +44,8 @@ public class ConnectionStatusTool implements AgentTool {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("projectId", project.id());
         data.put("projectName", project.name());
-        data.put("receiving", connection.receiving());
+        data.put("state", connection.state().name());
+        data.put("lastDataAt", connection.lastDataAt() == null ? null : connection.lastDataAt().toString());
         data.put("statementsReceived", connection.queries());
         data.put("endpoints", connection.endpoints());
         data.put("firstStatementAt", connection.firstQueryAt() == null ? null : connection.firstQueryAt().toString());

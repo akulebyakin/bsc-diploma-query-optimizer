@@ -13,7 +13,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * Table {@code agent_key} (migration V26, ADR 0063): a personal key of an AI agent for one project. Only the SHA-256
+ * Table {@code agent_key} (migration V28, ADR 0063): a personal key of an AI agent for one project. Only the SHA-256
  * digest and the last four characters of the key are stored; a key is revoked, never deleted. The role
  * {@code svc_api} may update only {@code revoked_at} and {@code last_used_at}.
  */

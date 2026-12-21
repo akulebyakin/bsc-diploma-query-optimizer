@@ -26,7 +26,7 @@ flowchart LR
 ## Tools
 | Tool | Access | Does |
 |---|---|---|
-| `get_connection_status` | Read | is the project receiving SQL, open problems, database copy |
+| `get_connection_status` | Read | connection state, open problems, database copy |
 | `list_problems` | Read | problems of the project |
 | `get_problem` | Read | one problem with evidence |
 | `list_suggestions` | Read | suggestions of a problem |

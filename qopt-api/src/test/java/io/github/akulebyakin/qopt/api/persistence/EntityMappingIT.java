@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import io.github.akulebyakin.qopt.api.agent.persistence.AgentKeyEntity;
 import io.github.akulebyakin.qopt.api.analysis.persistence.AnalysisRunEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.FullScanEvidenceEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.NPlusOneEvidenceEntity;
@@ -72,7 +73,9 @@ class EntityMappingIT extends AbstractApiIT {
             // ADR 0034: further problems of an index suggestion
             RecommendationProblemEntity.class,
             // ADR 0042: stored scenario versions (no rows in the test data; written and read by ScenarioApiIT)
-            ScenarioVersionEntity.class);
+            ScenarioVersionEntity.class,
+            // ADR 0063: keys of AI agents (no rows in the test data; written and read by AgentMcpIT)
+            AgentKeyEntity.class);
 
     /**
      * The demo data have one full scan per project, so no index suggestion there addresses a further problem; this

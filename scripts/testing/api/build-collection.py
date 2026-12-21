@@ -255,7 +255,7 @@ ITEMS = [
             ]), pre=wait(2000), tc='TC-DET-01, TC-DET-03'),
         req('Connection state', 'GET', P + '/connection', ok('connection') + [
             "pm.test('connection: queries received', () => pm.expect(pm.response.json().queries).to.be.above(0));",
-            "pm.test('connection: state RECEIVING', () => pm.expect(pm.response.json().state).to.eql('RECEIVING'));",
+            "pm.test('connection: state LIVE', () => pm.expect(pm.response.json().state).to.eql('LIVE'));",
         ]),
         req('Endpoints', 'GET', P + '/endpoints', ok('endpoints') + [
             "pm.test('endpoints: route patterns, not URLs', () => pm.expect(JSON.stringify(pm.response.json())).to.include('GET /owners/{ownerId}'));",

@@ -139,6 +139,27 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(screen.queryByRole('button', { name: 'Show the last 30 days' })).not.toBeInTheDocument();
   });
 
+  it('shows the connection state next to the title and no banner while data arrives (ADR 0060)', async () => {
+    renderApp('/projects/1/problems', { as: 'developer@example.org' });
+    expect(await screen.findByRole('link', { name: 'Connection: Live' })).toHaveAttribute(
+      'href',
+      '/projects/1/settings/connection',
+    );
+    expect(screen.queryByRole('link', { name: 'Check' })).not.toBeInTheDocument();
+  });
+
+  it('shows a one-line banner with "Check" when the application stopped sending (ADR 0060)', async () => {
+    renderApp('/projects/2/problems', { as: 'developer@example.org' });
+    expect(await screen.findByRole('link', { name: 'Connection: No data' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('No data from the application. Last contact 3 h ago.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Check' })).toHaveAttribute(
+      'href',
+      '/projects/2/settings/connection',
+    );
+  });
+
   it('shows I-03 when full table scans are skipped for lack of a database copy', async () => {
     renderApp('/projects/2/problems', { as: 'developer@example.org' });
     expect(await screen.findByText(I.I03, { exact: false })).toBeInTheDocument();
