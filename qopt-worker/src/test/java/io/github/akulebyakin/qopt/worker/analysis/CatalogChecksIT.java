@@ -62,6 +62,39 @@ class CatalogChecksIT extends AbstractWorkerIT {
     }
 
     @Test
+    void theNewestMappingReportFeedsTheMappingChecks() {
+        // ADR 0057: two reports; the newer one has Pet.type EAGER and Open Session in View off
+        long projectId = storeSpike();
+        String older = """
+                {"protocolVersion":1,"appName":"petclinic","collectorVersion":"0.1.0","sentAtEpochMillis":0,
+                 "ormVersion":null,"openInView":true,"settings":{},"entities":[],"associations":[]}""";
+        String newer = """
+                {"protocolVersion":1,"appName":"petclinic","collectorVersion":"0.1.0","sentAtEpochMillis":0,
+                 "ormVersion":"Hibernate 6.6.53.Final","openInView":false,"settings":{"hibernate.jdbc.batch_size":"20"},
+                 "entities":[{"name":"Pet","className":"o.Pet","table":"pets","idGeneration":"IDENTITY",
+                              "sequence":null,"allocationSize":0,"batchSize":0}],
+                 "associations":[{"entity":"Pet","attribute":"type","kind":"MANY_TO_ONE","fetch":"EAGER",
+                                  "targetTable":"types","joinTable":null,"batchSize":0}]}""";
+        for (String[] report : new String[][] {{"2026-11-01T10:00:00Z", older}, {"2026-11-01T11:00:00Z", newer}}) {
+            adminJdbc.update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,"
+                    + " entity_count, report) VALUES (?, ?::timestamptz, now(), 'petclinic', '0.1.0', 0, ?::jsonb)",
+                    projectId, report[0], report[1]);
+        }
+
+        assertThat(readModelAsOwner().latestMapping(projectId)).hasValueSatisfying(r ->
+                assertThat(r.ormVersion()).isEqualTo("Hibernate 6.6.53.Final"));
+        service.analyze(projectId).orElseThrow();
+
+        List<Problem> eager = readModelAsOwner().problems(projectId, null, "EAGER_FETCH", null);
+        assertThat(eager).singleElement().satisfies(p -> {
+            assertThat(p.generic().subject()).isEqualTo("Pet.type");
+            assertThat(p.statementSql()).contains("types");
+        });
+        assertThat(readModelAsOwner().problems(projectId, null, "OPEN_SESSION_IN_VIEW", null)).isEmpty();
+        assertThat(readModelAsOwner().latestMapping(projectId + 1000)).isEmpty();
+    }
+
+    @Test
     void aRerunKeepsTheProblemAndAddsOneDetectionWithItsOwnFacts() {
         long projectId = storeSpike();
         service.analyze(projectId).orElseThrow();

@@ -29,6 +29,14 @@ public final class Checks {
                 new UnboundedResultCheck(properties.largeResultRows()));
     }
 
+    /** Checks over the JPA mapping report of the application (ADR 0057). */
+    public static List<MappingCheck> mappingChecks(CheckProperties properties) {
+        if (!properties.enabled()) {
+            return List.of();
+        }
+        return List.of(new EagerFetchCheck(), new OpenSessionInViewCheck(), new InMemoryPaginationCheck());
+    }
+
     /** Checks over the catalog of the analysis copy. */
     public static List<CatalogCheck> catalogChecks(CheckProperties properties) {
         return properties.enabled() ? List.of(new DuplicateIndexCheck()) : List.of();

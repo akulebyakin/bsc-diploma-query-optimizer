@@ -27,7 +27,13 @@ INSERT INTO problem_type (code, name, description) VALUES
     ('UNBOUNDED_RESULT', 'Unbounded result',
      'A SELECT without LIMIT whose plan estimates many result rows (check C08)'),
     ('DUPLICATE_INDEX', 'Duplicate index',
-     'Two indexes of one table with the same definition on the snapshot copy (check C09)')
+     'Two indexes of one table with the same definition on the snapshot copy (check C09)'),
+    ('EAGER_FETCH', 'Eager association',
+     'An EAGER association of the JPA mapping whose table the trace reads (check A01, ADR 0057)'),
+    ('IN_MEMORY_PAGINATION', 'Pagination in memory',
+     'A counted endpoint reads an entity with a collection join and no LIMIT (check C15, ADR 0057)'),
+    ('OPEN_SESSION_IN_VIEW', 'Open Session in View',
+     'The persistence context stays open while views render (check C17, ADR 0057)')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
 
 INSERT INTO problem_status (code, name, description) VALUES

@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.worker.analysis.checks.CheckProperties;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.ProblemDraft;
@@ -82,6 +83,27 @@ class AnalysisServiceTest {
         assertThat(drafts.getValue()).extracting(d -> d.problem().type())
                 .containsExactly(Problem.N_PLUS_ONE, "CHATTY_REQUEST");
         assertThat(drafts.getValue().get(1).recommendations()).isEmpty();
+    }
+
+    @Test
+    void mappingChecksRunWithTheNewestReportAndWithoutTheCopy() {
+        // ADR 0057: the owner page reads owners; an EAGER association to owners is reported on that statement
+        MappingReport report = new MappingReport(1, "petclinic", "0.1.0", 0, null, true, Map.of(),
+                List.of(new MappingReport.EntityMapping("Pet", "o.Pet", "pets", MappingReport.IdGeneration.IDENTITY,
+                        null, 0, 0)),
+                List.of(new MappingReport.AssociationMapping("Pet", "owner", MappingReport.AssociationKind.MANY_TO_ONE,
+                        MappingReport.Fetch.EAGER, "owners", null, 0)));
+        when(repository.latestMapping(1)).thenReturn(Optional.of(report));
+        AnalysisDatabase down = new StubDatabase(null) {
+            @Override
+            public Session open() {
+                throw new AnalysisDatabaseException("cannot connect to the analysis database", null);
+            }
+        };
+        service(down, CONFIGURED, CheckProperties.defaults()).analyze(1);
+        verify(repository).saveRun(any(), any(), drafts.capture());
+        assertThat(drafts.getValue()).extracting(d -> d.problem().type())
+                .contains("EAGER_FETCH", "OPEN_SESSION_IN_VIEW");
     }
 
     @Test

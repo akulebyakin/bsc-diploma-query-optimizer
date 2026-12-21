@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
 
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Session;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.FingerprintGroup;
@@ -22,6 +23,8 @@ import io.github.akulebyakin.qopt.worker.analysis.JdbcAnalysisDatabase.AnalysisD
 import io.github.akulebyakin.qopt.worker.analysis.checks.CatalogCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.CheckFinding;
 import io.github.akulebyakin.qopt.worker.analysis.checks.CheckProperties;
+import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCauses;
+import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.Checks;
 import io.github.akulebyakin.qopt.worker.analysis.checks.PlanCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.RequestCheck;
@@ -96,9 +99,18 @@ public class AnalysisService {
             requestChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(request)));
         });
         List<NPlusOneFinding> nPlusOne = detector.findings(endpointTotals);
+        List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, since);
+        // ADR 0057: the newest mapping report names causes of trace findings and feeds the mapping checks
+        MappingReport mapping = checks.enabled() ? repository.latestMapping(projectId).orElse(null) : null;
         List<ProblemDraft> traceDrafts = new ArrayList<>();
         for (RequestCheck check : requestChecks) {
-            safely(projectId, check, () -> check.findings(endpointTotals).forEach(f -> traceDrafts.add(draft(f))));
+            safely(projectId, check, () -> check.findings(endpointTotals)
+                    .forEach(f -> traceDrafts.add(draft(MappingCauses.explain(f, mapping, groups)))));
+        }
+        if (mapping != null) {
+            for (MappingCheck check : Checks.mappingChecks(checks)) {
+                safely(projectId, check, () -> check.check(mapping, groups).forEach(f -> traceDrafts.add(draft(f))));
+            }
         }
 
         FullScanResult fullScan;
@@ -113,7 +125,6 @@ public class AnalysisService {
             try (Session session = database.open()) {
                 snapshotId = database.snapshotId();
                 int version = session.serverMajorVersion();
-                List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, since);
                 if (version < MIN_GENERIC_PLAN_VERSION) {
                     fullScan = FullScanResult.skipped("analysis database is PostgreSQL " + version
                             + "; EXPLAIN (GENERIC_PLAN) needs " + MIN_GENERIC_PLAN_VERSION + " or later");
