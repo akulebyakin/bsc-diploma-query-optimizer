@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/render';
 
-describe('ProfilePage (ADR 0055)', () => {
+describe('ProfilePage (ADR 0056)', () => {
   it('shows the own name, e-mail and roles in clear', async () => {
     renderApp('/profile', { as: 'tech.lead@example.org' });
     expect(await screen.findByLabelText('Full name')).toHaveValue('Alex Petrov');

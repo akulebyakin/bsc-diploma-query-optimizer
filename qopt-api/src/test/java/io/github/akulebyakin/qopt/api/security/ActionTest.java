@@ -39,7 +39,7 @@ class ActionTest {
             Map.entry(Action.MANAGE_USERS, EnumSet.of(ADMINISTRATOR)),
             // AI assistant (only if turned on): every role, like the views it explains (ADR 0046)
             Map.entry(Action.ASK_ASSISTANT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
-            // Profile page, the own account and the own name: every role (ADR 0055)
+            // Profile page, the own account and the own name: every role (ADR 0056)
             Map.entry(Action.MANAGE_OWN_PROFILE, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // Administration > Assistant, the models of the assistant: administrator only (ADR 0054)
             Map.entry(Action.CONFIGURE_ASSISTANT, EnumSet.of(ADMINISTRATOR)),

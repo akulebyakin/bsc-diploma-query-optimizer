@@ -1,4 +1,4 @@
-# ADR 0055: Profile page and changing the own name
+# ADR 0056: Profile page and changing the own name
 
 - Status: accepted (asked for by the owner on 2026-12-21)
 - Date: 2026-12-21

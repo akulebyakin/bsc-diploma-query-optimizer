@@ -5,7 +5,7 @@ import { formatDateTime } from '@/shared/lib/format';
 import { Card, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import styles from './ProfilePage.module.css';
 
-/** Profile: the own account, reached from the account menu (ADR 0055). Only the name can be changed here. */
+/** Profile: the own account, reached from the account menu (ADR 0056). Only the name can be changed here. */
 export function ProfilePage() {
   const profile = useProfile();
   useEffect(() => {

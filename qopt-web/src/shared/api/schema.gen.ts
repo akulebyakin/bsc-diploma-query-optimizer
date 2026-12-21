@@ -35,7 +35,7 @@ export interface paths {
         };
         /**
          * Get the own account
-         * @description The signed-in user's own account for the profile page (ADR 0055): full name and e-mail in clear, roles and
+         * @description The signed-in user's own account for the profile page (ADR 0056): full name and e-mail in clear, roles and
          *     the last sign-in. Every role may read its own account.
          */
         get: operations["getProfile"];
@@ -46,7 +46,7 @@ export interface paths {
         head?: never;
         /**
          * Change the own name
-         * @description Changes the full name of the own account (ADR 0055). Surrounding spaces are removed and runs of spaces become
+         * @description Changes the full name of the own account (ADR 0056). Surrounding spaces are removed and runs of spaces become
          *     one; the same name again changes nothing. The platform stores the name and then sets the given and family
          *     name of the linked Keycloak user (best effort: a Keycloak failure is logged, the new name stays). The e-mail
          *     cannot be changed here: it is the sign-in name, an administrator changes it.
@@ -1078,7 +1078,7 @@ export interface components {
              */
             lastProjectId?: number | null;
         };
-        /** @description The signed-in user's own account (profile page, ADR 0055) */
+        /** @description The signed-in user's own account (profile page, ADR 0056) */
         Profile: {
             /**
              * Format: int64

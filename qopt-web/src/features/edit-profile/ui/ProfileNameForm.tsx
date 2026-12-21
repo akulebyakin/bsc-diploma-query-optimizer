@@ -7,7 +7,7 @@ import { useUpdateProfile } from '../api/profile';
 import { profileSchema, type ProfileValues } from '../model/schema';
 import styles from './ProfileNameForm.module.css';
 
-/** Changes the own full name (ADR 0055). Others see it masked ("A. P."), the administrator in clear. */
+/** Changes the own full name (ADR 0056). Others see it masked ("A. P."), the administrator in clear. */
 export function ProfileNameForm({ profile }: { profile: Profile }) {
   const update = useUpdateProfile();
   const {

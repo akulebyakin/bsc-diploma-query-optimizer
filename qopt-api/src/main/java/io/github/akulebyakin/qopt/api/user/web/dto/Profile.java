@@ -7,7 +7,7 @@ import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Schema {@code Profile} of {@code docs/api/openapi.yaml}: the caller's own account, not masked (ADR 0055). */
+/** Schema {@code Profile} of {@code docs/api/openapi.yaml}: the caller's own account, not masked (ADR 0056). */
 @Schema(name = "Profile")
 public record Profile(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "int64") long id,

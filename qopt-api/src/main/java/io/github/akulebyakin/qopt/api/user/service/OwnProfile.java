@@ -16,7 +16,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The profile page (ADR 0055): every signed-in user reads the own account and may change the own full name. The
+ * The profile page (ADR 0056): every signed-in user reads the own account and may change the own full name. The
  * e-mail is the Keycloak user name and the key that links an account (ADR 0019), so it is not changed here.
  * <ul>
  *   <li>The platform database is the source of the name the application shows; the change is written there first,

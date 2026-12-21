@@ -107,7 +107,7 @@ paths:
       operationId: getProfile
       summary: Get the own account
       description: |
-        The signed-in user's own account for the profile page (ADR 0055): full name and e-mail in clear, roles and
+        The signed-in user's own account for the profile page (ADR 0056): full name and e-mail in clear, roles and
         the last sign-in. Every role may read its own account.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
@@ -127,7 +127,7 @@ paths:
       operationId: updateProfile
       summary: Change the own name
       description: |
-        Changes the full name of the own account (ADR 0055). Surrounding spaces are removed and runs of spaces become
+        Changes the full name of the own account (ADR 0056). Surrounding spaces are removed and runs of spaces become
         one; the same name again changes nothing. The platform stores the name and then sets the given and family
         name of the linked Keycloak user (best effort: a Keycloak failure is logged, the new name stays). The e-mail
         cannot be changed here: it is the sign-in name, an administrator changes it.
@@ -1880,7 +1880,7 @@ components:
 
     Profile:
       type: object
-      description: The signed-in user's own account (profile page, ADR 0055)
+      description: The signed-in user's own account (profile page, ADR 0056)
       required: [id, fullName, email, roles]
       properties:
         id:

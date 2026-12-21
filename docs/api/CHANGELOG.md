@@ -24,7 +24,7 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `AssistantModelTestResult`. The key is write-only. A saved primary switches the assistant on, so `getAssistant` and
   the other assistant operations may answer although `QOPT_ASSISTANT_CHAT_ENABLED` is false. Added before 0.10.0
   was released.
-- Profile page (ADR 0055), every role: `getProfile` (`GET /profile`) returns the own account with name and e-mail
+- Profile page (ADR 0056), every role: `getProfile` (`GET /profile`) returns the own account with name and e-mail
   in clear; `updateProfile` (`PATCH /profile`, schema `ProfileUpdate`) changes the own full name. Schema `Profile`.
   Additive. Added before 0.10.0 was released.
 

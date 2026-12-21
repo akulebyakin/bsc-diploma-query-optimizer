@@ -7,7 +7,7 @@ import { cx } from '@/shared/lib/cx';
 import { Button, ButtonLink } from '@/shared/ui';
 import styles from './AccountMenu.module.css';
 
-/** Account menu: masked name, roles, theme, "Profile" (ADR 0055), "Display settings" (SCR-16), "Sign out" (3.4). */
+/** Account menu: masked name, roles, theme, "Profile" (ADR 0056), "Display settings" (SCR-16), "Sign out" (3.4). */
 interface AccountMenuProps {
   /** "up" at the bottom of the sidebar, "down" in the top bar of phones. */
   placement?: 'up' | 'down';

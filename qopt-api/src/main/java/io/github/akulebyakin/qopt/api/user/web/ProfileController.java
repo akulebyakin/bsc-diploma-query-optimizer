@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Operations {@code getProfile} and {@code updateProfile}: the own account of every signed-in user (ADR 0055). */
+/** Operations {@code getProfile} and {@code updateProfile}: the own account of every signed-in user (ADR 0056). */
 @RestController
 @RequestMapping(ApiPaths.V1)
 @Tag(name = "session")

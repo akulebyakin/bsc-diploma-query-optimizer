@@ -5,7 +5,7 @@ import { api, type CurrentUser, type Profile, type ProfileUpdate } from '@/share
 
 export const profileKey = ['profile'] as const;
 
-/** The own account with name and e-mail in clear (getProfile, ADR 0055). */
+/** The own account with name and e-mail in clear (getProfile, ADR 0056). */
 export function useProfile() {
   return useQuery({
     queryKey: profileKey,
