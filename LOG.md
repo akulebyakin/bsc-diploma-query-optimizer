@@ -2098,6 +2098,25 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `ProjectSwitcher`, `ProjectsList`, `ProblemsPage`, `ConnectionPage`, mocks, `docs/decisions/0060-connection-status-and-heartbeat.md`.
 - Next: deploy with the next release; demo applications need the new collector for `IDLE`.
 
+## 2026-12-21 - coding role (trace before and after a fix)
+- Done: ADR 0065, method T. After each analysis the worker stores `problem_trace_measure` (V29) for every problem
+  whose endpoint had requests: requests, executions of the statement (a batch counts once), statements of the
+  endpoint, largest batch. `ProblemDetail.trace` compares the first detection with the newest later analysis
+  (FEWER/SAME/MORE, 10 % tolerance); SCR-06 shows a "Before / after" table.
+- Files: V29 migration, `docs/database` (schema, grants, dictionary), worker `AnalysisRepository.measureTrace`,
+  `AnalysisService`, API `ProblemSearch*`, `ProblemDetails`, `ProblemMapper`, DTOs `TraceComparison`/`TraceMeasure`,
+  `openapi.yaml`, CHANGELOG, `qopt-web` `TraceCompare`, tests, `docs/checks/README.md`, ADR 0065.
+- Next: method W (write replay in a rolled-back transaction, amends ADR 0032).
+
+## 2026-12-21 - coding role (write replay, method W)
+- Done: ADR 0066 (amends 0032). C05 on a single-row INSERT now stores a `BATCH_WRITE` suggestion (V30
+  `batch_write_recommendation`). The worker replays the INSERT on the copy with rows copied from the table: N single
+  statements vs one JDBC batch, every run rolled back. `changesData` is false for this kind, so Verify works.
+- Files: `qopt-replay` (`InsertShape`, `BatchWriteChange`, `BatchWriteWorkload`, `Verifier`), V30 and `docs/database`,
+  worker (`WriteOneByOneCheck`, `Recommendation`, `ReplaySpec*`, `SnapshotReplayRunner`), API
+  (`BatchWriteRecommendation`, `ProblemTexts.changesData`), `openapi.yaml`, CHANGELOG, web label, ADR 0066.
+- Next: UPDATE/DELETE loops and C06/C09/C18 stay on T.
+
 ## 2026-12-21 - devops role (prod not updated)
 - Found: no deployment since 2026-12-17 16:54 UTC. Every `ci` push run on `main` since then failed (secret-scan on
   `CONTEXT.md`, starter coverage 79 %, system test reading the old Problems row), so `deploy.yml` skipped. #326 fixed

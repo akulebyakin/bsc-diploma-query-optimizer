@@ -38,8 +38,8 @@ class ProblemsApiIT extends AbstractApiIT {
     static final String OWNERS_SQL = "select o.id from owners o where o.last_name like ?";
 
     static final int LIST_STATEMENTS = 4;
-    // plus one for the further problems of the suggestions (ADR 0034)
-    static final int DETAIL_STATEMENTS = 8;
+    // plus one for the further problems of the suggestions (ADR 0034), plus one for the trace measures (ADR 0065)
+    static final int DETAIL_STATEMENTS = 9;
 
     static long userId;
     static Project project;
@@ -260,6 +260,32 @@ class ProblemsApiIT extends AbstractApiIT {
             ApiDatabase.adminJdbc().update(
                     "UPDATE full_scan_evidence SET no_suggestion_reason = NULL WHERE problem_id = ?", ownersProblem);
         }
+    }
+
+    @Test
+    void theDetailComparesTheTraceOfTheFirstDetectionWithTheNewestLaterAnalysis() throws Exception {
+        // ADR 0065: found with 19 executions per request; a later run without the problem measured 2
+        Project p = FIXTURES.project("DONE");
+        long problem = FIXTURES.nPlusOneProblem(p, VISITS_SQL, 190, 0.5, 19);
+        mvc.perform(get("/api/v1/problems/{problemId}", problem).with(viewer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trace").doesNotExist());
+        long later = FIXTURES.analysisRun(p.id(), null, "DONE");
+        String measure = "INSERT INTO problem_trace_measure (problem_id, analysis_run_id, requests, executions,"
+                + " endpoint_statements, max_batch_size) VALUES (?, ?, ?, ?, ?, ?)";
+        ApiDatabase.adminJdbc().update(measure, problem, p.runId(), 10, 190, 210, 1);
+        ApiDatabase.adminJdbc().update(measure, problem, later, 8, 16, 32, 1);
+
+        mvc.perform(get("/api/v1/problems/{problemId}", problem).with(viewer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trace.before.analysisRunId").value(p.runId()))
+                .andExpect(jsonPath("$.trace.before.requests").value(10))
+                .andExpect(jsonPath("$.trace.before.executionsPerRequest").value(19.0))
+                .andExpect(jsonPath("$.trace.before.statementsPerRequest").value(21.0))
+                .andExpect(jsonPath("$.trace.after.analysisRunId").value(later))
+                .andExpect(jsonPath("$.trace.after.executionsPerRequest").value(2.0))
+                .andExpect(jsonPath("$.trace.after.maxBatchSize").value(1))
+                .andExpect(jsonPath("$.trace.change").value("FEWER"));
     }
 
     @Test

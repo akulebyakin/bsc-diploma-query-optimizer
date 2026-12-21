@@ -56,7 +56,7 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
         assertThat(count("role")).isEqualTo(4);
         assertThat(count("problem_type")).isEqualTo(12);
         assertThat(count("problem_status")).isEqualTo(2);
-        assertThat(count("recommendation_kind")).isEqualTo(3);
+        assertThat(count("recommendation_kind")).isEqualTo(4);
         assertThat(count("recommendation_status")).isEqualTo(4);
         assertThat(count("recommendation_status_transition")).isEqualTo(6);
         assertThat(count("verification_status")).isEqualTo(6);

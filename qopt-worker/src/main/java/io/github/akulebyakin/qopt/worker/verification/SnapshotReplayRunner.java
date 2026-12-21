@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import io.github.akulebyakin.qopt.replay.BatchWriteChange;
 import io.github.akulebyakin.qopt.replay.FocusedStatement;
 import io.github.akulebyakin.qopt.replay.IndexChange;
 import io.github.akulebyakin.qopt.replay.NPlusOneChange;
@@ -37,6 +38,8 @@ import org.springframework.stereotype.Component;
  *   <li>{@code N_PLUS_ONE_FIX} (ADR 0035): the recorded parent statement, then one child statement per id it
  *   returns (before) or batch statements of the form Hibernate emits for {@code @BatchSize} on PostgreSQL,
  *   {@code = any (?)} with at most the fix's batch size of ids each (after).</li>
+ *   <li>{@code BATCH_WRITE} (ADR 0066): the problem's single-row INSERT, the fix's rows written one statement each
+ *   (before) and as one JDBC batch (after), every run rolled back.</li>
  * </ul>
  * Other kinds are refused. A job with a stored scenario version (ADR 0042) runs that document instead, after checking
  * that its change is the one derived here; its measurement, synthesis, container and verdict settings, parameter
@@ -65,7 +68,10 @@ class SnapshotReplayRunner implements ReplayRunner {
         if (Recommendation.N_PLUS_ONE_FIX.equals(spec.kind())) {
             return runNPlusOne(spec, snapshotFile);
         }
-        throw new ReplayRefusedException("the verification job replays index and N+1 suggestions only; "
+        if (Recommendation.BATCH_WRITE.equals(spec.kind())) {
+            return runBatchWrite(spec, snapshotFile);
+        }
+        throw new ReplayRefusedException("the verification job replays index, N+1 and batch write suggestions only; "
                 + spec.kind() + " is not supported yet");
     }
 
@@ -81,6 +87,18 @@ class SnapshotReplayRunner implements ReplayRunner {
                 List.of(new FocusedStatement(spec.beforeSql(), spec.shapes())));
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
             return verifier(snapshot, spec).verifyIndex(change);
+        }
+    }
+
+    /** ADR 0066: the problem's INSERT, its rows written one by one and as one batch, every run rolled back. */
+    private VerificationResult runBatchWrite(ReplaySpec spec, Path snapshotFile) throws Exception {
+        if (spec.beforeSql() == null || spec.batchRows() == null) {
+            throw new ReplayRefusedException("the batch write suggestion has no statement or row count");
+        }
+        BatchWriteChange change = new BatchWriteChange(spec.beforeSql(), spec.batchRows());
+        requireFile(snapshotFile);
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(snapshotFile, container)) {
+            return verifier(snapshot, spec).verifyBatchWrite(change);
         }
     }
 

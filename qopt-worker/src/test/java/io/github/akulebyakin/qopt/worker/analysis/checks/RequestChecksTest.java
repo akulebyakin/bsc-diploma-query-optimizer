@@ -94,6 +94,8 @@ class RequestChecksTest {
             assertThat(Trace.fact(f, "statement_kind")).isEqualTo("INSERT");
             assertThat(Trace.fact(f, "table")).isEqualTo("visits");
             assertThat(Trace.fact(f, "advice")).contains("hibernate.jdbc.batch_size", "IDENTITY");
+            assertThat(f.suggestion().kind()).isEqualTo("BATCH_WRITE");
+            assertThat(f.suggestion().batchSize()).isEqualTo(12);
         });
     }
 
@@ -110,6 +112,8 @@ class RequestChecksTest {
         List<CheckFinding> findings = new Trace().add("r1", "POST /pets", UPDATE_PET, 10)
                 .run(new WriteOneByOneCheck(10));
         assertThat(Trace.fact(findings.get(0), "advice")).contains("bulk UPDATE");
+        assertThat(findings.get(0).suggestion()).isNull();
+        assertThat(Trace.fact(findings.get(0), "no_suggestion_reason")).contains("ADR 0066");
     }
 
     // C06
@@ -137,14 +141,20 @@ class RequestChecksTest {
     }
 
     @Test
-    void everyFindingEndsWithAdviceAndTheReasonWhyThereIsNoSuggestion() {
+    void everyFindingEndsWithAdviceAndTheReasonWhyThereIsNoSuggestionUnlessItHasOne() {
         Trace trace = new Trace().add("r1", "POST /x", VETS, 2).add("r1", "POST /x", INSERT_VISIT, 10)
                 .add("r1", "POST /x", NEXTVAL, 10);
         for (RequestCheck check : Checks.requestChecks(CheckProperties.defaults(), 10)) {
             for (CheckFinding f : trace.run(check)) {
                 List<Problem.Fact> facts = f.facts();
-                assertThat(facts.get(facts.size() - 2).name()).isEqualTo("advice");
-                assertThat(facts.get(facts.size() - 1).name()).isEqualTo("no_suggestion_reason");
+                if (f.suggestion() == null) {
+                    assertThat(facts.get(facts.size() - 2).name()).isEqualTo("advice");
+                    assertThat(facts.get(facts.size() - 1).name()).isEqualTo("no_suggestion_reason");
+                } else {
+                    // ADR 0066: a replayable single-row INSERT carries a BATCH_WRITE suggestion instead of the reason
+                    assertThat(facts.get(facts.size() - 1).name()).isEqualTo("advice");
+                    assertThat(f.suggestion().kind()).isEqualTo("BATCH_WRITE");
+                }
                 assertThat(f.toProblem().generic().facts()).isEqualTo(facts);
             }
         }

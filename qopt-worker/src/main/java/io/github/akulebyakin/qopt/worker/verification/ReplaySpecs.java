@@ -39,11 +39,12 @@ class ReplaySpecs {
         List<ReplaySpec> specs = jdbc.query("""
                 SELECT r.kind, i.index_ddl, r.before_sql, s.file_name, v.repetitions, v.warmup_runs, v.order_seed,
                        v.synthesis_seed, v.latency_ms, sh.params, sh.executions, sh.recorded,
-                       v.scenario_version_id, sv.document::text AS scenario_document
+                       v.scenario_version_id, sv.document::text AS scenario_document, b.batch_rows
                 FROM verification_run v
                 JOIN recommendation r ON r.id = v.recommendation_id
                 JOIN database_snapshot s ON s.id = v.snapshot_id
                 LEFT JOIN index_recommendation i ON i.recommendation_id = r.id
+                LEFT JOIN batch_write_recommendation b ON b.recommendation_id = r.id
                 LEFT JOIN scenario_version sv ON sv.id = v.scenario_version_id
                 LEFT JOIN LATERAL (
                     SELECT e.params::text AS params, count(*) AS executions, sum(count(*)) OVER () AS recorded
@@ -59,13 +60,16 @@ class ReplaySpecs {
                     String kind = rs.getString("kind");
                     long scenarioVersion = rs.getLong("scenario_version_id");
                     Long scenarioVersionId = rs.wasNull() ? null : scenarioVersion;
+                    int rows = rs.getInt("batch_rows");
+                    Integer batchRows = rs.wasNull() ? null : rows;
                     return new ReplaySpec(verificationId, kind, rs.getString("index_ddl"),
                             rs.getString("before_sql"), params == null ? null : json.readValue(params, SHAPES),
                             rs.getString("file_name"), rs.getInt("repetitions"), rs.getInt("warmup_runs"),
                             rs.getLong("order_seed"), rs.getLong("synthesis_seed"), rs.getLong("executions"),
                             rs.getLong("recorded"), nanos(rs.getBigDecimal("latency_ms")),
                             Recommendation.N_PLUS_ONE_FIX.equals(kind) ? nPlusOne(verificationId) : null,
-                            scenarioVersionId, scenarioVersionId == null ? null : rs.getString("scenario_document"));
+                            scenarioVersionId, scenarioVersionId == null ? null : rs.getString("scenario_document"),
+                            batchRows);
                 }, verificationId);
         if (specs.isEmpty()) {
             throw new ReplayRefusedException("verification " + verificationId + " not found");
