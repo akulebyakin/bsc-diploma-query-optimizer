@@ -1,0 +1,7 @@
+{
+  "id": 4,
+  "type": "N_PLUS_ONE",
+  "status": "NOT_DETECTED",
+  "title": "Repeated queries on visits",
+  "lastDetectedAt": "2026-12-21T05:10:45.930972Z"
+}

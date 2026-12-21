@@ -1,0 +1,4 @@
+id	kind	status	problem_id	index_ddl	batch	after_note	summary
+27	N_PLUS_ONE_FIX	UNVERIFIED	82		32		N+1 on operation -> bank_account.id: up to 20 statements per request at ReportController.recentOperations():38; batch the loads with @BatchSize(size = 32) on the bank_account collection of the operation entity, or with hibernate.default_batch_fetch_size, or read them by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign key)
+28	CREATE_INDEX	UNVERIFIED	92	CREATE INDEX "qopt_operation_description_idx" ON "public"."operation" ("description")			Sequential scan on public.operation (about 500060 rows); proposed index on description
+29	CREATE_INDEX	UNVERIFIED	96	CREATE INDEX "qopt_operation_date_idx" ON "public"."operation" ("date")			Sequential scan on public.operation (about 500060 rows); proposed index on date

@@ -1,0 +1,4 @@
+suggestion	kind	exp2_attempt1	exp2_attempt2	exp3_independent
+27	N_PLUS_ONE_FIX	REFUSED	-	REFUSED
+28	CREATE_INDEX	IMPROVES	-	IMPROVES
+29	CREATE_INDEX	DEGRADES	-	DEGRADES
