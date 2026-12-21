@@ -2097,3 +2097,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `qopt-api/.../project/`, `docs/api/` (contract, examples, CHANGELOG), `docs/database/`, `qopt-web/src/entities/project/`,
   `ProjectSwitcher`, `ProjectsList`, `ProblemsPage`, `ConnectionPage`, mocks, `docs/decisions/0060-connection-status-and-heartbeat.md`.
 - Next: deploy with the next release; demo applications need the new collector for `IDLE`.
+
+## 2026-12-21 - devops role (prod not updated)
+- Found: no deployment since 2026-12-17 16:54 UTC. Every `ci` push run on `main` since then failed (secret-scan on
+  `CONTEXT.md`, starter coverage 79 %, system test reading the old Problems row), so `deploy.yml` skipped. #326 fixed
+  all three (checked locally: gitleaks clean, starters 81.5 %). Its run then waited behind the nightly run, which shared
+  the `ci-refs/heads/main` concurrency group (mutation is long).
+- Done: nightly and manual runs get their own group (`-nightly`), so a merge and its deployment are never held back.
+- Files: `.github/workflows/ci.yml`, `docs/cicd/README.md`.
+- Next: watch the first green push run deploy.

@@ -100,6 +100,12 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 
 Dependabot (`.github/dependabot.yml`) opens weekly update pull requests, which run the same PR checks.
 
+| Concurrency group of `ci` | Runs | A newer run |
+|---|---|---|
+| `ci-<PR ref>` | pull request | cancels the older run |
+| `ci-refs/heads/main` | push to `main` | waits; replaces a run that has not started yet |
+| `ci-<ref>-nightly` | schedule, manual | waits; never holds back a merge or its deployment |
+
 ## 5. Artifacts
 
 | Artifact | Job | When |
