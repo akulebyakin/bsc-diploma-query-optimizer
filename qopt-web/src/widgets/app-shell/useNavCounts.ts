@@ -1,0 +1,19 @@
+import { useProblems } from '@/entities/problem';
+import { useSuggestions } from '@/entities/suggestion';
+import { useVerifications } from '@/entities/verification';
+
+/** Counts shown next to the sections of the main menu (ADR 0061); the same queries as the pages, so no extra load. */
+export function useNavCounts(
+  projectId: number | null,
+): Partial<Record<'problems' | 'suggestions' | 'verifications', number>> {
+  const enabled = projectId !== null;
+  const id = projectId ?? 0;
+  const problems = useProblems(id, '24h', enabled);
+  const suggestions = useSuggestions(id, enabled);
+  const verifications = useVerifications(id, enabled);
+  return {
+    problems: problems.data?.items.filter((p) => p.status === 'OPEN').length,
+    suggestions: suggestions.data?.length,
+    verifications: verifications.data?.length,
+  };
+}
