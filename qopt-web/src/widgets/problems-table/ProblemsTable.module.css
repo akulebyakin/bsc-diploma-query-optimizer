@@ -5,13 +5,65 @@
   min-width: 13.75rem;
 }
 
-.summary {
-  color: var(--color-text-secondary);
-}
-
 .titleLine {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--spacing-8);
+}
+
+.titleLine a {
+  font: var(--type-body-strong);
+}
+
+.placeSub {
+  display: none;
+}
+
+.placeSubShown {
+  display: block;
+}
+
+/* Tablet (ADR 0061): place in code moves under the title, so type, title and share fit on one row. */
+@container table (width < 56rem) {
+  .placeCol {
+    display: none !important;
+  }
+
+  .placeSub {
+    display: block;
+  }
+}
+
+/* Phone list as in the mockup (ADR 0061): type and title on one line, then the share bar. Place in code and calls
+   stay in the problem's own page. */
+@container table (width < 37.5rem) {
+  .problem {
+    min-width: 0;
+  }
+
+  .titleLine {
+    min-width: 0;
+  }
+
+  /* On the narrowest phones a long type chip pushes the title to its own line rather than squeezing it. */
+  .titleLine a {
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .phoneHidden {
+    display: none !important;
+  }
+
+  .share {
+    margin-top: var(--spacing-4);
+  }
+
+  .share::before {
+    display: none;
+  }
 }

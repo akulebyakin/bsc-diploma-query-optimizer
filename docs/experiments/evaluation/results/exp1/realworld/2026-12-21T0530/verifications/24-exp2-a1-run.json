@@ -1,0 +1,10 @@
+{
+  "id": 33,
+  "status": "REFUSED",
+  "verdict": null,
+  "repetitions": 20,
+  "requestedAt": "2026-12-21T06:00:34.084386Z",
+  "startedAt": "2026-12-21T06:00:34.110219Z",
+  "finishedAt": "2026-12-21T06:00:38.534601Z",
+  "failureReason": "statement has 3 placeholders but 2 parameter shapes; an inline literal masked by the collector cannot be restored"
+}

@@ -111,7 +111,7 @@ test('decision dialogs: focus starts inside, stays inside, Esc returns it, and a
 test('a filter change keeps focus on the filter and announces the number of problems', async ({ page }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/problems');
   await expect(page.getByRole('link', { name: 'Visits loaded one pet at a time' })).toBeVisible();
-  const type = page.getByLabel('Type');
+  const type = page.getByLabel('Type', { exact: true });
   await type.focus();
   await type.selectOption({ label: 'Full table scan' });
   await expect(type).toBeFocused();

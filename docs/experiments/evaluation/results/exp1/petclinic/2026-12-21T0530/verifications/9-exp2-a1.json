@@ -1,0 +1,30 @@
+{
+  "verdict": "DEGRADES",
+  "ratio": 1.4351873215643987,
+  "ciLower": 1.3550598635697946,
+  "ciUpper": 1.5200528798431945,
+  "baselineCv": 0.07590859774978215,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 3634.4928495,
+    "p95Ms": 4101.3790982,
+    "queriesPerRequest": 1.0
+  },
+  "after": {
+    "medianMs": 5499.9882905,
+    "p95Ms": 5896.212995,
+    "queriesPerRequest": 1.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": -2550125344749043561,
+    "synthesisSeed": -6233802102592844615,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c",
+    "scenarioVersionId": null
+  },
+  "workload": "GET /reports/visits-after|24h",
+  "measuredRuns": 40
+}

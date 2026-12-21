@@ -8,7 +8,7 @@ import {
   type ProblemFilters,
 } from '@/entities/problem';
 import { useProject, useProjectId } from '@/entities/project';
-import { AssistantHint } from '@/features/ask-assistant';
+import { ExplainTopButton } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -24,12 +24,14 @@ import {
   PageHeader,
   SkeletonRows,
 } from '@/shared/ui';
+import { ProblemsOverview } from '@/widgets/problems-overview';
 import { ProblemsTable } from '@/widgets/problems-table';
 import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
 import styles from './ProblemsPage.module.css';
 
-const PERIOD_LABEL: Record<ProblemFilters['period'], string> = {
-  '24h': '24 hours',
+/** Short period names of the header and the Calls column (ADR 0061). */
+const PERIOD_SHORT: Record<ProblemFilters['period'], string> = {
+  '24h': '24 h',
   '7d': '7 days',
   '30d': '30 days',
 };
@@ -146,6 +148,7 @@ export function ProblemsPage() {
         hrefFor={hrefFor}
         onOpen={open}
         onSort={onSort}
+        periodLabel={PERIOD_SHORT[filters.period]}
       />
     );
   }
@@ -154,12 +157,14 @@ export function ProblemsPage() {
     <>
       <PageHeader
         title="Problems"
-        subtitle={[project.data?.name, `last ${PERIOD_LABEL[filters.period]}`].filter(Boolean).join(' · ')}
+        subtitle={[project.data?.name, PERIOD_SHORT[filters.period]].filter(Boolean).join(' · ')}
         actions={
           <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
         }
       />
-      {data?.hasQueries ? <AssistantHint onExplainTop={explainTop} /> : null}
+      {data?.hasQueries && selectedId === null ? (
+        <ProblemsOverview projectId={projectId} items={data.items} />
+      ) : null}
       {data?.fullScanSkipped ? (
         <Banner tone="info">
           {I.I03} <Link to={paths.snapshots(projectId)}>Open Database copies</Link>
@@ -168,7 +173,13 @@ export function ProblemsPage() {
       {problems.isError && data ? (
         <InlineError noun="problems" onRetry={() => void problems.refetch()} retrying={problems.isFetching} />
       ) : null}
-      <FilterBar filters={filters} endpoints={endpoints.data ?? []} onChange={update} onClear={clear} />
+      <FilterBar
+        filters={filters}
+        endpoints={endpoints.data ?? []}
+        onChange={update}
+        onClear={clear}
+        end={data?.hasQueries ? <ExplainTopButton onExplainTop={explainTop} /> : null}
+      />
       <div
         className={selectedId !== null ? styles.withPane : undefined}
         data-panes={selectedId !== null ? device.panes : undefined}

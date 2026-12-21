@@ -48,6 +48,9 @@ const stubs: [string, RegExp, number, string][] = [
   ['GET', /^\/projects\/1\/endpoints$/, 200, 'listEndpoints/200-endpoints.json'],
   ['GET', /^\/projects\/1\/problems$/, 200, 'listProblems/200-last-7-days.json'],
   ['GET', /^\/problems\/3$/, 200, 'getProblem/200-n-plus-one.json'],
+  // The main menu counts suggestions and verifications (ADR 0061).
+  ['GET', /^\/projects\/1\/suggestions$/, 200, 'listSuggestions/200-suggestions.json'],
+  ['GET', /^\/projects\/1\/verifications$/, 200, 'listVerifications/200-verifications.json'],
   ['GET', /^\/assistant$/, 200, 'getAssistant/200-on.json'],
   ['POST', /^\/projects\/1\/assistant\/conversations$/, 201, 'createConversation/201-pinned.json'],
 ];

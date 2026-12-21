@@ -96,6 +96,7 @@ export function AppShell() {
       data-width={device.widthClass}
       data-panes={device.panes}
     >
+      <div className={styles.glow} aria-hidden="true" />
       <a className={styles.skip} href="#main">
         Skip to content
       </a>

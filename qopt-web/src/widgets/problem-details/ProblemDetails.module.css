@@ -18,7 +18,8 @@
 }
 
 .title {
-  font: var(--type-title);
+  font: 600 1.25rem/1.6rem var(--font-sans);
+  letter-spacing: -0.02em;
 }
 
 h1.title {
@@ -27,7 +28,6 @@ h1.title {
 
 .assistant {
   display: flex;
-  margin-top: var(--spacing-4);
 }
 
 .assistant:empty {
@@ -35,36 +35,44 @@ h1.title {
 }
 
 .endpoint {
+  font: var(--type-code);
   color: var(--color-text-secondary);
 }
 
+/* Key numbers as three small tiles (ADR 0061). */
 .numbers {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--spacing-12);
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--spacing-8);
   margin: 0;
 }
 
 .numbers div {
   display: flex;
   flex-direction: column-reverse;
-  gap: 0.125rem;
+  padding: 0.625rem var(--spacing-12);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-subtle);
+  min-width: 0;
 }
 
 .numbers dt {
   font: var(--type-caption);
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .numbers dd {
   margin: 0;
-  font: var(--type-metric);
+  font: 600 1.375rem/1.75rem var(--font-sans);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
-.numbers dd.small {
-  font: var(--type-code);
-  word-break: break-all;
+.of {
+  font: var(--type-subtitle);
+  font-weight: 400;
+  color: var(--color-text-muted);
 }
 
 .facts {
@@ -100,39 +108,73 @@ h1.title {
   gap: var(--spacing-8);
 }
 
-.caption {
-  font: var(--type-body-strong);
-}
-
-.squares {
+.stripHead {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.1875rem;
-}
-
-.square {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1px solid var(--color-border-control);
-  border-radius: 0.125rem;
-  background: var(--color-bg-surface);
-  vertical-align: -0.125rem;
-}
-
-.repeated {
-  border-color: var(--color-type-nplusone-text);
-  background: repeating-linear-gradient(
-    135deg,
-    var(--color-type-nplusone-text) 0 0.1875rem,
-    var(--color-type-nplusone-bg) 0.1875rem 0.3125rem
-  );
+  justify-content: space-between;
+  gap: var(--spacing-8);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
 }
 
 .legend {
   display: flex;
-  gap: var(--spacing-16);
-  font: var(--type-caption);
+  gap: var(--spacing-12);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.swatch {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+  background: var(--color-chart-other);
+}
+
+.swatch.repeated {
+  background: var(--color-chart-repeated);
+}
+
+/* One bar per query; 200 at most, so the bars shrink to fit instead of wrapping. */
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.1875rem;
+  height: 3.5rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.bar {
+  flex: 1 1 0;
+  min-width: 1px;
+  height: 40%;
+  border-radius: 0.125rem 0.125rem 0 0;
+  background: var(--color-chart-other);
+}
+
+.bar.repeated {
+  height: 100%;
+  background: var(--color-chart-repeated);
+  box-shadow: var(--glow-bar, none);
+}
+
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  padding: var(--spacing-12) 0.875rem;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-code);
+}
+
+.callPath {
+  padding-top: var(--spacing-12);
+  border-top: 1px dashed var(--color-border-default);
   color: var(--color-text-secondary);
 }
 
@@ -157,47 +199,67 @@ h1.title {
   font: var(--type-title);
 }
 
+/* One suggestion (ADR 0061): name and change on the left, result or the next action on the right. */
 .suggestion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-8) var(--spacing-12);
   padding: var(--spacing-12);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-card);
   background: var(--color-bg-surface);
 }
 
-.suggestionHead {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--spacing-8);
+.suggestion > .note {
+  grid-column: 1 / -1;
 }
 
-.suggestionHead h3,
-.suggestionHead h4 {
+.suggestionMain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.suggestionMain h3,
+.suggestionMain h4 {
   margin: 0;
   font: var(--type-body-strong);
 }
 
+.suggestionMain a {
+  color: inherit;
+}
+
+@media (--touch) {
+  .suggestionMain a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
+}
+
 .change {
-  color: var(--color-text-secondary);
+  font: var(--type-code);
+  color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 
-.suggestionFoot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
+.suggestionSide {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: var(--spacing-8);
 }
 
-.actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-8);
+.faster {
+  padding: 0.1875rem var(--spacing-8);
+  border-radius: var(--radius-chip);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font: 600 0.75rem/1rem var(--font-sans);
+  white-space: nowrap;
 }
 
 .note {
@@ -230,13 +292,4 @@ h1.title {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--spacing-24);
   align-items: start;
-}
-
-.lead {
-  color: var(--color-text-secondary);
-}
-
-.lead strong {
-  font: var(--type-title);
-  color: var(--color-text-primary);
 }

@@ -1,0 +1,23 @@
+id	type	status	endpoint	tbl	calls	total_ms	no_suggestion	suggestions	sql
+16	CHATTY_REQUEST	OPEN	GET /reports/owner-pet-counts		189	100.7		0	select count(*) from pets p where p.owner_id = ?
+17	CHATTY_REQUEST	OPEN	GET /reports/recent-visits		153	56.7		0	select p.name from pets p where p.id = ?
+18	CHATTY_REQUEST	OPEN	POST /reports/notes/import		120	38.6		0	select nextval(?)
+19	CHATTY_REQUEST	OPEN	POST /reports/visits/import		60	35.2		0	insert into visits (visit_date,description,pet_id) values (?,?,?)
+23	DUPLICATE_INDEX	OPEN		public.visits	60	35.2		0	insert into visits (visit_date,description,pet_id) values (?,?,?)
+25	FULL_SCAN	OPEN	GET /owners	owners	27	191.9		1	select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape ?
+28	FULL_SCAN	OPEN	GET /owners	owners	33	178.8		0	select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_0.last_name like ? escape ? fetch first ? rows only
+31	FULL_SCAN	OPEN	GET /reports/owners-by-name	owners	9	152.6	no equality, range or prefix LIKE predicate in the filter	0	select o.id, o.last_name from owners o where lower(o.last_name) = lower(?)
+33	FULL_SCAN	OPEN	GET /reports/owners-by-phone	owners	9	57.9		1	select o.id, o.first_name, o.last_name from owners o where o.telephone = ?
+34	FULL_SCAN	OPEN	GET /reports/owners-containing	owners	9	57.7	no equality, range or prefix LIKE predicate in the filter	0	select o.id, o.last_name from owners o where o.last_name like ? || ? || ?
+30	FULL_SCAN	OPEN	GET /reports/visits	visits	9	156.2	no equality, range or prefix LIKE predicate in the filter	0	select count(rv1_0.id) from visits rv1_0
+27	FULL_SCAN	OPEN	GET /reports/visits-after	visits	9	183.7		1	select rv1_0.id,rv1_0.visit_date,rv1_0.description,rv1_0.pet_id from visits rv1_0 where rv1_0.visit_date>? order by rv1_0.visit_date
+32	FULL_SCAN	OPEN	GET /reports/visits-since-count	visits	6	147.7		0	select count(*) from visits v where v.visit_date >= ?
+14	N_PLUS_ONE	OPEN	GET /reports/owner-pet-counts		180	92.0		1	select count(*) from pets p where p.owner_id = ?
+13	N_PLUS_ONE	OPEN	GET /reports/recent-visits		150	53.6		1	select p.name from pets p where p.id = ?
+24	PAGE_COUNT_SCAN	OPEN	GET /owners	public.owners	27	191.9		0	select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape ?
+29	PAGE_COUNT_SCAN	OPEN	GET /reports/visits	public.visits	9	156.2		0	select count(rv1_0.id) from visits rv1_0
+15	REPEATED_QUERY	OPEN	GET /reports/dashboard		9	4.8		0	select t.id, t.name from types t order by t.name
+22	SEQUENCE_PER_ROW	OPEN	POST /reports/notes/import		60	22.2		0	select nextval(?)
+26	UNBOUNDED_RESULT	OPEN	GET /reports/visits-after		9	183.7		0	select rv1_0.id,rv1_0.visit_date,rv1_0.description,rv1_0.pet_id from visits rv1_0 where rv1_0.visit_date>? order by rv1_0.visit_date
+20	WRITE_ONE_BY_ONE	OPEN	POST /reports/notes/import	visit_notes	60	16.4		0	insert into visit_notes (note,visit_id,id) values (?,?,?)
+21	WRITE_ONE_BY_ONE	OPEN	POST /reports/visits/import	visits	60	35.2		0	insert into visits (visit_date,description,pet_id) values (?,?,?)

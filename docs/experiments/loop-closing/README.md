@@ -53,6 +53,27 @@ Raw responses are in `results/<case>/<start time>/`, one JSON file per step. Tim
 | Script applies the fix | DDL as suggested; N+1 via the global setting, no new build with `@BatchSize` |
 | Coverage | no `JOIN FETCH` case; two of three problem types |
 
+## Rerun on 2026-12-21
+Same scripts, PetClinic `500158f`, a fresh cloud container of the same size (4 CPUs, 15 GiB); platform at commit
+`5f6f267` of `main`. Raw responses in `results/full-scan/2026-12-21T0505/` and `results/n-plus-one/2026-12-21T0509/`.
+
+| Case | Verification (runs per variant) | Ratio after/before (95% interval) | Baseline variation | Median before / after | Decision | After the fix |
+|---|---|---|---|---|---|---|
+| Full scan | INCONCLUSIVE (20), INCONCLUSIVE (40) | 0.0181 (0.0165-0.0198); 0.0182 (0.0169-0.0196) | 11.7%; 12.4% | 3,180 / 58 ms; 2,680 / 48 ms | not decided | fix not applied |
+| N+1, latency 0 | IMPROVES (20) | 0.672 (0.632-0.715) | 8.1% | 113 / 74 ms | accepted | NOT_DETECTED (378 statements read instead of 1,561) |
+
+- **Full scan.** The effect is the same as on 2026-11-30 (ratio 0.019 then, 0.018 now), but the baseline varied by
+  11.7% and 12.4%, above the 10% limit, so the rule gave no verdict twice. The loop did not close in this run. The
+  ratio is about 50 times below 1, so the refusal is caused by the variation rule alone, not by doubt about the
+  direction of the effect. This is a cost of the rule: on a noisy machine it also blocks very large effects.
+- **N+1 at latency 0.** On 2026-11-30 the same case was INCONCLUSIVE three times (variation 13.7-42.2%); this time the
+  variation was 8.1% and the verdict IMPROVES with the same ratio range (0.67 now, 0.62-0.71 then). Whether an N+1
+  fix at latency 0 is accepted therefore depends on the noise of the run, as the interpretation above says.
+- Both configurations that were repeated changed their verdict between the two days (full scan IMPROVES ->
+  INCONCLUSIVE, N+1 at latency 0 INCONCLUSIVE -> IMPROVES), while the ratios stayed in the same range; the 0.2 ms
+  case was not repeated. A series of at least 10 runs per case is
+  needed for a rate; it was not done.
+
 ## Reproduce
 From the repository root, with Docker, JDK 25 and the local images of `docker-compose.yml`. State goes to
 `private/loop-closing/` (git-ignored); the `.env` there is generated with random secrets.
