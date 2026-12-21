@@ -1,24 +1,24 @@
 # Testing evidence: criterion "Qualitative or Quantitative Testing"
 
-How the platform (Java services and libraries, the SPA `qopt-web`) was tested. Framing: **combined, with a
-quantitative focus** ([01](01-test-plan.md) section 1). The thesis experiments Exp.1-Exp.3 (`docs/experiments/`)
-measure the research effect and are not part of this folder.
+How the platform was tested: combined, with a quantitative focus ([01](01-test-plan.md) section 1). Exp.1-3 (the
+research effect) are in `docs/experiments/`, not here.
 
-- Concise report: [`../report/technical-report.md`](../report/technical-report.md)
-- Full mapping with penalties: [`CRITERIA_MAPPING.md`](CRITERIA_MAPPING.md)
-- Automated suites in detail: [`../strategy.md`](../strategy.md), [`../README.md`](../README.md)
+| Read | For |
+|---|---|
+| [`../report/technical-report.md`](../report/technical-report.md) | the short report |
+| [`CRITERIA_MAPPING.md`](CRITERIA_MAPPING.md) | full mapping with penalties |
+| [`../strategy.md`](../strategy.md), [`../README.md`](../README.md) | automated suites, commands |
 
 ## Status on 2026-12-07
-
 | Fact | Evidence |
 |---|---|
-| Test cycles 1 and 2 ran on 2026-12-03 on branch `docs/testing-evidence` ("this branch" in 01-10) | [05](05-execution-report.md) |
-| The branch is merged to `main` | PR 260, 2026-12-05, merge commit `a974747` |
-| `ci` on `main` is green on push | runs 47728993333 (`4690cdc`) and 47734741738 (`c110024`), 2026-12-07; 8 jobs passed |
-| Nightly-only jobs (JDK 17 libraries, PIT, Dependency-Check, Trivy) are skipped on push | last nightly 47639759288 (2026-12-06): Trivy and PIT passed; `java` (Sonar gate, fixed by PR 263) and Dependency-Check failed |
-| DEF-22: the secret `NVD_API_KEY` is set since 2026-12-07 | nightly run 47814542451 (2026-12-07): Dependency-Check now completes and **fails on findings** with CVSS 7.0 or higher; not triaged |
-| The platform is deployed at <https://qopt.kulebiakin.com> | `docs/backend/deployment.md` section 11.8; no test cycle of this folder ran against it |
-| Not done | usability test with participants (no SUS); chartered exploratory session; load test rerun; NFR1 |
+| Cycles 1-2 ran 2026-12-03 ("this branch" in 01-10 = `docs/testing-evidence`) | [05](05-execution-report.md) |
+| Merged to `main` | PR 260, 2026-12-05, `a974747` |
+| `ci` on `main` green on push | runs 47728993333, 47734741738 (2026-12-07) |
+| Nightly 47639759288 (2026-12-06) | Trivy, PIT passed; Sonar gate (fixed by PR 263) and Dependency-Check failed |
+| DEF-22 `NVD_API_KEY` set 2026-12-07 | nightly 47814542451: Dependency-Check runs and fails on CVSS ≥ 7.0, not triaged |
+| Deployed at <https://qopt.kulebiakin.com> | no cycle ran against it |
+| Not done | usability test with participants (no SUS); chartered exploratory session; load rerun; NFR1 |
 
 ## Criterion item → where → how to check
 
@@ -46,23 +46,21 @@ measure the research effect and are not part of this folder.
 | Max 9 comparison of methods | [10](10-methods-comparison.md) | read |
 
 ## Results at a glance (cycle 2, 2026-12-03)
-
-- 2,677 checks, 1 failed (Trivy, environment); no product test failed.
-- 60 manual cases: 57 PASS, 1 FAIL, 2 NOT EXECUTED.
-- 26 defects recorded, 22 closed in cycle 2; later changes are noted in [06](06-defect-log.md).
+| Checks | Failed | Manual cases | Defects |
+|---|---|---|---|
+| 2,677 | 1 (Trivy, environment) | 57 PASS, 1 FAIL, 2 not executed | 26, 22 closed |
 
 ![Executed and failed checks per cycle](metrics/cycles.svg)
 
 ![Defects by severity and stage](metrics/defects.svg)
 
-Retest of E2E-1 (the only Critical defect): the N+1 problem now shows its suggestion.
-
 ![Retest of E2E-1](evidence/cycle-2/retest/e2e-1-n-plus-one-problem.png)
+
+*Retest of E2E-1, the only Critical defect: the N+1 problem now shows its suggestion.*
 
 ## Reproduction from a clean clone
 
-Requirements: JDK 25 (Temurin), Docker, Node.js 20.19+, Python 3.9+, `jq`, `curl`; `gh` only for the CI history.
-No secret is needed: every run generates its own.
+Requirements: JDK 25, Docker, Node.js 20.19+, Python 3.9+, `jq`, `curl`. No secret needed.
 
 ```bash
 git clone https://github.com/akulebyakin/bsc-diploma-query-optimizer.git && cd bsc-diploma-query-optimizer
@@ -103,5 +101,4 @@ git clone https://github.com/akulebyakin/bsc-diploma-query-optimizer.git && cd b
    ```
    The `collect` arguments of the recorded cycles are in [05](05-execution-report.md) section 9.
 
-Steps 1-3, 5, 6 and the collection of step 4 were run on macOS 26.6.2 with colima 0.10.3 on 2026-12-03; the system
-test runs in the CI job `system`. The commands were not walked again from `main` after the merge.
+Run on macOS 26.6.2 + colima 0.10.3 on 2026-12-03; the system test runs in CI job `system`.

@@ -24,6 +24,8 @@ Act as scientific supervisor, technical architect and critical reviewer of a Com
 - **Scope control:** MVP first (Must stories), then Should, then Could. Do not let secondary features endanger the research part.
 - **Code:** explain the architectural decision first, then implement module by module with tests where useful. Reproducibility: README, pinned dependencies, config via environment, fixed random seeds, scripts that rerun experiments, results saved under `docs/experiments/`.
 - **Writing:** academic English, no marketing language, separate own work from existing solutions, separate results from assumptions.
+- **Documentation:** short. Prefer a table, list or Mermaid diagram to a paragraph; state a fact once and link to it
+  elsewhere; no history in reference docs (it belongs in `LOG.md` and ADRs); no restating what a linked page says.
 - **Privacy:** never commit personal data, raw interview material, consent forms or secrets. Use `private/` (git-ignored) and `.env`.
 
 ## Database

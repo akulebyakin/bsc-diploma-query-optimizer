@@ -1,8 +1,7 @@
 # 05. Test execution report
 
-Three cycles: cycle 0 is the recorded PetClinic system test of 2026-11-27; cycle 1 runs every suite on `main` as it
-is; cycle 2 runs them again on this branch after the fixes and retests every defect of cycle 0. Numbers and charts:
-[07](07-metrics.md); defects: [06](06-defect-log.md).
+Cycle 0 = recorded PetClinic system test (2026-11-27); cycle 1 = every suite on `main`; cycle 2 = after fixes, with
+retests. Metrics: [07](07-metrics.md); defects: [06](06-defect-log.md).
 
 ## 1. Summary
 
@@ -16,11 +15,9 @@ is; cycle 2 runs them again on this branch after the fixes and retests every def
 | Other defects found | - | 1 test (DEF-20), 3 environment (DEF-21, DEF-22, DEF-25), 1 earlier environment (DEF-23) | 1 documentation (DEF-24) |
 | Failures in the cycle | 8 cases | system test on this host (DEF-25) | TC-NFR-02 Trivy (DEF-21) |
 
-**Conclusion.** No product test failed in cycles 1 and 2. The seven defects of cycle 0 are fixed and their retest
-passed. The red `main` has four causes: two code findings of SonarQube (fixed here, DEF-18 and DEF-19), outdated
-visual references (fixed here, DEF-20), and two environment causes the owner must fix (base images DEF-21, NVD key
-DEF-22). The exit criteria are met except EX4 for two open Major environment defects, which do not affect a Must
-story (section 8).
+**Conclusion.** No product test failed in cycles 1-2; all 7 cycle-0 defects retested PASS. Red `main` causes: Sonar
+findings (DEF-18, DEF-19) and stale visual references (DEF-20), fixed here; base images (DEF-21) and NVD key (DEF-22),
+owner. Exit criteria met except EX4 (two open Major environment defects, no Must story affected).
 
 ## 2. Environment
 
@@ -56,14 +53,11 @@ Cycle 0 environment: [PetClinic report section 2](../e2e-petclinic-2026-11-27/RE
 | Dependency-Check: `Invalid API Key, length of 0` | environment (secret) | recorded (DEF-22); the owner sets `NVD_API_KEY` |
 | Runs 46678024443, 46687486514: `no SonarQube server at http://127.0.0.1:9001` (Maven build succeeded) | environment (runner) | recorded (DEF-23); recovered by run 47006614567 |
 
-Not changed, as required: runner speed, caches, job parallelism. The only edit of `ci.yml` is its header comment
-(80 % JaCoCo gate, as in `pom.xml`).
+Runner, caches and parallelism unchanged.
 
 ## 4. Cycle 0: PetClinic system test (2026-11-27, recorded)
-Not rerun. The report records 4 runs (baseline, D1-D3), 7 verification attempts (2 IMPROVES, 2 INCONCLUSIVE,
-3 REFUSED) and 7 defects. Its results are mapped onto 19 catalogue cases where the report shows them: 11 PASS
-(capture, masking, code location, N+1 and full-scan detection, index suggestions, verification, accept), 8 FAIL
-(E2E-1 to E2E-7). Field "Cycle 0" of each case cites the report section.
+Not rerun. 4 runs (baseline, D1-D3), 7 verification attempts (2 IMPROVES, 2 INCONCLUSIVE, 3 REFUSED), 7 defects;
+mapped to 19 cases: 11 PASS, 8 FAIL (E2E-1..7).
 
 ## 5. Cycles 1 and 2
 
@@ -81,16 +75,14 @@ Not rerun. The report records 4 runs (baseline, D1-D3), 7 verification attempts 
 | PIT (verdict, replay, worker) | - | 1,230 mutations, 1,196 killed; 99.0 %, 97.7 %, 95.4 %; 2:43 min ([summary](evidence/cycle-2/pit-summary.txt)) |
 | Catalogue (60 cases) | - | 57 PASS, 1 FAIL (TC-NFR-02, DEF-21), 2 NOT EXECUTED (TC-AUTH-01: system test on CI; TC-NFR-01: k6 not rerun) |
 
-**Failures and their classification.** Each failure was recorded, run once more, and classified:
-- System test, cycle 1: real failure of the script on this host, reproduced twice; cause environment (DEF-25).
-- Visual references: real, deterministic (same 14 in CI and locally); cause outdated references (test, DEF-20).
-- Trivy: real, deterministic; cause base images (environment, DEF-21).
-- No flaky test in either cycle (Playwright reports 0 flaky; no Maven test failed).
+| Failure | Classification |
+|---|---|
+| System test, cycle 1 (reproduced twice) | environment, DEF-25 |
+| 14 visual references (same in CI and locally) | test, DEF-20 |
+| Trivy | environment, DEF-21 |
+| Flaky tests | none (Playwright 0 flaky, Maven 0 failures) |
 
-**A stale report seen and excluded.** In cycle 2 the Surefire folder of `qopt-worker` held a report of `AssistantIT`
-from a targeted run made during the DEF-18 fix (without the Docker variables, so it errored). Maven's own run had
-`AssistantIT` pass under Failsafe; the stale file was left out of the cycle data. The same mechanism explains the
-`qopt-platform` counts in `test-summary.py` (observation in [06](06-defect-log.md)).
+A stale `AssistantIT` Surefire report from a targeted run was excluded from cycle 2 data.
 
 **Tests added in cycle 2** ([04](04-test-design.md)): `DatabaseRulesIT.recommendationStatusFollowsOnlyTheAllowedTransitions`
 (12), `SuggestionsApiIT.rejectReasonBoundariesCountTheTrimmedText`, `ProjectsApiIT.aNameOfExactly100CharactersIsAccepted`,
@@ -98,10 +90,8 @@ from a targeted run made during the DEF-18 fix (without the Docker variables, so
 and one component test for DEF-26 in `VerificationPage.test.tsx`. All passed in cycle 2.
 
 ## 6. Retest of E2E-1 to E2E-7 on `main`
-Following [`manual-check-2026-11-30.md`](../e2e-petclinic-2026-11-27/manual-check-2026-11-30.md) section 3, on the
-compose stack of the `main` images (4ac0a480c3a9) seeded by the Newman collection (PetClinic-shaped batches, the
-20,000-owner copy). The PetClinic D1-D3 scenario with the 900,000-row data was not rerun; the checks that need it are
-covered by the automated tests named in the last column.
+Per [`manual-check-2026-11-30.md`](../e2e-petclinic-2026-11-27/manual-check-2026-11-30.md) §3, on the compose stack of
+`main` (4ac0a480c3a9) seeded by Newman. D1-D3 with 900,000 rows not rerun; automated tests cover those checks.
 
 | Defect | Check (manual-check section 3) | Result | Evidence |
 |---|---|---|---|
@@ -113,18 +103,13 @@ covered by the automated tests named in the last column.
 | E2E-6 | one index suggestion per DDL, "and 1 more" | PASS | Newman "Index suggestions: one per index (E2E-6)"; UI `e2e-6-7-suggestions.png` (listed once, problems 3 and 2) |
 | E2E-7 | "Speedup (geometric mean)" = 1 / ratio = the list's speedup; breadcrumb without "the application"; I-05 without "plan" | PASS | UI: 10.1x shown, 1 / ratio = 10.13, the list shows 10.1x; breadcrumb "retest-… › Project settings"; I-05 text: `ProblemTextsTest` |
 
-UI evidence: [evidence/cycle-2/retest/](evidence/cycle-2/retest/) (`results.json`: 10 of 10 checks passed, the
-script `retest-ui.mjs` and 6 screenshots). The first attempt of the script failed 2 of 9 checks because of the
-script, not the product: the administrator lacks the Developer role for the Verify page (the page correctly showed
-"Access denied"), and a breadcrumb selector was wrong; both were fixed in the script and the run repeated on a fresh
-stack.
+UI evidence: [evidence/cycle-2/retest/](evidence/cycle-2/retest/) (10 of 10 checks, `retest-ui.mjs`, 6 screenshots;
+a first attempt failed 2 checks because of script errors, rerun on a fresh stack).
 
 ## 7. Execution order by risk
-Cycle 2 ran in the order of [01](01-test-plan.md) section 6.1: the smoke cases and P1 areas first (verdict,
-replay, shared contracts, access control; Maven `verify` and the Newman collection), then P2 (detection, job life
-cycle, scans), then P3/P4 (texts, accessibility, layout; Playwright suites, visual references, walkthrough). Time by
-priority is not separable in automated suites that run together; the number of cases per priority and the defects
-found are in [07](07-metrics.md) section 7.
+Cycle 2 order ([01](01-test-plan.md) §6.1): P1 and smoke (verdict, replay, contracts, access; Maven, Newman) → P2
+(detection, job life cycle, scans) → P3/P4 (texts, accessibility, layout). Cases and defects per priority:
+[07](07-metrics.md) §7.
 
 ## 8. Entry and exit criteria
 
@@ -164,19 +149,11 @@ python3 scripts/testing/qa-metrics.py ci --limit 30
 python3 scripts/testing/qa-metrics.py report
 ```
 
-Artifacts: [evidence/cycle-1/](evidence/cycle-1/) (Maven and web summaries, system test log, Trivy summary, CI
-diagnosis), [evidence/cycle-2/](evidence/cycle-2/) (summaries, PIT, Trivy, visual references, the UI retest, the
-heuristic screens), [metrics/](metrics/) (cycle files, CI history, Newman summaries, charts). Raw Surefire/Failsafe
-XML (about 67 MB per cycle) are not committed; the counts per module are in the cycle files. In CI the HTML reports
-are kept as artifacts of each run (`java-test-reports`, `web-coverage-html`, `playwright-report`).
+Artifacts: [evidence/cycle-1/](evidence/cycle-1/), [evidence/cycle-2/](evidence/cycle-2/), [metrics/](metrics/). Raw
+Surefire XML (~67 MB per cycle) not committed; CI keeps HTML reports as run artifacts.
 
-Checks before the pull request: `python3 -m unittest discover -s scripts/testing -p 'test_*.py'` (all pass),
-`check-test-cases.py` (0 problems), relative links of `docs/testing/` checked by a script (0 broken), gitleaks with
-`.gitleaks.toml` on the branch (0 findings), `python3 scripts/ci/check_attribution.py --pr <number>` (passed).
+
 
 ## 10. Limitations
-- One host; the system test could not run on it (DEF-25), so its cycle-2 result comes from CI.
-- The PetClinic scenario of cycle 0 was not rerun with its 900,000-row data; E2E-2 was retested by automated tests
-  only.
-- The load test was not rerun (TC-NFR-01).
-- The UI retest and the walkthrough are scripted; a person would see more (and differently).
+One host (system test result from CI, DEF-25); PetClinic 900,000-row scenario and load test not rerun; UI retest and
+walkthrough are scripted.

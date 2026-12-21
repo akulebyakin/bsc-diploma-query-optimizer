@@ -1,32 +1,7 @@
 # Manual check of the E2E fixes (E2E-1 to E2E-5, E2E-7)
 
-State of the local stack on 2026-11-30:
-
-- the IntelliJ services run `fix/ui-error-state-and-texts` (PR 227, now in `main`);
-- the database `qopt` is at **V19**;
-- the SPA runs on http://localhost:5173.
-
-So E2E-1 to E2E-5 and E2E-7 can be checked right away (section 3). Only E2E-6 needs the update in sections 1 and 2.
-
-## 1. Update the code
-PR 227 (E2E-4, E2E-5, E2E-7) is merged, so `main` contains E2E-1 to E2E-5 and E2E-7. To check E2E-6 as well, use the
-branch of PR 228 (`fix/one-recommendation-per-index`, migration V20); it is based on current `main`.
-
-```bash
-cd ~/Projects/sdc/bsc-diploma-query-optimizer
-git fetch origin && git switch fix/one-recommendation-per-index
-./mvnw -q -DskipTests install
-```
-
-## 2. Apply V20 and restart
-1. Run `qopt-migrate` from IntelliJ (it runs as `app_admin`), or use Docker:
-   `docker compose build qopt-migrate && docker compose run --rm qopt-migrate`.
-   Check the result:
-   `docker exec qopt-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d qopt -Atc "select version from flyway_schema_history where success order by installed_rank desc limit 1"'` must print `20`.
-2. Restart `qopt-api`, `qopt-ingest` and `qopt-worker` in IntelliJ.
-3. Vite on 5173 reloads by itself after the branch switch. If it does not, restart `npm run dev:stack` in `qopt-web`.
-
-Sign in as `qa.tester@example.org`, with the password from `private/qa-tester-password.txt` (Developer, Tech lead, DBA). The other accounts are listed in the run guide.
+Checklist used on 2026-11-30 on the local stack (all fixes are in `main` since PR 228, migration V20). Sign in as
+`qa.tester@example.org` (password in `private/qa-tester-password.txt`; Developer, Tech lead, DBA).
 
 ## 3. What to check
 
@@ -43,7 +18,7 @@ Sign in as `qa.tester@example.org`, with the password from `private/qa-tester-pa
 | E2E-7 | Register a new project | The breadcrumb never shows "the application" |
 
 ## 4. E2E-6 (PR 228): what V20 does to the local data
-Duplicate index suggestions in the current database (the same DDL, one recommendation per problem):
+Duplicate index suggestions before V20 (same DDL, one per problem):
 
 | Project | Recommendations | Index | Note |
 |---|---|---|---|
@@ -52,10 +27,8 @@ Duplicate index suggestions in the current database (the same DDL, one recommend
 | 3 | 7, 8, 11, 12 | `visits (pet_id)` | 12 VERIFIED (verification 7 IMPROVES), 7, 8 and 11 UNVERIFIED |
 | 3 | 9, 10 | `owners (last_name text_pattern_ops)` | |
 
-Expected after V20:
-- **Project 2.** Suggestion 6 (ACCEPTED) stays. 5 gets `mergedIntoId = 6`, and its problem is linked to 6.
-- **Project 3.** Suggestion 12 (VERIFIED) stays; 7, 8 and 11 are merged into it. 9 and 10 become one owner index.
-- **Project 1.** Suggestions 1 and 2 become one.
+Expected after V20: project 2 keeps 6 (ACCEPTED), 5 merged into it; project 3 keeps 12 (VERIFIED), 7, 8, 11 merged,
+9 and 10 become one; project 1: 1 and 2 become one.
 
 What to check:
 - The Suggestions list shows each index once, with "and N more" next to the problem.

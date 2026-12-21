@@ -1944,3 +1944,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (link in section 9), `LOG.md`.
 - Next: owner runs 5 sessions (at least one tech lead); then fill section 9.7 from the workbook and record the design
   changes in section 10.
+
+## 2026-12-21 - review role (repository cleanup, part 1)
+- Done: at the owner's request ("less text, tables and diagrams instead") removed unused code (three Java methods,
+  three SPA functions, about 150 lines of CSS no component uses) and shortened the root README, CONTEXT, PLAN and
+  everything under `docs/testing/` (facts, numbers and evidence links kept; prose turned into tables and Mermaid
+  diagrams; generated and validator-checked tables untouched). Added a documentation rule to `AGENTS.md`.
+- Not shortened on purpose: ADRs, `LOG.md`, `docs/university/` transcriptions, recorded assistant dialogs.
+- Next: the other `docs/` sections and module READMEs, one pull request per section.
