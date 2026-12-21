@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { hasActiveFilters, problemTypes, problemTypeValues, type ProblemFilters } from '@/entities/problem';
 import { Button, FilterSelect, Icon } from '@/shared/ui';
 import styles from './FilterBar.module.css';
@@ -8,13 +8,15 @@ interface Props {
   endpoints: string[];
   onChange: (patch: Partial<ProblemFilters>) => void;
   onClear: () => void;
+  /** Shown at the end of the row, e.g. "Explain the top problem" (ADR 0061). */
+  end?: ReactNode;
 }
 
 /**
  * SCR-05 filter bar: search, Endpoint, Type, Period, and "Clear filters" when any is set. Status sits in the page
  * header (StatusTabs). On a narrow bar the selects form one row that scrolls sideways.
  */
-export function FilterBar({ filters, endpoints, onChange, onClear }: Props) {
+export function FilterBar({ filters, endpoints, onChange, onClear, end }: Props) {
   const [q, setQ] = useState(filters.q);
   useEffect(() => setQ(filters.q), [filters.q]);
   // Search updates the address 250 ms after the last key, so every key press does not add work.
@@ -29,12 +31,7 @@ export function FilterBar({ filters, endpoints, onChange, onClear }: Props) {
       <label className={styles.search}>
         <Icon name="search" />
         <span className="visually-hidden">Search problems</span>
-        <input
-          type="search"
-          placeholder="Search problems or code"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        <input type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       <div className={styles.selects}>
         <FilterSelect
@@ -68,6 +65,7 @@ export function FilterBar({ filters, endpoints, onChange, onClear }: Props) {
           </Button>
         ) : null}
       </div>
+      {end ? <div className={styles.end}>{end}</div> : null}
     </div>
   );
 }

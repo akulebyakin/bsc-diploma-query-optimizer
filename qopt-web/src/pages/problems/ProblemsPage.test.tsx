@@ -37,7 +37,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Problems' })).toBeInTheDocument();
     expect(await listedTitles()).toEqual(expectedTitles((p) => p.status === 'OPEN'));
-    expect(await screen.findByText('Spring PetClinic · last 24 hours')).toBeInTheDocument();
+    expect(await screen.findByText('Spring PetClinic · 24 h')).toBeInTheDocument();
   });
 
   it('switches status with the segments, which count the problems of each status', async () => {
@@ -223,7 +223,7 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     expect(
       within(pane).getByRole('heading', { level: 4, name: 'Load visits in batches' }),
     ).toBeInTheDocument();
-    expect(within(pane).getByRole('link', { name: 'Open result' })).toHaveAttribute(
+    expect(within(pane).getByRole('link', { name: 'Load visits in batches' })).toHaveAttribute(
       'href',
       '/projects/1/verifications/301',
     );
@@ -260,7 +260,7 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     ).toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get('view')).toBe('full');
     expect(screen.getByText('Show execution plan')).toBeInTheDocument();
-    expect(screen.getByText('rows in the table (about)')).toBeInTheDocument();
+    expect(screen.getByText('rows in public.owners')).toBeInTheDocument();
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByRole('link', { name: 'Problems' })).toHaveAttribute(
       'href',

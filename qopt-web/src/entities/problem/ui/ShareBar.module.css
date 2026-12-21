@@ -1,27 +1,26 @@
 .wrap {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-8);
+  gap: 0.625rem;
   justify-content: flex-end;
-}
-
-.track {
-  width: 3rem;
-  height: 0.25rem;
-  border-radius: 0.125rem;
-  background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border-default);
-  overflow: hidden;
-}
-
-.fill {
-  display: block;
-  height: 100%;
-  background: var(--color-text-secondary);
 }
 
 .value {
   min-width: 2rem;
   text-align: right;
+  font: 500 0.8125rem/1.25rem var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Phone list (ADR 0061): the bar takes the whole width of the card, the number stays at the end. */
+@container table (width < 37.5rem) {
+  .wrap {
+    display: flex;
+    width: 100%;
+  }
+
+  .wrap > :first-child {
+    flex: 1;
+    width: auto;
+  }
 }

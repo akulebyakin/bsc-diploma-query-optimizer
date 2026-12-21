@@ -13,6 +13,8 @@ export interface NavItem {
   icon: IconName;
   /** What the first-visit tour highlights for this section (ADR 0057). */
   tour: TourTarget;
+  /** Which count of useNavCounts the item shows (ADR 0061). */
+  count?: 'problems' | 'suggestions' | 'verifications';
 }
 
 /**
@@ -32,6 +34,7 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       shortLabel: 'Problems',
       icon: 'circle-alert',
       tour: 'problems',
+      count: 'problems',
     },
     {
       to: inProject(paths.suggestions),
@@ -39,6 +42,7 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       shortLabel: 'Suggestions',
       icon: 'lightbulb',
       tour: 'suggestions',
+      count: 'suggestions',
     },
     {
       to: inProject(paths.verifications),
@@ -46,6 +50,7 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       shortLabel: 'Verifications',
       icon: 'flask-conical',
       tour: 'verifications',
+      count: 'verifications',
     },
     {
       to: inProject((id) => `/projects/${id}/settings`),

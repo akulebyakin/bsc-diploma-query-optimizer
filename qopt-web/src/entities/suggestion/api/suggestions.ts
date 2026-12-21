@@ -6,8 +6,9 @@ export const suggestionKeys = {
   one: (id: number) => ['suggestion', id] as const,
 };
 
-export function useSuggestions(projectId: number) {
+export function useSuggestions(projectId: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: suggestionKeys.list(projectId),
     queryFn: async ({ signal }) =>
       (

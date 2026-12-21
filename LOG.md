@@ -2030,6 +2030,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   and its Linux reproduction rewritten as tables and two Mermaid diagrams; facts and numbers unchanged.
 - Files: `docs/requirements/backlog.md`, `bench/petclinic/README.md`, `bench/petclinic/repro-2026-10-29.md`, `LOG.md`.
 
+## 2026-12-21 - UI refresh with small charts (front-end)
+- Done: approved mockups built in the SPA (ADR 0061): glow, menu counts, Problems tiles and type share bars,
+  "Explain the top problem" pill (replaces the ADR 0051 banner), problem number tiles and request chart, Suggestions
+  status pipeline and speedup bars, Verifications verdict counts; tablet and phone layouts compared with screenshots.
+- Tests: Vitest 608 passed; Playwright chromium 47 passed; adaptive (11 devices, without visual snapshots) 168 passed
+  (one zoom test flaky once, passed on rerun). Page objects follow the new UI (status pipeline, result link).
+- Files: `qopt-web/src/{shared,entities,features,widgets,pages}/**`, `qopt-web/e2e/**`,
+  `docs/decisions/0061-ui-refresh-with-small-charts.md`, `docs/decisions/0051-*.md`, `docs/ai-assistant/README.md`.
+- Next: visual snapshots renewal (Docker); second change with hourly activity and before/after medians in the API.
+
 ## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
 - Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
   Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
