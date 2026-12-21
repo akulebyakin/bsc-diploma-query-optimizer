@@ -33,7 +33,8 @@
   text-align: right;
 }
 
-.table th.right {
+.table th.right,
+.table th.num {
   text-align: right;
 }
 
@@ -47,6 +48,43 @@
   font: var(--type-body-strong);
   color: var(--color-text-primary);
   cursor: pointer;
+}
+
+/* Clickable rows: the whole row opens the item; the title link carries the name for keyboard users. */
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover td {
+  background: var(--color-bg-subtle);
+}
+
+.selected td {
+  background: var(--color-nav-active-bg);
+}
+
+.selected td:first-child {
+  box-shadow: inset 0.1875rem 0 0 var(--color-indicator);
+}
+
+.rowLink {
+  font: var(--type-body-strong);
+  text-decoration: none;
+}
+
+.rowLink:hover {
+  text-decoration: underline;
+}
+
+.code {
+  font: var(--type-code);
+  color: var(--color-text-secondary);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Stacked rows (ADR 0014): below 37.5rem of container width a row is a block; sort buttons stay in a bar above. */
@@ -122,11 +160,36 @@
     overflow-wrap: anywhere;
     white-space: normal;
   }
+
+  .stack .table td.code {
+    text-align: right;
+  }
+
+  .stack .selected td:first-child {
+    box-shadow: none;
+  }
+
+  .stack .selected {
+    box-shadow: inset 0.1875rem 0 0 var(--color-indicator);
+    background: var(--color-nav-active-bg);
+  }
+
+  .stack .selected td {
+    background: transparent;
+  }
+
+  /* The row link fills its line: a 44 px target on touch screens. */
+  .stack .rowLink {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
 }
 
-/* Touch screens: sort buttons are 44 px high wherever the table is shown. */
+/* Touch screens: sort buttons and row links are 44 px high wherever the table is shown. */
 @media (--touch) {
-  .sort {
+  .sort,
+  .rowLink {
     display: inline-flex;
     align-items: center;
     min-height: var(--size-target-min);
