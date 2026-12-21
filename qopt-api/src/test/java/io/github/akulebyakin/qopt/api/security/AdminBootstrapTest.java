@@ -68,6 +68,6 @@ class AdminBootstrapTest {
 
     private AdminBootstrap bootstrap(String user, String password) {
         return new AdminBootstrap(administrators, keycloak, new SecurityProperties(null, null, null, null, null,
-                new SecurityProperties.Bootstrap(user, password)));
+                new SecurityProperties.Bootstrap(user, password), null));
     }
 }

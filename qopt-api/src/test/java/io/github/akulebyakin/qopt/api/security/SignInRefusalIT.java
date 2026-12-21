@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Keycloak accepts the password, the platform refuses the account (ADR 0019): the browser returns to the application's
+ * Keycloak accepts the password, the platform refuses the account (ADR 0019), or creates it (self sign-up, ADR 0067): the browser returns to the application's
  * sign-in page with the reason ({@code /sign-in?error=<code>}) and gets no session.
  */
 class SignInRefusalIT extends AbstractApiIT {
@@ -35,13 +35,21 @@ class SignInRefusalIT extends AbstractApiIT {
     }
 
     @Test
-    void anIdentityWithoutPlatformAccountIsRefused() {
-        IdentityProvider.createUser("stranger@example.org", true);
+    void aNewIdentitySignsUpAsDeveloper() {
+        // self sign-up (ADR 0067): a Keycloak user without platform account gets one with qopt.security.sign-up-role
+        UUID subject = IdentityProvider.createUser("stranger@example.org", false);
         Browser browser = new Browser();
 
         HttpResponse<String> last = browser.signIn(APP, "stranger@example.org", IdentityProvider.PASSWORD);
 
-        assertRefused(browser, last, "UNAUTHENTICATED");
+        assertThat(last.statusCode()).isEqualTo(302);
+        assertThat(Browser.location(last)).isEqualTo(APP + "/");
+        HttpResponse<String> session = browser.get(APP + "/api/v1/session");
+        assertThat(session.statusCode()).isEqualTo(200);
+        assertThat(session.body()).contains("\"email\":\"stranger@example.org\"", "\"roles\":[\"DEVELOPER\"]");
+        assertThat(ApiDatabase.adminJdbc().queryForObject(
+                "SELECT full_name FROM user_account WHERE idp_subject = ?", String.class, subject))
+                .isEqualTo("Test User");
     }
 
     @Test

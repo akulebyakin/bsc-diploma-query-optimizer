@@ -7,7 +7,7 @@ Realm for ADR 0019: sign-in in Keycloak through a backend for frontend, authoriz
 | `deploy/keycloak/realm-qopt.json` | Realm export: clients, roles, password policy, brute-force detection. No human users, no secrets. |
 | `deploy/keycloak/compose.keycloak.yml` | Keycloak in production mode with the realm import and a throwaway PostgreSQL, for the check. |
 | `deploy/keycloak/themes/qopt/login/` | Login theme `qopt` with the SPA's look. |
-| `scripts/keycloak/check-realm.sh` | Starts the compose file with generated secrets, runs 82 checks, tears down. |
+| `scripts/keycloak/check-realm.sh` | Starts the compose file with generated secrets, runs 83 checks, tears down. |
 
 ## 1. Version and sources
 | Item | Value |
@@ -39,7 +39,7 @@ All clients are confidential with `fullScopeAllowed: false`: `qopt-api` gets no 
 |---|---|---|
 | Password policy | `length(12) and notUsername and passwordHistory(3) and hashAlgorithm(argon2)` | ADR 0019; Argon2 explicit |
 | Brute-force detection | strategy `MULTIPLE`, 5 failures, wait 60 s doubling up to 15 min, window 12 h, no permanent lockout; 2 failures within 1 s lock 60 s | closes ADR 0009's "no lockout" without permanent lock-out |
-| Registration | off | accounts are created by an administrator (SCR-13) |
+| Registration | on, e-mail as user name | self sign-up, role `DEVELOPER` (ADR 0067); administrators still add users (SCR-13) |
 | Reset password | on | needs SMTP (section 8) |
 | Verify e-mail | off | no mail server in the demo; the Admin API creates users with `emailVerified: true` |
 | `sslRequired` | `external` | TLS ends at Traefik |
@@ -89,13 +89,13 @@ scripts/keycloak/check-realm.sh            # about 1 minute; exit 0 when all che
 KEEP=1 scripts/keycloak/check-realm.sh     # leave the containers running
 ```
 
-| Area of the 82 checks | What |
+| Area of the 83 checks | What |
 |---|---|
 | Start | import, `/health/ready` on management port 9000 |
 | Client credentials | `qopt-scripts`, `qopt-api-admin` tokens: issuer, `azp`, roles, Admin API audience, allowed and refused calls; wrong or placeholder secrets refused; none for `qopt-api` |
 | Settings | every setting of sections 2 and 3 read back; secrets equal their env values; zero users |
 | Password policy | throwaway user: length, user name, history, stored as `argon2` |
-| Browser flow | no PKCE or unknown redirect refused; theme, reset link, no registration; full PKCE sign-in; wrong verifier refused; Grafana role claim |
+| Browser flow | no PKCE or unknown redirect refused; theme, reset and registration links; full PKCE sign-in; wrong verifier refused; Grafana role claim |
 | Brute force | 4 wrong passwords do not lock, the 5th does, then the right password is refused |
 
 **Result 2026-11-25:** 5 runs on fresh stacks, 82/82 passed; healthy after 26-32 s; 650-700 MiB of the 1 GiB limit.
