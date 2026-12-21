@@ -71,16 +71,14 @@
 
 .hintText {
   flex: 1 1 18rem;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
   min-width: 0;
 }
 
 .hintTitle {
   font: var(--type-subtitle);
-}
-
-.hintBody {
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
 }
 
 .hintActions {
@@ -109,7 +107,8 @@
 }
 
 .prompt {
-  min-height: 1.75rem;
+  /* 28 px for a mouse, 44 px on touch screens (ADR 0014). */
+  min-height: max(1.75rem, var(--size-target-min));
   padding: 0 var(--spacing-12);
   border: 1px solid transparent;
   border-radius: 999px;

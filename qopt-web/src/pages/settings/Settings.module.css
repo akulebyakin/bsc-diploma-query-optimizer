@@ -13,10 +13,6 @@
   min-width: 0;
 }
 
-.muted {
-  color: var(--color-text-muted);
-}
-
 .waiting {
   display: flex;
   align-items: center;
@@ -26,16 +22,6 @@
 .dangerText {
   color: var(--color-danger-strong);
   align-self: flex-start;
-}
-
-.privacy {
-  display: flex;
-  gap: var(--spacing-8);
-  color: var(--color-text-secondary);
-}
-
-.privacy svg {
-  margin-top: 0.125rem;
 }
 
 .segmented {

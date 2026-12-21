@@ -1,0 +1,54 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.button:hover,
+.button[aria-expanded='true'] {
+  color: var(--color-text-primary);
+  background: var(--color-bg-subtle);
+}
+
+.note {
+  position: absolute;
+  top: calc(100% + var(--spacing-4));
+  left: 0;
+  z-index: 30;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2 * var(--page-padding)));
+  padding: var(--spacing-8) var(--spacing-12);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-overlay);
+  font: var(--type-body);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  text-align: left;
+  white-space: normal;
+}
+
+.end {
+  left: auto;
+  right: 0;
+}
+
+@media print {
+  .root {
+    display: none;
+  }
+}
