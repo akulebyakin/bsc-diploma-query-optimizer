@@ -11,7 +11,7 @@ measurements for the containerization criterion: [`docs/containerization/`](../c
 | `docker/java-service.Dockerfile` | One Dockerfile for every Spring Boot module (build argument `MODULE`) |
 | `.dockerignore` | Context of the Java images: `pom.xml`, Maven wrapper, module folders |
 | `qopt-web/Dockerfile`, `qopt-web/.dockerignore` | Production build of the SPA served by nginx |
-| `qopt-web/nginx.conf` | SPA fallback, cache rules, `/healthz`, 404 for unrouted `/api/` |
+| `qopt-web/nginx.conf` | SPA fallback, cache rules, `/healthz`, 503 for unrouted `/api/`, `/oauth2/`, `/login`, `/logout` |
 | `qopt-web/nginx/security-headers.conf` | Security headers, CSP with a placeholder for the inline-script hash |
 | `qopt-web/nginx/csp.conf.template` | Rendered at start-up: adds `QOPT_KEYCLOAK_ORIGIN` to `form-action` |
 | `qopt-web/scripts/csp-hashes.mjs` | Hashes the inline scripts of the built `index.html`; fails on inline styles or event handlers |
@@ -35,7 +35,7 @@ measurements for the containerization criterion: [`docs/containerization/`](../c
 |---|---|
 | Build stage | `node:22.23.5-alpine`, `npm run build` with `VITE_API_MOCK=false` (also as `ENV`); source maps and `mockServiceWorker.js` removed |
 | Runtime stage | `nginx:1.30.8-alpine-slim`, uid 101, port 8080 (unprivileged image had 9 HIGH/CRITICAL on 2026-11-25) |
-| Routing | `/assets/*` immutable for 1 year (2xx/3xx only); rest `no-cache`; SPA fallback to `index.html`; unrouted `/api/` → 404; `/healthz` |
+| Routing | `/assets/*` immutable for 1 year (2xx/3xx only); rest `no-cache`; SPA fallback to `index.html`; unrouted `/api/`, `/oauth2/`, `/login`, `/logout` → 503 + `Retry-After: 30` (API down during a deploy); `/healthz` |
 | Headers | CSP, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (microphone self-only for dictation, ADR 0053), COOP, CORP; `server_tokens off`; HSTS (same value as the API) |
 
 CSP: `default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self'; img-src 'self'; font-src 'self';
