@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
+import io.github.akulebyakin.qopt.api.project.service.ConnectionState;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
@@ -30,7 +31,7 @@ import org.springframework.core.annotation.Order;
  * Shared schemas of {@code docs/api/openapi.yaml} that springdoc cannot derive from the DTOs and that the DTOs
  * reference by name (ADR 0021): the reference codes under their contract names ({@code ProblemType},
  * {@code ProblemStatus}, {@code Period}, {@code SuggestionKind}, {@code SuggestionStatus}, {@code Verdict},
- * {@code VerificationStatus}; the Java enums of {@code qopt-service-commons} have database names, e.g.
+ * {@code VerificationStatus}, {@code ConnectionState}; the Java enums of {@code qopt-service-commons} have database names, e.g.
  * {@link RecommendationKind}) and {@code Problem}, the RFC 9457 body of every error response, with the codes of
  * {@link ErrorCode} and {@link FieldErrorCode}. A schema that is already present is kept. One concern per customizer:
  * the notation is rewritten by {@link ContractShape}, shared responses are referenced by {@link SharedResponses}.
@@ -59,6 +60,7 @@ public class ContractSchemas {
                 .description("UNVERIFIED = \"Not tested\", VERIFIED = \"Tested\""));
         addIfAbsent(components, "Verdict", codes(VerdictCode.values()));
         addIfAbsent(components, "VerificationStatus", codes(VerificationStatus.values()));
+        addIfAbsent(components, "ConnectionState", codes(ConnectionState.values()));
         addIfAbsent(components, "Problem", problem());
     }
 

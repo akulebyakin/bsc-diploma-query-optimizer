@@ -95,6 +95,17 @@ class IngestControllerTest {
     }
 
     @Test
+    void emptyBatchIsAHeartbeat() throws Exception {
+        mvc.perform(ingest(json.writeValueAsString(new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, java.util.List.of())))
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.statements").value(0));
+
+        verify(ingest).heartbeat(7L);
+        verify(ingest, org.mockito.Mockito.never()).store(anyLong(), any());
+    }
+
+    @Test
     void bearerPrefixIsCaseInsensitive() throws Exception {
         mvc.perform(ingest(TestBatches.README_EXAMPLE).header("Authorization", "bearer " + TOKEN))
                 .andExpect(status().isAccepted());

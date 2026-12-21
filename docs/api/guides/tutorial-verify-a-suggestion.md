@@ -95,7 +95,8 @@ api GET "/projects/$PROJECT/connection" | jq '{state, queries, endpoints}'
 ```
 
 `state` is `WAITING` until the first statement arrives ([example](../examples/getConnection/200-waiting.json)) and
-`RECEIVING` afterwards ([example](../examples/getConnection/200-receiving.json)).
+`LIVE` while statements arrive; later `IDLE`, `SILENT` or `REJECTED` (ADR 0060,
+[example](../examples/getConnection/200-receiving.json)).
 
 ## Step 3: register a database copy
 A verification replays the load on a copy of the application's database. An operator puts a custom-format dump

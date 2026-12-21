@@ -145,6 +145,49 @@ class IngestIT extends AbstractIngestIT {
     }
 
     @Test
+    void emptyBatchIsAHeartbeatAndABatchWithStatementsIsData() {
+        String key = newKey();
+        long projectId = createProject("petclinic", key);
+        String heartbeat = body(new io.github.akulebyakin.qopt.protocol.EventBatch(
+                io.github.akulebyakin.qopt.protocol.Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
+                List.of()));
+
+        assertThat(ingest(key, heartbeat).statusCode()).isEqualTo(202);
+        assertThat(count("ingest_batch")).isZero();
+        Map<String, Object> contact = adminJdbc.queryForMap(
+                "SELECT last_seen_at, last_data_at FROM collector_contact WHERE project_id = ?", projectId);
+        assertThat(contact.get("last_seen_at")).isNotNull();
+        assertThat(contact.get("last_data_at")).isNull();
+
+        assertThat(ingest(key, body(TestBatches.twoStatements())).statusCode()).isEqualTo(202);
+        assertThat(adminJdbc.queryForObject("""
+                SELECT last_data_at IS NOT NULL AND last_data_at = last_seen_at FROM collector_contact
+                 WHERE project_id = ?""", Boolean.class, projectId)).isTrue();
+    }
+
+    @Test
+    void requestsWithTheReplacedKeyAreCountedUntilTheNewKeyArrives() {
+        String oldKey = newKey();
+        long projectId = createProject("petclinic", oldKey);
+        String newKey = newKey();
+        replaceKey(projectId, newKey);
+        adminJdbc.update("""
+                INSERT INTO collector_contact (project_id, previous_token_sha256, previous_token_hint)
+                VALUES (?, sha256(convert_to(?, 'UTF8')), ?)""", projectId, oldKey, oldKey.substring(39));
+        String batch = body(TestBatches.twoStatements());
+
+        assertThat(ingest(oldKey, batch).statusCode()).isEqualTo(401);
+        assertThat(ingest(oldKey, batch).statusCode()).isEqualTo(401);
+        assertThat(ingest(newKey(), batch).statusCode()).isEqualTo(401);
+        assertThat(adminJdbc.queryForObject("SELECT rejected_count FROM collector_contact WHERE project_id = ?",
+                Integer.class, projectId)).isEqualTo(2);
+
+        assertThat(ingest(newKey, batch).statusCode()).isEqualTo(202);
+        assertThat(adminJdbc.queryForObject("SELECT rejected_count FROM collector_contact WHERE project_id = ?",
+                Integer.class, projectId)).isZero();
+    }
+
+    @Test
     void invalidKeyIs401NothingIsStoredAndNoEventIsPublished() {
         String key = newKey();
         createProject("petclinic", key);

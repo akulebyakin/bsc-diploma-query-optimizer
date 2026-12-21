@@ -17,6 +17,7 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot3-starter` and se
 | `qopt.queue-capacity` | `10000` | Events waiting to be sent; more are dropped and counted. |
 | `qopt.batch-size` | `500` | Maximum events per batch. |
 | `qopt.flush-interval` | `5s` | Maximum wait of an event before its batch is sent. |
+| `qopt.heartbeat-interval` | `60s` | Empty batch after this long without a send, so the platform shows the application as connected (ADR 0060). |
 | `qopt.connect-timeout` | `2s` | HTTP connect timeout. |
 | `qopt.request-timeout` | `5s` | HTTP request timeout. |
 

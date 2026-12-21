@@ -10,7 +10,7 @@ BLOCKS = [
       "recommendation_status_transition", "verification_status", "verdict"]),
     ("2. Users and access", "Platform users and their roles (US7.2). Holds personal data.", ["user_account", "user_role"]),
     ("3. Projects and snapshots", "Connected applications and the database snapshots registered for them (US7.1, ADR 0005).",
-     ["project", "database_snapshot"]),
+     ["project", "collector_contact", "database_snapshot"]),
     ("4. Collected workload", "SQL statements reported by the collector (US1.1, US1.2, US1.4). No bind values are ever stored.",
      ["ingest_batch", "endpoint", "code_location", "query_fingerprint", "statement_text", "statement_event",
       "mapping_report"]),
@@ -37,6 +37,7 @@ TABLES = {
  "verdict": ("Outcome of a verification: IMPROVES, NEUTRAL, DEGRADES, INCONCLUSIVE (ADR 0006).", "Fixed list."),
  "user_account": ("A person who signs in to the platform.", "E-mail unique without regard to letter case and in a valid form; full name not blank; password, if present, only as a bcrypt or Argon2id hash (NULL for accounts that sign in through Keycloak, ADR 0019); idp_subject unique; updated_at and last_login_at not before created_at. Inactive users are kept (is_active = false), not deleted, so that history keeps its references."),
  "user_role": ("Many-to-many link: which roles a user has.", "No duplicates (primary key); deleted together with the user."),
+ "collector_contact": ("Last contact of the collector of a project and requests with its replaced key (ADR 0060); the API derives the connection state (Live, Idle, No data, Wrong key, Not connected) from it.", "One row per project, created by the first batch or the first key replacement; the last batch with statements is never after the last contact; the replaced key only as its SHA-256 digest, hidden from app_read."),
  "project": ("A connected application whose SQL is collected; owns all collected and derived data.", "Name unique without regard to letter case and not blank; token digest exactly 32 bytes and unique; the plain token is never stored, only its last 4 characters for recognition."),
  "database_snapshot": ("A pg_dump file of the target database, registered for execution plans and replay.", "The same file (by SHA-256) is registered once per project; size positive; server version like 18 or 18.1."),
  "mapping_report": ("JPA mapping and selected Hibernate settings of the application, sent by the collector once after start (ADR 0059); the worker reads the newest per project.", "Append-only; report is a JSON object (qopt-protocol MappingReport) with names and the six settings of MappingReport.SETTINGS only."),
@@ -154,6 +155,13 @@ COLS = {
 }
 # table-specific overrides
 COLS_T = {
+ ("collector_contact", "project_id"): "Project whose collector this is",
+ ("collector_contact", "last_seen_at"): "Last accepted batch, including an empty heartbeat batch; NULL before the first",
+ ("collector_contact", "last_data_at"): "Last accepted batch with at least one statement; NULL before the first",
+ ("collector_contact", "previous_token_sha256"): "SHA-256 of the key replaced last; requests with it are refused and counted",
+ ("collector_contact", "previous_token_hint"): "Last four characters of the replaced key, shown with the Wrong key state",
+ ("collector_contact", "last_rejected_at"): "Last request with the replaced key",
+ ("collector_contact", "rejected_count"): "Requests with the replaced key since the last accepted batch",
  ("assistant_model_setting", "slot"): "PRIMARY (asked first) or FALLBACK (asked when the primary fails after its retry)",
  ("assistant_model_setting", "provider"): "OPENAI, GEMINI, ANTHROPIC, OPENROUTER or CUSTOM; picks the default base URL in the interface",
  ("assistant_model_setting", "base_url"): "OpenAI-compatible base URL without /chat/completions",

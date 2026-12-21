@@ -55,7 +55,7 @@ class ProjectServiceTest {
         verify(repository).newProject(eq("Shop"), digest.capture(), hint.capture(), eq(NOW), eq(7L));
         assertThat(digest.getValue()).isEqualTo(ProjectKeys.sha256(key.accessKey()));
         assertThat(hint.getValue()).isEqualTo(ProjectKeys.hint(key.accessKey()));
-        assertThat(key.project()).isEqualTo(new ProjectView(3L, "Shop", NOW, 0, 0, false));
+        assertThat(key.project()).isEqualTo(new ProjectView(3L, "Shop", NOW, 0, 0, false, ConnectionState.WAITING, null));
         assertThat(key.settings()).containsExactly("qopt.enabled=true", "qopt.token=" + key.accessKey(),
                 "qopt.collector-url=https://qopt.example.org", "qopt.app-packages=<base package of your application>");
         assertThat(key.toString()).doesNotContain(key.accessKey());
@@ -89,13 +89,14 @@ class ProjectServiceTest {
         ProjectEntity project = entity(ProjectEntity.class, "id", 5L, "name", "Shop",
                 "tokenSha256", new byte[32], "tokenHint", "abcd", "tokenCreatedAt", NOW.minusSeconds(60));
         when(repository.findById(5L)).thenReturn(Optional.of(project));
-        when(repository.overview(5L)).thenReturn(Optional.of(new ProjectOverview(5L, "Shop", NOW, 12, 3, true)));
+        when(repository.overview(5L)).thenReturn(Optional.of(new ProjectOverview(5L, "Shop", NOW, 12, 3, true, null, null, null)));
 
         NewAccessKey key = service.createAccessKey(5L);
 
         assertThat(project.getTokenSha256()).isEqualTo(ProjectKeys.sha256(key.accessKey()));
         assertThat(project.getTokenHint()).isEqualTo(ProjectKeys.hint(key.accessKey()));
         assertThat(project.getTokenCreatedAt()).isEqualTo(NOW);
+        verify(repository).rememberReplacedKey(5L, new byte[32], "abcd");
         verify(repository).flush();
         ArgumentCaptor<QoptEvent> event = ArgumentCaptor.forClass(QoptEvent.class);
         verify(events).publishAfterCommit(event.capture());
@@ -103,7 +104,7 @@ class ProjectServiceTest {
             assertThat(rotated.projectId()).isEqualTo(5L);
             assertThat(rotated.occurredAt()).isEqualTo(NOW);
         });
-        assertThat(key.project()).isEqualTo(new ProjectView(5L, "Shop", NOW, 12, 3, true));
+        assertThat(key.project()).isEqualTo(new ProjectView(5L, "Shop", NOW, 12, 3, true, ConnectionState.WAITING, null));
     }
 
     @Test
@@ -122,23 +123,35 @@ class ProjectServiceTest {
     }
 
     @Test
-    void theConnectionIsReceivingOnceStatementsArrived() {
-        Instant first = NOW.minusSeconds(30);
-        when(repository.connection(4L)).thenReturn(Optional.of(new ConnectionFacts("ab_-", NOW, first, 10, 2)));
-        when(repository.connection(6L)).thenReturn(Optional.of(new ConnectionFacts(null, NOW, null, 0, 0)));
+    void theConnectionStateComesFromTheContactTimes() {
+        Instant first = NOW.minusSeconds(3600);
+        Instant last = NOW.minusSeconds(30);
+        when(repository.connection(4L)).thenReturn(Optional.of(
+                new ConnectionFacts("ab_-", NOW, first, 10, 2, last, last, null, 0, null)));
+        when(repository.connection(6L)).thenReturn(Optional.of(
+                new ConnectionFacts(null, NOW, null, 0, 0, null, null, null, 0, null)));
+        when(repository.connection(7L)).thenReturn(Optional.of(
+                new ConnectionFacts(null, NOW, first, 10, 2, first, first, NOW.minusSeconds(5), 3, "wxyz")));
 
-        assertThat(service.connection(4L)).isEqualTo(new Connection(true, NOW, first, 10, 2, "ab_-", NOW));
-        assertThat(service.connection(6L).receiving()).isFalse();
+        assertThat(service.connection(4L)).isEqualTo(
+                new Connection(ConnectionState.LIVE, NOW, first, 10, 2, "ab_-", NOW, last, last, 0, null));
+        assertThat(service.connection(6L).state()).isEqualTo(ConnectionState.WAITING);
+        assertThat(service.connection(7L)).satisfies(c -> {
+            assertThat(c.state()).isEqualTo(ConnectionState.REJECTED);
+            assertThat(c.rejectedRequests()).isEqualTo(3);
+            assertThat(c.replacedKeyHint()).isEqualTo("wxyz");
+        });
     }
 
     @Test
     void listAndGetMapTheOverview() {
-        ProjectOverview row = new ProjectOverview(1L, "A", NOW, 4, 1, false);
+        Instant old = NOW.minusSeconds(3600);
+        ProjectOverview row = new ProjectOverview(1L, "A", NOW, 4, 1, false, old, old, null);
         when(repository.overview()).thenReturn(List.of(row));
         when(repository.overview(1L)).thenReturn(Optional.of(row));
         when(repository.existsById(1L)).thenReturn(true);
 
-        assertThat(service.listProjects()).containsExactly(new ProjectView(1L, "A", NOW, 4, 1, false));
+        assertThat(service.listProjects()).containsExactly(new ProjectView(1L, "A", NOW, 4, 1, false, ConnectionState.SILENT, old));
         assertThat(service.getProject(1L).name()).isEqualTo("A");
         service.requireExists(1L);
     }

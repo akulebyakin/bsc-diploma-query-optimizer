@@ -1160,7 +1160,7 @@
                 "exec": [
                   "pm.test('connection: status 200', () => pm.response.to.have.status(200));",
                   "pm.test('connection: queries received', () => pm.expect(pm.response.json().queries).to.be.above(0));",
-                  "pm.test('connection: state RECEIVING', () => pm.expect(pm.response.json().state).to.eql('RECEIVING'));"
+                  "pm.test('connection: state LIVE', () => pm.expect(pm.response.json().state).to.eql('LIVE'));"
                 ]
               }
             }

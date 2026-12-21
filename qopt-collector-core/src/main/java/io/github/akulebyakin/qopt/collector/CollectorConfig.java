@@ -18,6 +18,8 @@ import java.util.Objects;
  * @param flushInterval  maximum time an event waits before its batch is sent
  * @param connectTimeout HTTP connect timeout
  * @param requestTimeout HTTP request timeout
+ * @param heartbeatInterval longest time without a request to the platform: when no batch was sent for this long,
+ *                          an empty batch tells the platform that the application is running (ADR 0060)
  */
 public record CollectorConfig(
         URI collectorUrl,
@@ -28,13 +30,15 @@ public record CollectorConfig(
         int batchSize,
         Duration flushInterval,
         Duration connectTimeout,
-        Duration requestTimeout) {
+        Duration requestTimeout,
+        Duration heartbeatInterval) {
 
     public static final int DEFAULT_QUEUE_CAPACITY = 10_000;
     public static final int DEFAULT_BATCH_SIZE = 500;
     public static final Duration DEFAULT_FLUSH_INTERVAL = Duration.ofSeconds(5);
     public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(2);
     public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(5);
+    public static final Duration DEFAULT_HEARTBEAT_INTERVAL = Duration.ofSeconds(60);
 
     public CollectorConfig {
         Objects.requireNonNull(collectorUrl, "collectorUrl");
@@ -61,12 +65,14 @@ public record CollectorConfig(
         requirePositive(flushInterval, "flushInterval");
         requirePositive(connectTimeout, "connectTimeout");
         requirePositive(requestTimeout, "requestTimeout");
+        requirePositive(heartbeatInterval, "heartbeatInterval");
     }
 
     /** Settings with default queue, batch and timeout values. */
     public static CollectorConfig of(URI collectorUrl, String token, String appName, List<String> appPackages) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
-                DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT);
+                DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT,
+                DEFAULT_HEARTBEAT_INTERVAL);
     }
 
     /** True if the token would travel unencrypted to another machine (http to a non-loopback host, NFR5). */
@@ -84,7 +90,8 @@ public record CollectorConfig(
     public String toString() {
         return "CollectorConfig[collectorUrl=" + collectorUrl + ", appName=" + appName + ", appPackages="
                 + appPackages + ", queueCapacity=" + queueCapacity + ", batchSize=" + batchSize + ", flushInterval="
-                + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout + "]";
+                + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
+                + ", heartbeatInterval=" + heartbeatInterval + "]";
     }
 
     private static void requirePositive(Duration d, String name) {

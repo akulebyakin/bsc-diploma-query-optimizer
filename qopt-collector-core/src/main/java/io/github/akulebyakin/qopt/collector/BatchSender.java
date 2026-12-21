@@ -10,7 +10,8 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Background daemon thread that takes events from the queue and sends them in batches. A batch is sent when it
  * reaches {@code batchSize} or when its first event has waited {@code flushInterval}. A failed send drops the batch:
- * its events are added to {@code droppedEvents} of the next batch and the failure is counted (NFR6).
+ * its events are added to {@code droppedEvents} of the next batch and the failure is counted (NFR6). When nothing was
+ * sent for {@code heartbeatInterval}, an empty batch (heartbeat) shows the platform that the application runs (ADR 0060).
  */
 final class BatchSender implements Runnable {
 
@@ -20,11 +21,14 @@ final class BatchSender implements Runnable {
     private final String collectorVersion;
     private final int batchSize;
     private final long flushNanos;
+    private final long heartbeatNanos;
+    private volatile long lastSendNanos = System.nanoTime();
 
     private final AtomicLong sentBatches = new AtomicLong();
     private final AtomicLong sentEvents = new AtomicLong();
     private final AtomicLong failedBatches = new AtomicLong();
     private final AtomicLong failedEvents = new AtomicLong();
+    private final AtomicLong sentHeartbeats = new AtomicLong();
 
     private volatile boolean running = true;
     private volatile Thread thread;
@@ -36,6 +40,7 @@ final class BatchSender implements Runnable {
         this.collectorVersion = collectorVersion;
         this.batchSize = config.batchSize();
         this.flushNanos = config.flushInterval().toNanos();
+        this.heartbeatNanos = config.heartbeatInterval().toNanos();
     }
 
     void start() {
@@ -66,7 +71,12 @@ final class BatchSender implements Runnable {
         while (running) {
             try {
                 if (batch.isEmpty()) {
-                    StatementEvent first = queue.poll(flushNanos);
+                    long untilHeartbeat = lastSendNanos + heartbeatNanos - System.nanoTime();
+                    if (untilHeartbeat <= 0) {
+                        heartbeat();
+                        continue;
+                    }
+                    StatementEvent first = queue.poll(Math.min(flushNanos, untilHeartbeat));
                     if (first == null) {
                         continue;
                     }
@@ -115,6 +125,7 @@ final class BatchSender implements Runnable {
         if (events.isEmpty()) {
             return;
         }
+        lastSendNanos = System.nanoTime();
         long dropped = queue.takeDropped();
         try {
             EventBatch batch = new EventBatch(Protocol.VERSION, appName, collectorVersion,
@@ -141,6 +152,28 @@ final class BatchSender implements Runnable {
         }
     }
 
+    /**
+     * Sends an empty batch, which also carries the count of dropped events. A failure is not counted as a failed
+     * batch and is logged at debug level only: the next statement batch reports the trouble.
+     */
+    void heartbeat() {
+        lastSendNanos = System.nanoTime();
+        long dropped = queue.takeDropped();
+        try {
+            transport.send(JsonWriter.write(new EventBatch(Protocol.VERSION, appName, collectorVersion,
+                    System.currentTimeMillis(), dropped, List.of())));
+            sentHeartbeats.incrementAndGet();
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Throwable t) {
+            if (t instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            queue.addDropped(dropped);
+            CollectorDiagnostics.debug("qopt collector could not send a heartbeat (" + t.getClass().getName() + ")");
+        }
+    }
+
     private void failed(int events) {
         failedBatches.incrementAndGet();
         failedEvents.addAndGet(events);
@@ -161,5 +194,9 @@ final class BatchSender implements Runnable {
 
     long failedEvents() {
         return failedEvents.get();
+    }
+
+    long sentHeartbeats() {
+        return sentHeartbeats.get();
     }
 }

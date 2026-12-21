@@ -25,13 +25,13 @@ least 5 working days before the pre-defense.
 |---|---|---|
 | MVP (PetClinic slice: detect → suggest → replay → verdict) | done; loop closed for full scan and N+1 (`docs/experiments/loop-closing/`) | one-script defense demo, pilot record `E0` |
 | Back-end (`docs/backend/`) | services, Keycloak, Kafka, observability, deployed by CI to `diploma-prod-1` | rollback workflow never run; load test not repeated on the VM |
-| Database (`docs/database/`) | 3NF schema, roles per service, masking, migrations to V25 | - |
+| Database (`docs/database/`) | 3NF schema, roles per service, masking, migrations to V26 | - |
 | Front-end, adaptive UI (`docs/frontend/`, `docs/adaptive-ui/`) | SPA on the real API, 11 device projects in CI | phone check on a real iPhone and Android |
 | UX (`docs/ux/`) | specification, Figma, session kit | usability sessions (5 participants) → spec 9.7 |
 | Testing (`docs/testing/`) | two cycles, 26 defects, report | chartered exploratory session; load rerun; NFR1 |
 | CI/CD, containerization | green `ci`, deploy pipeline, image scans | - |
 | AI assistant (`docs/ai-assistant/`) | real model in production, fallback vendor, models set in the UI (ADR 0054) | k6 with 10 users; forced provider failure; screenshots |
-| Real-time (`docs/realtime/`) | live ingest over SSE, measured locally | latency through production TLS; stop `qopt-live-demo` |
+| Real-time (`docs/realtime/`) | live ingest over SSE, measured locally; connection state with collector heartbeat (ADR 0060) | latency through production TLS; stop `qopt-live-demo` |
 | Checks (`docs/checks/`) | C03-C09 built (PR 295); mapping checks C10, C15, C17 and A01 (ADR 0059) | fix checks T and W; rest of batch 2; defense scenario run |
 
 ## Open tasks

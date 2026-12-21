@@ -26,7 +26,7 @@ Option B.
 flowchart LR
   A[App start] -->|MappingScanner: JPA metamodel + Hibernate runtime model| R[MappingReport]
   R -->|POST /api/v1/ingest/mappings| I[ingest]
-  I --> T[(mapping_report V26)]
+  I --> T[(mapping_report V27)]
   T -->|newest per project| W[worker analysis]
   S[(statement_event)] --> W
   W --> P[problems + facts]
@@ -36,7 +36,7 @@ flowchart LR
 |---|---|
 | Collector | `MappingScanner` (collector-core, optional `jakarta.persistence-api`, Hibernate 6 and 7 read by reflection); starters send it once on `ApplicationReadyEvent`; `qopt.mapping-report=false` turns it off |
 | Contract | `MappingReport` in `qopt-protocol`: names, tables, id generator, sequence, `allocationSize`, fetch, batch sizes, `openInView`, and only the six keys of `MappingReport.SETTINGS` (ingest rejects any other key) |
-| Storage | `mapping_report` (V26), append-only; `svc_ingest` writes, `svc_worker` reads |
+| Storage | `mapping_report` (V27), append-only; `svc_ingest` writes, `svc_worker` reads |
 | Worker | `MappingCheck` (fourth kind beside ADR 0050's three): `EAGER_FETCH` (A01), `IN_MEMORY_PAGINATION` (C15), `OPEN_SESSION_IN_VIEW` (C17); `MappingCauses` adds a fact `cause` to C05 (IDENTITY = C10, `batch_size`) and C06 (`allocationSize`) |
 | Verification | method S: after a fix the application restarts, sends a new report, and the next analysis no longer finds the problem (status `NOT_DETECTED`, ADR 0036) |
 

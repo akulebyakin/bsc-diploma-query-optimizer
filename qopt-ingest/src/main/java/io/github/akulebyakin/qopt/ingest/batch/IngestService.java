@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.ingest.batch;
 import java.time.Clock;
 import java.time.Instant;
 
+import io.github.akulebyakin.qopt.ingest.contact.CollectorContactRepository;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 
@@ -13,17 +14,21 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Stores a validated batch in one transaction and announces it. The Kafka event is published only after the commit
  * ({@link BatchEventPublisher}), so a consumer never sees an event for rows it cannot read, and a rolled-back batch
- * publishes nothing.
+ * publishes nothing. Every accepted batch is also recorded as a contact of the collector (ADR 0060); an empty batch
+ * that reports no dropped events is a heartbeat and is recorded only there.
  */
 @Service
 public class IngestService {
 
     private final IngestRepository repository;
+    private final CollectorContactRepository contacts;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    IngestService(IngestRepository repository, ApplicationEventPublisher events, Clock clock) {
+    IngestService(IngestRepository repository, CollectorContactRepository contacts, ApplicationEventPublisher events,
+            Clock clock) {
         this.repository = repository;
+        this.contacts = contacts;
         this.events = events;
         this.clock = clock;
     }
@@ -34,11 +39,18 @@ public class IngestService {
         return repository.storeMapping(projectId, report, clock.instant());
     }
 
+    /** Records a heartbeat: an accepted batch without statements. No batch row, no event. */
+    @Transactional
+    public void heartbeat(long projectId) {
+        contacts.seen(projectId, clock.instant(), false);
+    }
+
     /** Stores the batch under the project and returns the batch id. */
     @Transactional
     public long store(long projectId, EventBatch batch) {
         Instant receivedAt = clock.instant();
         long batchId = repository.store(projectId, batch, receivedAt);
+        contacts.seen(projectId, receivedAt, !batch.statements().isEmpty());
         events.publishEvent(new BatchStored(projectId, batchId, receivedAt));
         return batchId;
     }
