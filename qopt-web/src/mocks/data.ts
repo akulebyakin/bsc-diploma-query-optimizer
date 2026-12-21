@@ -82,13 +82,22 @@ export function initialUsers(): MockUser[] {
   ];
 }
 
-export function initialProjects(): (ProjectSummary & {
+export type MockProject = Omit<ProjectSummary, 'connection' | 'lastDataAt'> & {
   tokenHint: string;
   tokenCreatedAt: string;
   firstQueryAt: string | null;
   endpoints: number;
   queries: number;
-})[] {
+  /** The demo application keeps sending: last contact and last data are "now" on every read (ADR 0060). */
+  streaming: boolean;
+  lastSeenAt: string | null;
+  lastDataAt: string | null;
+  lastRejectedAt: string | null;
+  rejectedRequests: number;
+  replacedKeyHint: string | null;
+};
+
+export function initialProjects(): MockProject[] {
   return [
     {
       id: 1,
@@ -102,6 +111,12 @@ export function initialProjects(): (ProjectSummary & {
       firstQueryAt: ago(60 * 24 * 26 - 2),
       endpoints: 6,
       queries: 1840,
+      streaming: true,
+      lastSeenAt: null,
+      lastDataAt: null,
+      lastRejectedAt: null,
+      rejectedRequests: 0,
+      replacedKeyHint: null,
     },
     {
       id: 2,
@@ -115,6 +130,13 @@ export function initialProjects(): (ProjectSummary & {
       firstQueryAt: ago(60 * 24 * 9 - 5),
       endpoints: 3,
       queries: 620,
+      // stopped three hours ago: the demo shows "No data"
+      streaming: false,
+      lastSeenAt: ago(180),
+      lastDataAt: ago(185),
+      lastRejectedAt: null,
+      rejectedRequests: 0,
+      replacedKeyHint: null,
     },
     {
       id: 3,
@@ -128,6 +150,12 @@ export function initialProjects(): (ProjectSummary & {
       firstQueryAt: null,
       endpoints: 0,
       queries: 0,
+      streaming: false,
+      lastSeenAt: null,
+      lastDataAt: null,
+      lastRejectedAt: null,
+      rejectedRequests: 0,
+      replacedKeyHint: null,
     },
   ];
 }

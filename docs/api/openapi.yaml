@@ -245,9 +245,9 @@ paths:
       operationId: getConnection
       summary: Get the connection status
       description: |
-        Whether the collector of the application has sent statements, and how many. The single page application
-        polls it every 5 seconds after registration (SCR-04). Computed on every call, not cached. The counts cover all
-        statements ever received for the project, with any key.
+        Whether the collector of the application is connected (ADR 0060), and how many statements it sent. The single
+        page application polls it (SCR-04). Computed on every call, not cached. The counts cover all statements ever
+        received for the project, with any key.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
@@ -1282,7 +1282,7 @@ paths:
         them, without a restart, and the saved slot wins over the environment's. Saving the primary switches the
         assistant on even when `QOPT_ASSISTANT_CHAT_ENABLED` is false. `baseUrl` may be left out for a provider with a
         default address (required for `CUSTOM`). The key is stored encrypted (AES-256-GCM) and is write-only: left
-        out, the stored key of the slot is kept, which is allowed only while the provider stays the same (otherwise
+        out, the stored key of the slot is kept, which is allowed only while the provider and the base URL stay the same (otherwise
         422 `REQUIRED` on `apiKey`; `CUSTOM` may have no key). 503 `ASSISTANT_UNAVAILABLE` when a key is given but
         the API has no secret to encrypt it.
       x-qopt-roles: [ADMINISTRATOR]
@@ -1353,7 +1353,7 @@ paths:
       summary: Send one test request to a model
       description: |
         Sends one short request without tools to the model the body describes, before or after it is saved, and says
-        whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider) or, for a
+        whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider and base URL) or, for a
         slot from the environment, the environment's key when the address is the same. A provider's refusal (wrong
         key, unknown model) is a 200 with `ok` false and the kind of failure; the key is never repeated.
       x-qopt-roles: [ADMINISTRATOR]
@@ -1915,7 +1915,7 @@ components:
     ProjectSummary:
       type: object
       description: A connected application with its list figures
-      required: [id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot]
+      required: [id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot, connection]
       properties:
         id:
           type: integer
@@ -1938,6 +1938,12 @@ components:
         hasSnapshot:
           type: boolean
           description: 'True when at least one database copy is registered'
+        connection:
+          $ref: '#/components/schemas/ConnectionState'
+        lastDataAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When the last batch with statements arrived; null before'
     RegisterProjectRequest:
       type: object
       description: A new project
@@ -2058,12 +2064,10 @@ components:
     ConnectionStatus:
       type: object
       description: Whether the collector of the application is sending statements
-      required: [state, waitingSince, queries, endpoints, tokenCreatedAt]
+      required: [state, waitingSince, queries, endpoints, tokenCreatedAt, rejectedRequests]
       properties:
         state:
-          type: string
-          enum: [WAITING, RECEIVING]
-          description: RECEIVING once any statement was received for the project, with any key; WAITING before
+          $ref: '#/components/schemas/ConnectionState'
         waitingSince:
           type: string
           format: date-time
@@ -2085,6 +2089,27 @@ components:
           type: string
           format: date-time
           description: 'When the current key was created'
+        lastSeenAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Last batch from the collector, including the empty heartbeat batch; null before'
+        lastDataAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Last batch with statements; null before'
+        rejectedRequests:
+          type: integer
+          description: 'Requests with the replaced key since the last accepted batch; 0 unless state is REJECTED'
+        replacedKeyHint:
+          type: [string, 'null']
+          description: 'Last 4 characters of the replaced key; null before the first replacement'
+    ConnectionState:
+      type: string
+      enum: [WAITING, LIVE, IDLE, SILENT, REJECTED]
+      description: >-
+        Connection of the collector (ADR 0060). WAITING = nothing received yet; LIVE = statements in the last 2
+        minutes; IDLE = no statements, but a batch or heartbeat in the last 3 minutes; SILENT = nothing for longer;
+        REJECTED = in the last 10 minutes only requests with the replaced key.
 
     ProblemType:
       type: string

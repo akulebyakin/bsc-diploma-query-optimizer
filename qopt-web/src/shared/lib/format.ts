@@ -62,3 +62,11 @@ export function describeRanges(flags: readonly boolean[]): string {
   });
   return parts.join(', ');
 }
+/** Time since an instant, short: "just now", "5 min ago", "3 h ago", "2 d ago" (connection status, ADR 0060). */
+export function formatAgo(iso: string, now: number = Date.now()): string {
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} h ago`;
+  return `${Math.floor(minutes / (60 * 24))} d ago`;
+}

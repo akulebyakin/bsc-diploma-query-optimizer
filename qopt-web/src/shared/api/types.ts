@@ -10,6 +10,7 @@ export type ProfileUpdate = S['ProfileUpdate'];
 export type ProjectSummary = S['ProjectSummary'];
 export type RegisteredProject = S['RegisteredProject'];
 export type ConnectionStatus = S['ConnectionStatus'];
+export type ConnectionState = S['ConnectionState'];
 export type LiveIngest = S['LiveIngest'];
 export type LiveIngestWindow = S['LiveIngestWindow'];
 export type LiveIngestEndpoint = S['LiveIngestEndpoint'];

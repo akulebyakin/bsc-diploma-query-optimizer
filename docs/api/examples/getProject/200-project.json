@@ -6,6 +6,8 @@
     "queriesLast24h" : 0,
     "openProblems" : 2,
     "registeredAt" : "2026-11-27T18:25:23.461083Z",
-    "hasSnapshot" : true
+    "hasSnapshot" : true,
+    "connection" : "SILENT",
+    "lastDataAt" : "2026-11-20T19:17:42.833252Z"
   }
 }

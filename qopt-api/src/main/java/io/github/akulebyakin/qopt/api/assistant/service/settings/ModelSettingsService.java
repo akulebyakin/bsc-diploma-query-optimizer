@@ -96,8 +96,7 @@ public class ModelSettingsService {
             }
             key = cipher.encrypt(typed);
             hint = typed.substring(Math.max(0, typed.length() - HINT));
-        } else if (stored.isPresent() && stored.get().provider() == command.provider()
-                && stored.get().apiKeyEncrypted() != null) {
+        } else if (stored.isPresent() && keepsStoredKey(stored.get(), command.provider(), baseUrl)) {
             key = stored.get().apiKeyEncrypted();
             hint = stored.get().apiKeyHint();
         } else if (command.provider() == ModelProvider.CUSTOM) {
@@ -126,7 +125,7 @@ public class ModelSettingsService {
 
     /**
      * One request without tools to the model the form describes, before it is saved. A blank key uses the slot's
-     * stored key (same provider) or the environment's (same base URL), so a saved model can be tested again.
+     * stored key (same provider and base URL) or the environment's (same base URL), so a saved model can be tested again.
      */
     public TestResult test(ModelSlot slot, SaveCommand command) {
         String baseUrl = baseUrl(command);
@@ -182,7 +181,7 @@ public class ModelSettingsService {
         Optional<ModelSettingRows.Row> stored = stored(slot);
         if (stored.isPresent()) {
             ModelSettingRows.Row row = stored.get();
-            if (row.provider() == provider && row.apiKeyEncrypted() != null && cipher.available()) {
+            if (keepsStoredKey(row, provider, baseUrl) && cipher.available()) {
                 try {
                     return cipher.decrypt(row.apiKeyEncrypted());
                 } catch (IllegalStateException e) {
@@ -193,6 +192,15 @@ public class ModelSettingsService {
         }
         AssistantProperties.Model env = models.env(slot);
         return env.configured() && ModelProvider.strip(env.baseUrl()).equals(baseUrl) ? env.apiKey() : null;
+    }
+
+    /**
+     * A stored key is used again only for the same provider and the same address: otherwise a changed base URL would
+     * send the saved key to a server the key was never meant for (security review 2026-12-21).
+     */
+    private static boolean keepsStoredKey(ModelSettingRows.Row row, ModelProvider provider, String baseUrl) {
+        return row.provider() == provider && row.apiKeyEncrypted() != null && row.baseUrl() != null
+                && row.baseUrl().equals(baseUrl);
     }
 
     private static String baseUrl(SaveCommand command) {

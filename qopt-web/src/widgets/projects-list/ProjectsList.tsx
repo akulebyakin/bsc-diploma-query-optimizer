@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useProjects } from '@/entities/project';
+import { ConnectionBadge, useProjects } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { RegisterProjectDialog } from '@/features/register-project';
 import { E } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatCount, formatDate } from '@/shared/lib/format';
+import { formatAgo, formatCount, formatDate } from '@/shared/lib/format';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Button, EmptyState, InlineError, PageHeader, SkeletonRows, Table, tableStyles } from '@/shared/ui';
 
@@ -44,6 +44,8 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
           <thead>
             <tr>
               <th scope="col">Name</th>
+              <th scope="col">Connection</th>
+              <th scope="col">Last data</th>
               <th scope="col" className={tableStyles.num}>
                 Queries in the last 24 hours
               </th>
@@ -69,6 +71,10 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
                     {p.name}
                   </Link>
                 </td>
+                <td>
+                  <ConnectionBadge state={p.connection} />
+                </td>
+                <td>{p.lastDataAt ? formatAgo(p.lastDataAt) : '-'}</td>
                 <td className={tableStyles.num}>{formatCount(p.queriesLast24h)}</td>
                 <td className={tableStyles.num}>{formatCount(p.openProblems)}</td>
                 <td>{formatDate(p.registeredAt)}</td>

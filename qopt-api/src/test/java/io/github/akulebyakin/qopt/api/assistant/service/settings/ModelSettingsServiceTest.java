@@ -104,6 +104,25 @@ class ModelSettingsServiceTest {
     }
 
     @Test
+    void theStoredKeyIsNeverSentToAnotherAddress() {
+        ModelSettingsService service = service(AssistantModelsTest.CIPHER);
+        service.save(ModelSlot.PRIMARY, command(ModelProvider.OPENAI, null, "gpt-4.1-mini", "sk-new-key-4321"));
+
+        service.test(ModelSlot.PRIMARY, command(ModelProvider.OPENAI, null, "gpt-4.1-mini", null));
+        assertThat(called.getLast().apiKey()).as("same address: the stored key").isEqualTo("sk-new-key-4321");
+
+        service.test(ModelSlot.PRIMARY,
+                command(ModelProvider.OPENAI, "https://other.example/v1", "gpt-4.1-mini", null));
+        assertThat(called.getLast().apiKey()).as("another address: no key").isNull();
+
+        assertThatThrownBy(() -> service.save(ModelSlot.PRIMARY,
+                command(ModelProvider.OPENAI, "https://other.example/v1", "gpt-4.1-mini", "")))
+                .isInstanceOfSatisfying(ApiException.class,
+                        e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        assertThat(table.getFirst().baseUrl()).isEqualTo("https://api.openai.com/v1");
+    }
+
+    @Test
     void aCustomServerNeedsItsAddressButNoKey() {
         ModelSettingsService service = service(AssistantModelsTest.CIPHER);
         assertThatThrownBy(() -> service.save(ModelSlot.FALLBACK, command(ModelProvider.CUSTOM, " ", "local", null)))

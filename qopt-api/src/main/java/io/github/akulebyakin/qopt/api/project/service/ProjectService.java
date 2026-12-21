@@ -54,7 +54,7 @@ public class ProjectService {
     /** All projects with their list figures (operation {@code listProjects}), one statement. */
     @Transactional(readOnly = true)
     public List<ProjectView> listProjects() {
-        return projects.overview().stream().map(ProjectService::toView).toList();
+        return projects.overview().stream().map(this::toView).toList();
     }
 
     /**
@@ -64,7 +64,7 @@ public class ProjectService {
      */
     @Transactional(readOnly = true)
     public ProjectView getProject(long projectId) {
-        return projects.overview(projectId).map(ProjectService::toView).orElseThrow(() -> notFound(projectId));
+        return projects.overview(projectId).map(this::toView).orElseThrow(() -> notFound(projectId));
     }
 
     /**
@@ -101,7 +101,8 @@ public class ProjectService {
             throw nameTaken(trimmed);
         }
         log.info("Project {} registered", project.getId());
-        ProjectView view = new ProjectView(project.getId(), project.getName(), project.getCreatedAt(), 0, 0, false);
+        ProjectView view = new ProjectView(project.getId(), project.getName(), project.getCreatedAt(), 0, 0, false,
+                ConnectionState.WAITING, null);
         return new NewAccessKey(view, key, settings(key));
     }
 
@@ -113,8 +114,11 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public Connection connection(long projectId) {
         ConnectionFacts facts = projects.connection(projectId).orElseThrow(() -> notFound(projectId));
-        return new Connection(facts.queries() > 0, facts.tokenCreatedAt(), facts.firstQueryAt(), facts.queries(),
-                facts.endpoints(), facts.tokenHint(), facts.tokenCreatedAt());
+        ConnectionState state = ConnectionState.of(facts.lastSeenAt(), facts.lastDataAt(), facts.lastRejectedAt(),
+                clock.instant());
+        return new Connection(state, facts.tokenCreatedAt(), facts.firstQueryAt(), facts.queries(), facts.endpoints(),
+                facts.tokenHint(), facts.tokenCreatedAt(), facts.lastSeenAt(), facts.lastDataAt(),
+                state == ConnectionState.REJECTED ? facts.rejectedRequests() : 0, facts.replacedKeyHint());
     }
 
     /**
@@ -129,11 +133,12 @@ public class ProjectService {
         ProjectEntity project = projects.findById(projectId).orElseThrow(() -> notFound(projectId));
         String key = ProjectKeys.generate();
         Instant now = clock.instant();
+        projects.rememberReplacedKey(projectId, project.getTokenSha256(), project.getTokenHint());
         project.replaceKey(ProjectKeys.sha256(key), ProjectKeys.hint(key), now);
         projects.flush();
         events.publishAfterCommit(ProjectKeyRotated.of(now, projectId));
         log.info("Access key of project {} replaced", projectId);
-        ProjectView view = projects.overview(projectId).map(ProjectService::toView)
+        ProjectView view = projects.overview(projectId).map(this::toView)
                 .orElseThrow(() -> notFound(projectId));
         return new NewAccessKey(view, key, settings(key));
     }
@@ -144,9 +149,10 @@ public class ProjectService {
                 "qopt.app-packages=<base package of your application>");
     }
 
-    private static ProjectView toView(ProjectOverview overview) {
+    private ProjectView toView(ProjectOverview overview) {
         return new ProjectView(overview.id(), overview.name(), overview.registeredAt(), overview.queriesLast24h(),
-                overview.openProblems(), overview.hasSnapshot());
+                overview.openProblems(), overview.hasSnapshot(), ConnectionState.of(overview.lastSeenAt(),
+                        overview.lastDataAt(), overview.lastRejectedAt(), clock.instant()), overview.lastDataAt());
     }
 
     private static ApiException notFound(long projectId) {

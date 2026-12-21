@@ -115,9 +115,9 @@ export interface paths {
         };
         /**
          * Get the connection status
-         * @description Whether the collector of the application has sent statements, and how many. The single page application
-         *     polls it every 5 seconds after registration (SCR-04). Computed on every call, not cached. The counts cover all
-         *     statements ever received for the project, with any key.
+         * @description Whether the collector of the application is connected (ADR 0060), and how many statements it sent. The single
+         *     page application polls it (SCR-04). Computed on every call, not cached. The counts cover all statements ever
+         *     received for the project, with any key.
          */
         get: operations["getConnection"];
         put?: never;
@@ -788,7 +788,7 @@ export interface paths {
          *     them, without a restart, and the saved slot wins over the environment's. Saving the primary switches the
          *     assistant on even when `QOPT_ASSISTANT_CHAT_ENABLED` is false. `baseUrl` may be left out for a provider with a
          *     default address (required for `CUSTOM`). The key is stored encrypted (AES-256-GCM) and is write-only: left
-         *     out, the stored key of the slot is kept, which is allowed only while the provider stays the same (otherwise
+         *     out, the stored key of the slot is kept, which is allowed only while the provider and the base URL stay the same (otherwise
          *     422 `REQUIRED` on `apiKey`; `CUSTOM` may have no key). 503 `ASSISTANT_UNAVAILABLE` when a key is given but
          *     the API has no secret to encrypt it.
          */
@@ -821,7 +821,7 @@ export interface paths {
         /**
          * Send one test request to a model
          * @description Sends one short request without tools to the model the body describes, before or after it is saved, and says
-         *     whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider) or, for a
+         *     whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider and base URL) or, for a
          *     slot from the environment, the environment's key when the address is the same. A provider's refusal (wrong
          *     key, unknown model) is a 200 with `ok` false and the kind of failure; the key is never repeated.
          */
@@ -1122,6 +1122,12 @@ export interface components {
             registeredAt: string;
             /** @description True when at least one database copy is registered */
             hasSnapshot: boolean;
+            connection: components["schemas"]["ConnectionState"];
+            /**
+             * Format: date-time
+             * @description When the last batch with statements arrived; null before
+             */
+            lastDataAt?: string | null;
         };
         /** @description A new project */
         RegisterProjectRequest: {
@@ -1200,11 +1206,7 @@ export interface components {
         };
         /** @description Whether the collector of the application is sending statements */
         ConnectionStatus: {
-            /**
-             * @description RECEIVING once any statement was received for the project, with any key; WAITING before
-             * @enum {string}
-             */
-            state: "WAITING" | "RECEIVING";
+            state: components["schemas"]["ConnectionState"];
             /**
              * Format: date-time
              * @description Creation time of the current key; equals tokenCreatedAt
@@ -1226,7 +1228,26 @@ export interface components {
              * @description When the current key was created
              */
             tokenCreatedAt: string;
+            /**
+             * Format: date-time
+             * @description Last batch from the collector, including the empty heartbeat batch; null before
+             */
+            lastSeenAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Last batch with statements; null before
+             */
+            lastDataAt?: string | null;
+            /** @description Requests with the replaced key since the last accepted batch; 0 unless state is REJECTED */
+            rejectedRequests: number;
+            /** @description Last 4 characters of the replaced key; null before the first replacement */
+            replacedKeyHint?: string | null;
         };
+        /**
+         * @description Connection of the collector (ADR 0060). WAITING = nothing received yet; LIVE = statements in the last 2 minutes; IDLE = no statements, but a batch or heartbeat in the last 3 minutes; SILENT = nothing for longer; REJECTED = in the last 10 minutes only requests with the replaced key.
+         * @enum {string}
+         */
+        ConnectionState: "WAITING" | "LIVE" | "IDLE" | "SILENT" | "REJECTED";
         /**
          * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition
          * @enum {string}

@@ -13,7 +13,12 @@ final class TestConfigs {
 
     static CollectorConfig config(String url, int queueCapacity, int batchSize, Duration flush, Duration timeout) {
         return new CollectorConfig(URI.create(url), "test-token", "sample-app", List.of(APP_PACKAGE), queueCapacity,
-                batchSize, flush, timeout, timeout);
+                batchSize, flush, timeout, timeout, CollectorConfig.DEFAULT_HEARTBEAT_INTERVAL);
+    }
+
+    static CollectorConfig withHeartbeat(String url, Duration heartbeat) {
+        return new CollectorConfig(URI.create(url), "test-token", "sample-app", List.of(APP_PACKAGE), 100, 10,
+                Duration.ofMillis(50), Duration.ofSeconds(1), Duration.ofSeconds(1), heartbeat);
     }
 
     static CollectorConfig config(int queueCapacity, int batchSize, Duration flush) {

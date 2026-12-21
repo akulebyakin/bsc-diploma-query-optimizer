@@ -36,7 +36,7 @@ measurements for the containerization criterion: [`docs/containerization/`](../c
 | Build stage | `node:22.23.5-alpine`, `npm run build` with `VITE_API_MOCK=false` (also as `ENV`); source maps and `mockServiceWorker.js` removed |
 | Runtime stage | `nginx:1.30.8-alpine-slim`, uid 101, port 8080 (unprivileged image had 9 HIGH/CRITICAL on 2026-11-25) |
 | Routing | `/assets/*` immutable for 1 year (2xx/3xx only); rest `no-cache`; SPA fallback to `index.html`; unrouted `/api/` → 404; `/healthz` |
-| Headers | CSP, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (microphone self-only for dictation, ADR 0053), COOP, CORP; `server_tokens off`; HSTS at Traefik |
+| Headers | CSP, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (microphone self-only for dictation, ADR 0053), COOP, CORP; `server_tokens off`; HSTS (same value as the API) |
 
 CSP: `default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self'; img-src 'self'; font-src 'self';
 connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';

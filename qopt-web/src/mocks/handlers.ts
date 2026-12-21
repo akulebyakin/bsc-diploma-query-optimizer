@@ -10,6 +10,8 @@ import type {
   AnalysisSummary,
   AssistantModelRequest,
   AssistantSettings,
+  ConnectionState,
+  ConnectionStatus,
   CurrentUser,
   Profile,
   ProfileUpdate,
@@ -38,6 +40,7 @@ import {
   measurementsFor,
   percentile,
   resultNumbers,
+  type MockProject,
   type MockUser,
   type MockVerification,
 } from './data';
@@ -374,6 +377,35 @@ function toVerification(v: MockVerification): Verification {
   };
 }
 
+/** Same windows as the server (ADR 0060): data within 2 min = LIVE, contact within 3 min = IDLE. */
+function connectionOf(p: MockProject): {
+  state: ConnectionState;
+  lastSeenAt: string | null;
+  lastDataAt: string | null;
+} {
+  const now = Date.now();
+  const lastSeenAt = p.streaming ? new Date(now - 20_000).toISOString() : p.lastSeenAt;
+  const lastDataAt = p.streaming ? new Date(now - 20_000).toISOString() : p.lastDataAt;
+  const since = (iso: string | null) => (iso ? now - Date.parse(iso) : Infinity);
+  let state: ConnectionState;
+  if (
+    since(p.lastRejectedAt) <= 10 * 60_000 &&
+    (!lastSeenAt || Date.parse(p.lastRejectedAt!) > Date.parse(lastSeenAt))
+  )
+    state = 'REJECTED';
+  else if (!lastSeenAt) state = 'WAITING';
+  else if (since(lastDataAt) <= 2 * 60_000) state = 'LIVE';
+  else if (since(lastSeenAt) <= 3 * 60_000) state = 'IDLE';
+  else state = 'SILENT';
+  return { state, lastSeenAt, lastDataAt };
+}
+
+function summaryOf(p: MockProject) {
+  const { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot } = p;
+  const { state, lastDataAt } = connectionOf(p);
+  return { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot, connection: state, lastDataAt };
+}
+
 const periodMinutes = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30 } as const;
 
 export const handlers = [
@@ -410,16 +442,7 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    return HttpResponse.json(
-      db.projects.map(({ id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot }) => ({
-        id,
-        name,
-        queriesLast24h,
-        openProblems,
-        registeredAt,
-        hasSnapshot,
-      })),
-    );
+    return HttpResponse.json(db.projects.map(summaryOf));
   }),
   http.post(api('/projects'), async ({ request }) => {
     await latency();
@@ -438,7 +461,7 @@ export const handlers = [
     )
       .join('')
       .slice(0, 32)}`;
-    const created = {
+    const created: MockProject = {
       id,
       name,
       queriesLast24h: 0,
@@ -450,6 +473,12 @@ export const handlers = [
       firstQueryAt: null,
       endpoints: 0,
       queries: 0,
+      streaming: false,
+      lastSeenAt: null,
+      lastDataAt: null,
+      lastRejectedAt: null,
+      rejectedRequests: 0,
+      replacedKeyHint: null,
     };
     db.projects.push(created);
     db.snapshots[id] = [];
@@ -457,14 +486,7 @@ export const handlers = [
     db.connectionPolls[id] = 0;
     return HttpResponse.json(
       {
-        project: {
-          id,
-          name,
-          queriesLast24h: 0,
-          openProblems: 0,
-          registeredAt: created.registeredAt,
-          hasSnapshot: false,
-        },
+        project: summaryOf(created),
         accessKey: key,
         settings: [
           'qopt.enabled=true',
@@ -482,8 +504,7 @@ export const handlers = [
     if (g.error) return g.error;
     const p = db.projects.find((x) => x.id === Number(params.projectId));
     if (!p) return problem(404, { code: 'NOT_FOUND' });
-    const { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot } = p;
-    return HttpResponse.json({ id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot });
+    return HttpResponse.json(summaryOf(p));
   }),
   http.get(api('/projects/:projectId/connection'), async ({ params }) => {
     await latency();
@@ -500,17 +521,23 @@ export const handlers = [
           queries: 1840,
           endpoints: 6,
           queriesLast24h: 1840,
+          streaming: true,
         });
     }
+    const { state, lastSeenAt, lastDataAt } = connectionOf(p);
     return HttpResponse.json({
-      state: p.firstQueryAt ? 'RECEIVING' : 'WAITING',
+      state,
       waitingSince: p.tokenCreatedAt,
       firstQueryAt: p.firstQueryAt,
       queries: p.queries,
       endpoints: p.endpoints,
       tokenHint: p.tokenHint,
       tokenCreatedAt: p.tokenCreatedAt,
-    });
+      lastSeenAt,
+      lastDataAt,
+      rejectedRequests: state === 'REJECTED' ? p.rejectedRequests : 0,
+      replacedKeyHint: p.replacedKeyHint,
+    } satisfies ConnectionStatus);
   }),
   http.get(api('/projects/:projectId/live'), async ({ params }) => {
     await latency();
@@ -551,11 +578,14 @@ export const handlers = [
     )
       .join('')
       .slice(0, 32)}`;
-    Object.assign(p, { tokenHint: key.slice(-4), tokenCreatedAt: new Date().toISOString() });
-    const { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot } = p;
+    Object.assign(p, {
+      replacedKeyHint: p.tokenHint,
+      tokenHint: key.slice(-4),
+      tokenCreatedAt: new Date().toISOString(),
+    });
     return HttpResponse.json(
       {
-        project: { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot },
+        project: summaryOf(p),
         accessKey: key,
         settings: [
           'qopt.enabled=true',
