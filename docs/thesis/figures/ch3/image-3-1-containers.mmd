@@ -1,0 +1,27 @@
+flowchart TB
+    browser["Browser<br/>qopt-web (React SPA)"]
+    app["Monitored application<br/>with the collector starter"]
+    traefik["Traefik<br/>reverse proxy, TLS"]
+    api["qopt-api<br/>JSON API, sign-in, AI assistant, MCP"]
+    ingest["qopt-ingest<br/>stores collector batches"]
+    kafka[["Kafka<br/>events after commit"]]
+    worker["qopt-worker<br/>analysis and replay"]
+    pg[("PostgreSQL 18<br/>one role per service")]
+    redis[("Redis<br/>sessions, caches")]
+    kc["Keycloak<br/>sign-in"]
+    replay[("Replay containers<br/>PostgreSQL per job")]
+    migrate["qopt-migrate<br/>Flyway, before start"]
+    browser -->|HTTPS| traefik
+    app -->|HTTPS| traefik
+    traefik --> api
+    traefik --> ingest
+    api --> redis
+    api --> kc
+    api <-->|events| kafka
+    ingest -->|events| kafka
+    kafka <-->|events| worker
+    api --> pg
+    ingest --> pg
+    worker --> pg
+    migrate --> pg
+    worker -->|Docker socket| replay

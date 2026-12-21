@@ -1,0 +1,10 @@
+flowchart TB
+    push["Push to main"] --> ci["CI workflow<br/>tests and checks"]
+    ci -->|failure| stop["No image, no deployment"]
+    ci -->|success| build["Build five images<br/>one Dockerfile per kind"]
+    build --> ghcr[("GitHub Container Registry<br/>tag = commit SHA, main")]
+    ghcr --> deploy["Deploy job<br/>Coolify API, IMAGE_TAG = SHA"]
+    deploy --> vm["Hetzner VM<br/>Coolify pulls the images"]
+    vm --> smoke["Smoke check"]
+    rollback["Rollback workflow<br/>earlier SHA"] --> deploy
+    scan["Nightly image scan<br/>Trivy"] -.-> ghcr
