@@ -25,7 +25,13 @@ export function TopBar({ iconRow = false }: { iconRow?: boolean }) {
           <ul className={styles.icons} data-icon-row="">
             {items.map((item) => (
               <li key={item.label}>
-                <NavLink to={item.to} className={styles.icon} aria-label={item.label} title={item.label}>
+                <NavLink
+                  to={item.to}
+                  className={styles.icon}
+                  aria-label={item.label}
+                  title={item.label}
+                  data-tour={item.tour}
+                >
                   <Icon name={item.icon} />
                 </NavLink>
               </li>
