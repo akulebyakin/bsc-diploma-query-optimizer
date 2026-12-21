@@ -21,13 +21,8 @@
   text-align: right;
 }
 
-.muted,
-.note {
+.muted {
   color: var(--color-text-muted);
-}
-
-.note {
-  margin: var(--spacing-8) 0 0;
 }
 
 .endpoints {
@@ -35,6 +30,12 @@
   flex-direction: column;
   gap: var(--spacing-4);
   margin-top: var(--spacing-8);
+}
+
+.subtitleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
 }
 
 .subtitle {

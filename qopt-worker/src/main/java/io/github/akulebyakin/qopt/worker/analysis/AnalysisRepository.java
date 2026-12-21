@@ -370,19 +370,6 @@ public class AnalysisRepository {
     }
 
     /**
-     * Changes the status of a recommendation (a tech lead's decision, US5.2). The database checks the transition and
-     * writes the history row with the signed-in user ({@code qopt.current_user_id}) and the reason
-     * ({@code qopt.status_reason}, {@code SET LOCAL}); a forbidden transition fails with SQLSTATE 23514.
-     */
-    @Transactional
-    public void changeRecommendationStatus(long recommendationId, String status, String reason) {
-        if (reason != null && !reason.isBlank()) {
-            jdbc.queryForObject("SELECT set_config('qopt.status_reason', ?, true)", String.class, reason);
-        }
-        jdbc.update("UPDATE recommendation SET status = ? WHERE id = ?", status, recommendationId);
-    }
-
-    /**
      * Whether a verification can replay the statement: its placeholders match the parameter shapes of its most
      * frequent recorded execution, the newest on a tie (the shapes {@code ReplaySpecs} reads and the check
      * {@link ParameterSynthesizer#plan} makes first). A statement with an inline literal masked by the collector has

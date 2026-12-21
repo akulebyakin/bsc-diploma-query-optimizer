@@ -1,9 +1,9 @@
 # Platform database (Stage 3: database design, OLTP)
 
 Database of the platform "Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient
-Database Queries in Java Applications". Type: relational, transactional (OLTP), PostgreSQL. 32 tables in 8 blocks:
+Database Queries in Java Applications". Type: relational, transactional (OLTP), PostgreSQL. 38 tables in 9 blocks:
 reference data, users and roles, projects and snapshots, collected workload, analysis and problems,
-recommendations, verification by replay, audit.
+recommendations, verification by replay, audit, platform settings.
 
 ![Main blocks](schema/blocks-overview.png)
 
@@ -70,28 +70,21 @@ docs/database/run_all.sh            # prints one "ok" line per check and "ALL CH
 
 ## Validation
 
-- `run_all.sh` passes on fresh PostgreSQL 17.12 and 18.0 clusters (2026-11-23): 28 of 28 constraint cases and 9 of 9
-  read-only role cases are rejected, no platform role is a superuser, a new table gets the default rights.
-- With the service roles (V14-V17, step B3) `run_all.sh` passes on a fresh `postgres:18.0` (2026-11-25, also with
-  `--recreate`): additionally 9, 7 and 7 denied cases for `qopt_api`, `qopt_ingest` and `qopt_worker`, and the worker
-  refreshes `mv_endpoint_daily_stats` through `refresh_endpoint_daily_stats()`.
-- Integration tests (`./mvnw verify`, Testcontainers, `postgres:18.0`); the migration-only tests are in `qopt-migrate`
-  (`SchemaMatchesDocumentationIT`, `ConstraintsIT`, `DatabasePrivilegesIT`, `DatabaseRulesIT`, `ReferenceDataIT`,
-  `WorkloadDataMigrationIT`), the others in the services:
-  - `SchemaMatchesDocumentationIT`: the Flyway migrations and the scripts in `sql/` give the same schema and the same
-    privileges; any difference fails with a diff.
-  - `ConstraintsIT`: the 24 cases of `sql/90_check_constraints.sql`, read from that file, as the owner `app_admin`.
-  - `DatabasePrivilegesIT` (`sql/91`, `sql/92`, `sql/93`, an access decision for every table, exact rights of each
-    service role on every table and view, behaviour of the three service roles, no right left for `app_write`),
-    `DatabaseRulesIT` (triggers, procedure, views, masking); `IngestTransactionsIT` (`qopt-ingest`: a refused batch
-    stores nothing, parallel batches create no duplicate shared rows); `PetClinicAnalysisIT`, `AnalysisMigrationIT`,
-    `WorkloadMigrationIT` and `VerificationIT` (`qopt-worker`: a failed run stores nothing, migrated data give the
-    same analysis, a verdict verifies the recommendation with its history row in one transaction).
-- CI job `database-scripts` runs `run_all.sh` on a throwaway `postgres:18.0`.
+| Check | Result |
+|---|---|
+| `run_all.sh` on fresh PostgreSQL 17.12 and 18.0 (2026-11-23) | all constraint cases and 9/9 read-only role cases rejected; no platform role is a superuser; new tables get the default rights |
+| `run_all.sh` with service roles (2026-11-25, also `--recreate`) | plus 9, 7, 7 denied cases for `qopt_api`, `qopt_ingest`, `qopt_worker`; the worker refreshes `mv_endpoint_daily_stats` |
+| CI job `database-scripts` | runs `run_all.sh` on a throwaway `postgres:18.0` |
+
+| Integration test (Testcontainers, `postgres:18.0`) | Checks |
+|---|---|
+| `SchemaMatchesDocumentationIT` (`qopt-migrate`) | Flyway migrations and `sql/` give the same schema and privileges (diff on failure) |
+| `ConstraintsIT` | the cases of `sql/90_check_constraints.sql`, read from the file, as `app_admin` |
+| `DatabasePrivilegesIT` | `sql/91`-`93`; an access decision for every table; exact rights of each service role; nothing left for `app_write` |
+| `DatabaseRulesIT`, `ReferenceDataIT`, `WorkloadDataMigrationIT` | triggers, procedure, views, masking; reference codes; data migration |
+| `IngestTransactionsIT` (`qopt-ingest`) | a refused batch stores nothing; parallel batches create no duplicate shared rows |
+| `PetClinicAnalysisIT`, `AnalysisMigrationIT`, `WorkloadMigrationIT`, `VerificationIT` (`qopt-worker`) | a failed run stores nothing; migrated data give the same analysis; verdict, VERIFIED and history in one transaction |
 
 ## Status
-
-Implemented in GitHub issues #41-#51 (label `database`) and step B3 of `docs/backend/implementation-plan.md`
-(service roles). Flyway migrations `V1`-`V19` in
-`qopt-migrate/src/main/resources/db/migration/` produce exactly the structure of `sql/`; the list is in
-[`design.md` section 8](design.md#8-versioning-of-the-structure).
+Built in issues #41-#51 (label `database`) and step B3 (service roles). Migrations `V1`-`V25` produce exactly the
+structure of `sql/`: [`design.md` section 8](design.md#8-versioning-of-the-structure).

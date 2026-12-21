@@ -10,6 +10,12 @@
   gap: var(--spacing-8);
 }
 
+.labelWithInfo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
 .label {
   font: var(--type-body-strong);
 }

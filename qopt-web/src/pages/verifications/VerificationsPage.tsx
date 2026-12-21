@@ -27,7 +27,7 @@ export function VerificationsPage() {
     <>
       <PageHeader
         title="Verifications"
-        subtitle="Replays of suggestions on a database copy, newest first."
+        info="Replays of suggestions on a database copy, newest first."
         actions={<ButtonLink to={paths.report(projectId)}>Project report</ButtonLink>}
       />
       {list.isError ? (

@@ -6,7 +6,7 @@ import { SuggestionStatusChip, useDecide } from '@/entities/suggestion';
 import { isApiError, type Suggestion, type Verdict } from '@/shared/api';
 import { C, ERR, I, S } from '@/shared/config/messages';
 import { formatDateTime, formatTime } from '@/shared/lib/format';
-import { Banner, Button, ConfirmDialog, Dialog, TextArea, toast, ActionBar } from '@/shared/ui';
+import { Banner, Button, ConfirmDialog, Dialog, InfoTip, TextArea, toast, ActionBar } from '@/shared/ui';
 import { acceptSchema, rejectSchema } from '../model/schema';
 import styles from './DecisionPanel.module.css';
 
@@ -98,9 +98,12 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
 
   return (
     <section className={styles.panel} aria-labelledby="decision-title">
-      <h2 id="decision-title" ref={title} tabIndex={-1} className={styles.title}>
-        Decision
-      </h2>
+      <span className={styles.titleRow}>
+        <h2 id="decision-title" ref={title} tabIndex={-1} className={styles.title}>
+          Decision
+        </h2>
+        {mayDecide && !decided && acceptBlocked ? <InfoTip>{I.I08}</InfoTip> : null}
+      </span>
       {/* The verdict stands in the summary strip above; here only the state of the decision. */}
       <span className={styles.chips}>
         <SuggestionStatusChip status={suggestion.status} />
@@ -123,9 +126,9 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
               <Button onClick={() => setDialog('reject')}>Reject</Button>
             </ActionBar>
             {acceptBlocked ? (
-              <p id="i08" className={styles.hint}>
+              <span id="i08" className="visually-hidden">
                 {I.I08}
-              </p>
+              </span>
             ) : null}
           </>
         )

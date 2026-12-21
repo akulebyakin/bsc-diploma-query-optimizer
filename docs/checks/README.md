@@ -1,15 +1,11 @@
 # Check catalog
 
-Status: proposal of 2026-12-16 (coding role, owner's request in the project thread); batch 1 (C03-C09) is implemented
-in the same pull request, advice only (no suggestion rows yet). Decision on the mechanism:
-[ADR 0050](../decisions/0050-check-catalog-and-generic-evidence.md). Defense walk-through:
-[defense-scenario.md](defense-scenario.md).
+Level: **Thesis and System.** Mechanism: [ADR 0050](../decisions/0050-check-catalog-and-generic-evidence.md);
+defense walk-through: [defense-scenario.md](defense-scenario.md). Batch 1 (C03-C09) is implemented, advice only.
 
-Level: **Thesis and System.** The platform has two detectors (US2.1 N+1, US2.2 full scan). For the thesis this is
-narrow: Exp.1 (KPI1) measures recall on injected defects, and two detectors cover two defect classes only. This
-catalog lists which further checks the platform can run **with the data it already collects**, which need a small
-change of the collector, and which are out of scope. Each check names its source. A check is only proposed when its
-rule can be stated as a test on the data below; "looks slow" is not a check.
+Two detectors (US2.1 N+1, US2.2 full scan) cover two defect classes; this catalogue lists further checks the platform
+can run **on data it already collects**, those needing a collector change, and what is out of scope. A check is
+proposed only when its rule is a test on the data below and it names a source.
 
 ## 1. What a check can read
 
@@ -21,8 +17,8 @@ rule can be stated as a test on the data below; "looks slow" is not a check.
 | Replay (R) | measured before/after times of SELECT statements on a snapshot copy, ADR 0005/0035 | `qopt-replay`, `qopt-worker` verification |
 | Mapping (M) | JPA mapping sent once after start: entities, tables, id generator, `allocationSize`, fetch, batch sizes, Open Session in View, six Hibernate settings (ADR 0057) | `mapping_report` |
 
-Not available: bind values, rows returned per statement, transaction boundaries, connection-pool waits, which
-columns the application uses. Checks that need them are marked "collector change" (section 4).
+Not available: bind values, rows per statement, transaction boundaries, pool waits, columns used ("collector
+change", section 4).
 
 ## 2. Catalog
 
@@ -56,13 +52,12 @@ fix. Schema-design anti-patterns of SQLCheck ([7], e.g. "God table", "Multi-valu
 and are left to code review.
 
 ### Why these and not others
-- C03-C06 use the trace alone, need no analysis copy, and are deterministic: their unit tests are a list of
-  statements and the expected finding.
-- C07-C09 reuse the plan and catalog access that C02 already has.
-- C05, C06, C09, C10 are **configuration defects** (a Hibernate setting, a sequence increment, a schema script that
-  runs on every start). The thesis can show that a trace-based platform finds them without reading the source code.
-- C08, C14, C15 are the "one query is worse than three" direction: the fix *adds* statements. They are the strongest
-  argument for the verification gate, because statement count and time point in different directions.
+| Group | Reason |
+|---|---|
+| C03-C06 | trace only, no analysis copy, deterministic: a unit test is a list of statements and the expected finding |
+| C07-C09 | reuse the plan and catalogue access of C02 |
+| C05, C06, C09, C10 | **configuration defects** (Hibernate setting, sequence increment, schema script on every start) found without reading source code |
+| C08, C14, C15 | the fix *adds* statements ("one query is worse than three"): statement count and time disagree, the strongest case for the verification gate |
 
 ## 2a. How a fix is verified
 Every check has a way to confirm its fix; R and S are built.
@@ -90,45 +85,17 @@ which reports every mapping); the cost is that a defect no request reaches stays
 
 ## 3. Card of each batch-1 check
 
-Each card: rule, thresholds (settings `qopt.analysis.*`), evidence stored, known false positives, fix text.
+Thresholds are settings `qopt.analysis.*`.
 
-**C03 REPEATED_QUERY.** Rule: in one request, a SELECT fingerprint with **no** placeholder occurs `n >= 2` times.
-Without placeholders the statements are textually identical, so the result can only differ if the request wrote to
-the table in between; the check skips the fingerprint if an INSERT/UPDATE/DELETE on any table named in it occurs
-between two repeats. Evidence: repeats per request (max, median), affected requests. A parameterised repeat below the
-N+1 threshold is not reported here (values unknown); C04 lists it. False positive: a deliberate re-read after a
-write by another session (rare inside one request).
-
-**C04 CHATTY_REQUEST.** Rule: per endpoint, median statements per request `>= qopt.analysis.chatty-threshold`
-(default 20). Evidence: median and max statements per request, distinct fingerprints, the five most repeated
-fingerprints with their repeats per request. It is a triage problem (where to look), not a fix; its recommendation
-names the other problems of the same endpoint. It catches PetClinic's `pets` N+1 (5 repeats), the known miss of C01.
-
-**C05 WRITE_ONE_BY_ONE.** Rule: one INSERT, UPDATE or DELETE fingerprint `>= n-plus-one-threshold` times in a request
-and every one of them with `batch_size = 1`. Evidence: repeats (max, median), affected requests, the table. Fix:
-`spring.jpa.properties.hibernate.jdbc.batch_size=30`, `hibernate.order_inserts=true`, `hibernate.order_updates=true`
-[4]; for an update loop, a bulk `UPDATE ... WHERE`. If the INSERT omits the key column of an identity table, batching
-cannot work at all (C10, batch 2). Not verifiable by the replay (SELECT only, ADR 0032).
-
-**C06 SEQUENCE_PER_ROW.** Rule: a fingerprint matching `select nextval(?)` (any spelling Hibernate emits for
-PostgreSQL) `>= n-plus-one-threshold` times in a request. Evidence: sequence calls per request. Fix: pooled
-optimizer with `allocationSize` equal to the sequence `INCREMENT BY` [9], [10].
-
-**C07 PAGE_COUNT_SCAN.** Rule: a SELECT whose projection is `count(...)`, whose generic plan has a Seq Scan on a
-table above `full-scan-row-threshold`, and whose endpoint also runs a SELECT with `LIMIT`, `FETCH FIRST` or `OFFSET`
-on the same table. Evidence: table, estimated rows, the paged statement. Fix: `Slice` (no count query) [12], keyset
-pagination [12], or an index when the filter allows one (C02). C02 may report the same count statement as a full
-scan; both findings are kept, because they propose different fixes (an index for the filter, no count query at all).
-
-**C08 UNBOUNDED_RESULT.** Rule: a SELECT without `LIMIT`/`FETCH` whose generic plan root estimates
-`>= qopt.analysis.large-result-rows` (default 1000) rows. Generic plans estimate without the parameter values, so the
-evidence says "estimated". Fix: pagination or projection; if the statement joins a child collection, see C15.
-
-**C09 DUPLICATE_INDEX.** Rule: two valid indexes of one table with equal `indkey`, `indclass`, `indcollation`,
-`indexprs`, `indpred` (and the non-unique one is the duplicate when one of them is unique). Evidence: table, both
-index names and definitions. The problem is attached to the most expensive observed statement that writes the table,
-else to the most expensive statement that reads it (a problem needs a fingerprint, V8). Fix: `DROP INDEX` of the
-duplicate. Verification can only show "neutral" for reads; the gain is on writes and storage, stated as such.
+| Check | Rule details | Evidence | False positives, notes | Fix |
+|---|---|---|---|---|
+| C03 REPEATED_QUERY | SELECT fingerprint with **no** placeholder ≥ 2 times in a request (textually identical); skipped if a write to a table it names happens between repeats | repeats per request (max, median), affected requests | deliberate re-read after another session's write (rare); parameterised repeats below the N+1 threshold go to C04 | reuse the result |
+| C04 CHATTY_REQUEST | per endpoint, median statements per request ≥ `chatty-threshold` (20) | median, max, distinct fingerprints, top 5 repeated | triage, not a fix; names the endpoint's other problems; catches PetClinic's `pets` N+1 (5 repeats) that C01 misses | see C01/C03/C05 |
+| C05 WRITE_ONE_BY_ONE | one INSERT/UPDATE/DELETE fingerprint ≥ `n-plus-one-threshold` in a request, every one with batch size 1 | repeats, affected requests, table | INSERT without the key of an identity table cannot batch at all (C10); not verifiable by replay (ADR 0032) | `hibernate.jdbc.batch_size=30`, `order_inserts`, `order_updates` [4]; bulk `UPDATE ... WHERE` |
+| C06 SEQUENCE_PER_ROW | `select nextval(?)` (any Hibernate spelling) ≥ `n-plus-one-threshold` in a request | sequence calls per request | - | pooled optimizer, `allocationSize` = `INCREMENT BY` [9], [10] |
+| C07 PAGE_COUNT_SCAN | `count(...)` SELECT with a Seq Scan above `full-scan-row-threshold`, endpoint also runs a paged SELECT on that table | table, estimated rows, paged statement | C02 may report the same statement; both kept (different fixes) | `Slice`, keyset pagination [12], or an index (C02) |
+| C08 UNBOUNDED_RESULT | SELECT without `LIMIT`/`FETCH`, plan root estimate ≥ `large-result-rows` (1000) | estimate (generic plan, so "estimated") | joins a child collection → C15 | pagination, projection |
+| C09 DUPLICATE_INDEX | two valid indexes with equal `indkey`, `indclass`, `indcollation`, `indexprs`, `indpred` (non-unique one is the duplicate) | table, both names and definitions | attached to the costliest statement writing the table, else reading it (a problem needs a fingerprint); replay shows only "neutral" for reads | `DROP INDEX` |
 
 ## 4. Checks that need a collector change
 `StatementEvent` (protocol version) would gain: rows read per SELECT (`ResultSet` row count, counted by the proxy),
@@ -157,14 +124,12 @@ change (ADR 0004, ADR 0029) and is not part of batch 1 or 2. C17 no longer needs
    `qopt-api/src/main/resources/assistant/system-prompt.md`, quoted verbatim in `docs/ai-assistant/03-prompts.md`.
 
 ## 6. The AI assistant and the checks
-- The detectors are rules, not the model. The assistant never decides that a problem exists (ADR 0027).
-- For any problem type the assistant gets the card text of its check (rule, fix, source) and the stored facts through
-  `get_problem`, so a new check needs no new tool, only its card line in the prompt library. The SPA asks the prepared
-  question `EXPLAIN_CHECK` for every type except N+1 and full scan, which keep their own templates.
-- For the "rewrite" checks (C07, C08, C14, C15) the assistant may propose a candidate SQL or ORM change; it becomes a
-  suggestion only through the existing path of ADR 0027, and a verification decides.
-- It explains why a configuration defect (C05, C06, C09) is not measured by the replay, using the card's
-  "Verif." column, instead of inventing a speedup.
+| Rule | |
+|---|---|
+| Detection | rules, not the model: the assistant never decides a problem exists (ADR 0027) |
+| Context | card text of the check and stored facts via `get_problem`; a new check needs only its prompt line. The SPA asks `EXPLAIN_CHECK` for every type except N+1 and full scan |
+| Rewrite checks (C07, C08, C14, C15) | may propose a candidate; it becomes a suggestion only through the ADR 0027 path, and a verification decides |
+| Configuration defects (C05, C06, C09) | explains why the replay does not measure them (column "Verif."), no invented speedup |
 
 ## Sources
 Numbers in brackets refer to the list below; `[L11]` is entry 11 of `docs/literature.md`. All were opened on

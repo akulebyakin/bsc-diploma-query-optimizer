@@ -25,7 +25,9 @@ describe('AssistantHint (ADR 0051)', () => {
     const explainTop = vi.fn();
     const first = renderWithProviders(<AssistantHint onExplainTop={explainTop} />);
     const hint = await screen.findByRole('region', { name: 'AI assistant is on for this project' });
-    expect(hint).toHaveTextContent('Answers are generated and not tested');
+    expect(hint).not.toHaveTextContent('Answers are generated and not tested');
+    await user.click(screen.getByRole('button', { name: 'About the AI assistant' }));
+    expect(screen.getByRole('note')).toHaveTextContent('Answers are generated and not tested');
     await user.click(screen.getByRole('button', { name: 'Explain the top problem' }));
     expect(explainTop).toHaveBeenCalledOnce();
 

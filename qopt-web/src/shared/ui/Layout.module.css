@@ -72,6 +72,12 @@
   gap: var(--spacing-8);
 }
 
+.cardTitleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
 .cardTitle {
   font: var(--type-title);
 }
@@ -120,45 +126,6 @@
   height: 0.75rem;
   border-radius: 0.25rem;
   background: var(--color-bg-subtle);
-}
-
-.metric {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--spacing-12);
-  padding: var(--spacing-8) 0;
-  border-bottom: 1px solid var(--color-border-default);
-}
-
-.metric dt {
-  color: var(--color-text-secondary);
-}
-
-.metric dd {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  column-gap: var(--spacing-8);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.metricValue {
-  font: var(--type-metric);
-  font-variant-numeric: tabular-nums;
-}
-
-.metricBefore {
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.metric:last-child {
-  border-bottom: 0;
 }
 
 /* Touch screens (ADR 0014): breadcrumb links are navigation, not words in a sentence, so they get 44 px. */

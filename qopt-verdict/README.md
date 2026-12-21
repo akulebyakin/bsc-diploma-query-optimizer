@@ -43,13 +43,20 @@ Let `b_1..b_m` be the before and `a_1..a_n` the after run times, `x = ln b`, `y 
 - `speedupLower() = 1 / ciUpper`, `speedupUpper() = 1 / ciLower`.
 
 ## Rule order (ADR 0006)
-1. baseline CV `> cvLimit` gives `INCONCLUSIVE`;
-2. CI upper bound `< 1` gives `IMPROVES`;
-3. CI lower bound `> 1` gives `DEGRADES`;
-4. `neutralLower ≤` CI lower bound and CI upper bound `≤ neutralUpper` (bounds inclusive) gives `NEUTRAL`;
-5. otherwise `INCONCLUSIVE`.
+```mermaid
+flowchart TD
+    A{"baseline CV > cvLimit (0.10)?"} -->|yes| I1[INCONCLUSIVE]
+    A -->|no| B{"CI upper < 1?"}
+    B -->|yes| IM[IMPROVES]
+    B -->|no| C{"CI lower > 1?"}
+    C -->|yes| DG[DEGRADES]
+    C -->|no| D{"0.95 ≤ CI lower and CI upper ≤ 1.05?"}
+    D -->|yes| NE[NEUTRAL]
+    D -->|no| I2[INCONCLUSIVE]
+```
 
-`harmful` (KPI3) is `ciLower > harmfulThreshold`. It is computed from the interval alone, also when the CV gate makes the verdict `INCONCLUSIVE`, so that a large degradation on a noisy baseline is still counted as harmful. This is a reading of ADR 0006 (which states the harmful criterion next to rule 3); see the open question in the PR and the LOG.
+`harmful` (KPI3) = `ciLower > harmfulThreshold`, from the interval alone, also when the CV gate gives `INCONCLUSIVE`
+(a large degradation on a noisy baseline still counts). This is a reading of ADR 0006.
 
 ## Definitions
 - **Baseline CV**: sample standard deviation (divisor `m - 1`) of the raw before times divided by their arithmetic mean. It is computed on the raw times, not the log times. A value equal to `cvLimit` passes the gate.
@@ -68,11 +75,13 @@ All tests are unit tests without Docker (`*Test`, Surefire). Every random genera
 ./mvnw -pl qopt-verdict test
 ```
 
-- `WorkedExamplesTest`: three examples (improvement; neutral; unequal sizes and variances, degrades and harmful), the improvement at confidence 0.90, and a skewed example (one slow after run) where the BCa upper bound (0.716) differs from the percentile bound (0.635) far beyond the Monte Carlo error. Reference values come from SciPy 1.13.1 / NumPy 1.26.4; the commands and output are pasted in the class comment. Welch interval, df, geometric means, CV, median, p95 and the BCa acceleration agree within 1e-9; the BCa bounds (different random generator) within 0.004; the bias correction `z0` within 0.04 of a one-million-resample reference.
-- `BcaBootstrapTest`: adjusted levels against hand-computed values (Python `statistics.NormalDist`), bounds read from known replicates, tie handling in `z0`, NaN when `1 - a z ≤ 0`.
-- `VerdictRuleTest`: boundary of every rule (`Math.nextUp` / `nextDown` around 0.10, 1, 0.95, 1.05), rule precedence, the harmful threshold, constant runs.
-- `InputValidationTest`, `StatsTest` (percentile and CV by hand), `DeterminismTest` (same input and seed give an equal result including the bootstrap interval; another seed changes only the bootstrap interval).
-- `SimulationTest`: log-normal runs with known true ratio, `n = 10` per variant, 2,000 repetitions unless stated (Welch coverage: 10,000, band [0.94, 0.96], about ±4.6 standard errors, so a z quantile instead of t, expected coverage about 0.934, fails), log-scale `σ = sqrt(ln(1 + CV²))`.
+| Test | Covers |
+|---|---|
+| `WorkedExamplesTest` | improvement, neutral, unequal sizes (degrades, harmful), confidence 0.90, skewed example (BCa 0.716 vs percentile 0.635). Reference: SciPy 1.13.1 / NumPy 1.26.4 (commands in the class comment). Welch, df, means, CV, median, p95, acceleration within 1e-9; BCa bounds within 0.004; `z0` within 0.04 of a 1M-resample reference |
+| `BcaBootstrapTest` | adjusted levels vs hand values, bounds from known replicates, ties in `z0`, NaN when `1 - a z ≤ 0` |
+| `VerdictRuleTest` | every rule boundary (`nextUp`/`nextDown` around 0.10, 1, 0.95, 1.05), precedence, harmful threshold, constant runs |
+| `InputValidationTest`, `StatsTest`, `DeterminismTest` | input checks; percentile and CV by hand; same seed → equal result, other seed changes only the bootstrap |
+| `SimulationTest` | log-normal runs, known ratio, n = 10, 2,000 repetitions (Welch coverage 10,000, band [0.94, 0.96]: a z quantile instead of t would fail), `σ = sqrt(ln(1 + CV²))` |
 
 Observed on 2026-11-01 (output lines of `SimulationTest`):
 
@@ -86,10 +95,11 @@ Observed on 2026-11-01 (output lines of `SimulationTest`):
 | Null effect | ratio 1.0, CV 2% | NEUTRAL 1921, IMPROVES 39, DEGRADES 40 |
 | Noisy baseline | ratio 0.5, baseline CV 15%, after CV 3% | INCONCLUSIVE 1788, IMPROVES 212 |
 
-Notes on these results:
-- **Noisy baseline.** The gate acts on the observed CV of ten runs, which itself varies. With a true CV of 15%, the observed CV was at most 10% in 212 of 2,000 repetitions; those got `IMPROVES` from the interval rules. In all 1,788 repetitions with observed CV above 10% the verdict was `INCONCLUSIVE` although the interval lay entirely below 1, which is the conservative behaviour described in ADR 0006.
-- **Null effect.** The 79 false `IMPROVES` / `DEGRADES` (3.95%) match the 5% error rate of a 95% interval; `NEUTRAL` cannot absorb them because rules 2 and 3 come first.
-- **BCa undercoverage.** 0.914 instead of 0.95, consistent with the known small-sample behaviour that led ADR 0006 to use BCa only as a sensitivity check.
+| Result | Reading |
+|---|---|
+| Noisy baseline | observed CV of ten runs varies: ≤ 10 % in 212 of 2,000 → `IMPROVES`; the other 1,788 `INCONCLUSIVE` although the interval lay below 1 (conservative, as ADR 0006 intends) |
+| Null effect | 79 false `IMPROVES`/`DEGRADES` (3.95 %) match the 5 % error of a 95 % interval; rules 2 and 3 come before `NEUTRAL` |
+| BCa undercoverage | 0.914 instead of 0.95: the known small-sample behaviour that made BCa a sensitivity check only |
 
 ### NEUTRAL and the baseline CV at n = 10
 ADR 0006 derives that `NEUTRAL` needs a baseline CV of at most about 5.2% at `n = 10`, assuming a point estimate of exactly 1 and a sample standard deviation equal to the CV. `neutralBoundOfAdr0006AtTenRuns` reproduces this deterministically: identical before and after samples whose log values have sample standard deviation `sqrt(ln(1 + CV²))` give `NEUTRAL` at CV 5.1% and `INCONCLUSIVE` at 5.3%.
@@ -100,9 +110,12 @@ With sampling noise (true ratio 1, both variants with the same CV) the share of 
 |---|---|---|---|---|---|---|---|---|
 | NEUTRAL share | 0.948 | 0.853 | 0.508 | 0.302 | 0.165 | 0.087 | 0.031 | 0.008 |
 
-So the ADR bound is a necessary condition, not the CV at which `NEUTRAL` becomes typical: at `n = 10` a no-effect change is classified `NEUTRAL` in at least half of the repetitions only up to a CV of about 4%.
+The ADR bound is necessary, not typical: at `n = 10` a no-effect change is `NEUTRAL` in at least half of the
+repetitions only up to a CV of about 4 %.
 
 ## Limitations
-- The Welch interval assumes approximately log-normal run times; heavy outliers (e.g. a GC pause in one run) widen the interval and raise the CV. The replay protocol (warm-up, interleaving) is responsible for clean runs; this module does not trim outliers.
-- Runs are assumed independent. Autocorrelated runs (cache warm-up drift) make the interval too narrow.
-- Coverage was checked only for the settings above (n = 10, CV 3-12%).
+| Assumption | If violated |
+|---|---|
+| Approximately log-normal run times | outliers (a GC pause) widen the interval and raise the CV; the replay protocol keeps runs clean, this module does not trim |
+| Independent runs | autocorrelation (warm-up drift) makes the interval too narrow |
+| Coverage | checked only for n = 10, CV 3-12 % |

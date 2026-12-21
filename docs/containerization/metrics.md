@@ -1,21 +1,15 @@
 # Measurements
 
-Level: System. Every number in this file comes from one source:
+Level: System. Sources of every number:
 
-- **[M]** `scripts/docker/measure-images.sh`, raw output in
-  [`metrics/2026-12-03-2ced2dc569fe/`](metrics/2026-12-03-2ced2dc569fe/): images of commit `2ced2dc` (the Dockerfiles
-  measured here), run on 2026-12-03 between 16:19 and 17:03 Europe/Belgrade (`env.txt`, `env-165851.txt`,
-  `run.log`);
-- **[S]** `scripts/ci/scan-images.sh` on the same images ([`trivy-summary.txt`](metrics/2026-12-03-2ced2dc569fe/trivy-summary.txt));
-- **[CI]** step timings of GitHub Actions runs, cited by run id.
+| Tag | Source |
+|---|---|
+| [M] | `scripts/docker/measure-images.sh`, raw output in [`metrics/2026-12-03-2ced2dc569fe/`](metrics/2026-12-03-2ced2dc569fe/): images of commit `2ced2dc`, 2026-12-03 16:19-17:03 Europe/Belgrade |
+| [S] | `scripts/ci/scan-images.sh` on the same images ([`trivy-summary.txt`](metrics/2026-12-03-2ced2dc569fe/trivy-summary.txt)) |
+| [CI] | step timings of GitHub Actions runs, cited by run id |
 
-Anything not measured says so.
-
-- The numbers are those of commit `2ced2dc`. Later commits on `main` (for example the query tuning assistant in
-  `qopt-api`, ADR 0046) were not measured again.
-- Nothing here was measured on the production VM. The only VM value is one idle `docker stats` reading of 2026-12-07
-  ([`deployment.md`](../backend/deployment.md) section 11.8; summary in [`resources.md`](resources.md) section 3).
-- The idle-memory table of 2026-11-25 (`deployment.md` section 10) used older limits and is not repeated here.
+Not re-measured after `2ced2dc` (e.g. the assistant in `qopt-api`). Not measured on the production VM except one idle
+`docker stats` reading of 2026-12-07 ([`resources.md`](resources.md) section 3).
 
 ## 1. Set-up of the measurement [M]
 
@@ -27,9 +21,8 @@ Anything not measured says so.
 | Images measured | `qopt-<module>:2ced2dc569fe`, built by the script itself; working tree clean at the build (`working_tree_dirty=no`) |
 | Cold start | the start phase was rerun at 16:58 against the same images after two script fixes (polling during `up`, generated Telegram chat id); `run.log` keeps the failed attempts, `env-165851.txt` describes the rerun |
 
-What the script does is described at its top: cold build after `docker builder prune -af` and `--no-cache`, warm build
-with nothing changed, "change" build after appending one comment line to one source file (`build-notes.tsv` names the
-file), unoptimized variant = build stage only.
+Phases (script header): cold build after `docker builder prune -af` + `--no-cache`; warm build; "change" build after one
+comment line in one source file (`build-notes.tsv`); unoptimized = build stage only.
 
 ## 2. Build time [M]
 
@@ -44,13 +37,11 @@ Seconds, one run each (no repetitions, so no spread can be given).
 | `qopt-web` | 37.0 | 1.0 | 17.2 |
 | **All five, sum** | **337.2** | **6.1** | **182.3** |
 
-Reading: the cold time includes downloading every Maven and npm dependency through the proxy and, for the Java
-images, importing the proxy's CA bundle into the build JDK, which a CI build without a proxy does not do; base images
-were already present. A warm build with no change is about one second per image: every layer comes from the cache. After
-a one-line change the Java build compiles the module and the modules it depends on again (the Maven repository stays
-in the cache mount, nothing is downloaded); only the last Spring Boot layer (`application`) of the runtime image is
-new. "Unoptimized" build times in `build-times.tsv` (`unopt`) were taken with a warm cache and only serve the size
-comparison.
+| Reading | |
+|---|---|
+| Cold | includes all Maven/npm downloads through the proxy and the CA import (a CI build without a proxy skips it) |
+| Warm | about 1 s per image: every layer cached |
+| One line changed | the module and its dependencies recompile (Maven repo in the cache mount); only the `application` layer is new |
 
 **CI, for comparison [CI]** (self-hosted `hetzner-ci` runner with its own BuildKit cache; all five images in one step
 of the `system` job, `build-images.sh`):
@@ -64,15 +55,21 @@ of the `system` job, `build-images.sh`):
 | [46729334968](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/46729334968) (2026-12-02) | 11 s |
 | [47006614567](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47006614567) (nightly 2026-12-03) | 9 s |
 
-Durations are `completed_at - started_at` of the step (GitHub API, read on 2026-12-03). The 9-11 s runs built a commit
-whose layers were already cached; the others followed source changes. Not measured: a cold build on the CI runner.
+`completed_at - started_at` of the step. 9-11 s = layers already cached. Not measured: a cold build on the runner.
 
 ## 3. Image size before and after optimization [M]
 
-"Before" is the build stage of the same Dockerfile (`--target build`), tagged `qopt-<module>:unoptimized-build-stage`:
-the image a single-stage Dockerfile would ship (JDK or Node, sources, build output, `node_modules` for the web).
-It is built only for this comparison and never used by compose. It still **understates** a naive single-stage image:
-the Maven and npm caches are cache mounts and are not in any layer. Sizes in MB (10^6 bytes).
+"Before" = the build stage (`--target build`): what a single-stage Dockerfile would ship (JDK or Node, sources,
+`node_modules`). It still **understates** a naive image (Maven and npm caches are mounts). MB = 10^6 bytes.
+
+```mermaid
+xychart-beta
+    title "Image size, MB (before → after)"
+    x-axis [migrate, api, ingest, worker, web]
+    y-axis "MB" 0 --> 1400
+    bar [656.1, 1298.1, 893.4, 1005.4, 911.2]
+    bar [355.8, 549.1, 459.5, 483.1, 42.3]
+```
 
 | Image | Before: size | After: size | Reduction | Before: compressed | After: compressed | Reduction |
 |---|---|---|---|---|---|---|
@@ -83,21 +80,14 @@ the Maven and npm caches are cache mounts and are not in any layer. Sizes in MB 
 | `qopt-web` | 911.2 | 42.3 | 95 % | 150.8 | 12.1 | 92 % |
 | **Total** | **4,764.2** | **1,889.8** | **60 %** | **1,441.6** | **591.0** | **59 %** |
 
-"Size" is `docker image inspect .Size`, "compressed" is `docker save | gzip` (close to a registry transfer). Of the Java
-images, 314.1 MB (76.9 MB compressed) is the shared base `eclipse-temurin:25.0.5.1_2-jre-alpine`, stored once on a
-host; the rest is the application with its dependencies. Of `qopt-web`, 29.1 MB is `nginx:1.30.8-alpine-slim`.
-Bases and the official images of the compose files: `sizes.tsv` and [`images.md`](images.md).
-
-Comparison with the earlier figure: `qopt-migrate` was 343 MB on 2026-11-25 (`b28bb8c`, `deployment.md` section 5) and
-is 355.8 MB now; the two runs used different Docker set-ups and migrations were added since, so the difference is not
-attributed to any one change. `qopt-web` was 31.3 MB then and is 42.3 MB now (the SPA grew; `apk upgrade` adds the
-upgraded packages as a layer).
+"Size" = `docker image inspect .Size`; "compressed" = `docker save | gzip`. Shared base
+`eclipse-temurin:25.0.5.1_2-jre-alpine` is 314.1 MB (76.9 compressed), stored once per host; `nginx:1.30.8-alpine-slim`
+29.1 MB. Earlier figures (2026-11-25, other Docker set-up): `qopt-migrate` 343 MB, `qopt-web` 31.3 MB.
 
 ## 4. Cold start of the whole stack [M]
 
-From `docker compose up -d --no-build` on fresh volumes (new project name, new database, new Kafka log) until
-`qopt-migrate` has exited 0 and every other container reports `healthy`; images present locally; polling once per
-second, so the times have about one second of resolution. One run each.
+Seconds from `docker compose up -d --no-build` on fresh volumes until `qopt-migrate` exited 0 and all others are
+`healthy`; images local; 1 s polling; one run.
 
 | Service | App stack (10 services) | App + observability (16 services) |
 |---|---|---|
@@ -119,17 +109,13 @@ second, so the times have about one second of resolution. One run each.
 | `qopt-api` | 60.6 | 66.7 |
 | **Whole stack ready** | **61.6 s** | **67.7 s** |
 
-`qopt-api` is last because it waits for Keycloak to be healthy (`depends_on`), and Keycloak needs about 45 s to start
-and import the realm. Source: `cold-start-app.tsv`, `cold-start-observability.tsv`. Not measured: a cold start that
-includes pulling the images (depends on the network), and a timed start on the Hetzner VM (`deployment.md` section
-11.8 only notes that a deployment recreates every container and takes about 3 minutes).
+`qopt-api` is last: it waits for Keycloak (about 45 s incl. realm import). Not measured: start with image pulls; a
+timed start on the VM (a deployment takes about 3 min, `deployment.md` 11.8).
 
 ## 5. Runtime usage [M]
 
-`docker stats --no-stream`. "Idle" = 60 s after the stack became ready. "After load" = right after a short load
-through the reverse proxy: 500 ingest batches (`POST /api/v1/ingest/batches`, all 202), 500 SPA pages (all 200) and 500
-`GET /api/v1/session` without a session (all 204), 8 in parallel, 8.2 s in total (`load-app.tsv`). Memory in MiB;
-limits from the compose files.
+`docker stats --no-stream`, MiB. Idle = 60 s after ready. After load = after 500 ingest batches (202), 500 SPA pages
+(200), 500 `GET /session` (204), 8 parallel, 8.2 s (`load-app.tsv`).
 
 | Container | Limit | Idle | After load | Peak during load (3 samples) | CPU idle | CPU after load |
 |---|---|---|---|---|---|---|
@@ -144,9 +130,8 @@ limits from the compose files.
 | `redis` | 128 | 4.1 | 4.1 | 4.1 | 2.56 % | 2.60 % |
 | **Total** | 4,288 | **1,930.1** | **2,049.5** | | | |
 
-Peak CPU in the samples during the load (`stats-load-samples-app.tsv`): `qopt-ingest` 164.9 % (of its 2.0 CPU limit),
-`kafka` 98.6 %, `qopt-api` 44.3 %, `qopt-worker` 41.0 %, `proxy` 36.6 %, `postgres` 22.5 %. The sampler took only three
-samples in 8.2 s (one `docker stats` call takes about 2 s), so short peaks can be missed.
+Peak CPU in 3 samples during load (short peaks can be missed): `qopt-ingest` 164.9 % (limit 2.0 CPU), `kafka` 98.6 %,
+`qopt-api` 44.3 %, `qopt-worker` 41.0 %, `proxy` 36.6 %, `postgres` 22.5 %.
 
 **Observability, idle** (`stats-idle-observability.tsv`, stack with the observability include, 60 s after ready):
 
@@ -161,22 +146,18 @@ samples in 8.2 s (one `docker stats` call takes about 2 s), so short peaks can b
 | **Observability only** | 928 | **239.0** |
 | **Whole stack (16 containers)** | 5,216 | **2,182.9** |
 
-Reading: idle, the platform uses 45 % of the sum of its memory limits; Keycloak is closest to its limit (78 %) and
-did not grow under this load; Kafka took the most CPU right after the ingest burst. The load is short and light: it
-shows that the limits hold for a burst of ingest and page traffic, not the behaviour under sustained load (that is the
-B17 load test, `docs/testing/load/README.md`). Not measured here: a replay container during a verification
-(its limits, 1 GB and 2 CPUs, are set by `qopt-worker`; the system test ran one verification to `DONE`, without
-`docker stats`), and a load on the Hetzner VM (one idle reading exists: `resources.md` section 3).
+Reading: idle the platform uses 45 % of its limits; Keycloak is closest (78 %) and did not grow; Kafka took the most
+CPU after the burst. A short burst, not sustained load (that is B17, `docs/testing/load/README.md`). Not measured: a
+replay container during a verification (1 GB, 2 CPUs), load on the VM.
 
 ## 6. Image scan [S]
 
-`scripts/ci/scan-images.sh` on the five images: **all passed** (Trivy 0.76.1, database updated 2026-12-03 13:06 UTC;
-gate: HIGH and CRITICAL findings with a fixed version). Before the change, the nightly run
-[47006614567](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47006614567) failed on all five
-images with busybox CVE-2026-140044 and openssl CVE-2026-107494, CVE-2026-124709 (Alpine 3.24.4 packages of the base
-images); `apk upgrade` in the runtime stages removes them ([`images.md`](images.md) section 1). `qopt-worker` also had
-CVE-2026-54428 in `httpcore5-h2` shaded inside docker-java 3.7.1, the latest release; it is accepted in
-`.trivyignore.yaml` with a reason and the expiry 2027-02-28, like CVE-2026-54399 from the same jar.
+**All five passed** (Trivy 0.76.1, DB 2026-12-03; gate: HIGH/CRITICAL with a fix).
+
+| Finding | Handling |
+|---|---|
+| busybox CVE-2026-140044, openssl CVE-2026-107494, CVE-2026-124709 (Alpine 3.24.4 bases; nightly [47006614567](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47006614567) failed on all five) | `apk upgrade` in the runtime stages ([`images.md`](images.md) section 1) |
+| CVE-2026-54428, CVE-2026-54399 in `httpcore5-h2` shaded in docker-java 3.7.1 (latest), `qopt-worker` | accepted in `.trivyignore.yaml` with a reason, expiry 2027-02-28 |
 
 Nightly job `image-scan (Trivy)` of the workflow `ci` after the change reached `main` (PR 261, merged 2026-12-04; read
 from the GitHub API on 2026-12-07):
@@ -186,8 +167,7 @@ from the GitHub API on 2026-12-07):
 | [47512163347](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47512163347) (2026-12-05) | `75feba2` | failed: Trivy could not acquire its cache or database lock (job log); not a finding | failed |
 | [47639759288](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/47639759288) (2026-12-06) | `a974747` | **success** (step "Build and scan every image", 10:49-10:55 UTC) | failed, because of the jobs `java` and `dependency-scan`, not the scan |
 
-No later scheduled run existed on 2026-12-07 when this was read; the `ci` runs on pushes to `main` do not include the
-nightly jobs.
+
 
 ## 7. Rerun
 

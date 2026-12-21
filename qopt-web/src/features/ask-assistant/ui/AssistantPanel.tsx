@@ -11,7 +11,7 @@ import { useCurrentUser } from '@/entities/session';
 import { env } from '@/shared/config/env';
 import { cx } from '@/shared/lib/cx';
 import { formatDateTime } from '@/shared/lib/format';
-import { Banner, Button, Dialog, Icon, TextArea } from '@/shared/ui';
+import { Banner, Button, Dialog, Icon, InfoTip, TextArea } from '@/shared/ui';
 import { useCreateConversation, useFeedback, useOpenConversation, useSendMessage } from '../api/assistant';
 import {
   forgetConversation,
@@ -233,7 +233,9 @@ export function AssistantPanel({
   );
   const historyList = (
     <nav className={styles.history} aria-label="Conversation history">
-      <p className={styles.intro}>{A.HISTORY_INTRO}</p>
+      <p className={styles.intro}>
+        Earlier conversations <InfoTip label="About the history">{A.HISTORY_INTRO}</InfoTip>
+      </p>
       {history.length === 0 ? (
         <p className={styles.note}>{A.HISTORY_EMPTY}</p>
       ) : (
@@ -261,7 +263,7 @@ export function AssistantPanel({
   const chat = (
     <>
       <p className={styles.intro}>
-        <span className={styles.label}>{A.LABEL}</span> {A.INTRO}
+        <span className={styles.label}>{A.LABEL}</span> <InfoTip label="About the answers">{A.INTRO}</InfoTip>
       </p>
       <div
         className={cx(styles.log, inline && styles.inlineLog)}
