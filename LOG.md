@@ -1933,3 +1933,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/0054-*.md`.
 - Next: deploy after the expert demo; the owner signs in with the ADMINISTRATOR account to use the page (the demo
   account has no such role). Then move the production keys from Coolify into the page if wanted.
+
+## 2026-12-21 - review role (usability session kit)
+- Done: after the Refined UX review (9/10, gap: no participant results in section 9.7) prepared the kit for the
+  owner to run the sessions: participant profile, pre-session checklist, consent and intro script, moderator rules,
+  bilingual task cards T1-T5, SUS (English original and the author's Russian translation), debrief, and a results
+  workbook that computes success rates, median times, SUS scores, problem priority and the H1-H5 verdicts. No results
+  entered.
+- Files: `docs/ux/usability/session-kit.md`, `docs/ux/usability/usability-results.xlsx`, `docs/ux/ux-specification.md`
+  (link in section 9), `LOG.md`.
+- Next: owner runs 5 sessions (at least one tech lead); then fill section 9.7 from the workbook and record the design
+  changes in section 10.
