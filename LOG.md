@@ -1957,5 +1957,5 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   on main (assistant prompt chips 28 px high), not changed here.
 - Files: `qopt-web/src/features/product-tour/`, `qopt-web/src/widgets/app-shell/*`, `qopt-web/src/test/setup.ts`,
   `qopt-web/playwright.config.ts`, `qopt-web/e2e/product-tour.spec.ts`, `qopt-web/e2e/system/support/keycloak.ts`,
-  `docs/decisions/0056-first-visit-tour.md`, `docs/ux/ux-specification.md`, `LOG.md`.
+  `docs/decisions/0057-first-visit-tour.md`, `docs/ux/ux-specification.md`, `LOG.md`.
 - Next: owner feedback on the step texts; deploy with the next release.
