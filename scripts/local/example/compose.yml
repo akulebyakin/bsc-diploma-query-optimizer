@@ -1,0 +1,26 @@
+# Stand-in for a project's own test compose (docs/run-locally.md section 1.6): a test database and a "tests" container
+# that sends what the collector starter would send for one N+1 request and one full-scan query.
+#   scripts/local/qopt-local.sh selftest
+name: qopt-local-example
+services:
+  test-db:
+    image: postgres:18.0
+    environment: {POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: app}
+    volumes: [./init.sql:/docker-entrypoint-initdb.d/init.sql:ro]
+    networks: [default, qopt-collect]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U app -d app"], interval: 2s, retries: 30}
+  tests:
+    image: python:3.13-alpine
+    depends_on: {test-db: {condition: service_healthy}}
+    # the three additions a real application service needs
+    environment:
+      QOPT_ENABLED: "true"
+      QOPT_TOKEN: ${QOPT_LOCAL_PROJECT_KEY:?run scripts/local/qopt-local.sh up first}
+      QOPT_COLLECTOR_URL: http://qopt-ingest:8080
+    networks: [default, qopt-collect]
+    volumes: [./send.py:/send.py:ro]
+    command: ["python", "/send.py"]
+networks:
+  qopt-collect:
+    external: true
+    name: ${QOPT_COLLECT_NETWORK:-qopt-collect}
