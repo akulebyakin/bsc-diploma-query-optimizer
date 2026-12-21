@@ -16,5 +16,8 @@ public record ProjectSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long queriesLast24h,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long openProblems,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime registeredAt,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasSnapshot) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasSnapshot,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, ref = "#/components/schemas/ConnectionState")
+        String connection,
+        @Schema(types = {"string", "null"}, format = "date-time") OffsetDateTime lastDataAt) {
 }

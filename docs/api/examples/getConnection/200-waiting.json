@@ -7,6 +7,10 @@
     "queries" : 0,
     "endpoints" : 0,
     "tokenHint" : null,
-    "tokenCreatedAt" : "2026-11-27T18:25:23.461083Z"
+    "tokenCreatedAt" : "2026-11-27T18:25:23.461083Z",
+    "lastSeenAt" : null,
+    "lastDataAt" : null,
+    "rejectedRequests" : 0,
+    "replacedKeyHint" : null
   }
 }

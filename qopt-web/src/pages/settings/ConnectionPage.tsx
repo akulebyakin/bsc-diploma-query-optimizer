@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ConnectionBadge,
+  CONNECTION,
   projectKeys,
   useConnection,
   useCreateAccessKey,
@@ -10,10 +12,10 @@ import {
 } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { AccessKeyPanel } from '@/features/register-project';
-import type { RegisteredProject } from '@/shared/api';
+import type { ConnectionStatus, RegisteredProject } from '@/shared/api';
 import { C, I, S } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatCount, formatDate, formatElapsed } from '@/shared/lib/format';
+import { formatAgo, formatCount, formatDate, formatElapsed } from '@/shared/lib/format';
 import { useElapsedSeconds } from '@/shared/lib/hooks';
 import { LiveIngestCard } from '@/widgets/live-ingest';
 import {
@@ -25,6 +27,7 @@ import {
   ConfirmDialog,
   Dialog,
   Icon,
+  InfoTip,
   PageHeader,
   SkeletonBlock,
 } from '@/shared/ui';
@@ -54,12 +57,15 @@ export function ConnectionPage() {
       void client.invalidateQueries({ queryKey: projectKeys.connection(projectId) });
     }
   }, [client, projectId, waiting, liveStatements]);
+  // S-03 confirms the first contact only when this page saw the project waiting for it (SC1.7)
+  const [sawWaiting, setSawWaiting] = useState(false);
+  useEffect(() => {
+    if (waiting) setSawWaiting(true);
+  }, [waiting]);
   const [confirmKey, setConfirmKey] = useState(false);
   const [newKey, setNewKey] = useState<RegisteredProject | null>(null);
   const [boot, setBoot] = useState<3 | 4>(3);
-  const waited = useElapsedSeconds(
-    connection.data?.state === 'WAITING' ? connection.data.waitingSince : null,
-  );
+  const waited = useElapsedSeconds(waiting ? (connection.data?.waitingSince ?? null) : null);
   const name = project.data?.name ?? 'the application';
   const masked = `qopt_••••${connection.data?.tokenHint ?? '????'}`;
 
@@ -103,16 +109,7 @@ export function ConnectionPage() {
           >
             {connection.isPending ? (
               <SkeletonBlock lines={2} label="Checking the connection" />
-            ) : connection.data?.state === 'RECEIVING' ? (
-              <>
-                <Banner tone="success">
-                  {S.S03(formatCount(connection.data.queries), connection.data.endpoints)}
-                </Banner>
-                <ButtonLink to={paths.problems(projectId)} variant="primary">
-                  Open problems
-                </ButtonLink>
-              </>
-            ) : connection.data ? (
+            ) : connection.data?.state === 'WAITING' ? (
               <>
                 <p className={styles.waiting} role="status">
                   <Icon name="loader-circle" />
@@ -125,6 +122,12 @@ export function ConnectionPage() {
                   </Banner>
                 ) : null}
               </>
+            ) : connection.data ? (
+              <ConnectionSummary
+                connection={connection.data}
+                firstContact={sawWaiting}
+                problemsPath={paths.problems(projectId)}
+              />
             ) : null}
           </Card>
           <LiveIngestCard live={live} />
@@ -177,6 +180,58 @@ export function ConnectionPage() {
       >
         {newKey ? <AccessKeyPanel registered={newKey} onCopied={() => undefined} /> : null}
       </Dialog>
+    </>
+  );
+}
+
+/** Status after the first contact (ADR 0060): one word, two times, and a banner only when the user must act. */
+function ConnectionSummary({
+  connection,
+  firstContact,
+  problemsPath,
+}: {
+  connection: ConnectionStatus;
+  firstContact: boolean;
+  problemsPath: string;
+}) {
+  const { state } = connection;
+  return (
+    <>
+      <div className={styles.statusRow}>
+        <span className={styles.statusBadge}>
+          <ConnectionBadge state={state} />
+          <InfoTip label="About this state">{CONNECTION[state].hint}</InfoTip>
+        </span>
+        {connection.queries > 0 ? (
+          <ButtonLink to={problemsPath} variant="primary">
+            Open problems
+          </ButtonLink>
+        ) : null}
+      </div>
+      <dl className={styles.contact}>
+        <div>
+          <dt>Last data</dt>
+          <dd>{connection.lastDataAt ? formatAgo(connection.lastDataAt) : '-'}</dd>
+        </div>
+        <div>
+          <dt>Last contact</dt>
+          <dd>{connection.lastSeenAt ? formatAgo(connection.lastSeenAt) : '-'}</dd>
+        </div>
+      </dl>
+      {state === 'REJECTED' ? (
+        <Banner tone="error">
+          {CONNECTION.REJECTED.hint} Requests with the old key
+          {connection.replacedKeyHint ? (
+            <>
+              {' '}
+              <code>{connection.replacedKeyHint}</code>
+            </>
+          ) : null}
+          : {formatCount(connection.rejectedRequests)}.
+        </Banner>
+      ) : firstContact && connection.queries > 0 ? (
+        <Banner tone="success">{S.S03(formatCount(connection.queries), connection.endpoints)}</Banner>
+      ) : null}
     </>
   );
 }

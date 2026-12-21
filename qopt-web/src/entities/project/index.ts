@@ -18,3 +18,5 @@ export {
 } from './api/live';
 export { useProjectId } from './model/current';
 export { forgetProject, homePath, homeProject, lastProject, rememberProject } from './model/last-project';
+export { CONNECTION, needsAttention, type ConnectionTone } from './model/connection';
+export { ConnectionBadge } from './ui/ConnectionBadge';

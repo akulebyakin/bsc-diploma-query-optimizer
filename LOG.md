@@ -2040,17 +2040,6 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/0061-ui-refresh-with-small-charts.md`, `docs/decisions/0051-*.md`, `docs/ai-assistant/README.md`.
 - Next: visual snapshots renewal (Docker); second change with hourly activity and before/after medians in the API.
 
-## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
-- Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
-  Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
-  suggestions: 9 accepted, median speedup 56.15x, 9/9 faster again in the independent replay, 0 harmful; without
-  the gate (B2) 2/20 harmful (date-range indexes). 7 refused (masked LIMIT literal), 1 failed (`@BatchSize` on a
-  `count(*)` child). T4 rerun: full scan INCONCLUSIVE twice (CV > 10%), N+1 IMPROVES (0.672).
-- Files: `docs/experiments/evaluation/` (PROTOCOL, ground truth, injected code, scripts, results, figures, README),
-  `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
-- Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
-  advice for aggregate children.
-
 ## 2026-12-21 - coding role (new sign-in page)
 - Done: SCR-01 rebuilt as mockup variant 3 "Big name" chosen by the owner (ADR 0059): large product name, one status
   pill (I-01 "Signed out", I-02 "Session expired", ERR-02/ERR-19 in red), one "Sign in" link, "Help" note; a light
@@ -2061,3 +2050,24 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   tests (`App.test.tsx`, `e2e/pages/SignInPage.ts`, `e2e/errors.spec.ts`, `e2e/system/*`), `docs/decisions/0059-*.md`,
   `docs/ux/ux-specification.md`, `docs/frontend/{README,api}.md`, `qopt-api/README.md`.
 - Next: the Keycloak login page (theme `qopt`) could follow the same dark look.
+
+## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
+- Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
+  Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
+  suggestions: 9 accepted, median speedup 56.15x, 9/9 faster again in the independent replay, 0 harmful; without
+  the gate (B2) 2/20 harmful (date-range indexes). 7 refused (masked LIMIT literal), 1 failed (`@BatchSize` on a
+  `count(*)` child). T4 rerun: full scan INCONCLUSIVE twice (CV > 10%), N+1 IMPROVES (0.672).
+- Files: `docs/experiments/evaluation/` (PROTOCOL, ground truth, injected code, scripts, results, figures, README),
+  `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
+- Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
+  advice for aggregate children.
+## 2026-12-21 - coding role (connection status)
+- Done: at the owner's request the platform shows whether an application is connected (ADR 0060). Collector sends an
+  empty batch after 60 s without a send (`qopt.heartbeat-interval`); ingest records contact in `collector_contact`
+  (V26) and counts requests with the replaced key; the API derives `LIVE`, `IDLE`, `SILENT`, `REJECTED`, `WAITING`
+  (`RECEIVING` removed). Web: dot + word in the project switcher, Projects list, Problems header pill and banner,
+  Connection page status block.
+- Files: `qopt-collector-core`, both starters, `qopt-ingest/.../contact/`, `qopt-migrate/.../V26__collector_contact.sql`,
+  `qopt-api/.../project/`, `docs/api/` (contract, examples, CHANGELOG), `docs/database/`, `qopt-web/src/entities/project/`,
+  `ProjectSwitcher`, `ProjectsList`, `ProblemsPage`, `ConnectionPage`, mocks, `docs/decisions/0060-connection-status-and-heartbeat.md`.
+- Next: deploy with the next release; demo applications need the new collector for `IDLE`.

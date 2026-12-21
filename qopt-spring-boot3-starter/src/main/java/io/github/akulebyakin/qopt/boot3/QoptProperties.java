@@ -43,6 +43,9 @@ public class QoptProperties {
     /** HTTP request timeout. */
     private Duration requestTimeout = CollectorConfig.DEFAULT_REQUEST_TIMEOUT;
 
+    /** Longest time without a request to the platform; then an empty batch shows that the application runs. */
+    private Duration heartbeatInterval = CollectorConfig.DEFAULT_HEARTBEAT_INTERVAL;
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -121,5 +124,13 @@ public class QoptProperties {
 
     public void setRequestTimeout(Duration requestTimeout) {
         this.requestTimeout = requestTimeout;
+    }
+
+    public Duration getHeartbeatInterval() {
+        return heartbeatInterval;
+    }
+
+    public void setHeartbeatInterval(Duration heartbeatInterval) {
+        this.heartbeatInterval = heartbeatInterval;
     }
 }
