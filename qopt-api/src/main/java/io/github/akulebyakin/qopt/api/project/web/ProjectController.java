@@ -45,14 +45,17 @@ public class ProjectController {
     /** Examples of the contract (compared by {@code OpenApiContractIT}); the key is not a real key. */
     static final String REGISTERED_EXAMPLE = """
             {"project": {"id": 3, "name": "Spring PetClinic", "queriesLast24h": 0, "openProblems": 0,
-                         "registeredAt": "2026-11-24T09:12:00Z"},
+                         "registeredAt": "2026-11-24T09:12:00Z", "hasSnapshot": false, "connection": "WAITING",
+                         "lastDataAt": null},
              "accessKey": "qopt_EXAMPLE-NOT-A-REAL-KEY-3f9a",
              "settings": ["qopt.enabled=true", "qopt.token=<access key>", "qopt.collector-url=https://qopt.example.org",
                           "qopt.app-packages=org.springframework.samples.petclinic"]}
             """;
     static final String CONNECTION_EXAMPLE = """
-            {"state": "RECEIVING", "waitingSince": "2026-11-24T09:12:00Z", "firstQueryAt": "2026-11-24T09:13:05Z",
-             "queries": 1840, "endpoints": 6, "tokenHint": "3f9a", "tokenCreatedAt": "2026-11-24T09:12:00Z"}
+            {"state": "LIVE", "waitingSince": "2026-11-24T09:12:00Z", "firstQueryAt": "2026-11-24T09:13:05Z",
+             "queries": 1840, "endpoints": 6, "tokenHint": "3f9a", "tokenCreatedAt": "2026-11-24T09:12:00Z",
+             "lastSeenAt": "2026-11-24T10:20:59Z", "lastDataAt": "2026-11-24T10:20:59Z", "rejectedRequests": 0,
+             "replacedKeyHint": null}
             """;
 
     private final ProjectService projects;

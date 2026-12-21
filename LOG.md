@@ -2050,3 +2050,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
 - Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
   advice for aggregate children.
+## 2026-12-21 - coding role (connection status)
+- Done: at the owner's request the platform shows whether an application is connected (ADR 0060). Collector sends an
+  empty batch after 60 s without a send (`qopt.heartbeat-interval`); ingest records contact in `collector_contact`
+  (V26) and counts requests with the replaced key; the API derives `LIVE`, `IDLE`, `SILENT`, `REJECTED`, `WAITING`
+  (`RECEIVING` removed). Web: dot + word in the project switcher, Projects list, Problems header pill and banner,
+  Connection page status block.
+- Files: `qopt-collector-core`, both starters, `qopt-ingest/.../contact/`, `qopt-migrate/.../V26__collector_contact.sql`,
+  `qopt-api/.../project/`, `docs/api/` (contract, examples, CHANGELOG), `docs/database/`, `qopt-web/src/entities/project/`,
+  `ProjectSwitcher`, `ProjectsList`, `ProblemsPage`, `ConnectionPage`, mocks, `docs/decisions/0060-connection-status-and-heartbeat.md`.
+- Next: deploy with the next release; demo applications need the new collector for `IDLE`.

@@ -20,7 +20,8 @@ final class ProjectMapper {
 
     static ProjectSummary toSummary(ProjectView project) {
         return new ProjectSummary(project.id(), project.name(), project.queriesLast24h(), project.openProblems(),
-                utc(project.registeredAt()), project.hasSnapshot());
+                utc(project.registeredAt()), project.hasSnapshot(), project.connection().name(),
+                utc(project.lastDataAt()));
     }
 
     static List<ProjectSummary> toSummaries(List<ProjectView> projects) {
@@ -32,10 +33,10 @@ final class ProjectMapper {
     }
 
     static ConnectionStatus toStatus(Connection connection) {
-        return new ConnectionStatus(
-                connection.receiving() ? ConnectionStatus.RECEIVING : ConnectionStatus.WAITING,
-                utc(connection.waitingSince()), utc(connection.firstQueryAt()), connection.queries(),
-                connection.endpoints(), connection.tokenHint(), utc(connection.tokenCreatedAt()));
+        return new ConnectionStatus(connection.state().name(), utc(connection.waitingSince()),
+                utc(connection.firstQueryAt()), connection.queries(), connection.endpoints(), connection.tokenHint(),
+                utc(connection.tokenCreatedAt()), utc(connection.lastSeenAt()), utc(connection.lastDataAt()),
+                connection.rejectedRequests(), connection.replacedKeyHint());
     }
 
     static OffsetDateTime utc(Instant instant) {
