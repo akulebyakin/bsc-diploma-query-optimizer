@@ -2039,6 +2039,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/{shared,entities,features,widgets,pages}/**`, `qopt-web/e2e/**`,
   `docs/decisions/0061-ui-refresh-with-small-charts.md`, `docs/decisions/0051-*.md`, `docs/ai-assistant/README.md`.
 - Next: visual snapshots renewal (Docker); second change with hourly activity and before/after medians in the API.
+
+## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
+- Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
+  Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
+  suggestions: 9 accepted, median speedup 56.15x, 9/9 faster again in the independent replay, 0 harmful; without
+  the gate (B2) 2/20 harmful (date-range indexes). 7 refused (masked LIMIT literal), 1 failed (`@BatchSize` on a
+  `count(*)` child). T4 rerun: full scan INCONCLUSIVE twice (CV > 10%), N+1 IMPROVES (0.672).
+- Files: `docs/experiments/evaluation/` (PROTOCOL, ground truth, injected code, scripts, results, figures, README),
+  `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
+- Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
+  advice for aggregate children.
 ## 2026-12-21 - coding role (connection status)
 - Done: at the owner's request the platform shows whether an application is connected (ADR 0060). Collector sends an
   empty batch after 60 s without a send (`qopt.heartbeat-interval`); ingest records contact in `collector_contact`

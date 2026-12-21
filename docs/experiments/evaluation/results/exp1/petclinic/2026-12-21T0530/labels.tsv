@@ -1,0 +1,23 @@
+problem	label	defect	reason
+13	TP-defect	P-I1	
+14	TP-defect	P-I2	
+15	TP-defect	P-I5	
+16	CHATTY	-	triage finding (C04), left out of precision
+17	CHATTY	-	triage finding (C04), left out of precision
+18	CHATTY	-	triage finding (C04), left out of precision
+19	CHATTY	-	triage finding (C04), left out of precision
+20	TP-other	-	inserts into visit_notes one by one: the same endpoint as P-I7; no JDBC batch size is set, so this is a real C05 finding
+21	TP-defect	P-I6	
+22	TP-defect	P-I7	
+23	TP-defect	P-I10	
+24	TP-defect	P-N1	
+25	TP-defect	P-N1	the count query of the owner search, reported as a full scan as well
+26	TP-defect	P-I9	
+27	TP-other	-	visits after a recent date read ~1-5% of the table by a sequential scan; an index on visit_date helps (same endpoint as P-I9)
+28	TP-defect	P-N2	
+29	TP-defect	P-I8	
+30	TP-defect	P-I8	the count of P-I8, reported as a full scan as well
+31	TP-defect	P-I12	
+32	FP	P-C1	control: the filter keeps almost all rows
+33	TP-defect	P-I3	
+34	TP-defect	P-I11	

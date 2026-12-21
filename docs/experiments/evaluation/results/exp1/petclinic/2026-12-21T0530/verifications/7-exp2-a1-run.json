@@ -1,0 +1,10 @@
+{
+  "id": 6,
+  "status": "FAILED",
+  "verdict": null,
+  "repetitions": 20,
+  "requestedAt": "2026-12-21T05:34:05.948151Z",
+  "startedAt": "2026-12-21T05:34:05.974868Z",
+  "finishedAt": "2026-12-21T05:34:12.578265Z",
+  "failureReason": "IllegalStateException: N+1 variants read different ids or rows: WorkloadStats[statements=210, childStatements=200, rows=400, keysDigest=743d0eb6a91764b5bbd50fa12e775e93c7c6396714e62e27a2dce8cddae9acb5] vs WorkloadStats[statements=20, childStatements=10, rows=210, keysDigest=743d0eb6a91764b5bbd50fa12e775e93c7c6396714e62e27a2dce8cddae9acb5]"
+}
