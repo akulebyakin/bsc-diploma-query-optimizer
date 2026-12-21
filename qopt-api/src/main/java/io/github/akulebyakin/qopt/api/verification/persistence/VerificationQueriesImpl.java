@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import io.github.akulebyakin.qopt.api.snapshot.persistence.SnapshotEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
+import io.github.akulebyakin.qopt.api.suggestion.persistence.BatchWriteRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RewriteRecommendation;
@@ -84,6 +85,7 @@ class VerificationQueriesImpl implements VerificationQueries {
             case IndexRecommendation index -> index.getIndexDdl();
             case RewriteRecommendation rewrite -> rewrite.getRewrittenSql();
             case OrmFixRecommendation orm -> ormChange(orm);
+            case BatchWriteRecommendation batch -> "hibernate.jdbc.batch_size=" + batch.getBatchRows();
             default -> r.getSummary();
         };
     }

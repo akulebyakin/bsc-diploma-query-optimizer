@@ -177,6 +177,19 @@ class SnapshotReplayRunnerTest {
     @Test
     void scenarioVersionNeedsItsDocument() {
         assertThatThrownBy(() -> new ReplaySpec(1, "CREATE_INDEX", null, null, null, "a.dump", 10, 3, 1L, 2L, 0, 0, 0,
-                null, 7L, null)).isInstanceOf(IllegalArgumentException.class);
+                null, 7L, null, null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aBatchWriteNeedsItsStatementAndRowCount() {
+        // ADR 0066: checked before the copy is restored
+        ReplaySpec noRows = new ReplaySpec(1, "BATCH_WRITE", null, "insert into visits (pet_id) values (?)",
+                List.of(), "a.dump", 10, 3, 1L, 2L, 0, 0, 0, null, null, null, null);
+        assertThatThrownBy(() -> runner.run(noRows, Path.of("/nowhere/a.dump")))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("row count");
+        ReplaySpec missingFile = new ReplaySpec(1, "BATCH_WRITE", null, "insert into visits (pet_id) values (?)",
+                List.of(), "a.dump", 10, 3, 1L, 2L, 0, 0, 0, null, null, null, 12);
+        assertThatThrownBy(() -> runner.run(missingFile, Path.of("/nowhere/a.dump")))
+                .isInstanceOf(ReplayRefusedException.class);
     }
 }

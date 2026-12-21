@@ -6,6 +6,7 @@ export const suggestionKinds: Record<SuggestionKind, string> = {
   CREATE_INDEX: 'Add index',
   N_PLUS_ONE_FIX: 'Fix repeated queries',
   QUERY_REWRITE: 'Rewrite query',
+  BATCH_WRITE: 'Batch writes',
 };
 
 export const suggestionStatuses: Record<SuggestionStatus, { label: string; tone: ChipTone; icon: IconName }> =

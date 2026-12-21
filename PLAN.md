@@ -32,7 +32,7 @@ least 5 working days before the pre-defense.
 | CI/CD, containerization | green `ci`, deploy pipeline, image scans | - |
 | AI assistant (`docs/ai-assistant/`) | real model in production, fallback vendor, models set in the UI (ADR 0054) | k6 with 10 users; forced provider failure; screenshots |
 | Real-time (`docs/realtime/`) | live ingest over SSE, measured locally; connection state with collector heartbeat (ADR 0060) | latency through production TLS; stop `qopt-live-demo` |
-| Checks (`docs/checks/`) | C03-C09 built (PR 295); mapping checks C10, C15, C17 and A01 (ADR 0064) | fix checks T and W; rest of batch 2; defense scenario run |
+| Checks (`docs/checks/`) | C03-C09 built (PR 295); mapping checks C10, C15, C17 and A01 (ADR 0064); trace before/after (ADR 0065); write replay for C05 INSERTs (ADR 0066) | rest of batch 2; defense scenario run |
 
 ## Open tasks
 ### Research (thesis)

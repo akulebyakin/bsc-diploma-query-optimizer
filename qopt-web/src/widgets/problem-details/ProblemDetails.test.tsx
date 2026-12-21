@@ -47,4 +47,38 @@ describe('ProblemDetails', () => {
     // The advice and the reason are shown as text, not as rows of the list.
     expect(screen.queryByText('no suggestion')).toBeNull();
   });
+
+  it('compares the trace before and after (ADR 0065)', () => {
+    signInAs('developer@example.org');
+    const measure = (run: number, at: string, perRequest: number) => ({
+      analysisRunId: run,
+      measuredAt: at,
+      requests: 10,
+      executionsPerRequest: perRequest,
+      statementsPerRequest: perRequest + 2,
+      maxBatchSize: 1,
+    });
+    const traced: ProblemDetail = {
+      ...chatty,
+      status: 'NOT_DETECTED',
+      trace: {
+        before: measure(1, '2026-12-16T10:00:00Z', 19),
+        after: measure(2, '2026-12-17T10:00:00Z', 2),
+        change: 'FEWER',
+      },
+    };
+    renderWithProviders(<ProblemDetails problem={traced} projectId={1} headingLevel={1} />);
+    expect(screen.getByRole('heading', { name: 'Before / after' })).toBeInTheDocument();
+    expect(screen.getByText('Fewer runs')).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /Before/ })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /After/ })).toBeInTheDocument();
+    expect(screen.getByText('19')).toBeInTheDocument();
+    expect(screen.getByText('2.0')).toBeInTheDocument();
+  });
+
+  it('shows no comparison before the first measured analysis', () => {
+    signInAs('developer@example.org');
+    renderWithProviders(<ProblemDetails problem={chatty} projectId={1} headingLevel={2} />);
+    expect(screen.queryByText('Before / after')).toBeNull();
+  });
 });

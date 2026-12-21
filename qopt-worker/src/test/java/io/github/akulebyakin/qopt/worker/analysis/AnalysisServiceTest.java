@@ -70,6 +70,25 @@ class AnalysisServiceTest {
     }
 
     @Test
+    void theTraceIsMeasuredAfterTheRunIsStoredAndAFailureKeepsTheRun() {
+        // ADR 0065: measures need the stored run's id; they are auxiliary, so a database error is only logged
+        AnalysisRun stored = new AnalysisRun(7L, 1, Instant.EPOCH, Instant.EPOCH, 21, 1, 10, 1000, "SKIPPED", null,
+                0, 0, 1, 0, 0);
+        when(repository.saveRun(any(), any(), any())).thenReturn(stored);
+        when(repository.measureTrace(eq(1L), eq(7L), any()))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("down"));
+        AnalysisDatabase down = new StubDatabase(null) {
+            @Override
+            public Session open() {
+                throw new AnalysisDatabaseException("cannot connect to the analysis database", null);
+            }
+        };
+
+        assertThat(service(down, CONFIGURED).analyze(1)).contains(stored);
+        verify(repository).measureTrace(eq(1L), eq(7L), any());
+    }
+
+    @Test
     void checksRunWithoutTheCopy() {
         // the spike's owner page has 21 statements in one request: the trace checks need no analysis copy
         AnalysisDatabase down = new StubDatabase(null) {

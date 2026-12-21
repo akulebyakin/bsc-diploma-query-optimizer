@@ -15,6 +15,7 @@ import java.util.List;
  * @param indexDdl         {@code CREATE_INDEX}: the index to verify; {@code N_PLUS_ONE_FIX}: a supporting index on the
  *                         foreign key when the analysis database shows none
  * @param beforeSql        the flagged statement (normalized, {@code ?} placeholders)
+ * @param batchSize        {@code N_PLUS_ONE_FIX}: ids per batch load; {@code BATCH_WRITE}: rows one request writes
  * @param afterSqlTemplate {@code N_PLUS_ONE_FIX}: {@code beforeSql} with {@code fk = ?} replaced by
  *                         {@code fk in ({ids})}, see {@link NPlusOneAdvisor#expand}; null when the rewrite is not
  *                         safe, with the reason in {@code afterSqlNote}
@@ -39,6 +40,7 @@ public record Recommendation(
 
     public static final String CREATE_INDEX = RecommendationKind.CREATE_INDEX.name();
     public static final String N_PLUS_ONE_FIX = RecommendationKind.N_PLUS_ONE_FIX.name();
+    public static final String BATCH_WRITE = RecommendationKind.BATCH_WRITE.name();
     public static final String UNVERIFIED = RecommendationStatus.UNVERIFIED.name();
 
     /**
@@ -51,6 +53,13 @@ public record Recommendation(
             return StatementFingerprint.sha256(kind + "\n" + indexDdl);
         }
         return StatementFingerprint.sha256(problemKey + "\n" + kind + "\n");
+    }
+
+    /** A {@code BATCH_WRITE} suggestion (ADR 0066): the single-row INSERT and the rows one request writes. */
+    public static Recommendation batchWrite(String insertSql, int rows) {
+        return new Recommendation(null, null, BATCH_WRITE, UNVERIFIED,
+                "Send the " + rows + " INSERTs of one request as one JDBC batch", null, insertSql, null, null, null,
+                null, null, null, null, rows, null);
     }
 
     /** A {@code CREATE_INDEX} recommendation with its DDL: one per project and DDL (ADR 0034). */

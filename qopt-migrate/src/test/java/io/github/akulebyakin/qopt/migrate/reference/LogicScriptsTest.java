@@ -52,13 +52,19 @@ class LogicScriptsTest {
         return all;
     }
 
-    /** 03 = the functions and triggers of V10, then the refresh function of V15; neither file grants anything. */
+    /**
+     * 03 = the functions and triggers of V10, then the refresh function of V15, then the detail-type trigger of V30
+     * (ADR 0066); 03 grants nothing.
+     */
     @Test
-    void functionsScriptHoldsTheBodiesOfV10AndV15() throws IOException {
+    void functionsScriptHoldsTheBodiesOfV10AndV15AndTheTriggerOfV30() throws IOException {
         List<String> documented = docs("03_functions_triggers.sql");
         assertThat(documented).isNotEmpty().noneMatch(l -> l.matches("^(GRANT|REVOKE) .*"));
         assertThat(documented).isEqualTo(concat(parts("V10__functions_and_triggers.sql").body(),
-                parts("V15__refresh_function.sql").body()));
+                parts("V15__refresh_function.sql").body(),
+                statement(parts("V30__batch_write_recommendation.sql").body(),
+                        "CREATE TRIGGER batch_write_recommendation_kind BEFORE INSERT OR UPDATE ON"
+                                + " batch_write_recommendation")));
     }
 
     /**
@@ -96,7 +102,8 @@ class LogicScriptsTest {
      * statements on {@code app_write}, which V18 takes back (step B11), then the grants of V14 (service roles), V15
      * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034),
      * V22 (assistant answers), V23 (scenario versions), V24 (problem facts, ADR 0050), V25 (assistant model
-     * settings, ADR 0054), V26 (collector contact, ADR 0060) and V27 (mapping reports, ADR 0064), in this order.
+     * settings, ADR 0054), V26 (collector contact, ADR 0060), V27 (mapping reports, ADR 0064), V29 (trace measures,
+     * ADR 0065) and V30 (batch writes, ADR 0066), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -108,7 +115,9 @@ class LogicScriptsTest {
                 parts("V20__one_index_recommendation_per_ddl.sql").grants(),
                 parts("V22__assistant_answers.sql").grants(), parts("V23__scenario_versions.sql").grants(),
                 parts("V24__problem_facts.sql").grants(), parts("V25__assistant_model_settings.sql").grants(),
-                parts("V26__collector_contact.sql").grants(), parts("V27__mapping_report.sql").grants());
+                parts("V26__collector_contact.sql").grants(), parts("V27__mapping_report.sql").grants(),
+                parts("V29__problem_trace_measure.sql").grants(),
+                parts("V30__batch_write_recommendation.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

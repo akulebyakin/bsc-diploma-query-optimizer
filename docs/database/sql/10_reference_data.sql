@@ -46,7 +46,8 @@ ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.de
 INSERT INTO recommendation_kind (code, name, description) VALUES
     ('CREATE_INDEX',   'Create index',  'CREATE INDEX statement for a flagged query (US3.1)'),
     ('N_PLUS_ONE_FIX', 'Fix N+1',       'ORM change: batch fetching, fetch join or entity graph (US3.2)'),
-    ('QUERY_REWRITE',  'Rewrite query', 'Rewritten SQL statement with the same result (US3.3, US3.4)')
+    ('QUERY_REWRITE',  'Rewrite query', 'Rewritten SQL statement with the same result (US3.3, US3.4)'),
+    ('BATCH_WRITE',    'Batch writes',  'Send single-row writes of one request as one JDBC batch (ADR 0066)')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
 
 INSERT INTO recommendation_status (code, name, description, is_final) VALUES
