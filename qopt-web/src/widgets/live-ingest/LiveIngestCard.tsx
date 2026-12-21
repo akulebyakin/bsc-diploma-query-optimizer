@@ -2,7 +2,7 @@ import type { LiveIngestState, LiveStatus } from '@/entities/project';
 import type { LiveIngestEndpoint, LiveIngestWindow } from '@/shared/api';
 import { L } from '@/shared/config/messages';
 import { formatCount, formatMs, formatTimeWithSeconds } from '@/shared/lib/format';
-import { Banner, Card, Chip, Table, type ChipTone, type IconName } from '@/shared/ui';
+import { Banner, Card, Chip, InfoTip, Table, type ChipTone, type IconName } from '@/shared/ui';
 import styles from './LiveIngestCard.module.css';
 
 const statusChip: Record<LiveStatus, { label: string; tone: ChipTone; icon: IconName }> = {
@@ -91,7 +91,11 @@ export function LiveIngestCard({ live }: { live: LiveIngestState }) {
   const chip = statusChip[live.status];
 
   return (
-    <Card title="Live ingest" actions={<Chip label={chip.label} tone={chip.tone} icon={chip.icon} />}>
+    <Card
+      title="Live ingest"
+      info={L.NOTE}
+      actions={<Chip label={chip.label} tone={chip.tone} icon={chip.icon} />}
+    >
       {live.status === 'unavailable' ? (
         <Banner tone="warning" title={L.UNAVAILABLE_TITLE}>
           {data && live.receivedAt
@@ -125,14 +129,17 @@ export function LiveIngestCard({ live }: { live: LiveIngestState }) {
       </dl>
       {data ? (
         <section className={styles.endpoints} aria-labelledby="live-endpoints-title">
-          <h3 id="live-endpoints-title" className={styles.subtitle}>
-            {L.ENDPOINTS_TITLE}
-          </h3>
+          <div className={styles.subtitleRow}>
+            <h3 id="live-endpoints-title" className={styles.subtitle}>
+              {L.ENDPOINTS_TITLE}
+            </h3>
+            {data.slowestEndpoints.length > 0 ? (
+              <InfoTip label="About the slowest endpoints">{L.ENDPOINTS_HINT}</InfoTip>
+            ) : null}
+          </div>
           <EndpointTable endpoints={data.slowestEndpoints} />
-          {data.slowestEndpoints.length > 0 ? <p className={styles.muted}>{L.ENDPOINTS_HINT}</p> : null}
         </section>
       ) : null}
-      <p className={styles.note}>{L.NOTE}</p>
     </Card>
   );
 }

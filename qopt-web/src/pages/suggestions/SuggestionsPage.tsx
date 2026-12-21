@@ -64,7 +64,7 @@ export function SuggestionsPage() {
     <>
       <PageHeader
         title="Suggestions"
-        subtitle="Fixes proposed for the problems, with their test results and decisions."
+        info="Fixes proposed for the problems, with their test results and decisions."
       />
       <div className={styles.filters} role="group" aria-label="Filters">
         <FilterSelect
