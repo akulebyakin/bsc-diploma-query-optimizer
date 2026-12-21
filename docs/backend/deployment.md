@@ -147,8 +147,6 @@ Idle web container: 5.1 MiB. Java services: section 10.
   entry point `https`, resolver `letsencrypt`.
 - Required: secrets of section 7, `IMAGE_TAG`, the three domains, `DOCKER_GID`, observability secrets; an empty
   environment fails `docker compose config`. Replay containers: 1 GB, 2 CPUs.
-- Keycloak `/admin` and `/realms/master` only from `QOPT_KEYCLOAK_ADMIN_ALLOW` (CIDRs; default nobody). To open:
-  own IP `x.x.x.x/32` in Coolify, redeploy. The platform uses the internal address.
 
 **Coolify 4.7.10 rules (first deployment, section 11.8):**
 
