@@ -1972,3 +1972,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   and the accessibility report turned from prose into tables; section numbers and IDs unchanged. The PDF export was
   not regenerated (content unchanged).
 - Next: `docs/database`, `docs/api`, module READMEs, the remaining sections.
+
+## 2026-12-21 - review role (repository cleanup, part 4: database)
+- Done: `docs/database/` README, design, security and test data turned from prose into tables; stale facts fixed
+  (38 tables in 9 blocks, migrations V20-V25 added to the list in design section 8, reference data counts). Section
+  numbers and anchors unchanged; the generated data dictionary and the SQL scripts untouched.
+- Next: `docs/api`, module READMEs, the remaining sections.
