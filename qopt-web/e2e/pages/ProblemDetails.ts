@@ -17,7 +17,8 @@ export class ProblemDetails {
     this.root = root;
     this.title = root.getByRole('heading', { level, name: problemTitle });
     this.repeatStrip = root.getByRole('img', { name: /queries; queries .* are the same repeated query/ });
-    this.openResult = root.getByRole('link', { name: 'Open result' });
+    // A tested suggestion's name links to its result (ADR 0061).
+    this.openResult = root.getByRole('article').getByRole('heading').getByRole('link').first();
     this.verify = root.getByRole('link', { name: 'Verify', exact: true });
   }
 

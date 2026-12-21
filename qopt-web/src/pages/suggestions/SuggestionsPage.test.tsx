@@ -20,16 +20,28 @@ describe('SuggestionsPage (SCR-10, SC3.1)', () => {
     expect(await rows()).toHaveLength(db.suggestions.filter((s) => s.projectId === 1).length);
   });
 
-  it('filters by status "Tested" through the address, the queue of decisions', async () => {
+  it('filters by status "Tested" with the status bar, through the address, the queue of decisions', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/suggestions', { as: 'tech.lead@example.org' });
     await rows();
-    await user.selectOptions(screen.getByLabelText('Status'), 'VERIFIED');
+    const stages = screen.getByRole('group', { name: 'Status' });
+    const tested = db.suggestions.filter((s) => s.projectId === 1 && s.status === 'VERIFIED');
+    await user.click(within(stages).getByRole('button', { name: `${tested.length} Tested` }));
     expect(new URLSearchParams(window.location.search).get('status')).toBe('VERIFIED');
-    const titles = (await rows()).map((r) => within(r).getByRole('link').textContent);
-    expect(titles).toEqual(
-      db.suggestions.filter((s) => s.projectId === 1 && s.status === 'VERIFIED').map((s) => s.title),
+    const titles = (await rows()).map((r) => within(r).getAllByRole('link')[0]!.textContent);
+    expect(titles.sort()).toEqual(tested.map((s) => s.title).sort());
+    expect(within(stages).getByRole('button', { name: `${tested.length} Tested` })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
+  });
+
+  it('lists the fastest tested suggestions first and offers Verify for untested ones', async () => {
+    renderApp('/projects/1/suggestions', { as: 'tech.lead@example.org' });
+    const speedups = (await rows()).map((r) => r.textContent.match(/(\d+\.\d)×/)?.[1]).filter(Boolean);
+    expect(speedups.map(Number)).toEqual([...speedups.map(Number)].sort((a, b) => b - a));
+    const untested = screen.getByRole('link', { name: 'Add an index on visits.pet_id' }).closest('tr')!;
+    expect(within(untested).getByRole('link', { name: 'Verify' })).toBeInTheDocument();
   });
 
   it('combines kind and verdict filters and clears them', async () => {
@@ -69,7 +81,7 @@ describe('SuggestionsPage (SCR-10, SC3.1)', () => {
   it('shows the speedup and "Not tested" in the right columns', async () => {
     renderApp('/projects/1/suggestions', { as: 'tech.lead@example.org' });
     const tested = (await screen.findByRole('link', { name: 'Load visits in batches' })).closest('tr')!;
-    expect(tested).toHaveTextContent('4.6x');
+    expect(tested).toHaveTextContent('4.6×');
     const untested = screen.getByRole('link', { name: 'Add an index on visits.pet_id' }).closest('tr')!;
     expect(untested).toHaveTextContent('Not tested');
   });

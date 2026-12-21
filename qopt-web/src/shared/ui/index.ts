@@ -18,3 +18,5 @@ export { InlineError } from './InlineError';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
 export { ActionBar } from './ActionBar';
 export { InfoTip } from './InfoTip';
+export { Meter, SegmentBar, StatTile, type Segment } from './charts';
+export { toneColor } from './tone-color';
