@@ -5,7 +5,7 @@ import { systemEnv } from './env';
 const appOrigin = new URL(systemEnv.baseUrl).origin;
 
 /**
- * Sign-in through the real Keycloak login page (theme qopt, ADR 0019): SCR-01 "Continue to sign in" leaves the
+ * Sign-in through the real Keycloak login page (theme qopt, ADR 0019): SCR-01 "Sign in" leaves the
  * application for /oauth2/authorization/keycloak, Keycloak shows its form, and qopt-api returns the browser to the
  * application. An account with a temporary password (the first administrator, a user added on SCR-13) is asked for a
  * new one first; the replacement is set then.
@@ -19,8 +19,8 @@ export async function signInThroughKeycloak(
   replacement: string,
 ): Promise<string> {
   await page.goto('/sign-in');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-  await page.getByRole('link', { name: 'Continue to sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in' }).click();
 
   // Keycloak's login page, on Keycloak's own origin
   const login = page.locator('#kc-form-login');

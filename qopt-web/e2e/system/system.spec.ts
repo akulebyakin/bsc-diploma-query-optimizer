@@ -77,7 +77,7 @@ test('the first administrator signs in through Keycloak and replaces the tempora
 test('sign-out ends the session in the application and in Keycloak', async () => {
   await new AppShell(page).signOut();
   // the sign-out form posts _csrf to /logout; Keycloak's end-session endpoint returns to the application
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeVisible();
   expect((await page.context().request.get('/api/v1/session')).status()).toBe(204);
 
   // no single sign-on session is left: Keycloak shows its login form again; the new password works
@@ -110,7 +110,7 @@ test('the administrator registers PetClinic and adds an engineer', async () => {
     temporaryPassword: engineer.password,
   });
   await new AppShell(page).signOut();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeVisible();
 });
 
 test('the engineer registers the database copy and the collector sends PetClinic batches', async ({

@@ -6,7 +6,7 @@ import { readCsrfCookie } from './client';
  * The static demo has no server: it registers its own gateway (src/mocks/identity.ts) that stands in for Keycloak.
  */
 export interface IdentityGateway {
-  /** Where "Continue to sign in" goes: an address outside the application (full page load) or a route inside it. */
+  /** Where "Sign in" on SCR-01 goes: an address outside the application (full page load) or a route inside it. */
   readonly signIn: { kind: 'external'; href: string } | { kind: 'route'; to: string };
   /** Ends the session. The server gateway leaves the page; the demo gateway returns when the session is gone. */
   signOut(): void;
