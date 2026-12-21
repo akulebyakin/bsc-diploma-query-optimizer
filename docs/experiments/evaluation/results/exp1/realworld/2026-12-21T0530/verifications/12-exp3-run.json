@@ -1,0 +1,10 @@
+{
+  "id": 17,
+  "status": "REFUSED",
+  "verdict": null,
+  "repetitions": 20,
+  "requestedAt": "2026-12-21T05:45:56.261601Z",
+  "startedAt": "2026-12-21T05:45:56.293627Z",
+  "finishedAt": "2026-12-21T05:46:01.013709Z",
+  "failureReason": "workload failed on the snapshot: the parent statement returns no column articles.id"
+}

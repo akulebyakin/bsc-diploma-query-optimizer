@@ -1,0 +1,21 @@
+id,origin,check,expected_types,endpoint,sql_regex,description
+R-N1,natural,C01,N_PLUS_ONE,GET /articles,from users .* where .*id=,Article.author @ManyToOne(EAGER): one users query per distinct author of a page of 20 articles
+R-N2,natural,C01,N_PLUS_ONE,GET /articles,article_favorites,Article.userFavorited @ManyToMany(EAGER): one favorites query per article of the page
+R-N3,natural,C01,N_PLUS_ONE,GET /articles,articles_tags,ArticleContents.tags @ManyToMany(EAGER): one tags query per article of the page
+R-N4,natural,C07,PAGE_COUNT_SCAN|FULL_SCAN,GET /articles,select count\(.*from articles,Page<Article> findAll counts all 100000 articles on every page
+R-N5,natural,C02,FULL_SCAN,GET /articles/{slug},from articles .*slug=,lookup by slug; the only index is unique (author_id slug) so slug alone cannot use it
+R-N6,natural,C02,FULL_SCAN,GET /articles/{slug}/comments,from comments .*article_id=,comments of an article; comments.article_id has no index
+R-N7,natural,C02,FULL_SCAN,GET /profiles/{username},from users .*name=,profile lookup by user name; users.name has no index
+R-N8,natural,C02,FULL_SCAN,GET /articles,articles_tags .*tag_id=,articles by tag; the primary key (article_id tag_id) does not lead with tag_id
+R-N9,natural,C02,FULL_SCAN,POST /users/login,from users .*email=,sign-in looks the user up by e-mail; users.email has no index
+R-I1,injected,C01,N_PLUS_ONE,GET /reports/favorite-counts,select count\(\*\) from article_favorites f where f\.article_id=,one favorites count per article of the 20 newest
+R-I2,injected,C03,REPEATED_QUERY,GET /reports/tag-cloud,select t\.tag_value from tags t order by,the same parameterless query three times in one request
+R-I3,injected,C05,WRITE_ONE_BY_ONE,POST /reports/comments/import,insert into comments,20 comment inserts one by one (IDENTITY ids)
+R-I4,injected,C06,SEQUENCE_PER_ROW,POST /reports/views/import,article_view_seq,sequence with allocationSize 1: one nextval per view row
+R-I5,injected,C08,UNBOUNDED_RESULT,GET /reports/comments-since,from comments c where c\.created_at>,all comments after a date without LIMIT
+R-I6,injected,C02,FULL_SCAN,GET /reports/articles-on,a\.created_at>=,articles of one day; selective range filter on the unindexed created_at
+R-I7,injected,C09,DUPLICATE_INDEX,,articles,two identical indexes on articles (updated_at)
+R-I8,injected,C12,FULL_SCAN|PATTERN_MATCH,GET /reports/articles-containing,a\.title like '%',contains search with a leading wildcard
+R-I9,injected,C13,FULL_SCAN|NON_SARGABLE_FILTER,GET /reports/users-by-email,lower\(u\.email\)=lower,function on users.email
+R-I10,injected,C07,PAGE_COUNT_SCAN|FULL_SCAN,GET /reports/comments,select count\(.*from comments,Page<> over all comments counts the whole table on every page
+R-C1,control,none,,GET /reports/articles-since-count,select count\(\*\) from articles a where a\.created_at>=,count of articles after an old date keeps almost all rows; a sequential scan is the right plan

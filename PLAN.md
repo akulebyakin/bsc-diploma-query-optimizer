@@ -36,7 +36,7 @@ least 5 working days before the pre-defense.
 
 ## Open tasks
 ### Research (thesis)
-- [ ] Experiments 1-3 (KPI1-KPI4) with confidence intervals and failure cases; ground-truth defects per check id
+- [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21)
 - [ ] Usability study with participants (UX spec section 9)
 - [ ] Verify every source in `docs/literature.md`
 - [ ] Interviews and survey for the business analysis, if the supervisor still requires them

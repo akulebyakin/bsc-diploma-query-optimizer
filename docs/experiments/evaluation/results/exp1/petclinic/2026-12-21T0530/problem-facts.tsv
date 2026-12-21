@@ -1,0 +1,87 @@
+problem_id	name	value
+15	repeats_max	3
+15	repeats_median	3
+15	affected_requests	3
+15	redundant_executions	6
+15	advice	Read the result once per request and reuse it (a local variable, a request-scoped bean or the second-level cache).
+15	no_suggestion_reason	The fix removes executions in application code; the replay measures SQL statements, so the effect is the count of removed executions.
+16	statements_median	21
+16	statements_max	21
+16	requests	9
+16	distinct_statements	2
+16	threshold	20
+16	top_1	20.0 per request: select count(*) from pets p where p.owner_id = ?
+16	top_2	1.0 per request: select o.id from owners o order by o.id limit ? offset ?
+16	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+16	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+17	statements_median	51
+17	statements_max	51
+17	requests	3
+17	distinct_statements	2
+17	threshold	20
+17	top_1	50.0 per request: select p.name from pets p where p.id = ?
+17	top_2	1.0 per request: select rv1_0.id,rv1_0.visit_date,rv1_0.description,rv1_0.pet_id from visits rv1_0 order by rv1_0.id desc fetch first ? …
+17	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+17	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+18	statements_median	40
+18	statements_max	40
+18	requests	3
+18	distinct_statements	2
+18	threshold	20
+18	top_1	20.0 per request: select nextval(?)
+18	top_2	20.0 per request: insert into visit_notes (note,visit_id,id) values (?,?,?)
+18	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+18	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+19	statements_median	20
+19	statements_max	20
+19	requests	3
+19	distinct_statements	1
+19	threshold	20
+19	top_1	20.0 per request: insert into visits (visit_date,description,pet_id) values (?,?,?)
+19	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+19	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+20	statement_kind	INSERT
+20	table	visit_notes
+20	repeats_max	20
+20	repeats_median	20
+20	affected_requests	3
+20	jdbc_batch_size	1
+20	advice	Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true. With GenerationType.IDENTITY Hibernate cannot batch inserts; use a SEQUENCE key with a pooled optimizer.
+20	no_suggestion_reason	The fix is a configuration change for writes; the replay runs SELECT statements only (ADR 0032), so it cannot measure it.
+21	statement_kind	INSERT
+21	table	visits
+21	repeats_max	20
+21	repeats_median	20
+21	affected_requests	3
+21	jdbc_batch_size	1
+21	advice	Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true. With GenerationType.IDENTITY Hibernate cannot batch inserts; use a SEQUENCE key with a pooled optimizer.
+21	no_suggestion_reason	The fix is a configuration change for writes; the replay runs SELECT statements only (ADR 0032), so it cannot measure it.
+22	calls_max	20
+22	calls_median	20
+22	affected_requests	3
+22	advice	Use a pooled optimizer: @SequenceGenerator(allocationSize = 50) and ALTER SEQUENCE ... INCREMENT BY 50, so one call reserves 50 ids. The allocation size and the sequence increment must be equal.
+22	no_suggestion_reason	The fix is a mapping and sequence change; the replay runs the recorded SELECT statements, so it cannot measure fewer sequence calls.
+23	table	public.visits
+23	duplicate_index	public.idx_visits_pet_id
+23	kept_index	public.idx_visits_pet
+23	definition	CREATE INDEX idx_visits_pet_id ON public.visits USING btree (pet_id)
+23	copies	2
+23	advice	DROP INDEX public.idx_visits_pet_id; then find what creates it (for example a schema script without index names that runs on every start, spring.sql.init.mode=always) so it does not come back.
+23	no_suggestion_reason	A duplicate index costs time on every write and disk space; the replay measures reads only, so it can show that reads do not get slower, not the gain.
+24	table	public.owners
+24	table_rows	100,010
+24	scan_filter	(o1_0.last_name ~~ 'a%'::text)
+24	paged_statement	select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_0.last_name like ? escape ? fetch first ? rows on…
+24	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+24	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
+26	estimated_rows	300,551
+26	threshold	1,000
+26	first_table	visits
+26	advice	Page the result (Pageable, LIMIT) or read fewer columns (a DTO projection). If Hibernate logs HHH000104 or HHH90003004, a collection is fetched with pagination and paged in memory: page the ids first, then fetch the collection for those ids.
+26	no_suggestion_reason	A paged or projected variant changes what the application reads; its SQL is not built by the platform yet (batch 2, query rewrite).
+29	table	public.visits
+29	table_rows	901,652
+29	scan_filter	none
+29	paged_statement	select rv1_0.id,rv1_0.visit_date,rv1_0.description,rv1_0.pet_id from visits rv1_0 order by rv1_0.id offset ? rows fetch first ? rows only
+29	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+29	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.

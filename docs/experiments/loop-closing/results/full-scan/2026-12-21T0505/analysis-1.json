@@ -1,0 +1,11 @@
+{
+  "id": 2,
+  "projectId": 1,
+  "snapshotId": 1,
+  "startedAt": "2026-12-21T05:06:06.212721Z",
+  "finishedAt": "2026-12-21T05:06:14.768340Z",
+  "statements": 378,
+  "requests": 94,
+  "fullScanStatus": "DONE",
+  "problemsDetected": 3
+}
