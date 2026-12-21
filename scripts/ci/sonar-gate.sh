@@ -14,8 +14,8 @@
 #    bugs and vulnerabilities (rule, file, line) and exits 1 when the status is ERROR.
 #
 # Gate conditions (thresholds are proposals, ADR 0024): coverage (lines and branches, Sonar's "coverage") at least
-# 80 percent; duplicated lines at most 3 percent; reliability and security rating A (no bug or vulnerability worse than
-# rating A). The server is switched to the Standard Experience mode first, so that issues are classified as bugs,
+# 80 percent; duplicated lines at most 3 percent; no blocker bug (reliability rating E) and no critical or blocker
+# vulnerability (security rating D or E); every other bug and vulnerability is only listed. The server is switched to the Standard Experience mode first, so that issues are classified as bugs,
 # vulnerabilities and code smells and the ratings are reliability_rating (bugs) and security_rating (vulnerabilities),
 # the terms of ADR 0024; new servers start in the Multi-Quality Rule mode, which rates software qualities instead.
 #
@@ -53,8 +53,10 @@ CONTAINER=qopt-sonarqube
 CONDITIONS=(
   "coverage LT 80"
   "duplicated_lines_density GT 3"
-  "reliability_rating GT 1"
-  "security_rating GT 1"
+  # ratings: 1 = A (none) ... 4 = D (a critical issue), 5 = E (a blocker); minor to critical findings are listed in the
+  # summary but do not block main and the deployment (owner's decision 2026-12-21)
+  "reliability_rating GT 4"
+  "security_rating GT 3"
 )
 
 log() { printf '[sonar-gate] %s\n' "$*" >&2; }
