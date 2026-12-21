@@ -87,7 +87,11 @@ class CatalogChecksIT extends AbstractWorkerIT {
 
         List<Problem> eager = readModelAsOwner().problems(projectId, null, "EAGER_FETCH", null);
         assertThat(eager).singleElement().satisfies(p -> {
-            assertThat(p.generic().subject()).isEqualTo("Pet.type");
+            // the subject is part of problem_key only; the read model shows it as the association fact
+            assertThat(p.generic().facts()).anySatisfy(f -> {
+                assertThat(f.name()).isEqualTo("association");
+                assertThat(f.value()).isEqualTo("Pet.type");
+            });
             assertThat(p.statementSql()).contains("types");
         });
         assertThat(readModelAsOwner().problems(projectId, null, "OPEN_SESSION_IN_VIEW", null)).isEmpty();
