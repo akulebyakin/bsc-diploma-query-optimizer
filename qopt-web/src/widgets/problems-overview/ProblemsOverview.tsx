@@ -4,14 +4,20 @@ import { problemTypes } from '@/entities/problem';
 import { useSuggestions, verdicts } from '@/entities/suggestion';
 import type { ProblemSummary, ProblemType } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
-import { Meter, SegmentBar, StatTile, toneColor, type Segment } from '@/shared/ui';
+import { formatCount } from '@/shared/lib/format';
+import { AreaChart, Meter, SegmentBar, StatTile, toneColor, type Segment } from '@/shared/ui';
+import { sumSeries, ticksOf } from './series';
 import styles from './ProblemsOverview.module.css';
 
 interface Props {
   projectId: number;
   /** Problems of the period, before the filters of the list. */
   items: ProblemSummary[];
+  /** The period of the list; the queries chart has one point per hour (24 h) or per day. */
+  period?: '24h' | '7d' | '30d';
 }
+
+const PERIOD_TEXT = { '24h': '24 h', '7d': '7 days', '30d': '30 days' } as const;
 
 /** Open problems of the period by type, largest first; each type in the colour of its chip. */
 function byType(items: ProblemSummary[]): Segment[] {
@@ -28,8 +34,10 @@ function byType(items: ProblemSummary[]): Segment[] {
 }
 
 /** SCR-05 overview (ADR 0061): open problems by type and the speedups of tested fixes, above the list. */
-export function ProblemsOverview({ projectId, items }: Props) {
+export function ProblemsOverview({ projectId, items, period = '24h' }: Props) {
   const types = useMemo(() => byType(items), [items]);
+  const series = useMemo(() => sumSeries(items), [items]);
+  const queries = series.reduce((a, b) => a + b, 0);
   const open = types.reduce((n, t) => n + t.value, 0);
   const suggestions = useSuggestions(projectId);
   const tested = useMemo(
@@ -49,8 +57,29 @@ export function ProblemsOverview({ projectId, items }: Props) {
   return (
     <div className={styles.overview}>
       <div className={styles.tiles}>
-        <StatTile label="Open problems" aside="by type" value={open} className={styles.open}>
+        <StatTile
+          label="Open problems"
+          heading={<Short full="Open problems" short="Open" />}
+          aside="by type"
+          value={open}
+          className={styles.open}
+        >
           {open > 0 ? <SegmentBar segments={types} label="Open problems by type" /> : null}
+        </StatTile>
+        <StatTile
+          label="Problem queries"
+          heading={<Short full="Problem queries" short="Queries" />}
+          aside={PERIOD_TEXT[period]}
+          className={styles.queries}
+        >
+          <div className={styles.queriesBody}>
+            <span className={styles.queriesValue}>{formatCount(queries)}</span>
+            <AreaChart
+              values={series}
+              label={`Problem queries per ${period === '24h' ? 'hour' : 'day'}, last ${PERIOD_TEXT[period]}`}
+              ticks={ticksOf(period)}
+            />
+          </div>
         </StatTile>
         <StatTile label="Verified fixes" aside="speedup" className={styles.verified}>
           {tested.length === 0 ? (
@@ -78,5 +107,15 @@ export function ProblemsOverview({ projectId, items }: Props) {
         </StatTile>
       </div>
     </div>
+  );
+}
+
+/** A heading that shortens on phones, as in the mockup "phone Problems" (ADR 0061). */
+function Short({ full, short }: { full: string; short: string }) {
+  return (
+    <>
+      <span className={styles.full}>{full}</span>
+      <span className={styles.short}>{short}</span>
+    </>
   );
 }

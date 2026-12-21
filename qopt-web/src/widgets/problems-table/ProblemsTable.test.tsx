@@ -8,7 +8,9 @@ import type { ProblemSummary } from '@/shared/api';
 import { formatCount } from '@/shared/lib/format';
 import { ProblemsTable } from './ProblemsTable';
 
-const items: ProblemSummary[] = initialProblems().filter((p) => p.projectId === 1);
+const items: ProblemSummary[] = initialProblems()
+  .filter((p) => p.projectId === 1)
+  .map((p) => ({ ...p, activity: [1, 2, 3] }));
 
 function setup({
   compact = false,

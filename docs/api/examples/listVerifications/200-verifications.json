@@ -8,8 +8,11 @@
       "status" : "QUEUED",
       "verdict" : null,
       "requestedBy" : "D. B.",
-      "requestedAt" : "2026-11-27T18:25:23.461083Z",
-      "durationSeconds" : null
+      "requestedAt" : "2027-01-14T14:26:21.466339Z",
+      "durationSeconds" : null,
+      "beforeMedianMs" : null,
+      "afterMedianMs" : null,
+      "speedup" : null
     }, {
       "id" : 3,
       "suggestionId" : 4,
@@ -17,8 +20,11 @@
       "status" : "REFUSED",
       "verdict" : null,
       "requestedBy" : "D. D.",
-      "requestedAt" : "2026-11-21T21:22:42.833252Z",
-      "durationSeconds" : null
+      "requestedAt" : "2026-12-15T19:23:12.293028Z",
+      "durationSeconds" : null,
+      "beforeMedianMs" : null,
+      "afterMedianMs" : null,
+      "speedup" : null
     }, {
       "id" : 4,
       "suggestionId" : 5,
@@ -26,8 +32,11 @@
       "status" : "FAILED",
       "verdict" : null,
       "requestedBy" : "D. B.",
-      "requestedAt" : "2026-11-21T21:12:42.833252Z",
-      "durationSeconds" : 127
+      "requestedAt" : "2026-12-15T19:13:12.293028Z",
+      "durationSeconds" : 127,
+      "beforeMedianMs" : null,
+      "afterMedianMs" : null,
+      "speedup" : null
     } ],
     "page" : {
       "number" : 0,

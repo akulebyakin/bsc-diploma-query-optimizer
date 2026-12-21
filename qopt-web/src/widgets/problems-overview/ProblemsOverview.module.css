@@ -8,6 +8,31 @@
   gap: var(--spacing-12);
 }
 
+/* Widths of the mockup: the queries chart takes twice the room of the other tiles. */
+.open,
+.verified {
+  flex: 1 1 15rem;
+}
+
+.queries {
+  flex: 2 1 22.5rem;
+  gap: var(--spacing-8);
+}
+
+.queriesBody {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-16);
+}
+
+.queriesValue {
+  flex: none;
+  min-width: 5.5rem;
+  font: 600 2rem/2.25rem var(--font-sans);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
 .none {
   color: var(--color-text-muted);
 }
@@ -54,6 +79,10 @@
   }
 }
 
+.short {
+  display: none;
+}
+
 /* Phone (ADR 0061, mockup "phone Problems"): small tiles, two to a row; the fixes stay on the Suggestions page. */
 @container overview (width < 36rem) {
   .tiles {
@@ -62,26 +91,50 @@
     gap: var(--spacing-8);
   }
 
-  .verified {
+  .verified,
+  .full {
     display: none;
   }
 
-  .open {
+  .short {
+    display: inline;
+  }
+
+  .open,
+  .queries {
     gap: var(--spacing-8);
     padding: var(--spacing-12);
   }
 
   .open > :first-child > :not(h2),
+  .queries > :first-child > :not(h2),
   .open ul {
     display: none;
   }
 
-  .open h2 {
+  .open h2,
+  .queries h2 {
     font: var(--type-caption);
   }
 
-  .open > :nth-child(2) {
+  .open > :nth-child(2),
+  .queriesValue {
     font-size: 1.625rem;
     line-height: 1.75rem;
+  }
+
+  /* Phone: the number above a small chart without labels, as in the mockup. */
+  .queriesBody {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-8);
+  }
+
+  .queries svg {
+    height: 1.25rem !important;
+  }
+
+  .queries [aria-hidden='true'] {
+    display: none;
   }
 }

@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.api.problem.persistence;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +25,16 @@ public interface ProblemSearch {
 
     /** Facts of one detection by a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan. */
     List<ProblemFactRow> facts(long problemId, long analysisRunId);
+
+    /**
+     * Executions of each problem's statement at its endpoint per part of a window (ADR 0062). One statement, whatever
+     * the number of problems (none for an empty list); parts without an execution have no row.
+     *
+     * @param from          start of the window (inclusive)
+     * @param bucketSeconds length of one part
+     * @param buckets       number of parts; statements after the last part are left out
+     */
+    List<ActivityRow> activity(Collection<Long> problemIds, Instant from, long bucketSeconds, int buckets);
 
     /** Threshold of the detecting run and the statements of the request that ran the problem's statement most often. */
     RequestSample requestSample(long problemId, long analysisRunId);

@@ -2110,7 +2110,8 @@ components:
     ProblemSummary:
       type: object
       description: One row of the problem list, with the figures of the latest analysis run that detected the problem
-      required: [id, type, status, title, summary, endpoint, calls, shareOfTime, totalDurationMs, lastDetectedAt]
+      required: [id, type, status, title, summary, endpoint, calls, shareOfTime, totalDurationMs, lastDetectedAt,
+                 activity]
       properties:
         id:
           type: integer
@@ -2149,6 +2150,12 @@ components:
           type: string
           format: date-time
           description: 'When an analysis last detected the problem'
+        activity:
+          type: array
+          description: >-
+            Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30
+            days for 7d and 30d; the last 24 hours in getProblem (ADR 0062)
+          items: { type: integer, minimum: 0 }
     ProblemList:
       type: object
       description: One page of problems with the state of the project's data
@@ -2339,6 +2346,12 @@ components:
         speedup:
           type: [number, 'null']
           description: 'Time before / after of that verification; above 1 = faster'
+        beforeMedianMs:
+          type: [number, 'null']
+          description: 'Typical (median) request time before the change in that verification, ms (ADR 0062)'
+        afterMedianMs:
+          type: [number, 'null']
+          description: 'Typical (median) request time after the change in that verification, ms'
         lastVerificationId:
           type: [integer, 'null']
           format: int64
@@ -2646,6 +2659,15 @@ components:
         durationSeconds:
           type: [integer, 'null']
           description: 'Seconds from start to end, rounded; null until both are known'
+        beforeMedianMs:
+          type: [number, 'null']
+          description: 'Typical (median) request time before the change in ms; null until there is a verdict (ADR 0062)'
+        afterMedianMs:
+          type: [number, 'null']
+          description: 'Typical (median) request time after the change in ms; null until there is a verdict'
+        speedup:
+          type: [number, 'null']
+          description: 'Time before / after; above 1 = faster; null until there is a verdict'
     VerificationList:
       type: object
       description: One page of verifications, newest first

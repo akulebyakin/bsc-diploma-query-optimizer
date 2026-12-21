@@ -95,12 +95,12 @@ class ConversationServiceTest {
     void setUp() {
         when(currentUser.id()).thenReturn(Optional.of(USER));
         ProblemItem item = new ProblemItem(7, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Full scan of owners",
-                "s", "GET /owners", "OwnerController.find()", 40, 0.8, 1200, NOW);
+                "s", "GET /owners", "OwnerController.find()", 40, 0.8, 1200, NOW, List.of());
         when(problems.getProblem(7)).thenReturn(new ProblemDetails(item, PROJECT, SQL, true,
                 List.of("OwnerController.find()"), null,
                 new ProblemDetails.FullScanFacts("owners", 10000, 120, "(last_name ~~ ?)", null)));
         ProblemItem foreign = new ProblemItem(9, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Full scan of orders",
-                "s", null, null, 1, 0.1, 1, NOW);
+                "s", null, null, 1, 0.1, 1, NOW, List.of());
         when(problems.getProblem(9)).thenReturn(new ProblemDetails(foreign, OTHER_PROJECT, "select 1", true,
                 List.of(), null, null));
         when(problems.listProblems(anyLong(), any())).thenReturn(new ProblemPage(List.of(item), true, false, 0, 5, 1,

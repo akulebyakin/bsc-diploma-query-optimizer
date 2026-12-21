@@ -184,6 +184,32 @@ function lastFinished(suggestionId: number): MockVerification | undefined {
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))[0];
 }
 
+/** Office-hours curve of one day, so the demo charts look like a real working day (ADR 0062). */
+const DAY_SHAPE = [
+  120, 96, 80, 72, 70, 84, 130, 210, 320, 380, 360, 340, 300, 330, 360, 350, 310, 280, 240, 200, 170, 150,
+  140, 132,
+];
+
+/** Executions per part of the period, oldest first, that add up to about `calls` (24 hours: one value per hour). */
+export function activityOf(id: number, calls: number, buckets: number): number[] {
+  const weights = Array.from({ length: buckets }, (_, i) => {
+    const base = buckets === 24 ? (DAY_SHAPE[i] ?? 0) : 260 + ((i * 37 + id) % 7) * 20;
+    return base * (0.8 + (((i + 1) * ((id % 13) + 3)) % 9) / 20);
+  });
+  const total = weights.reduce((a, b) => a + b, 0);
+  return weights.map((w) => Math.round((w / total) * calls));
+}
+
+const BUCKETS = { '24h': 24, '7d': 7, '30d': 30 } as const;
+
+function medianOf(v: MockVerification | undefined): {
+  beforeMedianMs: number | null;
+  afterMedianMs: number | null;
+} {
+  const n = v ? resultNumbers[v.id] : undefined;
+  return { beforeMedianMs: n?.before ?? null, afterMedianMs: n?.after ?? null };
+}
+
 function speedupOf(v: MockVerification | undefined): number | null {
   const n = v ? resultNumbers[v.id] : undefined;
   return n ? Math.round((n.before / n.after) * 10) / 10 : null;
@@ -210,6 +236,7 @@ function toSuggestion(id: number): Suggestion | undefined {
     problemTitle: db.problems.find((p) => p.id === s.problemId)?.title ?? '',
     verdict: finished?.verdict ?? null,
     speedup: speedupOf(finished),
+    ...medianOf(finished),
     lastVerificationId: lastVerification(id)?.id ?? null,
     lastTestedAt: finished?.finishedAt ?? null,
     runningVerificationId: running?.id ?? null,
@@ -228,6 +255,8 @@ function toSummary(s: Suggestion): SuggestionSummary {
     title: s.title,
     verdict: s.verdict ?? null,
     speedup: s.speedup ?? null,
+    beforeMedianMs: s.beforeMedianMs ?? null,
+    afterMedianMs: s.afterMedianMs ?? null,
     lastVerificationId: s.lastVerificationId ?? null,
     lastTestedAt: s.lastTestedAt ?? null,
     problemIds: s.problemIds,
@@ -621,6 +650,7 @@ export const handlers = [
           shareOfTime,
           totalDurationMs,
           lastDetectedAt,
+          activity: activityOf(id, calls * (BUCKETS[period] === 24 ? 1 : BUCKETS[period]), BUCKETS[period]),
         }),
       );
     // Filtering, search and sorting by the other parameters are done by the client (see the contract).
@@ -643,7 +673,12 @@ export const handlers = [
       .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
       .map((s) => toSuggestion(s.id))
       .filter((s): s is Suggestion => Boolean(s));
-    const detail: ProblemDetail = { ...p, facts: p.facts ?? [], suggestions };
+    const detail: ProblemDetail = {
+      ...p,
+      facts: p.facts ?? [],
+      suggestions,
+      activity: activityOf(p.id, p.calls, 24),
+    };
     return HttpResponse.json(detail);
   }),
 
@@ -858,6 +893,7 @@ export const handlers = [
           v.finishedAt && v.startedAt
             ? Math.round((new Date(v.finishedAt).getTime() - new Date(v.startedAt).getTime()) / 1000)
             : null,
+        ...(v.verdict ? { ...medianOf(v), speedup: speedupOf(v) } : {}),
       }));
     const paged = paginate(request, list);
     if (paged.error) return paged.error;

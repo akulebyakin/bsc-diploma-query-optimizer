@@ -163,7 +163,7 @@ export function ProblemsPage() {
         }
       />
       {data?.hasQueries && selectedId === null ? (
-        <ProblemsOverview projectId={projectId} items={data.items} />
+        <ProblemsOverview projectId={projectId} items={data.items} period={filters.period} />
       ) : null}
       {data?.fullScanSkipped ? (
         <Banner tone="info">

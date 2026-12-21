@@ -28,7 +28,8 @@ public final class SuggestionMapper {
     static Suggestion toSuggestion(SuggestionDetails details) {
         SuggestionItem item = details.summary();
         return new Suggestion(item.id(), item.problemId(), item.problemTitle(), item.kind(), item.status(),
-                item.title(), item.verdict(), item.speedup(), item.lastVerificationId(), item.lastTestedAt(),
+                item.title(), item.verdict(), item.speedup(), item.beforeMedianMs(), item.afterMedianMs(),
+                item.lastVerificationId(), item.lastTestedAt(),
                 details.change(), details.diff(), details.expectedEffect(), details.changesData(),
                 details.runningVerificationId(), details.history().stream().map(SuggestionMapper::toChange).toList(),
                 item.problemIds(), item.mergedIntoId());
@@ -41,7 +42,8 @@ public final class SuggestionMapper {
 
     static SuggestionSummary toSummary(SuggestionItem item) {
         return new SuggestionSummary(item.id(), item.problemId(), item.problemTitle(), item.kind(), item.status(),
-                item.title(), item.verdict(), item.speedup(), item.lastVerificationId(), item.lastTestedAt(),
+                item.title(), item.verdict(), item.speedup(), item.beforeMedianMs(), item.afterMedianMs(),
+                item.lastVerificationId(), item.lastTestedAt(),
                 item.problemIds());
     }
 

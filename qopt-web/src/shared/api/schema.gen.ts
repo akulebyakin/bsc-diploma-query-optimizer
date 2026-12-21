@@ -1273,6 +1273,8 @@ export interface components {
              * @description When an analysis last detected the problem
              */
             lastDetectedAt: string;
+            /** @description Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30 days for 7d and 30d; the last 24 hours in getProblem (ADR 0062) */
+            activity: number[];
         };
         /** @description One page of problems with the state of the project's data */
         ProblemList: {
@@ -1403,6 +1405,10 @@ export interface components {
             verdict?: components["schemas"]["Verdict"] | null;
             /** @description Time before / after of that verification; above 1 = faster */
             speedup?: number | null;
+            /** @description Typical (median) request time before the change in that verification, ms (ADR 0062) */
+            beforeMedianMs?: number | null;
+            /** @description Typical (median) request time after the change in that verification, ms */
+            afterMedianMs?: number | null;
             /**
              * Format: int64
              * @description Newest verification in any status; null when none
@@ -1648,6 +1654,12 @@ export interface components {
             requestedAt: string;
             /** @description Seconds from start to end, rounded; null until both are known */
             durationSeconds?: number | null;
+            /** @description Typical (median) request time before the change in ms; null until there is a verdict (ADR 0062) */
+            beforeMedianMs?: number | null;
+            /** @description Typical (median) request time after the change in ms; null until there is a verdict */
+            afterMedianMs?: number | null;
+            /** @description Time before / after; above 1 = faster; null until there is a verdict */
+            speedup?: number | null;
         };
         /** @description One page of verifications, newest first */
         VerificationList: {

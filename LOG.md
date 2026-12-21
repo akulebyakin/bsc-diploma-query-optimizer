@@ -2050,3 +2050,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
 - Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
   advice for aggregate children.
+
+## 2026-12-21 - activity series and before/after medians (API + charts)
+- Done: API fields for the mockup charts (ADR 0062): `activity` on problems (24 hourly or 7/30 daily buckets, one
+  grouped query per page), `beforeMedianMs`/`afterMedianMs` on suggestions and verifications, `speedup` on
+  verifications. SPA: queries area chart, Calls sparkline, before→after dumbbells, Speedup column, "Why it failed";
+  short tile headings on phones as in the mockup.
+- Tests: qopt-api verify with ITs green (statement budgets list 5, detail 9; examples recorded); Vitest 613 passed;
+  Playwright chromium 47 passed; adaptive (11 devices, without visual snapshots) 168 passed.
+- Files: `qopt-api/src/main/java/**/{problem,suggestion,verification}/**`, `docs/api/openapi.yaml`,
+  `docs/api/examples/**`, `qopt-web/src/**`, `docs/decisions/0062-activity-series-and-medians-in-the-api.md`.
+- Next: visual snapshots renewal (Docker).

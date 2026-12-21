@@ -16,5 +16,8 @@ public record VerificationSummaryInfo(
         @Schema(ref = "#/components/schemas/NullableVerdict") VerdictCode verdict,
         @Schema(types = {"string", "null"}) String requestedBy,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant requestedAt,
-        @Schema(types = {"integer", "null"}) Long durationSeconds) {
+        @Schema(types = {"integer", "null"}) Long durationSeconds,
+        @Schema(types = {"number", "null"}) Double beforeMedianMs,
+        @Schema(types = {"number", "null"}) Double afterMedianMs,
+        @Schema(types = {"number", "null"}) Double speedup) {
 }

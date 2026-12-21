@@ -1,10 +1,10 @@
 import { Link } from 'react-router';
 import { can, useCurrentUser } from '@/entities/session';
-import { SuggestionStatusChip, VerdictChip } from '@/entities/suggestion';
+import { SuggestionStatusChip, VerdictChip, verdicts } from '@/entities/suggestion';
 import type { Suggestion } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { ButtonLink } from '@/shared/ui';
+import { ButtonLink, Dumbbell, toneColor } from '@/shared/ui';
 import styles from './ProblemDetails.module.css';
 
 /** One suggestion: kind, change, status or verdict, and the next action (SCR-06 suggestions panel). */
@@ -56,6 +56,25 @@ export function SuggestionCard({
           </ButtonLink>
         ) : null}
       </span>
+      {s.verdict && s.beforeMedianMs != null && s.afterMedianMs != null ? (
+        <div className={styles.compare}>
+          <span
+            className={styles.compareAfter}
+            style={{ color: `var(--color-${verdicts[s.verdict].tone}-text)` }}
+          >
+            {s.afterMedianMs.toFixed(1)}
+          </span>
+          <Dumbbell
+            className={styles.compareBar}
+            before={s.beforeMedianMs}
+            after={s.afterMedianMs}
+            max={Math.max(s.beforeMedianMs, s.afterMedianMs) / 0.92}
+            color={toneColor(verdicts[s.verdict].tone)}
+            label={`Typical duration ${s.beforeMedianMs.toFixed(1)} ms before, ${s.afterMedianMs.toFixed(1)} ms after`}
+          />
+          <span className={styles.compareBefore}>{s.beforeMedianMs.toFixed(1)}</span>
+        </div>
+      ) : null}
       {others.length > 0 ? (
         <p className={styles.note}>
           {`Also addresses ${others.length} other ${others.length === 1 ? 'problem' : 'problems'}: `}

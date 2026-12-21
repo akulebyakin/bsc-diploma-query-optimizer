@@ -170,7 +170,7 @@ const visitsSequence = Array.from({ length: 21 }, (_, i) =>
 const ownersPlan = `Seq Scan on owners  (cost=0.00..2137.00 rows=120 width=58)
   Filter: ((last_name)::text ~~ 'Dav%'::text)`;
 
-type MockProblem = Omit<ProblemDetail, 'suggestions' | 'facts'> & {
+type MockProblem = Omit<ProblemDetail, 'suggestions' | 'facts' | 'activity'> & {
   projectId: number;
   facts?: ProblemDetail['facts'];
 };
