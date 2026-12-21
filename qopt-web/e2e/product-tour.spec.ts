@@ -11,6 +11,11 @@ test('the first visit opens the tour, which highlights each section and ends at 
   const shell = await SignInPage.as(page, 'developer', '/projects/1/problems');
   const tour = page.getByRole('dialog', { name: 'Welcome to Query Optimizer' });
   await expect(tour).toBeVisible();
+  // The welcome step points at nothing: its card is in the middle of the screen.
+  const box = (await page.locator('[data-product-tour] [data-placed]').boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(4);
+  expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(4);
   await tour.getByRole('button', { name: 'Start the tour' }).click();
 
   const dialog = page.locator('dialog[data-product-tour]');
@@ -40,6 +45,10 @@ test('the connection step leads to the connection steps of the project', async (
   await expect(page.getByRole('heading', { name: 'Connect your project' })).toBeVisible();
   await page.getByRole('link', { name: 'Open connection steps' }).click();
   await expect(page).toHaveURL(/\/projects\/1\/settings\/connection$/);
+  // The tour continues over the connection page with the account menu, then closes.
+  const dialog = page.locator('dialog[data-product-tour]');
+  await expect(dialog.getByRole('heading', { name: 'Your account' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Project settings' })).toBeVisible();
 });
 

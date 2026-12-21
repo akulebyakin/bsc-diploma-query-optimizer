@@ -61,7 +61,8 @@ export function ProductTour({ autoStart }: { autoStart: boolean }) {
     close();
   }, [userId, close]);
 
-  useEffect(() => {
+  // A layout effect declared before the measuring one: the card has a size only once the dialog is shown.
+  useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
     if (open && !element.open) {
@@ -80,11 +81,11 @@ export function ProductTour({ autoStart }: { autoStart: boolean }) {
     const element = findTarget(current?.target);
     const box = element ? toBox(element.getBoundingClientRect()) : null;
     setTarget(box);
-    const size = card.current?.getBoundingClientRect();
+    // offsetWidth/offsetHeight: the size without the entrance animation's scale.
     setPosition(
       placeCard(
         box,
-        { width: size?.width ?? 0, height: size?.height ?? 0 },
+        { width: card.current?.offsetWidth ?? 0, height: card.current?.offsetHeight ?? 0 },
         { width: window.innerWidth, height: window.innerHeight },
       ),
     );
@@ -96,7 +97,11 @@ export function ProductTour({ autoStart }: { autoStart: boolean }) {
     measure();
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
+    // The card changes size with the step text and when the web font arrives.
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => measure()) : null;
+    if (card.current) observer?.observe(card.current);
     return () => {
+      observer?.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
@@ -174,7 +179,8 @@ export function ProductTour({ autoStart }: { autoStart: boolean }) {
               ) : null}
             </div>
             {current.action ? (
-              <ButtonLink to={current.action.to} variant="secondary" icon="chevron-right" onClick={finish}>
+              // Opens the page behind the tour and goes on with the next step, so the remaining sections are still shown.
+              <ButtonLink to={current.action.to} variant="secondary" icon="chevron-right" onClick={next}>
                 {current.action.label}
               </ButtonLink>
             ) : null}

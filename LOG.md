@@ -2159,3 +2159,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   Playwright, system, database-scripts, observability and libraries-jdk17 move to the nightly run (and label
   `full-ci`). A nightly failure no longer stops a deployment.
 - Files: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `docs/cicd/README.md`, `docs/testing/README.md`.
+
+## 2026-12-21 - coding role (tour: centred welcome, continues after the connection link)
+- Done: the welcome card was measured while the dialog was still closed (size 0), so it sat right of and below the
+  middle; the dialog now opens in a layout effect before measuring, the card size ignores the entrance scale and a
+  ResizeObserver re-measures. "Open connection steps" now opens SCR-04 and the tour goes on with the remaining steps
+  instead of ending. ADR 0057 updated; e2e checks the welcome card is centred.
+- Files: `qopt-web/src/features/product-tour/ui/ProductTour{.tsx,.test.tsx}`, `qopt-web/e2e/product-tour.spec.ts`,
+  `docs/decisions/0057-first-visit-tour.md`, `LOG.md`.
