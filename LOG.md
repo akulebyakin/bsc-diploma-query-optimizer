@@ -2010,3 +2010,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
 - Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
 
+
+## 2026-12-21 - review role (repository cleanup, part 6)
+- Done: backlog change notes (ADR 0004-0006) moved into one table; story wording unchanged. PetClinic spike report
+  and its Linux reproduction rewritten as tables and two Mermaid diagrams; facts and numbers unchanged.
+- Files: `docs/requirements/backlog.md`, `bench/petclinic/README.md`, `bench/petclinic/repro-2026-10-29.md`, `LOG.md`.
