@@ -1,0 +1,8 @@
+{
+  "summary" : "A key that may also start verifications",
+  "value" : {
+    "name" : "Claude Code on my laptop",
+    "projectId" : 1,
+    "scope" : "VERIFY"
+  }
+}

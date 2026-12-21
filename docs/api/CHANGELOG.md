@@ -44,6 +44,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `ConnectionStatus.state` is now `ConnectionState`: `WAITING`, `LIVE`, `IDLE`, `SILENT`, `REJECTED` (ADR 0060).
   `RECEIVING` is gone; a client that tested for it should test for "not `WAITING`". Changed before 0.10.0 was
   released.
+- Keys of AI agents (ADR 0063), every role: `listAgentKeys` (`GET /profile/agent-keys`), `createAgentKey`
+  (`POST /profile/agent-keys`, key shown once) and `revokeAgentKey` (`DELETE /profile/agent-keys/{keyId}`); schemas
+  `AgentKey`, `CreateAgentKeyRequest`, `CreatedAgentKey`. The key opens the MCP endpoint `POST /api/v1/mcp`
+  (JSON-RPC, outside this contract, `docs/agents/README.md`). Additive. Added before 0.10.0 was released.
 
 ## 0.9.0 - unreleased
 ### Added

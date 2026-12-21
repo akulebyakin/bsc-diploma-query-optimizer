@@ -4,17 +4,17 @@ How clients prove who they are, how long that lasts, what each role may do, and 
 ADR 0019 (Keycloak with a backend for frontend), ADR 0022 (sessions in Redis); realm settings:
 [`docs/backend/keycloak.md`](../../backend/keycloak.md).
 
-## 1. Two ways in
-| | Browser (the web interface) | Scripts and other programs |
-|---|---|---|
-| Credential the client holds | Session cookie `SESSION` | Access token (JWT) of the Keycloak client `qopt-scripts` |
-| How it is obtained | OpenID Connect sign-in at Keycloak, handled by `qopt-api` (authorization code with PKCE) | OAuth 2.0 client credentials grant at Keycloak |
-| Sent as | Cookie, automatically, same origin only | `Authorization: Bearer <access-token>` |
-| CSRF token on POST and PATCH | Yes, `X-XSRF-TOKEN` | No |
-| Acts as | The signed-in person's platform account | The platform account configured in `QOPT_SCRIPTS_ACCOUNT_EMAIL` |
-| Lifetime | 30 minutes without a request (`QOPT_SESSION_TIMEOUT`) | 5 minutes, no refresh token |
+## 1. Three ways in
+| | Browser (the web interface) | Scripts and other programs | AI agents (MCP, ADR 0063) |
+|---|---|---|---|
+| Credential the client holds | Session cookie `SESSION` | Access token (JWT) of the Keycloak client `qopt-scripts` | Agent key `qak_...` from the profile page |
+| How it is obtained | OpenID Connect sign-in at Keycloak, handled by `qopt-api` (authorization code with PKCE) | OAuth 2.0 client credentials grant at Keycloak | `createAgentKey`, shown once; the platform keeps its SHA-256 digest |
+| Sent as | Cookie, automatically, same origin only | `Authorization: Bearer <access-token>` | `Authorization: Bearer qak_...`, only to `POST /api/v1/mcp` |
+| CSRF token on POST and PATCH | Yes, `X-XSRF-TOKEN` | No | No |
+| Acts as | The signed-in person's platform account | The platform account configured in `QOPT_SCRIPTS_ACCOUNT_EMAIL` | The key's owner, in one project; scope `READ` or `VERIFY` |
+| Lifetime | 30 minutes without a request (`QOPT_SESSION_TIMEOUT`) | 5 minutes, no refresh token | 90 days, revocable at once |
 
-In both cases authorization is decided by the platform database, not by claims in a token: Keycloak proves the
+In all cases authorization is decided by the platform database, not by claims in a token: Keycloak proves the
 identity, `user_role` holds the roles (section 5).
 
 ## 2. Browser sign-in (backend for frontend)
@@ -105,6 +105,9 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | `getSession` | `GET /session` | yes | yes | yes | yes | yes |
 | `getProfile` | `GET /profile` | - | yes | yes | yes | yes |
 | `updateProfile` | `PATCH /profile` | - | yes | yes | yes | yes |
+| `listAgentKeys` | `GET /profile/agent-keys` | - | yes | yes | yes | yes |
+| `createAgentKey` | `POST /profile/agent-keys` | - | yes | yes | yes | yes |
+| `revokeAgentKey` | `DELETE /profile/agent-keys/{keyId}` | - | yes | yes | yes | yes |
 | `listProjects` | `GET /projects` | - | yes | yes | yes | yes |
 | `registerProject` | `POST /projects` | - | - | - | - | yes |
 | `getProject` | `GET /projects/{projectId}` | - | yes | yes | yes | yes |

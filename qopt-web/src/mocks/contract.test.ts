@@ -112,6 +112,37 @@ const cases: Case[] = [
     status: 200,
   },
   { operationId: 'updateProfile', path: '/profile', as: 'developer', body: { fullName: ' ' }, status: 422 },
+  {
+    operationId: 'createAgentKey',
+    path: '/profile/agent-keys',
+    as: 'developer',
+    body: { name: 'Claude Code', projectId: 1, scope: 'VERIFY' },
+    status: 201,
+  },
+  {
+    operationId: 'createAgentKey',
+    path: '/profile/agent-keys',
+    as: 'developer',
+    body: { name: 'Claude Code', projectId: 99, scope: 'READ' },
+    status: 422,
+  },
+  { operationId: 'listAgentKeys', path: '/profile/agent-keys', as: 'developer', status: 200 },
+  {
+    operationId: 'revokeAgentKey',
+    path: '/profile/agent-keys/1001',
+    as: 'developer',
+    status: 200,
+    before: [
+      {
+        operationId: 'createAgentKey',
+        path: '/profile/agent-keys',
+        as: 'developer',
+        body: { name: 'Cursor', projectId: 1, scope: 'READ' },
+        status: 201,
+      },
+    ],
+  },
+  { operationId: 'revokeAgentKey', path: '/profile/agent-keys/999', as: 'developer', status: 404 },
   // projects
   { operationId: 'listProjects', path: '/projects', as: 'developer', status: 200 },
   { operationId: 'listProjects', path: '/projects', as: null, status: 401 },

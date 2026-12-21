@@ -691,3 +691,24 @@ COMMENT ON COLUMN collector_contact.last_seen_at IS 'Last accepted batch, includ
 COMMENT ON COLUMN collector_contact.last_data_at IS 'Last accepted batch with at least one statement';
 COMMENT ON COLUMN collector_contact.previous_token_sha256 IS 'SHA-256 of the key replaced last; never accepted';
 COMMENT ON COLUMN collector_contact.rejected_count IS 'Requests with the replaced key since the last accepted batch';
+-- Personal keys of AI agents for the MCP endpoint (V31, ADR 0063)
+CREATE TABLE agent_key (
+    id           bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id      bigint       NOT NULL REFERENCES user_account (id) ON DELETE CASCADE,
+    project_id   bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    name         varchar(100) NOT NULL CHECK (btrim(name) <> ''),
+    scope        varchar(20)  NOT NULL CHECK (scope IN ('READ', 'VERIFY')),
+    key_sha256   bytea        NOT NULL CHECK (octet_length(key_sha256) = 32),
+    key_hint     char(4)      NOT NULL CHECK (key_hint ~ '^[A-Za-z0-9_-]{4}$'),
+    created_at   timestamptz  NOT NULL DEFAULT now(),
+    expires_at   timestamptz  NOT NULL,
+    last_used_at timestamptz,
+    revoked_at   timestamptz,
+    CONSTRAINT agent_key_sha256_uq UNIQUE (key_sha256),
+    CONSTRAINT agent_key_expiry_ck CHECK (expires_at > created_at)
+);
+CREATE INDEX agent_key_user_idx ON agent_key (user_id);
+CREATE INDEX agent_key_project_idx ON agent_key (project_id);
+COMMENT ON TABLE agent_key IS
+    'Personal key of an AI agent for the MCP endpoint (ADR 0063): one user, one project, READ or VERIFY';
+COMMENT ON COLUMN agent_key.key_sha256 IS 'SHA-256 digest of the key; the key itself is shown once and never stored';

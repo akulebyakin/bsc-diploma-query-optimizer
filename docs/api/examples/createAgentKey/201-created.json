@@ -1,0 +1,19 @@
+{
+  "summary" : "The key is shown once",
+  "value" : {
+    "key" : {
+      "id" : 1,
+      "name" : "Claude Code on my laptop",
+      "projectId" : 1,
+      "projectName" : "petclinic-demo",
+      "scope" : "VERIFY",
+      "hint" : "0000",
+      "status" : "ACTIVE",
+      "createdAt" : "2026-12-21T07:39:24.07753767Z",
+      "expiresAt" : "2027-03-21T07:39:24.07753767Z",
+      "lastUsedAt" : null,
+      "revokedAt" : null
+    },
+    "agentKey" : "qak_EXAMPLE-not-a-real-agent-key-00000000000"
+  }
+}

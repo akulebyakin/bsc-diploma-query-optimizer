@@ -9,7 +9,7 @@ the services come from migration V14 and are copied there).
 |---|---|---|---|---|
 | `app_admin` | yes | - | Flyway migrations, database administrator | Owns the database, the schema and every object; creates and changes structure. NOT a superuser, cannot create roles or databases. |
 | `app_write` | no (group) | `app_read` | - | No rights and no members since V18 (step B11). It was the group of the removed `qopt-platform`; it is still created because the applied migrations V4_1 to V12 grant to it. |
-| `app_read` | no (group) | - | - | Read all tables and views, except: users only through the masked view (`v_user_account_masked`) and the non-personal columns of `user_account`; projects without the token digest; assistant model settings without the encrypted key (V25). |
+| `app_read` | no (group) | - | - | Read all tables and views, except: users only through the masked view (`v_user_account_masked`) and the non-personal columns of `user_account`; projects without the token digest; assistant model settings without the encrypted key (V25); agent keys without the key digest (V31). |
 | `qopt_report` | yes | `app_read` | Support, reports, read-only tools | Rights of `app_read` only |
 | `svc_api` | no (group) | - | - | Rights of the API service (table below) |
 | `svc_ingest` | no (group) | - | - | Rights of the ingest service (table below) |
@@ -51,6 +51,7 @@ service has `TRUNCATE`, `TEMPORARY`, or rights on `audit_log` and `flyway_schema
 | `scenario_version` (V23) | read, insert | - | read |
 | `assistant_model_setting` (V25, ADR 0054) | read, insert, update, delete | - | - |
 | `collector_contact` (V26, ADR 0060) | read, insert, update of the replaced key and rejection columns | read, insert, update of the contact and rejection columns | - |
+| `agent_key` (V31, ADR 0063) | read, insert, update `revoked_at`, `last_used_at` | - | - |
 | Views, `mv_endpoint_daily_stats` | read | - | - |
 | Functions | `mask_email`, `mask_full_name`, `current_platform_user_id` (called inside the views) | - | `complete_analysis_run`, `refresh_endpoint_daily_stats` |
 
