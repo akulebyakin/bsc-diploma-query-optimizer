@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ProtocolRecordsTest {
@@ -36,5 +38,30 @@ class ProtocolRecordsTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new StatementEvent(null, null, 0, 1, "select 1", List.of(), null, 0, true))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void mappingReportCopiesItsCollectionsAndChecksNames() {
+        Map<String, String> settings = new HashMap<>(Map.of("hibernate.jdbc.batch_size", "20"));
+        MappingReport report = new MappingReport(Protocol.VERSION, "app", "v", 0, null, false, settings,
+                List.of(new MappingReport.EntityMapping("Owner", "o.Owner", "owners",
+                        MappingReport.IdGeneration.SEQUENCE, "owner_seq", 50, 0)),
+                List.of(new MappingReport.AssociationMapping("Owner", "pets",
+                        MappingReport.AssociationKind.ONE_TO_MANY, MappingReport.Fetch.LAZY, "pets", null, 0)));
+        settings.clear();
+        assertThat(report.settings()).hasSize(1);
+        assertThat(report.associations().get(0).collection()).isTrue();
+        assertThat(new MappingReport.AssociationMapping("Pet", "owner", MappingReport.AssociationKind.MANY_TO_ONE,
+                MappingReport.Fetch.EAGER, "owners", null, 0).collection()).isFalse();
+        assertThat(MappingReport.SETTINGS).contains("hibernate.jdbc.batch_size")
+                .noneMatch(key -> key.contains("password") || key.contains("url"));
+        assertThatThrownBy(() -> new MappingReport(1, null, "v", 0, null, false, Map.of(), List.of(),
+                List.of())).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new MappingReport.EntityMapping("E", "c", null, MappingReport.IdGeneration.OTHER,
+                null, 0, 0)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new MappingReport.AssociationMapping("E", "a",
+                MappingReport.AssociationKind.MANY_TO_MANY, null, "t", null, 0))
+                .isInstanceOf(NullPointerException.class);
+        assertThat(MappingReport.IdGeneration.values()).hasSize(6);
     }
 }

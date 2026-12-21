@@ -15,6 +15,7 @@ import java.util.TreeSet;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -88,6 +89,17 @@ public class IngestRepository {
                     ps.setBoolean(11, s.success());
                 });
         return batchId;
+    }
+
+    /** Stores a validated mapping report (ADR 0064) as received and returns its id. */
+    public long storeMapping(long projectId, MappingReport report, Instant receivedAt) {
+        return Objects.requireNonNull(jdbc.queryForObject("""
+                INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,
+                                            orm_version, entity_count, report)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb) RETURNING id""", Long.class,
+                projectId, Timestamp.from(receivedAt), new Timestamp(report.sentAtEpochMillis()), report.appName(),
+                report.collectorVersion(), report.ormVersion(), report.entities().size(),
+                json.writeValueAsString(report)), "the insert into mapping_report returned no id");
     }
 
     private Map<String, Long> endpointIds(long projectId, List<StatementEvent> statements) {

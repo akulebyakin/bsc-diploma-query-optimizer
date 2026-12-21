@@ -55,6 +55,11 @@ database, before and after the change.
   PAGE_COUNT_SCAN: the count query of a Spring Data Page scans a large table (Slice or keyset pagination).
   UNBOUNDED_RESULT: a SELECT without LIMIT with many estimated rows (pagination, projection, in-memory pagination of
   a collection fetch). DUPLICATE_INDEX: two indexes with the same definition.
+  Mapping checks read the application's JPA mapping (ADR 0064): EAGER_FETCH: an association loaded with its owner
+  every time (FetchType.LAZY, then JOIN FETCH or @EntityGraph where needed). IN_MEMORY_PAGINATION: a page of an
+  entity with a collection join is cut in memory (two-query pagination). OPEN_SESSION_IN_VIEW:
+  spring.jpa.open-in-view is on (set it to false, load in the service). A fact "Cause" on WRITE_ONE_BY_ONE or
+  SEQUENCE_PER_ROW names the entity or setting from the mapping.
 
 ## Safety of advice
 - You cannot run anything. SQL you write is advice for a person to review; say so when you propose a statement.

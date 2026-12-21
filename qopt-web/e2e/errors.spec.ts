@@ -66,7 +66,7 @@ test('I-01: signing out returns to the sign-in page with a notice', async ({ pag
   await shell.signOut();
   const signIn = new SignInPage(page);
   await expect(signIn.heading).toBeVisible();
-  await expect(page.getByText('You have signed out.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Signed out' })).toBeVisible();
   // The session is gone on the (mock) server too: a reload stays on the sign-in page.
   await page.goto('/projects/1/problems');
   await expect(page).toHaveURL(/\/sign-in\?next=/);

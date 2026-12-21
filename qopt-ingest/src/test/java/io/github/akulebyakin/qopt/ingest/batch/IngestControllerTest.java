@@ -22,6 +22,7 @@ import io.github.akulebyakin.qopt.ingest.config.IngestProperties;
 import io.github.akulebyakin.qopt.ingest.config.SecurityConfig;
 import io.github.akulebyakin.qopt.ingest.key.ProjectKeyService;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -72,6 +73,7 @@ class IngestControllerTest {
         when(keys.authenticate(any())).thenReturn(OptionalLong.empty());
         when(keys.authenticate(TOKEN)).thenReturn(OptionalLong.of(7));
         when(ingest.store(anyLong(), any())).thenReturn(42L);
+        when(ingest.storeMapping(anyLong(), any())).thenReturn(9L);
     }
 
     private MockHttpServletRequestBuilder ingest(String body) {
@@ -261,5 +263,45 @@ class IngestControllerTest {
                 .doesNotContain("owners o1_0")
                 .doesNotContain("qoptSecretMarker")
                 .doesNotContain(TOKEN);
+    }
+
+    private MockHttpServletRequestBuilder mapping(String body) {
+        return post(Protocol.MAPPING_PATH).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Bearer " + TOKEN);
+    }
+
+    @Test
+    void mappingReportIsStoredForTheTokensProject() throws Exception {
+        mvc.perform(mapping(json.writeValueAsString(TestBatches.mappingReport())))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.reportId").value(9))
+                .andExpect(jsonPath("$.entities").value(1));
+        ArgumentCaptor<MappingReport> stored = ArgumentCaptor.forClass(MappingReport.class);
+        verify(ingest).storeMapping(eq(7L), stored.capture());
+        assertThat(stored.getValue()).isEqualTo(TestBatches.mappingReport());
+        verify(ingest, never()).store(anyLong(), any());
+    }
+
+    @Test
+    void mappingReportWithASettingOutsideTheListIsRejected() throws Exception {
+        String body = json.writeValueAsString(TestBatches.mappingReport())
+                .replace("hibernate.jdbc.batch_size", "hibernate.connection.password");
+        mvc.perform(mapping(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("settings has a key outside MappingReport.SETTINGS"));
+        verify(ingest, never()).storeMapping(anyLong(), any());
+    }
+
+    @Test
+    void mappingReportWithAnUnknownFieldOrNoTokenIsRefused() throws Exception {
+        String body = json.writeValueAsString(TestBatches.mappingReport());
+        mvc.perform(mapping(body.replaceFirst("\\{", "{\"password\":\"x\",")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("malformed JSON or contract violation"));
+        mvc.perform(post(Protocol.MAPPING_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(mapping("null")).andExpect(status().isBadRequest());
+        mvc.perform(mapping("x".repeat(17 * 1024))).andExpect(status().isBadRequest());
+        verify(ingest, never()).storeMapping(anyLong(), any());
     }
 }

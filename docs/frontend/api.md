@@ -23,7 +23,7 @@ yet are named in the test with their reason (`notInContractYet`; empty since B1)
   `SESSION` cookie; requests use `credentials: same-origin`. State-changing requests carry `X-XSRF-TOKEN` read from
   the `XSRF-TOKEN` cookie. No token or password is stored by the client or written in the code.
   - Sign in: SCR-01 (`/sign-in`) keeps the page asked for (`next`, also in `sessionStorage` for the round trip) and
-    "Continue to sign in" loads `/oauth2/authorization/keycloak`. Back in the application, the guest guard opens the
+    "Sign in" loads `/oauth2/authorization/keycloak`. Back in the application, the guest guard opens the
     saved page. A refusal by the platform comes back as `/sign-in?error=ACCOUNT_DEACTIVATED` (ERR-02).
   - Sign out: the account menu submits a hidden form `POST /logout` with the CSRF token in `_csrf`; after the reload
     SCR-01 shows I-01.

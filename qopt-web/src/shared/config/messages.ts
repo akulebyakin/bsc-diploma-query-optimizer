@@ -54,8 +54,8 @@ export const ERR = {
 } as const;
 
 export const I = {
-  I01: 'You have signed out.',
-  I02: 'Your session has ended. Sign in again to continue where you left off.',
+  I01: 'Signed out',
+  I02: 'Session expired',
   I03: 'Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies.',
   I04: 'No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector.',
   I05: (reason: string) =>

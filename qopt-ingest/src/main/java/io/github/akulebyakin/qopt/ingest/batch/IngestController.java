@@ -10,6 +10,7 @@ import io.github.akulebyakin.qopt.ingest.batch.IngestMetrics.Result;
 import io.github.akulebyakin.qopt.ingest.config.IngestProperties;
 import io.github.akulebyakin.qopt.ingest.key.ProjectPrincipal;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -41,31 +42,42 @@ class IngestController {
     private final IngestMetrics metrics;
     private final BatchValidator validator;
     private final ObjectReader reader;
+    private final ObjectReader mappingReader;
     private final int maxBodyBytes;
 
     IngestController(IngestService ingest, IngestMetrics metrics, JsonMapper json, IngestProperties properties) {
         this.ingest = ingest;
         this.metrics = metrics;
         this.validator = new BatchValidator(properties.maxStatements());
-        this.reader = json.readerFor(EventBatch.class)
-                .with(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-                // a field outside the contract may carry a value (NFR4); reject it instead of dropping it silently
-                .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        this.reader = strict(json.readerFor(EventBatch.class));
+        this.mappingReader = strict(json.readerFor(MappingReport.class));
         this.maxBodyBytes = (int) properties.maxBodySize().toBytes();
     }
 
-    @PostMapping(path = Protocol.INGEST_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Map<String, Object>> ingest(@AuthenticationPrincipal ProjectPrincipal project,
-                                               HttpServletRequest request) throws IOException {
+    private static ObjectReader strict(ObjectReader reader) {
+        return reader.with(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                // a field outside the contract may carry a value (NFR4); reject it instead of dropping it silently
+                .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    }
+
+    /** The body, or null if it is larger than the limit. */
+    private byte[] body(HttpServletRequest request) throws IOException {
         if (request.getContentLengthLong() > maxBodyBytes) {
-            return reject(project, "request body larger than " + maxBodyBytes + " bytes");
+            return null;
         }
         byte[] body;
         try (InputStream in = request.getInputStream()) {
             body = in.readNBytes(maxBodyBytes + 1);
         }
-        if (body.length > maxBodyBytes) {
+        return body.length > maxBodyBytes ? null : body;
+    }
+
+    @PostMapping(path = Protocol.INGEST_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Map<String, Object>> ingest(@AuthenticationPrincipal ProjectPrincipal project,
+                                               HttpServletRequest request) throws IOException {
+        byte[] body = body(request);
+        if (body == null) {
             return reject(project, "request body larger than " + maxBodyBytes + " bytes");
         }
 
@@ -101,6 +113,41 @@ class IngestController {
                 project.projectId(), batchId, batch.statements().size(), batch.droppedEvents());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Map.of("batchId", batchId, "statements", batch.statements().size()));
+    }
+
+    /**
+     * The JPA mapping of the application (ADR 0064), sent once after start. Same authentication, size limit and
+     * strict parsing as a batch; only names and the fixed settings are stored, and nothing is logged but counts.
+     */
+    @PostMapping(path = Protocol.MAPPING_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Map<String, Object>> mapping(@AuthenticationPrincipal ProjectPrincipal project,
+                                                HttpServletRequest request) throws IOException {
+        byte[] body = body(request);
+        if (body == null) {
+            return reject(project, "request body larger than " + maxBodyBytes + " bytes");
+        }
+        MappingReport report;
+        try {
+            report = mappingReader.readValue(body);
+        } catch (JacksonException e) {
+            metrics.refused(Result.REJECTED);
+            log.info("Mapping report rejected: project={} malformed JSON ({})", project.projectId(),
+                    e.getClass().getSimpleName());
+            return ResponseEntity.badRequest().body(Map.of("error", "malformed JSON or contract violation"));
+        }
+        if (report == null) {
+            return reject(project, "empty report");
+        }
+        try {
+            validator.validate(report);
+        } catch (InvalidBatchException e) {
+            return reject(project, e.getMessage());
+        }
+        long reportId = ingest.storeMapping(project.projectId(), report);
+        log.info("Mapping report stored: project={} report={} entities={} associations={}", project.projectId(),
+                reportId, report.entities().size(), report.associations().size());
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(Map.of("reportId", reportId, "entities", report.entities().size()));
     }
 
     /**

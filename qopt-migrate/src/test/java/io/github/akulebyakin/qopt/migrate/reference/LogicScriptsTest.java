@@ -96,7 +96,7 @@ class LogicScriptsTest {
      * statements on {@code app_write}, which V18 takes back (step B11), then the grants of V14 (service roles), V15
      * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034),
      * V22 (assistant answers), V23 (scenario versions), V24 (problem facts, ADR 0050), V25 (assistant model
-     * settings, ADR 0054) and V26 (collector contact, ADR 0060), in this order.
+     * settings, ADR 0054), V26 (collector contact, ADR 0060) and V27 (mapping reports, ADR 0064), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -108,7 +108,7 @@ class LogicScriptsTest {
                 parts("V20__one_index_recommendation_per_ddl.sql").grants(),
                 parts("V22__assistant_answers.sql").grants(), parts("V23__scenario_versions.sql").grants(),
                 parts("V24__problem_facts.sql").grants(), parts("V25__assistant_model_settings.sql").grants(),
-                parts("V26__collector_contact.sql").grants());
+                parts("V26__collector_contact.sql").grants(), parts("V27__mapping_report.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

@@ -16,6 +16,9 @@ public class QoptProperties {
     /** Turns collection on; off by default. */
     private boolean enabled = false;
 
+    /** Sends the JPA mapping report once after start (ADR 0064). */
+    private boolean mappingReport = true;
+
     /** Project token issued by the platform. */
     private String token;
 
@@ -52,6 +55,14 @@ public class QoptProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isMappingReport() {
+        return mappingReport;
+    }
+
+    public void setMappingReport(boolean mappingReport) {
+        this.mappingReport = mappingReport;
     }
 
     public String getToken() {

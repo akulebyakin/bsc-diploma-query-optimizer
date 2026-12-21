@@ -13,7 +13,7 @@ export type Account = keyof typeof accounts;
 export const DEMO_PASSWORD = 'demo';
 
 /**
- * SCR-01 Sign in and, behind "Continue to sign in", the demo stand-in for the Keycloak login page (ADR 0019): the
+ * SCR-01 Sign in and, behind "Sign in", the demo stand-in for the Keycloak login page (ADR 0019): the
  * end-to-end tests run on the demo build, where the e-mail and password are entered on /demo-sign-in.
  */
 export class SignInPage {
@@ -26,8 +26,8 @@ export class SignInPage {
   readonly alert: Locator;
 
   constructor(readonly page: Page) {
-    this.heading = page.getByRole('heading', { level: 1, name: 'Sign in' });
-    this.continue = page.getByRole('link', { name: 'Continue to sign in' });
+    this.heading = page.getByRole('heading', { level: 1, name: 'Query Optimizer' });
+    this.continue = page.getByRole('link', { name: 'Sign in' });
     this.demoHeading = page.getByRole('heading', { level: 1, name: 'Demo sign-in' });
     this.email = page.getByLabel('E-mail address');
     this.password = page.getByLabel('Password', { exact: true });

@@ -34,6 +34,19 @@ export const problemTypes: Record<
     icon: 'arrow-down',
   },
   DUPLICATE_INDEX: { label: 'Duplicate index', long: 'Duplicate index', tone: 'info', icon: 'database' },
+  EAGER_FETCH: { label: 'Eager load', long: 'Association always loaded', tone: 'nplusone', icon: 'repeat' },
+  IN_MEMORY_PAGINATION: {
+    label: 'Page in memory',
+    long: 'Page cut in memory',
+    tone: 'fullscan',
+    icon: 'table',
+  },
+  OPEN_SESSION_IN_VIEW: {
+    label: 'Open in view',
+    long: 'Open Session in View',
+    tone: 'info',
+    icon: 'database',
+  },
 };
 
 /** Every problem type, in the order the filter lists them. */

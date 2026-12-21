@@ -7,10 +7,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class JsonWriterTest {
@@ -77,5 +79,31 @@ class JsonWriterTest {
         assertThat(root.get("statements").get(0).get("endpoint").asText()).isEqualTo("GET /a\"b");
         assertThat(json).doesNotContain("\n").doesNotContain("\u0001").doesNotContain("\u2028")
                 .contains("\\u0001").contains("\\u2028");
+    }
+
+    @Test
+    void writesTheMappingReport() throws Exception {
+        MappingReport report = new MappingReport(Protocol.VERSION, "petclinic", "0.1.0", 5L, "Hibernate 6.6.53.Final",
+                true, Map.of("hibernate.jdbc.batch_size", "20"),
+                List.of(new MappingReport.EntityMapping("Owner", "org.example.Owner", "owners",
+                        MappingReport.IdGeneration.IDENTITY, null, 0, 0)),
+                List.of(new MappingReport.AssociationMapping("Owner", "pets", MappingReport.AssociationKind.ONE_TO_MANY,
+                        MappingReport.Fetch.EAGER, "pets", null, 10)));
+
+        JsonNode json = MAPPER.readTree(JsonWriter.write(report));
+
+        assertThat(json.get("ormVersion").asText()).isEqualTo("Hibernate 6.6.53.Final");
+        assertThat(json.get("openInView").asBoolean()).isTrue();
+        assertThat(json.get("settings").get("hibernate.jdbc.batch_size").asText()).isEqualTo("20");
+        JsonNode e = json.get("entities").get(0);
+        assertThat(e.get("table").asText()).isEqualTo("owners");
+        assertThat(e.get("idGeneration").asText()).isEqualTo("IDENTITY");
+        assertThat(e.get("sequence").isNull()).isTrue();
+        JsonNode a = json.get("associations").get(0);
+        assertThat(a.get("kind").asText()).isEqualTo("ONE_TO_MANY");
+        assertThat(a.get("fetch").asText()).isEqualTo("EAGER");
+        assertThat(a.get("joinTable").isNull()).isTrue();
+        assertThat(a.get("batchSize").asInt()).isEqualTo(10);
+        assertThat(MAPPER.treeToValue(json, MappingReport.class)).isEqualTo(report);
     }
 }
