@@ -1,0 +1,87 @@
+.overview {
+  container: overview / inline-size;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-12);
+}
+
+.none {
+  color: var(--color-text-muted);
+}
+
+.fixes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fix {
+  min-height: 1.5rem;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.625rem;
+  font: var(--type-caption);
+  text-decoration: none;
+}
+
+.fixName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-secondary);
+}
+
+.fix:hover .fixName {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+.fixValue {
+  text-align: right;
+  font: 500 0.75rem/1rem var(--font-mono);
+}
+
+@media (--touch) {
+  .fix {
+    min-height: var(--size-target-min);
+  }
+}
+
+/* Phone (ADR 0061, mockup "phone Problems"): small tiles, two to a row; the fixes stay on the Suggestions page. */
+@container overview (width < 36rem) {
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--spacing-8);
+  }
+
+  .verified {
+    display: none;
+  }
+
+  .open {
+    gap: var(--spacing-8);
+    padding: var(--spacing-12);
+  }
+
+  .open > :first-child > :not(h2),
+  .open ul {
+    display: none;
+  }
+
+  .open h2 {
+    font: var(--type-caption);
+  }
+
+  .open > :nth-child(2) {
+    font-size: 1.625rem;
+    line-height: 1.75rem;
+  }
+}

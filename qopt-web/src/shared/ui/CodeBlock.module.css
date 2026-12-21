@@ -44,3 +44,40 @@
   color: var(--color-danger-text);
   background: var(--color-danger-bg);
 }
+
+/* Refreshed query card (ADR 0061): no label, "Copy" alone on a row above the code, so scrolled code never runs under it. */
+.bare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  background: transparent;
+}
+
+.bare .head {
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.bare .pre {
+  padding: 0;
+  font: 400 0.75rem/1.25rem var(--font-mono);
+}
+
+/* The code scrolls sideways, so it is a focus stop and a touch target of its own. */
+@media (--touch) {
+  .bare .pre {
+    min-height: var(--size-target-min);
+  }
+}
+
+.keyword {
+  color: var(--color-type-fullscan-text);
+}
+
+.param {
+  color: var(--color-warning-text);
+}
+
+.annotation {
+  color: var(--color-type-nplusone-text);
+}

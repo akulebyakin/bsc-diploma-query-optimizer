@@ -46,11 +46,12 @@ export function PageHeader({ title, subtitle, info, breadcrumbs, actions, meta }
             <h1 tabIndex={-1} data-page-title>
               {title}
             </h1>
+            {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
             {info ? <InfoTip>{info}</InfoTip> : null}
             {meta}
           </div>
         ) : null}
-        {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+        {subtitle && !title ? <p className={styles.subtitle}>{subtitle}</p> : null}
       </div>
       {actions ? <div className={styles.actions}>{actions}</div> : null}
     </header>
