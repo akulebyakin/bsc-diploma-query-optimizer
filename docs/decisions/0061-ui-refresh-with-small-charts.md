@@ -28,8 +28,7 @@ Shared parts: `StatTile`, `SegmentBar`, `Meter` and `toneColor` in `shared/ui`; 
 Kept on purpose: the Period filter, the three offered questions under "Explain with AI assistant", icons in chips (D6),
 "Verify again" on a tested suggestion (quiet button under the speedup).
 
-Next change (needs the API): hourly queries chart and per-row sparkline (`ProblemSummary`), before and after
-medians with a speedup column and "Why it failed" (`VerificationSummary`, `SuggestionSummary`).
+Charts that need new API fields (queries chart, sparklines, before→after, speedup column): ADR 0062.
 
 ## Consequences
 - More signal per screen without more text; the pages make no new requests (the menu reuses the page queries).

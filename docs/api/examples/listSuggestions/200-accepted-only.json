@@ -10,8 +10,10 @@
       "title" : "Index on owners(last_name) for prefix search",
       "verdict" : "IMPROVES",
       "speedup" : 8.123476848090982,
+      "beforeMedianMs" : 97.4,
+      "afterMedianMs" : 11.75,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2026-11-27T18:25:23.461083Z",
+      "lastTestedAt" : "2027-01-14T14:26:21.466339Z",
       "problemIds" : [ 1 ]
     } ],
     "page" : {

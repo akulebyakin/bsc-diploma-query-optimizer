@@ -10,6 +10,8 @@
       "title" : "Generated, unverified: limit the order list to the latest 50 rows",
       "verdict" : null,
       "speedup" : null,
+      "beforeMedianMs" : null,
+      "afterMedianMs" : null,
       "lastVerificationId" : null,
       "lastTestedAt" : null,
       "problemIds" : [ 4 ]
@@ -22,6 +24,8 @@
       "title" : "Fetch order items together with orders",
       "verdict" : null,
       "speedup" : null,
+      "beforeMedianMs" : null,
+      "afterMedianMs" : null,
       "lastVerificationId" : 3,
       "lastTestedAt" : null,
       "problemIds" : [ 5 ]
@@ -34,6 +38,8 @@
       "title" : "Index on orders(customer_id, created_at)",
       "verdict" : null,
       "speedup" : null,
+      "beforeMedianMs" : null,
+      "afterMedianMs" : null,
       "lastVerificationId" : 5,
       "lastTestedAt" : null,
       "problemIds" : [ 4 ]

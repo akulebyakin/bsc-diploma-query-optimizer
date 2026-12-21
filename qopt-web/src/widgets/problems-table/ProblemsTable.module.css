@@ -16,6 +16,18 @@
   font: var(--type-body-strong);
 }
 
+/* Calls with the sparkline of the period before them (ADR 0062). */
+.calls {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.625rem;
+}
+
+.callsValue {
+  min-width: 2.75rem;
+}
+
 .placeSub {
   display: none;
 }
@@ -32,6 +44,10 @@
 
   .placeSub {
     display: block;
+  }
+
+  .spark {
+    display: none;
   }
 }
 

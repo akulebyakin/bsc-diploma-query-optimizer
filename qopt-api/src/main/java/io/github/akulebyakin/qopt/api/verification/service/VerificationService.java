@@ -299,8 +299,16 @@ public class VerificationService {
     }
 
     static VerificationListItem listItem(VerificationListRow r) {
+        boolean judged = r.verdict() != null;
         return new VerificationListItem(r.id(), r.recommendationId(), r.suggestionTitle(), r.status(), r.verdict(),
-                r.requestedBy(), r.requestedAt(), durationSeconds(r.startedAt(), r.finishedAt()));
+                r.requestedBy(), r.requestedAt(), durationSeconds(r.startedAt(), r.finishedAt()),
+                judged ? millis(r.beforeMedianNs()) : null, judged ? millis(r.afterMedianNs()) : null,
+                judged ? r.speedup() : null);
+    }
+
+    /** Nanoseconds as milliseconds; null stays null. */
+    static Double millis(Double nanos) {
+        return nanos == null ? null : nanos / 1_000_000d;
     }
 
     /** Seconds from start to end, rounded; null until both are known. */

@@ -30,7 +30,8 @@ final class ProblemMapper {
 
     static ProblemSummary toSummary(ProblemItem item) {
         return new ProblemSummary(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
-                item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt());
+                item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
+                item.activity());
     }
 
     /** The problem with the suggestions the suggestion feature mapped. */
@@ -38,7 +39,7 @@ final class ProblemMapper {
         ProblemItem item = details.summary();
         return new ProblemDetail(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
                 item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
-                details.projectId(), details.query(), details.readQuery(), details.callPath(),
+                item.activity(), details.projectId(), details.query(), details.readQuery(), details.callPath(),
                 toEvidence(details.nPlusOne()), toEvidence(details.fullScan()),
                 details.facts().stream().map(f -> new ProblemFact(f.name(), f.label(), f.value(), f.unit())).toList(),
                 suggestions,

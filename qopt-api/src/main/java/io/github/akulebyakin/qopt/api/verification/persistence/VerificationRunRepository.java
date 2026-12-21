@@ -42,11 +42,12 @@ public interface VerificationRunRepository extends Repository<VerificationRunEnt
     @Query(value = """
             select new io.github.akulebyakin.qopt.api.verification.persistence.VerificationListRow(
                 v.id, r.id, r.summary, v.status, d.verdict, u.fullNameMasked, v.requestedAt, v.startedAt,
-                v.finishedAt)
+                v.finishedAt, sv.beforeMedianNs, sv.afterMedianNs, sv.speedup)
             from VerificationRunEntity v
             join v.recommendation r
             left join UserAccountMaskedView u on u.id = v.requestedBy.id
             left join VerificationVerdictEntity d on d.verificationRunId = v.id
+            left join VerificationSummaryView sv on sv.verificationRunId = v.id
             where v.projectId = :projectId
             order by v.requestedAt desc, v.id desc""",
             countQuery = "select count(v) from VerificationRunEntity v where v.projectId = :projectId")

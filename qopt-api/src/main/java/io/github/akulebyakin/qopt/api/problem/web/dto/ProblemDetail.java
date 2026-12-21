@@ -32,6 +32,8 @@ public record ProblemDetail(
         double shareOfTime,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
+                schema = @Schema(minimum = "0")) List<Integer> activity,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long projectId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Normalized SQL without values")
         String query,
@@ -47,6 +49,7 @@ public record ProblemDetail(
         @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace) {
 
     public ProblemDetail {
+        activity = List.copyOf(activity);
         callPath = List.copyOf(callPath);
         facts = List.copyOf(facts);
         suggestions = List.copyOf(suggestions);

@@ -88,3 +88,66 @@
   height: 0.5rem;
   border-radius: 0.25rem;
 }
+
+.sparkline {
+  flex: none;
+  vertical-align: middle;
+}
+
+.area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.areaSvg {
+  display: block;
+  width: 100%;
+}
+
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  font: 400 0.6875rem/1rem var(--font-mono);
+  color: var(--color-text-muted);
+}
+
+/* Before and after on one line (ADR 0062). */
+.dumbbell {
+  position: relative;
+  display: block;
+  height: 1.25rem;
+}
+
+.dumbbellTrack {
+  position: absolute;
+  inset: 0.5625rem 0 auto;
+  height: 1px;
+  background: var(--color-chart-track);
+}
+
+.dumbbellBar {
+  position: absolute;
+  top: 0.5rem;
+  height: 0.1875rem;
+  border-radius: 0.125rem;
+}
+
+.dumbbellDot {
+  position: absolute;
+  top: 0.25rem;
+  width: 0.6875rem;
+  height: 0.6875rem;
+  margin-left: -0.34375rem;
+  border: 2px solid var(--color-bg-surface);
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow: 0 0 var(--glow-dot-blur, 0) currentcolor;
+}
+
+.dumbbellBefore {
+  background: var(--color-chart-before);
+  box-shadow: none;
+}

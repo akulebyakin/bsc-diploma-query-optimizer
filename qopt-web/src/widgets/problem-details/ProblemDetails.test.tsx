@@ -18,6 +18,7 @@ const chatty: ProblemDetail = {
   shareOfTime: 0.3,
   totalDurationMs: 1200,
   lastDetectedAt: '2026-12-16T10:00:00Z',
+  activity: [],
   query: 'select o.id from owners o where o.last_name like ?',
   isReadQuery: true,
   callPath: ['OwnerController.processFindForm()'],

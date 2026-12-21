@@ -22,6 +22,8 @@ public record SuggestionSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
         @Schema(ref = "#/components/schemas/NullableVerdict") VerdictCode verdict,
         @Schema(types = {"number", "null"}) Double speedup,
+        @Schema(types = {"number", "null"}) Double beforeMedianMs,
+        @Schema(types = {"number", "null"}) Double afterMedianMs,
         @Schema(types = {"integer", "null"}, format = "int64") Long lastVerificationId,
         @Schema(types = {"string", "null"}, format = "date-time") Instant lastTestedAt,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED,

@@ -90,8 +90,10 @@ class SuggestionSearchImpl implements SuggestionSearch {
             return List.of();
         }
         return entityManager.createQuery("select new " + FinishedVerification.class.getName()
-                        + "(x.recommendation.id, x.id, x.finishedAt, d.verdict, d.ratio)"
+                        + "(x.recommendation.id, x.id, x.finishedAt, d.verdict, d.ratio, sv.beforeMedianNs,"
+                        + " sv.afterMedianNs)"
                         + " from VerificationVerdictEntity d join d.run x"
+                        + " left join VerificationSummaryView sv on sv.verificationRunId = x.id"
                         + " where x.recommendation.id in :ids and x.status = :done"
                         + " order by x.finishedAt desc, x.id desc", FinishedVerification.class)
                 .setParameter("ids", recommendationIds)

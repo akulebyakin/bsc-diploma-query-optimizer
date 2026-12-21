@@ -18,5 +18,6 @@ export { InlineError } from './InlineError';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
 export { ActionBar } from './ActionBar';
 export { InfoTip } from './InfoTip';
-export { Meter, SegmentBar, StatTile, type Segment } from './charts';
+export { AreaChart, Dumbbell, Meter, SegmentBar, Sparkline, StatTile, type Segment } from './charts';
+export { linePath } from './chart-path';
 export { toneColor } from './tone-color';

@@ -143,8 +143,15 @@ public class SuggestionService {
                 overview.getKind(), overview.getStatus(), overview.getSummary(),
                 finished == null ? null : finished.verdict(),
                 finished == null || finished.ratio() <= 0 ? null : 1 / finished.ratio(),
+                finished == null ? null : millis(finished.beforeMedianNs()),
+                finished == null ? null : millis(finished.afterMedianNs()),
                 overview.getVerificationRunId(), finished == null ? null : finished.finishedAt(), problemIds,
                 overview.getMergedIntoId());
+    }
+
+    /** Nanoseconds as milliseconds; null stays null. */
+    static Double millis(Double nanos) {
+        return nanos == null ? null : nanos / 1_000_000d;
     }
 
     private static List<Long> ids(List<SuggestionRow> rows) {

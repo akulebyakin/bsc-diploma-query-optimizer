@@ -62,7 +62,8 @@ final class VerificationMapper {
 
     static VerificationSummaryInfo toInfo(VerificationListItem i) {
         return new VerificationSummaryInfo(i.id(), i.suggestionId(), i.suggestionTitle(), i.status(), i.verdict(),
-                i.requestedBy(), i.requestedAt(), i.durationSeconds());
+                i.requestedBy(), i.requestedAt(), i.durationSeconds(), i.beforeMedianMs(), i.afterMedianMs(),
+                i.speedup());
     }
 
     static VerificationResultInfo toInfo(VerificationResultView r) {

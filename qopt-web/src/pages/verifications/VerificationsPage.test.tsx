@@ -16,7 +16,7 @@ describe('VerificationsPage (SCR-11)', () => {
     const titles = within(table)
       .getAllByRole('row')
       .slice(1)
-      .map((r) => within(r).getByRole('link').textContent);
+      .map((r) => within(r).getAllByRole('link')[0]?.textContent);
     const expected = db.verifications
       .filter((v) => v.projectId === 1)
       .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
@@ -25,6 +25,20 @@ describe('VerificationsPage (SCR-11)', () => {
     const improves = db.verifications.filter((v) => v.projectId === 1 && v.verdict === 'IMPROVES').length;
     const tiles = screen.getByRole('list', { name: 'Verifications by result' });
     expect(within(tiles).getByText('Improves').previousSibling).toHaveTextContent(String(improves));
+  });
+
+  it('shows the typical duration before and after, the speedup, and why a failed one failed (ADR 0062)', async () => {
+    renderApp('/projects/1/verifications', { as: 'developer@example.org' });
+    const improved = (await screen.findByRole('link', { name: 'Load visits in batches' })).closest('tr')!;
+    expect(
+      within(improved).getByRole('img', { name: 'Typical duration 14.2 ms before, 3.1 ms after' }),
+    ).toBeInTheDocument();
+    expect(within(improved).getByText('4.6×')).toBeInTheDocument();
+    const failed = screen.getByRole('link', { name: 'Fetch visits with a join' }).closest('tr')!;
+    expect(within(failed).getByRole('link', { name: 'Why it failed' })).toHaveAttribute(
+      'href',
+      '/projects/1/verifications/305',
+    );
   });
 
   it('opens a verification when its row is clicked', async () => {
