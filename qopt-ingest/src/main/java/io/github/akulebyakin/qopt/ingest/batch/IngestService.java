@@ -5,6 +5,7 @@ import java.time.Instant;
 
 import io.github.akulebyakin.qopt.ingest.contact.CollectorContactRepository;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,12 @@ public class IngestService {
         this.contacts = contacts;
         this.events = events;
         this.clock = clock;
+    }
+
+    /** Stores a mapping report (ADR 0064) and returns its id; no event, the worker reads it at analysis time. */
+    @Transactional
+    public long storeMapping(long projectId, MappingReport report) {
+        return repository.storeMapping(projectId, report, clock.instant());
     }
 
     /** Records a heartbeat: an accepted batch without statements. No batch row, no event. */

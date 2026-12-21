@@ -119,6 +119,9 @@ GRANT SELECT, INSERT, UPDATE (last_seen_at, last_data_at, last_rejected_at, reje
     ON collector_contact TO svc_ingest;
 GRANT SELECT, INSERT, UPDATE (previous_token_sha256, previous_token_hint, last_rejected_at, rejected_count)
     ON collector_contact TO svc_api;
+GRANT SELECT, INSERT ON mapping_report TO svc_ingest;
+GRANT SELECT ON mapping_report TO svc_worker;
+
 -- personal keys of AI agents, digest hidden from app_read; revoked, never deleted (V28, ADR 0063)
 REVOKE SELECT ON agent_key FROM app_read;
 GRANT SELECT (id, user_id, project_id, name, scope, key_hint, created_at, expires_at, last_used_at, revoked_at)

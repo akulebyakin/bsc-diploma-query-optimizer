@@ -19,14 +19,18 @@ import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.replay.params.ColumnInference;
 import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
@@ -70,6 +74,8 @@ public class AnalysisRepository {
     private final JdbcTemplate jdbc;
     private final JdbcTemplate streaming;
     private final TransactionTemplate readOnly;
+    private static final Logger log = LoggerFactory.getLogger(AnalysisRepository.class);
+
     private final JsonMapper json;
 
     public AnalysisRepository(JdbcTemplate jdbc, PlatformTransactionManager transactions, JsonMapper json) {
@@ -84,6 +90,23 @@ public class AnalysisRepository {
     /** One fingerprint of one endpoint with its statistics, a sample statement and its most frequent code location. */
     public record FingerprintGroup(String fingerprint, String endpoint, String sql, long calls, long durationNanos,
                                    StatementRow.Location location) {
+    }
+
+    /** Newest mapping report of the project (ADR 0064); empty if there is none or it cannot be read. */
+    public Optional<MappingReport> latestMapping(long projectId) {
+        List<String> rows = jdbc.queryForList("""
+                SELECT report::text FROM mapping_report WHERE project_id = ?
+                ORDER BY received_at DESC, id DESC LIMIT 1""", String.class, projectId);
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(json.readValue(rows.get(0), MappingReport.class));
+        } catch (JacksonException e) {
+            log.warn("Mapping report of project={} not readable ({}); mapping checks skipped", projectId,
+                    e.getClass().getSimpleName());
+            return Optional.empty();
+        }
     }
 
     public boolean projectExists(long projectId) {

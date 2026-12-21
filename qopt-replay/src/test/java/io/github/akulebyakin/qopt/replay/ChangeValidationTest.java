@@ -47,6 +47,20 @@ class ChangeValidationTest {
     }
 
     @Test
+    void aSecondStatementAfterASelectIsRefused() {
+        FocusedStatement chained = new FocusedStatement(
+                "select * from owners o where o.id = ?; copy owners to program 'true'", List.of());
+        assertThatThrownBy(() -> new IndexChange("create index on owners (id)", List.of(chained)))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("only a single statement");
+        assertThatThrownBy(() -> new NPlusOneChange(OWNERS, "id", CHILD + "; select 1",
+                "select v.id from visits v where v.pet_id in (?)", BatchForm.IN_LIST))
+                .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("only a single statement");
+        FocusedStatement trailing = new FocusedStatement("select * from owners o where o.id = ? ;", List.of());
+        assertThatCode(() -> new IndexChange("create index on owners (id)", List.of(trailing)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void indexChangeReplaysOnlySelects() {
         FocusedStatement update = new FocusedStatement("update owners set city = ? where id = ?", List.of());
         assertThatThrownBy(() -> new IndexChange("create index on owners (id)", List.of(OWNERS, update)))

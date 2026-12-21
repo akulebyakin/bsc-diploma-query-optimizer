@@ -839,7 +839,7 @@ export interface paths {
          *     them, without a restart, and the saved slot wins over the environment's. Saving the primary switches the
          *     assistant on even when `QOPT_ASSISTANT_CHAT_ENABLED` is false. `baseUrl` may be left out for a provider with a
          *     default address (required for `CUSTOM`). The key is stored encrypted (AES-256-GCM) and is write-only: left
-         *     out, the stored key of the slot is kept, which is allowed only while the provider stays the same (otherwise
+         *     out, the stored key of the slot is kept, which is allowed only while the provider and the base URL stay the same (otherwise
          *     422 `REQUIRED` on `apiKey`; `CUSTOM` may have no key). 503 `ASSISTANT_UNAVAILABLE` when a key is given but
          *     the API has no secret to encrypt it.
          */
@@ -872,7 +872,7 @@ export interface paths {
         /**
          * Send one test request to a model
          * @description Sends one short request without tools to the model the body describes, before or after it is saved, and says
-         *     whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider) or, for a
+         *     whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider and base URL) or, for a
          *     slot from the environment, the environment's key when the address is the same. A provider's refusal (wrong
          *     key, unknown model) is a 200 with `ok` false and the kind of failure; the key is never repeated.
          */
@@ -1370,10 +1370,10 @@ export interface components {
          */
         ConnectionState: "WAITING" | "LIVE" | "IDLE" | "SILENT" | "REJECTED";
         /**
-         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition
+         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition. Mapping checks (ADR 0064) read the application's JPA mapping: EAGER_FETCH = an EAGER association whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render
          * @enum {string}
          */
-        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX";
+        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW";
         /**
          * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
          * @enum {string}

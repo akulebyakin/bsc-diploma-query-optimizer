@@ -77,7 +77,7 @@ test('the first administrator signs in through Keycloak and replaces the tempora
 test('sign-out ends the session in the application and in Keycloak', async () => {
   await new AppShell(page).signOut();
   // the sign-out form posts _csrf to /logout; Keycloak's end-session endpoint returns to the application
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeVisible();
   expect((await page.context().request.get('/api/v1/session')).status()).toBe(204);
 
   // no single sign-on session is left: Keycloak shows its login form again; the new password works
@@ -110,7 +110,7 @@ test('the administrator registers PetClinic and adds an engineer', async () => {
     temporaryPassword: engineer.password,
   });
   await new AppShell(page).signOut();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeVisible();
 });
 
 test('the engineer registers the database copy and the collector sends PetClinic batches', async ({
@@ -159,8 +159,12 @@ test('projects and problems show the analysed data', async () => {
   await expect(problems.rows).toHaveCount(systemEnv.snapshotFile ? 4 : 2);
   // the N+1 on visits of PetClinicAnalysisIT: 17 repeats at most, found in OwnerController.processFindForm()
   const nPlusOne = problems.rows.filter({ hasText: 'Repeated queries on visits' });
-  await expect(nPlusOne).toContainText('17 repeated queries per request');
   await expect(nPlusOne).toContainText('OwnerController.processFindForm()');
+  // the table shows calls and share of time (ADR 0061); the summary is in the API
+  const list = await SessionApi.of(page).get<{ items: { summary: string }[] }>(
+    `/projects/${project.id}/problems?type=N_PLUS_ONE`,
+  );
+  expect(list.items.map((p) => p.summary)).toContain('17 repeated queries per request');
   if (systemEnv.snapshotFile) {
     await problems.filter('Type', 'Full table scan');
     await expect(problems.rows).toHaveCount(2);

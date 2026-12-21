@@ -3,11 +3,19 @@ package io.github.akulebyakin.qopt.ingest.batch;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
+import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationKind;
+import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationMapping;
+import io.github.akulebyakin.qopt.protocol.MappingReport.EntityMapping;
+import io.github.akulebyakin.qopt.protocol.MappingReport.Fetch;
+import io.github.akulebyakin.qopt.protocol.MappingReport.IdGeneration;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
@@ -138,5 +146,47 @@ class BatchValidatorTest {
                 new CodeLocation("C", "m", -2), 1, true);
         assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(s))))
                 .hasMessage("statements[0].location.lineNumber is below -1");
+    }
+
+    private static final EntityMapping OWNER = new EntityMapping("Owner", null, "owners", IdGeneration.IDENTITY,
+            null, 0, 0);
+    private static final AssociationMapping PETS = new AssociationMapping("Owner", "pets", AssociationKind.ONE_TO_MANY,
+            Fetch.EAGER, "pets", null, 0);
+
+    private static MappingReport report(int version, Map<String, String> settings, List<EntityMapping> entities,
+                                        List<AssociationMapping> associations) {
+        return new MappingReport(version, "petclinic", "0.1.0", 0, null, false, settings, entities, associations);
+    }
+
+    @Test
+    void mappingReportWithinTheContractPasses() {
+        assertThatCode(() -> validator.validate(TestBatches.mappingReport())).doesNotThrowAnyException();
+    }
+
+    @Test
+    void mappingReportOutsideTheContractIsRejected() {
+        assertThatThrownBy(() -> validator.validate(report(2, Map.of(), List.of(OWNER), List.of())))
+                .isInstanceOf(InvalidBatchException.class).hasMessageContaining("protocolVersion");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of("spring.datasource.password", "x"),
+                List.of(OWNER), List.of()))).hasMessage("settings has a key outside MappingReport.SETTINGS");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of("hibernate.jdbc.batch_size", " "),
+                List.of(OWNER), List.of()))).hasMessageContaining("is blank");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of(),
+                Collections.nCopies(BatchValidator.MAX_ENTITIES + 1, OWNER), List.of())))
+                .hasMessageContaining("entities, limit is");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of(), List.of(OWNER),
+                Collections.nCopies(BatchValidator.MAX_ASSOCIATIONS + 1, PETS))))
+                .hasMessageContaining("associations, limit is");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of(), List.of(new EntityMapping("Owner", null,
+                "x".repeat(256), IdGeneration.IDENTITY, null, 0, 0)), List.of())))
+                .hasMessageContaining("entities[0].table is longer than 255");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of(), List.of(new EntityMapping("Owner", null,
+                "owners", IdGeneration.SEQUENCE, "s", -1, 0)), List.of()))).hasMessageContaining("negative");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of(), List.of(OWNER), List.of(
+                new AssociationMapping("Owner", "pets", AssociationKind.ONE_TO_MANY, Fetch.LAZY, "pets", "", 0)))))
+                .hasMessageContaining("associations[0].joinTable is blank");
+        assertThatThrownBy(() -> validator.validate(report(1, Map.of(), List.of(OWNER), List.of(
+                new AssociationMapping("Owner", "pets", AssociationKind.ONE_TO_MANY, Fetch.LAZY, "pets", null, -2)))))
+                .hasMessageContaining("batchSize is negative");
     }
 }

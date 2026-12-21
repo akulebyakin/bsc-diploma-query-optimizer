@@ -1934,6 +1934,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: deploy after the expert demo; the owner signs in with the ADMINISTRATOR account to use the page (the demo
   account has no such role). Then move the production keys from Coolify into the page if wanted.
 
+## 2026-12-21 - coding role (security review)
+- Done: at the owner's request a security review; fixes: CI does not run pull requests from forks on the self-hosted
+  runners (`changes` skipped, `ci-ok` fails); a saved assistant key is reused only for the same provider and
+  base URL; replay accepts one statement per text and runs in read-only transactions; HSTS on the SPA pages.
+- Files: `.github/workflows/ci.yml`, `qopt-api/.../settings/ModelSettingsService.java`,
+  `qopt-replay/.../{Workloads,workload/JdbcRunExecutor}.java`, tests, `qopt-web/nginx/security-headers.conf`,
+  `docs/api/openapi.yaml`, `schema.gen.ts`, ADR 0054, `docs/backend/deployment.md`.
+- Next (owner): GitHub setting "Require approval for all external contributors"; OTP for the Keycloak administrator (the admin console
+  stays public: the owner signs in from changing addresses). Open: `docker.sock` in qopt-worker (root on the VM) as an accepted risk; dev npm dependencies.
+
 ## 2026-12-21 - review role (usability session kit)
 - Done: after the Refined UX review (9/10, gap: no participant results in section 9.7) prepared the kit for the
   owner to run the sessions: participant profile, pre-session checklist, consent and intro script, moderator rules,
@@ -2040,6 +2050,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/0061-ui-refresh-with-small-charts.md`, `docs/decisions/0051-*.md`, `docs/ai-assistant/README.md`.
 - Next: visual snapshots renewal (Docker); second change with hourly activity and before/after medians in the API.
 
+## 2026-12-21 - coding role (new sign-in page)
+- Done: SCR-01 rebuilt as mockup variant 3 "Big name" chosen by the owner (ADR 0059): large product name, one status
+  pill (I-01 "Signed out", I-02 "Session expired", ERR-02/ERR-19 in red), one "Sign in" link, "Help" note; a light
+  wanders and follows the mouse, revealing a grid and SQL. Phones use the phone mockup layout. `ProductPreview` and its
+  pictures removed. Checked against the mockup by pixel diff at 1440 x 900 and 390 x 844, and on the 11 ADR 0014
+  devices.
+- Files: `qopt-web/src/pages/sign-in/*`, `qopt-web/src/shared/config/messages.ts`, `qopt-web/public/images/`,
+  tests (`App.test.tsx`, `e2e/pages/SignInPage.ts`, `e2e/errors.spec.ts`, `e2e/system/*`), `docs/decisions/0059-*.md`,
+  `docs/ux/ux-specification.md`, `docs/frontend/{README,api}.md`, `qopt-api/README.md`.
+- Next: the Keycloak login page (theme `qopt`) could follow the same dark look.
+
 ## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
 - Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
   Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
@@ -2050,6 +2071,22 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
 - Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
   advice for aggregate children.
+
+## 2026-12-21 - coding role (mapping report and mapping checks)
+- Done: ADR 0064. The starters scan the JPA/Hibernate mapping once after start and send a `MappingReport`
+  (`/api/v1/ingest/mappings`, V27 `mapping_report`). The worker adds a fourth check kind, `MappingCheck`: new problem
+  types `EAGER_FETCH`, `IN_MEMORY_PAGINATION`, `OPEN_SESSION_IN_VIEW`; batching settings, IDENTITY ids and unpooled
+  sequences become `cause` facts on C05/C06. A finding needs trace evidence, not the mapping alone. Fix check "S"
+  (restart, new report, finding gone) documented in `docs/checks/README.md` section 2a.
+- Files: `qopt-protocol` (`MappingReport`, `Protocol`), `qopt-collector-core` (`MappingScanner`, `Collector`,
+  `JsonWriter`, `HttpBatchTransport`), both starters (`QoptMappingReporter`, auto-configuration, property
+  `qopt.mapping-report`), `qopt-migrate` V27, `qopt-ingest` (endpoint, validator, repository), `qopt-worker`
+  (`checks/*Mapping*`, `EagerFetchCheck`, `InMemoryPaginationCheck`, `OpenSessionInViewCheck`, `MappingCauses`),
+  reference data, API contract and examples, `qopt-web` labels, assistant prompt, `docs/database`, `docs/checks`,
+  `docs/decisions/0064-*.md`.
+- Next: re-trace before/after counts as a fix check ("T"); write replay in a rolled-back transaction ("W", amends
+  ADR 0032).
+
 ## 2026-12-21 - coding role (connection status)
 - Done: at the owner's request the platform shows whether an application is connected (ADR 0060). Collector sends an
   empty batch after 60 s without a send (`qopt.heartbeat-interval`); ingest records contact in `collector_contact`

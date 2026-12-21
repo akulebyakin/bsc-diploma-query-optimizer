@@ -18,13 +18,18 @@ final class HttpBatchTransport implements BatchTransport {
     private final Duration requestTimeout;
 
     HttpBatchTransport(CollectorConfig config) {
+        this(config, Protocol.INGEST_PATH);
+    }
+
+    /** Posts to another path of the ingest API, e.g. {@link Protocol#MAPPING_PATH}. */
+    HttpBatchTransport(CollectorConfig config, String path) {
         this.client = HttpClient.newBuilder()
                 .connectTimeout(config.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
         String base = config.collectorUrl().toString();
         this.endpoint = URI.create((base.endsWith("/") ? base.substring(0, base.length() - 1) : base)
-                + Protocol.INGEST_PATH);
+                + path);
         this.authorization = Protocol.BEARER_PREFIX + config.token();
         this.requestTimeout = config.requestTimeout();
     }
