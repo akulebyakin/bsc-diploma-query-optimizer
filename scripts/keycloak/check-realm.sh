@@ -145,7 +145,8 @@ expect "permanentLockout" "$(r .permanentLockout)" "false"
 expect "waitIncrementSeconds" "$(r .waitIncrementSeconds)" "60"
 expect "maxFailureWaitSeconds" "$(r .maxFailureWaitSeconds)" "900"
 expect "maxDeltaTimeSeconds" "$(r .maxDeltaTimeSeconds)" "43200"
-expect "registrationAllowed" "$(r .registrationAllowed)" "false"
+expect "registrationAllowed" "$(r .registrationAllowed)" "true"
+expect "registrationEmailAsUsername" "$(r .registrationEmailAsUsername)" "true"
 expect "resetPasswordAllowed" "$(r .resetPasswordAllowed)" "true"
 expect "verifyEmail" "$(r .verifyEmail)" "false"
 expect "sslRequired" "$(r .sslRequired)" "external"
@@ -249,8 +250,8 @@ grep -q 'login/qopt/css/qopt.css' <<<"$PAGE" && pass "login page uses the qopt t
   || fail "qopt stylesheet not linked"
 grep -q 'login-actions/reset-credentials' <<<"$PAGE" && pass "login page offers password reset" \
   || fail "no password reset link"
-grep -q 'login-actions/registration' <<<"$PAGE" && fail "login page offers registration" \
-  || pass "login page offers no registration"
+grep -q 'login-actions/registration' <<<"$PAGE" && pass "login page offers registration (ADR 0067)" \
+  || fail "login page offers no registration"
 CODE="$(code_from "$(submit_login "$JAR" "$URL" "$GOOD_PASSWORD")")"
 [[ -n "$CODE" ]] && pass "qopt-api sign-in returns an authorization code" || fail "no authorization code"
 code="$(redeem qopt-api "$QOPT_API_CLIENT_SECRET" "$QOPT_API_REDIRECT_URI" "$CODE" "wrong-$VERIFIER" | jq -r .error)"

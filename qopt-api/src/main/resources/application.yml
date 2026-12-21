@@ -79,6 +79,7 @@ qopt:
     sign-in-page: /sign-in                    # refusals go to /sign-in?error=<code>
     after-sign-in: /
     after-sign-out: "{baseUrl}/"              # must equal QOPT_API_POST_LOGOUT_REDIRECT_URI in the realm
+    sign-up-role: ${QOPT_SIGN_UP_ROLE:DEVELOPER}  # role of a self-registered user (ADR 0067); empty = refuse them
     # Keycloak (ADR 0019, docs/backend/keycloak.md section 5), configured without OpenID discovery
     # (IdentityProviderConfig): the browser is sent to the issuer address, token, key and user-info calls go to the
     # back-channel address (QOPT_KEYCLOAK_URL + the issuer's path), and every token must carry the issuer as iss.

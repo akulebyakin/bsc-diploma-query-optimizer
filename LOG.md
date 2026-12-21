@@ -2167,3 +2167,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   instead of ending. ADR 0057 updated; e2e checks the welcome card is centred.
 - Files: `qopt-web/src/features/product-tour/ui/ProductTour{.tsx,.test.tsx}`, `qopt-web/e2e/product-tour.spec.ts`,
   `docs/decisions/0057-first-visit-tour.md`, `LOG.md`.
+
+## 2026-12-21 - coding role (self sign-up)
+- Done: Keycloak registration on (e-mail as user name); first browser sign-in of a new Keycloak user creates a platform account with `QOPT_SIGN_UP_ROLE` (default DEVELOPER, empty = off); an e-mail of another account is never taken. ADR 0067.
+- Files: `deploy/keycloak/realm-qopt.json`, `scripts/keycloak/check-realm.sh`, `qopt-api` (`AccountSignIn`, `PlatformOidcUserService`, `SecurityProperties`, `application.yml`, tests), `docs/api/guides/authentication.md`, `docs/backend/keycloak.md`, `docs/decisions/0067-self-sign-up.md`.
+- Next: switch registration on in the prod realm (admin console; realm import is IGNORE_EXISTING).

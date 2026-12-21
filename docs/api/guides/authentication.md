@@ -40,9 +40,12 @@ sequenceDiagram
   A->>K: Token request with code, code_verifier and client secret (back channel)
   K-->>A: ID token and access token
   A->>DB: Find the platform account by Keycloak subject or verified e-mail, active?
+  opt no account, e-mail free (self sign-up, ADR 0067)
+    A->>DB: Create the account with role DEVELOPER, linked by subject
+  end
   alt account active
     A-->>B: 302 to the saved page, Set-Cookie SESSION (HttpOnly, Secure, SameSite=Lax) and XSRF-TOKEN
-  else unknown or deactivated
+  else deactivated, or e-mail taken by another account
     A-->>B: 302 /sign-in?error=UNAUTHENTICATED or ACCOUNT_DEACTIVATED
   end
   B->>A: API requests with the cookie, X-XSRF-TOKEN on POST and PATCH
@@ -55,8 +58,12 @@ sequenceDiagram
   the Keycloak session (OpenID Connect RP-initiated logout) and returns to the application.
 - **Keycloak session.** Idle 30 minutes, at most 10 hours (realm settings); after it ends, the next sign-in asks for
   the password again.
-- **Refused accounts.** A Keycloak account without a platform account, or a deactivated one, is not signed in; the
-  browser lands on `/sign-in?error=<code>` and no session is created.
+- **Self sign-up (ADR 0067).** "Register" on the Keycloak login page creates a Keycloak user; its first sign-in
+  creates the platform account with `QOPT_SIGN_UP_ROLE` (default `DEVELOPER`, empty = off). Administrators see it in
+  `listUsers` and change its roles or deactivate it.
+- **Refused accounts.** A deactivated account, or a Keycloak user whose e-mail belongs to another platform account
+  (unverified e-mail or other subject), is not signed in; the browser lands on `/sign-in?error=<code>` and no session
+  is created.
 
 ## 3. Scripts (client credentials)
 ```mermaid

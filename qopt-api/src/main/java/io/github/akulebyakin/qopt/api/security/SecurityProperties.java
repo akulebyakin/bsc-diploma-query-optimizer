@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.api.security;
 
+import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -14,10 +16,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param scripts       the experiment script client
  * @param keycloakAdmin the Keycloak Admin API client
  * @param bootstrap     the first administrator
+ * @param signUpRole    role of an account created at the first browser sign-in of a Keycloak user without account
+ *                      (self sign-up, ADR 0067); {@code null} = such a user is refused
  */
 @ConfigurationProperties("qopt.security")
 public record SecurityProperties(String signInPage, String afterSignIn, String afterSignOut, Scripts scripts,
-        KeycloakAdmin keycloakAdmin, Bootstrap bootstrap) {
+        KeycloakAdmin keycloakAdmin, Bootstrap bootstrap, PlatformRole signUpRole) {
 
     public SecurityProperties {
         signInPage = orDefault(signInPage, "/sign-in");

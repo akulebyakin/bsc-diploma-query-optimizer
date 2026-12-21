@@ -31,7 +31,7 @@ class PlatformJwtConverterTest {
 
     private final AccountSignIn signIn = mock(AccountSignIn.class);
     private final PlatformJwtConverter converter = new PlatformJwtConverter(signIn, new SecurityProperties(null, null,
-            null, new SecurityProperties.Scripts(null, "scripts@example.org"), null, null));
+            null, new SecurityProperties.Scripts(null, "scripts@example.org"), null, null, null));
 
     @Test
     void aScriptTokenActsAsItsAccountWithTheScriptClientAuthority() {
