@@ -50,18 +50,6 @@
   min-height: 1.5rem;
 }
 
-.form {
-  display: flex;
-  gap: var(--spacing-8);
-  align-items: flex-start;
-  flex-wrap: wrap;
-}
-
-.form > div {
-  flex: 1;
-  min-width: 13.75rem;
-}
-
 /* Two columns only when the content area is wide enough (container "content" is <main>, ADR 0014). */
 @container content (width < 52rem) {
   .columns {
