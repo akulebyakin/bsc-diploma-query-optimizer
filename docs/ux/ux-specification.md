@@ -1021,6 +1021,8 @@ hotspots named in each frame's annotation (for example "click the Password label
 
 > **Status: plan ready, sessions not run yet.** The results tables below are an empty template. They must be filled
 > only with data from real sessions run by the author. No result in this section may be estimated or invented.
+> Session kit (moderator script, task cards, consent, SUS form) and results workbook:
+> [`usability/`](usability/session-kit.md).
 
 ### 9.1 Goals
 1. Check that developers find the code behind the most expensive query without help (NFR7, KPI4).
