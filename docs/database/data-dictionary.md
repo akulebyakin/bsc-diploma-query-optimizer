@@ -201,7 +201,7 @@ Triggers: `project_audit`, `project_updated_at`
 
 ### collector_contact
 
-**Purpose.** Last contact of the collector of a project and requests with its replaced key (ADR 0058); the API derives the connection state (Live, Idle, No data, Wrong key, Not connected) from it.
+**Purpose.** Last contact of the collector of a project and requests with its replaced key (ADR 0060); the API derives the connection state (Live, Idle, No data, Wrong key, Not connected) from it.
 
 **Data quality.** One row per project, created by the first batch or the first key replacement; the last batch with statements is never after the last contact; the replaced key only as its SHA-256 digest, hidden from app_read.
 

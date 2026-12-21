@@ -1,0 +1,66 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  font: var(--type-caption-strong);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.pill {
+  min-height: var(--size-target-min);
+  padding: 0 var(--spacing-8);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-chip);
+  background: var(--color-bg-surface);
+  text-decoration: none;
+}
+
+.pill:hover {
+  border-color: var(--color-border-control);
+}
+
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.success {
+  background: var(--color-success-strong);
+}
+
+.neutral {
+  background: var(--color-text-secondary);
+  opacity: 0.6;
+}
+
+.warning {
+  background: var(--color-warning-text);
+}
+
+.danger {
+  background: var(--color-danger-strong);
+}
+
+.pulse {
+  box-shadow: 0 0 0 0 var(--color-success-strong);
+  animation: pulse 2s ease-out infinite;
+}
+
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 0.3rem transparent;
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}

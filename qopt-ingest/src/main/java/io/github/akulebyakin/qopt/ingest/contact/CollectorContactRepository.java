@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Table {@code collector_contact} (V26, ADR 0058): when the collector of a project was last heard from, and requests
+ * Table {@code collector_contact} (V26, ADR 0060): when the collector of a project was last heard from, and requests
  * that still carry the project's replaced key. The API derives the connection state from these times.
  */
 @Repository

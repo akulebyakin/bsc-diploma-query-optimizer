@@ -96,7 +96,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("assistant_recommendation", Access.EVIDENCE),
             // V25, ADR 0054: model settings of the assistant; the encrypted key is hidden from app_read
             Map.entry("assistant_model_setting", Access.PERSONAL),
-            // V26, ADR 0058: connection status; the digest of the replaced key is hidden from app_read
+            // V26, ADR 0060: connection status; the digest of the replaced key is hidden from app_read
             Map.entry("collector_contact", Access.PERSONAL),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),

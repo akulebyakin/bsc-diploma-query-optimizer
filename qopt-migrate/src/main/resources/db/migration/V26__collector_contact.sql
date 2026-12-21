@@ -1,4 +1,4 @@
--- ADR 0058: the platform shows whether a project's application is connected (Live, Idle, No data, Wrong key,
+-- ADR 0060: the platform shows whether a project's application is connected (Live, Idle, No data, Wrong key,
 -- Not connected). qopt-ingest records the last contact of the collector (any accepted batch, including the empty
 -- heartbeat batch) and the last batch with statements; qopt-api keeps the digest of the replaced key so that ingest can
 -- tell an application that still sends the old key from random requests.
@@ -22,7 +22,7 @@ CREATE TABLE collector_contact (
 );
 CREATE INDEX collector_contact_previous_token_idx ON collector_contact (previous_token_sha256);
 COMMENT ON TABLE collector_contact IS
-    'Last contact of the collector of a project and requests with its replaced key (ADR 0058); one row per project';
+    'Last contact of the collector of a project and requests with its replaced key (ADR 0060); one row per project';
 COMMENT ON COLUMN collector_contact.last_seen_at IS 'Last accepted batch, including an empty heartbeat batch';
 COMMENT ON COLUMN collector_contact.last_data_at IS 'Last accepted batch with at least one statement';
 COMMENT ON COLUMN collector_contact.previous_token_sha256 IS 'SHA-256 of the key replaced last; never accepted';

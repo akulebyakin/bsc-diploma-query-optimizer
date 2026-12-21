@@ -14,7 +14,7 @@ import org.hibernate.query.NativeQuery;
 class ProjectReadsImpl implements ProjectReads {
 
     /**
-     * Contact times of the collector (ADR 0058). Batches stored before V26 or loaded as test data have no contact row,
+     * Contact times of the collector (ADR 0060). Batches stored before V26 or loaded as test data have no contact row,
      * so their times come from {@code ingest_batch}.
      */
     private static final String CONTACT = """

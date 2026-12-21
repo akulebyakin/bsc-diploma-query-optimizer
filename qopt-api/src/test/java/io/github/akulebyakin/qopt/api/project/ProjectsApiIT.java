@@ -241,7 +241,7 @@ class ProjectsApiIT extends AbstractApiIT {
         assertStatementCount(mvc, statements, get("/api/v1/projects/" + expected.get("id") + "/connection")
                         .with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 2)
                 .andExpect(status().isOk())
-                // demo data was received days ago and has no contact row: times come from ingest_batch (ADR 0058)
+                // demo data was received days ago and has no contact row: times come from ingest_batch (ADR 0060)
                 .andExpect(jsonPath("$.state").value("SILENT"))
                 .andExpect(jsonPath("$.lastDataAt").isNotEmpty())
                 .andExpect(jsonPath("$.rejectedRequests").value(0))
@@ -271,7 +271,7 @@ class ProjectsApiIT extends AbstractApiIT {
 
             byte[] newDigest = db.queryForObject("SELECT token_sha256 FROM project WHERE id = ?", byte[].class, id);
             assertThat(newDigest).isEqualTo(sha256(key)).isNotEqualTo(oldDigest);
-            // the replaced key is kept so that ingest can count requests that still carry it (ADR 0058)
+            // the replaced key is kept so that ingest can count requests that still carry it (ADR 0060)
             assertThat(db.queryForObject("SELECT previous_token_sha256 FROM collector_contact WHERE project_id = ?",
                     byte[].class, id)).isEqualTo(oldDigest);
             List<ConsumerRecord<String, String>> records = probe.awaitAtLeast(1, Duration.ofSeconds(20));

@@ -29,7 +29,7 @@
   color: var(--color-text-secondary);
 }
 
-.text span {
+.name {
   font: var(--type-body-strong);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -75,6 +75,18 @@
   padding: 0 var(--spacing-8);
   border-radius: var(--radius-control);
   text-decoration: none;
+}
+
+.status {
+  margin-top: 2px;
+}
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .item:hover,

@@ -7,11 +7,12 @@ import {
   useProblems,
   type ProblemFilters,
 } from '@/entities/problem';
-import { useProject, useProjectId } from '@/entities/project';
+import { ConnectionBadge, useConnection, useProject, useProjectId } from '@/entities/project';
 import { AssistantHint } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
+import { formatAgo } from '@/shared/lib/format';
 import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import {
@@ -46,6 +47,7 @@ export function ProblemsPage() {
   const wide = device.panes >= 2;
   const { filters, update, clear, search } = useProblemFilters();
   const project = useProject(projectId);
+  const connection = useConnection(projectId);
   const problems = useProblems(projectId, filters.period);
   const endpoints = useEndpoints(projectId);
   const skeleton = useDelayedFlag(problems.isPending);
@@ -150,15 +152,35 @@ export function ProblemsPage() {
     );
   }
 
+  const state = connection.data?.state;
+  const lastContact = connection.data?.lastDataAt ?? connection.data?.lastSeenAt;
+  const connectionBanner =
+    state === 'SILENT' || state === 'REJECTED' ? (
+      <Banner
+        tone={state === 'REJECTED' ? 'error' : 'warning'}
+        action={
+          <ButtonLink to={paths.connection(projectId)} variant="secondary">
+            Check
+          </ButtonLink>
+        }
+      >
+        {state === 'REJECTED'
+          ? 'Wrong key: the application sends the old access key.'
+          : `No data from the application.${lastContact ? ` Last contact ${formatAgo(lastContact)}.` : ''}`}
+      </Banner>
+    ) : null;
+
   return (
     <>
       <PageHeader
         title="Problems"
+        meta={state ? <ConnectionBadge state={state} to={paths.connection(projectId)} /> : undefined}
         subtitle={[project.data?.name, `last ${PERIOD_LABEL[filters.period]}`].filter(Boolean).join(' · ')}
         actions={
           <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
         }
       />
+      {connectionBanner}
       {data?.hasQueries ? <AssistantHint onExplainTop={explainTop} /> : null}
       {data?.fullScanSkipped ? (
         <Banner tone="info">

@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Background daemon thread that takes events from the queue and sends them in batches. A batch is sent when it
  * reaches {@code batchSize} or when its first event has waited {@code flushInterval}. A failed send drops the batch:
  * its events are added to {@code droppedEvents} of the next batch and the failure is counted (NFR6). When nothing was
- * sent for {@code heartbeatInterval}, an empty batch (heartbeat) shows the platform that the application runs (ADR 0058).
+ * sent for {@code heartbeatInterval}, an empty batch (heartbeat) shows the platform that the application runs (ADR 0060).
  */
 final class BatchSender implements Runnable {
 
@@ -22,7 +22,7 @@ final class BatchSender implements Runnable {
     private final int batchSize;
     private final long flushNanos;
     private final long heartbeatNanos;
-    private long lastSendNanos = System.nanoTime();
+    private volatile long lastSendNanos = System.nanoTime();
 
     private final AtomicLong sentBatches = new AtomicLong();
     private final AtomicLong sentEvents = new AtomicLong();

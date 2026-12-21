@@ -21,7 +21,7 @@ public interface ProjectReads {
 
     /**
      * Keeps the digest and hint of a key that is being replaced, so that ingest can count requests that still carry
-     * it (ADR 0058). Clears an earlier count.
+     * it (ADR 0060). Clears an earlier count.
      */
     void rememberReplacedKey(long projectId, byte[] tokenSha256, String tokenHint);
 

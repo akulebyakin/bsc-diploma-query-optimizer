@@ -8,7 +8,7 @@ import java.time.Instant;
  *
  * @param tokenHint      last four characters of the key; {@code null} for keys created before migration V13
  * @param firstQueryAt   start of the earliest received statement, or {@code null} when nothing arrived yet
- * @param lastSeenAt     last accepted batch including heartbeats (ADR 0058), or {@code null}
+ * @param lastSeenAt     last accepted batch including heartbeats (ADR 0060), or {@code null}
  * @param lastDataAt     last accepted batch with statements, or {@code null}
  * @param replacedKeyHint last four characters of the replaced key, or {@code null}
  */

@@ -1,15 +1,20 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { CONNECTION } from '@/entities/project';
 import { db } from '@/mocks/db';
 import { C, I, S } from '@/shared/config/messages';
 import { renderApp } from '@/test/render';
 
 describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
-  it('shows the three setup steps with the masked key and the receiving state', async () => {
+  it('shows the three setup steps with the masked key and the live state', async () => {
     renderApp('/projects/1/settings/connection', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Project settings' })).toBeInTheDocument();
-    expect(await screen.findByText(S.S03('1,840', 6))).toBeInTheDocument();
+    const status = screen.getByRole('region', { name: 'Status' });
+    expect(await within(status).findByText('Live')).toBeInTheDocument();
+    expect(status).toHaveTextContent('Last datajust now');
+    // S-03 confirms only a first contact seen on this page
+    expect(screen.queryByText(S.S03('1,840', 6))).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open problems' })).toHaveAttribute(
       'href',
       '/projects/1/problems',
@@ -25,6 +30,29 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
     expect(maven).toHaveTextContent('qopt-spring-boot3-starter');
     await user.click(screen.getByRole('radio', { name: 'Spring Boot 4' }));
     expect(maven).toHaveTextContent('qopt-spring-boot4-starter');
+  });
+
+  it('says "No data" with the time of the last contact when the application went quiet', async () => {
+    renderApp('/projects/2/settings/connection', { as: 'developer@example.org' });
+    const status = await screen.findByRole('region', { name: 'Status' });
+    expect(await within(status).findByText('No data')).toBeInTheDocument();
+    expect(status).toHaveTextContent('Last contact3 h ago');
+    expect(within(status).getByText(CONNECTION.SILENT.hint)).toBeInTheDocument();
+  });
+
+  it('says "Wrong key" and counts requests with the replaced key', async () => {
+    Object.assign(
+      db.projects.find((p) => p.id === 2)!,
+      {
+        lastRejectedAt: new Date().toISOString(),
+        rejectedRequests: 12,
+        replacedKeyHint: 'b71c',
+      },
+    );
+    renderApp('/projects/2/settings/connection', { as: 'developer@example.org' });
+    const status = await screen.findByRole('region', { name: 'Status' });
+    expect(await within(status).findByText('Wrong key')).toBeInTheDocument();
+    expect(within(status).getByRole('alert')).toHaveTextContent('Requests with the old key b71c: 12.');
   });
 
   it('shows the waiting state and the checklist (I-04) after a minute without queries', async () => {
@@ -45,7 +73,7 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
 
   it('hides "Create new key" from roles other than administrator', async () => {
     renderApp('/projects/1/settings/connection', { as: 'tech.lead@example.org' });
-    await screen.findByText(S.S03('1,840', 6));
+    await screen.findByRole('link', { name: 'Open problems' });
     expect(screen.queryByRole('button', { name: 'Create new key' })).not.toBeInTheDocument();
   });
 

@@ -19,7 +19,7 @@ import java.util.Objects;
  * @param connectTimeout HTTP connect timeout
  * @param requestTimeout HTTP request timeout
  * @param heartbeatInterval longest time without a request to the platform: when no batch was sent for this long,
- *                          an empty batch tells the platform that the application is running (ADR 0058)
+ *                          an empty batch tells the platform that the application is running (ADR 0060)
  */
 public record CollectorConfig(
         URI collectorUrl,
@@ -90,7 +90,8 @@ public record CollectorConfig(
     public String toString() {
         return "CollectorConfig[collectorUrl=" + collectorUrl + ", appName=" + appName + ", appPackages="
                 + appPackages + ", queueCapacity=" + queueCapacity + ", batchSize=" + batchSize + ", flushInterval="
-                + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout + ", heartbeatInterval=" + heartbeatInterval + "]";
+                + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
+                + ", heartbeatInterval=" + heartbeatInterval + "]";
     }
 
     private static void requirePositive(Duration d, String name) {

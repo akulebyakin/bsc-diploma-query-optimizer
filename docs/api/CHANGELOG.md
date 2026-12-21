@@ -27,6 +27,12 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Profile page (ADR 0056), every role: `getProfile` (`GET /profile`) returns the own account with name and e-mail
   in clear; `updateProfile` (`PATCH /profile`, schema `ProfileUpdate`) changes the own full name. Schema `Profile`.
   Additive. Added before 0.10.0 was released.
+- Connection status (ADR 0060): `ConnectionStatus` gains `lastSeenAt`, `lastDataAt`, `rejectedRequests` and
+  `replacedKeyHint`; `ProjectSummary` gains `connection` and `lastDataAt`. Shared schema `ConnectionState`.
+### Changed
+- `ConnectionStatus.state` is now `ConnectionState`: `WAITING`, `LIVE`, `IDLE`, `SILENT`, `REJECTED` (ADR 0060).
+  `RECEIVING` is gone; a client that tested for it should test for "not `WAITING`". Changed before 0.10.0 was
+  released.
 
 ## 0.9.0 - unreleased
 ### Added

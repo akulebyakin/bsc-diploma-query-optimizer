@@ -628,7 +628,7 @@ COMMENT ON COLUMN assistant_model_setting.api_key_encrypted IS
     'AES-256-GCM: 12-byte nonce then ciphertext and tag; the key is in the environment of qopt-api only';
 COMMENT ON COLUMN assistant_model_setting.api_key_hint IS 'Last four characters of the key, shown to administrators';
 
--- ADR 0058 (V26): last contact of the collector and requests with the replaced key
+-- ADR 0060 (V26): last contact of the collector and requests with the replaced key
 CREATE TABLE collector_contact (
     project_id            bigint      PRIMARY KEY REFERENCES project (id) ON DELETE CASCADE,
     last_seen_at          timestamptz,
@@ -641,7 +641,7 @@ CREATE TABLE collector_contact (
 );
 CREATE INDEX collector_contact_previous_token_idx ON collector_contact (previous_token_sha256);
 COMMENT ON TABLE collector_contact IS
-    'Last contact of the collector of a project and requests with its replaced key (ADR 0058); one row per project';
+    'Last contact of the collector of a project and requests with its replaced key (ADR 0060); one row per project';
 COMMENT ON COLUMN collector_contact.last_seen_at IS 'Last accepted batch, including an empty heartbeat batch';
 COMMENT ON COLUMN collector_contact.last_data_at IS 'Last accepted batch with at least one statement';
 COMMENT ON COLUMN collector_contact.previous_token_sha256 IS 'SHA-256 of the key replaced last; never accepted';

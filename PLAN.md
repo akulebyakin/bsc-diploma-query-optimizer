@@ -168,6 +168,7 @@ Order: T1 and T4 first, because they close the central claim of the thesis (a su
 - [x] Roles of an existing user can be changed (branch `feat/change-user-roles`, ADR 0038, contract 0.6.0): `PUT /users/{userId}/roles` (`setUserRoles`), the own account keeps ADMINISTRATOR, the user's sessions end when the roles change; SCR-13 "Change roles" dialog (US7.2)
 - [x] No-suggestion reason for a full scan (branch `fix/no-suggestion-reason`, ADR 0040, migration V21, contract 0.6.1): the worker names a leading-wildcard `LIKE` ("a pattern with a leading wildcard (LIKE '%...') on <column> cannot use a B-tree index") and stores the reason of every full scan without an index in `full_scan_evidence.no_suggestion_reason`; `GET /problems/{id}` serves it as `noSuggestionReason`, which the UI shows in I-05
 - [x] Scripts account added by an administrator was refused (found 2026-11-30 while running T4): the qopt-scripts token answered 401 because `addUser` links every account to its Keycloak user; the configured account is now used whatever its link (ADR 0037, branch `fix/scripts-account-created-by-api`)
+- [x] Connection status (ADR 0060, migration V26, 2026-12-21): collector heartbeat, states LIVE/IDLE/SILENT/REJECTED/WAITING, dot + word in the switcher, Projects list, Problems header and Connection page
 - [ ] Clean up `PLAN.md` and `docs/backend/criterion-status.md` after each of the items above
 
 ## AI assistant / chatbot criterion (materials due 2026-12-04; ADR 0046, `docs/ai-assistant/`)

@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Connection state of a project's collector (ADR 0058), derived from the times in {@code collector_contact}. The
+ * Connection state of a project's collector (ADR 0060), derived from the times in {@code collector_contact}. The
  * collector sends statements within seconds and an empty batch (heartbeat) after 60 seconds without one.
  */
 public enum ConnectionState {

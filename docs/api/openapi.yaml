@@ -245,7 +245,7 @@ paths:
       operationId: getConnection
       summary: Get the connection status
       description: |
-        Whether the collector of the application is connected (ADR 0058), and how many statements it sent. The single
+        Whether the collector of the application is connected (ADR 0060), and how many statements it sent. The single
         page application polls it (SCR-04). Computed on every call, not cached. The counts cover all statements ever
         received for the project, with any key.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
@@ -2107,7 +2107,7 @@ components:
       type: string
       enum: [WAITING, LIVE, IDLE, SILENT, REJECTED]
       description: >-
-        Connection of the collector (ADR 0058). WAITING = nothing received yet; LIVE = statements in the last 2
+        Connection of the collector (ADR 0060). WAITING = nothing received yet; LIVE = statements in the last 2
         minutes; IDLE = no statements, but a batch or heartbeat in the last 3 minutes; SILENT = nothing for longer;
         REJECTED = in the last 10 minutes only requests with the replaced key.
 

@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Stores a validated batch in one transaction and announces it. The Kafka event is published only after the commit
  * ({@link BatchEventPublisher}), so a consumer never sees an event for rows it cannot read, and a rolled-back batch
- * publishes nothing. Every accepted batch is also recorded as a contact of the collector (ADR 0058); an empty batch
+ * publishes nothing. Every accepted batch is also recorded as a contact of the collector (ADR 0060); an empty batch
  * that reports no dropped events is a heartbeat and is recorded only there.
  */
 @Service

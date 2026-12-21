@@ -88,7 +88,7 @@ class IngestController {
             return reject(project, e.getMessage());
         }
 
-        // a heartbeat (ADR 0058); an empty batch that reports dropped events is stored, so the count is kept
+        // a heartbeat (ADR 0060); an empty batch that reports dropped events is stored, so the count is kept
         if (batch.statements().isEmpty() && batch.droppedEvents() == 0) {
             ingest.heartbeat(project.projectId());
             metrics.accepted(0);
