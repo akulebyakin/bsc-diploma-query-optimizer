@@ -16,6 +16,7 @@ export type IconName =
   | 'sparkles'
   | 'flask-conical'
   | 'sliders-horizontal'
+  | 'user'
   | 'users'
   | 'log-out'
   | 'loader-circle'

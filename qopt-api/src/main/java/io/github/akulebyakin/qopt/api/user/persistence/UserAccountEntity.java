@@ -134,6 +134,15 @@ public class UserAccountEntity {
         return true;
     }
 
+    /** Changes the full name (own profile, ADR 0055); true when it changed. */
+    public boolean rename(String newFullName) {
+        if (fullName.equals(newFullName)) {
+            return false;
+        }
+        this.fullName = newFullName;
+        return true;
+    }
+
     /** Records a successful sign-in. */
     public void recordSignIn(Instant at) {
         this.lastLoginAt = at;

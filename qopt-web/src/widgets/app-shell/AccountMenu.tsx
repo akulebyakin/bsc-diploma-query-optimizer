@@ -7,7 +7,7 @@ import { cx } from '@/shared/lib/cx';
 import { Button, ButtonLink } from '@/shared/ui';
 import styles from './AccountMenu.module.css';
 
-/** Account menu: masked name, roles, theme, "Display settings" (SCR-16), "Sign out" (3.4). */
+/** Account menu: masked name, roles, theme, "Profile" (ADR 0055), "Display settings" (SCR-16), "Sign out" (3.4). */
 interface AccountMenuProps {
   /** "up" at the bottom of the sidebar, "down" in the top bar of phones. */
   placement?: 'up' | 'down';
@@ -52,6 +52,9 @@ export function AccountMenu({ placement = 'up', compact = false }: AccountMenuPr
       {open ? (
         <div id={panelId} className={styles.panel}>
           <ThemeSwitch />
+          <ButtonLink to={paths.profile} icon="user" variant="ghost" onClick={() => setOpen(false)}>
+            Profile
+          </ButtonLink>
           <ButtonLink
             to={paths.displaySettings}
             icon="sliders-horizontal"

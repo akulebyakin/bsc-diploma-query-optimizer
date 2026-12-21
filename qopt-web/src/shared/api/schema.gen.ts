@@ -26,6 +26,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the own account
+         * @description The signed-in user's own account for the profile page (ADR 0055): full name and e-mail in clear, roles and
+         *     the last sign-in. Every role may read its own account.
+         */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the own name
+         * @description Changes the full name of the own account (ADR 0055). Surrounding spaces are removed and runs of spaces become
+         *     one; the same name again changes nothing. The platform stores the name and then sets the given and family
+         *     name of the linked Keycloak user (best effort: a Keycloak failure is logged, the new name stays). The e-mail
+         *     cannot be changed here: it is the sign-in name, an administrator changes it.
+         */
+        patch: operations["updateProfile"];
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -1049,6 +1077,30 @@ export interface components {
              * @description Reserved for the last opened project; always null (not stored yet)
              */
             lastProjectId?: number | null;
+        };
+        /** @description The signed-in user's own account (profile page, ADR 0055) */
+        Profile: {
+            /**
+             * Format: int64
+             * @description Id of the user account
+             */
+            id: number;
+            /** @description Full name, not masked */
+            fullName: string;
+            /** @description E-mail address and sign-in name, not masked; only an administrator changes it */
+            email: string;
+            /** @description Roles, in the order DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR */
+            roles: components["schemas"]["Role"][];
+            /**
+             * Format: date-time
+             * @description Last sign-in; null when never
+             */
+            lastSignInAt?: string | null;
+        };
+        /** @description The new full name of the own account */
+        ProfileUpdate: {
+            /** @description Full name; not only spaces */
+            fullName: string;
         };
         /** @description A connected application with its list figures */
         ProjectSummary: {
@@ -2277,6 +2329,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             406: components["responses"]["NotAcceptable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The own account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description The own account with the new name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };
     };

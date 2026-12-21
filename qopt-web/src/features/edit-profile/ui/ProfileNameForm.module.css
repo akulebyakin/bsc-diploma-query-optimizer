@@ -1,0 +1,17 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Phones: the button takes the full width, within thumb reach. */
+@container (width < 26rem) {
+  .actions > button {
+    width: 100%;
+  }
+}

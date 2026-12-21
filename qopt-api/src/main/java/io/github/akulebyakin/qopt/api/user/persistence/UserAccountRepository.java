@@ -19,6 +19,11 @@ public interface UserAccountRepository extends JpaRepository<UserAccountEntity, 
     @EntityGraph(attributePaths = "roles")
     Optional<UserAccountEntity> findByIdpSubject(UUID idpSubject);
 
+    /** Account by id with its roles (own profile). */
+    @EntityGraph(attributePaths = "roles")
+    @Query("select u from UserAccountEntity u where u.id = :id")
+    Optional<UserAccountEntity> findWithRoles(@Param("id") long id);
+
     /** Account with this e-mail in any letter case (the unique index is on {@code lower(email)}), with its roles. */
     @EntityGraph(attributePaths = "roles")
     @Query("select u from UserAccountEntity u where lower(u.email) = lower(:email)")
