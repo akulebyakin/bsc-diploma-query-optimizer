@@ -56,7 +56,7 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
         assertThat(count("role")).isEqualTo(4);
         assertThat(count("problem_type")).isEqualTo(12);
         assertThat(count("problem_status")).isEqualTo(2);
-        assertThat(count("recommendation_kind")).isEqualTo(3);
+        assertThat(count("recommendation_kind")).isEqualTo(4);
         assertThat(count("recommendation_status")).isEqualTo(4);
         assertThat(count("recommendation_status_transition")).isEqualTo(6);
         assertThat(count("verification_status")).isEqualTo(6);
@@ -128,7 +128,7 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
         assertThat(type).containsEntry("name", "N+1 queries");
         assertThat(db.queryForObject("SELECT count(*) FROM problem_status WHERE description LIKE 'placeholder%'",
                 Integer.class)).isZero();
-        assertThat(db.queryForObject("SELECT count(*) FROM recommendation_kind", Integer.class)).isEqualTo(3);
+        assertThat(db.queryForObject("SELECT count(*) FROM recommendation_kind", Integer.class)).isEqualTo(4); // BATCH_WRITE since V30 (ADR 0066)
     }
 
     private static long insertRun(JdbcTemplate db, long projectId) {

@@ -2098,11 +2098,30 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `ProjectSwitcher`, `ProjectsList`, `ProblemsPage`, `ConnectionPage`, mocks, `docs/decisions/0060-connection-status-and-heartbeat.md`.
 - Next: deploy with the next release; demo applications need the new collector for `IDLE`.
 
+## 2026-12-21 - coding role (trace before and after a fix)
+- Done: ADR 0065, method T. After each analysis the worker stores `problem_trace_measure` (V29) for every problem
+  whose endpoint had requests: requests, executions of the statement (a batch counts once), statements of the
+  endpoint, largest batch. `ProblemDetail.trace` compares the first detection with the newest later analysis
+  (FEWER/SAME/MORE, 10 % tolerance); SCR-06 shows a "Before / after" table.
+- Files: V29 migration, `docs/database` (schema, grants, dictionary), worker `AnalysisRepository.measureTrace`,
+  `AnalysisService`, API `ProblemSearch*`, `ProblemDetails`, `ProblemMapper`, DTOs `TraceComparison`/`TraceMeasure`,
+  `openapi.yaml`, CHANGELOG, `qopt-web` `TraceCompare`, tests, `docs/checks/README.md`, ADR 0065.
+- Next: method W (write replay in a rolled-back transaction, amends ADR 0032).
+
+## 2026-12-21 - coding role (write replay, method W)
+- Done: ADR 0066 (amends 0032). C05 on a single-row INSERT now stores a `BATCH_WRITE` suggestion (V30
+  `batch_write_recommendation`). The worker replays the INSERT on the copy with rows copied from the table: N single
+  statements vs one JDBC batch, every run rolled back. `changesData` is false for this kind, so Verify works.
+- Files: `qopt-replay` (`InsertShape`, `BatchWriteChange`, `BatchWriteWorkload`, `Verifier`), V30 and `docs/database`,
+  worker (`WriteOneByOneCheck`, `Recommendation`, `ReplaySpec*`, `SnapshotReplayRunner`), API
+  (`BatchWriteRecommendation`, `ProblemTexts.changesData`), `openapi.yaml`, CHANGELOG, web label, ADR 0066.
+- Next: UPDATE/DELETE loops and C06/C09/C18 stay on T.
+
 ## 2026-12-21 - architecture and coding role (MCP endpoint for AI agents)
 - Done: owner chose "read + start verification". `POST /api/v1/mcp` (stateless Streamable HTTP, 10 tools, five
-  reused from the assistant), agent keys (V28, per person and project, `READ`/`VERIFY`, 90 days, digest only), three
+  reused from the assistant), agent keys (V31, per person and project, `READ`/`VERIFY`, 90 days, digest only), three
   profile operations (contract 45 operations, examples), profile card "AI agents" with the Claude Code command.
-- Files: `qopt-migrate/.../V28__agent_keys.sql`, `qopt-api/.../agent/**`, `qopt-api/.../security/AgentKey*`,
+- Files: `qopt-migrate/.../V31__agent_keys.sql`, `qopt-api/.../agent/**`, `qopt-api/.../security/AgentKey*`,
   `SecurityConfig`, `docs/api/**`, `docs/database/**`, `docs/agents/README.md`, `docs/decisions/0063-*`,
   `docs/backend/observability.md`, `qopt-web/src/features/manage-agent-keys/**`, `LOG.md`.
 - Next: deploy; try with Claude Code on the demo project; thesis section on the closed loop.

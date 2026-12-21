@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.api.suggestion.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.api.suggestion.persistence.BatchWriteRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
@@ -25,6 +26,7 @@ final class SuggestionChanges {
             case IndexRecommendation index -> index.getIndexDdl();
             case RewriteRecommendation rewrite -> rewrite.getRewrittenSql();
             case OrmFixRecommendation orm -> ormChange(orm);
+            case BatchWriteRecommendation batch -> batchChange(batch);
             default -> recommendation.getSummary();
         };
     }
@@ -36,6 +38,7 @@ final class SuggestionChanges {
             case RewriteRecommendation rewrite -> removed(recommendation.getBeforeSql()) + "\n"
                     + added(rewrite.getRewrittenSql());
             case OrmFixRecommendation orm -> ormDiff(orm);
+            case BatchWriteRecommendation batch -> added(batchChange(batch));
             default -> "";
         };
     }
@@ -43,6 +46,11 @@ final class SuggestionChanges {
     /** The effect the generator stated: the explanation of a rewrite; nothing for the other kinds. */
     static String expectedEffect(RecommendationEntity recommendation) {
         return recommendation instanceof RewriteRecommendation rewrite ? rewrite.getExplanation() : null;
+    }
+
+    /** The JDBC settings that let Hibernate send the INSERTs as one batch (ADR 0066). */
+    static String batchChange(BatchWriteRecommendation batch) {
+        return "hibernate.jdbc.batch_size=" + batch.getBatchRows();
     }
 
     private static String ormChange(OrmFixRecommendation orm) {

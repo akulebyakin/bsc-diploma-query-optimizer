@@ -27,6 +27,14 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Mapping checks (ADR 0064): `ProblemType` gains `EAGER_FETCH`, `IN_MEMORY_PAGINATION` and
   `OPEN_SESSION_IN_VIEW`, found from the JPA mapping the collector reports; their evidence is in `facts`. A client
   with an exhaustive switch over `ProblemType` must handle them. Added before 0.10.0 was released.
+- Trace before and after a fix (ADR 0065): optional `ProblemDetail.trace` (schemas `TraceComparison`,
+  `TraceMeasure`): requests, executions of the statement per request, statements per request and largest JDBC batch
+  in the first analysis that found the problem and in the newest later one, with `change` FEWER, SAME or MORE.
+  Additive. Added before 0.10.0 was released.
+- Batch write suggestions (ADR 0066): `SuggestionKind` gains `BATCH_WRITE` for `WRITE_ONE_BY_ONE` problems with
+  single-row INSERTs. `changesData` is false for it and `startVerification` accepts it: the INSERTs are replayed one
+  by one and as one batch in rolled-back transactions. A client with an exhaustive switch over `SuggestionKind` must
+  handle it. Added before 0.10.0 was released.
 - Profile page (ADR 0056), every role: `getProfile` (`GET /profile`) returns the own account with name and e-mail
   in clear; `updateProfile` (`PATCH /profile`, schema `ProfileUpdate`) changes the own full name. Schema `Profile`.
   Additive. Added before 0.10.0 was released.

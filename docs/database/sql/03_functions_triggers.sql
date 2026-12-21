@@ -258,3 +258,7 @@ BEGIN
     END IF;
 END $$;
 COMMENT ON FUNCTION refresh_endpoint_daily_stats() IS 'Refreshes mv_endpoint_daily_stats as its owner; executable by svc_worker only';
+
+-- Detail type of the batch writes proposal (V30, ADR 0066)
+CREATE TRIGGER batch_write_recommendation_kind BEFORE INSERT OR UPDATE ON batch_write_recommendation
+    FOR EACH ROW EXECUTE FUNCTION trg_check_detail_type('BATCH_WRITE');

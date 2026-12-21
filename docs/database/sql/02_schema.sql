@@ -374,6 +374,24 @@ COMMENT ON COLUMN problem_fact.name IS 'Stable key of the fact, e.g. repeats_max
 COMMENT ON COLUMN problem_fact.label IS 'English label shown in the interface';
 COMMENT ON COLUMN problem_fact.value IS 'Value formatted by the worker';
 
+-- Trace of each problem's endpoint per analysis, before/after comparison of a fix (ADR 0065, V29)
+CREATE TABLE problem_trace_measure (
+    problem_id          bigint  NOT NULL REFERENCES problem (id) ON DELETE CASCADE,
+    analysis_run_id     bigint  NOT NULL REFERENCES analysis_run (id) ON DELETE CASCADE,
+    requests            bigint  NOT NULL CHECK (requests > 0),
+    executions          bigint  NOT NULL CHECK (executions >= 0),
+    endpoint_statements bigint  NOT NULL CHECK (endpoint_statements >= executions),
+    max_batch_size      integer NOT NULL CHECK (max_batch_size >= 0),
+    PRIMARY KEY (problem_id, analysis_run_id)
+);
+CREATE INDEX problem_trace_measure_run_idx ON problem_trace_measure (analysis_run_id);
+COMMENT ON TABLE problem_trace_measure IS
+    'Trace of a problem''s endpoint in one analysis window, for the before/after comparison of a fix (ADR 0065)';
+COMMENT ON COLUMN problem_trace_measure.requests IS 'Requests of the endpoint in the window';
+COMMENT ON COLUMN problem_trace_measure.executions IS
+    'Executions of the problem''s statement on the endpoint; a batch counts once';
+COMMENT ON COLUMN problem_trace_measure.max_batch_size IS 'Largest JDBC batch of the statement; 0 when it did not run';
+
 -- =====================================================================================================
 -- Block 6. Recommendations (US3.1-US3.4)
 -- =====================================================================================================
@@ -436,6 +454,16 @@ CREATE TABLE rewrite_recommendation (
     explanation       text
 );
 COMMENT ON TABLE rewrite_recommendation IS 'Query rewrite proposal (US3.3, US3.4); one-to-one with recommendation';
+
+-- Batch writes proposal of a WRITE_ONE_BY_ONE problem (ADR 0066, V30)
+CREATE TABLE batch_write_recommendation (
+    recommendation_id bigint  PRIMARY KEY REFERENCES recommendation (id) ON DELETE CASCADE,
+    batch_rows        integer NOT NULL CHECK (batch_rows >= 2)
+);
+COMMENT ON TABLE batch_write_recommendation IS
+    'Send one request''s single-row writes as one JDBC batch (ADR 0066); one-to-one with recommendation';
+COMMENT ON COLUMN batch_write_recommendation.batch_rows IS
+    'Rows one request writes (largest repeat in a request); the verification writes this many';
 
 -- Further problems one recommendation addresses besides its primary problem recommendation.problem_id (ADR 0034):
 -- the same index for several statement forms or endpoints. Append-only, written by the worker.
@@ -663,7 +691,7 @@ COMMENT ON COLUMN collector_contact.last_seen_at IS 'Last accepted batch, includ
 COMMENT ON COLUMN collector_contact.last_data_at IS 'Last accepted batch with at least one statement';
 COMMENT ON COLUMN collector_contact.previous_token_sha256 IS 'SHA-256 of the key replaced last; never accepted';
 COMMENT ON COLUMN collector_contact.rejected_count IS 'Requests with the replaced key since the last accepted batch';
--- Personal keys of AI agents for the MCP endpoint (V28, ADR 0063)
+-- Personal keys of AI agents for the MCP endpoint (V31, ADR 0063)
 CREATE TABLE agent_key (
     id           bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id      bigint       NOT NULL REFERENCES user_account (id) ON DELETE CASCADE,

@@ -105,7 +105,7 @@ public class SuggestionService {
             return new SuggestionDetails(summary(row, finished.get(overview.getRecommendationId()), linked),
                     SuggestionChanges.change(recommendation), SuggestionChanges.diff(recommendation),
                     SuggestionChanges.expectedEffect(recommendation),
-                    !ProblemTexts.isReadQuery(recommendation.getBeforeSql()),
+                    ProblemTexts.changesData(recommendation.getKind(), recommendation.getBeforeSql()),
                     active ? overview.getVerificationRunId() : null,
                     history.getOrDefault(overview.getRecommendationId(), List.of()));
         }).toList();

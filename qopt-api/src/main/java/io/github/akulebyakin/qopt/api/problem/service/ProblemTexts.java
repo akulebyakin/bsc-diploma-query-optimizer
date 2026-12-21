@@ -6,6 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
 /**
  * Title, summary and place in code of a problem, built from the stored evidence because the analysis stores no
@@ -90,6 +91,14 @@ public final class ProblemTexts {
     /** True when the statement only reads ({@code SELECT} or {@code WITH}); replay is SELECT-only (ADR 0005, I-06). */
     public static boolean isReadQuery(String sql) {
         return sql != null && READ_QUERY.matcher(sql).find();
+    }
+
+    /**
+     * True when a suggestion cannot be verified because its statement changes data (I-06). A batch write suggestion
+     * is the exception: its INSERTs are replayed in rolled-back runs (ADR 0066).
+     */
+    public static boolean changesData(RecommendationKind kind, String sql) {
+        return kind != RecommendationKind.BATCH_WRITE && !isReadQuery(sql);
     }
 
     static String firstTable(String sql) {

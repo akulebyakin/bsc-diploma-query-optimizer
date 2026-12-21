@@ -24,6 +24,12 @@ public interface ProblemSearch {
     /** Facts of one detection by a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan. */
     List<ProblemFactRow> facts(long problemId, long analysisRunId);
 
+    /**
+     * Trace of the problem's endpoint in the first analysis that found the problem and in the newest later one, in
+     * this order (ADR 0065): none, one or two rows.
+     */
+    List<TraceMeasureRow> traceMeasures(long problemId);
+
     /** Threshold of the detecting run and the statements of the request that ran the problem's statement most often. */
     RequestSample requestSample(long problemId, long analysisRunId);
 }
