@@ -5,7 +5,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -19,6 +21,26 @@ public class ModelSettingRows {
     public record Row(ModelSlot slot, ModelProvider provider, String baseUrl, String model, byte[] apiKeyEncrypted,
             String apiKeyHint, String reasoningEffort, BigDecimal inputUsdPerMillion,
             BigDecimal outputUsdPerMillion, Long updatedByUserId, Instant updatedAt) {
+
+        /** Compares the key by its bytes, not by the array reference (Sonar java:S6218). */
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Row that && slot == that.slot && provider == that.provider
+                    && Objects.equals(baseUrl, that.baseUrl) && Objects.equals(model, that.model)
+                    && Arrays.equals(apiKeyEncrypted, that.apiKeyEncrypted)
+                    && Objects.equals(apiKeyHint, that.apiKeyHint)
+                    && Objects.equals(reasoningEffort, that.reasoningEffort)
+                    && Objects.equals(inputUsdPerMillion, that.inputUsdPerMillion)
+                    && Objects.equals(outputUsdPerMillion, that.outputUsdPerMillion)
+                    && Objects.equals(updatedByUserId, that.updatedByUserId)
+                    && Objects.equals(updatedAt, that.updatedAt);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(slot, provider, baseUrl, model, apiKeyHint, reasoningEffort, inputUsdPerMillion,
+                    outputUsdPerMillion, updatedByUserId, updatedAt) + Arrays.hashCode(apiKeyEncrypted);
+        }
 
         @Override
         public String toString() {

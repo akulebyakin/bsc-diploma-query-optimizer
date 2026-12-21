@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { roleNames } from '@/entities/session';
 import { ProfileNameForm, useProfile } from '@/features/edit-profile';
+import { AgentKeysCard } from '@/features/manage-agent-keys';
 import { formatDateTime } from '@/shared/lib/format';
 import { Card, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import styles from './ProfilePage.module.css';
 
-/** Profile: the own account, reached from the account menu (ADR 0056). Only the name can be changed here. */
+/** Profile: the own account, reached from the account menu (ADR 0056). Only the name can be changed here;
+ * the keys of AI agents (ADR 0063) are managed here too. */
 export function ProfilePage() {
   const profile = useProfile();
   useEffect(() => {
@@ -45,6 +47,7 @@ export function ProfilePage() {
                 </div>
               </dl>
             </Card>
+            <AgentKeysCard />
           </>
         ) : (
           <Card>

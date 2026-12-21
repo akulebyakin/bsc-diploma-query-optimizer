@@ -37,9 +37,11 @@ class ProblemsApiIT extends AbstractApiIT {
     static final String VISITS_SQL = "select v.id, v.visit_date from visits v where v.pet_id = ?";
     static final String OWNERS_SQL = "select o.id from owners o where o.last_name like ?";
 
-    static final int LIST_STATEMENTS = 4;
-    // plus one for the further problems of the suggestions (ADR 0034), plus one for the trace measures (ADR 0065)
-    static final int DETAIL_STATEMENTS = 9;
+    // plus one for the activity series of the page (ADR 0062)
+    static final int LIST_STATEMENTS = 5;
+    // plus one for the further problems of the suggestions (ADR 0034), the trace measures (ADR 0065) and the activity
+    // series (ADR 0062)
+    static final int DETAIL_STATEMENTS = 10;
 
     static long userId;
     static Project project;
@@ -310,7 +312,7 @@ class ProblemsApiIT extends AbstractApiIT {
 
     /**
      * ADR 0016: the list costs the same number of statements for 1 and for 50 rows (no N+1 in the API): the user ID
-     * for the audit triggers ({@code set_config}, once per transaction), the project facts, the page and the count.
+     * for the audit triggers ({@code set_config}, once per transaction), the project facts, the page, the count and the activity series.
      */
     @Test
     void listStatementCountDoesNotGrowWithTheRows() throws Exception {

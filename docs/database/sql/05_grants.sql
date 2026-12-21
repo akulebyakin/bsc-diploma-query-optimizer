@@ -125,3 +125,10 @@ GRANT SELECT, INSERT ON problem_trace_measure TO svc_worker;
 GRANT SELECT ON problem_trace_measure TO svc_api;
 GRANT SELECT, INSERT, UPDATE ON batch_write_recommendation TO svc_worker;
 GRANT SELECT ON batch_write_recommendation TO svc_api;
+
+-- personal keys of AI agents, digest hidden from app_read; revoked, never deleted (V31, ADR 0063)
+REVOKE SELECT ON agent_key FROM app_read;
+GRANT SELECT (id, user_id, project_id, name, scope, key_hint, created_at, expires_at, last_used_at, revoked_at)
+    ON agent_key TO app_read;
+GRANT SELECT, INSERT ON agent_key TO svc_api;
+GRANT UPDATE (revoked_at, last_used_at) ON agent_key TO svc_api;

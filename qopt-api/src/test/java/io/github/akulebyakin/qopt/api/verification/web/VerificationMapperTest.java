@@ -45,8 +45,11 @@ class VerificationMapperTest {
         assertThat(options.maxRepetitions()).isEqualTo(50);
 
         var list = VerificationMapper.toInfo(new VerificationPage(List.of(new VerificationListItem(7, 3, "Index",
-                VerificationStatus.DONE, VerdictCode.IMPROVES, "D. D.", T, 60L)), 0, 50, 1, 1));
+                VerificationStatus.DONE, VerdictCode.IMPROVES, "D. D.", T, 60L, 14.2, 3.1, 4.6)), 0, 50, 1, 1));
         assertThat(list.items().getFirst().durationSeconds()).isEqualTo(60L);
+        assertThat(list.items().getFirst().beforeMedianMs()).isEqualTo(14.2);
+        assertThat(list.items().getFirst().afterMedianMs()).isEqualTo(3.1);
+        assertThat(list.items().getFirst().speedup()).isEqualTo(4.6);
         assertThat(list.page().totalElements()).isEqualTo(1);
 
         assertThat(VerificationMapper.toInfo(view()).verdict()).isEqualTo(VerdictCode.IMPROVES);

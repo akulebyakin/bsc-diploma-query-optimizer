@@ -66,7 +66,7 @@ class DecisionServiceTest {
     void acceptStoresTheReasonThenTheStatusAndAnswersWithTheDetails() {
         when(row.getStatus()).thenReturn(RecommendationStatus.VERIFIED);
         when(reader.latestFinished(List.of(ID))).thenReturn(Map.of(ID,
-                new FinishedVerification(ID, 7L, DECIDED_AT, VerdictCode.IMPROVES, 0.5)));
+                new FinishedVerification(ID, 7L, DECIDED_AT, VerdictCode.IMPROVES, 0.5, null, null)));
         SuggestionDetails details = mock(SuggestionDetails.class);
         when(reader.details(ID)).thenReturn(details);
 

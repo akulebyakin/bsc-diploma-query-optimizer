@@ -1,0 +1,11 @@
+{
+  "summary" : "Another user's key reads as not found",
+  "value" : {
+    "detail" : "agent key 1 not found",
+    "instance" : "/api/v1/profile/agent-keys/1",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "D39B-777E"
+  }
+}

@@ -80,6 +80,8 @@
   --color-chart-repeated: #6526b8;
   --color-chart-track: #f1f3f6;
   --color-chart-other: #c5cbd5;
+  --color-chart-before: #9aa1ad;
+  --glow-dot-blur: 0;
   --color-bg-code: #f1f3f6;
 
   --font-sans: 'Geist', system-ui, sans-serif;
@@ -186,6 +188,8 @@
     --color-chart-repeated: #9b6bff;
     --color-chart-track: #232831;
     --color-chart-other: #3a414e;
+    --color-chart-before: #6e7787;
+    --glow-dot-blur: 0.625rem;
     --color-bg-code: #0b0d10;
     --glow-bar: 0 0 0.5rem rgb(155 107 255 / 45%);
     --overlay-scrim-opacity: 0.6;
@@ -238,6 +242,8 @@
   --color-chart-repeated: #9b6bff;
   --color-chart-track: #232831;
   --color-chart-other: #3a414e;
+  --color-chart-before: #6e7787;
+  --glow-dot-blur: 0.625rem;
   --color-bg-code: #0b0d10;
   --glow-bar: 0 0 0.5rem rgb(155 107 255 / 45%);
   --overlay-scrim-opacity: 0.6;

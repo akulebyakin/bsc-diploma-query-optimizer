@@ -1,10 +1,16 @@
 import { memo, useCallback, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
-import { ProblemStatusChip, ProblemTypeChip, ShareBar, type ProblemFilters } from '@/entities/problem';
+import {
+  ProblemStatusChip,
+  ProblemTypeChip,
+  ShareBar,
+  problemTypes,
+  type ProblemFilters,
+} from '@/entities/problem';
 import type { ProblemSummary } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
 import { formatCount } from '@/shared/lib/format';
-import { SortHeader, Table, tableStyles } from '@/shared/ui';
+import { SortHeader, Sparkline, Table, tableStyles, toneColor } from '@/shared/ui';
 import styles from './ProblemsTable.module.css';
 
 interface Props {
@@ -79,7 +85,16 @@ const Row = memo(function Row({
         </td>
       )}
       <td className={cx(tableStyles.num, styles.phoneHidden)} data-label="Calls">
-        {formatCount(p.calls)}
+        <span className={styles.calls}>
+          {compact ? null : (
+            <Sparkline
+              values={p.activity}
+              color={toneColor(problemTypes[p.type].tone)}
+              className={styles.spark}
+            />
+          )}
+          <span className={styles.callsValue}>{formatCount(p.calls)}</span>
+        </span>
       </td>
       <td className={cx(tableStyles.num, styles.share)} data-label="Share of time">
         <ShareBar share={p.shareOfTime} type={p.type} compact={compact} />

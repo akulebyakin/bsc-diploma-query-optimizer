@@ -253,6 +253,23 @@ h1.title {
   gap: var(--spacing-8);
 }
 
+/* Typical duration after and before the change (ADR 0062): after on the left, before on the right. */
+.compare {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: 400 0.6875rem/1rem var(--font-mono);
+}
+
+.compareBar {
+  flex: 1;
+}
+
+.compareBefore {
+  color: var(--color-text-secondary);
+}
+
 .faster {
   padding: 0.1875rem var(--spacing-8);
   border-radius: var(--radius-chip);

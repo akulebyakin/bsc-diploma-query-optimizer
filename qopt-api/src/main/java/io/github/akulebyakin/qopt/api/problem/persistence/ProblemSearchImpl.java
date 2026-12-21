@@ -3,7 +3,9 @@ package io.github.akulebyakin.qopt.api.problem.persistence;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -62,6 +64,20 @@ class ProblemSearchImpl implements ProblemSearch {
               LEFT JOIN analysis_run r ON r.id = :analysisRunId
               LEFT JOIN sample s ON true
              ORDER BY s.position
+            """;
+
+    /** Executions of each problem's statement at its endpoint per part of the window (text and endpoint indexes). */
+    private static final String ACTIVITY_SQL = """
+            SELECT p.id, x.bucket, count(*)
+              FROM problem p
+              JOIN statement_text t ON t.fingerprint_id = p.fingerprint_id AND t.project_id = p.project_id
+              JOIN statement_event e ON e.statement_text_id = t.id AND e.project_id = p.project_id
+                                    AND e.endpoint_id IS NOT DISTINCT FROM p.endpoint_id
+             CROSS JOIN LATERAL (SELECT CAST(floor(extract(epoch FROM e.started_at - CAST(:fromAt AS timestamptz))
+                                                   / :step) AS integer) AS bucket) x
+             WHERE p.id IN (:problemIds) AND e.started_at >= CAST(:fromAt AS timestamptz) AND x.bucket < :buckets
+             GROUP BY p.id, x.bucket
+             ORDER BY p.id, x.bucket
             """;
 
     @PersistenceContext
@@ -174,6 +190,25 @@ class ProblemSearchImpl implements ProblemSearch {
             }
         }
         return new RequestSample(threshold, statements, repeated);
+    }
+
+    @Override
+    public List<ActivityRow> activity(Collection<Long> problemIds, Instant from, long bucketSeconds, int buckets) {
+        if (problemIds.isEmpty()) {
+            return List.of();
+        }
+        Query query = entityManager.createNativeQuery(ACTIVITY_SQL)
+                .setParameter("fromAt", OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
+                .setParameter("step", (double) bucketSeconds)
+                .setParameter("buckets", buckets)
+                .setParameter("problemIds", problemIds);
+        List<ActivityRow> rows = new ArrayList<>();
+        for (Object result : query.getResultList()) {
+            Object[] row = (Object[]) result;
+            rows.add(new ActivityRow(((Number) row[0]).longValue(), ((Number) row[1]).intValue(),
+                    ((Number) row[2]).longValue()));
+        }
+        return rows;
     }
 
     /** Predicates of the set filters; the values go into {@code parameters}, never into the JPQL text. */

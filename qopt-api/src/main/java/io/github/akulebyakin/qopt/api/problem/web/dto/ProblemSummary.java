@@ -1,9 +1,11 @@
 package io.github.akulebyakin.qopt.api.problem.web.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Schema {@code ProblemSummary} of {@code docs/api/openapi.yaml}: one row of the problem list (SCR-05). */
@@ -23,5 +25,11 @@ public record ProblemSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0", maximum = "1")
         double shareOfTime,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
+                schema = @Schema(minimum = "0")) List<Integer> activity) {
+
+    public ProblemSummary {
+        activity = List.copyOf(activity);
+    }
 }

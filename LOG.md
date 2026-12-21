@@ -2117,6 +2117,26 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (`BatchWriteRecommendation`, `ProblemTexts.changesData`), `openapi.yaml`, CHANGELOG, web label, ADR 0066.
 - Next: UPDATE/DELETE loops and C06/C09/C18 stay on T.
 
+## 2026-12-21 - architecture and coding role (MCP endpoint for AI agents)
+- Done: owner chose "read + start verification". `POST /api/v1/mcp` (stateless Streamable HTTP, 10 tools, five
+  reused from the assistant), agent keys (V31, per person and project, `READ`/`VERIFY`, 90 days, digest only), three
+  profile operations (contract 45 operations, examples), profile card "AI agents" with the Claude Code command.
+- Files: `qopt-migrate/.../V31__agent_keys.sql`, `qopt-api/.../agent/**`, `qopt-api/.../security/AgentKey*`,
+  `SecurityConfig`, `docs/api/**`, `docs/database/**`, `docs/agents/README.md`, `docs/decisions/0063-*`,
+  `docs/backend/observability.md`, `qopt-web/src/features/manage-agent-keys/**`, `LOG.md`.
+- Next: deploy; try with Claude Code on the demo project; thesis section on the closed loop.
+
+## 2026-12-21 - activity series and before/after medians (API + charts)
+- Done: API fields for the mockup charts (ADR 0062): `activity` on problems (24 hourly or 7/30 daily buckets, one
+  grouped query per page), `beforeMedianMs`/`afterMedianMs` on suggestions and verifications, `speedup` on
+  verifications. SPA: queries area chart, Calls sparkline, before→after dumbbells, Speedup column, "Why it failed";
+  short tile headings on phones as in the mockup.
+- Tests: qopt-api verify with ITs green (statement budgets list 5, detail 10 with ADR 0065; examples recorded); Vitest 613 passed;
+  Playwright chromium 47 passed; adaptive (11 devices, without visual snapshots) 168 passed.
+- Files: `qopt-api/src/main/java/**/{problem,suggestion,verification}/**`, `docs/api/openapi.yaml`,
+  `docs/api/examples/**`, `qopt-web/src/**`, `docs/decisions/0062-activity-series-and-medians-in-the-api.md`.
+- Next: visual snapshots renewal (Docker).
+
 ## 2026-12-21 - devops role (prod not updated)
 - Found: no deployment since 2026-12-17 16:54 UTC. Every `ci` push run on `main` since then failed (secret-scan on
   `CONTEXT.md`, starter coverage 79 %, system test reading the old Problems row), so `deploy.yml` skipped. #326 fixed

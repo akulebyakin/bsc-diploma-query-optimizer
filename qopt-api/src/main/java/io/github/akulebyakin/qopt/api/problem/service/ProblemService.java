@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.api.problem.service;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.problem.persistence.FullScanEvidenceEntity;
@@ -57,7 +58,13 @@ public class ProblemService {
                 filter.byCalls() ? ProblemSort.CALLS : ProblemSort.SHARE, filter.ascending(), filter.page(),
                 filter.size());
         Page<ProblemRow> page = problems.search(criteria);
-        List<ProblemItem> items = page.getContent().stream().map(ProblemService::summary).toList();
+        ActivityWindow window = ActivityWindow.of(filter.period(), clock.instant());
+        List<Long> ids = page.getContent().stream().map(row -> row.problem().getProblemId()).toList();
+        Map<Long, List<Integer>> activity = window.series(problems.activity(ids, window.from(),
+                window.bucketSeconds(), window.buckets()));
+        List<ProblemItem> items = page.getContent().stream()
+                .map(row -> summary(row, window.seriesOf(activity, row.problem().getProblemId())))
+                .toList();
         return new ProblemPage(items, facts.getHasQueries(), FULL_SCAN_SKIPPED.equals(facts.getFullScanStatus()),
                 filter.page(), filter.size(), page.getTotalElements(), page.getTotalPages());
     }
@@ -72,7 +79,11 @@ public class ProblemService {
         ProblemRow row = problems.findRow(problemId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "problem " + problemId + " does not exist"));
         ProblemListView view = row.problem();
-        ProblemItem summary = summary(row);
+        // the detail has no period: its activity is the last 24 hours (ADR 0062)
+        ActivityWindow window = ActivityWindow.of(null, clock.instant());
+        Map<Long, List<Integer>> activity = window.series(problems.activity(List.of(problemId), window.from(),
+                window.bucketSeconds(), window.buckets()));
+        ProblemItem summary = summary(row, window.seriesOf(activity, problemId));
         ProblemDetails.NPlusOneFacts nPlusOne = null;
         ProblemDetails.FullScanFacts fullScan = null;
         List<ProblemDetails.Fact> facts = List.of();
@@ -103,7 +114,7 @@ public class ProblemService {
                 evidence == null ? null : evidence.getAffectedRequests(), sample.repeated());
     }
 
-    static ProblemItem summary(ProblemRow row) {
+    static ProblemItem summary(ProblemRow row, List<Integer> activity) {
         ProblemListView view = row.problem();
         NPlusOneEvidenceEntity nPlusOne = row.nPlusOne();
         FullScanEvidenceEntity fullScan = row.fullScan();
@@ -116,6 +127,6 @@ public class ProblemService {
                 view.getCalls() == null ? 0 : view.getCalls(),
                 view.getShareOfEndpointTime() == null ? 0 : view.getShareOfEndpointTime(),
                 view.getTotalDurationNs() == null ? 0 : view.getTotalDurationNs() / NANOS_PER_MILLI,
-                view.getLastDetectedAt());
+                view.getLastDetectedAt(), activity);
     }
 }

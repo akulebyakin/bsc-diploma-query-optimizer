@@ -12,7 +12,8 @@
       "calls" : 360,
       "shareOfTime" : 0.8913,
       "totalDurationMs" : 79.2,
-      "lastDetectedAt" : "2026-11-21T19:33:42.833252Z"
+      "lastDetectedAt" : "2026-12-15T17:34:12.293028Z",
+      "activity" : [ 360, 0, 0, 0, 0, 0, 0 ]
     }, {
       "id" : 1,
       "type" : "FULL_SCAN",
@@ -24,7 +25,8 @@
       "calls" : 40,
       "shareOfTime" : 0.4802,
       "totalDurationMs" : 385.0,
-      "lastDetectedAt" : "2026-11-21T19:33:42.833252Z"
+      "lastDetectedAt" : "2026-12-15T17:34:12.293028Z",
+      "activity" : [ 40, 0, 0, 0, 0, 0, 0 ]
     } ],
     "hasQueries" : true,
     "fullScanSkipped" : false,
