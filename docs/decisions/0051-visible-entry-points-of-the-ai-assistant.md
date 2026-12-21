@@ -34,6 +34,7 @@ Option B.
   gradient flows three times (4 s each) and stops; hover on a button plays it again; with Reduce Motion it does not
   move. This is a deliberate exception to D22 (short functional motion): it runs once per page view and never on
   numbers or charts.
+  *Amended by ADR 0055: the assistant now has its own colours, the same in Light and Dark.*
 - Everything is shown only when the assistant is available (role may ask it, `GET /assistant` answers 200, or the
   static demo), as before.
 

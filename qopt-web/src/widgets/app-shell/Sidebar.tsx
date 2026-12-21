@@ -41,7 +41,7 @@ export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarP
         ) : null}
       </div>
       <ProjectSwitcher projectId={projectId} />
-      <nav aria-label="Sections">
+      <nav aria-label="Sections" className={styles.sections}>
         <ul className={styles.nav}>
           {items.map((item) => (
             <li key={item.label}>
