@@ -80,7 +80,7 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 
 | Workflow / job | Trigger | What it does | Why |
 |---|---|---|---|
-| `ci.yml` / `changes` | every run | decides the set: PR = parts touched, fast checks only; push to `main` = fast checks on everything; schedule, manual or label `full-ci` = full set | a merge deploys in minutes; slow suites nightly (owner, 2026-12-21) |
+| `ci.yml` / `changes` | every run | decides the set: PR = parts touched, fast checks only; push to `main` = fast checks of what the push changed (~7 min); schedule, manual or label `full-ci` = full set | a merge deploys in minutes; slow suites nightly (owner, 2026-12-21) |
 | `ci` / `java` | PR and `main` (fast), nightly (full) | Maven: compile, unit tests, Checkstyle, SpotBugs; nightly also integration tests, JaCoCo gate (80 % lines per module), test and coverage summary, SonarQube gate, class-file level check | the Java code is the bulk of the system (ADR 0013, 0024) |
 | `ci` / `libraries-jdk17` | nightly | the Java 17 libraries built and tested on JDK 17 | target applications run Java 17 (ADR 0020) |
 | `ci` / `web` | PR and `main` (fast), nightly (full) | Prettier check, ESLint (0 warnings), TypeScript, contract types; nightly Vitest with V8 coverage gate (70 % lines), demo build, Playwright e2e; nightly adaptive UI on 11 devices | the SPA has its own toolchain |

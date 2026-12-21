@@ -23,8 +23,8 @@
 #   pull request: the fast checks of the parts it touches (job changes): java compiles and runs unit tests, Checkstyle
 #     and SpotBugs of the changed modules; web runs format, ESLint, types, contract types and component tests;
 #     api-docs lints the API description.
-#   push to main (every merge, gates deploy.yml): the same fast checks on the whole reactor, web and API, plus
-#     secret-scan; about 10 minutes.
+#   push to main (every merge, gates deploy.yml): the same fast checks of the parts the push changed, plus
+#     secret-scan; target about 7 minutes.
 #   nightly schedule, manual run, pull request labelled full-ci: the full set: integration tests, coverage gates,
 #     SonarQube gate (not on pull requests), Playwright, observability, system, database-scripts, libraries-jdk17,
 #     mutation, the adaptive UI on 11 devices, dependency-scan and image-scan. A nightly failure does not stop a
@@ -103,9 +103,14 @@ jobs:
               "$NIGHTLY" "$libraries" | tee -a "$GITHUB_OUTPUT"; exit 0
           fi
           if [[ "$EVENT" == push ]]; then
-            # push to main: the fast checks of the whole reactor, the web app and the API description
-            printf 'full=false\nnightly=false\nlibraries=false\njava=true\njava_modules=\nweb=true\napi=true\n' \
-              | tee -a "$GITHUB_OUTPUT"; exit 0
+            # push to main: the fast checks of what the push changed, like a pull request (target: about 7 minutes);
+            # when the previous commit is unknown, the fast checks of everything
+            if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              BASE="$BEFORE"
+            else
+              printf 'full=false\nnightly=false\nlibraries=false\njava=true\njava_modules=\nweb=true\napi=true\n' \
+                | tee -a "$GITHUB_OUTPUT"; exit 0
+            fi
           fi
           files="$(git diff --name-only "$BASE" HEAD)"
           printf 'Changed files:\n%s\n' "$files"

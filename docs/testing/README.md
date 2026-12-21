@@ -45,7 +45,7 @@ From the repository root unless noted.
 | Trigger | Runs |
 |---|---|
 | Pull request | only touched parts: `java` (unit tests, Checkstyle, SpotBugs), `web` (lint, types, component tests), `api-docs` |
-| Push to `main` (gates the deployment) | the same fast checks on everything + `secret-scan` |
+| Push to `main` (gates the deployment, ~7 min) | the same fast checks of what the push changed + `secret-scan` |
 | Nightly 02:30 UTC, manual, label `full-ci` | + integration tests, coverage gates, Sonar (not on PRs), Playwright, `system`, `database-scripts`, `observability`, `libraries-jdk17`, `mutation`, adaptive UI, scans |
 
 ## System test
