@@ -14,7 +14,7 @@ export function BottomTabBar() {
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.label}>
-            <NavLink to={item.to} className={styles.tab} aria-label={tabName(item)}>
+            <NavLink to={item.to} className={styles.tab} aria-label={tabName(item)} data-tour={item.tour}>
               <Icon name={item.icon} />
               <span className={styles.label} aria-hidden="true">
                 {item.shortLabel}

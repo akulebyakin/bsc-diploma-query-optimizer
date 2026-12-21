@@ -38,7 +38,7 @@ export function ProjectSwitcher({ projectId }: { projectId: number | null }) {
   const visible = (projects ?? []).filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <div ref={root} className={styles.switcher}>
+    <div ref={root} className={styles.switcher} data-tour="project">
       <button
         ref={button}
         type="button"

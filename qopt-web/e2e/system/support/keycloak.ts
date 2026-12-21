@@ -46,5 +46,10 @@ export async function signInThroughKeycloak(
   }
   await page.waitForURL((url) => url.origin === appOrigin);
   await expect(new AppShell(page).main).toBeVisible();
+  // The first-visit tour (ADR 0056) opens for an account new to this browser; the scenario does not need it.
+  await page
+    .getByRole('button', { name: 'Skip tour' })
+    .click({ timeout: 5_000 })
+    .catch(() => undefined);
   return current;
 }

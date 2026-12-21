@@ -1,13 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { useSessionStore } from '@/entities/session';
+import { TOUR_STORAGE_KEY, useTourStore } from '@/features/product-tour';
 import { useConnectionStore } from '@/shared/api';
 import { DISPLAY_DEFAULTS, useDisplayStore } from '@/shared/lib/display';
 import { usePageErrorStore } from '@/shared/lib/page-error-store';
 import { useToastStore } from '@/shared/ui';
 import { setIdentityGateway } from '@/shared/api';
-import { resetMockDb } from '@/mocks/db';
+import { db, resetMockDb } from '@/mocks/db';
 import { demoIdentity } from '@/mocks/identity';
 import { server } from '@/mocks/server';
 
@@ -67,6 +68,8 @@ globalThis.Request = class extends NodeRequest {
 setIdentityGateway(demoIdentity);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+// The first-visit tour (ADR 0056) would cover every page; the demo users have seen it, except in its own tests.
+beforeEach(() => localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(db.users.map((u) => u.id))));
 afterEach(() => {
   cleanup();
   server.resetHandlers();
@@ -80,6 +83,7 @@ afterEach(() => {
   useToastStore.setState({ toasts: [] });
   useConnectionStore.setState({ lost: false });
   usePageErrorStore.setState({ error: null });
+  useTourStore.setState({ open: false, step: 0 });
   // jsdom keeps one document per file: a title set by one test must not be read by the next.
   document.title = '';
 });
