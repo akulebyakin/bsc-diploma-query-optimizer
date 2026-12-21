@@ -2025,6 +2025,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/0057-first-visit-tour.md`, `docs/ux/ux-specification.md`, `LOG.md`.
 - Next: owner feedback on the step texts; deploy with the next release.
 
+## 2026-12-21 - review role (repository cleanup, part 6)
+- Done: backlog change notes (ADR 0004-0006) moved into one table; story wording unchanged. PetClinic spike report
+  and its Linux reproduction rewritten as tables and two Mermaid diagrams; facts and numbers unchanged.
+- Files: `docs/requirements/backlog.md`, `bench/petclinic/README.md`, `bench/petclinic/repro-2026-10-29.md`, `LOG.md`.
+
 ## 2026-12-21 - coding role (new sign-in page)
 - Done: SCR-01 rebuilt as mockup variant 3 "Big name" chosen by the owner (ADR 0059): large product name, one status
   pill (I-01 "Signed out", I-02 "Session expired", ERR-02/ERR-19 in red), one "Sign in" link, "Help" note; a light
