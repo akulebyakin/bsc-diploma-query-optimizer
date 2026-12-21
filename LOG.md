@@ -2071,6 +2071,22 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/experiments/loop-closing/README.md`, `PLAN.md`, `LOG.md`.
 - Next: usability sessions; B3 needs an LLM recommender; fix literal masking for LIMIT/FETCH and the `@BatchSize`
   advice for aggregate children.
+
+## 2026-12-21 - coding role (mapping report and mapping checks)
+- Done: ADR 0064. The starters scan the JPA/Hibernate mapping once after start and send a `MappingReport`
+  (`/api/v1/ingest/mappings`, V27 `mapping_report`). The worker adds a fourth check kind, `MappingCheck`: new problem
+  types `EAGER_FETCH`, `IN_MEMORY_PAGINATION`, `OPEN_SESSION_IN_VIEW`; batching settings, IDENTITY ids and unpooled
+  sequences become `cause` facts on C05/C06. A finding needs trace evidence, not the mapping alone. Fix check "S"
+  (restart, new report, finding gone) documented in `docs/checks/README.md` section 2a.
+- Files: `qopt-protocol` (`MappingReport`, `Protocol`), `qopt-collector-core` (`MappingScanner`, `Collector`,
+  `JsonWriter`, `HttpBatchTransport`), both starters (`QoptMappingReporter`, auto-configuration, property
+  `qopt.mapping-report`), `qopt-migrate` V27, `qopt-ingest` (endpoint, validator, repository), `qopt-worker`
+  (`checks/*Mapping*`, `EagerFetchCheck`, `InMemoryPaginationCheck`, `OpenSessionInViewCheck`, `MappingCauses`),
+  reference data, API contract and examples, `qopt-web` labels, assistant prompt, `docs/database`, `docs/checks`,
+  `docs/decisions/0064-*.md`.
+- Next: re-trace before/after counts as a fix check ("T"); write replay in a rolled-back transaction ("W", amends
+  ADR 0032).
+
 ## 2026-12-21 - coding role (connection status)
 - Done: at the owner's request the platform shows whether an application is connected (ADR 0060). Collector sends an
   empty batch after 60 s without a send (`qopt.heartbeat-interval`); ingest records contact in `collector_contact`

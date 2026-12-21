@@ -1249,10 +1249,10 @@ export interface components {
          */
         ConnectionState: "WAITING" | "LIVE" | "IDLE" | "SILENT" | "REJECTED";
         /**
-         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition
+         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition. Mapping checks (ADR 0064) read the application's JPA mapping: EAGER_FETCH = an EAGER association whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render
          * @enum {string}
          */
-        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX";
+        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW";
         /**
          * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
          * @enum {string}

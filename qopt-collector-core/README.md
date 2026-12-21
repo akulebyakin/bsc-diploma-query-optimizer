@@ -14,6 +14,7 @@ Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Ja
 | Queue | `EventQueue` | Bounded, non-blocking; overflow drops and counts. |
 | Sender | `BatchSender`, `HttpBatchTransport` | Daemon thread; a batch is sent at `batchSize` or when its first event has waited `flushInterval`. `java.net.http`, connect and request timeouts, `Authorization: Bearer <token>`, no retries. |
 | JSON | `JsonWriter` | Hand-written, RFC 8259 escaping, format of `qopt-protocol/README.md`. |
+| Mapping report | `MappingScanner` | ADR 0064. Reads entities, tables, id generators, fetch and batch sizes from the JPA metamodel and Hibernate's runtime model (reflection, Hibernate 6 and 7), plus the six settings of `MappingReport.SETTINGS`. Sent once by `Collector.reportMapping` on its own daemon thread. |
 | Facade | `Collector` | `start(config)`, `wrap(dataSource)` (never twice), `stats()`, `close()` (one final flush, at most 2 s). |
 | Configuration | `CollectorConfig` | Rejects a URL with user information (credentials belong in the token and would reach logs); `toString` leaves out the token. A warning is logged once if the token would travel over plain http to a non-loopback host (NFR5). |
 

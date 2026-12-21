@@ -1,7 +1,10 @@
 package io.github.akulebyakin.qopt.collector;
 
+import java.util.Map;
+
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
@@ -34,6 +37,80 @@ public final class JsonWriter {
             }
             first = false;
             statement(sb, e);
+        }
+        sb.append("]}");
+        return sb.toString();
+    }
+
+    /** The mapping report (ADR 0064); same rules as a batch: record component names, nulls written as null. */
+    public static String write(MappingReport report) {
+        StringBuilder sb = new StringBuilder(512 + report.associations().size() * 160);
+        sb.append('{');
+        field(sb, "protocolVersion").append(report.protocolVersion()).append(',');
+        field(sb, "appName");
+        string(sb, report.appName()).append(',');
+        field(sb, "collectorVersion");
+        string(sb, report.collectorVersion()).append(',');
+        field(sb, "sentAtEpochMillis").append(report.sentAtEpochMillis()).append(',');
+        field(sb, "ormVersion");
+        string(sb, report.ormVersion()).append(',');
+        field(sb, "openInView").append(report.openInView()).append(',');
+        field(sb, "settings").append('{');
+        boolean first = true;
+        for (Map.Entry<String, String> setting : report.settings().entrySet()) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            string(sb, setting.getKey()).append(':');
+            string(sb, setting.getValue());
+        }
+        sb.append("},");
+        field(sb, "entities").append('[');
+        first = true;
+        for (MappingReport.EntityMapping e : report.entities()) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            sb.append('{');
+            field(sb, "name");
+            string(sb, e.name()).append(',');
+            field(sb, "className");
+            string(sb, e.className()).append(',');
+            field(sb, "table");
+            string(sb, e.table()).append(',');
+            field(sb, "idGeneration");
+            string(sb, e.idGeneration().name()).append(',');
+            field(sb, "sequence");
+            string(sb, e.sequence()).append(',');
+            field(sb, "allocationSize").append(e.allocationSize()).append(',');
+            field(sb, "batchSize").append(e.batchSize());
+            sb.append('}');
+        }
+        sb.append("],");
+        field(sb, "associations").append('[');
+        first = true;
+        for (MappingReport.AssociationMapping a : report.associations()) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            sb.append('{');
+            field(sb, "entity");
+            string(sb, a.entity()).append(',');
+            field(sb, "attribute");
+            string(sb, a.attribute()).append(',');
+            field(sb, "kind");
+            string(sb, a.kind().name()).append(',');
+            field(sb, "fetch");
+            string(sb, a.fetch().name()).append(',');
+            field(sb, "targetTable");
+            string(sb, a.targetTable()).append(',');
+            field(sb, "joinTable");
+            string(sb, a.joinTable()).append(',');
+            field(sb, "batchSize").append(a.batchSize());
+            sb.append('}');
         }
         sb.append("]}");
         return sb.toString();

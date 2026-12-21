@@ -39,6 +39,9 @@ public final class ProblemTexts {
             case PAGE_COUNT_SCAN -> table == null ? "Page count scans a table" : "Page count scans " + table;
             case UNBOUNDED_RESULT -> table == null ? "Unbounded result" : "Unbounded result from " + table;
             case DUPLICATE_INDEX -> "Duplicate index";
+            case EAGER_FETCH -> table == null ? "Eager association" : "Eager association loads " + table;
+            case IN_MEMORY_PAGINATION -> "Pagination in memory";
+            case OPEN_SESSION_IN_VIEW -> "Open Session in View";
         };
     }
 
@@ -68,6 +71,9 @@ public final class ProblemTexts {
             case PAGE_COUNT_SCAN -> "Every page view counts a large table";
             case UNBOUNDED_RESULT -> "Many rows without LIMIT (planner estimate)";
             case DUPLICATE_INDEX -> "Two indexes with the same definition";
+            case EAGER_FETCH -> "An association is always loaded with its owner (FetchType.EAGER)";
+            case IN_MEMORY_PAGINATION -> "A page is cut in memory after reading every row";
+            case OPEN_SESSION_IN_VIEW -> "Lazy loading can run while the view renders";
             case N_PLUS_ONE, FULL_SCAN -> throw new IllegalArgumentException(type + " has its own summary");
         };
     }

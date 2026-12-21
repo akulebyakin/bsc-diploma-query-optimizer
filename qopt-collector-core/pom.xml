@@ -17,6 +17,11 @@
     <maven.compiler.release>17</maven.compiler.release>
     <!-- test only: parses the hand-written JSON in unit tests; never a runtime dependency (ADR 0008) -->
     <jackson-test.version>2.19.2</jackson-test.version>
+    <!-- ADR 0064: compiled against the JPA API of Spring Boot 3 (also served by Boot 4's 3.2); optional, so the
+         application's own JPA version is used. Hibernate and H2 are test only (versions of the Boot 3.5 BOM). -->
+    <jakarta-persistence.version>3.1.0</jakarta-persistence.version>
+    <hibernate-test.version>6.6.53.Final</hibernate-test.version>
+    <h2-test.version>2.3.232</h2-test.version>
   </properties>
 
   <dependencies>
@@ -27,6 +32,24 @@
     <dependency>
       <groupId>net.ttddyy</groupId>
       <artifactId>datasource-proxy</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.persistence</groupId>
+      <artifactId>jakarta.persistence-api</artifactId>
+      <version>${jakarta-persistence.version}</version>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-core</artifactId>
+      <version>${hibernate-test.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <version>${h2-test.version}</version>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>

@@ -119,3 +119,5 @@ GRANT SELECT, INSERT, UPDATE (last_seen_at, last_data_at, last_rejected_at, reje
     ON collector_contact TO svc_ingest;
 GRANT SELECT, INSERT, UPDATE (previous_token_sha256, previous_token_hint, last_rejected_at, rejected_count)
     ON collector_contact TO svc_api;
+GRANT SELECT, INSERT ON mapping_report TO svc_ingest;
+GRANT SELECT ON mapping_report TO svc_worker;
