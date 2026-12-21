@@ -6,7 +6,7 @@ import { TOUR_STORAGE_KEY } from '../model/store';
 
 const tour = () => screen.findByRole('dialog', { name: 'Welcome to Query Optimizer' });
 
-describe('ProductTour (ADR 0056)', () => {
+describe('ProductTour (ADR 0057)', () => {
   beforeEach(() => localStorage.removeItem(TOUR_STORAGE_KEY));
 
   it('opens by itself on the first visit and walks through every section to the connection steps', async () => {

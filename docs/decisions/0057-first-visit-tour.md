@@ -1,4 +1,4 @@
-# ADR 0056: First-visit tour of the web interface
+# ADR 0057: First-visit tour of the web interface
 
 - Status: accepted
 - Date: 2026-12-21

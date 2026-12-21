@@ -23,7 +23,7 @@ interface StepContext {
 }
 
 /**
- * Steps of the first-visit tour (ADR 0056): what the product does, where each section is and how to connect an
+ * Steps of the first-visit tour (ADR 0057): what the product does, where each section is and how to connect an
  * application. The connection step links to SCR-04 when there is a project, otherwise to the project list.
  */
 export function tourSteps({ projectId, isAdmin }: StepContext): TourStep[] {

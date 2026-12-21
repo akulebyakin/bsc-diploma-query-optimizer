@@ -26,7 +26,7 @@ const toBox = (rect: DOMRect): Box => ({
 });
 
 /**
- * First-visit tour (ADR 0056): opens by itself the first time a user signs in on this browser, highlights each
+ * First-visit tour (ADR 0057): opens by itself the first time a user signs in on this browser, highlights each
  * section of the navigation in turn and ends with how to connect an application. A modal <dialog> over the whole
  * screen keeps focus inside and makes the page inert; Esc or "Skip tour" closes it, the account menu reopens it.
  */

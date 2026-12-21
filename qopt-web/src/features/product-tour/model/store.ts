@@ -34,7 +34,7 @@ interface TourState {
   close: () => void;
 }
 
-/** Whether the first-visit tour is open and which step it shows (ADR 0056). */
+/** Whether the first-visit tour is open and which step it shows (ADR 0057). */
 export const useTourStore = create<TourState>((set) => ({
   open: false,
   step: 0,

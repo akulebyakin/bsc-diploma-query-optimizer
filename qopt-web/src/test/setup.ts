@@ -68,7 +68,7 @@ globalThis.Request = class extends NodeRequest {
 setIdentityGateway(demoIdentity);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-// The first-visit tour (ADR 0056) would cover every page; the demo users have seen it, except in its own tests.
+// The first-visit tour (ADR 0057) would cover every page; the demo users have seen it, except in its own tests.
 beforeEach(() => localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(db.users.map((u) => u.id))));
 afterEach(() => {
   cleanup();

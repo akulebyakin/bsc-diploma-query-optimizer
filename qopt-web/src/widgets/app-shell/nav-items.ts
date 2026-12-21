@@ -11,7 +11,7 @@ export interface NavItem {
   /** Visible label of the mobile tab bar where the full name does not fit; always part of `label` (WCAG 2.5.3). */
   shortLabel: string;
   icon: IconName;
-  /** What the first-visit tour highlights for this section (ADR 0056). */
+  /** What the first-visit tour highlights for this section (ADR 0057). */
   tour: TourTarget;
 }
 

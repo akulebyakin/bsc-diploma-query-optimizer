@@ -1950,7 +1950,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   Problems, Suggestions, Verifications, "Connect your project" (the three connection steps and a link to SCR-04),
   Administration for an administrator, account menu. Highlights the visible element on every navigation pattern;
   modal `<dialog>`, focus on each step title, Esc or "Skip tour" closes it, "Take the tour" in the account menu reopens
-  it. Seen state per user in `localStorage` (`qopt.tour.seen`). ADR 0056, UX specification 5.10 and D24.
+  it. Seen state per user in `localStorage` (`qopt.tour.seen`). ADR 0057, UX specification 5.10 and D24.
 - Tests: Vitest (placement, steps, flow, skip, Esc and reopen), `e2e/product-tour.spec.ts` (flow, link to the
   connection steps, axe WCAG 2.2 AA in Light and Dark). Demo users start as having seen the tour in Vitest and
   Playwright; the system test skips it after sign-in. The adaptive layout check of SCR-06 on iphone-15 already fails
