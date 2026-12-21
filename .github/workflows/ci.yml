@@ -49,7 +49,11 @@ jobs:
   #   (scripts/checks/check-deploy-copies.sh, every run), then decides what a run checks. A push to main, a manual run
   #   or a pull request labelled full-ci: everything (full=true). Any other pull request: only the parts its files touch, and only the fast checks (no integration
   #   tests, no coverage gates, no browser tests); java_modules lists the changed Maven modules (empty: whole reactor).
+  #   Pull requests from forks never run here: the repository is public and the self-hosted runners keep caches and
+  #   build the production images, so code from a fork must not reach them (security review 2026-12-21). ci-ok fails
+  #   for such a pull request; the owner reviews it and pushes it to a branch of this repository.
   changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 5
     outputs:
@@ -607,7 +611,12 @@ jobs:
       - name: Every job passed or was skipped
         env:
           NEEDS: ${{ toJSON(needs) }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
+          if [[ "$FORK" == true ]]; then
+            echo "::error::pull request from a fork: CI does not run on the self-hosted runners; push it to a branch of this repository after review"
+            exit 1
+          fi
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           bad="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "::error::\(.key): \(.value.result)"' <<<"$NEEDS")"
           if [[ -n "$bad" ]]; then
