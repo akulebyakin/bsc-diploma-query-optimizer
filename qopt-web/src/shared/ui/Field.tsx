@@ -21,7 +21,7 @@ interface FieldShellProps {
   className?: string;
 }
 
-/** Label, control, hint, error (red border + icon + text, 5.11) and an optional live counter. */
+/** Label, control, hint, error (red border + icon + text, 5.11) and an optional counter. */
 export function FieldShell({ id, label, hint, error, counter, children, className }: FieldShellProps) {
   const over = counter ? counter.value > counter.max : false;
   return (
@@ -31,15 +31,22 @@ export function FieldShell({ id, label, hint, error, counter, children, classNam
           {label}
         </label>
         {counter ? (
-          <span
-            id={`${id}-counter`}
-            className={cx(styles.counter, over && styles.counterOver)}
-            aria-live="polite"
-          >
+          <span id={`${id}-counter`} className={cx(styles.counter, over && styles.counterOver)}>
             {counter.value} / {counter.max}
           </span>
         ) : null}
       </div>
+      {counter ? (
+        // Read with the field (aria-describedby) on focus; announced only when the limit is reached or passed,
+        // not on every key (4.1.3).
+        <span className="visually-hidden" aria-live="polite">
+          {over
+            ? `More than ${counter.max} characters.`
+            : counter.value === counter.max
+              ? `Limit of ${counter.max} characters reached.`
+              : ''}
+        </span>
+      ) : null}
       {children}
       {hint ? (
         <p id={`${id}-hint`} className={styles.hint}>

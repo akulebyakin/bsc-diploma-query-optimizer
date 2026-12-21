@@ -5,14 +5,8 @@ import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { cx } from '@/shared/lib/cx';
 import { Banner, ButtonLink, Icon } from '@/shared/ui';
+import { stepTitles } from './announcement';
 import styles from './VerificationProgress.module.css';
-
-const stepTitles = [
-  'Starting a fresh database copy',
-  'Running without the change',
-  'Running with the change',
-  'Computing the verdict',
-];
 
 function timeLeft(seconds: number | null | undefined): string | null {
   if (seconds == null) return null;
@@ -32,12 +26,6 @@ export function VerificationProgress({
   const problemHref = paths.problem(projectId, v.problemId);
   const retryHref = paths.verify(projectId, v.suggestionId);
   const step = v.step ?? 0;
-  const announcement =
-    v.status === 'RUNNING' && step
-      ? `Step ${step} of 4: ${stepTitles[step - 1] ?? ''}`
-      : v.status === 'QUEUED'
-        ? 'Waiting for a free worker'
-        : '';
 
   if (v.status === 'FAILED') {
     return (
@@ -83,9 +71,6 @@ export function VerificationProgress({
       : 0;
   return (
     <div className={styles.card}>
-      <p className="visually-hidden" aria-live="polite">
-        {announcement}
-      </p>
       {v.status === 'QUEUED' ? (
         <p className={styles.queued}>
           <Icon name="loader-circle" />

@@ -391,7 +391,7 @@ the page says "Forgot your password? Ask your administrator." (D12).
 
 ### 5.3 SCR-03 Register project (dialog)
 **State "form":** title "Register project"; field "Project name" with hint "Shown to everyone in the team. Up to
-100 characters." and live counter "12 / 100"; buttons "Cancel" and "Register" (primary).
+100 characters." and counter "12 / 100" (read with the field; announced only at the limit); buttons "Cancel" and "Register" (primary).
 - Validation: V-04 (empty or spaces only), V-05 (more than 100 characters: typing is not blocked, the counter turns red and the message appears, so pasted text is not cut silently), ERR-03 (name already used, checked by the server, without regard to letter case).
 - "Register": button shows a spinner and is disabled until the response, so a double click cannot create two projects.
 
@@ -1169,7 +1169,7 @@ pass on SCR-05, SCR-07, SCR-09 and SCR-01).
 | 5 | Content reflows at 320 CSS px width (400% zoom) without two-way scrolling, except code blocks and data tables | 1.4.10 | 6.4, D23 | [x] | [x] |
 | 6 | Every function works with the keyboard; no keyboard trap; dialogs trap focus intentionally and Esc closes them | 2.1.1, 2.1.2 | 6.5 dialogs, tabs, table rows | [x] | [x] |
 | 7 | Visible focus on every interactive element; focused element is not hidden by sticky headers or toasts | 2.4.7, 2.4.11 | 6.5 focus ring | [x] | [x] |
-| 8 | Logical focus order (sidebar, header, filters, table, side panel) | 2.4.3 | Figma page 07 annotations | [x] | [ ] |
+| 8 | Logical focus order (sidebar, header, filters, table, side panel) | 2.4.3 | Figma page 07 annotations | [x] | [x] |
 | 9 | "Skip to main content" link; landmarks (navigation, main, complementary) | 2.4.1 | App shell | [x] | [x] |
 | 10 | One `h1` per page and headings in order; page titles "Problems - Spring PetClinic - Query Optimizer" | 1.3.1, 2.4.2, 2.4.6 | 5.1 | [x] | [x] |
 | 11 | Target size at least 24 x 24 px; buttons 32 px high, 40 px on sign-in and in dialogs | 2.5.8 | 6.4 | [x] | [x] |
@@ -1178,7 +1178,7 @@ pass on SCR-05, SCR-07, SCR-09 and SCR-01).
 | 14 | Prevention for important actions: confirmation for new key, cancel, reject, reopen, deactivate | 3.3.4 | C-01 to C-05 | [x] | [ ] |
 | 15 | Input is not asked twice; data kept after errors | 3.3.7 | Section 7 | [x] | [x] |
 | 16 | Sign-in allows password managers and paste; no cognitive test | 3.3.8 | SCR-01 (`autocomplete`) | [x] | [x] |
-| 17 | Status messages announced without moving focus (toasts, progress, filter results count) | 4.1.3 | 5.8, 5.11 | [x] | [ ] |
+| 17 | Status messages announced without moving focus (toasts, progress, filter results count) | 4.1.3 | 5.8, 5.11 | [x] | [x] |
 | 18 | Charts and the request strip have text alternatives or a data table | 1.1.1 | 5.6, 5.9 | [x] | [x] |
 | 19 | Same navigation and same names on every page | 3.2.3, 3.2.4 | 3.2, glossary | [x] | [x] |
 | 20 | Changing a filter does not move focus or open a new page unexpectedly | 3.2.2 | 5.5 | [x] | [x] |
@@ -1193,4 +1193,6 @@ and rows 6, 8, 9 and 10 are confirmed there
 (focus order, landmarks, headings and dialog behaviour annotated on SCR-01, SCR-05, SCR-07, SCR-09; images in
 `figma/accessibility/`), and the text contrast of rows 1 and 2 was measured on those frames in both modes. Row 5
 (reflow) is designed on Figma page 08 (mobile and watch frames, D23) and checked by `qopt-web/e2e/adaptive/zoom.spec.ts`. "Build" ticks are set only after the check on the running platform; the checks, their date
-and the rows that are not yet checked (2, 8, 14, 17, 21) are in [`accessibility-report.md`](accessibility-report.md).
+and the rows that are not yet checked (2, 14, 21) are in [`accessibility-report.md`](accessibility-report.md). Rows 8 and 17 were
+checked in the running application on 21 Dec 2026 (report section 1.1); the spoken output of row 17 still needs a
+screen reader pass.

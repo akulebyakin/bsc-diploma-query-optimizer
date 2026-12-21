@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { can, useCurrentUser } from '@/entities/session';
 import { SuggestionStatusChip, useDecide } from '@/entities/suggestion';
@@ -37,6 +37,16 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
   const mayDecide = can(user, 'decide');
   const decided = suggestion.status === 'ACCEPTED' || suggestion.status === 'REJECTED';
   const acceptBlocked = verdict !== 'IMPROVES';
+  // After a decision the button that opened the dialog is replaced; focus would fall back to the page body.
+  const title = useRef<HTMLHeadingElement>(null);
+  // Status when this user sent a decision, until the panel shows the new status.
+  const decidedFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (decidedFrom.current === null || dialog) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) title.current?.focus();
+    if (suggestion.status !== decidedFrom.current || conflict) decidedFrom.current = null;
+  }, [suggestion.status, conflict, dialog]);
 
   const accept = useForm({
     resolver: zodResolver(acceptSchema),
@@ -57,6 +67,7 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
       { decision, expectedStatus: suggestion.status, ...(reason ? { reason } : {}) },
       {
         onSuccess: () => {
+          decidedFrom.current = suggestion.status;
           setDialog(null);
           accept.reset();
           reject.reset();
@@ -65,6 +76,7 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
         onError: (error) => {
           const text = conflictText(error);
           if (text) {
+            decidedFrom.current = suggestion.status;
             setDialog(null);
             setConflict(text);
           } else if (isApiError(error) && error.status === 403) {
@@ -86,7 +98,7 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
 
   return (
     <section className={styles.panel} aria-labelledby="decision-title">
-      <h2 id="decision-title" className={styles.title}>
+      <h2 id="decision-title" ref={title} tabIndex={-1} className={styles.title}>
         Decision
       </h2>
       {/* The verdict stands in the summary strip above; here only the state of the decision. */}

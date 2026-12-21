@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Link, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   applyProblemFilters,
@@ -14,7 +14,16 @@ import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { Banner, Button, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
+import {
+  announce,
+  Banner,
+  Button,
+  ButtonLink,
+  EmptyState,
+  InlineError,
+  PageHeader,
+  SkeletonRows,
+} from '@/shared/ui';
 import { ProblemsTable } from '@/widgets/problems-table';
 import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
 import styles from './ProblemsPage.module.css';
@@ -53,6 +62,16 @@ export function ProblemsPage() {
     [problems.data, filters],
   );
   // Counts for the status segments: every other filter applies, so the numbers match what a click shows.
+  // A filter change keeps focus on the filter (3.2.2); the new number of rows is announced instead (4.1.3).
+  const filterKey = [filters.endpoint, filters.type, filters.status, filters.period, filters.q].join('|');
+  const announcedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!problems.data) return;
+    if (announcedKey.current !== null && announcedKey.current !== filterKey)
+      announce(`${visible.length} ${visible.length === 1 ? 'problem' : 'problems'} shown.`);
+    announcedKey.current = filterKey;
+  }, [filterKey, visible.length, problems.data]);
+
   const counts = useMemo(() => {
     const items = problems.data?.items;
     if (!items) return undefined;

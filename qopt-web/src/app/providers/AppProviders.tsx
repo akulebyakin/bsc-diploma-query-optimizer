@@ -1,7 +1,7 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { applyDisplay, useDisplayStore } from '@/shared/lib/display';
-import { Toaster } from '@/shared/ui';
+import { Announcer, Toaster } from '@/shared/ui';
 import { createQueryClient } from './query-client';
 
 /** Applies SCR-16 Display settings (theme, text size, density, motion) at once, without a reload. */
@@ -21,6 +21,7 @@ export function AppProviders({ children, client }: { children: ReactNode; client
       <DisplayEffect />
       {children}
       <Toaster />
+      <Announcer />
     </QueryClientProvider>
   );
 }

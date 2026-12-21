@@ -22,12 +22,33 @@ This report separates what was checked and how from what was not checked.
 | `e2e/accessibility.spec.ts` | axe on sign-in, Problems with the detail pane, Verification result, Connection and Suggestions in Light and Dark (10 runs); keyboard flow on Problems (Enter opens a problem, arrows step, Escape closes and focus returns to the row); motion stops with reduced motion; phone layout with the bottom tab bar and no sideways scroll |
 | `e2e/adaptive/accessibility.spec.ts` | axe on the 7 key screens (SCR-04, SCR-05, SCR-06, SCR-07, SCR-09 with and without the reject dialog, SCR-16) on the Mobile, Tablet and Desktop variants in Light and Dark (42 runs) |
 | `e2e/adaptive/layout.spec.ts` | on 11 emulated devices: nothing overflows sideways, overlaps or is clipped; touch targets at least 44 x 44 CSS px on touch screens (the five-icon row of the watch: 44 px high, at least 36 px wide, `docs/adaptive-ui/README.md`) |
+| `e2e/accessibility-behaviour.spec.ts` (21 Dec 2026) | focus order by region on Problems and Verification result; focus in, inside and after the decision dialogs; what the status region says during a verification; when the character counter is announced (section 1.1) |
 | `e2e/adaptive/zoom.spec.ts` | 200 % and 400 % zoom (WCAG 1.4.4 and 1.4.10): no content or function is lost and the page does not scroll sideways |
 | Component tests (Vitest, Testing Library) | accessible names, roles, `aria-sort`, dialogs, live regions and error texts of each component and page |
 
 **Result (25 Nov 2026):** no axe violation in any of the 52 runs; the layout, target and zoom checks pass on every
 device. Not covered by these checks: a screen reader, Windows high contrast mode and the non-text contrast of the
 rendered charts (section 7 lists what is needed).
+
+### 1.1 Behaviour in the running application (21 Dec 2026)
+
+Recommendation 2 of the expert UX review: the checks that axe cannot make, run on the demo build (mock API,
+PetClinic data) in Chromium 1440 x 900, keyboard only, tech lead account. Each one is now a test in
+`e2e/accessibility-behaviour.spec.ts`.
+
+| Check (row of spec section 12) | What was done | Result |
+|---|---|---|
+| Focus order on SCR-05 Problems (8) | Tab from the top of the page | pass: skip link, sidebar (brand, project switcher, 4 sections, account), page header, hint, filters, sort buttons, rows. Enter on a row moves focus to the pane title, Tab walks the pane (assistant, copy buttons, suggestions), Esc returns focus to the row |
+| Focus order on SCR-09 Verification result (8) | Tab from the top of the page | pass: skip link, sidebar, breadcrumb, "What does this mean?", the three evidence sections, then Accept and Reject in the decision column |
+| Decision dialogs on SCR-09 (6, 7) | Accept, Reject and Reopen opened with Enter; Tab 4 times; Esc; Reject and Reopen sent | open: focus on the note or reason field (on Cancel in C-04); Tab stays in the dialog (the page behind is inert); Esc returns focus to the button that opened it. **Failed, fixed:** after Reject, Accept or Reopen was sent the button that opened the dialog was replaced, and focus fell to the page body. Focus now moves to the "Decision" heading of the panel, and the next Tab reaches "Reopen decision" |
+| Character counter of the note and reason fields (17) | typed a reason into the Reject dialog | **Failed, fixed:** the counter "N / 500" was a live region, so a screen reader would read it after every key. The visible counter is now read with the field (`aria-describedby`); a separate polite message is said only at the limit or past it |
+| Progress of a verification on SCR-08 (17) | started a verification of 10 runs and recorded every text of the status regions until the result | pass with a fix: "Waiting for a free worker", "Step 1 of 4" to "Step 3 of 4", then "Verification finished. Verdict: Improves."; focus stays on the page title, the result replaces the progress in place. **Fixed:** the region of SCR-08 was created together with its first text, which screen readers often skip; all these messages now go through one status region of the app (`Announcer`) that exists for the whole visit |
+| Filter result count on SCR-05 (17, 20) | Type filter changed with the keyboard | **Missing, added:** focus stays on the filter, but the new number of rows was not announced; now the app's status region says "N problems shown." |
+| Result change on SCR-09 (17) | Reject and Reopen sent | pass: the toast region (polite) says "Suggestion rejected. The reason is saved in the history." |
+| Reflow at 400 % zoom (320 x 200 CSS px) and 200 % (5) | `e2e/adaptive/zoom.spec.ts` on SCR-05, SCR-06, SCR-07, SCR-09, SCR-04, SCR-16 | pass: no sideways scroll, nothing overlaps or is cut off, every section and the main action stay reachable (12 runs). Phone widths from 320 px: `layout.spec.ts` |
+
+Still open from this list: what a screen reader actually says (section 7). The tests check the text of the regions,
+not speech.
 
 ## 2. Earlier pass on the retired server-rendered pages: method
 
@@ -161,4 +182,6 @@ rules. Images: `docs/ux/figma/accessibility/`.
 
 ## 8. Remaining violations and follow-up
 
-No violation remains on the four screens. Open items are the unchecked rows above; none is a recorded failure.
+No violation remains on the four screens. Rows 8 and 17 were checked in `qopt-web` on 21 Dec 2026 (section 1.1);
+four faults found there were fixed. Open items are rows 2, 14 and 21 and the screen reader pass; none is a
+recorded failure.
