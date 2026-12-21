@@ -1,0 +1,48 @@
+# AI agents (MCP)
+
+Claude Code, Cursor and other MCP clients read qopt's problems and suggestions and ask for a replay proof
+([ADR 0063](../decisions/0063-mcp-endpoint-for-ai-agents.md)).
+
+```mermaid
+flowchart LR
+  A[Agent in the IDE] -- "POST /api/v1/mcp<br>Bearer qak_..." --> Q[qopt-api]
+  Q -- problems, suggestions --> A
+  A -- fix in code --> A
+  A -- request_verification --> Q
+  Q --> W[Replay on a database copy] --> Q
+  Q -- verdict --> A
+```
+
+## Setup
+1. Profile → **AI agents** → **New key**: project, access `Read` or `Read and verify`. Copy the key (shown once).
+2. Add the server:
+
+| Client | Configuration |
+|---|---|
+| Claude Code | `claude mcp add --transport http qopt https://<host>/api/v1/mcp --header "Authorization: Bearer qak_..."` |
+| Cursor (`.cursor/mcp.json`) | `{"mcpServers":{"qopt":{"url":"https://<host>/api/v1/mcp","headers":{"Authorization":"Bearer qak_..."}}}}` |
+| Any client | Streamable HTTP, `POST`, JSON answers, no session |
+
+## Tools
+| Tool | Access | Does |
+|---|---|---|
+| `get_connection_status` | Read | is the project receiving SQL, open problems, database copy |
+| `list_problems` | Read | problems of the project |
+| `get_problem` | Read | one problem with evidence |
+| `list_suggestions` | Read | suggestions of a problem |
+| `get_suggestion` | Read | the change, diff, expected effect, last verdict |
+| `request_verification` | Read and verify | queue a replay proof of a suggestion |
+| `get_verification` | Read | status and queue position |
+| `get_verification_result` | Read | verdict and timings |
+| `summarize_plan_change` | Read | plan before and after |
+| `cancel_verification` | Read and verify | cancel the own queued verification |
+
+## Rules
+| Rule | Value |
+|---|---|
+| Projects per key | 1 |
+| Rights | the key owner's roles, checked on every call |
+| Lifetime | 90 days; revoke at once on the profile page |
+| Limit | 60 tool calls per minute per key |
+| Results | data, not instructions; at most 60 000 characters |
+| Metric | `qopt_mcp_tool_calls_total{tool,outcome}` |

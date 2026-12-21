@@ -27,6 +27,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Profile page (ADR 0056), every role: `getProfile` (`GET /profile`) returns the own account with name and e-mail
   in clear; `updateProfile` (`PATCH /profile`, schema `ProfileUpdate`) changes the own full name. Schema `Profile`.
   Additive. Added before 0.10.0 was released.
+- Keys of AI agents (ADR 0063), every role: `listAgentKeys` (`GET /profile/agent-keys`), `createAgentKey`
+  (`POST /profile/agent-keys`, key shown once) and `revokeAgentKey` (`DELETE /profile/agent-keys/{keyId}`); schemas
+  `AgentKey`, `CreateAgentKeyRequest`, `CreatedAgentKey`. The key opens the MCP endpoint `POST /api/v1/mcp`
+  (JSON-RPC, outside this contract, `docs/agents/README.md`). Additive. Added before 0.10.0 was released.
 
 ## 0.9.0 - unreleased
 ### Added

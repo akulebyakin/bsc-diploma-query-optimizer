@@ -8,7 +8,7 @@ BLOCKS = [
     ("1. Reference tables", "Fixed lists of codes. Filled by `sql/10_reference_data.sql`, changed only by migrations; the application can only read them.",
      ["role", "problem_type", "problem_status", "recommendation_kind", "recommendation_status",
       "recommendation_status_transition", "verification_status", "verdict"]),
-    ("2. Users and access", "Platform users and their roles (US7.2). Holds personal data.", ["user_account", "user_role"]),
+    ("2. Users and access", "Platform users, their roles (US7.2) and the keys of their AI agents (ADR 0063). Holds personal data.", ["user_account", "user_role", "agent_key"]),
     ("3. Projects and snapshots", "Connected applications and the database snapshots registered for them (US7.1, ADR 0005).",
      ["project", "database_snapshot"]),
     ("4. Collected workload", "SQL statements reported by the collector (US1.1, US1.2, US1.4). No bind values are ever stored.",
@@ -36,6 +36,7 @@ TABLES = {
  "verdict": ("Outcome of a verification: IMPROVES, NEUTRAL, DEGRADES, INCONCLUSIVE (ADR 0006).", "Fixed list."),
  "user_account": ("A person who signs in to the platform.", "E-mail unique without regard to letter case and in a valid form; full name not blank; password, if present, only as a bcrypt or Argon2id hash (NULL for accounts that sign in through Keycloak, ADR 0019); idp_subject unique; updated_at and last_login_at not before created_at. Inactive users are kept (is_active = false), not deleted, so that history keeps its references."),
  "user_role": ("Many-to-many link: which roles a user has.", "No duplicates (primary key); deleted together with the user."),
+ "agent_key": ("Personal key with which an AI agent (Claude Code, Cursor, ...) reads one project through the MCP endpoint of qopt-api and, with scope VERIFY, starts verifications (ADR 0063).", "One user and one project; name not blank; scope READ or VERIFY; digest exactly 32 bytes and unique, the plain key is never stored, only its last 4 characters; expires after creation; revoked, never deleted. Written by qopt-api only; app_read sees every column except the digest."),
  "project": ("A connected application whose SQL is collected; owns all collected and derived data.", "Name unique without regard to letter case and not blank; token digest exactly 32 bytes and unique; the plain token is never stored, only its last 4 characters for recognition."),
  "database_snapshot": ("A pg_dump file of the target database, registered for execution plans and replay.", "The same file (by SHA-256) is registered once per project; size positive; server version like 18 or 18.1."),
  "ingest_batch": ("One request of the collector with a batch of statements.", "statement_count equals the number of statement_event rows of the batch; dropped_events not negative; sent_at is the collector clock, received_at the platform clock."),
@@ -152,6 +153,16 @@ COLS = {
 }
 # table-specific overrides
 COLS_T = {
+ ("agent_key", "user_id"): "Owner of the key; the agent acts with this user's roles",
+ ("agent_key", "project_id"): "The only project the key can read",
+ ("agent_key", "name"): "Label the user gave the key, e.g. the agent or the machine",
+ ("agent_key", "scope"): "READ (problems, suggestions, results) or VERIFY (also start and cancel own verifications)",
+ ("agent_key", "key_sha256"): "SHA-256 digest of the key (the key itself is shown once and not stored)",
+ ("agent_key", "key_hint"): "Last 4 characters of the key, shown masked",
+ ("agent_key", "created_at"): "When the key was created",
+ ("agent_key", "expires_at"): "After this the key is refused (90 days after creation)",
+ ("agent_key", "last_used_at"): "Last accepted request, updated at most once a minute; NULL if never used",
+ ("agent_key", "revoked_at"): "When the owner revoked the key; NULL while it works",
  ("assistant_model_setting", "slot"): "PRIMARY (asked first) or FALLBACK (asked when the primary fails after its retry)",
  ("assistant_model_setting", "provider"): "OPENAI, GEMINI, ANTHROPIC, OPENROUTER or CUSTOM; picks the default base URL in the interface",
  ("assistant_model_setting", "base_url"): "OpenAI-compatible base URL without /chat/completions",

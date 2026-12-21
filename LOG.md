@@ -2029,3 +2029,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: backlog change notes (ADR 0004-0006) moved into one table; story wording unchanged. PetClinic spike report
   and its Linux reproduction rewritten as tables and two Mermaid diagrams; facts and numbers unchanged.
 - Files: `docs/requirements/backlog.md`, `bench/petclinic/README.md`, `bench/petclinic/repro-2026-10-29.md`, `LOG.md`.
+
+## 2026-12-21 - architecture and coding role (MCP endpoint for AI agents)
+- Done: owner chose "read + start verification". `POST /api/v1/mcp` (stateless Streamable HTTP, 10 tools, five
+  reused from the assistant), agent keys (V26, per person and project, `READ`/`VERIFY`, 90 days, digest only), three
+  profile operations (contract 45 operations, examples), profile card "AI agents" with the Claude Code command.
+- Files: `qopt-migrate/.../V26__agent_keys.sql`, `qopt-api/.../agent/**`, `qopt-api/.../security/AgentKey*`,
+  `SecurityConfig`, `docs/api/**`, `docs/database/**`, `docs/agents/README.md`, `docs/decisions/0063-*`,
+  `docs/backend/observability.md`, `qopt-web/src/features/manage-agent-keys/**`, `LOG.md`.
+- Next: deploy; try with Claude Code on the demo project; thesis section on the closed loop.

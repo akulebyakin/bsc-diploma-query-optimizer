@@ -96,6 +96,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("assistant_recommendation", Access.EVIDENCE),
             // V25, ADR 0054: model settings of the assistant; the encrypted key is hidden from app_read
             Map.entry("assistant_model_setting", Access.PERSONAL),
+            // V26, ADR 0063: personal keys of AI agents; the key digest is hidden from app_read
+            Map.entry("agent_key", Access.PERSONAL),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),
             Map.entry("verification_measurement", Access.EVIDENCE),
@@ -167,6 +169,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("assistant_answer", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("assistant_recommendation", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("assistant_model_setting", new Rights("SELECT INSERT UPDATE DELETE", NONE, NONE)),
+            Map.entry("agent_key", new Rights("SELECT INSERT UPDATE(last_used_at,revoked_at)", NONE, NONE)),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
@@ -278,6 +281,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                 "SELECT password_hash FROM user_account",
                 "SELECT token_sha256 FROM project",
                 "SELECT api_key_encrypted FROM assistant_model_setting",
+                "SELECT key_sha256 FROM agent_key",
                 "INSERT INTO project (name, token_sha256) VALUES ('x', sha256('x'))",
                 "UPDATE recommendation SET summary = 'x'",
                 "DELETE FROM statement_event",

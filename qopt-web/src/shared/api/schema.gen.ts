@@ -54,6 +54,57 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/profile/agent-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own agent keys
+         * @description Keys of the signed-in user for AI agents on the MCP endpoint `/api/v1/mcp` (ADR 0063), newest first. A key
+         *     is never shown again: only its last four characters (`hint`).
+         */
+        get: operations["listAgentKeys"];
+        put?: never;
+        /**
+         * Create an agent key
+         * @description A key for one project, valid 90 days (ADR 0063). `READ` reads problems, suggestions and verifications;
+         *     `VERIFY` may also start and cancel verifications, if the own roles allow it. The agent acts as the user. The
+         *     key is in this response only; the platform keeps its SHA-256 digest.
+         */
+        post: operations["createAgentKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/agent-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the agent key */
+                keyId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an agent key
+         * @description Revokes one of the own keys at once; the key stays listed as `REVOKED`. Revoking again changes nothing.
+         *     Another user's key reads as not found.
+         */
+        delete: operations["revokeAgentKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -1101,6 +1152,76 @@ export interface components {
         ProfileUpdate: {
             /** @description Full name; not only spaces */
             fullName: string;
+        };
+        /** @description A key of an AI agent for the MCP endpoint (ADR 0063), without the key itself */
+        AgentKey: {
+            /**
+             * Format: int64
+             * @description Id of the key
+             */
+            id: number;
+            /** @description Label, such as the agent and machine */
+            name: string;
+            /**
+             * Format: int64
+             * @description The one project the key reads
+             */
+            projectId: number;
+            /** @description Name of that project */
+            projectName: string;
+            /**
+             * @description `READ`, or `VERIFY` to also start and cancel verifications
+             * @enum {string}
+             */
+            scope: "READ" | "VERIFY";
+            /** @description Last four characters of the key */
+            hint: string;
+            /**
+             * @description Whether the key still works
+             * @enum {string}
+             */
+            status: "ACTIVE" | "EXPIRED" | "REVOKED";
+            /**
+             * Format: date-time
+             * @description Created
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Stops working, 90 days after creation
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description Last request, to the minute; null when never
+             */
+            lastUsedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Revoked; null when not
+             */
+            revokedAt?: string | null;
+        };
+        /** @description A new agent key */
+        CreateAgentKeyRequest: {
+            /** @description Label; not only spaces */
+            name: string;
+            /**
+             * Format: int64
+             * @description The one project the key reads
+             */
+            projectId: number;
+            /**
+             * @description `READ`, or `VERIFY` to also start and cancel verifications
+             * @enum {string}
+             */
+            scope: "READ" | "VERIFY";
+        };
+        /** @description A new agent key with the key itself, shown once */
+        CreatedAgentKey: {
+            key: components["schemas"]["AgentKey"];
+            /** @description The key (`qak_` and 43 characters), sent as `Authorization: Bearer`; shown only here */
+            agentKey: string;
         };
         /** @description A connected application with its list figures */
         ProjectSummary: {
@@ -2383,6 +2504,90 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             406: components["responses"]["NotAcceptable"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAgentKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Keys, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKey"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAgentKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; the key is shown once */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAgentKey"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the agent key */
+                keyId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKey"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };

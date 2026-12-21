@@ -110,3 +110,10 @@ REVOKE SELECT ON assistant_model_setting FROM app_read;
 GRANT SELECT (slot, provider, base_url, model, reasoning_effort, input_usd_per_million, output_usd_per_million,
     updated_by_user_id, updated_at) ON assistant_model_setting TO app_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_model_setting TO svc_api;
+
+-- personal keys of AI agents, digest hidden from app_read; revoked, never deleted (V26, ADR 0063)
+REVOKE SELECT ON agent_key FROM app_read;
+GRANT SELECT (id, user_id, project_id, name, scope, key_hint, created_at, expires_at, last_used_at, revoked_at)
+    ON agent_key TO app_read;
+GRANT SELECT, INSERT ON agent_key TO svc_api;
+GRANT UPDATE (revoked_at, last_used_at) ON agent_key TO svc_api;

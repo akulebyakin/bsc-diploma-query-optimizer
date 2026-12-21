@@ -1,4 +1,4 @@
-import type { AnalysisSummary, ScenarioVersion } from '@/shared/api/types';
+import type { AgentKey, AnalysisSummary, ScenarioVersion } from '@/shared/api/types';
 import {
   initialProblems,
   initialProjects,
@@ -24,6 +24,8 @@ function fresh() {
     verificationPolls: {} as Record<number, number>,
     /** stored scenario versions per suggestion, newest first (ADR 0042). */
     scenarios: {} as Record<number, ScenarioVersion[]>,
+    /** agent keys of the profile page (ADR 0063) with their owner; the key itself is never kept. */
+    agentKeys: [] as (AgentKey & { userId: number })[],
     nextId: 1000,
   };
 }
