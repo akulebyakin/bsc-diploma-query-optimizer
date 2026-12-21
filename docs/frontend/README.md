@@ -59,7 +59,7 @@ cd qopt-web && npm run dev:stack
 ```
 
 ### Demo accounts (mock API only)
-No Keycloak in the demo (ADR 0019): "Continue to sign in" opens `/demo-sign-in`. Password for every account: `demo`
+No Keycloak in the demo (ADR 0019): "Sign in" opens `/demo-sign-in`. Password for every account: `demo`
 (public value of the mock, `src/mocks/data.ts`); the real platform has no default passwords.
 
 | E-mail | Roles | Shows |
