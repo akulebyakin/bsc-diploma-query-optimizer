@@ -1,0 +1,10 @@
+{
+  "summary" : "The name is changed",
+  "value" : {
+    "id" : 4,
+    "fullName" : "Denis Dvorak",
+    "email" : "Denis.Dev@Example.org",
+    "roles" : [ "DEVELOPER" ],
+    "lastSignInAt" : "2026-11-27T15:25:23.461083Z"
+  }
+}
