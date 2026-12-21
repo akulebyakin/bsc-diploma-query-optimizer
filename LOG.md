@@ -1944,3 +1944,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (link in section 9), `LOG.md`.
 - Next: owner runs 5 sessions (at least one tech lead); then fill section 9.7 from the workbook and record the design
   changes in section 10.
+
+## 2026-12-21 - coding role (AI assistant colours in Dark)
+- Done: the assistant's gradient (banner, badge, "Explain" buttons, prompt chips) no longer turns pastel in Dark; it
+  uses new fixed tokens `--color-ai-*` with white text, the same as Light. Gradient text keeps AA contrast in Dark with
+  brighter shades of the same hues. ADR 0055 amends ADR 0051.
+- Files: `qopt-web/src/shared/styles/tokens.css`, `qopt-web/src/features/ask-assistant/ui/ai.module.css`,
+  `docs/decisions/0055-*.md`, `docs/decisions/0051-*.md`, `LOG.md`.
+- Next: renew the visual snapshots of SCR-05/06 in Dark if they show the assistant.

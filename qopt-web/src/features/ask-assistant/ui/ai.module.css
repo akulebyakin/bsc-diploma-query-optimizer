@@ -1,20 +1,31 @@
 /*
- * The look of the AI assistant's entry points (ADR 0051): a gradient of three text colours of the palette, so it passes
- * the same contrast checks and follows Light and Dark. The flow runs three times and stops (D22 keeps motion short);
- * hover plays it again; Reduce Motion turns it off.
+ * The look of the AI assistant's entry points (ADR 0051, ADR 0055): a gradient of the assistant's own colours, the same
+ * in Light and Dark. The flow runs three times and stops (D22 keeps motion short); hover plays it again; Reduce Motion
+ * turns it off.
  */
 .fill,
 .hint,
 .badge,
-.text,
 .prompt {
   --ai-gradient: linear-gradient(
     100deg,
-    var(--color-action-primary),
-    var(--color-type-nplusone-text),
-    var(--color-type-fullscan-text),
-    var(--color-type-nplusone-text),
-    var(--color-action-primary)
+    var(--color-ai-1),
+    var(--color-ai-2),
+    var(--color-ai-3),
+    var(--color-ai-2),
+    var(--color-ai-1)
+  );
+}
+
+/* As text the gradient sits on the page itself, so Dark takes the brighter shades of the same hues. */
+.text {
+  --ai-gradient: linear-gradient(
+    100deg,
+    var(--color-ai-text-1),
+    var(--color-ai-text-2),
+    var(--color-ai-text-3),
+    var(--color-ai-text-2),
+    var(--color-ai-text-1)
   );
 }
 
@@ -23,7 +34,7 @@
 .fill.fill:hover:not(:disabled) {
   background: var(--ai-gradient);
   background-size: 300% 100%;
-  color: var(--color-text-on-action);
+  color: var(--color-text-on-ai);
   animation: flow 4s linear 3;
 }
 
@@ -65,8 +76,8 @@
   width: var(--size-button-large);
   height: var(--size-button-large);
   border-radius: var(--radius-card);
-  background: var(--ai-gradient, var(--color-action-primary));
-  color: var(--color-text-on-action);
+  background: var(--ai-gradient, var(--color-ai-1));
+  color: var(--color-text-on-ai);
 }
 
 .hintText {
@@ -117,7 +128,7 @@
     linear-gradient(var(--color-bg-surface), var(--color-bg-surface)) padding-box,
     var(--ai-gradient) border-box;
   font: var(--type-caption-strong);
-  color: var(--color-action-primary);
+  color: var(--color-ai-text-1);
   cursor: pointer;
   transition: background-color var(--motion-duration-fast) var(--motion-ease-out);
 }
