@@ -110,3 +110,5 @@ REVOKE SELECT ON assistant_model_setting FROM app_read;
 GRANT SELECT (slot, provider, base_url, model, reasoning_effort, input_usd_per_million, output_usd_per_million,
     updated_by_user_id, updated_at) ON assistant_model_setting TO app_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_model_setting TO svc_api;
+GRANT SELECT, INSERT ON mapping_report TO svc_ingest;
+GRANT SELECT ON mapping_report TO svc_worker;

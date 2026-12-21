@@ -126,6 +126,25 @@ class IngestIT extends AbstractIngestIT {
     }
 
     @Test
+    void mappingReportIsStoredAsReceived() {
+        String key = newKey();
+        long projectId = createProject("petclinic-mapping", key);
+
+        HttpResponse<String> response = postMapping(key, body(TestBatches.mappingReport()));
+
+        assertThat(response.statusCode()).isEqualTo(202);
+        Map<String, Object> row = adminJdbc.queryForMap(
+                "SELECT project_id, app_name, orm_version, entity_count, report->'settings'->>'hibernate.jdbc.batch_size'"
+                        + " AS batch_size, report->'entities'->0->>'idGeneration' AS id_generation FROM mapping_report");
+        assertThat(row).containsEntry("project_id", projectId)
+                .containsEntry("app_name", "petclinic")
+                .containsEntry("orm_version", "Hibernate 6.6.53.Final")
+                .containsEntry("entity_count", 1)
+                .containsEntry("batch_size", "20")
+                .containsEntry("id_generation", "IDENTITY");
+    }
+
+    @Test
     void invalidKeyIs401NothingIsStoredAndNoEventIsPublished() {
         String key = newKey();
         createProject("petclinic", key);

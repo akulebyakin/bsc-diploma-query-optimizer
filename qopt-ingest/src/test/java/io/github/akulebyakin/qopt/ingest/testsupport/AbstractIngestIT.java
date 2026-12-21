@@ -183,6 +183,17 @@ public abstract class AbstractIngestIT {
         return send(request.build());
     }
 
+    /** {@code POST} of a mapping report (ADR 0057) with an optional key. */
+    protected HttpResponse<String> postMapping(String key, String body) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + Protocol.MAPPING_PATH))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + key)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return send(request);
+    }
+
     /** {@code GET} on the management port. */
     protected HttpResponse<String> management(String path) {
         return send(HttpRequest.newBuilder(URI.create("http://localhost:" + managementPort + path))

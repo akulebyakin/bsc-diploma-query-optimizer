@@ -2,10 +2,12 @@ package io.github.akulebyakin.qopt.ingest.batch;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
@@ -77,4 +79,14 @@ public final class TestBatches {
               ]
             }
             """;
+
+    /** A mapping report of PetClinic's shape (ADR 0057). */
+    public static MappingReport mappingReport() {
+        return new MappingReport(Protocol.VERSION, "petclinic", "0.1.0", 1_793_568_000_000L, "Hibernate 6.6.53.Final",
+                true, Map.of("hibernate.jdbc.batch_size", "20"),
+                List.of(new MappingReport.EntityMapping("Owner", "org.example.Owner", "owners",
+                        MappingReport.IdGeneration.IDENTITY, null, 0, 0)),
+                List.of(new MappingReport.AssociationMapping("Owner", "pets",
+                        MappingReport.AssociationKind.ONE_TO_MANY, MappingReport.Fetch.EAGER, "pets", null, 0)));
+    }
 }

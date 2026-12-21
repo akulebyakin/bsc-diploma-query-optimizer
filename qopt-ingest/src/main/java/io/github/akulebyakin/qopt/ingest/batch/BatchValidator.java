@@ -4,6 +4,7 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
@@ -22,6 +23,11 @@ public class BatchValidator {
     static final int MAX_LOCATION_CLASS = 500;
     static final int MAX_LOCATION_METHOD = 200;
     static final int MAX_JDBC_TYPE = 64;
+    static final int MAX_ORM_VERSION = 100;
+    static final int MAX_MAPPING_NAME = 255;
+    static final int MAX_SETTING_VALUE = 100;
+    static final int MAX_ENTITIES = 5_000;
+    static final int MAX_ASSOCIATIONS = 50_000;
 
     /** 9999-12-31T23:59:59.999Z; PostgreSQL timestamptz accepts later values, but none is plausible. */
     static final long MAX_EPOCH_MILLIS = 253_402_300_799_999L;
@@ -47,6 +53,59 @@ public class BatchValidator {
         }
         for (int i = 0; i < statements.size(); i++) {
             validate("statements[" + i + "].", statements.get(i));
+        }
+    }
+
+    /**
+     * Checks a mapping report (ADR 0057): version, lengths, counts, and that it carries no setting outside
+     * {@link MappingReport#SETTINGS}, so that a collector can never send a password or URL through it.
+     *
+     * @throws InvalidBatchException with a message that contains field names and limits only
+     */
+    public void validate(MappingReport report) {
+        if (report.protocolVersion() != Protocol.VERSION) {
+            throw new InvalidBatchException("unsupported protocolVersion " + report.protocolVersion()
+                    + ", expected " + Protocol.VERSION);
+        }
+        requireText("appName", report.appName(), MAX_APP_NAME);
+        requireText("collectorVersion", report.collectorVersion(), MAX_COLLECTOR_VERSION);
+        optionalText("ormVersion", report.ormVersion(), MAX_ORM_VERSION);
+        epochMillis("sentAtEpochMillis", report.sentAtEpochMillis());
+        report.settings().forEach((key, value) -> {
+            if (!MappingReport.SETTINGS.contains(key)) {
+                throw new InvalidBatchException("settings has a key outside MappingReport.SETTINGS");
+            }
+            requireText("settings." + key, value, MAX_SETTING_VALUE);
+        });
+        if (report.entities().size() > MAX_ENTITIES) {
+            throw new InvalidBatchException("report has " + report.entities().size() + " entities, limit is "
+                    + MAX_ENTITIES);
+        }
+        if (report.associations().size() > MAX_ASSOCIATIONS) {
+            throw new InvalidBatchException("report has " + report.associations().size()
+                    + " associations, limit is " + MAX_ASSOCIATIONS);
+        }
+        for (int i = 0; i < report.entities().size(); i++) {
+            MappingReport.EntityMapping e = report.entities().get(i);
+            String prefix = "entities[" + i + "].";
+            requireText(prefix + "name", e.name(), MAX_MAPPING_NAME);
+            optionalText(prefix + "className", e.className(), MAX_MAPPING_NAME);
+            requireText(prefix + "table", e.table(), MAX_MAPPING_NAME);
+            optionalText(prefix + "sequence", e.sequence(), MAX_MAPPING_NAME);
+            if (e.allocationSize() < 0 || e.batchSize() < 0) {
+                throw new InvalidBatchException(prefix + "allocationSize or batchSize is negative");
+            }
+        }
+        for (int i = 0; i < report.associations().size(); i++) {
+            MappingReport.AssociationMapping a = report.associations().get(i);
+            String prefix = "associations[" + i + "].";
+            requireText(prefix + "entity", a.entity(), MAX_MAPPING_NAME);
+            requireText(prefix + "attribute", a.attribute(), MAX_MAPPING_NAME);
+            requireText(prefix + "targetTable", a.targetTable(), MAX_MAPPING_NAME);
+            optionalText(prefix + "joinTable", a.joinTable(), MAX_MAPPING_NAME);
+            if (a.batchSize() < 0) {
+                throw new InvalidBatchException(prefix + "batchSize is negative");
+            }
         }
     }
 
