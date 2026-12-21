@@ -1,6 +1,6 @@
 # Backlog: 7 epics, 24 user stories
 
-M = Must, S = Should, C = Could, W = Won't (this release). Based on Appendix A of the BA document. Since PR #15, US1.1, US2.2 and US4.2 here differ from the BA text; the BA requirements say Appendix A must match section 2.5, so the owner decides which wording goes into both before submission.
+M = Must, S = Should, C = Could, W = Won't (this release). Source: Appendix A of the BA document. Changes against the BA text are in [Changes](#changes).
 
 | Epic | Name | Problems / goals / KPIs | Stories |
 |---|---|---|---|
@@ -15,7 +15,6 @@ M = Must, S = Should, C = Could, W = Won't (this release). Based on Appendix A o
 ## E1 Connect and collect
 **US1.1 (Must, KPI4).** As a backend developer, I want to connect a Spring Boot application to the platform by adding a dependency and configuration properties without changing its source code, so that executed SQL starts to be collected.
 - Given a Spring Boot 3 application with Hibernate and PostgreSQL, when I add the `qopt-starter` dependency and set `qopt.enabled`, `qopt.token`, `qopt.collector-url` and `qopt.app-packages`, then within 60 seconds of start-up the platform shows the first collected statements for this project, the application source code is unchanged and its behavior is unchanged.
-- Changed 2026-10-28 by ADR 0004 (was: "attach the agent by a start-up parameter"). Refines the BA-block wording; BA text unchanged.
 
 **US1.2 (Must, KPI4, KPI1).** As a backend developer, I want every collected SQL statement linked to the Java class, method and HTTP endpoint that triggered it, so that I can find the code to change without searching manually.
 - Given statements collected from the endpoint GET /orders, when I open a statement in the list, then I see the endpoint, the class and method name and the line of the first application frame in the call stack, and for 95% of statements in the test application this location is correct.
@@ -32,7 +31,6 @@ M = Must, S = Should, C = Could, W = Won't (this release). Based on Appendix A o
 
 **US2.2 (Must, KPI1).** As a backend developer, I want statements that read a large table by sequential scan to be detected using execution plans, so that I can see which queries do not use an index.
 - Given a registered database snapshot of the project and a statement whose execution plan on an isolated copy restored from that snapshot contains a sequential scan on a table larger than a configured row threshold, when it is analyzed, then it is flagged as a full table scan with the table name and the estimated number of rows. The platform never connects to the target database; without a registered snapshot this analysis is not run.
-- Changed 2026-10-28 by ADR 0005 (was: "execution plan on the target database"). Refines the BA-block wording; BA text unchanged.
 
 **US2.3 (Should, KPI1).** As a DBA, I want missing index candidates for flagged statements, ranked by frequency and total time, so that I focus on the candidates with the highest impact.
 - The candidate list is sorted by the share of total time in descending order and shows the columns proposed.
@@ -59,7 +57,6 @@ M = Must, S = Should, C = Could, W = Won't (this release). Based on Appendix A o
 
 **US4.2 (Must, KPI2, KPI3).** As a tech lead, I want a verdict based on repeated runs and a confidence interval, so that I can trust the result.
 - Given at least 10 replay runs per variant, when verification finishes, then the verdict is "improves", "neutral", "degrades" or "inconclusive", computed from the 95% confidence interval of the ratio of geometric mean run times (after divided by before; Welch interval on log times), in this order: "inconclusive" if the coefficient of variation of the baseline runs exceeds 10%; "improves" if the interval lies entirely below 1; "degrades" if it lies entirely above 1; "neutral" if it lies entirely within [0.95, 1.05]; otherwise "inconclusive". With n = 10, "neutral" needs a baseline CV of about 5% or less; "inconclusive" is the expected outcome for noisier baselines (ADR 0006).
-- Changed 2026-10-28 by ADR 0006 (was: "mean time ratio"; "neutral" had no margin). Refines the BA-block wording; BA text unchanged.
 
 **US4.3 (Should, KPI3).** As a backend developer, I want a rewritten query to be checked for the same result as the original, so that a faster query does not change behavior.
 - A rewrite whose result set differs from the original for any replayed parameter set is rejected with the reason.
@@ -101,3 +98,12 @@ M = Must, S = Should, C = Could, W = Won't (this release). Based on Appendix A o
 | PR2 | BG2 | KPI1 | E1, E2 | US1.2, US2.1-US2.4 |
 | PR3 | BG3 | KPI2, KPI3 | E3, E4 | US3.1-US3.4, US4.1-US4.3 |
 | PR4 | BG4 | KPI2, KPI3 | E4, E5 | US4.1, US4.2, US4.4, US5.2, US5.3 |
+
+## Changes
+Changed 2026-10-28; the BA text is unchanged.
+
+| Story | ADR | Was |
+|---|---|---|
+| US1.1 | 0004 | attach the agent by a start-up parameter |
+| US2.2 | 0005 | execution plan on the target database |
+| US4.2 | 0006 | mean time ratio; "neutral" had no margin |

@@ -2025,6 +2025,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/0057-first-visit-tour.md`, `docs/ux/ux-specification.md`, `LOG.md`.
 - Next: owner feedback on the step texts; deploy with the next release.
 
+## 2026-12-21 - review role (repository cleanup, part 6)
+- Done: backlog change notes (ADR 0004-0006) moved into one table; story wording unchanged. PetClinic spike report
+  and its Linux reproduction rewritten as tables and two Mermaid diagrams; facts and numbers unchanged.
+- Files: `docs/requirements/backlog.md`, `bench/petclinic/README.md`, `bench/petclinic/repro-2026-10-29.md`, `LOG.md`.
+
 ## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
 - Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
   Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
