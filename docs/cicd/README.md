@@ -85,7 +85,7 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `ci` / `libraries-jdk17` | `main` when a library or build file changed; nightly | the Java 17 libraries built and tested on JDK 17 | target applications run Java 17 (ADR 0020) |
 | `ci` / `web` | PR (fast), `main` (full) | Prettier check, ESLint (0 warnings), TypeScript, contract types; on `main` Vitest with V8 coverage gate (70 % lines), demo build, Playwright e2e; nightly adaptive UI on 11 devices | the SPA has its own toolchain |
 | `ci` / `api-docs` | PR when `docs/api/` changed; `main` | Redocly and Spectral lint of the OpenAPI documents, rule self-test, Mermaid rendering, documentation site build | the API contract is a deliverable |
-| `ci` / `system` | `main` | builds the five production images with `scripts/docker/build-images.sh`, starts `docker-compose.yml`, runs the Playwright system test (Keycloak sign-in, ingest, verification) | proves the images work together |
+| `ci` / `system` | `main`, after `java` (one 8 GB host) | builds the five production images with `scripts/docker/build-images.sh`, starts `docker-compose.yml`, runs the Playwright system test (Keycloak sign-in, ingest, verification) | proves the images work together |
 | `ci` / `database-scripts` | `main` | builds `docs/database/` on a throwaway PostgreSQL 18.0 and runs its checks | the documented schema must stay buildable |
 | `ci` / `observability` | `main` | `scripts/ci/check-observability.sh`: promtool, amtool, Loki, Alloy, dashboards | config errors found before deployment (ADR 0023) |
 | `ci` / `secret-scan` | `main` | gitleaks over the full history with `.gitleaks.toml` | no secret in Git |
@@ -99,6 +99,12 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `auto-merge.yml` | PR opened, reopened, ready for review | turns on auto-merge (squash) for the owner's pull request with `AUTO_MERGE_TOKEN`; skips drafts, forks, the labels `no auto-merge` and `blocked`, and changes of `.github/workflows/` | no waiting for a person after green checks (ADR 0048) |
 
 Dependabot (`.github/dependabot.yml`) opens weekly update pull requests, which run the same PR checks.
+
+| Concurrency group of `ci` | Runs | A newer run |
+|---|---|---|
+| `ci-<PR ref>` | pull request | cancels the older run |
+| `ci-refs/heads/main` | push to `main` | waits; replaces a run that has not started yet |
+| `ci-<ref>-nightly` | schedule, manual | waits; never holds back a merge or its deployment |
 
 ## 5. Artifacts
 

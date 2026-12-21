@@ -2137,6 +2137,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/api/examples/**`, `qopt-web/src/**`, `docs/decisions/0062-activity-series-and-medians-in-the-api.md`.
 - Next: visual snapshots renewal (Docker).
 
+## 2026-12-21 - devops role (prod not updated)
+- Found: no deployment since 2026-12-17 16:54 UTC. Every `ci` push run on `main` since then failed (secret-scan on
+  `CONTEXT.md`, starter coverage 79 %, system test reading the old Problems row), so `deploy.yml` skipped. #326 fixed
+  all three (checked locally: gitleaks clean, starters 81.5 %). Its run then waited behind the nightly run, which shared
+  the `ci-refs/heads/main` concurrency group (mutation is long).
+- Done: nightly and manual runs get their own group (`-nightly`), so a merge and its deployment are never held back.
+  `system` now waits for `java`: run of 6e11fa7 had java killed by OOM (7.7 GB of 8 GB, 37 containers) while the
+  compose stack ran on the other runner of the same host.
+- Files: `.github/workflows/ci.yml`, `docs/cicd/README.md`.
+- Next: watch the first green push run deploy.
+
 ## 2026-12-21 - devops role (SonarQube gate loosened)
 - Done: owner's decision: the gate fails only on a blocker bug or a critical/blocker vulnerability (was: any bug or
   vulnerability). Two minor findings had blocked main: java:S6218 (record with byte[]) and java:S5845 (test assertion).

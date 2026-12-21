@@ -25,8 +25,12 @@
 # (chromium project), observability, system, secret-scan, database-scripts, libraries-jdk17 (only when a Java 17
 # library or a build file changed) and, on main, the SonarQube gate as a step of java. The nightly schedule and a manual
 # run add the nightly set: mutation, the adaptive UI on 11 devices, dependency-scan and image-scan (libraries-jdk17
-# always). Every job needs only changes, so the two runners take the jobs of a run in parallel and java (the longest)
-# overlaps with the rest. Runs on main queue and are never cancelled; deploy.yml starts only after a successful run on main.
+# always). Every job but system needs only changes, so the two runners take the jobs of a run in parallel and java (the
+# longest) overlaps with the rest; system waits for java (both runners share one 8 GB host, see the job). A running run
+# on main is never cancelled; a newer merge replaces a run that still waits (GitHub keeps one pending run per group),
+# which is fine because it checks the newer commit. deploy.yml starts only after a
+# successful push run on main. The nightly and manual runs have their own group, so a long nightly set (mutation) never
+# holds back the run of a merge and its deployment.
 # All jobs run on the self-hosted runners labelled hetzner-ci (docs/testing/README.md: what the runner keeps between
 # jobs, so no job uses the cache action).
 name: ci
@@ -41,8 +45,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  # pull requests: a new push cancels the older run; main: every merge gets its own full run, none cancelled
-  group: ci-${{ github.ref }}
+  # pull requests: a new push cancels the older run; main: a running run is not cancelled; nightly and manual runs:
+  # a group of their own, so they do not block the run of a merge (and with it the deployment)
+  group: ci-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '-nightly' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # changes: first checks that the copies Coolify needs inside deploy/ equal their sources
@@ -550,8 +555,10 @@ jobs:
   #   starts the stack under its own project name, runs the test and tears the stack down; service logs on failure.
   system:
     name: system (compose stack, Keycloak sign-in, Playwright)
-    needs: changes
-    if: ${{ needs.changes.outputs.full == 'true' }}
+    # after java: both runners share one 8 GB host, and the compose stack next to the integration tests of java ran
+    # it out of memory (java killed, 2026-12-21: 7.7 GB used, 37 containers); runs even when java failed
+    needs: [changes, java]
+    if: ${{ !cancelled() && needs.changes.outputs.full == 'true' }}
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 45
     steps:
