@@ -2010,6 +2010,20 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
 - Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
 
+## 2026-12-21 - coding role (first-visit tour)
+- Done: at the owner's request a tour opens on a user's first signed-in page in a browser: welcome, project switcher,
+  Problems, Suggestions, Verifications, "Connect your project" (the three connection steps and a link to SCR-04),
+  Administration for an administrator, account menu. Highlights the visible element on every navigation pattern;
+  modal `<dialog>`, focus on each step title, Esc or "Skip tour" closes it, "Take the tour" in the account menu reopens
+  it. Seen state per user in `localStorage` (`qopt.tour.seen`). ADR 0057, UX specification 5.10 and D24.
+- Tests: Vitest (placement, steps, flow, skip, Esc and reopen), `e2e/product-tour.spec.ts` (flow, link to the
+  connection steps, axe WCAG 2.2 AA in Light and Dark). Demo users start as having seen the tour in Vitest and
+  Playwright; the system test skips it after sign-in. The adaptive layout check of SCR-06 on iphone-15 already fails
+  on main (assistant prompt chips 28 px high), not changed here.
+- Files: `qopt-web/src/features/product-tour/`, `qopt-web/src/widgets/app-shell/*`, `qopt-web/src/test/setup.ts`,
+  `qopt-web/playwright.config.ts`, `qopt-web/e2e/product-tour.spec.ts`, `qopt-web/e2e/system/support/keycloak.ts`,
+  `docs/decisions/0057-first-visit-tour.md`, `docs/ux/ux-specification.md`, `LOG.md`.
+- Next: owner feedback on the step texts; deploy with the next release.
 ## 2026-12-21 - coding role (connection status)
 - Done: at the owner's request the platform shows whether an application is connected (ADR 0060). Collector sends an
   empty batch after 60 s without a send (`qopt.heartbeat-interval`); ingest records contact in `collector_contact`

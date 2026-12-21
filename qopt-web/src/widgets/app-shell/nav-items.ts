@@ -1,6 +1,7 @@
 import { homeProject, useProjectId } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { paths } from '@/shared/config/routes';
+import type { TourTarget } from '@/features/product-tour';
 import type { IconName } from '@/shared/ui';
 
 export interface NavItem {
@@ -10,6 +11,8 @@ export interface NavItem {
   /** Visible label of the mobile tab bar where the full name does not fit; always part of `label` (WCAG 2.5.3). */
   shortLabel: string;
   icon: IconName;
+  /** What the first-visit tour highlights for this section (ADR 0057). */
+  tour: TourTarget;
 }
 
 /**
@@ -23,23 +26,37 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   // Without a project (empty platform) the project sections lead to the project list (SCR-02).
   const inProject = (to: (id: number) => string) => (projectId === null ? paths.projects : to(projectId));
   const items: NavItem[] = [
-    { to: inProject(paths.problems), label: 'Problems', shortLabel: 'Problems', icon: 'circle-alert' },
-    { to: inProject(paths.suggestions), label: 'Suggestions', shortLabel: 'Suggestions', icon: 'lightbulb' },
+    {
+      to: inProject(paths.problems),
+      label: 'Problems',
+      shortLabel: 'Problems',
+      icon: 'circle-alert',
+      tour: 'problems',
+    },
+    {
+      to: inProject(paths.suggestions),
+      label: 'Suggestions',
+      shortLabel: 'Suggestions',
+      icon: 'lightbulb',
+      tour: 'suggestions',
+    },
     {
       to: inProject(paths.verifications),
       label: 'Verifications',
       shortLabel: 'Verifications',
       icon: 'flask-conical',
+      tour: 'verifications',
     },
     {
       to: inProject((id) => `/projects/${id}/settings`),
       label: 'Project settings',
       shortLabel: 'Settings',
       icon: 'sliders-horizontal',
+      tour: 'settings',
     },
   ];
   if (can(user, 'administer'))
-    items.push({ to: '/admin', label: 'Administration', shortLabel: 'Admin', icon: 'users' });
+    items.push({ to: '/admin', label: 'Administration', shortLabel: 'Admin', icon: 'users', tour: 'admin' });
   return { items, projectId };
 }
 

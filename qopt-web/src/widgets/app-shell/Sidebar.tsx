@@ -45,7 +45,12 @@ export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarP
         <ul className={styles.nav}>
           {items.map((item) => (
             <li key={item.label}>
-              <NavLink to={item.to} className={styles.item} title={collapsed ? item.label : undefined}>
+              <NavLink
+                to={item.to}
+                className={styles.item}
+                title={collapsed ? item.label : undefined}
+                data-tour={item.tour}
+              >
                 <Icon name={item.icon} />
                 <span className={styles.label}>{item.label}</span>
               </NavLink>

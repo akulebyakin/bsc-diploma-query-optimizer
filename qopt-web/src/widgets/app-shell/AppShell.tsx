@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { forgetProject, rememberProject, useProject, useProjectId } from '@/entities/project';
 import { AccessDeniedMessage, NotFoundMessage } from '@/widgets/system-message';
+import { ProductTour } from '@/features/product-tour';
 import { isApiError, useConnectionStore } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { useDevice } from '@/shared/lib/device';
@@ -122,6 +123,7 @@ export function AppShell() {
           </Suspense>
         )}
       </main>
+      <ProductTour autoStart={device.widthClass !== 'watch'} />
     </div>
   );
 }
