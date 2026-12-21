@@ -172,6 +172,20 @@ class CollectorTest {
     }
 
     @Test
+    void sendsAnEmptyBatchWhenNothingWasSentForTheHeartbeatInterval() throws Exception {
+        try (Collector collector = Collector.start(
+                TestConfigs.withHeartbeat("http://127.0.0.1:9", Duration.ofMillis(100)), sent::add)) {
+            Await.until("two heartbeats are sent", () -> sent.size() >= 2);
+            assertThat(collector.stats().sentBatches()).isZero();
+        }
+        for (String json : sent) {
+            JsonNode batch = MAPPER.readTree(json);
+            assertThat(batch.get("statements")).isEmpty();
+            assertThat(batch.get("appName").asText()).isEqualTo("sample-app");
+        }
+    }
+
+    @Test
     void queueOverflowDropsAndReportsDroppedEvents() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
         List<JsonNode> batches = new CopyOnWriteArrayList<>();

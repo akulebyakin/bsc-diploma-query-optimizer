@@ -96,6 +96,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("assistant_recommendation", Access.EVIDENCE),
             // V25, ADR 0054: model settings of the assistant; the encrypted key is hidden from app_read
             Map.entry("assistant_model_setting", Access.PERSONAL),
+            // V26, ADR 0058: connection status; the digest of the replaced key is hidden from app_read
+            Map.entry("collector_contact", Access.PERSONAL),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),
             Map.entry("verification_measurement", Access.EVIDENCE),
@@ -167,6 +169,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("assistant_answer", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("assistant_recommendation", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("assistant_model_setting", new Rights("SELECT INSERT UPDATE DELETE", NONE, NONE)),
+            Map.entry("collector_contact", new Rights(
+                    "SELECT INSERT UPDATE(last_rejected_at,previous_token_hint,previous_token_sha256,rejected_count)",
+                    "SELECT INSERT UPDATE(last_data_at,last_rejected_at,last_seen_at,rejected_count)", NONE)),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
@@ -278,6 +283,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                 "SELECT password_hash FROM user_account",
                 "SELECT token_sha256 FROM project",
                 "SELECT api_key_encrypted FROM assistant_model_setting",
+                "SELECT previous_token_sha256 FROM collector_contact",
                 "INSERT INTO project (name, token_sha256) VALUES ('x', sha256('x'))",
                 "UPDATE recommendation SET summary = 'x'",
                 "DELETE FROM statement_event",

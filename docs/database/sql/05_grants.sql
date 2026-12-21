@@ -110,3 +110,12 @@ REVOKE SELECT ON assistant_model_setting FROM app_read;
 GRANT SELECT (slot, provider, base_url, model, reasoning_effort, input_usd_per_million, output_usd_per_million,
     updated_by_user_id, updated_at) ON assistant_model_setting TO app_read;
 GRANT SELECT, INSERT, UPDATE, DELETE ON assistant_model_setting TO svc_api;
+
+-- V26, ADR 0058: connection status; the digest of the replaced key is hidden from app_read
+REVOKE SELECT ON collector_contact FROM app_read;
+GRANT SELECT (project_id, last_seen_at, last_data_at, previous_token_hint, last_rejected_at, rejected_count)
+    ON collector_contact TO app_read;
+GRANT SELECT, INSERT, UPDATE (last_seen_at, last_data_at, last_rejected_at, rejected_count)
+    ON collector_contact TO svc_ingest;
+GRANT SELECT, INSERT, UPDATE (previous_token_sha256, previous_token_hint, last_rejected_at, rejected_count)
+    ON collector_contact TO svc_api;

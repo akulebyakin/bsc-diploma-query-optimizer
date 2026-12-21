@@ -13,6 +13,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
+import io.github.akulebyakin.qopt.ingest.contact.CollectorContactRepository;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,13 +25,23 @@ class IngestServiceTest {
 
     private final IngestRepository repository = mock(IngestRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final IngestService service = new IngestService(repository, events, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final CollectorContactRepository contacts = mock(CollectorContactRepository.class);
+    private final IngestService service = new IngestService(repository, contacts, events,
+            Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void storesAndRaisesTheEventForThePublisher() {
         when(repository.store(7, TestBatches.twoStatements(), NOW)).thenReturn(42L);
         assertThat(service.store(7, TestBatches.twoStatements())).isEqualTo(42);
         verify(events).publishEvent(new BatchStored(7, 42, NOW));
+        verify(contacts).seen(7, NOW, true);
+    }
+
+    @Test
+    void heartbeatIsOnlyAContact() {
+        service.heartbeat(7);
+        verify(contacts).seen(7, NOW, false);
+        verifyNoInteractions(repository, events);
     }
 
     @Test
