@@ -44,7 +44,8 @@ export type IconName =
   | 'folder'
   | 'panel-left-open'
   | 'panel-left-close'
-  | 'mic';
+  | 'mic'
+  | 'file-chart-column';
 
 interface IconProps {
   name: IconName;

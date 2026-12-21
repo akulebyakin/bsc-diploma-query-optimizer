@@ -18,7 +18,11 @@ export class SuggestionsPage {
 
   /** Status filter by its visible label, e.g. "Tested". */
   async filterStatus(label: string): Promise<void> {
-    await this.page.getByLabel('Status', { exact: true }).selectOption({ label });
+    // The status pipeline above the table is the status filter (ADR 0061): each count is a toggle button.
+    await this.page
+      .getByRole('group', { name: 'Status' })
+      .getByRole('button', { name: new RegExp(`^\\d+ ${label}$`) })
+      .click();
   }
 
   async open(title: string): Promise<void> {

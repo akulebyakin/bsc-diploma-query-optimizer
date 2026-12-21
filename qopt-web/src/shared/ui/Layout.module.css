@@ -1,6 +1,6 @@
 .header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--spacing-16);
   flex-wrap: wrap;
@@ -13,11 +13,20 @@
   min-width: 0;
 }
 
+/* Title, then the subtitle on the same line (ADR 0061), then the "i". */
 .titleRow {
   display: flex;
-  align-items: center;
-  gap: var(--spacing-8);
+  align-items: baseline;
+  gap: var(--spacing-4) var(--spacing-12);
   flex-wrap: wrap;
+}
+
+.titleRow h1 {
+  letter-spacing: -0.02em;
+}
+
+.titleRow > :not(h1, p) {
+  align-self: center;
 }
 
 .subtitle {

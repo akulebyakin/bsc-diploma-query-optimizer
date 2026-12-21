@@ -9,8 +9,6 @@ import { ERR, I } from '@/shared/config/messages';
 import { demoIdentity } from '@/mocks/identity';
 import { renderApp } from '@/test/render';
 
-const problemsUrl = '*/api/v1/projects/:projectId/problems';
-
 describe('App routing and guards (UX spec 3.3, 3.4)', () => {
   it('sends a guest to sign in and returns to the page asked for after sign-in', async () => {
     const user = userEvent.setup();
@@ -206,8 +204,10 @@ describe('App: global handling of failed API calls (UX spec section 7)', () => {
   it('ends the session on 401 and shows I-02 on the sign-in page', async () => {
     renderApp('/projects/1/suggestions', { as: 'developer@example.org' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Suggestions' })).toBeInTheDocument();
+    // The menu's counts have already loaded the problems (ADR 0061), so the first call only the Problems page makes,
+    // its endpoint list, returns 401.
     server.use(
-      http.get(problemsUrl, () =>
+      http.get('*/api/v1/projects/:projectId/endpoints', () =>
         HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 }),
       ),
     );

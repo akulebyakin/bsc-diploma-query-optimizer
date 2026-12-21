@@ -16,7 +16,13 @@
   border-radius: var(--radius-control);
   background: var(--color-bg-surface);
   color: var(--color-text-secondary);
+  flex: 1 1 13.75rem;
+  max-width: 18.75rem;
   min-width: min(13.75rem, 100%);
+}
+
+.end {
+  margin-left: auto;
 }
 
 .search:focus-within {
@@ -42,6 +48,12 @@
 
 @container filters (width < 36rem) {
   .search {
+    width: 100%;
+    max-width: none;
+  }
+
+  .end,
+  .end > * {
     width: 100%;
   }
 

@@ -10,9 +10,17 @@ test.describe('navigation of the device class (ADR 0014)', () => {
     await SignInPage.as(page, 'developer', '/projects/1/problems');
     const sections = page.getByRole('navigation', { name: 'Sections' });
     await expect(sections).toBeVisible();
-    const names = await sections
-      .getByRole('link')
-      .evaluateAll((links) => links.map((a) => a.getAttribute('aria-label') ?? a.textContent.trim()));
+    const names = await sections.getByRole('link').evaluateAll((links) =>
+      links.map(
+        (a) =>
+          a.getAttribute('aria-label') ??
+          // The counts next to the names are decoration for the eye (ADR 0061), hidden from the accessible name.
+          Array.from(a.querySelectorAll(':scope > :not([aria-hidden="true"])'))
+            .map((n) => n.textContent)
+            .join('')
+            .trim(),
+      ),
+    );
     expect(names).toEqual(['Problems', 'Suggestions', 'Verifications', 'Project settings']);
     await expect(page.locator(`[data-navigation="${navigation}"]`)).toHaveCount(1);
   });
@@ -32,7 +40,7 @@ test.describe('navigation of the device class (ADR 0014)', () => {
     else await expect(list).toBeVisible();
     if (panes === 3) {
       const pane = page.getByRole('complementary', { name: /Details:/ });
-      const details = await pane.getByText('Place in code').first().boundingBox();
+      const details = await pane.getByLabel('Repeated query', { exact: true }).boundingBox();
       const suggestions = await pane.getByRole('heading', { name: 'Suggestions' }).boundingBox();
       expect(suggestions!.x).toBeGreaterThan(details!.x + details!.width);
     }

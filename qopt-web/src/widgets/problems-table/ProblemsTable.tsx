@@ -19,6 +19,8 @@ interface Props {
   hrefFor: (id: number) => string;
   onOpen: (id: number) => void;
   onSort: (sort: ProblemFilters['sort']) => void;
+  /** Short name of the period, e.g. "24 h", shown in the Calls header (ADR 0061). */
+  periodLabel?: string;
 }
 
 const Row = memo(function Row({
@@ -58,20 +60,29 @@ const Row = memo(function Row({
             {p.title}
           </Link>
         </span>
-        <span className={compact ? tableStyles.code : styles.summary}>
-          {compact ? p.placeInCode : p.summary}
-        </span>
+        {p.placeInCode ? (
+          <span
+            className={cx(
+              tableStyles.code,
+              styles.placeSub,
+              compact && styles.placeSubShown,
+              styles.phoneHidden,
+            )}
+          >
+            {p.placeInCode}
+          </span>
+        ) : null}
       </td>
       {compact ? null : (
-        <td className={tableStyles.code} data-label="Place in code">
+        <td className={cx(tableStyles.code, styles.placeCol, styles.phoneHidden)} data-label="Place in code">
           {p.placeInCode ?? 'No application frame'}
         </td>
       )}
-      <td className={tableStyles.num} data-label="Calls">
+      <td className={cx(tableStyles.num, styles.phoneHidden)} data-label="Calls">
         {formatCount(p.calls)}
       </td>
-      <td className={tableStyles.num} data-label="Share of time">
-        <ShareBar share={p.shareOfTime} />
+      <td className={cx(tableStyles.num, styles.share)} data-label="Share of time">
+        <ShareBar share={p.shareOfTime} type={p.type} compact={compact} />
       </td>
       {showStatus ? (
         <td data-label="Status">
@@ -93,6 +104,7 @@ export function ProblemsTable({
   hrefFor,
   onOpen,
   onSort,
+  periodLabel,
 }: Props) {
   const onKey = useCallback(
     (e: KeyboardEvent<HTMLTableRowElement>, id: number) => {
@@ -114,9 +126,13 @@ export function ProblemsTable({
       <thead>
         <tr>
           <th scope="col">Problem</th>
-          {compact ? null : <th scope="col">Place in code</th>}
+          {compact ? null : (
+            <th scope="col" className={styles.placeCol}>
+              Place in code
+            </th>
+          )}
           <SortHeader
-            label="Calls"
+            label={periodLabel ? `Calls, ${periodLabel}` : 'Calls'}
             align="right"
             active={sort === 'calls'}
             direction={order}

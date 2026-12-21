@@ -23,8 +23,9 @@ export const verificationKeys = {
 
 const active = (v?: Verification) => v?.status === 'QUEUED' || v?.status === 'RUNNING';
 
-export function useVerifications(projectId: number) {
+export function useVerifications(projectId: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: verificationKeys.list(projectId),
     queryFn: async ({ signal }) =>
       (
