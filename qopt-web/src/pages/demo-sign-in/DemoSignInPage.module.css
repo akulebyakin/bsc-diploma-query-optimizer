@@ -65,8 +65,10 @@
   font: var(--type-display);
 }
 
-.lead {
-  color: var(--color-text-secondary);
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
 }
 
 .demo {

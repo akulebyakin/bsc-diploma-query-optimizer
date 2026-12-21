@@ -7,7 +7,7 @@ import {
   themeOptions,
   useDisplayStore,
 } from '@/shared/lib/display';
-import { Button, SegmentedControl } from '@/shared/ui';
+import { Button, InfoTip, SegmentedControl } from '@/shared/ui';
 import styles from './DisplaySettingsForm.module.css';
 
 const percent = (scale: number) => Math.round(scale * 100);
@@ -22,9 +22,12 @@ export function DisplaySettingsForm() {
   return (
     <form className={styles.form} aria-label="Display settings" onSubmit={(e) => e.preventDefault()}>
       <div className={styles.field}>
-        <label htmlFor="display-scale" className={styles.label}>
-          Text size
-        </label>
+        <span className={styles.labelRow}>
+          <label htmlFor="display-scale" className={styles.label}>
+            Text size
+          </label>
+          <InfoTip>Text and layout grow together, from 90 % to 150 %.</InfoTip>
+        </span>
         <div className={styles.scaleRow}>
           <input
             id="display-scale"
@@ -42,9 +45,9 @@ export function DisplaySettingsForm() {
             {percent(settings.scale)} %
           </output>
         </div>
-        <p id="display-scale-hint" className={styles.hint}>
+        <span id="display-scale-hint" className="visually-hidden">
           Text and layout grow together, from 90 % to 150 %.
-        </p>
+        </span>
       </div>
       <SegmentedControl
         legend="Theme"

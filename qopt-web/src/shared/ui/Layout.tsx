@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cx } from '@/shared/lib/cx';
+import { InfoTip } from './InfoTip';
 import styles from './Layout.module.css';
 
 export interface Crumb {
@@ -12,6 +13,8 @@ interface PageHeaderProps {
   /** Omit when the page body renders its own h1 (SCR-06 full page). */
   title?: string;
   subtitle?: ReactNode;
+  /** What the page is for, behind an "i" next to the title instead of a line of text under it. */
+  info?: ReactNode;
   breadcrumbs?: Crumb[];
   actions?: ReactNode;
   /** Chips next to the title (verdict, status). */
@@ -19,7 +22,7 @@ interface PageHeaderProps {
 }
 
 /** Breadcrumbs, the one h1 of the page and the main action on the right (5.1). */
-export function PageHeader({ title, subtitle, breadcrumbs, actions, meta }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, info, breadcrumbs, actions, meta }: PageHeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.headerText}>
@@ -43,6 +46,7 @@ export function PageHeader({ title, subtitle, breadcrumbs, actions, meta }: Page
             <h1 tabIndex={-1} data-page-title>
               {title}
             </h1>
+            {info ? <InfoTip>{info}</InfoTip> : null}
             {meta}
           </div>
         ) : null}
@@ -58,17 +62,23 @@ export function Card({
   children,
   className,
   actions,
+  info,
 }: {
   title?: string;
   children: ReactNode;
   className?: string;
   actions?: ReactNode;
+  /** Explanation behind an "i" next to the card title. */
+  info?: ReactNode;
 }) {
   return (
     <section className={cx(styles.card, className)} aria-label={title}>
       {title ? (
         <div className={styles.cardHead}>
-          <h2 className={styles.cardTitle}>{title}</h2>
+          <span className={styles.cardTitleRow}>
+            <h2 className={styles.cardTitle}>{title}</h2>
+            {info ? <InfoTip>{info}</InfoTip> : null}
+          </span>
           {actions}
         </div>
       ) : null}

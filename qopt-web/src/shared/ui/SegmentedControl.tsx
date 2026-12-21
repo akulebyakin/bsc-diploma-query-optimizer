@@ -1,4 +1,5 @@
 import { Icon, type IconName } from './Icon';
+import { InfoTip } from './InfoTip';
 import styles from './SegmentedControl.module.css';
 
 export interface SegmentOption<T extends string> {
@@ -13,7 +14,7 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   options: readonly SegmentOption<T>[];
   onChange: (value: T) => void;
-  /** Hint under the group, linked with aria-describedby. */
+  /** Hint behind an "i" next to the legend, linked with aria-describedby. */
   hint?: string;
   /** Keep the legend for screen readers only, when the place on the page already names the group. */
   hideLegend?: boolean;
@@ -30,9 +31,14 @@ export function SegmentedControl<T extends string>({
   hideLegend = false,
 }: SegmentedControlProps<T>) {
   const hintId = hint ? `${name}-hint` : undefined;
+  const legendId = `${name}-legend`;
   return (
-    <fieldset className={styles.group} aria-describedby={hintId}>
-      <legend className={hideLegend ? 'visually-hidden' : styles.legend}>{legend}</legend>
+    // Named by the legend text alone, so the "i" button does not become part of the group's name.
+    <fieldset className={styles.group} aria-labelledby={legendId} aria-describedby={hintId}>
+      <legend className={hideLegend ? 'visually-hidden' : styles.legend}>
+        <span id={legendId}>{legend}</span>
+        {hint && !hideLegend ? <InfoTip>{hint}</InfoTip> : null}
+      </legend>
       <div className={styles.options}>
         {options.map((o) => (
           <label key={o.value} className={styles.option}>
@@ -49,9 +55,9 @@ export function SegmentedControl<T extends string>({
         ))}
       </div>
       {hint ? (
-        <p id={hintId} className={styles.hint}>
+        <span id={hintId} className="visually-hidden">
           {hint}
-        </p>
+        </span>
       ) : null}
     </fieldset>
   );
