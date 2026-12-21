@@ -30,7 +30,13 @@ class QoptAutoConfigurationConditionsTest {
 
     private static DataSource stubDataSource() {
         return (DataSource) Proxy.newProxyInstance(QoptAutoConfigurationConditionsTest.class.getClassLoader(),
-                new Class<?>[] {DataSource.class}, (p, m, a) -> m.getName().equals("toString") ? "stub" : null);
+                new Class<?>[] {DataSource.class}, (p, m, a) -> switch (m.getName()) {
+                    case "toString" -> "stub";
+                    // identity semantics: with JPA on the test classpath Spring keys post-processors by bean
+                    case "hashCode" -> System.identityHashCode(p);
+                    case "equals" -> p == a[0];
+                    default -> null;
+                });
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

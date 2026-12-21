@@ -20,6 +20,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -112,6 +113,20 @@ public class QoptAutoConfiguration {
                 }
             }
         };
+    }
+
+    /** The mapping report of JPA applications (ADR 0057); off with {@code qopt.mapping-report=false}. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "jakarta.persistence.EntityManagerFactory")
+    @ConditionalOnProperty(prefix = "qopt", name = "mapping-report", havingValue = "true", matchIfMissing = true)
+    static class MappingConfiguration {
+
+        @Bean
+        QoptMappingReporter qoptMappingReporter(ObjectProvider<Collector> collector,
+                                                ObjectProvider<jakarta.persistence.EntityManagerFactory> factories,
+                                                Environment environment, ApplicationContext context) {
+            return new QoptMappingReporter(collector, factories, environment, context);
+        }
     }
 
     /** Request id and endpoint for servlet applications; absent in non-web applications. */

@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.collector;
 
+import io.github.akulebyakin.qopt.protocol.MappingReport;
+import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.io.InputStream;
 import java.util.Properties;
@@ -25,8 +27,11 @@ public final class Collector implements AutoCloseable {
     private final EventQueue queue;
     private final BatchSender sender;
     private final QueryExecutionListener listener;
+    private final BatchTransport mappingTransport;
 
-    private Collector(CollectorConfig config, BatchTransport transport, Consumer<StatementEvent> sinkOverride) {
+    private Collector(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport,
+                      Consumer<StatementEvent> sinkOverride) {
+        this.mappingTransport = mappingTransport;
         this.queue = new EventQueue(config.queueCapacity());
         this.sender = new BatchSender(queue, transport, config, VERSION);
         this.listener = new StatementListener(new CodeLocator(config.appPackages()),
@@ -39,19 +44,27 @@ public final class Collector implements AutoCloseable {
             CollectorDiagnostics.warn("qopt collector sends the project token over plain http to a non-local host;"
                     + " use https (NFR5)");
         }
-        return start(config, new HttpBatchTransport(config));
+        return start(config, new HttpBatchTransport(config), new HttpBatchTransport(config, Protocol.MAPPING_PATH));
     }
 
     /** Creates a collector with a custom transport (tests, other delivery paths) and starts its sender thread. */
     public static Collector start(CollectorConfig config, BatchTransport transport) {
-        Collector collector = new Collector(config, transport, null);
+        return start(config, transport, json -> { });
+    }
+
+    /**
+     * Creates a collector with custom transports for batches and for the mapping report (ADR 0057) and starts its
+     * sender thread.
+     */
+    public static Collector start(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport) {
+        Collector collector = new Collector(config, transport, mappingTransport, null);
         collector.sender.start();
         return collector;
     }
 
     /** Test hook: events go to {@code sink} instead of the queue. */
     static Collector withSink(CollectorConfig config, BatchTransport transport, Consumer<StatementEvent> sink) {
-        Collector collector = new Collector(config, transport, sink);
+        Collector collector = new Collector(config, transport, json -> { }, sink);
         collector.sender.start();
         return collector;
     }
@@ -74,6 +87,30 @@ public final class Collector implements AutoCloseable {
     /** True if {@code dataSource} is a proxy created by {@link #wrap}. */
     public static boolean isWrapped(DataSource dataSource) {
         return dataSource instanceof ProxyDataSource proxy && PROXY_NAME.equals(proxy.getDataSourceName());
+    }
+
+    /**
+     * Sends the mapping report of the application once (ADR 0057) on a daemon thread, so that a slow or unreachable
+     * platform never delays the application. A failure is counted as an internal error and not retried.
+     */
+    public void reportMapping(MappingReport report) {
+        if (report == null) {
+            return;
+        }
+        Thread thread = new Thread(() -> {
+            try {
+                mappingTransport.send(JsonWriter.write(report));
+                CollectorDiagnostics.debug("qopt mapping report sent: entities=" + report.entities().size());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (VirtualMachineError e) {
+                throw e;
+            } catch (Throwable t) {
+                CollectorDiagnostics.internalError(t);
+            }
+        }, "qopt-mapping-report");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /** The listener, for applications that build their own datasource-proxy. */

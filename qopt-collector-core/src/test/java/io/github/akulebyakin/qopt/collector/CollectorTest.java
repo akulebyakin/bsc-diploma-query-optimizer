@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.akulebyakin.qopt.protocol.MappingReport;
+import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.sample.SampleDao;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -224,5 +227,35 @@ class CollectorTest {
     @Test
     void reportsTheCollectorVersion() {
         assertThat(Collector.VERSION).isNotBlank().doesNotStartWith("${");
+    }
+
+    @Test
+    void sendsTheMappingReportOnItsOwnTransport() throws Exception {
+        List<String> mappings = new CopyOnWriteArrayList<>();
+        MappingReport report = new MappingReport(Protocol.VERSION, "app", "v", 1L, null, false, Map.of(),
+                List.of(new MappingReport.EntityMapping("Owner", "org.example.Owner", "owners",
+                        MappingReport.IdGeneration.IDENTITY, null, 0, 0)), List.of());
+        try (Collector collector = Collector.start(TestConfigs.config(10, 10, Duration.ofSeconds(30)), sent::add,
+                mappings::add)) {
+            collector.reportMapping(report);
+            collector.reportMapping(null);
+            Await.until("the report is sent", () -> mappings.size() == 1);
+        }
+        assertThat(mappings.get(0)).contains("\"table\":\"owners\"");
+        assertThat(sent).noneMatch(json -> json.contains("owners"));
+    }
+
+    @Test
+    void aFailedMappingReportIsCountedNotThrown() throws Exception {
+        MappingReport report = new MappingReport(Protocol.VERSION, "app", "v", 1L, null, false, Map.of(),
+                List.of(), List.of());
+        try (Collector collector = Collector.start(TestConfigs.config(10, 10, Duration.ofSeconds(30)), sent::add,
+                json -> {
+                    throw new java.io.IOException("ingest returned HTTP 503");
+                })) {
+            long before = collector.stats().internalErrors();
+            collector.reportMapping(report);
+            Await.until("the failure is counted", () -> collector.stats().internalErrors() > before);
+        }
     }
 }
