@@ -29,6 +29,22 @@ const desktop = (width: number, height: number) => ({
   deviceScaleFactor: 1,
 });
 
+const baseURL = process.env.QOPT_E2E_BASE_URL ?? 'http://localhost:4173';
+
+/**
+ * The first-visit tour (ADR 0057) would cover every page under test: the demo users (ids 1-5, src/mocks/data.ts)
+ * start as having seen it. e2e/product-tour.spec.ts starts from an empty storage instead.
+ */
+const tourSeen = {
+  cookies: [],
+  origins: [
+    {
+      origin: new URL(baseURL).origin,
+      localStorage: [{ name: 'qopt.tour.seen', value: JSON.stringify([1, 2, 3, 4, 5]) }],
+    },
+  ],
+};
+
 const deviceProjects = [
   device(
     'watch',
@@ -78,7 +94,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   use: {
     // QOPT_E2E_BASE_URL: tests in the Linux container reach the preview server of the host (test:visual:update).
-    baseURL: process.env.QOPT_E2E_BASE_URL ?? 'http://localhost:4173',
+    baseURL,
+    storageState: tourSeen,
     trace: 'retain-on-failure',
     viewport: { width: 1440, height: 900 },
     permissions: ['clipboard-read', 'clipboard-write'],
