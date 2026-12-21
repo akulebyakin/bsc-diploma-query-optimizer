@@ -2,7 +2,6 @@ package io.github.akulebyakin.qopt.replay;
 
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
-import io.github.akulebyakin.qopt.replay.measure.Measurement;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementRunner;
 import io.github.akulebyakin.qopt.replay.measure.RunRecord;
@@ -289,7 +288,7 @@ class ReplayIT {
     }
 
     @Test
-    void rollbackKeepsVariantDataAndChangesDieWithTheContainer() throws Exception {
+    void runsCannotWriteAndChangesDieWithTheContainer() throws Exception {
         String containerId;
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
             containerId = snapshot.containerId();
@@ -307,9 +306,11 @@ class ReplayIT {
                     }
                     return new WorkloadStats(3, 0, 0, null);
                 };
+                // every run is a read-only transaction: a writing statement is refused and nothing changes
                 JdbcRunExecutor executor = new JdbcRunExecutor(runner, writer, 0);
-                Measurement m = MeasurementRunner.run(executor, executor, MeasurementConfig.defaults().withMinRun(Duration.ZERO));
-                assertThat(m.runs()).hasSize(26);
+                assertThatThrownBy(() -> MeasurementRunner.run(executor, executor,
+                        MeasurementConfig.defaults().withMinRun(Duration.ZERO)))
+                        .hasStackTraceContaining("read-only transaction");
                 assertThat(checksum(check)).isEqualTo(checksum);
             }
 
