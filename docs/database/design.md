@@ -5,38 +5,21 @@ Design decisions of the platform database. Tables and columns: `data-dictionary.
 
 ## 1. Purpose and choice of database
 
-**What the database stores.** It is the system of record of the platform (ADR 0002, ADR 0007): users and roles,
-projects, snapshots, collected SQL statements, analysis runs, problems, recommendations, verification jobs with raw
-measurements and verdicts, and the audit trail. It is not a log or settings store (rubric note 1): every user story
-of epics E1-E5 and E7 (`docs/requirements/backlog.md`) reads or writes these tables.
+**What it stores:** the system of record (ADR 0002, 0007): users and roles, projects, snapshots, collected SQL,
+analysis runs, problems, recommendations, verifications with raw measurements and verdicts, audit trail, assistant
+settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5 and E7 reads or writes these tables.
 
-**Why a relational transactional database (OLTP).**
-- The data are strongly related: a verdict belongs to a verification, which belongs to a recommendation, which belongs
-  to a problem, which belongs to a project. These relations must never break, so foreign keys and constraints are
-  needed (section 3).
-- Changes are many short transactions: one collector batch, one analysis run, one status change, one verification
-  step. Several of them must succeed or fail together (section 4).
-- The access pattern is "rows of one project, endpoint or recommendation", served by B-tree indexes.
-
-**Why PostgreSQL.** Permissive open-source license (ADR 0007); the platform analyzes PostgreSQL applications, so the
-same server is already needed for snapshots and replay (ADR 0005); it supports everything used here (partial and
-expression indexes, `CHECK`, triggers, procedures, column and default privileges, materialized views, `jsonb`, BRIN).
-The project pins `postgres:18.0`; the scripts need PostgreSQL 15 or later (`README.md`, "Validation").
-
-**Why no analytical (OLAP) or non-relational (NoSQL) database.** The rubric asks for one only when the topic
-justifies it.
-- Reports are small aggregations over one project (problem list, before/after comparison, daily load per endpoint),
-  covered by views and one materialized view (section 6). A warehouse such as ClickHouse would add a second store
-  and a load process without a user story that needs it.
-- The structure is fixed and known; a document store would lose the integrity guarantees of section 3 that the
-  verification gate depends on.
-- Hence no data layers (raw, staging, mart); `ingest_batch` plus `statement_event` keep what the collector sent.
-  Future work: at many applications over months, `statement_event` is the table to partition by time or move to a
-  column store; its BRIN index on `started_at` already supports time-range retention.
+| Choice | Reason |
+|---|---|
+| Relational OLTP | strongly related data (verdict → verification → recommendation → problem → project) that must never break: foreign keys and constraints (section 3); many short transactions that succeed or fail together (section 4); access by "rows of one project", served by B-trees |
+| PostgreSQL | permissive licence (ADR 0007); already needed for snapshots and replay (ADR 0005); partial and expression indexes, `CHECK`, triggers, procedures, column privileges, materialized views, `jsonb`, BRIN. Pinned `postgres:18.0`; scripts need 15+ |
+| No OLAP store | reports are small per-project aggregations: views and one materialized view (section 6); a warehouse adds a second store and a load process no story needs |
+| No NoSQL | fixed structure; a document store loses the integrity the verification gate depends on |
+| No data layers | `ingest_batch` + `statement_event` keep what the collector sent. At scale, `statement_event` is the table to partition by time; its BRIN index on `started_at` already supports time-range retention |
 
 ## 2. Structure and normalization (third normal form)
 
-32 tables in 8 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`):
+38 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
 
 | Block | Tables | Purpose |
 |---|---|---|
@@ -44,84 +27,61 @@ justifies it.
 | 2 Users | 2 | Users and their roles |
 | 3 Projects | 2 | Connected applications, registered snapshots |
 | 4 Workload | 6 | Collected statements and the values they share (SQL text, fingerprint, endpoint, code location) |
-| 5 Analysis | 5 | Runs, problems, detections per run and their type-specific details |
-| 6 Recommendations | 5 | Proposals, their type-specific details and status history |
-| 7 Verification | 3 | Replay jobs, raw run times, verdicts |
+| 5 Analysis | 6 | Runs, problems, detections per run, type-specific evidence and named facts (ADR 0050) |
+| 6 Recommendations | 8 | Proposals, type-specific details, problems they address (ADR 0034), status history, assistant answers (ADR 0027) |
+| 7 Verification | 4 | Scenario versions (ADR 0026), replay jobs, raw run times, verdicts |
 | 8 Audit | 1 | Change log |
+| 9 Settings | 1 | Assistant model settings, key encrypted (ADR 0054) |
 
-**Relationship types used.**
-- One-to-many: project to batches, statements, problems and the other project-owned rows; recommendation to
-  verifications; verification to measurements.
-- Many-to-many through a link table: users and roles (`user_role`); problems and analysis runs
-  (`problem_detection`, which also carries the load measured in that run).
-- One-to-one: `verification_run` to `verification_verdict`; `problem_detection` to `n_plus_one_evidence` or
-  `full_scan_evidence`; `recommendation` to one of `index_recommendation`, `orm_fix_recommendation`,
-  `rewrite_recommendation` (subtype tables, the primary key is also the foreign key).
-- Optional (nullable foreign key): statement to endpoint and code location; problem to endpoint; actions to the
-  user who made them (`ON DELETE SET NULL`).
-- Self-describing rules: `recommendation_status_transition` relates `recommendation_status` to itself.
+**Relationship types**
 
-**How each normal form is met.**
-- **First normal form.** Every column holds one value; there are no repeating groups. Lists that would repeat
-  (roles of a user, detections of a problem, runs of a verification) are separate tables. The five `jsonb`
-  columns are discussed in section 3.4; `audit_log.changed_columns` is a list of names that is only displayed,
-  never searched or joined.
-- **Second normal form.** Tables with a composite primary key (`user_role`, `problem_detection`, the evidence
-  tables, `recommendation_status_transition`) have no column that depends on only part of the key. Example: the
-  number of calls depends on the problem AND the run, so it is in `problem_detection`; the problem type depends on
-  the problem only, so it is in `problem`.
-- **Third normal form.** No non-key column depends on another non-key column. The decisions that achieve it:
-  - SQL text is stored once in `statement_text` (not in every statement) and the fingerprint once in
-    `query_fingerprint`, because the fingerprint is determined by the text.
-  - Endpoint names and code locations are separate tables, because class, method and line describe a location,
-    not an execution.
-  - Type-specific details (N+1 repeat counts, scanned table, index DDL, ORM changes) are in subtype tables
-    instead of nullable columns in one wide table.
-  - Every code (type, status, kind, verdict, role) references a reference table, so names and descriptions are
-    stored once.
-  - Derived values are not stored: median and p95 of a verification and the speedup (1 / ratio) are computed by
-    `v_verification_summary`; the latest metrics of a problem are computed by `v_problem_list`.
+| Type | Examples |
+|---|---|
+| One-to-many | project → batches, statements, problems; recommendation → verifications; verification → measurements |
+| Many-to-many (link table) | users ↔ roles (`user_role`); problems ↔ analysis runs (`problem_detection`, with the load of that run); recommendation ↔ further problems (`recommendation_problem`) |
+| One-to-one | `verification_run` → `verification_verdict`; `problem_detection` → `n_plus_one_evidence` / `full_scan_evidence`; `recommendation` → one subtype table (PK is also FK) |
+| Optional (nullable FK) | statement → endpoint, code location; problem → endpoint; actions → user (`ON DELETE SET NULL`) |
+| Self-describing | `recommendation_status_transition` relates `recommendation_status` to itself |
 
-**Deliberate redundancy and how it is controlled.** Child tables of a project repeat `project_id` (for example
-`statement_event.project_id`, although the batch already identifies the project). This is kept on purpose: every
-query of the platform filters by project, and the composite foreign keys use it to guarantee that all referenced
-rows belong to the SAME project (a statement cannot point to the SQL text of another project). Because the value is
-part of the foreign keys, it cannot disagree with the parent, so the redundancy cannot cause update anomalies.
-`problem_key` and `recommendation_key` are hashes of other columns; they are the stable business identity
-used to find the same problem again in the next run (US2.1, US2.2) and are written once.
+**Normal forms**
+
+| Form | How it is met |
+|---|---|
+| 1NF | one value per column, no repeating groups: roles, detections, runs are separate tables. `jsonb` columns: section 3.4; `audit_log.changed_columns` is only displayed |
+| 2NF | composite keys (`user_role`, `problem_detection`, evidence tables, transitions) have no partial dependency: call count depends on problem AND run (`problem_detection`); problem type on the problem only (`problem`) |
+| 3NF | SQL text stored once (`statement_text`), fingerprint once (`query_fingerprint`); endpoints and code locations are own tables; type-specific details in subtype tables, not nullable columns; every code references a reference table; derived values (median, p95, speedup, latest problem metrics) computed by views |
+
+**Deliberate redundancy.** Child tables repeat `project_id` (e.g. `statement_event`): every query filters by project,
+and composite foreign keys use it so all referenced rows belong to the SAME project. Being part of the foreign keys,
+it cannot disagree with the parent. `problem_key` and `recommendation_key` are hashes written once: the stable identity
+to find the same problem again in the next run (US2.1, US2.2).
 
 ## 3. Data integrity
 
 ### 3.1 Keys
-- Surrogate primary keys `bigint GENERATED ALWAYS AS IDENTITY` for entity tables (the database assigns them; the
-  application cannot insert its own).
-- Natural primary keys for reference tables (`code`) and composite primary keys for link and detail tables.
-- Business identities as unique constraints: project name, token digest, e-mail (case-insensitive unique index on
-  `lower(email)`), `(project_id, problem_key)`, `(project_id, recommendation_key)`, `(project_id, sql_sha256)`,
-  snapshot file per project.
+| Kind | Where |
+|---|---|
+| Surrogate `bigint GENERATED ALWAYS AS IDENTITY` | entity tables (the application cannot insert its own) |
+| Natural / composite | reference tables (`code`); link and detail tables |
+| Business identity (unique) | project name, token digest, `lower(email)`, `(project_id, problem_key)`, `(project_id, recommendation_key)`, `(project_id, sql_sha256)`, snapshot file per project |
 
 ### 3.2 Foreign keys and delete rules
-- Every reference is a foreign key: 49 foreign keys, 27 unique constraints and 91 `CHECK` constraints in total (counted in the PostgreSQL catalog after `run_all.sh`).
-- Composite foreign keys `(id, project_id)` keep all rows of one chain in one project (statement, text, endpoint,
-  code location, batch; problem and run; recommendation and snapshot of a verification).
-- `ON DELETE CASCADE` only where the child has no meaning without the parent: data of a deleted project, detail
-  and subtype rows, measurements and verdict of a verification, roles of a deleted user.
-- `ON DELETE SET NULL` for "who did it" references (creator, requester, actor), so that deleting a user does
-  not delete history. In normal operation users are deactivated (`is_active = false`), not deleted.
-- Default (`NO ACTION`) everywhere else, e.g. an SQL text that is still used by statements cannot be deleted.
+Counts after `run_all.sh` (PostgreSQL catalog): 49 foreign keys, 27 unique constraints, 91 `CHECK` constraints.
+
+| Rule | Where |
+|---|---|
+| Composite FK `(id, project_id)` | keeps a whole chain in one project (statement, text, endpoint, code location, batch; problem and run; recommendation and snapshot of a verification) |
+| `ON DELETE CASCADE` | child meaningless without parent: project data, detail and subtype rows, measurements and verdict, roles of a deleted user |
+| `ON DELETE SET NULL` | "who did it" (creator, requester, actor): history survives; users are normally deactivated, not deleted |
+| `NO ACTION` (default) | everything else, e.g. an SQL text still used by statements |
 
 ### 3.3 Constraints
-- `NOT NULL` on every column that must have a value; nullable columns have a documented meaning of NULL in the
-  data dictionary (for example "NULL = not inside an HTTP request").
-- `CHECK` constraints for ranges and formats: non-negative durations and counts, share of time between 0 and 1, at
-  least 10 measured repetitions (US4.2), SHA-256 digests as 64 lower-case hex characters, token digest of exactly
-  32 bytes, e-mail form, password hash format (bcrypt or Argon2id only), `CREATE INDEX` form of proposed DDL, time
-  order (`finished_at >= started_at`), conditional rules (a FAILED job has a reason; a SKIPPED full-scan step has no
-  explained plans; the ratio lies inside its confidence interval).
-- Partial unique index `verification_run_one_active_uq`: at most one waiting or running verification per
-  recommendation.
-- Triggers for rules that a declarative constraint cannot express (section 5): detail row matches the parent
-  type, allowed status transitions, VERIFIED only with a verdict, evidence only while a job runs.
+| Kind | Examples |
+|---|---|
+| `NOT NULL` | every required column; each nullable column documents its NULL meaning in the data dictionary |
+| `CHECK` | non-negative durations and counts; share 0-1; ≥ 10 measured runs (US4.2); SHA-256 as 64 lower-case hex; token digest 32 bytes; e-mail form; password hash bcrypt or Argon2id only; `CREATE INDEX` form of DDL; `finished_at >= started_at`; FAILED has a reason; SKIPPED full-scan step has no plans; ratio inside its interval |
+| Partial unique index | `verification_run_one_active_uq`: one waiting or running verification per recommendation |
+| Triggers (section 5) | detail row matches parent type; allowed status transitions; VERIFIED only with a verdict; evidence only while a job runs |
 
 ### 3.4 Use of JSON (`jsonb`)
 The rubric forbids unstructured JSON without a designed model unless it is described and justified. Five columns
@@ -137,8 +97,7 @@ use `jsonb`, each with a fixed, documented structure and a `CHECK` on the top-le
 
 ## 4. Transactions
 
-The application uses Spring transactions (`@Transactional`) with the PostgreSQL default isolation level READ
-COMMITTED. Rules:
+Spring `@Transactional`, isolation READ COMMITTED (PostgreSQL default).
 
 | Operation | Transaction boundary | Why |
 |---|---|---|
@@ -214,17 +173,13 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 
 ## 8. Versioning of the structure
 
-- The structure is created only by Flyway migrations in `qopt-migrate/src/main/resources/db/migration/`, applied as
-  `app_admin` by the migration job `qopt-migrate` (ADR 0017; before step B11 of `docs/backend/implementation-plan.md`
-  also by the removed `qopt-platform` at start-up). Flyway records each version with a checksum in `flyway_schema_history` and refuses to
-  start if an applied migration was changed; changes go through pull requests, so the schema history is the Git
-  history of that folder.
-- `V<n>__<description>` migrations are applied once and never edited; `R__reference_data.sql` is repeatable
-  (re-applied when its content changes, idempotent with `ON CONFLICT DO UPDATE`).
-- Test data are in a separate location (`db/testdata`) enabled only by the `demo` profile.
-- New objects follow the checklist in `security.md` section 3.
-- The scripts in `docs/database/sql/` are the reference DDL; `SchemaMatchesDocumentationIT` checks that the
-  migrations produce the same structure and rights.
+| Rule | |
+|---|---|
+| Only Flyway changes the structure | migrations in `qopt-migrate/src/main/resources/db/migration/`, applied as `app_admin` by the job `qopt-migrate` (ADR 0017); checksums in `flyway_schema_history`; the schema history is the Git history of that folder |
+| `V<n>__*` | applied once, never edited; `R__reference_data.sql` is repeatable and idempotent (`ON CONFLICT DO UPDATE`) |
+| Test data | separate location `db/testdata`, `demo` profile only |
+| New objects | checklist in `security.md` section 3 (each migration header repeats it) |
+| Reference DDL | `docs/database/sql/`; `SchemaMatchesDocumentationIT` checks migrations give the same structure and rights |
 
 | Migration | Content |
 |---|---|
@@ -245,3 +200,9 @@ indexes; its own schema is checked with the same rule of thumb it recommends: an
 | `V17__verification_cancel.sql` | Index `verification_run (project_id, requested_at DESC)`; status `CANCELLED` comes through `R__reference_data.sql` |
 | `V18__retire_platform_role.sql` | Every right of `app_write`, the group of the removed `qopt-platform` role `qopt_app`, revoked, including its default privileges and `TEMPORARY` (step B11); copied to `sql/01_roles.sql` and `sql/05_grants.sql` |
 | `V19__orm_changes_documented_format.sql` | Data only: elements `{kind, text}` of `orm_fix_recommendation.orm_changes`, written by `qopt-worker` before the fix of defect E2E-1, rewritten to `{type, target, snippet}` from the row's columns (ADR 0033); no object, right or structure changes, so `sql/` is unchanged |
+| `V20__one_index_recommendation_per_ddl.sql` | One `CREATE_INDEX` recommendation per project and DDL; table `recommendation_problem`; copies merged with `merged_into_id` (defect E2E-6, ADR 0034) |
+| `V21__full_scan_no_suggestion_reason.sql` | Reason why a full scan has no index suggestion, stored with its evidence |
+| `V22__assistant_answers.sql` | `assistant_answer`, `assistant_recommendation` (ADR 0027) |
+| `V23__scenario_versions.sql` | `scenario_version`; the version a verification ran (ADR 0026, 0042) |
+| `V24__problem_facts.sql` | `problem_fact`: named evidence of the check catalogue (ADR 0050) |
+| `V25__assistant_model_settings.sql` | `assistant_model_setting`, key stored encrypted; `app_read` without the key column (ADR 0054) |

@@ -1,8 +1,7 @@
 # Back-end architecture
 
 Status: accepted by the owner on 2026-11-25; implemented along [`implementation-plan.md`](implementation-plan.md).
-Level: **System**. The research contribution (verification gate, ADR 0001-0006) is unchanged; this document covers
-the platform around it. Numbers (memory, timeouts, thresholds) are **proposals** until measured on the deployed system.
+Level: **System**: the platform around the verification gate (ADR 0001-0006).
 
 ## 1. Decisions at a glance
 | # | Decision | ADR |
@@ -179,38 +178,27 @@ ArchUnit rules (fail the build):
 - only `config` and `security` read `Environment`.
 
 ## 5. Persistence (ADR 0016)
-- **Schema:** Flyway owns it; `ddl-auto=validate` stops `qopt-api` on any mapping difference. Chain of checks:
-  `docs/database` ↔ database (`SchemaMatchesDocumentationIT`) ↔ entities.
-- **Entities:** project, snapshot, user account (roles as element collection), problem, problem detection
-  (`@EmbeddedId`), recommendation (`@Inheritance(JOINED)`, discriminator `kind`: index, ORM fix, rewrite), and
-  immutable status history, verdict (`@MapsId`), role; read-only measurement and analysis run (B10), endpoint (B8),
-  recommendation-problem link (ADR 0034). JSONB via `@JdbcTypeCode(SqlTypes.JSON)`.
-- **Reference codes** are enums in `qopt-service-commons`; `ReferenceDataIT` compares them with their tables.
-- **Lists** read the views `v_problem_list`, `v_recommendation_overview`, `v_verification_summary`,
-  `v_user_account_masked` as immutable entities: one query per page, masking in the database.
-- **Fetching:** all `@ManyToOne` lazy, no `@OneToMany` except role codes, `@EntityGraph`/`JOIN FETCH` for details,
-  `open-in-view=false`, `default_batch_fetch_size=50`; statement-count tests (same count for 1 and 50 rows).
-- **Audit:** `CurrentUserJpaTransactionManager` sets `qopt.current_user_id` per transaction for the audit triggers.
-- **Concurrency:** decisions lock the recommendation (`PESSIMISTIC_WRITE`) and compare `expectedStatus`; the unique
-  index `verification_run_one_active_uq` allows one active verification per suggestion (409 otherwise).
-- **Migrations for this design:** service roles (V14), `SECURITY DEFINER` view refresh (V15), `idp_subject` and
-  nullable `password_hash` (V16), `CANCELLED` status and verification index (V17).
+| Topic | Rule |
+|---|---|
+| Schema | Flyway owns it; `ddl-auto=validate` stops `qopt-api` on any mapping difference. Checks: `docs/database` ↔ database (`SchemaMatchesDocumentationIT`) ↔ entities |
+| Entities | project, snapshot, user account (roles as element collection), problem, problem detection (`@EmbeddedId`), recommendation (`@Inheritance(JOINED)`, `kind`: index, ORM fix, rewrite), status history (immutable), verdict (`@MapsId`), role; read-only: measurement, analysis run, endpoint, recommendation-problem link (ADR 0034). JSONB via `@JdbcTypeCode(SqlTypes.JSON)` |
+| Reference codes | enums in `qopt-service-commons`; `ReferenceDataIT` compares them with their tables |
+| Lists | views `v_problem_list`, `v_recommendation_overview`, `v_verification_summary`, `v_user_account_masked` as immutable entities: one query per page, masking in the database |
+| Fetching | `@ManyToOne` lazy, no `@OneToMany` except role codes, `@EntityGraph`/`JOIN FETCH` for details, `open-in-view=false`, `default_batch_fetch_size=50`; statement-count tests (same count for 1 and 50 rows) |
+| Audit | `CurrentUserJpaTransactionManager` sets `qopt.current_user_id` per transaction for the audit triggers |
+| Concurrency | decisions lock the recommendation (`PESSIMISTIC_WRITE`) and compare `expectedStatus`; unique index `verification_run_one_active_uq` allows one active verification per suggestion (409 otherwise) |
+| Migrations | service roles V14, `SECURITY DEFINER` view refresh V15, `idp_subject` and nullable `password_hash` V16, `CANCELLED` status V17 |
 
 ## 6. API layer (ADR 0021)
-- **Contract-first:** `docs/api/openapi.yaml` is the source; a test compares springdoc's `/v3/api-docs` with it
-  (openapi-diff) and fails on any difference. The SPA checks the same file (`npm run api:check`, mock contract test).
-- **Versioning:** base path `/api/v1`; breaking changes go to `/api/v2`.
-- **REST URLs only:** cancel is `PATCH /verifications/{id}` (`{"status":"CANCELLED"}`), deactivate is
-  `PATCH /users/{id}` (`{"active":false}`), `POST /suggestions/{id}/decision` creates a decision; experiments use
-  `POST /projects/{id}/analyses` (202) and `GET /projects/{id}/analyses/latest`.
-- **DTOs:** records in `web/dto`, hand-written unit-tested mappers; entities never leave the service layer.
-- **Validation:** `@Valid` bodies and `@Validated` parameters; violations become `fieldErrors` with the contract
-  codes (`REQUIRED`, `FORMAT`, `TOO_LONG`, `TOO_SHORT`, `OUT_OF_RANGE`).
-- **Errors:** one `@RestControllerAdvice` returns `application/problem+json` (RFC 9457) with `code`, optional
-  `fieldErrors` and `reference` (short trace ID); a 500 never shows a stack trace. Each `ErrorCode` knows its status:
-  422 `VALIDATION_FAILED`, 400 `MALFORMED_REQUEST`, 401, 403, 404, 405/406/415, 409 conflicts, 500 `INTERNAL`.
-- **Pagination** (problems, suggestions, verifications, users): `page` from 0, `size` default 50, max 200, ID as tie
-  breaker; the envelope adds `page` (`number`, `size`, `totalElements`, `totalPages`).
+| Topic | Rule |
+|---|---|
+| Contract-first | `docs/api/openapi.yaml` is the source; a test diffs springdoc's `/v3/api-docs` against it (openapi-diff). The SPA checks the same file (`npm run api:check`, mock contract test) |
+| Versioning | base path `/api/v1`; breaking changes go to `/api/v2` |
+| REST URLs only | cancel = `PATCH /verifications/{id}` `{"status":"CANCELLED"}`; deactivate = `PATCH /users/{id}` `{"active":false}`; `POST /suggestions/{id}/decision`; `POST /projects/{id}/analyses` (202), `GET /projects/{id}/analyses/latest` |
+| DTOs | records in `web/dto`, hand-written unit-tested mappers; entities never leave the service layer |
+| Validation | `@Valid` bodies, `@Validated` parameters → `fieldErrors` with codes `REQUIRED`, `FORMAT`, `TOO_LONG`, `TOO_SHORT`, `OUT_OF_RANGE` |
+| Errors | one `@RestControllerAdvice` → `application/problem+json` (RFC 9457) with `code`, `fieldErrors`, `reference` (short trace ID); no stack trace on 500. Status per `ErrorCode`: 422 `VALIDATION_FAILED`, 400 `MALFORMED_REQUEST`, 401, 403, 404, 405/406/415, 409, 500 `INTERNAL` |
+| Pagination | problems, suggestions, verifications, users: `page` from 0, `size` 50 (max 200), ID as tie breaker; envelope `page` = `number`, `size`, `totalElements`, `totalPages` |
 
 ## 7. Request flow: start a verification
 ```mermaid
@@ -256,21 +244,15 @@ sequenceDiagram
   only `OutOfMemoryError` and other `VirtualMachineError`s are rethrown (ADR 0030).
 
 ## 8. Security (ADR 0019)
-- **Keycloak realm `qopt`** (`deploy/keycloak/realm-qopt.json`, no secrets). Clients: `qopt-api` (authorization
-  code with PKCE, BFF), `qopt-scripts` (client credentials, experiment scripts), `qopt-api-admin` (`manage-users`
-  only), `grafana`. Password policy and Argon2 set in the realm; brute-force detection on (closes ADR 0009's "no lockout").
-- **Authentication in Keycloak, authorization in the platform:** `PlatformOidcUserService` finds `user_account` by
-  `idp_subject` (or links a verified e-mail once), rejects inactive or unknown accounts, loads roles, sets `last_login_at`.
-- **Browser:** `oauth2Login`, session in Redis (`SESSION`: HttpOnly, Secure, SameSite=Lax), CSRF via `XSRF-TOKEN`
-  cookie and header, `401 problem+json` instead of redirects on `/api/**`, OIDC RP-initiated logout. Tokens never
-  reach JavaScript.
-- **Scripts:** `Authorization: Bearer` JWTs (issuer `auth.domain/realms/qopt`); the service account maps to a
-  platform user with its roles (ADR 0037).
-- **Ingest:** project key (32 random bytes, SHA-256 digest stored, ADR 0007).
-- **Roles:** `DEVELOPER`, `TECH_LEAD`, `DBA`, `ADMINISTRATOR`; `@PreAuthorize` per UX specification 3.3; a
-  role-matrix test covers every operation.
-- Actuator (`health`, `info`, `prometheus`) only on the management port, not routed by Traefik. Secrets only in
-  environment variables from Coolify (gitleaks in CI).
+| Topic | Rule |
+|---|---|
+| Keycloak realm `qopt` | `deploy/keycloak/realm-qopt.json` (no secrets). Clients: `qopt-api` (authorization code + PKCE, BFF), `qopt-scripts` (client credentials), `qopt-api-admin` (`manage-users` only), `grafana`. Password policy, Argon2, brute-force detection |
+| Authorization | in the platform: `PlatformOidcUserService` finds `user_account` by `idp_subject` (or links a verified e-mail once), rejects inactive or unknown accounts, loads roles, sets `last_login_at` |
+| Browser | `oauth2Login`; session in Redis (`SESSION`: HttpOnly, Secure, SameSite=Lax); CSRF via `XSRF-TOKEN`; `401 problem+json` on `/api/**`; RP-initiated logout. Tokens never reach JavaScript |
+| Scripts | `Authorization: Bearer` JWT (issuer `auth.domain/realms/qopt`); service account maps to a platform user (ADR 0037) |
+| Ingest | project key: 32 random bytes, SHA-256 digest stored (ADR 0007) |
+| Roles | `DEVELOPER`, `TECH_LEAD`, `DBA`, `ADMINISTRATOR`; `@PreAuthorize` per UX specification 3.3; role-matrix test covers every operation |
+| Operations | Actuator (`health`, `info`, `prometheus`) only on the management port, not routed by Traefik; secrets only in Coolify environment variables (gitleaks in CI) |
 
 ## 9. Asynchronous messaging, caching, correlation (ADR 0018, 0022, 0023)
 | Topic | Producer | Consumer | Key | Purpose |
@@ -293,41 +275,38 @@ sequenceDiagram
   `traceId`/`spanId` to every log line; the API returns the trace ID in a header and as `reference` in errors.
 
 ## 10. Observability (ADR 0023)
-- **Logs:** ECS JSON on the console; Alloy ships them to Loki (7 days, proposal); no personal data, keys or bind values
-  (NFR4 scan on all services).
-- **Metrics:** Actuator and Micrometer; custom `qopt_ingest_batches_total{result}`, `qopt_ingest_statements_total`,
-  `qopt_analysis_duration_seconds`, `qopt_verification_duration_seconds`, `qopt_verification_total{status,verdict}`,
-  `qopt_verification_queue_depth`, `qopt_events_publish_failures_total`; `postgres_exporter` for the database.
-- **Grafana** (Keycloak sign-in, `deploy/grafana/`): service overview, JVM, pipeline, logs with trace-ID search.
-- **Alerts** (`deploy/prometheus/alerts.yml`, `promtool test rules`): service down, 5xx rate, API p95, verification
-  backlog, failed verifications, publish failures → Alertmanager → Telegram.
+Details: [`observability.md`](observability.md).
+
+| Part | What |
+|---|---|
+| Logs | ECS JSON on the console → Alloy → Loki (7 days); no personal data, keys or bind values (NFR4 scan) |
+| Metrics | Actuator, Micrometer, `postgres_exporter`; custom `qopt_ingest_batches_total{result}`, `qopt_ingest_statements_total`, `qopt_analysis_duration_seconds`, `qopt_verification_duration_seconds`, `qopt_verification_total{status,verdict}`, `qopt_verification_queue_depth`, `qopt_events_publish_failures_total` |
+| Grafana | Keycloak sign-in, `deploy/grafana/`: service overview, JVM, pipeline, logs with trace-ID search |
+| Alerts | `deploy/prometheus/alerts.yml` (`promtool test rules`): service down, 5xx rate, API p95, verification backlog, failed verifications, publish failures → Alertmanager → Telegram |
 
 ## 11. Testing and quality gates (ADR 0024)
-- **Tests:** JUnit 5, Mockito, AssertJ, jqwik; web slices with security; Testcontainers (PostgreSQL with Flyway,
-  Kafka, Redis, Keycloak); contract tests; ArchUnit; statement counts; system test of the Compose stack with
-  Playwright; PIT on core logic.
-- **Gates:** JaCoCo 80 % lines per module, Checkstyle, SpotBugs, SonarQube (custom gate on overall code),
-  Dependency-Check, `npm audit`, Trivy, gitleaks. Which set runs on a pull request, on `main` and nightly, and which
-  scans currently only report (`continue-on-error`): [`docs/testing/README.md`](../testing/README.md#continuous-integration).
-- **Deploy** runs only after a successful CI run on `main`.
+| Part | What |
+|---|---|
+| Tests | JUnit 5, Mockito, AssertJ, jqwik; web slices with security; Testcontainers (PostgreSQL + Flyway, Kafka, Redis, Keycloak); contract tests; ArchUnit; statement counts; Compose-stack system test with Playwright; PIT on core logic |
+| Gates | JaCoCo 80 % lines per module, Checkstyle, SpotBugs, SonarQube, Dependency-Check, `npm audit`, Trivy, gitleaks. What runs when: [`docs/testing/README.md`](../testing/README.md#continuous-integration) |
+| Deploy | only after a green CI run on `main` |
 
 ## 12. Deployment (ADR 0025)
-- CI builds `ghcr.io/akulebyakin/qopt-{api,ingest,worker,migrate,web}` tagged with the commit SHA, sets the tag in
-  Coolify and starts the deployment through the Coolify API. Coolify on the Hetzner VM (8 GB) runs
-  `deploy/compose.prod.yml`; secrets live in Coolify. `qopt-migrate` runs first (`service_completed_successfully`).
-- The SPA is built with `VITE_API_MOCK=false` and served on the API's origin; the mock build stays for the Cloudflare
-  demo and tests.
-- **Memory budget (estimate):** Coolify 0.5-1 GB, PostgreSQL 0.5, Keycloak 0.7, Kafka 0.8, services 1.5, Redis and
-  observability 1, one replay container 1 GB. One verification at a time; replay limited to 1 GB (recorded with each
-  result, ADR 0005).
-- **Measured (B17, local stack, `docs/testing/load/README.md`, `deployment.md` section 10):** about 1.8 GB idle for
-  PostgreSQL, Kafka, Redis, Keycloak and the three services; `qopt-api` needed more than 512 MB under load, so its
-  limit is 768 MB, and Java heaps are 50 % of the container limit. Not yet measured on the VM.
+Details: [`deployment.md`](deployment.md).
+
+| Part | What |
+|---|---|
+| Pipeline | CI builds `ghcr.io/akulebyakin/qopt-{api,ingest,worker,migrate,web}` tagged with the commit SHA, sets the tag in Coolify, starts the deployment through the Coolify API |
+| Host | Hetzner VM (8 GB), Coolify runs `deploy/compose.prod.yml`; secrets in Coolify; `qopt-migrate` first (`service_completed_successfully`) |
+| SPA | built with `VITE_API_MOCK=false`, served on the API's origin; the mock build is for the Cloudflare demo and tests |
+| Memory (B17, local stack) | about 1.8 GB idle for PostgreSQL, Kafka, Redis, Keycloak and the three services; `qopt-api` limit 768 MB; Java heap 50 % of the container limit; one verification at a time, replay container 1 GB (recorded with each result, ADR 0005) |
 
 ## 13. Thesis features after the review
-- Verification scenario documents (ADR 0026): versioned, validated description of what to replay; stored per run.
-- AI assistant (ADR 0027): explains and proposes candidates, each through the same gate; rewrites must return the same rows.
-- N+1 replay mapping (PLAN.md step 9) and re-analysis after a change is applied.
+| Feature | ADR |
+|---|---|
+| Verification scenario documents: versioned, validated description of what to replay, stored per run | 0026 |
+| AI assistant: explains and proposes candidates, each through the same gate; rewrites must return the same rows | 0027 |
+| N+1 replay mapping and re-analysis after a change ([`loop-closing`](../experiments/loop-closing/)) | - |
 
 ## 14. Criterion map
 Where each requirement is implemented; "Plan" = step in [`implementation-plan.md`](implementation-plan.md). Current

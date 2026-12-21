@@ -1,11 +1,12 @@
 # Testing
 
-How to run each kind of test and where the reports are. Why the suite looks like this and what it does not cover:
-[`strategy.md`](strategy.md) (defects found: [section 9](strategy.md#9-real-defects-found-by-the-tests); criterion
-map: [section 10](strategy.md#10-criterion-map)).
+How to run each kind of test and where the reports are.
 
-Evidence for the criterion "Qualitative or Quantitative Testing" (test plan, cases, cycles, defects, metrics, API
-collection, technical report): [`qa/README.md`](qa/README.md).
+| Read | For |
+|---|---|
+| [`strategy.md`](strategy.md) | why the suite looks like this, gaps, [defects found](strategy.md#9-real-defects-found-by-the-tests), [criterion map](strategy.md#10-criterion-map) |
+| [`qa/README.md`](qa/README.md) | criterion "Qualitative or Quantitative Testing": plan, cases, cycles, defects, metrics |
+| [`report/technical-report.md`](report/technical-report.md) | the summary report |
 
 ## Requirements
 - JDK 25 (Temurin) and the Maven wrapper `./mvnw`; JDK 17 only for the Java 17 libraries.
@@ -39,47 +40,28 @@ From the repository root unless noted.
 | Naming rule (`*Test` / `*IT`) | `scripts/testing/check-test-names.sh` | console |
 
 ## Continuous integration
-`.github/workflows/ci.yml` (ADR 0013) runs on a self-hosted runner (label `hetzner-ci`, 4 vCPU). Pull requests get a
-fast answer; the full suite runs on every merge to `main`.
+`.github/workflows/ci.yml` (ADR 0013); jobs, triggers and timings: [`docs/cicd/README.md`](../cicd/README.md).
 
-| Trigger | What runs |
+| Trigger | Runs |
 |---|---|
-| Pull request | `changes` detects touched parts; then only those: `java` (compile, unit tests, Checkstyle, SpotBugs of changed modules and dependants), `web` (format, lint, types, component tests), `api-docs`. No integration tests, coverage gates or Playwright. Docs-only PRs run only `changes` |
-| Push to `main`, or PR with label `full-ci` | `java` with integration tests, accessibility check, coverage gate and SonarQube (on `main` only); `web` with coverage gate and Playwright; `api-docs`, `observability`, `system`, `secret-scan`, `database-scripts`; `libraries-jdk17` when a Java 17 library or build file changed |
-| Nightly (02:30 UTC) and manual | all of the above plus `libraries-jdk17`, `mutation`, adaptive UI on 11 devices, `dependency-scan`, `image-scan` |
-
-- A new push cancels the older PR run; runs on `main` queue and are never cancelled.
-- Every job needs only `changes`: with two runners (`hetzner-ci`, `hetzner-ci-2`) the heavy jobs run alongside `java`;
-  a red `java` still fails the run. `deploy.yml` runs only after a green run on `main`.
-- SonarQube, `dependency-scan`, `image-scan`, `database-scripts` and `secret-scan` block. The Sonar summary lists every
-  open bug and vulnerability (rule, file, line); accepted findings are in `pom.xml` (strategy.md 13.3) and
-  `.trivyignore.yaml` (with reason and expiry). History findings of `secret-scan` that were checked and are not secrets
-  (expired load-test tokens, host names with a port, an image tag, a test subject) are allowlisted one by one in
-  `.gitleaks.toml`. Without the secret `NVD_API_KEY` Dependency-Check downloads the NVD data without a key (slower the
-  first time per runner).
-- Speed: each runner keeps Maven, npm, Sonar, NVD, Trivy and Docker caches between jobs. PRs build with `-T 1C`
-  without JaCoCo and integration tests; the full Java set runs with `-T 2` (18 min 49 s → 13 min 34 s, peak memory
-  6.4 of 8 GB, printed in the job summary).
-- Each job writes test counts and coverage to its summary; HTML reports are kept as artifacts (on a PR only on failure).
+| Pull request | only touched parts: `java` (unit tests, Checkstyle, SpotBugs), `web` (lint, types, component tests), `api-docs` |
+| Push to `main`, label `full-ci` | + integration tests, coverage gates, Sonar, Playwright, `system`, scans |
+| Nightly 02:30 UTC | + `mutation`, adaptive UI on 11 devices, `dependency-scan`, `image-scan`, `libraries-jdk17` |
 
 ## System test
-Step B12 (ADR 0011, 0019, 0025). `scripts/system/system-test.sh` starts the five production images with
-`docker-compose.yml` (ports 28088 proxy, 28089 Keycloak, 28090 PostgreSQL, fresh secrets) and runs the Playwright
-scenario in `qopt-web/e2e/system/` against the proxy. All seed data go through the platform's own interfaces:
-- the first administrator created by `qopt-api` at start-up signs in on Keycloak and sets a new password;
-- a `pg_dump` of the PetClinic data (20,000 owners) is registered as the database copy through the API;
-- statements shaped like the PetClinic spike are sent to the real ingest endpoint.
+`scripts/system/system-test.sh` (step B12) starts the five production images (ports 28088-28090, fresh secrets) and
+runs `qopt-web/e2e/system/` against them. Seed data go only through the platform's own interfaces:
 
-The test reads the resulting N+1 suggestion through the API and opens it in the SPA up to the Verify form (ADR 0033).
-`WorkerWrittenNPlusOneIT` checks the same contract in every Java integration run without the compose stack.
+```mermaid
+flowchart LR
+  A[First admin signs in<br/>on Keycloak] --> B[pg_dump of PetClinic<br/>registered as DB copy] --> C[PetClinic-shaped statements<br/>sent to ingest] --> D[N+1 suggestion read via API,<br/>opened in SPA up to Verify]
+```
 
-Options: `QOPT_IMAGE_TAG`, `KEEP=1` (leave the stack running), `SYSTEM_PORT_BASE`, `QOPT_CHROMIUM_PATH`; other
-arguments go to Playwright (e.g. `--grep sign-out`).
-Before starting, the script removes any stale `qopt-system-*` stack that still holds one of its ports (a stopped run
-that never reached teardown) and stops if another container holds one.
+Options: `QOPT_IMAGE_TAG`, `KEEP=1`, `SYSTEM_PORT_BASE`, `QOPT_CHROMIUM_PATH`; other arguments go to Playwright.
+`WorkerWrittenNPlusOneIT` checks the same contract without the stack.
 
 ## Quality gates
-ADR 0024, step B15. Thresholds are proposals. See the note on `continue-on-error` above.
+ADR 0024, step B15. Thresholds are proposals.
 
 | Gate | CI job | Fails when | Local command |
 |---|---|---|---|
@@ -90,15 +72,6 @@ ADR 0024, step B15. Thresholds are proposals. See the note on `continue-on-error
 | Trivy | `image-scan` | HIGH or CRITICAL vulnerability with a fix in a built image | `scripts/ci/scan-images.sh` |
 | Updates | Dependabot | - (weekly PRs) | - |
 
-Notes:
-- `sonar-gate.sh` starts a throwaway SonarQube in Docker, creates the gate `qopt-overall` and checks overall code
-  (a fresh server has no history). Accepted findings are listed with reasons in `pom.xml`
-  (`sonar.issue.ignore.multicriteria`) and [`strategy.md` section 13](strategy.md#13-quality-gates).
-- Dependency-Check needs the NVD database (cached in CI; key from the secret `NVD_API_KEY`). Suppressions:
-  `config/dependency-check/suppressions.xml` (empty).
-- The full npm audit, including development tools, is reported but does not fail: on 2026-11-25 it found 10 high and
-  2 critical advisories, all in test tooling (Vitest, Lighthouse, Puppeteer), fixed only in new major versions.
-- Licence report: own modules are listed in `config/license/own-modules.properties`; update the version there with
-  the project version.
-- Behind a TLS-intercepting proxy, pass `TRIVY_DOCKER_ARGS` and `DOCKER_BUILD_ARGS` to `scan-images.sh`
-  (`docs/backend/deployment.md`, section 4).
+Accepted findings: `pom.xml` (`sonar.issue.ignore.multicriteria`, reasons in
+[`strategy.md` section 13](strategy.md#13-quality-gates)), `.trivyignore.yaml` (reason and expiry), `.gitleaks.toml`.
+The full npm audit (dev tools included) is reported but does not fail.

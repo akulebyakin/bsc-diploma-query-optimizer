@@ -12,17 +12,20 @@ Epic: #199.
 | Operator of a monitored application | Connecting the collector to the ingest endpoint | [Ingest API](reference/ingest.openapi.yaml), [Tutorial](guides/tutorial-verify-a-suggestion.md) step 2 |
 | Reviewer of the diploma | Completeness, accuracy, method | This page, [README](README.md) |
 
-Documented: the REST API of `qopt-api` under `/api/v1` (36 operations), the ingest endpoint of `qopt-ingest` and the
+Documented: the REST API of `qopt-api` under `/api/v1` (40 operations), the ingest endpoint of `qopt-ingest` and the
 Kafka events between the services (cross-service contracts). Not documented as API: Actuator endpoints (management
 port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not repeated).
 
 ## 2. Standards
-- **OpenAPI 3.1** (JSON Schema 2020-12) for the HTTP contracts.
-- **RFC 9457** Problem Details for every error body (`application/problem+json`), with a stable `code`.
-- **RFC 9110** for method and status semantics; **RFC 6749 / 7636** (OAuth 2.0, PKCE) and **OpenID Connect** for
-  sign-in; **RFC 6265** cookies (`SESSION`, `XSRF-TOKEN`).
-- **ISO 8601** times with offset; JSON in UTF-8.
-- **Mermaid** for diagrams, so that they are text, reviewed in pull requests and rendered by GitHub and the site.
+| Standard | Used for |
+|---|---|
+| OpenAPI 3.1 (JSON Schema 2020-12) | HTTP contracts |
+| RFC 9457 Problem Details | every error body (`application/problem+json`) with a stable `code` |
+| RFC 9110 | method and status semantics |
+| RFC 6749 / 7636, OpenID Connect | sign-in (OAuth 2.0, PKCE) |
+| RFC 6265 | cookies `SESSION`, `XSRF-TOKEN` |
+| ISO 8601, UTF-8 | times with offset, JSON |
+| Mermaid | diagrams as reviewable text, rendered by GitHub and the site |
 
 ## 3. Tools
 | Purpose | Tool | Where |
@@ -50,10 +53,8 @@ docs/api/
   reference/         topic pages: errors, pagination, long-running operations, versioning, ...; other contracts
   examples/          request and response examples captured from the real service, one folder per operationId
 ```
-`openapi.yaml` stays at the top of `docs/api/` rather than in `reference/`: the SPA, its mock test, the contract test,
-`qopt-api`'s build and the CI workflows read it from there, and moving it buys nothing for a reader. Schemas are not
-kept in a separate folder: they are `components/schemas` of the contract, so that each schema has one definition that
-both the code and the reader see.
+`openapi.yaml` stays at the top: the SPA, its mock test, the contract test, the build and CI read it there. Schemas live
+in its `components/schemas`, one definition for code and reader.
 
 ## 5. Naming conventions
 | Element | Rule | Example |
@@ -72,71 +73,50 @@ both the code and the reader see.
 The lint ruleset (issue #201) enforces the rules that a tool can check.
 
 ## 6. Formatting rules
-- YAML: two-space indentation, lines of at most 120 characters, flow style (`{ ... }`) only for short maps.
-- Every operation has a `summary` (imperative or noun phrase, no final full stop) and a `description`; every
-  parameter and schema property has a `description`.
-- Every request and response body has at least one example; error responses use the shared `Problem` schema.
-- Markdown: one `#` heading per page, sentence-case headings, a fenced block with a language for every command or
-  body (`bash`, `http`, `json`, `ts`, `mermaid`), relative links inside the repository.
-- No real secrets anywhere: placeholders such as `<access-token>` and keys that say `EXAMPLE` (gitleaks runs in CI).
-- English; plain, precise wording; behaviour that does not exist is not described.
+| Item | Rule |
+|---|---|
+| YAML | two-space indent, ≤ 120 characters per line, flow style only for short maps |
+| Operations | `summary` (no final full stop) and `description`; every parameter and property described |
+| Bodies | at least one example each; errors use the shared `Problem` schema |
+| Markdown | one `#` heading, sentence case, fenced blocks with a language, relative links |
+| Secrets | placeholders only (`<access-token>`, keys saying `EXAMPLE`); gitleaks in CI |
+| Language | English, plain; behaviour that does not exist is not described |
 
 ## 7. How the documentation stays in sync with the code
-1. A change of the API is made in `openapi.yaml` first, then in the mock, the client and the server, in one pull
-   request (ADR 0021).
-2. `OpenApiContractIT` fails when the code's operations, parameters, schemas, status codes or security differ from the
-   file (texts and examples are not compared, ADR 0031).
-3. Every example in `docs/api/examples/` is a response (or request) of the real service on the demo data, captured by
-   `ApiExamplesIT`; the test fails when a response differs from its file (times and the error `reference` are compared
-   by form), when a response does not validate against its schema or has an undeclared property, or when a file is
-   no longer produced. `ExampleReferencesTest` checks that each file is referenced from the operation and status it
-   was captured for. The demo data's times are moved to a fixed day (2026-11-27), so "last 24 hours" means the same
-   rows on every run. One example is hand-written and listed as such: the 500 response, which cannot be caused on
-   purpose.
-4. `npm run api:check` fails when the generated TypeScript types are out of date; the mock test validates every mock
-   response against the schemas.
-5. Redocly and Spectral fail the build on an invalid file, wrong naming, an error body that is not Problem Details or
-   an example that does not match its schema; the rules for descriptions, roles and examples start as warnings and
-   become errors in the pull requests that complete them (#202, #203). `lint-tests/check.mjs` proves that every custom
-   error rule reports a deliberately wrong document.
+```mermaid
+flowchart LR
+    Y[openapi.yaml<br/>changed first] --> M[mock + client + server<br/>same PR]
+    M --> C["OpenApiContractIT<br/>code = file (not texts)"]
+    M --> E["ApiExamplesIT<br/>examples = real responses"]
+    M --> T["npm run api:check<br/>types up to date"]
+    Y --> L["Redocly + Spectral<br/>lint, own rules self-tested"]
+```
+
+| Check | Fails when |
+|---|---|
+| `OpenApiContractIT` | operations, parameters, schemas, status codes or security differ (texts and examples not compared, ADR 0031) |
+| `ApiExamplesIT` | a captured example differs from the real response on the demo data (times and `reference` compared by form), does not validate, has an undeclared property, or is no longer produced. Demo times moved to 2026-11-27. Only the 500 example is hand-written |
+| `ExampleReferencesTest` | an example file is not referenced from its operation and status |
+| `npm run api:check`, mock test | generated TypeScript types out of date; a mock response does not match the schemas |
+| Redocly, Spectral | invalid file, wrong naming, error body not Problem Details, example not matching; `lint-tests/check.mjs` proves each custom rule fires |
 
 ## 8. Versioning
-- The major version is in the URI (`/api/v1`). Additive changes (new optional field, new operation, new enum value
-  documented as possible) stay in v1; a breaking change creates `/api/v2`, and v1 is kept until its clients moved.
-- `info.version` is the version of the document (semantic versioning: minor for additions, patch for texts).
-- Every version has an entry in [`CHANGELOG.md`](CHANGELOG.md); the rules are in
-  [Versioning](reference/versioning.md).
-- Deprecation: `deprecated: true` on the operation or field, a sentence naming the replacement, and a changelog entry.
+| Rule | |
+|---|---|
+| Major version | in the URI (`/api/v1`); additive changes stay in v1; breaking → `/api/v2`, v1 kept until clients moved |
+| `info.version` | semantic version of the document (minor = additions, patch = texts) |
+| Changelog | every version in [`CHANGELOG.md`](CHANGELOG.md); rules in [Versioning](reference/versioning.md) |
+| Deprecation | `deprecated: true`, a sentence naming the replacement, a changelog entry |
 
 ## 9. Known gaps and limitations
-Updated as the epic progresses; each item names why it is accepted or which issue closes it.
-- openapi-diff does not compare array item schemas in OpenAPI 3.1 documents (ADR 0031). Closed for every captured
-  response by the schema validation in `ApiExamplesIT`, which found one undeclared member (`instance` of Problem
-  Details) that is now documented; responses that no example exercises are still covered by openapi-diff only.
-- No rate limits and no idempotency keys exist in the API; [Caching and rate limits](reference/caching-and-rate-limits.md)
-  and [Idempotency and concurrency](reference/idempotency-and-concurrency.md) say so and describe what exists instead.
-- The ingest contract (`reference/ingest.openapi.yaml`) is written by hand from `qopt-protocol` and `qopt-ingest` and is
-  linted, but no test compares it with the code, unlike the web API. Its errors are `{"error": "..."}`, not Problem
-  Details (Spectral rule `qopt-error-problem-json` is off for that file only). The Kafka events are described in
-  [Overview](guides/overview.md) section 5.3 from the records in `qopt-service-commons`; there is no AsyncAPI document.
-- Times in the examples come from the synthetic demo data moved to 2026-11-27; rows that the demo data dates relative to
-  its load time end up after that day, so some examples show times later than the request they belong to.
-- The back end is not deployed yet (owner task, `docs/backend/deployment.md` section 11.1), so there is no public
-  Swagger UI link; the local stack is the sandbox until then. The routes for Swagger UI are in both compose files
-  (ADR 0025, amendment of 2026-11-27).
-- The site is not published yet: Cloudflare Pages needs the owner's account (`npm run deploy:cloudflare`). The site builds locally and in CI (artifact
-  `api-docs-site`). The rendered Redoc pages load web fonts from a CDN; without network access they fall back to
-  system fonts.
-- `npm audit` of `docs/api` reports findings in its tools, all development dependencies (esbuild of the VitePress dev
-  server; basic-ftp, extract-zip and zod of mermaid-cli's browser automation; katex in mermaid). Only mermaid's bundle
-  reaches the published pages; its katex part renders math in diagrams, which these pages do not use. Recorded on
-  2026-11-27; Dependabot proposes updates (`.github/dependabot.yml`).
-- Behaviour that the reference states plainly instead of hiding (found while documenting every field, #202):
-  `Verification.step` is 4 for DONE and null otherwise, `run` and `secondsLeft` are always null (the worker records no
-  progress); the `workloadId` of a verification is checked but not stored, and `VerificationResult.workload` is null;
-  `CurrentUser.lastProjectId` and `ProblemDetail.noSuggestionReason` are always null. These are limitations of the
-  implementation, listed for the thesis, not documentation errors.
-- An inconsistency kept as it is and documented: `listSuggestions` and `listVerifications` answer an unknown project
-  with an empty page while the other project operations answer 404.
-- Example data comes from the synthetic demo data set (`docs/database/test-data.md`), not from a production system:
-  the values are produced by the real service, but the underlying rows are made up.
+| Gap | Status |
+|---|---|
+| openapi-diff ignores array item schemas in 3.1 (ADR 0031) | closed for every captured response by schema validation in `ApiExamplesIT` (found and documented `instance`); other responses rely on openapi-diff |
+| No rate limits, no idempotency keys | [Caching and rate limits](reference/caching-and-rate-limits.md), [Idempotency](reference/idempotency-and-concurrency.md) describe what exists instead |
+| Ingest contract hand-written | linted, not compared with code; errors are `{"error": "..."}` (Spectral `qopt-error-problem-json` off for that file). Kafka events: [Overview](guides/overview.md) section 5.3, no AsyncAPI |
+| Example times | demo data moved to 2026-11-27; rows dated relative to load time can be later than their request |
+| Site fonts | Redoc pages load web fonts from a CDN; offline they fall back to system fonts |
+| `npm audit` of `docs/api` | findings only in development tools (esbuild, mermaid-cli automation, katex in mermaid; pages do not render math); Dependabot proposes updates |
+| Stated limitations | `Verification.step` 4 for DONE else null; `run`, `secondsLeft` null; `workloadId` checked, not stored (`VerificationResult.workload` null); `CurrentUser.lastProjectId` null |
+| Inconsistency kept | `listSuggestions`, `listVerifications` answer an unknown project with an empty page; other project operations 404 |
+| Example data | produced by the real service on synthetic demo data (`docs/database/test-data.md`) |

@@ -3,7 +3,6 @@ import {
   api,
   MAX_PAGE_SIZE,
   type AddUserRequest,
-  type RoleInfo,
   type User,
   type UserList,
   type UserPatch,
@@ -18,14 +17,6 @@ export function useUsers() {
     queryFn: async ({ signal }) =>
       (await api.get<UserList>('/users', { query: { size: MAX_PAGE_SIZE }, signal })).items,
     meta: { inlineErrors: true },
-  });
-}
-
-export function useRoles() {
-  return useQuery({
-    queryKey: userKeys.roles,
-    queryFn: ({ signal }) => api.get<RoleInfo[]>('/roles', { signal }),
-    staleTime: Infinity,
   });
 }
 

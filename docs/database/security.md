@@ -24,21 +24,14 @@ Privileges go only to the group roles; login roles receive membership, so a new 
 one `GRANT svc_... TO ...` or `GRANT app_read TO ...`. `EXECUTE` is revoked from `PUBLIC` on every function;
 `app_read` may call the masking functions, the services the functions listed below.
 
-**Removed platform role (step B11, migration V18).** The retired `qopt-platform` connected as `qopt_app`, the only
-login member of `app_write`, with read and write rights on all operational data. V18 takes every right of
-`app_write` back (tables, views, sequences, routines, the default privileges for new tables and sequences, and
-`TEMPORARY` on the database); `01_roles.sql` no longer creates `qopt_app` or grants `TEMPORARY`. A migration cannot
-drop a role (`app_admin` has no `CREATEROLE`), so on a server set up before B11 the database administrator runs
-`DROP ROLE qopt_app` once as the superuser; V18 prints a warning while the role exists, and until it is dropped it has
-only the read rights of `app_read`. The rules that `app_write` had as exceptions (reference data, history, audit and
-evidence are never changed by the application) now hold for every service: no service group has a write right on
-them (`DatabasePrivilegesIT`).
+**Removed platform role (V18, step B11).** `qopt_app` (retired `qopt-platform`, sole login of `app_write`) lost every
+right: tables, views, sequences, routines, default privileges, `TEMPORARY`. A migration cannot drop a role, so on a
+server set up before B11 the superuser runs `DROP ROLE qopt_app` once (V18 warns while it exists). History, audit,
+reference data and evidence are write-protected for every service (`DatabasePrivilegesIT`).
 
-**Rights of the services (V14 to V16, ADR 0017).** One group role per service, with only what that service reads
-and writes. The services get no default privileges: a migration that adds a table grants each service explicitly,
-and `DatabasePrivilegesIT.SERVICE_DECISIONS` holds the exact rights of each group on every table and view (the test
-fails for a missing or extra right). None of them has `TRUNCATE`, `TEMPORARY` on the database, or rights on
-`audit_log` and `flyway_schema_history`. Identity columns need no sequence rights.
+**Rights of the services (V14+, ADR 0017).** Only what each service reads and writes; no default privileges, so every
+new table is granted explicitly, and `DatabasePrivilegesIT.SERVICE_DECISIONS` fails on a missing or extra right. No
+service has `TRUNCATE`, `TEMPORARY`, or rights on `audit_log` and `flyway_schema_history`.
 
 | Data | `svc_api` | `svc_ingest` | `svc_worker` |
 |---|---|---|---|
@@ -60,33 +53,21 @@ fails for a missing or extra right). None of them has `TRUNCATE`, `TEMPORARY` on
 | Views, `mv_endpoint_daily_stats` | read | - | - |
 | Functions | `mask_email`, `mask_full_name`, `current_platform_user_id` (called inside the views) | - | `complete_analysis_run`, `refresh_endpoint_daily_stats` |
 
-Consequences for the service code:
-- `SELECT ... FOR UPDATE` needs `UPDATE` on at least one column, so the worker cannot lock a `project` row as the
-  removed `qopt-platform` did (`AnalysisRepository.saveRun`); `qopt-worker` has to serialize the analysis runs of a project
-  another way, for example with `pg_advisory_xact_lock(project_id)`.
-- Column-level `UPDATE` means a JPA entity of `recommendation` or `verification_run` in `qopt-api` writes only the
-  status: other columns are mapped `updatable = false` (or the entity uses `@DynamicUpdate`). `password_hash` is not
-  mapped by `qopt-api` at all.
-- The triggers that run with the caller's rights (status checks, verdict completes the job) need only the rights in
-  the table above; this is tested by running a whole verification as `qopt_worker`.
-
-**Refresh of `mv_endpoint_daily_stats`.** Only the owner may refresh a materialized view. The `SECURITY DEFINER`
-function `refresh_endpoint_daily_stats()` (V15, owner `app_admin`, fixed `search_path`) does it; `EXECUTE` is granted
-to `svc_worker` only, so no running service holds the `app_admin` password.
+| Consequence for code | |
+|---|---|
+| No `SELECT ... FOR UPDATE` on `project` by the worker | serialize analysis runs another way, e.g. `pg_advisory_xact_lock(project_id)` |
+| Column-level `UPDATE` | `qopt-api` entities of `recommendation`, `verification_run` write only the status (`updatable = false` or `@DynamicUpdate`); `password_hash` not mapped |
+| Caller-rights triggers | need only the rights above; tested by a whole verification as `qopt_worker` |
+| `mv_endpoint_daily_stats` refresh | only the owner may refresh: `SECURITY DEFINER refresh_endpoint_daily_stats()` (V15, fixed `search_path`), `EXECUTE` for `svc_worker` only |
 
 ## 2. The application never runs as a superuser
 
-- `qopt_report`, `qopt_api`, `qopt_ingest` and `qopt_worker` are created with
-  `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION` and own no objects, so they cannot change structure or rights.
-- The superuser is used once, to run `01_roles.sql` at database creation (`deploy/db-init/initdb/01_roles.sh` in the
-  database container; the integration tests do the same), never by the application.
-- Flyway (the `qopt-migrate` job) connects as `app_admin`, each service as its own login role; passwords come from
-  environment variables, with no defaults. `01_roles.sql` stops before creating anything if one password variable is
-  missing.
-- Checked by `sql/92_check_admin_and_superuser.sql`, `sql/93_check_service_roles.sql`, `DatabasePrivilegesIT` (all
-  platform roles, none a superuser) and in each service: `EntityMappingIT` (`qopt-api`), `IngestIT` (`qopt-ingest`)
-  and `EndpointStatsRefreshIT` (`qopt-worker`) check that the running service connects as its own role
-  (`current_user`); the first two also check that the role has no superuser-like attribute and cannot create tables.
+| Rule | How |
+|---|---|
+| Login roles are powerless | `qopt_report`, `qopt_api`, `qopt_ingest`, `qopt_worker`: `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`, own no objects |
+| Superuser used once | to run `01_roles.sql` (`deploy/db-init/initdb/01_roles.sh`; the ITs do the same) |
+| Connections | Flyway (`qopt-migrate`) as `app_admin`, each service as its own role; passwords from env, no defaults; `01_roles.sql` stops if one is missing |
+| Checked by | `sql/92`, `sql/93`, `DatabasePrivilegesIT`; `EntityMappingIT`, `IngestIT`, `EndpointStatsRefreshIT` assert `current_user` (first two also: no superuser-like attribute, cannot create tables) |
 
 ## 3. New objects: how rights stay correct
 
