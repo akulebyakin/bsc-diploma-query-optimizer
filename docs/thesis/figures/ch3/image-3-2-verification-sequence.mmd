@@ -1,0 +1,18 @@
+flowchart TB
+    subgraph r1[" "]
+    direction LR
+    s1["1. Browser → qopt-api<br/>start verification"] --> s2["2. qopt-api<br/>check the role,<br/>save job QUEUED"]
+    end
+    subgraph r2[" "]
+    direction LR
+    s3["3. Kafka → qopt-worker<br/>verification.requested"] --> s4["4. Replay container<br/>restore the snapshot,<br/>clone before and after"]
+    end
+    subgraph r3[" "]
+    direction LR
+    s5["5. 3 warm-up runs, then<br/>n ≥ 10 interleaved runs,<br/>each rolled back"] --> s6["6. qopt-worker<br/>saves runs and verdict"]
+    end
+    s7["7. Browser polls qopt-api:<br/>verdict, ratio, 95% interval"]
+    r1 --> r2 --> r3 --> s7
+    style r1 fill:none,stroke:none
+    style r2 fill:none,stroke:none
+    style r3 fill:none,stroke:none
