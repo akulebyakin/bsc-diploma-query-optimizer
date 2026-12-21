@@ -1,4 +1,4 @@
-package io.github.jhipster.sample.reports;
+package io.github.jhipster.sample.repository;
 
 import io.github.jhipster.sample.domain.BankAccount;
 import io.github.jhipster.sample.domain.Operation;

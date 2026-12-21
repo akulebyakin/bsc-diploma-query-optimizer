@@ -66,4 +66,12 @@ Cloud container, 4 CPUs, 15 GiB RAM, Docker 29.9.3, JDK 25.0.5.1; the replay con
 1 GB as on the production VM. Measurements run one at a time; no build runs during a verification.
 
 ## Changes after the first run
-(none yet)
+- 2026-12-21 05:27: the first attempt of Experiment 1 was discarded before any labelling: application processes of
+  a smoke test were still listening on the ports, so RealWorld sent its statements with an invalid key (0 recorded)
+  and the JHipster database had no data (its Liquibase start had been stopped too early). The scripts now refuse to
+  start an app on a busy port and wait for the schema. No result of that attempt is used.
+- The JHipster report repositories were moved to the package `repository` (the app enables JPA repositories only
+  there); the code of the defects did not change.
+- RealWorld's comment list is called with a token: the anonymous call fails with LazyInitializationException in the
+  unchanged application.
+- Analysis window 60 minutes instead of 2 (each project is new, so the window only has to cover the load).

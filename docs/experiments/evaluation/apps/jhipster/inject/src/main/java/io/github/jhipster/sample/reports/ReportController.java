@@ -3,6 +3,8 @@ package io.github.jhipster.sample.reports;
 import io.github.jhipster.sample.domain.BankAccount;
 import io.github.jhipster.sample.domain.Operation;
 import io.github.jhipster.sample.repository.BankAccountRepository;
+import io.github.jhipster.sample.repository.ReportRepository;
+import io.github.jhipster.sample.repository.TransferLogRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
