@@ -1,0 +1,14 @@
+id,origin,check,expected_types,endpoint,sql_regex,description
+J-N1,natural,C07,PAGE_COUNT_SCAN|FULL_SCAN,GET /api/operations,select count\(.*from operation,Page<Operation> counts all 500000 operations on every page (generated code)
+J-N2,natural,C08,UNBOUNDED_RESULT,GET /api/bank-accounts,from bank_account .*left join .*jhi_user,list of all 20000 bank accounts without paging (generated code)
+J-I1,injected,C01,N_PLUS_ONE,GET /api/reports/recent-operations,select b\.name from bank_account b where b\.id=,one bank_account query per operation of the 20 newest
+J-I2,injected,C03,REPEATED_QUERY,GET /api/reports/label-panel,select l\.id.*from label l order by,the same parameterless query three times in one request
+J-I3,injected,C05,WRITE_ONE_BY_ONE,POST /api/reports/operations/import,insert into operation,saveAndFlush in a loop: 20 inserts one by one although hibernate.jdbc.batch_size is 25
+J-I4,injected,C06,SEQUENCE_PER_ROW,POST /api/reports/transfer-log/import,transfer_log_seq,sequence with allocationSize 1: one nextval per row
+J-I5,injected,C08,UNBOUNDED_RESULT,GET /api/reports/operations-since,from operation o where o\.date>,all operations after a date without LIMIT
+J-I6,injected,C02,FULL_SCAN,GET /api/reports/operations-by-description,o\.description=,selective equality filter on the unindexed operation.description
+J-I7,injected,C09,DUPLICATE_INDEX,,bank_account,two identical indexes on bank_account (name)
+J-I8,injected,C12,FULL_SCAN|PATTERN_MATCH,GET /api/reports/accounts-containing,b\.name like '%',contains search with a leading wildcard
+J-I9,injected,C13,FULL_SCAN|NON_SARGABLE_FILTER,GET /api/reports/operations-by-description-ci,lower\(o\.description\)=lower,function on operation.description
+J-I10,injected,C07,PAGE_COUNT_SCAN|FULL_SCAN,GET /api/reports/accounts,select count\(.*from bank_account,Page<> over all bank accounts counts the whole table on every page
+J-C1,control,none,,GET /api/reports/operations-since-count,select count\(\*\) from operation o where o\.date>=,count of operations after an old date keeps almost all rows

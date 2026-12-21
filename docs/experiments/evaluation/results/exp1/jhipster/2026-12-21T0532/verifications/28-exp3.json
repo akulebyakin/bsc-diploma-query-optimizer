@@ -1,0 +1,30 @@
+{
+  "verdict": "IMPROVES",
+  "ratio": 0.004881790185301843,
+  "ciLower": 0.00455450053427385,
+  "ciUpper": 0.005232599103670772,
+  "baselineCv": 0.039095436216317836,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 22857.063674,
+    "p95Ms": 24109.69764425,
+    "queriesPerRequest": 1.0
+  },
+  "after": {
+    "medianMs": 111.8274855,
+    "p95Ms": 143.05531150000002,
+    "queriesPerRequest": 1.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": -8407858643814062160,
+    "synthesisSeed": 4856695178347464645,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c",
+    "scenarioVersionId": null
+  },
+  "workload": "GET /api/reports/operations-by-description|24h",
+  "measuredRuns": 40
+}
