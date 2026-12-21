@@ -45,8 +45,8 @@ From the repository root unless noted.
 | Trigger | Runs |
 |---|---|
 | Pull request | only touched parts: `java` (unit tests, Checkstyle, SpotBugs), `web` (lint, types, component tests), `api-docs` |
-| Push to `main`, label `full-ci` | + integration tests, coverage gates, Sonar, Playwright, `system`, scans |
-| Nightly 02:30 UTC | + `mutation`, adaptive UI on 11 devices, `dependency-scan`, `image-scan`, `libraries-jdk17` |
+| Push to `main` (gates the deployment) | the same fast checks on everything + `secret-scan` |
+| Nightly 02:30 UTC, manual, label `full-ci` | + integration tests, coverage gates, Sonar (not on PRs), Playwright, `system`, `database-scripts`, `observability`, `libraries-jdk17`, `mutation`, adaptive UI, scans |
 
 ## System test
 `scripts/system/system-test.sh` (step B12) starts the five production images (ports 28088-28090, fresh secrets) and

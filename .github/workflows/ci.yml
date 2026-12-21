@@ -18,19 +18,21 @@
 # observability: scripts/ci/check-observability.sh (promtool config, rules and rule tests, amtool, Loki, Alloy,
 #   dashboards, compose config) in the image versions of deploy/compose.observability.yml (ADR 0023, step B14).
 # Earlier decision (2026-11-01) kept integration tests out of CI; superseded by ADR 0013.
-# Split (docs/testing/README.md, "CI on pull requests and on main"): a pull request runs only the fast checks of the
-# parts it touches (job changes): java compiles and runs unit tests, Checkstyle and SpotBugs of the changed modules; web
-# runs format, ESLint, types, contract types and component tests; api-docs lints the API description. A push to main
-# (every merge) or a pull request labelled full-ci runs the main set: integration tests, coverage gates, Playwright
-# (chromium project), observability, system, secret-scan, database-scripts, libraries-jdk17 (only when a Java 17
-# library or a build file changed) and, on main, the SonarQube gate as a step of java. The nightly schedule and a manual
-# run add the nightly set: mutation, the adaptive UI on 11 devices, dependency-scan and image-scan (libraries-jdk17
-# always). Every job but system needs only changes, so the two runners take the jobs of a run in parallel and java (the
-# longest) overlaps with the rest; system waits for java (both runners share one 8 GB host, see the job). A running run
-# on main is never cancelled; a newer merge replaces a run that still waits (GitHub keeps one pending run per group),
-# which is fine because it checks the newer commit. deploy.yml starts only after a
-# successful push run on main. The nightly and manual runs have their own group, so a long nightly set (mutation) never
-# holds back the run of a merge and its deployment.
+# Split (docs/testing/README.md, "CI on pull requests and on main"), owner's decision 2026-12-21: fast gates, slow
+# suites nightly.
+#   pull request: the fast checks of the parts it touches (job changes): java compiles and runs unit tests, Checkstyle
+#     and SpotBugs of the changed modules; web runs format, ESLint, types, contract types and component tests;
+#     api-docs lints the API description.
+#   push to main (every merge, gates deploy.yml): the same fast checks on the whole reactor, web and API, plus
+#     secret-scan; about 10 minutes.
+#   nightly schedule, manual run, pull request labelled full-ci: the full set: integration tests, coverage gates,
+#     SonarQube gate (not on pull requests), Playwright, observability, system, database-scripts, libraries-jdk17,
+#     mutation, the adaptive UI on 11 devices, dependency-scan and image-scan. A nightly failure does not stop a
+#     deployment; it is seen in the nightly run.
+# Every job but system needs only changes, so the two runners take the jobs of a run in parallel; system waits for java
+# (both runners share one 8 GB host, see the job). A running run on main is never cancelled; a newer merge replaces a
+# run that still waits (GitHub keeps one pending run per group). The nightly and manual runs have their own group, so
+# they never hold back the run of a merge and its deployment.
 # All jobs run on the self-hosted runners labelled hetzner-ci (docs/testing/README.md: what the runner keeps between
 # jobs, so no job uses the cache action).
 name: ci
@@ -77,7 +79,9 @@ jobs:
         run: scripts/checks/check-deploy-copies.sh
       - id: diff
         env:
-          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          # the full set runs nightly, on a manual run and on a pull request labelled full-ci; a push to main runs the
+          # fast set on everything, so a merge is deployed in minutes (owner's decision 2026-12-21)
+          FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
           NIGHTLY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -97,6 +101,11 @@ jobs:
             fi
             printf 'full=true\nnightly=%s\nlibraries=%s\njava=true\njava_modules=\nweb=true\napi=true\n' \
               "$NIGHTLY" "$libraries" | tee -a "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [[ "$EVENT" == push ]]; then
+            # push to main: the fast checks of the whole reactor, the web app and the API description
+            printf 'full=false\nnightly=false\nlibraries=false\njava=true\njava_modules=\nweb=true\napi=true\n' \
+              | tee -a "$GITHUB_OUTPUT"; exit 0
           fi
           files="$(git diff --name-only "$BASE" HEAD)"
           printf 'Changed files:\n%s\n' "$files"
@@ -409,7 +418,8 @@ jobs:
           if-no-files-found: warn
   secret-scan:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    # also on every push to main: it takes seconds and keeps a key out of a deployment
+    if: needs.changes.outputs.full == 'true' || github.event_name == 'push'
     # blocking: the findings in the history that are not secrets are allowlisted, one by one, in .gitleaks.toml
     runs-on: [self-hosted, linux, hetzner-ci]
     timeout-minutes: 5

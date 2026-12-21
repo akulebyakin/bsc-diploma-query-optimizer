@@ -2152,3 +2152,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: owner's decision: the gate fails only on a blocker bug or a critical/blocker vulnerability (was: any bug or
   vulnerability). Two minor findings had blocked main: java:S6218 (record with byte[]) and java:S5845 (test assertion).
 - Files: `scripts/ci/sonar-gate.sh`, `docs/testing/README.md`.
+
+## 2026-12-21 - devops role (fast gates on main)
+- Done: owner's decision: a push to `main` runs only the fast set (unit tests, Checkstyle, SpotBugs, web lint/types/
+  component tests, API lint) plus secret-scan, and gates the deployment. Integration tests, coverage, SonarQube,
+  Playwright, system, database-scripts, observability and libraries-jdk17 move to the nightly run (and label
+  `full-ci`). A nightly failure no longer stops a deployment.
+- Files: `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `docs/cicd/README.md`, `docs/testing/README.md`.

@@ -80,15 +80,15 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 
 | Workflow / job | Trigger | What it does | Why |
 |---|---|---|---|
-| `ci.yml` / `changes` | every run | decides the set: PR = parts touched, fast checks only; `main`, manual or label `full-ci` = full set; schedule = full plus nightly | short feedback on PRs, full check on every merge (testing README) |
-| `ci` / `java` | PR (fast), `main` (full) | Maven: compile, unit tests, Checkstyle, SpotBugs; on `main` also integration tests, JaCoCo gate (80 % lines per module), test and coverage summary, SonarQube gate, class-file level check | the Java code is the bulk of the system (ADR 0013, 0024) |
-| `ci` / `libraries-jdk17` | `main` when a library or build file changed; nightly | the Java 17 libraries built and tested on JDK 17 | target applications run Java 17 (ADR 0020) |
-| `ci` / `web` | PR (fast), `main` (full) | Prettier check, ESLint (0 warnings), TypeScript, contract types; on `main` Vitest with V8 coverage gate (70 % lines), demo build, Playwright e2e; nightly adaptive UI on 11 devices | the SPA has its own toolchain |
-| `ci` / `api-docs` | PR when `docs/api/` changed; `main` | Redocly and Spectral lint of the OpenAPI documents, rule self-test, Mermaid rendering, documentation site build | the API contract is a deliverable |
-| `ci` / `system` | `main`, after `java` (one 8 GB host) | builds the five production images with `scripts/docker/build-images.sh`, starts `docker-compose.yml`, runs the Playwright system test (Keycloak sign-in, ingest, verification) | proves the images work together |
-| `ci` / `database-scripts` | `main` | builds `docs/database/` on a throwaway PostgreSQL 18.0 and runs its checks | the documented schema must stay buildable |
-| `ci` / `observability` | `main` | `scripts/ci/check-observability.sh`: promtool, amtool, Loki, Alloy, dashboards | config errors found before deployment (ADR 0023) |
-| `ci` / `secret-scan` | `main` | gitleaks over the full history with `.gitleaks.toml` | no secret in Git |
+| `ci.yml` / `changes` | every run | decides the set: PR = parts touched, fast checks only; push to `main` = fast checks on everything; schedule, manual or label `full-ci` = full set | a merge deploys in minutes; slow suites nightly (owner, 2026-12-21) |
+| `ci` / `java` | PR and `main` (fast), nightly (full) | Maven: compile, unit tests, Checkstyle, SpotBugs; nightly also integration tests, JaCoCo gate (80 % lines per module), test and coverage summary, SonarQube gate, class-file level check | the Java code is the bulk of the system (ADR 0013, 0024) |
+| `ci` / `libraries-jdk17` | nightly | the Java 17 libraries built and tested on JDK 17 | target applications run Java 17 (ADR 0020) |
+| `ci` / `web` | PR and `main` (fast), nightly (full) | Prettier check, ESLint (0 warnings), TypeScript, contract types; nightly Vitest with V8 coverage gate (70 % lines), demo build, Playwright e2e; nightly adaptive UI on 11 devices | the SPA has its own toolchain |
+| `ci` / `api-docs` | PR when `docs/api/` changed; `main`; nightly | Redocly and Spectral lint of the OpenAPI documents, rule self-test, Mermaid rendering, documentation site build | the API contract is a deliverable |
+| `ci` / `system` | nightly, after `java` (one 8 GB host) | builds the five production images with `scripts/docker/build-images.sh`, starts `docker-compose.yml`, runs the Playwright system test (Keycloak sign-in, ingest, verification) | proves the images work together |
+| `ci` / `database-scripts` | nightly | builds `docs/database/` on a throwaway PostgreSQL 18.0 and runs its checks | the documented schema must stay buildable |
+| `ci` / `observability` | nightly | `scripts/ci/check-observability.sh`: promtool, amtool, Loki, Alloy, dashboards | config errors found before deployment (ADR 0023) |
+| `ci` / `secret-scan` | `main`, nightly | gitleaks over the full history with `.gitleaks.toml` | no secret in Git |
 | `ci` / `mutation` | nightly, manual | PIT on verdict, replay and worker analysis | test strength of the core logic |
 | `ci` / `dependency-scan` | nightly, manual | OWASP Dependency-Check (fails at CVSS ≥ 7), licence allow list, `npm audit` of production dependencies | known-vulnerable dependencies (ADR 0024) |
 | `ci` / `image-scan` | nightly, manual | Trivy on every built image; fails on HIGH or CRITICAL with a fix (`.trivyignore.yaml` with reason and expiry) | vulnerable OS or library packages in images |
@@ -103,8 +103,8 @@ Dependabot (`.github/dependabot.yml`) opens weekly update pull requests, which r
 | Concurrency group of `ci` | Runs | A newer run |
 |---|---|---|
 | `ci-<PR ref>` | pull request | cancels the older run |
-| `ci-refs/heads/main` | push to `main` | waits; replaces a run that has not started yet |
-| `ci-<ref>-nightly` | schedule, manual | waits; never holds back a merge or its deployment |
+| `ci-refs/heads/main` | push to `main` (fast set, gates the deployment) | waits; replaces a run that has not started yet |
+| `ci-<ref>-nightly` | schedule, manual (full set) | waits; never holds back a merge or its deployment |
 
 ## 5. Artifacts
 
