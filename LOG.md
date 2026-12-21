@@ -2024,3 +2024,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `qopt-web/playwright.config.ts`, `qopt-web/e2e/product-tour.spec.ts`, `qopt-web/e2e/system/support/keycloak.ts`,
   `docs/decisions/0057-first-visit-tour.md`, `docs/ux/ux-specification.md`, `LOG.md`.
 - Next: owner feedback on the step texts; deploy with the next release.
+
+## 2026-12-21 - review role (repository cleanup, part 6)
+- Done: backlog change notes (ADR 0004-0006) moved into one table; story wording unchanged. PetClinic spike report
+  and its Linux reproduction rewritten as tables and two Mermaid diagrams; facts and numbers unchanged.
+- Files: `docs/requirements/backlog.md`, `bench/petclinic/README.md`, `bench/petclinic/repro-2026-10-29.md`, `LOG.md`.
