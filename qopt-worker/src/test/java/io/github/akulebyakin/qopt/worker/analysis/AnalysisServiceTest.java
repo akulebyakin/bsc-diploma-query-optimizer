@@ -87,7 +87,7 @@ class AnalysisServiceTest {
 
     @Test
     void mappingChecksRunWithTheNewestReportAndWithoutTheCopy() {
-        // ADR 0059: the owner page reads owners; an EAGER association to owners is reported on that statement
+        // ADR 0064: the owner page reads owners; an EAGER association to owners is reported on that statement
         MappingReport report = new MappingReport(1, "petclinic", "0.1.0", 0, null, true, Map.of(),
                 List.of(new MappingReport.EntityMapping("Pet", "o.Pet", "pets", MappingReport.IdGeneration.IDENTITY,
                         null, 0, 0)),

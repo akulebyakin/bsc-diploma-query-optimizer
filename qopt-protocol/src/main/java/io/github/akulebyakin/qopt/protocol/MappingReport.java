@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The data access configuration of the application, read once after start (ADR 0059): selected Hibernate settings
+ * The data access configuration of the application, read once after start (ADR 0064): selected Hibernate settings
  * and the mapping of entities and associations. It carries names and settings only, never data or credentials: the
  * collector sends only the keys of {@link #SETTINGS}.
  *

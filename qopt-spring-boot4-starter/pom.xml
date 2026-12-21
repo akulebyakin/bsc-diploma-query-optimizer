@@ -54,7 +54,7 @@
     </dependency>
     <!-- generates META-INF/spring-configuration-metadata.json for IDE completion of qopt.* -->
     <dependency>
-      <!-- ADR 0059: the mapping report reads the JPA metamodel when the application has JPA -->
+      <!-- ADR 0064: the mapping report reads the JPA metamodel when the application has JPA -->
       <groupId>jakarta.persistence</groupId>
       <artifactId>jakarta.persistence-api</artifactId>
       <optional>true</optional>

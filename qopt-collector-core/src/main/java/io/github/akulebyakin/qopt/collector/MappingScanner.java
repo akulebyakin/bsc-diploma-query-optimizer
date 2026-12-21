@@ -36,7 +36,7 @@ import jakarta.persistence.metamodel.SingularAttribute;
 import jakarta.persistence.metamodel.Type;
 
 /**
- * Reads the mapping of a JPA {@link EntityManagerFactory} into a {@link MappingReport} (ADR 0059). The JPA metamodel
+ * Reads the mapping of a JPA {@link EntityManagerFactory} into a {@link MappingReport} (ADR 0064). The JPA metamodel
  * gives entities and associations; the effective table names, id generators and fetch timing come from Hibernate's
  * runtime model, read by reflection so that one class serves Hibernate 6 and 7 without a compile dependency. Where
  * Hibernate is absent or a method is missing, the JPA annotations and defaults are used instead.

@@ -20,7 +20,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** ADR 0059: the scanner on a real Hibernate session factory over H2. */
+/** ADR 0064: the scanner on a real Hibernate session factory over H2. */
 class MappingScannerTest {
 
     private static EntityManagerFactory emf;

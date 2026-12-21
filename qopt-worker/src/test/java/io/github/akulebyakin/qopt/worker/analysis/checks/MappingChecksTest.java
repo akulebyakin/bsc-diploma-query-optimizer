@@ -18,7 +18,7 @@ import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
 import org.junit.jupiter.api.Test;
 
-/** ADR 0059: the mapping checks and the causes they add to trace findings, on PetClinic-shaped data. */
+/** ADR 0064: the mapping checks and the causes they add to trace findings, on PetClinic-shaped data. */
 class MappingChecksTest {
 
     static final EntityMapping OWNER = new EntityMapping("Owner", "o.Owner", "owners", IdGeneration.IDENTITY, null,

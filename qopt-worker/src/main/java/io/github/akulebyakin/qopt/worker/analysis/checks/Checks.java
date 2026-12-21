@@ -29,7 +29,7 @@ public final class Checks {
                 new UnboundedResultCheck(properties.largeResultRows()));
     }
 
-    /** Checks over the JPA mapping report of the application (ADR 0059). */
+    /** Checks over the JPA mapping report of the application (ADR 0064). */
     public static List<MappingCheck> mappingChecks(CheckProperties properties) {
         if (!properties.enabled()) {
             return List.of();

@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Test entity with an IDENTITY key and an EAGER collection (ADR 0059). */
+/** Test entity with an IDENTITY key and an EAGER collection (ADR 0064). */
 @Entity
 @Table(name = "owners")
 public class Owner {

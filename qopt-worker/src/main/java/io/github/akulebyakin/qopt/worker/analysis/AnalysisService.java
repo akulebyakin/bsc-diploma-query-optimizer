@@ -100,7 +100,7 @@ public class AnalysisService {
         });
         List<NPlusOneFinding> nPlusOne = detector.findings(endpointTotals);
         List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, since);
-        // ADR 0059: the newest mapping report names causes of trace findings and feeds the mapping checks
+        // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks
         MappingReport mapping = checks.enabled() ? repository.latestMapping(projectId).orElse(null) : null;
         List<ProblemDraft> traceDrafts = new ArrayList<>();
         for (RequestCheck check : requestChecks) {

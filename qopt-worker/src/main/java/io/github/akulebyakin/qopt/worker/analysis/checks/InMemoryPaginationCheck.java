@@ -15,7 +15,7 @@ import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.Fingerprint
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 
 /**
- * C15 {@code IN_MEMORY_PAGINATION} ({@code docs/checks/README.md}), with the mapping report (ADR 0059) telling which
+ * C15 {@code IN_MEMORY_PAGINATION} ({@code docs/checks/README.md}), with the mapping report (ADR 0064) telling which
  * join is a collection: an endpoint counts the rows of an entity's table (a {@code Page}) and reads that table joined
  * with one of its collections without {@code LIMIT}/{@code OFFSET}. Hibernate cannot limit rows of a collection fetch
  * in SQL, so it reads every row and pages in memory (warning HHH90003004, earlier HHH000104).

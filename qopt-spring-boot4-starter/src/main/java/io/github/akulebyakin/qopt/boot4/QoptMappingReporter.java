@@ -16,7 +16,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;
 
 /**
- * Sends the mapping report once the application is ready (ADR 0059): the entities of every JPA
+ * Sends the mapping report once the application is ready (ADR 0064): the entities of every JPA
  * {@code EntityManagerFactory}, selected Hibernate settings, and whether Open Session in View is on. Any failure is
  * counted by the collector and leaves the application running (NFR6).
  */

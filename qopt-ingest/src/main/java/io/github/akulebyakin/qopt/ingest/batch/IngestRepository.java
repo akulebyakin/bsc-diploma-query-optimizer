@@ -91,7 +91,7 @@ public class IngestRepository {
         return batchId;
     }
 
-    /** Stores a validated mapping report (ADR 0059) as received and returns its id. */
+    /** Stores a validated mapping report (ADR 0064) as received and returns its id. */
     public long storeMapping(long projectId, MappingReport report, Instant receivedAt) {
         return Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,

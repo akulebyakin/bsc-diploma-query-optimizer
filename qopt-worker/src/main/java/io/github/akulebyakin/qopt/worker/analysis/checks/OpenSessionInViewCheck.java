@@ -9,7 +9,7 @@ import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.Fingerprint
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 
 /**
- * C17 {@code OPEN_SESSION_IN_VIEW} ({@code docs/checks/README.md}), found through the mapping report (ADR 0059)
+ * C17 {@code OPEN_SESSION_IN_VIEW} ({@code docs/checks/README.md}), found through the mapping report (ADR 0064)
  * instead of a collector change: Spring keeps the persistence context open while the view renders
  * ({@code OpenEntityManagerInViewInterceptor} registered, the Spring Boot default {@code spring.jpa.open-in-view=true}),
  * so lazy associations are loaded from templates and serializers, one statement at a time and outside any

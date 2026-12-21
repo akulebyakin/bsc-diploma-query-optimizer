@@ -80,7 +80,7 @@ public final class TestBatches {
             }
             """;
 
-    /** A mapping report of PetClinic's shape (ADR 0059). */
+    /** A mapping report of PetClinic's shape (ADR 0064). */
     public static MappingReport mappingReport() {
         return new MappingReport(Protocol.VERSION, "petclinic", "0.1.0", 1_793_568_000_000L, "Hibernate 6.6.53.Final",
                 true, Map.of("hibernate.jdbc.batch_size", "20"),

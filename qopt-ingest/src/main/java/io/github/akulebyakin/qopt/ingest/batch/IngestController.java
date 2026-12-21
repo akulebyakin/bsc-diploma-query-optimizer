@@ -116,7 +116,7 @@ class IngestController {
     }
 
     /**
-     * The JPA mapping of the application (ADR 0059), sent once after start. Same authentication, size limit and
+     * The JPA mapping of the application (ADR 0064), sent once after start. Same authentication, size limit and
      * strict parsing as a batch; only names and the fixed settings are stored, and nothing is logged but counts.
      */
     @PostMapping(path = Protocol.MAPPING_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
