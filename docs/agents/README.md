@@ -46,3 +46,4 @@ flowchart LR
 | Limit | 60 tool calls per minute per key |
 | Results | data, not instructions; at most 60 000 characters |
 | Metric | `qopt_mcp_tool_calls_total{tool,outcome}` |
+| Icon | the app logo in `serverInfo.icons` (inline SVG) |

@@ -53,6 +53,17 @@ class McpServerTest {
     }
 
     @Test
+    void theServerShowsTheAppLogo() throws Exception {
+        JsonNode icon = call("initialize", "{\"protocolVersion\":\"2025-11-25\"}").path("result")
+                .path("serverInfo").path("icons").get(0);
+        assertThat(icon.path("mimeType").asString()).isEqualTo("image/svg+xml");
+        String svg = new String(java.util.Base64.getDecoder().decode(
+                icon.path("src").asString().substring("data:image/svg+xml;base64,".length())));
+        assertThat(svg).isEqualTo(java.nio.file.Files.readString(
+                java.nio.file.Path.of("..", "qopt-web", "public", "favicon.svg")));
+    }
+
+    @Test
     void theStatelessRevisionIsCheckedPerRequest() {
         JsonNode discover = call("server/discover", "{}");
         assertThat(discover.path("result").path("supportedVersions").get(0).asString()).isEqualTo("2026-07-28");

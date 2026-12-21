@@ -1,6 +1,10 @@
 package io.github.akulebyakin.qopt.api.agent.service;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +67,7 @@ public class McpServer {
     private final int maxResultChars;
     private final JsonMapper json;
     private final MeterRegistry meters;
+    private final String iconDataUri = iconDataUri();
 
     public McpServer(List<AgentTool> tools, ToolCallLimit limit, int maxResultChars, JsonMapper json,
             MeterRegistry meters) {
@@ -273,7 +278,24 @@ public class McpServer {
         info.put("name", "qopt");
         info.put("title", "qopt query optimizer");
         info.put("version", "1");
+        // icons of the implementation (MCP 2025-11-25): the app logo, inline so no host has to serve it
+        ObjectNode icon = info.putArray("icons").addObject();
+        icon.put("src", iconDataUri);
+        icon.put("mimeType", "image/svg+xml");
+        icon.putArray("sizes").add("any");
         return info;
+    }
+
+    /** The logo of the web interface ({@code qopt-web/public/favicon.svg}) as a data URI. */
+    static String iconDataUri() {
+        try (InputStream in = McpServer.class.getResourceAsStream("/agent/icon.svg")) {
+            if (in == null) {
+                throw new IllegalStateException("agent/icon.svg is missing");
+            }
+            return "data:image/svg+xml;base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private McpReply result(JsonNode id, ObjectNode result) {
