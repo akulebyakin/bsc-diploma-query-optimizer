@@ -1952,3 +1952,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   diagrams; generated and validator-checked tables untouched). Added a documentation rule to `AGENTS.md`.
 - Not shortened on purpose: ADRs, `LOG.md`, `docs/university/` transcriptions, recorded assistant dialogs.
 - Next: the other `docs/` sections and module READMEs, one pull request per section.
+
+## 2026-12-21 - coding role (AI assistant colours in Dark)
+- Done: the assistant's gradient (banner, badge, "Explain" buttons, prompt chips) no longer turns pastel in Dark; it
+  uses new fixed tokens `--color-ai-*` with white text, the same as Light. Gradient text keeps AA contrast in Dark with
+  brighter shades of the same hues. ADR 0055 amends ADR 0051.
+- Files: `qopt-web/src/shared/styles/tokens.css`, `qopt-web/src/features/ask-assistant/ui/ai.module.css`,
+  `docs/decisions/0055-*.md`, `docs/decisions/0051-*.md`, `LOG.md`.
+- Next: renew the visual snapshots of SCR-05/06 in Dark if they show the assistant.
