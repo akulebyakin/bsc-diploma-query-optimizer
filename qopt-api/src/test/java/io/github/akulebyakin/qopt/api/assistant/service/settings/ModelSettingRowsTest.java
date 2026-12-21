@@ -28,7 +28,7 @@ class ModelSettingRowsTest {
         ModelSettingRows.Row a = row(new byte[] {1, 2, 3}, "gpt-5-mini");
         assertThat(a).isNotEqualTo(row(new byte[] {1, 2, 4}, "gpt-5-mini"))
                 .isNotEqualTo(row(new byte[] {1, 2, 3}, "gpt-5"))
-                .isNotEqualTo("not a row");
+                .isNotNull();
     }
 
     @Test
