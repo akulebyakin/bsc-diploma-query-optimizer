@@ -144,22 +144,3 @@ export function SkeletonBlock({ lines = 4, label = 'Loading' }: { lines?: number
     </div>
   );
 }
-
-interface MetricRowProps {
-  label: string;
-  after: string;
-  before?: string;
-}
-
-/** Label left, "after" value right in type.metric, "before" muted ("from 14.2 ms") (6.5). */
-export function MetricRow({ label, after, before }: MetricRowProps) {
-  return (
-    <div className={styles.metric}>
-      <dt>{label}</dt>
-      <dd>
-        <span className={styles.metricValue}>{after}</span>
-        {before ? <span className={styles.metricBefore}>from {before}</span> : null}
-      </dd>
-    </div>
-  );
-}

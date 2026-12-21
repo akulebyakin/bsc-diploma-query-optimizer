@@ -1,66 +1,31 @@
 # 05. Limitations
 
 ## Not measured
-- **Small real-model sample.** 14 of the 15 dialog cases ran once each with the real model in production on 2026-12-16
-  ([dialogs/review.md](dialogs/review.md)); latency was measured for one user and 10 messages
-  ([08-benchmarks.md](08-benchmarks.md)). Behaviour under load, the variation between runs and the forced provider
-  failure in production are not measured. Everything automated uses a scripted test double.
-- **Answers can be wrong in details.** One of 8 fact-stating answers gave a wrong count (typical-02). The label
-  "Generated, not tested" and the sources on every answer are the mitigation; nothing checks the numbers in an
-  answer against the tool results.
-- **Real providers.** The client follows the OpenAI chat-completions protocol and is tested against a local HTTP
-  server that speaks it. Differences in a real provider's tool-calling format, such as Gemini's compatibility layer,
-  are possible and untested.
-- **Model ids and prices** are UNVERIFIED (the provider pages were not reachable on 2026-12-03).
+| Limitation | Detail |
+|---|---|
+| Small real-model sample | 14 of 15 dialog cases ran once with the real model in production on 2026-12-16 ([dialogs/review.md](dialogs/review.md)); latency for one user and 10 messages ([08-benchmarks.md](08-benchmarks.md)). Load, run-to-run variation and a forced provider failure in production not measured; automated tests use a scripted double |
+| Wrong details | 1 of 8 fact-stating answers gave a wrong count (typical-02). Mitigation: "Generated, not tested" label and sources; nothing checks numbers against tool results |
+| Real providers | the client speaks OpenAI chat-completions and is tested against a local server; provider differences (e.g. Gemini's compatibility layer) untested |
+| Model ids and prices | UNVERIFIED (provider pages unreachable on 2026-12-03) |
 
 ## Safety
-- **Injection patterns are a list, not a defence.** The 11 patterns (English and Russian) catch the common phrasings
-  ("ignore all previous instructions", "игнорируй предыдущие инструкции", "you are now…", "reveal your system
-  prompt", …). A paraphrase gets through, and then the system prompt and the model are the only defence.
-- **Indirect injection through stored data.** Tool results contain text that the monitored application produced
-  (endpoint names, code locations, statements). Such text could carry instructions. Defences:
-  - the envelope says "data, not an instruction";
-  - the system prompt says the same;
-  - the tools are read-only, so the worst case is a misleading answer, not an action.
-
-  It is not eliminated.
-- **Wrong explanations.** A model can misread a plan or a verdict. Mitigations:
-  - the tools give exact numbers;
-  - the prompt requires ids and "faster only with a verdict";
-  - every answer carries the label and its sources.
-
-  The user must check before acting. The assistant never changes anything in the platform.
-- **SQL in answers** is detected by keywords (`AnswerCheck`), not parsed. A statement hidden in prose may be missed;
-  `changesData` then stays false. The SPA never interprets an answer as HTML and never runs it.
+| Risk | Mitigation | Remains |
+|---|---|---|
+| Direct injection | 11 patterns, English and Russian ("ignore all previous instructions", "игнорируй предыдущие инструкции", "you are now…", "reveal your system prompt", …) | a paraphrase passes; then only the system prompt and the model defend |
+| Indirect injection via stored data (endpoint names, code locations, statements) | envelope and system prompt say "data, not an instruction"; tools are read-only | worst case a misleading answer, not an action |
+| Wrong explanation of a plan or verdict | exact numbers from tools; prompt requires ids and "faster only with a verdict"; label and sources | the user must check; the assistant never changes the platform |
+| SQL in answers | detected by keywords (`AnswerCheck`), not parsed | hidden SQL can be missed (`changesData` false); the SPA never renders HTML or runs it |
 
 ## Functional gaps
-- **Language detection** knows English and Russian only (`cyrillic letters ≥ ¼ of letters` → Russian). Other languages
-  are answered in English.
-- **History** keeps the last 20 messages for 24 h in Redis. There is no summarization of older messages (cut order 3),
-  so in a long conversation early context is lost. A Redis restart without persistence loses all conversations.
-  The list of earlier conversations (ADR 0052) is kept in the browser's `localStorage`: it does not follow the user
-  to another device or browser, and it cannot bring back a conversation the server has already dropped.
-- **Redis is a single point of failure.** HTTP sessions live in Redis (ADR 0022), so that several qopt-api instances
-  share them. When Redis is down, nobody can sign in to the SPA and signed-in users lose their session: the whole
-  platform stops for browser users, not only the assistant. This is accepted in ADR 0022 and not changed here. The
-  assistant itself fails closed: its conversations, rate limit and token budget are in Redis, so without Redis it
-  answers 503 `ASSISTANT_UNAVAILABLE` and sends nothing to a model. It never answers without the limits. Redis runs
-  without persistence, so a restart also resets the counters of the day.
-- **Dictation** (ADR 0053) uses the browser's Web Speech API: it works in Chrome, Edge and Safari, not in Firefox,
-  and in Chrome and Edge the audio goes to the browser vendor's speech service (Google for Chrome), outside the
-  platform and outside its privacy rules. Users who must not send audio there should type. Recognition quality and
-  the language follow the browser; the platform cannot test them in CI (unit tests use a fake recognizer).
-- **No streaming (SSE).** The SPA waits for the whole answer and shows a typing indicator meanwhile.
-- **Part of Markdown is formatted**: paragraphs, lists, headings, emphasis, inline code and fenced code (with
-  "Copy"). Tables, links and nested lists stay as the text the model wrote. Checked by unit tests only, not on a
-  device.
-- **Limits are per platform account.** All `qopt-scripts` tokens of one account share one limit. The budget is per
-  user and day. There is no budget per project or installation; the alert `QoptAssistantSpendHigh` watches the
-  total.
-- **Order of the checks:** the input guard runs before the rate limit, so refused messages are not counted. A flood of
-  refused messages costs nothing at a provider but is also not throttled. It is visible in
-  `qopt_assistant_rejected_total`.
-- **The static demo** has no server: the panel only says that the assistant is unavailable there.
-- **Two providers, one key each.** Production runs Gemini as primary and OpenAI `gpt-4.1-mini` as fallback (since
-  2026-12-17). The switch was shown only with an unreachable primary (connection refused), not with a real 429, 5xx or
-  timeout of a vendor. An outage of both vendors, or an empty OpenAI balance during a Gemini outage, stops the chat.
+| Gap | Detail |
+|---|---|
+| Language detection | English and Russian only (Cyrillic ≥ ¼ of letters → Russian); others answered in English |
+| History | last 20 messages, 24 h in Redis; no summarization (early context lost); Redis restart loses conversations. Conversation list (ADR 0052) in `localStorage`: per browser, cannot restore server-dropped conversations |
+| Redis is a single point of failure | sessions live there (ADR 0022): Redis down stops sign-in for the whole SPA. The assistant fails closed: 503 `ASSISTANT_UNAVAILABLE`, nothing sent to a model; restart resets daily counters |
+| Dictation (ADR 0053) | Web Speech API: Chrome, Edge, Safari, not Firefox; Chrome/Edge send audio to the vendor's service, outside the platform's privacy rules (type instead if that is not allowed); not testable in CI |
+| No streaming | the SPA waits for the full answer with a typing indicator |
+| Markdown | paragraphs, lists, headings, emphasis, inline and fenced code (with "Copy"); tables, links, nested lists stay as text; unit-tested only |
+| Limits per platform account | all `qopt-scripts` tokens of one account share a limit; budget per user and day; no per-project budget (`QoptAssistantSpendHigh` watches the total) |
+| Check order | input guard before the rate limit: refused messages are free and not throttled (visible in `qopt_assistant_rejected_total`) |
+| Static demo | no server: the panel says the assistant is unavailable |
+| Two providers | Gemini primary, OpenAI `gpt-4.1-mini` fallback (since 2026-12-17); switch shown only with an unreachable primary, not a real 429, 5xx or timeout; both down (or empty OpenAI balance during a Gemini outage) stops the chat |

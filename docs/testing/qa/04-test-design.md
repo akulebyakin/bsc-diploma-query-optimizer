@@ -1,10 +1,7 @@
 # 04. Test design techniques
 
-Where the platform's tests use equivalence partitioning (EP), boundary value analysis (BVA), decision tables and state
-transition testing, what each technique saved or added, and the tests added in this work where a technique showed a
-gap. Property-based tests (jqwik) cover the same partitions with generated inputs; they are listed in section 5.
-
-The numbers in "Effect" count test inputs, not test methods: one parameterised test with six rows is six inputs.
+EP, BVA, decision tables and state transitions: where they are used, what they saved, and tests added where they
+showed a gap. "Effect" counts test inputs (one parameterised test with six rows = six inputs).
 
 ## 1. Summary
 
@@ -40,18 +37,17 @@ Effect: 7 inputs instead of 101 integers; every boundary of the contract (`minim
 both sides in the SPA and in the API.
 
 ### 2.2 N+1 threshold (US2.1, threshold 10)
-Classes: repeats below the threshold; at or above it; repeated writes (not a load); repeats without parameters or
-without a preceding statement; statements outside a request; interleaved requests. Boundary: 9, 10, 11
-(`NPlusOneDetectorTest.thresholdBoundary`, `@CsvSource({"9, false", "10, true", "11, true"})`); each other class has its
-own test in the same class. `NPlusOneDetectorPropertiesTest` generates request shapes with a fixed seed and checks the
-invariants (a finding exists exactly when a group reaches the threshold; shares of an endpoint do not exceed 1).
-Cycle 0 confirms the boundary on real data: the `pets` N+1 with 5 statements per request is not reported, the `visits`
-N+1 with 19 is.
+| Class | Test |
+|---|---|
+| below / at / above threshold (9, 10, 11) | `NPlusOneDetectorTest.thresholdBoundary` |
+| repeated writes; no parameters; no preceding statement; outside a request; interleaved | one test each in `NPlusOneDetectorTest` |
+| generated request shapes (finding ⇔ threshold reached; endpoint shares ≤ 1) | `NPlusOneDetectorPropertiesTest` |
+
+Real data (cycle 0): `pets` N+1 (5 per request) not reported, `visits` N+1 (19) reported.
 
 ### 2.3 Verdict rule (ADR 0006)
-The rule maps (baseline CV, interval lower bound, upper bound) to a verdict in a fixed order. Partitions, in rule
-order, and the boundary points `VerdictRuleTest` evaluates (with `Math.nextUp`/`nextDown`, so the boundary and its
-neighbour are both tested):
+(baseline CV, CI lower, CI upper) → verdict, rules in fixed order. `VerdictRuleTest` checks each boundary and its
+neighbour (`Math.nextUp`/`nextDown`):
 
 | Rule | Class | Boundary points tested |
 |---|---|---|
@@ -62,10 +58,8 @@ neighbour are both tested):
 | 5 | otherwise → INCONCLUSIVE | [0.90, 1.10] |
 | harmful | lower > 1.05 | 1.05 (not harmful), nextUp(1.05) (harmful) |
 
-Order is tested where two rules overlap (`rule2PrecedesNeutral`: [0.97, 0.99] is IMPROVES, not NEUTRAL). The minimum
-of 10 runs is a boundary of its own (`InputValidationTest.rejectsTooFewRuns`: 9 refused, 10 accepted). The Newman run
-checks the same rule on a real result: the verdict in `/verifications/{id}/result` is recomputed from its own
-`baselineCv`, `ciLower`, `ciUpper` and compared.
+Also: rule order where rules overlap (`rule2PrecedesNeutral`), minimum 10 runs (`rejectsTooFewRuns`: 9 refused),
+and Newman recomputes the verdict of a real result from its own `baselineCv`, `ciLower`, `ciUpper`.
 
 ### 2.4 Reject reason (`DecisionRequest.reason`; V-10, V-11)
 Classes: missing; blank; shorter than 10 after trimming; 10-500; longer than 500.
@@ -84,14 +78,12 @@ Effect: valid boundaries 0 of 2 → 2 of 2; the trimming rule of the contract ("
 trimming") had no test.
 
 ### 2.5 Project name (`RegisterProjectRequest.name`; V-04, V-05, ERR-03)
-Classes: blank; 1-100 after stripping; longer than 100; a name already used in any letter case. Before: blank and 101
-(`aBlankNameIsRequired`, `aNameOver100CharactersIsTooLong`), duplicates (`theNameIsStrippedBeforeTheCheck`). Added:
-exactly 100 characters and one character surrounded by spaces (`aNameOfExactly100CharactersIsAccepted`).
+Classes: blank; 1-100 after stripping; > 100; duplicate in any case. Had: blank, 101, duplicates. Added: exactly 100
+and one character in spaces (`aNameOfExactly100CharactersIsAccepted`).
 
 ### 2.6 Paging (`page` 0..10737418, `size` 1..200)
-Invalid classes were tested on problems, users and verifications (`size` 0 and 201, `page` -1). The valid boundaries
-were tested only on users (`size=200`). Added on problems: `size` 1 and 200 with `page` 0
-(`pageSizeAtTheLimitsIsAccepted`); the Newman collection runs the same six inputs on the compose stack.
+Had: invalid `size` 0/201, `page` -1 on three lists; valid boundary only on users. Added: `size` 1 and 200 on problems
+(`pageSizeAtTheLimitsIsAccepted`); Newman runs the same six inputs on the stack.
 
 ## 3. Decision tables
 
@@ -112,24 +104,22 @@ and the action. Y = allowed, - = 403 `FORBIDDEN` (guest: 401 `UNAUTHENTICATED`).
 | MANAGE_USERS | - | - | - | Y | - | - | - |
 | START_ANALYSIS | - | - | - | Y | - | - | Y |
 
-The script client's account has the roles DEVELOPER and DBA (ADR 0037); "as its account" means the rights of those
-roles. Tests: `ActionTest.theMatrixIsTheTableOfTheUxSpecification` compares `Action` with an independent copy of
-this table; `MethodSecurityIT` runs 10 actions × 4 roles = 40 rows plus "no role" and "guest" on the service methods;
-`ProjectAndUserRoleMatrixIT` runs the HTTP operations per role; `onlyStartAnalysisAllowsTheScriptClientWithoutRole`
-covers the last column. Newman checks four rules of the script client on the running stack (`GET /users`,
-`POST /projects`, `POST /projects/{id}/access-key`, `POST /suggestions/{id}/decision`: 403).
+Script client = account with DEVELOPER and DBA (ADR 0037).
 
-Effect: a user can hold several roles, so the full space is 16 role sets × 10 actions = 160 rules plus the other
-callers. `ActionTest.rightsAddUp` and `MethodSecurityIT.rightsAddUp` show that rights are the union of the roles'
-rights; that property reduces the table to the 4 single roles (40 rules) plus the 3 other callers (30 rules) = 70
-rules, all tested.
+| Test | Checks |
+|---|---|
+| `ActionTest.theMatrixIsTheTableOfTheUxSpecification` | `Action` against an independent copy of this table |
+| `MethodSecurityIT` | 10 actions × 4 roles + no role + guest on service methods |
+| `ProjectAndUserRoleMatrixIT` | HTTP operations per role |
+| `onlyStartAnalysisAllowsTheScriptClientWithoutRole` | last column |
+| Newman | 4 script-client refusals on the running stack |
+
+Effect: 16 role sets × 10 actions = 160 rules. `rightsAddUp` proves rights are the union of roles, so 4 single roles
+(40) + 3 other callers (30) = 70 rules suffice, all tested.
 
 ### 3.2 Start of a verification (`startVerification`; ERR-05 to ERR-08, ADR 0032, 0034)
-Conditions, in the order of `@PreAuthorize` and `VerificationService.queue` (read in the code): the role allows the
-start; the suggestion is not a merged duplicate; the statement only reads; the project has a database copy; recorded
-requests exist in the period; no other verification of the suggestion is active (a unique index, checked by the
-insert). Field errors (`snapshotId` of another project, `workloadId` format, `repetitions` range) are EP classes of
-section 2, not conditions here.
+Conditions in code order: role allows; not a merged duplicate; read-only statement; project has a copy; recorded
+requests in the period; no active verification of the suggestion. Field errors are EP classes (section 2).
 
 | Rule | Role | Not merged | Read only | Copy | Requests | None active | Outcome | Tested by |
 |---|---|---|---|---|---|---|---|---|
@@ -141,31 +131,26 @@ section 2, not conditions here.
 | R6 | yes | yes | yes | yes | yes | no | 409 `VERIFICATION_RUNNING` | `aSecondStartWhileOneIsActiveIs409WithTheRunningId`, Newman |
 | R7 | yes | yes | yes | yes | yes | yes | 201 QUEUED | `startQueuesTheJob...`, Newman |
 
-Effect: 6 binary conditions give 64 combinations; because the first failing condition decides, 7 rules cover all 64
-(the "any" cells), and each rule has a test.
+Effect: 6 conditions = 64 combinations; the first failing one decides, so 7 rules cover all 64, each tested.
 
 ## 4. State transitions
 
 ### 4.1 Suggestion status (`recommendation_status_transition`, UX spec 3.6)
-States UNVERIFIED, VERIFIED, ACCEPTED, REJECTED; allowed changes UNVERIFIED→VERIFIED (a finished verification with a
-verdict), UNVERIFIED→REJECTED, VERIFIED→ACCEPTED, VERIFIED→REJECTED, ACCEPTED→VERIFIED (reopen), REJECTED→UNVERIFIED
-(reopen). Writing the same status is not a change (the trigger fires only on a different status).
+```mermaid
+stateDiagram-v2
+  [*] --> UNVERIFIED
+  UNVERIFIED --> VERIFIED: verification with verdict
+  UNVERIFIED --> REJECTED
+  VERIFIED --> ACCEPTED
+  VERIFIED --> REJECTED
+  ACCEPTED --> VERIFIED: reopen
+  REJECTED --> UNVERIFIED: reopen
+```
 
-| From \ To | UNVERIFIED | VERIFIED | ACCEPTED | REJECTED |
-|---|---|---|---|---|
-| UNVERIFIED | - | allowed with guard | refused | allowed |
-| VERIFIED | refused | - | allowed | allowed |
-| ACCEPTED | refused | allowed with guard | - | refused |
-| REJECTED | allowed | refused | refused | - |
-
-Before this work the API tests covered 5 allowed changes (`SuggestionsApiIT`; UNVERIFIED→VERIFIED through the worker
-in `VerificationWorkflowIT`) and one refused change (ACCEPTED→REJECTED in
-`transitionsTheDatabaseRefusesAreConflictsNotServerErrors`): 6 of the 12 pairs. VERIFIED→REJECTED was tested only
-against the mock API (`e2e/sc3-decision.spec.ts`). The new parameterised
-`DatabaseRulesIT.recommendationStatusFollowsOnlyTheAllowedTransitions` runs all 12 pairs against the trigger: the
-allowed ones change the row and write exactly one history row; the refused ones raise SQLSTATE 23514 with "is not
-allowed", leave the row unchanged and write no history; the two guarded ones are refused with "VERIFIED requires a
-finished verification with a verdict" when the row has none. Coverage of status pairs: 6/12 → 12/12.
+Pairs not drawn are refused; both arrows into VERIFIED need a finished verification with a verdict. Had: 6 of 12
+status pairs. Added: `DatabaseRulesIT.recommendationStatusFollowsOnlyTheAllowedTransitions` runs all 12
+against the trigger (allowed → one history row; refused → SQLSTATE 23514, row unchanged; VERIFIED without a verdict
+refused). Coverage 6/12 → 12/12.
 
 ### 4.2 Verification job (ADR 0012, 0021)
 | Transition | Trigger | Tested by |
@@ -178,19 +163,13 @@ finished verification with a verdict" when the row has none. Coverage of status 
 | RUNNING → CANCELLED | refused: 409 `VERIFICATION_NOT_CANCELLABLE` | `VerificationApiIT.aStartedJobIsNotCancellable` |
 | DONE → CANCELLED | refused: 409 | Newman "Cancel a finished verification" |
 
-Finding: the UX specification still shows RUNNING → CANCELLED (status diagram `docs/ux/diagrams/status-lifecycle.mmd`
-and the SCR-08 table, "Running ... Cancel verification -> C-03"), while the contract, the API and the SPA
-(`CancelVerificationButton` renders only for QUEUED) allow cancelling a queued job only. Recorded as DEF-24
-(documentation).
+The UX spec shows RUNNING → CANCELLED; contract, API and SPA allow cancelling only QUEUED. Recorded as DEF-24.
 
 ## 5. Property-based tests (jqwik 1.9.3, fixed seeds)
-They complement EP and BVA with generated inputs inside each partition:
-`VerdictPropertiesTest`, `StatsPropertiesTest` (qopt-verdict); `MeasurementPropertiesTest`,
-`ParameterInferencePropertiesTest` (qopt-replay); `NPlusOneDetectorPropertiesTest`, `IndexAdvisorPropertiesTest`,
-`FingerprintsPropertiesTest` (qopt-worker). Strategy section 2 lists them; PIT shows their strength (section 6 there
-and [07](07-metrics.md)).
+Generated inputs inside each partition: `VerdictPropertiesTest`, `StatsPropertiesTest`, `MeasurementPropertiesTest`,
+`ParameterInferencePropertiesTest`, `NPlusOneDetectorPropertiesTest`, `IndexAdvisorPropertiesTest`,
+`FingerprintsPropertiesTest`. Strength: PIT ([07](07-metrics.md)).
 
 ## 6. Error guessing
-Used where the input space has no natural partitions: long inputs that make regular expressions recurse (DEF-12,
-DEF-18), shared JSON written by one service and read by another (DEF-01, `WorkerWrittenNPlusOneIT`), atypical last
-executions (DEF-03), and the Newman check that no response leaks a stack trace or SQL error text.
+Where no natural partitions exist: long inputs that make regexes recurse (DEF-12, DEF-18), JSON shared between
+services (DEF-01), atypical last executions (DEF-03), responses leaking stack traces or SQL errors (Newman).
