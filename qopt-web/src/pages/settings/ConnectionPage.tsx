@@ -27,6 +27,7 @@ import {
   ConfirmDialog,
   Dialog,
   Icon,
+  InfoTip,
   PageHeader,
   SkeletonBlock,
 } from '@/shared/ui';
@@ -197,7 +198,10 @@ function ConnectionSummary({
   return (
     <>
       <div className={styles.statusRow}>
-        <ConnectionBadge state={state} className={styles.statusBadge} />
+        <span className={styles.statusBadge}>
+          <ConnectionBadge state={state} />
+          <InfoTip label="About this state">{CONNECTION[state].hint}</InfoTip>
+        </span>
         {connection.queries > 0 ? (
           <ButtonLink to={problemsPath} variant="primary">
             Open problems
@@ -225,8 +229,6 @@ function ConnectionSummary({
           ) : null}
           : {formatCount(connection.rejectedRequests)}.
         </Banner>
-      ) : state === 'SILENT' ? (
-        <Banner tone="warning">{CONNECTION.SILENT.hint}</Banner>
       ) : firstContact && connection.queries > 0 ? (
         <Banner tone="success">{S.S03(formatCount(connection.queries), connection.endpoints)}</Banner>
       ) : null}

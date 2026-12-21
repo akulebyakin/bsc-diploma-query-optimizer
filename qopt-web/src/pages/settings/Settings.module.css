@@ -58,6 +58,12 @@
 }
 
 .statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.statusBadge > span:first-child {
   font: var(--type-body-strong);
   color: var(--color-text-primary);
 }

@@ -37,6 +37,7 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
     const status = await screen.findByRole('region', { name: 'Status' });
     expect(await within(status).findByText('No data')).toBeInTheDocument();
     expect(status).toHaveTextContent('Last contact3 h ago');
+    await userEvent.setup().click(within(status).getByRole('button', { name: 'About this state' }));
     expect(within(status).getByText(CONNECTION.SILENT.hint)).toBeInTheDocument();
   });
 
