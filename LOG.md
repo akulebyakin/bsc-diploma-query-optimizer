@@ -2143,5 +2143,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   all three (checked locally: gitleaks clean, starters 81.5 %). Its run then waited behind the nightly run, which shared
   the `ci-refs/heads/main` concurrency group (mutation is long).
 - Done: nightly and manual runs get their own group (`-nightly`), so a merge and its deployment are never held back.
+  `system` now waits for `java`: run of 6e11fa7 had java killed by OOM (7.7 GB of 8 GB, 37 containers) while the
+  compose stack ran on the other runner of the same host.
 - Files: `.github/workflows/ci.yml`, `docs/cicd/README.md`.
 - Next: watch the first green push run deploy.
