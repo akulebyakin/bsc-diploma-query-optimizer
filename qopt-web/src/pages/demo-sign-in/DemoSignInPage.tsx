@@ -6,6 +6,7 @@ import { paths } from '@/shared/config/routes';
 import { ERR } from '@/shared/config/messages';
 import { safeNextPath } from '@/shared/lib/safe-next';
 import { demoSignIn } from '@/mocks/identity';
+import { InfoTip } from '@/shared/ui';
 import styles from './DemoSignInPage.module.css';
 
 /**
@@ -46,10 +47,12 @@ export function DemoSignInPage() {
           <span className={styles.mark} aria-hidden="true" />
           <span>Query Optimizer</span>
         </div>
-        <h1 className={styles.title}>Demo sign-in</h1>
-        <p className={styles.lead}>
-          This page stands in for the company sign-in page (Keycloak), which the demo does not have.
-        </p>
+        <div className={styles.titleRow}>
+          <h1 className={styles.title}>Demo sign-in</h1>
+          <InfoTip label="About this page">
+            This page stands in for the company sign-in page (Keycloak), which the demo does not have.
+          </InfoTip>
+        </div>
         <div className={styles.card}>
           <SignInForm onSubmit={submit} />
         </div>

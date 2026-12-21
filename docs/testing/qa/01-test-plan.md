@@ -1,14 +1,8 @@
 # 01. Test plan
 
-Scope of this document: how the platform (the `qopt-*` modules and the SPA `qopt-web`) was tested for the EHU
-criterion "Qualitative or Quantitative Testing". It is not about the thesis experiments Exp.1-Exp.3
-(`docs/experiments/`), which measure the research effect; this plan tests the software that produces those
-measurements.
-
-Existing documents are linked, not repeated: test levels and tools in [`../strategy.md`](../strategy.md), commands in
-[`../README.md`](../README.md), the PetClinic system test in
-[`../e2e-petclinic-2026-11-27/README.md`](../e2e-petclinic-2026-11-27/README.md), load in
-[`../load/README.md`](../load/README.md).
+How the software was tested (not the thesis effect, Exp.1-3). Levels and tools: [`../strategy.md`](../strategy.md);
+commands: [`../README.md`](../README.md); PetClinic system test:
+[`../e2e-petclinic-2026-11-27/`](../e2e-petclinic-2026-11-27/README.md); load: [`../load/`](../load/README.md).
 
 ## 1. Framing: combined, with a quantitative focus
 
@@ -20,17 +14,15 @@ Existing documents are linked, not repeated: test levels and tools in [`../strat
 | Exploratory system test on PetClinic (2026-11-27) and the retest of its defects | qualitative | defects with evidence, screenshots | cycle 0 and 2 in [05](05-execution-report.md) |
 | Heuristic evaluation and walkthrough | qualitative | usability findings with evidence | [09](09-exploratory-and-heuristic.md) |
 
-The quantitative part carries the conclusions; the qualitative part explains defects and usability findings that the
-numbers do not show. Every number in this folder comes from a run of this session (commit and date in
-[05](05-execution-report.md)) or from a cited artifact (CI run id, commit, file).
+Numbers carry the conclusions; qualitative work explains what they do not show. Each number has a run (commit and
+date in [05](05-execution-report.md)) or a cited artifact.
 
-**Not done, and why** (also in [`CRITERIA_MAPPING.md`](CRITERIA_MAPPING.md)):
-- No usability test with participants and no SUS score: the sessions of UX specification section 9 have not taken
-  place. The placeholders there stay placeholders; nothing here replaces them.
-- No test on browsers other than Chromium; no screen-reader session (strategy section 11).
-- No load test on the production VM; the k6 numbers are from one local host.
-- The 2026-11-27 PetClinic scenario (D1-D3 with the scaled 900,000-row data) was not rerun in full; the retest of its
-  defects in cycle 2 uses the compose stack of the system test (section 6 of [05](05-execution-report.md)).
+| Not done | Why |
+|---|---|
+| Usability test with participants, SUS | sessions of UX spec section 9 not held yet |
+| Browsers other than Chromium, screen reader | strategy section 11 |
+| Load test on the production VM | k6 numbers are from one local host |
+| Full rerun of the PetClinic scenario (900,000 rows) | defects retested on the compose stack ([05](05-execution-report.md) section 6) |
 
 ## 2. Workflow
 
@@ -51,9 +43,8 @@ flowchart LR
     K -->|yes| L[Execution report and metrics<br/>05, 07; technical report]
 ```
 
-Cycle 0 is the recorded PetClinic run of 2026-11-27 (commit `00b68ef`); it found E2E-1 to E2E-7. Cycle 1 runs the whole
-suite on `main` as it is. Cycle 2 runs it again after the fixes of this branch and retests every open or newly fixed
-defect.
+Cycle 0 = PetClinic run of 2026-11-27 (`00b68ef`, found E2E-1..7); cycle 1 = `main` as is; cycle 2 = after fixes,
+with retests.
 
 ## 3. Scope
 
@@ -73,11 +64,10 @@ Out of scope: the thesis effect sizes (Exp.1-Exp.3), the deployment on Hetzner (
 assistant beyond its refusal rules (US3.4 is Should and off by default), US5.5 (Won't), US6.1 live view (not built).
 
 ## 4. Goals
-1. Show with numbers that every Must story and every NFR with an automated method has passing tests, and name the
-   ones that do not.
-2. Retest the seven defects of the PetClinic run and show whether each fix holds on `main`.
-3. Find new defects in the areas with the highest risk and record them with evidence.
-4. Measure the process: pass rate, defect density, leakage, run time, coverage, CI stability across cycles.
+1. Every Must story and automatable NFR has passing tests; the gaps are named.
+2. The seven PetClinic defects are retested on `main`.
+3. New defects in the highest-risk areas are found and recorded with evidence.
+4. The process is measured: pass rate, defect density, leakage, run time, coverage, CI stability.
 
 ## 5. Entry and exit criteria
 
@@ -103,9 +93,7 @@ Exit evaluation is in [05](05-execution-report.md) section 8.
 ## 6. Risk analysis
 
 Probability (P) and impact (I) on a 1-5 scale; score = P × I. P1: score ≥ 15 or impact 5 with P ≥ 2; P2: 9-14;
-P3: 5-8; P4: ≤ 4. Probability is a judgement from the defect history (strategy section 9, the PetClinic report) and
-code complexity, not a measurement; impact is judged against the thesis (a wrong verdict invalidates Exp.2 and Exp.3)
-and against users (a broken page blocks a scenario).
+P3: 5-8; P4: ≤ 4. P is a judgement from defect history and code complexity; I is judged against the thesis and users.
 
 | Id | Feature or quality | Failure mode | P | I | Score | Priority | Evidence behind P | Main mitigation |
 |---|---|---|---|---|---|---|---|---|
@@ -134,14 +122,11 @@ and against users (a broken page blocks a scenario).
 | P3 | main path | EP | third | regression suite only |
 | P4 | one case | none | last | regression suite only |
 
-The measured result of this prioritisation (defects per priority, cases per priority, time) is in
-[05](05-execution-report.md) section 7 and [07](07-metrics.md).
+Measured effect: [05](05-execution-report.md) section 7, [07](07-metrics.md).
 
 ## 7. Environment and roles
-- One machine: Apple M4, macOS 26.6.2, colima 0.10.3 (4 CPU, 8 GiB for Docker); details and versions in
-  [05](05-execution-report.md) section 2. CI: self-hosted runners `hetzner-ci`, `hetzner-ci-2` (ADR 0013).
-- Roles (AGENTS.md): the review role wrote the plan, cases and reports and ran the tests; the coding role made the
-  fixes. The owner reviews the pull request.
+Apple M4, macOS 26.6.2, colima 0.10.3 (4 CPU, 8 GiB); CI: `hetzner-ci`, `hetzner-ci-2`. Review role: plan, cases,
+runs, reports; coding role: fixes; owner: review.
 
 ## 8. Schedule (actual)
 | Date | Activity |

@@ -88,21 +88,24 @@ export function ConnectionPage() {
             </div>
             <CodeBlock label="Maven" code={maven(boot)} />
           </Card>
-          <Card title="2. Set the 4 settings">
+          <Card
+            title="2. Set the 4 settings"
+            info="The key is shown masked. Use the key you copied when the project was registered."
+          >
             <CodeBlock
               label="application.properties"
               code={`qopt.enabled=true\nqopt.token=${masked}\nqopt.collector-url=${window.location.origin}\nqopt.app-packages=org.springframework.samples.petclinic`}
             />
-            <p className={styles.muted}>
-              The key is shown masked. Use the key you copied when the project was registered.
-            </p>
           </Card>
           <Card title="3. Restart the application">
-            <p>Restart it as usual. No code changes are needed.</p>
+            <p>No code changes are needed.</p>
           </Card>
         </div>
         <div className={styles.side}>
-          <Card title="Status">
+          <Card
+            title="Status"
+            info="Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application."
+          >
             {connection.isPending ? (
               <SkeletonBlock lines={2} label="Checking the connection" />
             ) : connection.data?.state === 'WAITING' ? (
@@ -143,11 +146,6 @@ export function ConnectionPage() {
               </Button>
             ) : null}
           </Card>
-          <p className={styles.privacy}>
-            <Icon name="shield-check" />
-            Values inside queries (for example e-mail addresses) are replaced by ? before they leave your
-            application.
-          </p>
         </div>
       </div>
       <ConfirmDialog

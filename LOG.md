@@ -1945,6 +1945,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner runs 5 sessions (at least one tech lead); then fill section 9.7 from the workbook and record the design
   changes in section 10.
 
+## 2026-12-21 - review role (repository cleanup, part 1)
+- Done: at the owner's request ("less text, tables and diagrams instead") removed unused code (three Java methods,
+  three SPA functions, about 150 lines of CSS no component uses) and shortened the root README, CONTEXT, PLAN and
+  everything under `docs/testing/` (facts, numbers and evidence links kept; prose turned into tables and Mermaid
+  diagrams; generated and validator-checked tables untouched). Added a documentation rule to `AGENTS.md`.
+- Not shortened on purpose: ADRs, `LOG.md`, `docs/university/` transcriptions, recorded assistant dialogs.
+- Next: the other `docs/` sections and module READMEs, one pull request per section.
+
 ## 2026-12-21 - coding role (AI assistant colours in Dark)
 - Done: the assistant's gradient (banner, badge, "Explain" buttons, prompt chips) no longer turns pastel in Dark; it
   uses new fixed tokens `--color-ai-*` with white text, the same as Light. Gradient text keeps AA contrast in Dark with
@@ -1952,6 +1960,33 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/shared/styles/tokens.css`, `qopt-web/src/features/ask-assistant/ui/ai.module.css`,
   `docs/decisions/0055-*.md`, `docs/decisions/0051-*.md`, `LOG.md`.
 - Next: renew the visual snapshots of SCR-05/06 in Dark if they show the assistant.
+
+## 2026-12-21 - review role (repository cleanup, part 2: back end)
+- Done: shortened `docs/backend/` (deployment, implementation plan, criterion status, architecture, observability,
+  Keycloak): prose turned into tables, an observability flow diagram, stale statements corrected; section numbers kept
+  because code and workflows cite them.
+- Next: `docs/ux`, `docs/database`, `docs/api`, module READMEs, the remaining sections.
+
+## 2026-12-21 - review role (repository cleanup, part 3: UX)
+- Done: `docs/ux/` specification (scope, other screens, grid, prototype rules, usability method and metrics), `figma.md`
+  and the accessibility report turned from prose into tables; section numbers and IDs unchanged. The PDF export was
+  not regenerated (content unchanged).
+- Next: `docs/database`, `docs/api`, module READMEs, the remaining sections.
+
+## 2026-12-21 - review role (repository cleanup, part 4: database)
+- Done: `docs/database/` README, design, security and test data turned from prose into tables; stale facts fixed
+  (38 tables in 9 blocks, migrations V20-V25 added to the list in design section 8, reference data counts). Section
+  numbers and anchors unchanged; the generated data dictionary and the SQL scripts untouched.
+- Next: `docs/api`, module READMEs, the remaining sections.
+
+## 2026-12-21 - review role (repository cleanup, part 5: modules and other sections)
+- Done: READMEs of `qopt-replay`, `qopt-api`, `qopt-verdict`, `qopt-ingest`, `qopt-worker`; `docs/checks`,
+  `docs/api/strategy.md`, `docs/containerization` (metrics, containers), `docs/experiments/loop-closing`,
+  `docs/realtime`, `docs/ai-assistant/05-limitations.md` turned from prose into tables and diagrams (replay pipeline,
+  measurement protocol, verdict rules, ingest flow, image size chart). Stale statements fixed: `withImage` (removed
+  in part 1), `noSuggestionReason` always null, "no operation changes roles", 36 → 40 operations, "back end not
+  deployed", missing `assistant/` and `live/` packages. `docs/api` site build and the diagram check pass.
+- Next: the remaining sections (ai-assistant, frontend, requirements, bench, run-locally, knowledge, adaptive-ui).
 
 ## 2026-12-21 - coding role (profile page)
 - Done: at the owner's request a profile page (ADR 0056). `getProfile` (`GET /profile`) and `updateProfile`
@@ -1966,6 +2001,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   account menu, routes, mocks, icon sprite, `docs/decisions/0056-profile-page-and-own-name.md`.
 - Next: deploy with the next release.
 
+## 2026-12-21 - coding role (less text in the web interface)
+- Done: at the owner's request hints and explanations moved behind an "i" button (`InfoTip`, ADR 0058): field and
+  segmented-control hints, page purpose lines, Connection and Live ingest notes, privacy note, I-08, AI assistant
+  banner and panel intro, demo sign-in note. "Restart it as usual" shortened. Prompt chips of the assistant are 44 px
+  high on touch screens (the adaptive layout check of SCR-06 failed on main).
+- Files: `qopt-web/src/shared/ui/{InfoTip,Field,SegmentedControl,Layout}*`, pages and widgets that used the hints,
+  `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
+- Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
 
 ## 2026-12-21 - coding role (connection status)
 - Done: at the owner's request the platform shows whether an application is connected (ADR 0060). Collector sends an

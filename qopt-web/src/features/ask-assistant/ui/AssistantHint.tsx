@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Icon, IconButton } from '@/shared/ui';
+import { Button, Icon, IconButton, InfoTip } from '@/shared/ui';
 import { A } from '../model/messages';
 import { useAssistantAvailable } from '../model/available';
 import ai from './ai.module.css';
@@ -40,7 +40,7 @@ export function AssistantHint({ onExplainTop }: { onExplainTop?: () => void }) {
         <p className={ai.hintTitle} id="assistant-hint-title">
           <span className={ai.text}>{A.TITLE}</span> {A.HINT_TITLE}
         </p>
-        <p className={ai.hintBody}>{A.HINT}</p>
+        <InfoTip label="About the AI assistant">{A.HINT}</InfoTip>
       </div>
       <div className={ai.hintActions}>
         {onExplainTop ? (

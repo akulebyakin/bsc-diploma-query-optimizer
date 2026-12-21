@@ -1,7 +1,6 @@
 # Keycloak realm `qopt` (step B7, realm part)
 
-Realm configuration for ADR 0019 (sign-in through Keycloak via a backend for frontend, authorization in the platform
-database). The Spring Security side is in `qopt-api/.../security/` (section 5).
+Realm for ADR 0019: sign-in in Keycloak through a backend for frontend, authorization in the platform database.
 
 | File | Purpose |
 |---|---|
@@ -11,13 +10,11 @@ database). The Spring Security side is in `qopt-api/.../security/` (section 5).
 | `scripts/keycloak/check-realm.sh` | Starts the compose file with generated secrets, runs 82 checks, tears down. |
 
 ## 1. Version and sources
-- **Keycloak 26.8.2** (`keycloak/keycloak:26.8.2`, released 2026-11-05, pinned by digest `sha256:7e66a96e…38b3`;
-  newest release on 2026-11-25). Docker Hub mirror, because `quay.io` was not reachable.
-- The documentation site was not reachable either, so property names were verified against the pinned release:
-  `kc.sh start --help` (server options), `RealmRepresentation`/`ClientRepresentation` of
-  `@keycloak/keycloak-admin-client` 26.8.2 (realm and client fields), strings in the server jars (attribute keys,
-  policies, `argon2`, mapper ids), and `check-realm.sh` reading every setting back (section 6).
-- Status: verified against the running release, `UNVERIFIED` against the written 26.8 guides; compare once reachable.
+| Item | Value |
+|---|---|
+| Image | `keycloak/keycloak:26.8.2` (2026-11-05), pinned by digest `sha256:7e66a96e…38b3`; Docker Hub mirror |
+| Property names verified against | `kc.sh start --help`, `@keycloak/keycloak-admin-client` 26.8.2 representations, strings in the server jars, and `check-realm.sh` reading every setting back |
+| Not verified against | the written 26.8 guides (site unreachable) |
 
 ## 2. Clients
 
@@ -28,14 +25,13 @@ database). The Spring Security side is in `qopt-api/.../security/` (section 5).
 | `qopt-api-admin` | client credentials | `qopt-api` → Admin API (SCR-13, first administrator) | Only `manage-users` and `view-users`; default scope `kc-admin-api`. |
 | `grafana` | authorization code + PKCE `S256` | Grafana (ADR 0023) | Roles `grafana-admin`, `grafana-viewer` in the claim `grafana_roles`. |
 
-All clients are confidential and have `fullScopeAllowed: false`, so `qopt-api` receives no role claims; authorization
-stays in `user_role`.
+All clients are confidential with `fullScopeAllowed: false`: `qopt-api` gets no role claims; authorization stays in
+`user_role`.
 
-- **Admin API audience (finding).** In 26.8 a client-credentials token with the right roles still gets `401` from
-  `/admin/realms/qopt/...` without the Admin API audience. The built-in scope `kc-admin-api` adds it; no scope
-  parameter is needed in the request.
-- **Service-account roles.** The only entry in `users` is `service-account-qopt-api-admin`: a realm import can assign
-  roles to a service account only this way. It is not counted by `GET /users/count` (0 after import).
+| Finding | Detail |
+|---|---|
+| Admin API audience | in 26.8 a client-credentials token gets `401` from `/admin/realms/qopt/...` without it; built-in scope `kc-admin-api` adds it |
+| Service-account roles | the only entry in `users` is `service-account-qopt-api-admin` (a realm import can assign roles only this way); `GET /users/count` = 0 |
 
 ## 3. Realm settings
 
@@ -53,16 +49,13 @@ stays in `user_role`.
 | Display name, theme | "Query Optimizer", `qopt` | |
 
 ## 4. Secrets and configuration
-**Choice: placeholder substitution at start-up import** (not a `kcadm` init script). Keycloak replaces `${VAR}` in the
-realm file with environment variables on `--import-realm`. One file, no second process holding the admin password.
+**Choice:** Keycloak replaces `${VAR}` in the realm file on `--import-realm` (one file, no `kcadm` init process).
 
-- Every variable in `compose.keycloak.yml` is `${VAR:?}`, so compose refuses to start when one is unset instead of
-  importing a literal `${...}` secret. Keep `:?` in any other compose file.
-- The import runs only if the realm does not exist (`IGNORE_EXISTING`). Changing the environment later does **not**
-  change the realm: rotate secrets in the admin console or with `kcadm.sh`, then in the client service; in the demo,
-  drop the `keycloak` database and import again.
-- Do not export the realm back into the repository (masked secrets, generated ids). Edit `realm-qopt.json` by hand
-  and run the check.
+| Rule | Why |
+|---|---|
+| Every compose variable is `${VAR:?}` | compose refuses to start instead of importing a literal `${...}` |
+| Import only if the realm is missing (`IGNORE_EXISTING`) | env changes later do **not** change the realm: rotate in the admin console or `kcadm.sh`; in the demo drop the `keycloak` database |
+| Never export the realm back | masked secrets, generated ids; edit `realm-qopt.json` by hand and run the check |
 
 | Variable | Used for |
 |---|---|
@@ -77,26 +70,16 @@ realm file with environment variables on `--import-realm`. One file, no second p
 Generate secrets with `openssl rand -hex 32`. In production Coolify injects them (ADR 0025); `.env` is git-ignored.
 
 ## 5. How `qopt-api` uses the realm
-Code in `qopt-api/.../security/`, description in `qopt-api/README.md` (state of 2026-11-25).
+Code: `qopt-api/.../security/`; description: `qopt-api/README.md`.
 
-- **Browser (BFF).** Registration `keycloak`, client `qopt-api`, scope `openid,profile,email`. Spring Security 7.1.2
-  adds PKCE by default only for public clients, so `SecurityConfig` sets `OAuth2AuthorizationRequestCustomizers.withPkce()`
-  (`BrowserSignInIT` checks `S256` and a 43-character challenge). The ID token carries `sub`, `email`,
-  `email_verified`, `preferred_username`, no roles.
-- **Logout.** `OidcClientInitiatedLogoutSuccessHandler` with `{baseUrl}/` (must equal
-  `QOPT_API_POST_LOGOUT_REDIRECT_URI`). Back-channel logout is not enabled; `backchannel.logout.url` stays unset.
-- **Scripts (Bearer).** Resource server with the same issuer; only tokens with `azp = qopt-scripts` are accepted, a
-  `qopt-api-admin` token gets 401.
-- **Administration.** `keycloak-admin-client` with client `qopt-api-admin`: may list, create, update and disable
-  users, not read clients (403) or realm settings. Users it creates (first administrator) get `emailVerified: true`
-  and a temporary password.
-- **Two addresses (B12).** No OpenID discovery (`IdentityProviderConfig`, `OidcProperties`): authorization and
-  end-session endpoints use the browser address `QOPT_OIDC_ISSUER_URI`; token, JWK set and user-info calls go to
-  `QOPT_KEYCLOAK_URL` (e.g. `http://keycloak:8080` in compose). Tokens must carry the browser issuer as `iss`. In
-  production both may be the public address (empty `QOPT_KEYCLOAK_URL`).
-- **Tests.** `qopt-api/src/test/.../testsupport/IdentityProvider` starts `keycloak/keycloak:26.8.2` with this realm and
-  theme, `KC_HOSTNAME` on the unresolvable host `keycloak.invalid` and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`; only the
-  test browser maps that host, so every sign-in IT proves that the service never calls the browser address.
+| Use | How |
+|---|---|
+| Browser (BFF) | registration `keycloak`, client `qopt-api`, scope `openid,profile,email`; `SecurityConfig` adds PKCE (`withPkce()`, Spring adds it only for public clients; `BrowserSignInIT` checks `S256`). ID token: `sub`, `email`, `email_verified`, `preferred_username`, no roles |
+| Logout | `OidcClientInitiatedLogoutSuccessHandler` with `{baseUrl}/` (= `QOPT_API_POST_LOGOUT_REDIRECT_URI`); no back-channel logout |
+| Scripts (Bearer) | resource server, same issuer; only `azp = qopt-scripts` accepted (`qopt-api-admin` token → 401) |
+| Administration | `keycloak-admin-client` with `qopt-api-admin`: list, create, update, disable users; clients and realm settings → 403. Created users get `emailVerified: true` and a temporary password |
+| Two addresses (B12) | no discovery: authorization and end-session use the browser address `QOPT_OIDC_ISSUER_URI`; token, JWK set, user-info go to `QOPT_KEYCLOAK_URL` (e.g. `http://keycloak:8080`). `iss` = browser issuer. In production both may be public (empty `QOPT_KEYCLOAK_URL`) |
+| Tests | `testsupport/IdentityProvider` starts 26.8.2 with this realm and theme, `KC_HOSTNAME=keycloak.invalid`, `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`; only the test browser resolves that host, so each sign-in IT proves the service never calls the browser address |
 
 ## 6. Check (`scripts/keycloak/check-realm.sh`)
 Needs Docker with compose, `curl`, `jq`, `openssl`.
@@ -106,31 +89,28 @@ scripts/keycloak/check-realm.sh            # about 1 minute; exit 0 when all che
 KEEP=1 scripts/keycloak/check-realm.sh     # leave the containers running
 ```
 
-The 82 checks cover:
-- import and readiness (`/health/ready` on management port 9000, not published);
-- client-credentials tokens of `qopt-scripts` and `qopt-api-admin` (issuer, `azp`, exact roles, Admin API audience,
-  allowed and refused calls); wrong and literal-placeholder secrets refused; no client credentials for `qopt-api`;
-- every setting of sections 2 and 3 read back; each secret equals its environment value; zero users after import;
-- password policy on a throwaway user (length, user name, history, stored as `argon2`);
-- authorization requests without PKCE or with an unknown redirect refused; login page title, theme, reset link, no
-  registration link; full PKCE sign-in, wrong verifier refused, tokens without roles; Grafana role claim;
-- brute force: four wrong passwords do not lock, the fifth does, then the correct password is refused.
+| Area of the 82 checks | What |
+|---|---|
+| Start | import, `/health/ready` on management port 9000 |
+| Client credentials | `qopt-scripts`, `qopt-api-admin` tokens: issuer, `azp`, roles, Admin API audience, allowed and refused calls; wrong or placeholder secrets refused; none for `qopt-api` |
+| Settings | every setting of sections 2 and 3 read back; secrets equal their env values; zero users |
+| Password policy | throwaway user: length, user name, history, stored as `argon2` |
+| Browser flow | no PKCE or unknown redirect refused; theme, reset link, no registration; full PKCE sign-in; wrong verifier refused; Grafana role claim |
+| Brute force | 4 wrong passwords do not lock, the 5th does, then the right password is refused |
 
-**Result on 2026-11-25:** five consecutive runs on fresh stacks, all 82 checks passed; healthy 26-32 s after start;
-about 650-700 MiB memory of the 1 GiB limit (ADR 0019 estimated 0.7 GB).
+**Result 2026-11-25:** 5 runs on fresh stacks, 82/82 passed; healthy after 26-32 s; 650-700 MiB of the 1 GiB limit.
 
 ## 7. Login theme
-`deploy/keycloak/themes/qopt/login/`: parent `keycloak.v2` (templates unchanged) plus `css/qopt.css` with the colours of
-`qopt-web/src/shared/styles/tokens.css` (Light and Dark), the Geist font (OFL), the SPA's radii and focus ring, and the
-product name instead of the Keycloak logo. Change `tokens.css` and `qopt.css` together. Screenshots:
-`docs/backend/keycloak/login-{light,dark,phone}.png`.
-
-Theme changes need a **new** container: Keycloak caches gzip copies in `data/tmp`, which survive a restart.
+`deploy/keycloak/themes/qopt/login/`: parent `keycloak.v2` + `css/qopt.css` with the colours of
+`qopt-web/src/shared/styles/tokens.css` (Light, Dark), Geist font, SPA radii and focus ring. Change both files
+together. Screenshots: `docs/backend/keycloak/login-{light,dark,phone}.png`. Theme changes need a **new** container
+(gzip copies in `data/tmp` survive a restart).
 
 ## 8. Open points
-- **SMTP:** reset password is on, but no mail server is configured; add `smtpServer`, then consider verify e-mail.
-- **Optimized start:** build a custom image with `kc.sh build` and run `start --optimized` (saves a few seconds).
-- **Direct exposure:** `KC_PROXY_HEADERS=xforwarded` trusts `X-Forwarded-*`, so Keycloak must be reachable only
-  through Traefik (port bound to 127.0.0.1).
-- **Bootstrap administrator:** replace it with a permanent administrator and delete it.
-- **Throwaway database:** the check uses PostgreSQL 17.12, the platform stack 18.0.
+| Item | Next step |
+|---|---|
+| SMTP | reset password is on but no mail server: add `smtpServer`, then consider verify e-mail |
+| Optimized start | custom image with `kc.sh build`, `start --optimized` |
+| Direct exposure | `KC_PROXY_HEADERS=xforwarded`: Keycloak must be reachable only through Traefik (127.0.0.1) |
+| Bootstrap administrator | replace with a permanent administrator, delete it |
+| Check database | the check uses PostgreSQL 17.12, the platform 18.0 |

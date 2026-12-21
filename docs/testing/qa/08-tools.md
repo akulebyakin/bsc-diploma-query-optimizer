@@ -1,8 +1,6 @@
 # 08. Tools
 
-Purpose, version, configuration and the reason for each tool. Versions are those pinned in the repository or
-recorded in the run of [05](05-execution-report.md) section 2. The professional API tool of the criterion is Postman
-with its command-line runner Newman (section 2).
+Purpose, version and reason per tool (versions as pinned or as in [05](05-execution-report.md) §2). The criterion's professional API tool is Postman/Newman (section 2).
 
 ## 1. Tools of the automated suites
 
@@ -23,14 +21,10 @@ with its command-line runner Newman (section 2).
 
 ## 2. Postman and Newman (API test)
 
-**Purpose.** A black-box test of the HTTP API of `qopt-api` and `qopt-ingest` on the real compose stack (Keycloak,
-PostgreSQL, Kafka, the worker), from the outside, as a script client or the collector sees it. It complements the
-in-process API tests (`*ApiIT` with MockMvc), which do not pass through the reverse proxy, the Keycloak token and the
-asynchronous worker, and the Playwright system test, which drives the browser. It also carries the API part of the
-retest of E2E-1, E2E-3 and E2E-6.
-
-**Version.** Newman 6.2.1 (run through `npx`, version pinned in `run-newman.sh`); collection format Postman v2.1, so
-the collection opens in the Postman application as well.
+| | |
+|---|---|
+| Purpose | black-box test of `qopt-api` and `qopt-ingest` on the real stack (proxy, Keycloak token, async worker), which `*ApiIT` (MockMvc) does not pass through; API part of the E2E-1/3/6 retest |
+| Version | Newman 6.2.1 (`npx`, pinned in `run-newman.sh`); Postman v2.1 format |
 
 **Files.**
 
@@ -43,30 +37,18 @@ the collection opens in the Postman application as well.
 | [`scripts/testing/api/newman-summary.py`](../../../scripts/testing/api/newman-summary.py) | reduces the Newman report to counts and assertion results; no headers, bodies or tokens |
 | `metrics/newman-cycle-<N>.json` | the summaries of the runs ([metrics/](metrics/)) |
 
-**Authentication.** As `scripts/testing/load/lib.js`: a client-credentials token of the Keycloak client
-`qopt-scripts` (its platform account has the roles DEVELOPER and DBA, ADR 0037), fetched by the collection's
-pre-request script and renewed after 240 s; the ingest requests use the project key as Bearer token. No secret is in
-the repository: the runner generates them per run (`scripts/docker/generate-env.sh`) in a private temporary folder.
-
-**What it checks.** Expected results are taken from `docs/api/openapi.yaml` (status, media type
-`application/problem+json`, `code` of the `Problem` body, required fields) and the ADRs: 401 and 403 rules (decision
-table of [04](04-test-design.md) 3.1), 404 and 422 answers, paging boundaries, ingest refusals, the analysis of the
-PetClinic batches, the N+1 suggestion written by the worker (E2E-1), one index suggestion for both owner scans (E2E-6),
-a verification that ends DONE although the last recorded search had another parameter shape (E2E-3), the verdict
-recomputed from the result's own interval (ADR 0006), the 409 answers of a second start and of cancelling a finished
-job, and 400, 405, 406, 415.
+| | |
+|---|---|
+| Authentication | client-credentials token of `qopt-scripts` (DEVELOPER + DBA, ADR 0037), renewed after 240 s; project key for ingest; secrets generated per run |
+| Checks (from `openapi.yaml` and ADRs) | status, `application/problem+json`, `code`, required fields; 401/403 table ([04](04-test-design.md) 3.1); 404, 422; paging boundaries; ingest refusals; worker-written N+1 suggestion (E2E-1); one index for both owner scans (E2E-6); DONE despite another last shape (E2E-3); verdict recomputed (ADR 0006); 409 on second start and cancelling a finished job; 400, 405, 406, 415 |
 
 **Run.**
 ```bash
 scripts/docker/build-images.sh
 CYCLE=2 scripts/testing/api/run-newman.sh
 ```
-Needs Docker, `jq`, `curl`, Node.js (for `npx newman`). `KEEP=1` leaves the stack running (used for the UI retest,
-[`evidence/cycle-2/retest/`](evidence/cycle-2/retest/)). On macOS with colima the database copy is written into a
-folder of the Docker host, because a folder under `$HOME` is not readable by the services (DEF-25).
-
-**Limits.** One iteration with one data set; the collection asserts behaviour, not performance (response times are
-recorded, not judged). It uses the script client, so the browser session flows (CSRF, cookies) stay with the
+Needs Docker, `jq`, `curl`, Node.js. `KEEP=1` leaves the stack running (UI retest). On colima the copy is written
+on the Docker host (DEF-25). Limits: one data set; behaviour, not performance; browser session flows stay with the
 Playwright system test.
 
 ## 3. Tools added for the evidence

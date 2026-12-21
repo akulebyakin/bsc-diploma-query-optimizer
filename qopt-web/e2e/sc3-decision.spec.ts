@@ -56,7 +56,11 @@ test('SC3: an inconclusive result cannot be accepted (I-08)', async ({ page }) =
   const result = new VerificationPage(page);
   await expect(result.resultHeading).toBeVisible();
   await expect(result.accept).toBeDisabled();
-  await expect(page.getByText('Only suggestions with the verdict "Improves" can be accepted.')).toBeVisible();
+  const decision = page.getByRole('region', { name: 'Decision' });
+  await decision.getByRole('button', { name: 'More information' }).click();
+  await expect(decision.getByRole('note')).toHaveText(
+    'Only suggestions with the verdict "Improves" can be accepted.',
+  );
   await expect(page.getByRole('link', { name: 'Verify again with more runs' })).toBeVisible();
 });
 

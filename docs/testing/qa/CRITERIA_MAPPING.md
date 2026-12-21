@@ -1,13 +1,7 @@
 # Criterion mapping: "Qualitative or Quantitative Testing"
 
-Declared in the criterion → where it is implemented → how to check. Status: **done**, **partial** (what is missing
-is named), **not done**. Paths are relative to this folder unless they start at the repository root. The criterion
-sheet itself is not in the repository; the item texts are shortened.
-
-- State of the repository on 2026-12-07 (merge, CI, deployment): [README.md](README.md) "Status".
-- The diploma application (`docs/university/diploma-application.md`, group 5) describes an experimental evaluation
-  against baselines. That is the thesis evaluation (Exp.1-Exp.3, `docs/experiments/`); this package shows how the
-  platform itself was tested.
+Criterion item → where → how to check. Status: **done**, **partial** (gap named), **not done**. Item texts shortened;
+repository state: [README.md](README.md) "Status". The thesis evaluation against baselines (Exp.1-3) is separate.
 
 ## Minimum level
 
