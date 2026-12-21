@@ -1,4 +1,4 @@
-# ADR 0055: Explanations behind an "i" button
+# ADR 0058: Explanations behind an "i" button
 
 - Status: accepted
 - Date: 2026-12-21

@@ -1950,15 +1950,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   uses new fixed tokens `--color-ai-*` with white text, the same as Light. Gradient text keeps AA contrast in Dark with
   brighter shades of the same hues. ADR 0055 amends ADR 0051.
 - Files: `qopt-web/src/shared/styles/tokens.css`, `qopt-web/src/features/ask-assistant/ui/ai.module.css`,
-  `docs/decisions/0055-*.md`, `docs/decisions/0051-*.md`, `LOG.md`.
+  `docs/decisions/0058-*.md`, `docs/decisions/0051-*.md`, `LOG.md`.
 - Next: renew the visual snapshots of SCR-05/06 in Dark if they show the assistant.
 
 ## 2026-12-21 - coding role (less text in the web interface)
-- Done: at the owner's request hints and explanations moved behind an "i" button (`InfoTip`, ADR 0055): field and
+- Done: at the owner's request hints and explanations moved behind an "i" button (`InfoTip`, ADR 0058): field and
   segmented-control hints, page purpose lines, Connection and Live ingest notes, privacy note, I-08, AI assistant
   banner and panel intro, demo sign-in note. "Restart it as usual" shortened. Prompt chips of the assistant are 44 px
   high on touch screens (the adaptive layout check of SCR-06 failed on main).
 - Files: `qopt-web/src/shared/ui/{InfoTip,Field,SegmentedControl,Layout}*`, pages and widgets that used the hints,
-  `e2e/sc3-decision.spec.ts`, `docs/decisions/0055-*.md`, `LOG.md`.
+  `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
 - Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
 
