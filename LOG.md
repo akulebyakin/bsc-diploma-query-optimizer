@@ -1987,3 +1987,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   in part 1), `noSuggestionReason` always null, "no operation changes roles", 36 → 40 operations, "back end not
   deployed", missing `assistant/` and `live/` packages. `docs/api` site build and the diagram check pass.
 - Next: the remaining sections (ai-assistant, frontend, requirements, bench, run-locally, knowledge, adaptive-ui).
+
+## 2026-12-21 - coding role (profile page)
+- Done: at the owner's request a profile page (ADR 0056). `getProfile` (`GET /profile`) and `updateProfile`
+  (`PATCH /profile`) for every role (action `MANAGE_OWN_PROFILE`); the new name is stored in `user_account` and then
+  set on the linked Keycloak user, best effort. The SPA has "Profile" in the account menu (`/profile`): editable full
+  name, read-only e-mail, roles and last sign-in; the menu shows the new initials after a change. No migration (V14
+  already grants `svc_api` UPDATE on `full_name`). E-mail and password changes stay with the administrator/Keycloak.
+- Files: `qopt-api/.../user/{service/OwnProfile,service/ProfileView,web/ProfileController,web/dto/Profile*}.java`,
+  `UserAccountEntity`, `UserAccountRepository`, `KeycloakAdminClient`, `Action`, tests (`ProfileApiIT`,
+  `OwnProfileTest`, `ApiExamplesIT`, `ActionTest`, `AccessProbeController`, `OpenApiContractIT`), `docs/api/`
+  (contract, examples, CHANGELOG, roles table), `qopt-web/src/features/edit-profile/`, `qopt-web/src/pages/profile/`,
+  account menu, routes, mocks, icon sprite, `docs/decisions/0056-profile-page-and-own-name.md`.
+- Next: deploy with the next release.
+

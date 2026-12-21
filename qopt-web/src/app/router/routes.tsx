@@ -104,6 +104,10 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        path: 'profile',
+        lazy: () => import('@/pages/profile').then((m) => ({ Component: m.ProfilePage })),
+      },
+      {
         path: 'settings/display',
         lazy: () => import('@/pages/display-settings').then((m) => ({ Component: m.DisplaySettingsPage })),
       },

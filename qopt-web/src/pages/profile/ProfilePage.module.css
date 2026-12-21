@@ -1,0 +1,44 @@
+.cards {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  max-width: 40rem;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  margin: 0;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--spacing-8);
+}
+
+.facts dt {
+  color: var(--color-text-secondary);
+}
+
+.facts dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts small {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+@container (width < 26rem) {
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-4);
+  }
+}

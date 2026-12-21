@@ -102,6 +102,16 @@ const cases: Case[] = [
   // session
   { operationId: 'getSession', path: '/session', as: null, status: 204 },
   { operationId: 'getSession', path: '/session', as: 'developer', status: 200 },
+  { operationId: 'getProfile', path: '/profile', as: 'developer', status: 200 },
+  { operationId: 'getProfile', path: '/profile', as: null, status: 401 },
+  {
+    operationId: 'updateProfile',
+    path: '/profile',
+    as: 'developer',
+    body: { fullName: 'Denis Dvorak' },
+    status: 200,
+  },
+  { operationId: 'updateProfile', path: '/profile', as: 'developer', body: { fullName: ' ' }, status: 422 },
   // projects
   { operationId: 'listProjects', path: '/projects', as: 'developer', status: 200 },
   { operationId: 'listProjects', path: '/projects', as: null, status: 401 },

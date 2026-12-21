@@ -523,6 +523,22 @@ class ApiExamplesIT extends AbstractApiIT {
                 delete(settings + "/primary").with(asAdmin()).with(SignedIn.csrfToken()));
     }
 
+    /** Last, because the developer's new name would change the examples of earlier methods. */
+    @Test
+    @Order(21)
+    void profile() throws Exception {
+        capture("getProfile", "200", "200-profile", "A developer's own account; name and e-mail are not masked",
+                get("/api/v1/profile").with(asDeveloper()));
+        String rename = request("updateProfile", "request-rename", "A new full name",
+                Map.of("fullName", "Denis Dvorak"));
+        capture("updateProfile", "200", "200-renamed", "The name is changed",
+                patch("/api/v1/profile").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(rename));
+        capture("updateProfile", "422", "422-blank-name", "The name is blank",
+                patch("/api/v1/profile").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fullName\":\" \"}"));
+    }
+
     @Test
     @Order(20)
     void handWrittenExamplesValidate() throws Exception {
