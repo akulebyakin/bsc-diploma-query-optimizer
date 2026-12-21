@@ -1966,3 +1966,18 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   account menu, routes, mocks, icon sprite, `docs/decisions/0056-profile-page-and-own-name.md`.
 - Next: deploy with the next release.
 
+
+## 2026-12-21 - coding role (mapping report and mapping checks)
+- Done: ADR 0057. The starters scan the JPA/Hibernate mapping once after start and send a `MappingReport`
+  (`/api/v1/ingest/mappings`, V26 `mapping_report`). The worker adds a fourth check kind, `MappingCheck`: new problem
+  types `EAGER_FETCH`, `IN_MEMORY_PAGINATION`, `OPEN_SESSION_IN_VIEW`; batching settings, IDENTITY ids and unpooled
+  sequences become `cause` facts on C05/C06. A finding needs trace evidence, not the mapping alone. Fix check "S"
+  (restart, new report, finding gone) documented in `docs/checks/README.md` section 2a.
+- Files: `qopt-protocol` (`MappingReport`, `Protocol`), `qopt-collector-core` (`MappingScanner`, `Collector`,
+  `JsonWriter`, `HttpBatchTransport`), both starters (`QoptMappingReporter`, auto-configuration, property
+  `qopt.mapping-report`), `qopt-migrate` V26, `qopt-ingest` (endpoint, validator, repository), `qopt-worker`
+  (`checks/*Mapping*`, `EagerFetchCheck`, `InMemoryPaginationCheck`, `OpenSessionInViewCheck`, `MappingCauses`),
+  reference data, API contract and examples, `qopt-web` labels, assistant prompt, `docs/database`, `docs/checks`,
+  `docs/decisions/0057-*.md`.
+- Next: re-trace before/after counts as a fix check ("T"); write replay in a rolled-back transaction ("W", amends
+  ADR 0032).
