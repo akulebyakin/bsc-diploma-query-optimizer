@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { roleNames, useCurrentUser, useSignOut } from '@/entities/session';
+import { startTour } from '@/features/product-tour';
 import { ThemeSwitch } from '@/features/switch-theme';
 import { useEscape } from '@/shared/lib/use-escape';
 import { paths } from '@/shared/config/routes';
@@ -7,7 +8,7 @@ import { cx } from '@/shared/lib/cx';
 import { Button, ButtonLink } from '@/shared/ui';
 import styles from './AccountMenu.module.css';
 
-/** Account menu: masked name, roles, theme, "Profile" (ADR 0056), "Display settings" (SCR-16), "Sign out" (3.4). */
+/** Account menu: name, roles, theme, "Profile" (ADR 0056), "Display settings" (SCR-16), the tour (ADR 0057), "Sign out" (3.4). */
 interface AccountMenuProps {
   /** "up" at the bottom of the sidebar, "down" in the top bar of phones. */
   placement?: 'up' | 'down';
@@ -47,6 +48,7 @@ export function AccountMenu({ placement = 'up', compact = false }: AccountMenuPr
   return (
     <div
       ref={root}
+      data-tour="account"
       className={cx(styles.account, compact && styles.compact, placement === 'down' && styles.down)}
     >
       {open ? (
@@ -63,6 +65,16 @@ export function AccountMenu({ placement = 'up', compact = false }: AccountMenuPr
           >
             Display settings
           </ButtonLink>
+          <Button
+            icon="circle-help"
+            variant="ghost"
+            onClick={() => {
+              setOpen(false);
+              startTour();
+            }}
+          >
+            Take the tour
+          </Button>
           <Button icon="log-out" block loading={signOut.isPending} onClick={() => signOut.mutate()}>
             Sign out
           </Button>
