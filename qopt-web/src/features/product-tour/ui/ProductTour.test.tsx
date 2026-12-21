@@ -23,7 +23,9 @@ describe('ProductTour (ADR 0057)', () => {
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
     await user.click(within(dialog).getByRole('link', { name: 'Open connection steps' }));
     await waitFor(() => expect(window.location.pathname).toBe('/projects/1/settings/connection'));
-    expect(screen.queryByRole('dialog', { name: /Connect your project/ })).not.toBeInTheDocument();
+    // The tour goes on over the connection page with the remaining step.
+    expect(await within(dialog).findByRole('heading', { name: 'Your account' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Finish' }));
     expect(JSON.parse(localStorage.getItem(TOUR_STORAGE_KEY)!)).toEqual([1]);
   });
 

@@ -20,8 +20,8 @@ not say "connect". The interface itself is approved (D19, D20, D23) and must kee
 ## Decision
 An own coach-mark tour (`qopt-web/src/features/product-tour`), mounted once in the signed-in layout:
 - It opens by itself 0.4 s after the first signed-in page, once per user and browser (`localStorage`
-  `qopt.tour.seen`, a list of user ids). "Skip tour", Esc, "Finish" and the link of the connection step all mark it
-  seen. The account menu has "Take the tour" to open it again. Not opened by itself on a watch (I-11).
+  `qopt.tour.seen`, a list of user ids). "Skip tour", Esc and "Finish" mark it seen; the link of the connection step
+  opens SCR-04 and the tour goes on over it with the remaining steps. The account menu has "Take the tour" to open it again. Not opened by itself on a watch (I-11).
 - Steps: welcome; project switcher; Problems; Suggestions; Verifications; "Connect your project" on Project settings
   with the three connection steps and a link to SCR-04 (to the project list for an administrator without projects);
   Administration for an administrator; the account menu. 7 steps, 8 for an administrator.
