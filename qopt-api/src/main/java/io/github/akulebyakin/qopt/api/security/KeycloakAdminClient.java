@@ -83,6 +83,17 @@ public class KeycloakAdminClient implements DisposableBean {
         }
     }
 
+    /** Sets the given and family name of a user (own profile, ADR 0056); e-mail and user name stay. */
+    public void setName(UUID userId, String firstName, String lastName) {
+        call(() -> {
+            // the whole representation is sent back, so that the user profile keeps every other attribute
+            UserRepresentation representation = users().get(userId.toString()).toRepresentation();
+            representation.setFirstName(firstName);
+            representation.setLastName(lastName);
+            users().get(userId.toString()).update(representation);
+        });
+    }
+
     /** Enables or disables a user (deactivation, SCR-13). */
     public void setEnabled(UUID userId, boolean enabled) {
         UserRepresentation representation = new UserRepresentation();
