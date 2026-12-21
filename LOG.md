@@ -1978,3 +1978,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (38 tables in 9 blocks, migrations V20-V25 added to the list in design section 8, reference data counts). Section
   numbers and anchors unchanged; the generated data dictionary and the SQL scripts untouched.
 - Next: `docs/api`, module READMEs, the remaining sections.
+
+## 2026-12-21 - review role (repository cleanup, part 5: modules and other sections)
+- Done: READMEs of `qopt-replay`, `qopt-api`, `qopt-verdict`, `qopt-ingest`, `qopt-worker`; `docs/checks`,
+  `docs/api/strategy.md`, `docs/containerization` (metrics, containers), `docs/experiments/loop-closing`,
+  `docs/realtime`, `docs/ai-assistant/05-limitations.md` turned from prose into tables and diagrams (replay pipeline,
+  measurement protocol, verdict rules, ingest flow, image size chart). Stale statements fixed: `withImage` (removed
+  in part 1), `noSuggestionReason` always null, "no operation changes roles", 36 → 40 operations, "back end not
+  deployed", missing `assistant/` and `live/` packages. `docs/api` site build and the diagram check pass.
+- Next: the remaining sections (ai-assistant, frontend, requirements, bench, run-locally, knowledge, adaptive-ui).

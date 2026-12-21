@@ -126,7 +126,7 @@ Idle web container: 5.1 MiB. Java services: section 10.
   internal calls to `http://keycloak:8080` work while the issuer stays the browser address. So `qopt-api` uses no
   discovery ([`keycloak.md`](keycloak.md) §5).
 
-| Variable | Local | Production |
+  | Variable | Local | Production |
   |---|---|---|
   | `QOPT_OIDC_ISSUER_URI` | `http://localhost:8180/realms/qopt` | `https://${QOPT_KEYCLOAK_DOMAIN}/realms/qopt` |
   | `QOPT_KEYCLOAK_URL` | `http://keycloak:8080` | same |

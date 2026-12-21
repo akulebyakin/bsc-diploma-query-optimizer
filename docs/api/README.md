@@ -17,11 +17,11 @@ load on a copy of the database. This folder documents its HTTP API.
 | Look up an operation, a field or a status code | [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1); Swagger UI at `/swagger-ui.html` of `qopt-api` |
 
 The same pages as a site (navigation, search, rendered reference, diagrams): `npm ci && npm run site:build` in
-`docs/api`, then `npm run site:preview`; published by the Pages workflow under `/docs/` or to Cloudflare Pages
-([strategy](strategy.md), section 3). Swagger UI: `/swagger-ui.html` of `qopt-api` (signed-in users).
+`docs/api`, then `npm run site:preview`; Cloudflare Pages with `npm run deploy:cloudflare` ([strategy](strategy.md),
+section 3). Swagger UI: https://qopt.kulebiakin.com/swagger-ui.html (signed-in users).
 
 ## Contents
-- [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 36 operations.
+- [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 40 operations.
 - [`guides/`](guides/) - [overview](guides/overview.md), [getting started](guides/getting-started.md),
   [tutorial](guides/tutorial-verify-a-suggestion.md), [authentication and authorization](guides/authentication.md).
 - [`reference/`](reference/) - topic pages ([errors](reference/errors.md), [pagination](reference/pagination.md),
