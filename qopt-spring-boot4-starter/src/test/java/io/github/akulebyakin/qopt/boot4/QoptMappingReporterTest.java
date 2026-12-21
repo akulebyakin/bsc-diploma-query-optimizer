@@ -17,7 +17,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 
-/** ADR 0057: the mapping report of a Spring Boot JPA application (H2, no Docker). */
+/** ADR 0059: the mapping report of a Spring Boot JPA application (H2, no Docker). */
 class QoptMappingReporterTest {
 
     private static final String[] VALID = {

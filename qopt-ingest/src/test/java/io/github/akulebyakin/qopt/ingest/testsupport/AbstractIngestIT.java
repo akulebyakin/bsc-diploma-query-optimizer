@@ -183,7 +183,7 @@ public abstract class AbstractIngestIT {
         return send(request.build());
     }
 
-    /** {@code POST} of a mapping report (ADR 0057) with an optional key. */
+    /** {@code POST} of a mapping report (ADR 0059) with an optional key. */
     protected HttpResponse<String> postMapping(String key, String body) {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + Protocol.MAPPING_PATH))
                 .timeout(Duration.ofSeconds(30))

@@ -24,7 +24,7 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `AssistantModelTestResult`. The key is write-only. A saved primary switches the assistant on, so `getAssistant` and
   the other assistant operations may answer although `QOPT_ASSISTANT_CHAT_ENABLED` is false. Added before 0.10.0
   was released.
-- Mapping checks (ADR 0057): `ProblemType` gains `EAGER_FETCH`, `IN_MEMORY_PAGINATION` and
+- Mapping checks (ADR 0059): `ProblemType` gains `EAGER_FETCH`, `IN_MEMORY_PAGINATION` and
   `OPEN_SESSION_IN_VIEW`, found from the JPA mapping the collector reports; their evidence is in `facts`. A client
   with an exhaustive switch over `ProblemType` must handle them. Added before 0.10.0 was released.
 - Profile page (ADR 0056), every role: `getProfile` (`GET /profile`) returns the own account with name and e-mail

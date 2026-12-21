@@ -13,7 +13,7 @@ import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.Fingerprint
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 
 /**
- * Names the cause of a trace finding from the mapping report (ADR 0057): which entity, generator or setting makes
+ * Names the cause of a trace finding from the mapping report (ADR 0059): which entity, generator or setting makes
  * writes go one by one (C05, with C10 {@code IDENTITY_BLOCKS_BATCHING} as its cause) or sequence calls go one per row
  * (C06). The finding keeps its type; facts are added before the advice, and the advice names the entity.
  */

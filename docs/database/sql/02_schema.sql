@@ -155,7 +155,7 @@ CREATE TABLE ingest_batch (
 CREATE INDEX ingest_batch_project_received_idx ON ingest_batch (project_id, received_at);
 COMMENT ON TABLE ingest_batch IS 'One HTTP request of the collector with a batch of statements';
 
--- ADR 0057: JPA mapping of the application, sent once after start; the worker reads the newest per project
+-- ADR 0059: JPA mapping of the application, sent once after start; the worker reads the newest per project
 CREATE TABLE mapping_report (
     id                bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id        bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
@@ -169,7 +169,7 @@ CREATE TABLE mapping_report (
 );
 CREATE INDEX mapping_report_project_received_idx ON mapping_report (project_id, received_at);
 COMMENT ON TABLE mapping_report IS
-    'JPA mapping and selected Hibernate settings of an application, sent by the collector after start (ADR 0057)';
+    'JPA mapping and selected Hibernate settings of an application, sent by the collector after start (ADR 0059)';
 COMMENT ON COLUMN mapping_report.report IS 'The MappingReport of qopt-protocol as received; names and settings only';
 
 CREATE TABLE endpoint (

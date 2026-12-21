@@ -32,7 +32,7 @@ least 5 working days before the pre-defense.
 | CI/CD, containerization | green `ci`, deploy pipeline, image scans | - |
 | AI assistant (`docs/ai-assistant/`) | real model in production, fallback vendor, models set in the UI (ADR 0054) | k6 with 10 users; forced provider failure; screenshots |
 | Real-time (`docs/realtime/`) | live ingest over SSE, measured locally | latency through production TLS; stop `qopt-live-demo` |
-| Checks (`docs/checks/`) | C03-C09 built (PR 295); mapping checks C10, C15, C17 and A01 (ADR 0057) | fix checks T and W; rest of batch 2; defense scenario run |
+| Checks (`docs/checks/`) | C03-C09 built (PR 295); mapping checks C10, C15, C17 and A01 (ADR 0059) | fix checks T and W; rest of batch 2; defense scenario run |
 
 ## Open tasks
 ### Research (thesis)
@@ -49,7 +49,7 @@ least 5 working days before the pre-defense.
 - [ ] Assistant (Could): summarize long conversations, SSE streaming
 
 ### Owner
-- [ ] Accept or change ADR 0047 (real-time) and ADR 0050 (checks) and ADR 0057 (mapping report)
+- [ ] Accept or change ADR 0047 (real-time) and ADR 0050 (checks) and ADR 0059 (mapping report)
 - [ ] Decide on UX-06 and DEF-24 (`docs/testing/qa/06-defect-log.md`)
 - [ ] Rotate the Coolify API token; Keycloak `master` administrator; Telegram bot token
 - [ ] Decide whether the repository stays public

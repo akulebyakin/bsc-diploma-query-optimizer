@@ -53,7 +53,7 @@ public final class Collector implements AutoCloseable {
     }
 
     /**
-     * Creates a collector with custom transports for batches and for the mapping report (ADR 0057) and starts its
+     * Creates a collector with custom transports for batches and for the mapping report (ADR 0059) and starts its
      * sender thread.
      */
     public static Collector start(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport) {
@@ -90,7 +90,7 @@ public final class Collector implements AutoCloseable {
     }
 
     /**
-     * Sends the mapping report of the application once (ADR 0057) on a daemon thread, so that a slow or unreachable
+     * Sends the mapping report of the application once (ADR 0059) on a daemon thread, so that a slow or unreachable
      * platform never delays the application. A failure is counted as an internal error and not retried.
      */
     public void reportMapping(MappingReport report) {

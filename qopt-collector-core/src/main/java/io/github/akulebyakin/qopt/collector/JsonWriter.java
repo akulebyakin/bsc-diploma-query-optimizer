@@ -42,7 +42,7 @@ public final class JsonWriter {
         return sb.toString();
     }
 
-    /** The mapping report (ADR 0057); same rules as a batch: record component names, nulls written as null. */
+    /** The mapping report (ADR 0059); same rules as a batch: record component names, nulls written as null. */
     public static String write(MappingReport report) {
         StringBuilder sb = new StringBuilder(512 + report.associations().size() * 160);
         sb.append('{');

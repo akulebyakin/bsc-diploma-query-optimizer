@@ -1,4 +1,4 @@
--- ADR 0057: the collector sends the JPA mapping of the application once after start (entities, tables, id
+-- ADR 0059: the collector sends the JPA mapping of the application once after start (entities, tables, id
 -- generators, fetch of associations, selected Hibernate settings, Open Session in View). The worker reads the newest
 -- report of a project in every analysis and links it to the trace (mapping checks, docs/checks/README.md).
 -- Security checklist (docs/database/security.md section 3):
@@ -22,7 +22,7 @@ CREATE TABLE mapping_report (
 );
 CREATE INDEX mapping_report_project_received_idx ON mapping_report (project_id, received_at);
 COMMENT ON TABLE mapping_report IS
-    'JPA mapping and selected Hibernate settings of an application, sent by the collector after start (ADR 0057)';
+    'JPA mapping and selected Hibernate settings of an application, sent by the collector after start (ADR 0059)';
 COMMENT ON COLUMN mapping_report.report IS 'The MappingReport of qopt-protocol as received; names and settings only';
 
 GRANT SELECT, INSERT ON mapping_report TO svc_ingest;

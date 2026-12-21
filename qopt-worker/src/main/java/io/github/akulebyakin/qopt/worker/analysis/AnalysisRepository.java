@@ -92,7 +92,7 @@ public class AnalysisRepository {
                                    StatementRow.Location location) {
     }
 
-    /** Newest mapping report of the project (ADR 0057); empty if there is none or it cannot be read. */
+    /** Newest mapping report of the project (ADR 0059); empty if there is none or it cannot be read. */
     public Optional<MappingReport> latestMapping(long projectId) {
         List<String> rows = jdbc.queryForList("""
                 SELECT report::text FROM mapping_report WHERE project_id = ?

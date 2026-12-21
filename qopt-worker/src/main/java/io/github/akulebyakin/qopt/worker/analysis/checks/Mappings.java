@@ -11,7 +11,7 @@ import io.github.akulebyakin.qopt.protocol.MappingReport.EntityMapping;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.FingerprintGroup;
 import io.github.akulebyakin.qopt.worker.analysis.Fingerprints;
 
-/** Helpers of the mapping checks (ADR 0057): matching the mapping to observed statements. */
+/** Helpers of the mapping checks (ADR 0059): matching the mapping to observed statements. */
 final class Mappings {
 
     static final String NO_SUGGESTION = "The fix changes the mapping or a setting; the replay runs the recorded SQL,"

@@ -15,7 +15,7 @@ proposed only when its rule is a test on the data below and it names a source.
 | Plan (P) | `EXPLAIN (GENERIC_PLAN, FORMAT JSON)` of every SELECT fingerprint on the analysis copy | `AnalysisService.detectFullScans` |
 | Catalog (C) | tables, estimated rows, columns, indexes, foreign keys of the analysis copy | `AnalysisDatabase.Session` |
 | Replay (R) | measured before/after times of SELECT statements on a snapshot copy, ADR 0005/0035 | `qopt-replay`, `qopt-worker` verification |
-| Mapping (M) | JPA mapping sent once after start: entities, tables, id generator, `allocationSize`, fetch, batch sizes, Open Session in View, six Hibernate settings (ADR 0057) | `mapping_report` |
+| Mapping (M) | JPA mapping sent once after start: entities, tables, id generator, `allocationSize`, fetch, batch sizes, Open Session in View, six Hibernate settings (ADR 0059) | `mapping_report` |
 
 Not available: bind values, rows per statement, transaction boundaries, pool waits, columns used ("collector
 change", section 4).
@@ -36,15 +36,15 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 | C07 | `PAGE_COUNT_SCAN` | a `count(...)` SELECT whose plan scans a large table sequentially, in an endpoint that also runs a paged (`LIMIT`/`FETCH`/`OFFSET`) SELECT on the same table | P, C, T | return `Slice` instead of `Page`; keyset pagination; index if the filter allows it | yes (count with/without index) | **implemented** (batch 1) | [11], [12], [3] 5.3.1 |
 | C08 | `UNBOUNDED_RESULT` | a SELECT without `LIMIT`/`FETCH` whose generic plan estimates >= 1000 result rows (setting) | P | pagination, projection (DTO), `JOIN FETCH` + pagination split into two queries | yes (paged after-variant) | **implemented** (batch 1) | [1] "excessive data", [3] 5.3.1, [13] |
 | C09 | `DUPLICATE_INDEX` | two indexes of one table with the same columns, operator classes, expressions and predicate | C | `DROP INDEX` of the duplicate | neutral | **implemented** (batch 1) | [6], [7] "index overuse" |
-| C10 | `IDENTITY_BLOCKS_BATCHING` | C05 on an INSERT into a table whose entity has an IDENTITY id | T, M | `GenerationType.SEQUENCE` with pooled optimizer | no | **implemented** as fact `cause` of C05 (ADR 0057) | [4], [14], [17] |
+| C10 | `IDENTITY_BLOCKS_BATCHING` | C05 on an INSERT into a table whose entity has an IDENTITY id | T, M | `GenerationType.SEQUENCE` with pooled optimizer | no | **implemented** as fact `cause` of C05 (ADR 0059) | [4], [14], [17] |
 | C11 | `TOP_N_SORT` | plan `Limit -> Sort -> Seq Scan` on a large table | P, C | index on the `ORDER BY` columns (Indexes and ORDER BY) | yes | batch 2 | [6] 11.4, [11] |
 | C12 | `PATTERN_MATCH` | C02 where the filter is `LIKE`/`ILIKE` with a leading `%` (value shape) and no btree can help | P, T | `pg_trgm` GIN index (extension needed on the snapshot) | yes | batch 2 (today C02 records "no suggestion" with this reason) | [8], [7] "pattern matching" |
 | C13 | `NON_SARGABLE_FILTER` | Seq Scan filter applies a function or cast to the column (`lower(col)`, `(col)::text`) | P, C | expression index, or fix the Java type that causes the cast | yes | batch 2 | [6] 11.7 |
 | C14 | `CARTESIAN_FETCH` | one SELECT joins >= 2 child tables of the same parent (one-to-many by foreign key) | T, C, P | split into 2-3 queries (`JOIN FETCH` one collection, batch-fetch the other) | yes (QUERY_REWRITE) | batch 2 | [13], [1] "excessive data" |
-| C15 | `IN_MEMORY_PAGINATION` | endpoint with a `count(...)` on an entity's table and a SELECT joining it with a mapped collection without `LIMIT` (Hibernate HHH90003004) | T, M | two-query pagination (ids page, then fetch); `fail_on_pagination_over_collection_fetch=true` | yes | **implemented** (ADR 0057), advice only | [13], [19] |
+| C15 | `IN_MEMORY_PAGINATION` | endpoint with a `count(...)` on an entity's table and a SELECT joining it with a mapped collection without `LIMIT` (Hibernate HHH90003004) | T, M | two-query pagination (ids page, then fetch); `fail_on_pagination_over_collection_fetch=true` | yes | **implemented** (ADR 0059), advice only | [13], [19] |
 | C16 | `ROWS_NOT_USED` | rows read per statement much larger than rows on the page | needs row count | projection, pagination | yes | collector change | [2] "select all", [1] |
-| C17 | `OPEN_SESSION_IN_VIEW` | `OpenEntityManagerInViewInterceptor` registered (Spring Boot default) and the app reads data | M, T | `spring.jpa.open-in-view=false`, fetch in the service | no | **implemented** (ADR 0057) | [15], [18] |
-| A01 | `EAGER_FETCH` | an EAGER association (explicit, or the JPA default of `@ManyToOne`/`@OneToOne`) whose table the trace reads | M, T | `FetchType.LAZY`, then `JOIN FETCH`/`@EntityGraph`/`@BatchSize` where needed | no | **implemented** (ADR 0057) | [16], [17] |
+| C17 | `OPEN_SESSION_IN_VIEW` | `OpenEntityManagerInViewInterceptor` registered (Spring Boot default) and the app reads data | M, T | `spring.jpa.open-in-view=false`, fetch in the service | no | **implemented** (ADR 0059) | [15], [18] |
+| A01 | `EAGER_FETCH` | an EAGER association (explicit, or the JPA default of `@ManyToOne`/`@OneToOne`) whose table the trace reads | M, T | `FetchType.LAZY`, then `JOIN FETCH`/`@EntityGraph`/`@BatchSize` where needed | no | **implemented** (ADR 0059) | [16], [17] |
 | C18 | `TRANSACTION_PER_STATEMENT` | many short transactions in one request (autocommit) | needs transaction events | `@Transactional` around the unit of work | no | collector change | UNVERIFIED (no primary source opened yet) |
 
 Out of scope (CONTEXT.md): locking and deadlocks, other databases, cross-service traces, automatic application of a
@@ -65,7 +65,7 @@ Every check has a way to confirm its fix; R and S are built.
 | Code | Method | Status |
 |---|---|---|
 | R | replay of SELECT before/after on the snapshot copy | built (ADR 0005, 0035) |
-| S | restart with the fix: new mapping report, next analysis no longer finds it | built (ADR 0057) |
+| S | restart with the fix: new mapping report, next analysis no longer finds it | built (ADR 0059) |
 | T | second trace before/after: statements per request, JDBC batch size | planned |
 | W | replay of writes in a rolled-back transaction on the copy (amends ADR 0032) | planned |
 
@@ -101,14 +101,14 @@ Thresholds are settings `qopt.analysis.*`.
 `StatementEvent` (protocol version) would gain: rows read per SELECT (`ResultSet` row count, counted by the proxy),
 a transaction id, and a "view phase" flag set by the request filter after the handler returned. This is a protocol
 change (ADR 0004, ADR 0029) and is not part of batch 1 or 2. C17 no longer needs the view flag: the mapping report
-(ADR 0057) tells whether Open Session in View is on.
+(ADR 0059) tells whether Open Session in View is on.
 
 ## 5. How a check is added (checklist)
 1. **Card** in this file: rule, thresholds, evidence, false positives, fix, verifiability, at least one source opened
    and listed in `docs/literature.md` (status `opened`), or the card says `UNVERIFIED`.
 2. **Code** in `qopt-worker/src/main/java/io/github/akulebyakin/qopt/worker/analysis/checks/`: a class implementing
    one of `RequestCheck` (trace of one request), `PlanCheck` (generic plan of one SELECT fingerprint),
-   `CatalogCheck` (index catalog of the analysis copy) or `MappingCheck` (JPA mapping report, ADR 0057), returning `CheckFinding`s (ADR 0050), registered in `Checks`.
+   `CatalogCheck` (index catalog of the analysis copy) or `MappingCheck` (JPA mapping report, ADR 0059), returning `CheckFinding`s (ADR 0050), registered in `Checks`.
    Thresholds go to `CheckProperties` (`qopt.analysis.checks.*`). A check that throws is logged and dropped for the
    rest of the run; the other checks and the run go on.
 3. **Reference data**: the problem type code in `qopt-migrate/src/main/resources/db/migration/R__reference_data.sql`,

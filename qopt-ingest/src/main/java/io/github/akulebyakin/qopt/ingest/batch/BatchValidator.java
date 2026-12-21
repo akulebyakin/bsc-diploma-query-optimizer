@@ -57,7 +57,7 @@ public class BatchValidator {
     }
 
     /**
-     * Checks a mapping report (ADR 0057): version, lengths, counts, and that it carries no setting outside
+     * Checks a mapping report (ADR 0059): version, lengths, counts, and that it carries no setting outside
      * {@link MappingReport#SETTINGS}, so that a collector can never send a password or URL through it.
      *
      * @throws InvalidBatchException with a message that contains field names and limits only

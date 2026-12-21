@@ -28,7 +28,7 @@ public class IngestService {
         this.clock = clock;
     }
 
-    /** Stores a mapping report (ADR 0057) and returns its id; no event, the worker reads it at analysis time. */
+    /** Stores a mapping report (ADR 0059) and returns its id; no event, the worker reads it at analysis time. */
     @Transactional
     public long storeMapping(long projectId, MappingReport report) {
         return repository.storeMapping(projectId, report, clock.instant());

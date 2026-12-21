@@ -115,7 +115,7 @@ public class QoptAutoConfiguration {
         };
     }
 
-    /** The mapping report of JPA applications (ADR 0057); off with {@code qopt.mapping-report=false}. */
+    /** The mapping report of JPA applications (ADR 0059); off with {@code qopt.mapping-report=false}. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "jakarta.persistence.EntityManagerFactory")
     @ConditionalOnProperty(prefix = "qopt", name = "mapping-report", havingValue = "true", matchIfMissing = true)

@@ -63,7 +63,7 @@ class CatalogChecksIT extends AbstractWorkerIT {
 
     @Test
     void theNewestMappingReportFeedsTheMappingChecks() {
-        // ADR 0057: two reports; the newer one has Pet.type EAGER and Open Session in View off
+        // ADR 0059: two reports; the newer one has Pet.type EAGER and Open Session in View off
         long projectId = storeSpike();
         String older = """
                 {"protocolVersion":1,"appName":"petclinic","collectorVersion":"0.1.0","sentAtEpochMillis":0,

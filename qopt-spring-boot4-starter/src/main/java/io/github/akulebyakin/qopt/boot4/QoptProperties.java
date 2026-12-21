@@ -16,7 +16,7 @@ public class QoptProperties {
     /** Turns collection on; off by default. */
     private boolean enabled = false;
 
-    /** Sends the JPA mapping report once after start (ADR 0057). */
+    /** Sends the JPA mapping report once after start (ADR 0059). */
     private boolean mappingReport = true;
 
     /** Project token issued by the platform. */

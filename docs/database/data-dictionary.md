@@ -361,7 +361,7 @@ Indexes (besides primary key and unique constraints):
 
 ### mapping_report
 
-**Purpose.** JPA mapping and selected Hibernate settings of the application, sent by the collector once after start (ADR 0057); the worker reads the newest per project.
+**Purpose.** JPA mapping and selected Hibernate settings of the application, sent by the collector once after start (ADR 0059); the worker reads the newest per project.
 
 **Data quality.** Append-only; report is a JSON object (qopt-protocol MappingReport) with names and the six settings of MappingReport.SETTINGS only.
 

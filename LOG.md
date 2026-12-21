@@ -2010,8 +2010,23 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
 - Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
 
+## 2026-12-21 - coding role (first-visit tour)
+- Done: at the owner's request a tour opens on a user's first signed-in page in a browser: welcome, project switcher,
+  Problems, Suggestions, Verifications, "Connect your project" (the three connection steps and a link to SCR-04),
+  Administration for an administrator, account menu. Highlights the visible element on every navigation pattern;
+  modal `<dialog>`, focus on each step title, Esc or "Skip tour" closes it, "Take the tour" in the account menu reopens
+  it. Seen state per user in `localStorage` (`qopt.tour.seen`). ADR 0057, UX specification 5.10 and D24.
+- Tests: Vitest (placement, steps, flow, skip, Esc and reopen), `e2e/product-tour.spec.ts` (flow, link to the
+  connection steps, axe WCAG 2.2 AA in Light and Dark). Demo users start as having seen the tour in Vitest and
+  Playwright; the system test skips it after sign-in. The adaptive layout check of SCR-06 on iphone-15 already fails
+  on main (assistant prompt chips 28 px high), not changed here.
+- Files: `qopt-web/src/features/product-tour/`, `qopt-web/src/widgets/app-shell/*`, `qopt-web/src/test/setup.ts`,
+  `qopt-web/playwright.config.ts`, `qopt-web/e2e/product-tour.spec.ts`, `qopt-web/e2e/system/support/keycloak.ts`,
+  `docs/decisions/0057-first-visit-tour.md`, `docs/ux/ux-specification.md`, `LOG.md`.
+- Next: owner feedback on the step texts; deploy with the next release.
+
 ## 2026-12-21 - coding role (mapping report and mapping checks)
-- Done: ADR 0057. The starters scan the JPA/Hibernate mapping once after start and send a `MappingReport`
+- Done: ADR 0059. The starters scan the JPA/Hibernate mapping once after start and send a `MappingReport`
   (`/api/v1/ingest/mappings`, V26 `mapping_report`). The worker adds a fourth check kind, `MappingCheck`: new problem
   types `EAGER_FETCH`, `IN_MEMORY_PAGINATION`, `OPEN_SESSION_IN_VIEW`; batching settings, IDENTITY ids and unpooled
   sequences become `cause` facts on C05/C06. A finding needs trace evidence, not the mapping alone. Fix check "S"
@@ -2021,6 +2036,6 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `qopt.mapping-report`), `qopt-migrate` V26, `qopt-ingest` (endpoint, validator, repository), `qopt-worker`
   (`checks/*Mapping*`, `EagerFetchCheck`, `InMemoryPaginationCheck`, `OpenSessionInViewCheck`, `MappingCauses`),
   reference data, API contract and examples, `qopt-web` labels, assistant prompt, `docs/database`, `docs/checks`,
-  `docs/decisions/0057-*.md`.
+  `docs/decisions/0059-*.md`.
 - Next: re-trace before/after counts as a fix check ("T"); write replay in a rolled-back transaction ("W", amends
   ADR 0032).

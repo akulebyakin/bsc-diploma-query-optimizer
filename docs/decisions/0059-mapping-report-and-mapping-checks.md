@@ -1,4 +1,4 @@
-# ADR 0057: Mapping report of the application and mapping checks
+# ADR 0059: Mapping report of the application and mapping checks
 
 - Status: accepted (owner's go in the project thread, 2026-12-21: "давай" to the proposed order)
 - Date: 2026-12-21
