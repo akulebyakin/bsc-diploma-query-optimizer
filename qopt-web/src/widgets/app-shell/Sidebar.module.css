@@ -1,8 +1,11 @@
 /* Full sidebar (desktop) and side rail (tablet, ADR 0014). The container query hides labels whenever the
    sidebar is narrow, so the project switcher and the account menu follow the same rule. */
 .sidebar {
+  --sidebar-pad: var(--spacing-12);
   container: nav / inline-size;
   position: sticky;
+  /* Above the page, so the account menu and the project list can open past the sidebar's edge. */
+  z-index: 10;
   top: 0;
   height: 100dvh;
   display: flex;
@@ -12,7 +15,16 @@
     calc(var(--spacing-16) + env(safe-area-inset-bottom)) calc(var(--spacing-12) + env(safe-area-inset-left));
   background: var(--color-bg-sidebar);
   border-right: 1px solid var(--color-border-default);
+}
+
+/* Only the sections scroll on short screens: a scrolling sidebar would clip the menus that open from it. The
+   negative margin keeps the active item's indicator, which sits in the sidebar's padding, visible. */
+.sections {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  margin-inline: calc(-1 * var(--sidebar-pad));
+  padding-inline: var(--sidebar-pad);
 }
 
 .top {
@@ -108,6 +120,7 @@
 
 /* Rail: icons only, centred; labels stay in the accessibility tree. */
 .collapsed {
+  --sidebar-pad: var(--spacing-8);
   padding-inline: var(--spacing-8);
   align-items: center;
 }
