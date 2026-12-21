@@ -94,6 +94,73 @@ Grafana on http://localhost:3000 (`GRAFANA_ADMIN_PASSWORD`), Prometheus on http:
 http://localhost:9093. Alerts to Telegram need `TELEGRAM_CHAT_ID` and `TELEGRAM_BOT_TOKEN_FILE`; the generated
 placeholders are enough to start the stack.
 
+### 1.6 Fully local, or next to a test run
+Everything built from this checkout, no AI provider, nothing leaves the machine.
+[`docker-compose.local.yml`](../docker-compose.local.yml) adds a project with a fixed key and the network
+`qopt-collect`, which another compose project (for example the one that runs a project's tests) can join.
+
+```mermaid
+flowchart LR
+    subgraph T[test compose of your project]
+        APP[app + qopt starter] --- TDB[(test DB)]
+    end
+    subgraph Q[qopt: docker-compose.yml + docker-compose.local.yml]
+        I[qopt-ingest] --> K[Kafka] --> W[qopt-worker] --> P[(qopt DB)]
+        P --> UI[http://localhost:8088]
+    end
+    APP -- "network qopt-collect<br/>http://qopt-ingest:8080" --> I
+    W -. "EXPLAIN (optional)" .-> TDB
+```
+
+| Step | Command |
+|---|---|
+| 1. Start the platform | `scripts/local/qopt-local.sh up` (`.env`, project `local`, key; first build ≈ 10 min) |
+| 2. Collector into `~/.m2` | `scripts/local/qopt-local.sh starter`, then add `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` (Boot 3: `-boot3-`) to the app |
+| 3. Connect the app | 3 variables and the network, see below |
+| 4. Run the tests | as usual |
+| 5. Analyse now | `scripts/local/qopt-local.sh analyse` (else automatic, 30 s after the previous analysis) |
+| 6. Results | http://localhost:8088 or `scripts/local/qopt-local.sh report [--csv]` |
+| Check the chain | `scripts/local/qopt-local.sh selftest`: example test compose ([`scripts/local/example`](../scripts/local/example/compose.yml)) → N+1 and full scan in the report |
+| Stop | `scripts/local/qopt-local.sh down` (`-v` deletes the data) |
+
+The platform is a separate compose project: it keeps the results after `docker compose down` of the tests, and its
+service names (`postgres`, `kafka`, ...) cannot clash with yours. Additions to the test compose file:
+
+```yaml
+services:
+  app:                                   # your service
+    environment:
+      QOPT_ENABLED: "true"
+      QOPT_TOKEN: ${QOPT_LOCAL_PROJECT_KEY}   # scripts/local/qopt-local.sh key
+      QOPT_COLLECTOR_URL: http://qopt-ingest:8080
+    networks: [default, qopt-collect]
+  # test-db:                             # optional: full-scan check on the test data
+  #   networks: [default, qopt-collect]
+networks:
+  qopt-collect:
+    external: true
+```
+
+| Setting (`.env` of qopt) | Default | Use |
+|---|---|---|
+| `QOPT_LOCAL_PROJECT_NAME` | `local` | project the key belongs to |
+| `QOPT_LOCAL_PROJECT_KEY` | random, written by `up` | key in `QOPT_TOKEN` |
+| `QOPT_COLLECT_NETWORK` | `qopt-collect` | network name |
+| `QOPT_ANALYSIS_JDBC_URL`, `_USERNAME`, `_PASSWORD` | empty | e.g. `jdbc:postgresql://test-db:5432/app`: plans on the test DB (keep it up until `analyse` ends); empty = a registered database copy; with neither, only N+1 and other checks without plans run |
+| `QOPT_ANALYSIS_MIN_INTERVAL` | `30s` | pause between automatic analyses |
+
+What crosses the machine boundary:
+
+| Traffic | When | Offline |
+|---|---|---|
+| Images (Docker Hub), Maven and npm packages | first build only, inbound | use a registry mirror or `docker save`/`load` |
+| AI assistant | never: off unless an administrator sets a model | local model: Administration > Assistant > another OpenAI-compatible server, e.g. Ollama `http://host.docker.internal:11434/v1` |
+| Alerts to Telegram | only with the observability file (section 1.5) | do not add that file |
+| Application SQL and results | stay in the Docker networks and the volume `qopt-metadata` | |
+
+Application on the host instead of a container: `QOPT_COLLECTOR_URL=http://localhost:8088`.
+CI with Docker: the same steps in the job, before and after the test compose.
+
 ## 2. Web interface (`qopt-web`)
 With the mock API no service and no database are needed.
 

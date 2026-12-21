@@ -2172,3 +2172,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: Keycloak registration on (e-mail as user name); first browser sign-in of a new Keycloak user creates a platform account with `QOPT_SIGN_UP_ROLE` (default DEVELOPER, empty = off); an e-mail of another account is never taken. ADR 0067.
 - Files: `deploy/keycloak/realm-qopt.json`, `scripts/keycloak/check-realm.sh`, `qopt-api` (`AccountSignIn`, `PlatformOidcUserService`, `SecurityProperties`, `application.yml`, tests), `docs/api/guides/authentication.md`, `docs/backend/keycloak.md`, `docs/decisions/0067-self-sign-up.md`.
 - Next: switch registration on in the prod realm (admin console; realm import is IGNORE_EXISTING).
+
+## 2026-12-21 - devops role (fully local run, next to a project's test compose)
+- Done: owner asked to run everything locally (nothing leaves the machine) and to collect the SQL of a project's own
+  isolated test compose. `docker-compose.local.yml` adds `qopt-bootstrap` (project `local` with a fixed key from
+  `.env`), the fixed-name network `qopt-collect` for `qopt-ingest` and `qopt-worker`, optional
+  `QOPT_ANALYSIS_JDBC_URL` (plans on the test DB) and a 30 s analysis interval. `scripts/local/qopt-local.sh`
+  (up, starter, key, analyse via the Kafka event, report from `v_problem_list` as `qopt_report`, selftest, down).
+  Checked in the cloud container: images built, stack healthy, example test compose sent a batch over
+  `qopt-collect` (202), analysis found N+1, chatty request and two full scans on the test DB; results kept after the
+  test compose was removed.
+- Files: `docker-compose.local.yml`, `scripts/local/`, `docs/run-locally.md` (1.6), `.env.example`,
+  `scripts/docker/stack-smoke.sh` (config check of the overlay), `LOG.md`.
+- Next: try it with the owner's real project compose (Spring Boot 3 or 4 app with the starter).

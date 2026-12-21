@@ -1,0 +1,67 @@
+# Fully local run (docs/run-locally.md section 1.6): the stack of docker-compose.yml plus
+#   - qopt-bootstrap: creates the project QOPT_LOCAL_PROJECT_NAME with the fixed access key QOPT_LOCAL_PROJECT_KEY, so
+#     that an application can be configured before the platform starts (no sign-in, no key copied from the web page);
+#   - the network QOPT_COLLECT_NETWORK (default qopt-collect) with a fixed name: containers of another compose project
+#     (for example the compose file of a project's test run) join it and send to http://qopt-ingest:8080;
+#   - qopt-worker may plan statements on a database reachable there (QOPT_ANALYSIS_JDBC_URL, optional).
+#
+#   scripts/local/qopt-local.sh up      # does all of this; or by hand:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+# The AI assistant stays off (qopt-api gets no QOPT_ASSISTANT_* variable); nothing here calls a host outside the stack.
+
+services:
+  # One-shot job: insert or update the local project as qopt_api (the role qopt-api uses to create projects); only
+  # the SHA-256 digest of the key is stored (ADR 0007). Idempotent: a changed key replaces the old one.
+  qopt-bootstrap:
+    image: postgres:18.0
+    restart: "no"
+    networks: [data]
+    depends_on:
+      qopt-migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGDATABASE: qopt
+      PGUSER: qopt_api
+      PGPASSWORD: ${QOPT_DB_API_PASSWORD:?set QOPT_DB_API_PASSWORD in .env}
+      QOPT_LOCAL_PROJECT_NAME: ${QOPT_LOCAL_PROJECT_NAME:-local}
+      QOPT_LOCAL_PROJECT_KEY: ${QOPT_LOCAL_PROJECT_KEY:?set QOPT_LOCAL_PROJECT_KEY in .env (scripts/local/qopt-local.sh up writes it)}
+    entrypoint: ["sh", "-c"]
+    # psql interpolates :'name' and :'key' only in input it reads, not in -c
+    command:
+      - |
+        set -e
+        psql -v ON_ERROR_STOP=1 -qtA -v name="$$QOPT_LOCAL_PROJECT_NAME" -v key="$$QOPT_LOCAL_PROJECT_KEY" <<'SQL'
+        INSERT INTO project (name, token_sha256, token_hint)
+        VALUES (:'name', sha256(convert_to(:'key', 'UTF8')), right(:'key', 4))
+        ON CONFLICT ((lower(name))) DO UPDATE
+          SET token_sha256 = EXCLUDED.token_sha256, token_hint = EXCLUDED.token_hint, token_created_at = now()
+          WHERE project.token_sha256 <> EXCLUDED.token_sha256;
+        SELECT 'project ' || id || ' "' || name || '" ready' FROM project WHERE lower(name) = lower(:'name');
+        SQL
+
+  qopt-ingest:
+    networks:
+      collect:
+        aliases: [qopt-ingest]
+
+  qopt-api:
+    environment:
+      # shown with a new key on the web page (SCR-03): the address for containers on the collect network
+      QOPT_COLLECTOR_URL: ${QOPT_COLLECTOR_URL:-http://qopt-ingest:8080}
+
+  qopt-worker:
+    networks: [collect]
+    environment:
+      # optional: plan the statements on this database instead of a registered copy (qopt-worker/README.md);
+      # e.g. the test database of the other compose project, joined to the collect network
+      QOPT_ANALYSIS_JDBC_URL: ${QOPT_ANALYSIS_JDBC_URL:-}
+      QOPT_ANALYSIS_USERNAME: ${QOPT_ANALYSIS_USERNAME:-}
+      QOPT_ANALYSIS_PASSWORD: ${QOPT_ANALYSIS_PASSWORD:-}
+      # a test run is short: analyse again 30 s after the previous analysis instead of 5 min
+      QOPT_ANALYSIS_MIN_INTERVAL: ${QOPT_ANALYSIS_MIN_INTERVAL:-30s}
+
+networks:
+  collect:
+    name: ${QOPT_COLLECT_NETWORK:-qopt-collect}

@@ -100,6 +100,11 @@ done
 
 step "compose files"
 if compose config --quiet; then pass "docker-compose.yml"; else fail "docker-compose.yml"; fi
+if QOPT_LOCAL_PROJECT_KEY=smoke compose -f docker-compose.local.yml config --quiet; then
+  pass "docker-compose.yml + docker-compose.local.yml"
+else
+  fail "local overlay"
+fi
 if compose -f docker-compose.observability.yml config --quiet; then
   pass "docker-compose.yml + docker-compose.observability.yml"
 else
