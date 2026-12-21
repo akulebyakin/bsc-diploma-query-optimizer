@@ -2147,3 +2147,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   compose stack ran on the other runner of the same host.
 - Files: `.github/workflows/ci.yml`, `docs/cicd/README.md`.
 - Next: watch the first green push run deploy.
+
+## 2026-12-21 - devops role (SonarQube gate loosened)
+- Done: owner's decision: the gate fails only on a blocker bug or a critical/blocker vulnerability (was: any bug or
+  vulnerability). Two minor findings had blocked main: java:S6218 (record with byte[]) and java:S5845 (test assertion).
+- Files: `scripts/ci/sonar-gate.sh`, `docs/testing/README.md`.

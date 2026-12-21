@@ -65,7 +65,7 @@ ADR 0024, step B15. Thresholds are proposals.
 
 | Gate | CI job | Fails when | Local command |
 |---|---|---|---|
-| SonarQube | `java` (on `main`) | coverage < 80 %, duplication > 3 %, reliability or security rating worse than A | `./mvnw verify && scripts/ci/sonar-gate.sh` |
+| SonarQube | `java` (on `main`) | coverage < 80 %, duplication > 3 %, a blocker bug, a critical or blocker vulnerability (other findings only listed) | `./mvnw verify && scripts/ci/sonar-gate.sh` |
 | OWASP Dependency-Check | `dependency-scan` | Maven dependency with CVSS ≥ 7.0 | `./mvnw -DskipTests install && NVD_API_KEY=... ./mvnw org.owasp:dependency-check-maven:aggregate` |
 | Licences | `dependency-scan` | licence outside the allow list in `pom.xml` | `./mvnw org.codehaus.mojo:license-maven-plugin:aggregate-add-third-party` (after install) |
 | npm audit | `dependency-scan` | high or critical advisory in a production dependency | `cd qopt-web && npm audit --audit-level=high --omit=dev` |
