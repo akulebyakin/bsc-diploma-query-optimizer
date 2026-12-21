@@ -67,6 +67,43 @@
   color: var(--color-text-secondary);
 }
 
+/* Icons only (account menu theme): one row, the chosen marker slides between segments. */
+.iconOnly {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--count), 1fr);
+  gap: 0;
+}
+
+.iconOnly::before {
+  content: '';
+  position: absolute;
+  top: 0.1875rem;
+  bottom: 0.1875rem;
+  left: 0.1875rem;
+  width: calc((100% - 0.375rem) / var(--count));
+  border-radius: var(--radius-control);
+  background: var(--color-indicator);
+  transform: translateX(calc(100% * var(--index)));
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.iconOnly .option {
+  z-index: 1;
+  min-height: 2rem;
+  padding-inline: 0;
+  transition: color 220ms ease;
+}
+
+.iconOnly .option:hover {
+  color: var(--color-text-primary);
+}
+
+.iconOnly .option:has(input:checked) {
+  background: transparent;
+  color: var(--color-bg-surface);
+}
+
 /* Touch: each segment is a 44 px target (ADR 0014). */
 @media (--touch) {
   .option {
