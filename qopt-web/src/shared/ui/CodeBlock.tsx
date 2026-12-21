@@ -14,10 +14,58 @@ interface CodeBlockProps {
   copyLabel?: string;
   /** Text of the success toast; S-02 "Copied." by default. */
   copiedMessage?: string;
+  /** Colours SQL keywords, parameters and Java annotations (ADR 0061); the text stays the same. */
+  highlight?: boolean;
+  /** The label names the block for assistive technology only (the refreshed query card, ADR 0061). */
+  hideLabel?: boolean;
+  className?: string;
+}
+
+const SQL_WORDS = new Set(
+  (
+    'select from where and or not in is null join left right inner outer on as order by group having limit offset ' +
+    'insert into values update set delete distinct count exists like between union all case when then else end fetch'
+  ).split(' '),
+);
+const TOKENS = /(\b[a-z_]+\b|\?|\$\d+|@\w+(?:\([^)]*\))?)/gi;
+
+/** SQL keywords, bind parameters and annotations as spans; everything else as plain text. */
+function highlighted(code: string) {
+  return code.split(TOKENS).map((part, i) => {
+    if (i % 2 === 0) return part;
+    if (part === '?' || part.startsWith('$'))
+      return (
+        <span key={i} className={styles.param}>
+          {part}
+        </span>
+      );
+    if (part.startsWith('@'))
+      return (
+        <span key={i} className={styles.annotation}>
+          {part}
+        </span>
+      );
+    return SQL_WORDS.has(part.toLowerCase()) ? (
+      <span key={i} className={styles.keyword}>
+        {part}
+      </span>
+    ) : (
+      part
+    );
+  });
 }
 
 /** Monospace block with "Copy"; scrolls horizontally, never wraps code (6.5). */
-export function CodeBlock({ code, label, diff, copyLabel = 'Copy', copiedMessage = S.S02 }: CodeBlockProps) {
+export function CodeBlock({
+  code,
+  label,
+  diff,
+  copyLabel = 'Copy',
+  copiedMessage = S.S02,
+  highlight = false,
+  hideLabel = false,
+  className,
+}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
   async function onCopy() {
     if (await copyText(code)) {
@@ -29,9 +77,9 @@ export function CodeBlock({ code, label, diff, copyLabel = 'Copy', copiedMessage
     }
   }
   return (
-    <div className={styles.block}>
+    <div className={cx(styles.block, hideLabel && styles.bare, className)}>
       <div className={styles.head}>
-        {label ? <span className={styles.label}>{label}</span> : <span />}
+        {label && !hideLabel ? <span className={styles.label}>{label}</span> : <span />}
         <IconButton
           icon={copied ? 'check' : 'copy'}
           label={label ? `${copyLabel} ${label.toLowerCase()}` : copyLabel}
@@ -56,7 +104,9 @@ export function CodeBlock({ code, label, diff, copyLabel = 'Copy', copiedMessage
                   {'\n'}
                 </span>
               ))
-            : code}
+            : highlight
+              ? highlighted(code)
+              : code}
         </code>
       </pre>
     </div>

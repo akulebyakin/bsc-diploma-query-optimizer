@@ -1,6 +1,7 @@
 # ADR 0051: Visible entry points of the AI assistant
 
-- Status: accepted (the owner chose variant B of the mockups on 2026-12-17)
+- Status: accepted (the owner chose variant B of the mockups on 2026-12-17); the Problems banner is replaced by a
+  pill in the filter row (ADR 0061)
 - Date: 2026-12-17
 - Amends ADR 0046 (query tuning assistant) for the SPA only; the API and the server are unchanged.
 

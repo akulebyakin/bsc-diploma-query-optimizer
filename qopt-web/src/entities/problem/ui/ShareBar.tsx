@@ -1,13 +1,22 @@
 import { formatShare } from '@/shared/lib/format';
+import { Meter, toneColor } from '@/shared/ui';
+import type { ProblemType } from '@/shared/api/types';
+import { problemTypes } from '../model/labels';
 import styles from './ShareBar.module.css';
 
-/** Share of time as a bar plus the number: the bar gives order, the number the value, colour is not needed (D6). */
-export function ShareBar({ share }: { share: number }) {
+/** Share of time as a bar in the type's colour plus the number: the number carries the value (D6, ADR 0061). */
+export function ShareBar({
+  share,
+  type,
+  compact = false,
+}: {
+  share: number;
+  type: ProblemType;
+  compact?: boolean;
+}) {
   return (
     <span className={styles.wrap}>
-      <span className={styles.track} aria-hidden="true">
-        <span className={styles.fill} style={{ width: `${Math.round(share * 100)}%` }} />
-      </span>
+      <Meter value={share} color={toneColor(problemTypes[type].tone)} width={compact ? '3.75rem' : '6rem'} />
       <span className={styles.value}>{formatShare(share)}</span>
     </span>
   );
