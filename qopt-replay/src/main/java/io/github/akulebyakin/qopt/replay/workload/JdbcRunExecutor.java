@@ -11,8 +11,9 @@ import java.util.List;
 /**
  * Runs a workload on one variant connection. Each run is one read-only transaction ({@code autoCommit=false} and
  * {@code readOnly=true}, so the driver sends {@code BEGIN READ ONLY} with the first statement) that is always rolled
- * back; the workload only reads, and a captured statement cannot write to the copy (security review 2026-12-21). The wall time covers the workload repetitions
- * only, not the rollback.
+ * back; a captured statement cannot write to the copy (security review 2026-12-21). The one exception is a
+ * {@link BatchWriteWorkload} (ADR 0066), whose single-row INSERT runs in a rolled-back read-write transaction. The wall
+ * time covers the workload repetitions only, not the rollback.
  */
 public final class JdbcRunExecutor implements RunExecutor {
 
@@ -25,7 +26,8 @@ public final class JdbcRunExecutor implements RunExecutor {
         this.workload = workload;
         this.meter = new RoundTripMeter(latencyPerStatementNanos);
         connection.setAutoCommit(false);
-        connection.setReadOnly(true);
+        // read-only unless the workload is a checked batch write (ADR 0066); every run is rolled back either way
+        connection.setReadOnly(!workload.writes());
     }
 
     @Override

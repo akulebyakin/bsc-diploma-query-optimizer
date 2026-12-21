@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.worker.analysis.checks;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.worker.analysis.Problem;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
 import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
 /**
@@ -18,8 +19,10 @@ import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
  * @param durationNanos       time of those executions
  * @param shareOfEndpointTime {@code durationNanos} divided by the time of all statements of the endpoint
  * @param subject             see {@link Problem.Generic#subject()}
- * @param facts               evidence in display order; the last facts are {@code advice} and
- *                            {@code no_suggestion_reason}
+ * @param facts               evidence in display order; the last facts are {@code advice} and, without a
+ *                            suggestion, {@code no_suggestion_reason}
+ * @param suggestion          a suggestion the verification can replay (C05 on a single-row INSERT: {@code BATCH_WRITE},
+ *                            ADR 0066); null for advice only
  */
 public record CheckFinding(
         String type,
@@ -31,10 +34,19 @@ public record CheckFinding(
         double shareOfEndpointTime,
         StatementRow.Location location,
         String subject,
-        List<Problem.Fact> facts) {
+        List<Problem.Fact> facts,
+        Recommendation suggestion) {
 
     public CheckFinding {
         facts = List.copyOf(facts);
+    }
+
+    /** Advice only. */
+    public CheckFinding(String type, String endpoint, String fingerprint, String sql, long calls, long durationNanos,
+                        double shareOfEndpointTime, StatementRow.Location location, String subject,
+                        List<Problem.Fact> facts) {
+        this(type, endpoint, fingerprint, sql, calls, durationNanos, shareOfEndpointTime, location, subject, facts,
+                null);
     }
 
     /** The finding as an open problem. */

@@ -20,7 +20,7 @@ comparison of each verified fix. The API did not return these numbers.
 | 7 days | 7 × 1 day |
 | 30 days | 30 × 1 day |
 
-One grouped query per page (`ProblemSearch.activity`), so the statement count stays flat: list 5, detail 9
+One grouped query per page (`ProblemSearch.activity`), so the statement count stays flat: list 5, detail 10 (with the trace measures of ADR 0065)
 (`ProblemsApiIT`). The "Problem queries" tile sums the rows' series; no separate project series.
 
 ## Consequences

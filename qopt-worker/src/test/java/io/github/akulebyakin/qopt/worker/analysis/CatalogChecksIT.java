@@ -99,6 +99,34 @@ class CatalogChecksIT extends AbstractWorkerIT {
     }
 
     @Test
+    void everyAnalysisMeasuresTheTraceOfEachProblemOnItsEndpoint() {
+        // ADR 0065: one row per problem with an endpoint and run; the statement ran on the endpoint, so executions > 0
+        long projectId = storeSpike();
+        long run1 = service.analyze(projectId).orElseThrow().id();
+        long run2 = service.analyze(projectId).orElseThrow().id();
+
+        long withEndpoint = adminJdbc.queryForObject(
+                "SELECT count(*) FROM problem WHERE project_id = ? AND endpoint_id IS NOT NULL", Long.class, projectId);
+        assertThat(withEndpoint).isPositive();
+        for (long run : new long[] {run1, run2}) {
+            assertThat(adminJdbc.queryForObject(
+                    "SELECT count(*) FROM problem_trace_measure WHERE analysis_run_id = ?", Long.class, run))
+                    .isEqualTo(withEndpoint);
+        }
+        long chatty = readModelAsOwner().problems(projectId, null, "CHATTY_REQUEST", null).getFirst().id();
+        assertThat(adminJdbc.queryForList("""
+                SELECT requests, executions, endpoint_statements, max_batch_size FROM problem_trace_measure
+                WHERE problem_id = ? ORDER BY analysis_run_id""", chatty))
+                .hasSize(2)
+                .allSatisfy(m -> {
+                    assertThat((Long) m.get("requests")).isPositive();
+                    assertThat((Long) m.get("executions")).isPositive();
+                    assertThat((Long) m.get("endpoint_statements")).isGreaterThanOrEqualTo((Long) m.get("executions"));
+                    assertThat((Integer) m.get("max_batch_size")).isPositive();
+                });
+    }
+
+    @Test
     void aRerunKeepsTheProblemAndAddsOneDetectionWithItsOwnFacts() {
         long projectId = storeSpike();
         service.analyze(projectId).orElseThrow();

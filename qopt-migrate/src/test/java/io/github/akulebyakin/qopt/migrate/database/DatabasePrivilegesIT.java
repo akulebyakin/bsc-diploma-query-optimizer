@@ -88,10 +88,14 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("full_scan_evidence", Access.READ_WRITE),
             // V24, ADR 0050: facts of the checks of the catalog; no personal data
             Map.entry("problem_fact", Access.EVIDENCE),
+            // V29, ADR 0065: counts of the trace per problem and analysis; no personal data
+            Map.entry("problem_trace_measure", Access.EVIDENCE),
             Map.entry("recommendation", Access.READ_WRITE),
             Map.entry("index_recommendation", Access.READ_WRITE),
             Map.entry("orm_fix_recommendation", Access.READ_WRITE),
             Map.entry("rewrite_recommendation", Access.READ_WRITE),
+            // V30, ADR 0066: batch writes proposals; a row count, no personal data
+            Map.entry("batch_write_recommendation", Access.READ_WRITE),
             Map.entry("recommendation_problem", Access.READ_WRITE),
             // V22, ADR 0027: answers of the AI assistant and their recommendations; no personal data
             Map.entry("assistant_answer", Access.EVIDENCE),
@@ -166,6 +170,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("n_plus_one_evidence", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("full_scan_evidence", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("problem_fact", new Rights(READ, NONE, "SELECT INSERT")),
+            Map.entry("problem_trace_measure", new Rights(READ, NONE, "SELECT INSERT")),
             Map.entry("recommendation", new Rights("SELECT UPDATE(status)", NONE,
                     "SELECT INSERT UPDATE(before_sql,problem_id,status,summary)")),
             Map.entry("recommendation_problem", new Rights(READ, NONE, "SELECT INSERT")),
@@ -178,6 +183,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
+            Map.entry("batch_write_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("recommendation_status_history", new Rights(READ, NONE, NONE)),
             Map.entry("verification_run", new Rights("SELECT INSERT UPDATE(status)", NONE,
                     "SELECT UPDATE(batch_form,cpu_limit,evidence,failure_reason,finished_at,image_digest,latency_ms,"

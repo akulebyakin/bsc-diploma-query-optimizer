@@ -123,7 +123,7 @@ public class VerificationService {
      *
      * @throws ApiException {@code NOT_FOUND} for an unknown suggestion, {@code SUGGESTION_MERGED} for a duplicate
      *                      merged into another suggestion (ADR 0034), {@code STATEMENT_CHANGES_DATA} when its
-     *                      statement is not a read query (I-06), {@code NO_SNAPSHOT} when the project has no
+     *                      statement is not a read query (I-06; a batch write is replayed, ADR 0066), {@code NO_SNAPSHOT} when the project has no
      *                      database copy, {@code VALIDATION_FAILED} for a copy or workload that does not belong to the
      *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period,
      *                      {@code VALIDATION_FAILED} for a scenario version of another suggestion,
@@ -153,7 +153,7 @@ public class VerificationService {
             throw new ApiException(ErrorCode.SUGGESTION_MERGED,
                     "suggestion " + suggestionId + " was merged into suggestion " + suggestion.mergedIntoId());
         }
-        if (!ProblemTexts.isReadQuery(suggestion.beforeSql())) {
+        if (ProblemTexts.changesData(suggestion.kind(), suggestion.beforeSql())) {
             // the same rule as SuggestionDetails.changesData, which disables Verify in the client (I-06)
             throw new ApiException(ErrorCode.STATEMENT_CHANGES_DATA, "the suggestion's statement is not a read query");
         }
@@ -274,7 +274,7 @@ public class VerificationService {
                 s.kind(), s.status(), s.title(), done.map(LatestDone::verdict).orElse(null),
                 done.map(LatestDone::speedup).orElse(null), latest.map(LatestRun::id).orElse(null),
                 done.map(LatestDone::finishedAt).orElse(null), s.change(),
-                !ProblemTexts.isReadQuery(s.beforeSql()),
+                ProblemTexts.changesData(s.kind(), s.beforeSql()),
                 latest.filter(r -> ACTIVE.contains(r.status())).map(LatestRun::id).orElse(null), history,
                 s.problemIds(), s.mergedIntoId());
     }

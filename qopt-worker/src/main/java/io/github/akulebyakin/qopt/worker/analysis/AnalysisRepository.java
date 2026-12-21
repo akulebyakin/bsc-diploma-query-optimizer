@@ -370,6 +370,36 @@ public class AnalysisRepository {
     }
 
     /**
+     * Measures every problem of the project that has an endpoint in the trace of the window (ADR 0065): requests of
+     * the endpoint, executions of the problem's statement (a JDBC batch counts once), all statements of the endpoint
+     * and the largest batch. A problem whose endpoint had no request in the window gets no row, so "after" exists only
+     * when the endpoint ran again. Returns the number of rows written.
+     */
+    public int measureTrace(long projectId, long analysisRunId, Instant since) {
+        return jdbc.update("""
+                INSERT INTO problem_trace_measure (problem_id, analysis_run_id, requests, executions,
+                                                   endpoint_statements, max_batch_size)
+                SELECT p.id, ?, e.requests, coalesce(f.executions, 0), e.statements, coalesce(f.max_batch, 0)
+                FROM problem p
+                JOIN (SELECT endpoint_id, count(DISTINCT request_id) AS requests, count(*) AS statements
+                      FROM statement_event
+                      WHERE project_id = ? AND endpoint_id IS NOT NULL AND request_id IS NOT NULL""" + WINDOW + """
+
+                      GROUP BY endpoint_id) e ON e.endpoint_id = p.endpoint_id
+                LEFT JOIN (SELECT s.endpoint_id, t.fingerprint_id, count(*) AS executions,
+                                  max(s.batch_size) AS max_batch
+                           FROM statement_event s
+                           JOIN statement_text t ON t.id = s.statement_text_id
+                           WHERE s.project_id = ? AND s.endpoint_id IS NOT NULL AND s.request_id IS NOT NULL
+                             AND (?::timestamptz IS NULL OR s.started_at >= ?)
+                           GROUP BY s.endpoint_id, t.fingerprint_id) f
+                       ON f.endpoint_id = p.endpoint_id AND f.fingerprint_id = p.fingerprint_id
+                WHERE p.project_id = ? AND e.requests > 0
+                ON CONFLICT (problem_id, analysis_run_id) DO NOTHING""",
+                analysisRunId, projectId, ts(since), ts(since), projectId, ts(since), ts(since), projectId);
+    }
+
+    /**
      * Whether a verification can replay the statement: its placeholders match the parameter shapes of its most
      * frequent recorded execution, the newest on a tie (the shapes {@code ReplaySpecs} reads and the check
      * {@link ParameterSynthesizer#plan} makes first). A statement with an inline literal masked by the collector has
@@ -413,6 +443,11 @@ public class AnalysisRepository {
                     ON CONFLICT (recommendation_id) DO UPDATE SET table_schema = EXCLUDED.table_schema,
                         table_name = EXCLUDED.table_name, index_ddl = EXCLUDED.index_ddl""",
                     id, p.fullScan().schema(), p.fullScan().table(), r.indexDdl());
+        } else if (Recommendation.BATCH_WRITE.equals(r.kind())) {
+            jdbc.update("""
+                    INSERT INTO batch_write_recommendation (recommendation_id, batch_rows) VALUES (?, ?)
+                    ON CONFLICT (recommendation_id) DO UPDATE SET batch_rows = EXCLUDED.batch_rows""",
+                    id, r.batchSize());
         } else if (Recommendation.N_PLUS_ONE_FIX.equals(r.kind())) {
             jdbc.update("""
                     INSERT INTO orm_fix_recommendation (recommendation_id, association, parent_table, child_table,

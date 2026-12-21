@@ -489,7 +489,8 @@ export interface paths {
          *     asynchronously. Poll `GET /verifications/{verificationId}` for the status. Checks in order: the body; the
          *     suggestion exists (404); its statement is a read query, i.e. `changesData` of the suggestion is false
          *     (422 `STATEMENT_CHANGES_DATA`; the replay runs SELECT and WITH queries only, I-06, so the server refuses such
-         *     a suggestion instead of queuing a job, whatever the client shows); the project has a database copy
+         *     a suggestion instead of queuing a job, whatever the client shows; a `BATCH_WRITE` suggestion is the exception:
+         *     its INSERTs run in rolled-back transactions, ADR 0066); the project has a database copy
          *     (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that project and `workloadId` one of the offered ids
          *     (422 `FORMAT`); the period has recorded requests
          *     (422 `NO_WORKLOAD`); `scenarioVersionId`, when given, is a stored version of this suggestion (422 `FORMAT`)
@@ -1331,6 +1332,43 @@ export interface components {
             suggestions: components["schemas"]["Suggestion"][];
             /** @description Why the analysis proposed no index for a full scan without any suggestion, from its latest detection (for example a LIKE pattern with a leading wildcard), or why a check of the catalog stores no suggestion (the fact no_suggestion_reason); null when the problem has a suggestion, for N+1 problems, and for detections stored before this field was filled */
             noSuggestionReason?: string | null;
+            /** @description Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint */
+            trace?: components["schemas"]["TraceComparison"];
+        };
+        /** @description The problem's endpoint in the first analysis that found the problem and in the newest later analysis that saw the endpoint (ADR 0065) */
+        TraceComparison: {
+            before: components["schemas"]["TraceMeasure"];
+            /** @description Absent until a later analysis saw the endpoint */
+            after?: components["schemas"]["TraceMeasure"];
+            /**
+             * @description Executions of the statement per request, after against before; a change within 10 % is SAME. Absent without after
+             * @enum {string}
+             */
+            change?: "FEWER" | "SAME" | "MORE";
+        };
+        /** @description The problem's endpoint in one analysis window */
+        TraceMeasure: {
+            /**
+             * Format: int64
+             * @description Id of the analysis run
+             */
+            analysisRunId: number;
+            /**
+             * Format: date-time
+             * @description End of the analysis run
+             */
+            measuredAt: string;
+            /**
+             * Format: int64
+             * @description Requests of the endpoint in the window
+             */
+            requests: number;
+            /** @description Executions of the problem's statement per request; a JDBC batch counts once */
+            executionsPerRequest: number;
+            /** @description All statements of the endpoint per request */
+            statementsPerRequest: number;
+            /** @description Largest JDBC batch of the statement; 0 when it did not run */
+            maxBatchSize: number;
         };
         /** @description One fact of a check of the catalog (ADR 0050), in display order */
         ProblemFact: {
@@ -1370,10 +1408,10 @@ export interface components {
             plan?: string;
         };
         /**
-         * @description CREATE_INDEX = add an index; N_PLUS_ONE_FIX = change the ORM mapping or query; QUERY_REWRITE = rewrite the SQL
+         * @description CREATE_INDEX = add an index; N_PLUS_ONE_FIX = change the ORM mapping or query; QUERY_REWRITE = rewrite the SQL; BATCH_WRITE = send the single-row INSERTs of one request as one JDBC batch (ADR 0066)
          * @enum {string}
          */
-        SuggestionKind: "CREATE_INDEX" | "N_PLUS_ONE_FIX" | "QUERY_REWRITE";
+        SuggestionKind: "CREATE_INDEX" | "N_PLUS_ONE_FIX" | "QUERY_REWRITE" | "BATCH_WRITE";
         /**
          * @description UNVERIFIED = "Not tested", VERIFIED = "Tested". Allowed changes: UNVERIFIED to VERIFIED or REJECTED, VERIFIED to
          *     ACCEPTED or REJECTED, ACCEPTED to VERIFIED, REJECTED to UNVERIFIED
@@ -1461,7 +1499,7 @@ export interface components {
             diff?: string | null;
             /** @description Explanation of a query rewrite; null for other kinds */
             expectedEffect?: string | null;
-            /** @description True when the statement is not a read query (I-06); the client disables Verify and `startVerification` refuses the suggestion (422 `STATEMENT_CHANGES_DATA`) */
+            /** @description True when the statement is not a read query and the kind is not `BATCH_WRITE` (I-06, ADR 0066); the client disables Verify and `startVerification` refuses the suggestion (422 `STATEMENT_CHANGES_DATA`) */
             changesData: boolean;
             /**
              * Format: int64

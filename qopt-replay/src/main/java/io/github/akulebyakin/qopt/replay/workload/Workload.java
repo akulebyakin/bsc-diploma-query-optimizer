@@ -12,6 +12,14 @@ public interface Workload {
 
     WorkloadStats execute(Connection connection, RoundTripMeter meter) throws SQLException;
 
+    /**
+     * True only for {@link BatchWriteWorkload}, whose statement is a checked single-row INSERT (ADR 0066): its runs are
+     * rolled-back read-write transactions. Every other workload runs read-only (security review 2026-12-21).
+     */
+    default boolean writes() {
+        return false;
+    }
+
     /** {@code EXPLAIN (FORMAT JSON)} of each statement with its first parameter set; empty if not supported. */
     default List<Plan> explain(Connection connection) throws SQLException {
         return List.of();

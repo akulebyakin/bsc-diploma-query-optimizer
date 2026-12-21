@@ -4,10 +4,13 @@ import io.github.akulebyakin.qopt.replay.measure.Measurement;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementConfig;
 import io.github.akulebyakin.qopt.replay.measure.MeasurementRunner;
 import io.github.akulebyakin.qopt.replay.measure.Variant;
+import io.github.akulebyakin.qopt.replay.params.InsertShape;
 import io.github.akulebyakin.qopt.replay.params.ParameterSynthesizer;
+import io.github.akulebyakin.qopt.replay.params.SqlNull;
 import io.github.akulebyakin.qopt.replay.params.SynthesisConfig;
 import io.github.akulebyakin.qopt.replay.params.SynthesizedStatement;
 import io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase;
+import io.github.akulebyakin.qopt.replay.workload.BatchWriteWorkload;
 import io.github.akulebyakin.qopt.replay.workload.FocusedWorkload;
 import io.github.akulebyakin.qopt.replay.workload.JdbcRunExecutor;
 import io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload;
@@ -110,6 +113,68 @@ public final class Verifier {
                         }
                     });
         }
+    }
+
+    /**
+     * Method W (ADR 0066): the same rows written one statement each and as one JDBC batch, each run rolled back. The
+     * rows are copies of existing rows of the table (the first {@code change.rows()}), so foreign keys hold; a unique
+     * constraint on a written column fails the probe and refuses the verification.
+     */
+    public VerificationResult verifyBatchWrite(BatchWriteChange change) throws SQLException {
+        Instant started = Instant.now();
+        InsertShape shape = InsertShape.of(change.sql()).orElseThrow(() -> new ReplayRefusedException(
+                "not a single-row INSERT with one placeholder per column: " + change.sql()));
+        String[] names = variantNames();
+        snapshot.createVariant(names[0]);
+        snapshot.createVariant(names[1]);
+        try (Connection before = snapshot.connect(names[0]); Connection after = snapshot.connect(names[1])) {
+            List<Object[]> rows = sampleRows(before, shape, change.rows());
+            List<String> notes = new ArrayList<>();
+            notes.add(change.rows() + " rows copied from the first rows of " + shape.table()
+                    + "; every run is rolled back");
+            Workload w0 = new BatchWriteWorkload(change.sql(), rows, BatchWriteWorkload.Mode.ONE_BY_ONE);
+            Workload w1 = new BatchWriteWorkload(change.sql(), rows, BatchWriteWorkload.Mode.BATCH);
+            String description = "before: " + rows.size() + " single INSERTs | after: one JDBC batch of "
+                    + rows.size() + " rows: " + change.sql();
+            return measure(VerificationResult.Kind.BATCH_WRITE, names, before, w0, after, w1, description, List.of(),
+                    notes, started, (b, a) -> {
+                        if (b.rows() != a.rows()) {
+                            throw new IllegalStateException("variants wrote different rows: " + b + " vs " + a);
+                        }
+                    });
+        }
+    }
+
+    /** {@code rows} existing rows of the table, repeated when it has fewer; refused when it has none. */
+    static List<Object[]> sampleRows(Connection c, InsertShape shape, int rows) throws SQLException {
+        List<Object[]> sample = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(shape.sampleSql())) {
+            ps.setInt(1, rows);
+            try (ResultSet rs = ps.executeQuery()) {
+                int n = rs.getMetaData().getColumnCount();
+                while (rs.next()) {
+                    Object[] row = new Object[n];
+                    for (int i = 0; i < n; i++) {
+                        Object v = rs.getObject(i + 1);
+                        row[i] = v == null ? new SqlNull(rs.getMetaData().getColumnType(i + 1)) : v;
+                    }
+                    sample.add(row);
+                }
+            }
+        } catch (SQLException e) {
+            if (e.getSQLState() != null && e.getSQLState().startsWith("08")) {
+                throw e;
+            }
+            throw new ReplayRefusedException("cannot read rows of " + shape.table() + ": " + e.getMessage(), e);
+        }
+        if (sample.isEmpty()) {
+            throw new ReplayRefusedException("the copy has no rows in " + shape.table() + " to write again");
+        }
+        List<Object[]> result = new ArrayList<>(rows);
+        for (int i = 0; i < rows; i++) {
+            result.add(sample.get(i % sample.size()));
+        }
+        return result;
     }
 
     /**

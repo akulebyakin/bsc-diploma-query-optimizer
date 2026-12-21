@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Problems of a project (operations {@code listProblems} and {@code getProblem}), ported from the platform's
  * {@code ProblemBrowser}. Read-only transactions with a fixed number of statements: the list sends the project facts,
- * the page and the count; the detail sends the row and, for N+1, the sample request.
+ * the page and the count; the detail sends the row, the trace measures (ADR 0065) and, for N+1, the sample request.
  */
 @Service
 public class ProblemService {
@@ -98,8 +98,12 @@ public class ProblemService {
                     .map(f -> new ProblemDetails.Fact(f.name(), f.label(), f.value(), f.unit())).toList();
         }
         List<String> callPath = summary.placeInCode() == null ? List.of() : List.of(summary.placeInCode());
+        ProblemDetails.Trace trace = ProblemDetails.Trace.of(problems.traceMeasures(problemId).stream()
+                .map(m -> new ProblemDetails.Measure(m.analysisRunId(), m.measuredAt(), m.requests(), m.executions(),
+                        m.endpointStatements(), m.maxBatchSize()))
+                .toList());
         return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
-                ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts);
+                ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts, trace);
     }
 
     private static ProblemDetails.NPlusOneFacts nPlusOne(NPlusOneEvidenceEntity evidence, RequestSample sample) {

@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.problem.persistence;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -123,6 +124,50 @@ class ProblemSearchImpl implements ProblemSearch {
             facts.add(new ProblemFactRow((String) row[0], (String) row[1], (String) row[2], (String) row[3]));
         }
         return facts;
+    }
+
+    @Override
+    public List<TraceMeasureRow> traceMeasures(long problemId) {
+        Query query = entityManager.createNativeQuery("""
+                        WITH m AS (
+                            SELECT t.analysis_run_id, r.finished_at, t.requests, t.executions,
+                                   t.endpoint_statements, t.max_batch_size,
+                                   EXISTS (SELECT 1 FROM problem_detection d
+                                            WHERE d.problem_id = t.problem_id
+                                              AND d.analysis_run_id = t.analysis_run_id) AS detected
+                            FROM problem_trace_measure t
+                            JOIN analysis_run r ON r.id = t.analysis_run_id
+                            WHERE t.problem_id = :problemId),
+                        first AS (SELECT min(analysis_run_id) AS id FROM m WHERE detected)
+                        SELECT m.analysis_run_id, m.finished_at, m.requests, m.executions, m.endpoint_statements,
+                               m.max_batch_size
+                        FROM m, first
+                        WHERE m.analysis_run_id = first.id
+                           OR m.analysis_run_id = (SELECT max(analysis_run_id) FROM m WHERE analysis_run_id > first.id)
+                        ORDER BY m.analysis_run_id""")
+                .setParameter("problemId", problemId);
+        List<TraceMeasureRow> rows = new ArrayList<>();
+        for (Object result : query.getResultList()) {
+            Object[] row = (Object[]) result;
+            rows.add(new TraceMeasureRow(((Number) row[0]).longValue(), instant(row[1]),
+                    ((Number) row[2]).longValue(), ((Number) row[3]).longValue(), ((Number) row[4]).longValue(),
+                    ((Number) row[5]).intValue()));
+        }
+        return rows;
+    }
+
+    /** A {@code timestamptz} of a native query, whatever Java type the driver and Hibernate chose for it. */
+    static Instant instant(Object value) {
+        if (value instanceof Instant i) {
+            return i;
+        }
+        if (value instanceof OffsetDateTime o) {
+            return o.toInstant();
+        }
+        if (value instanceof Timestamp t) {
+            return t.toInstant();
+        }
+        throw new IllegalStateException("unexpected timestamp type " + (value == null ? null : value.getClass()));
     }
 
     @Override

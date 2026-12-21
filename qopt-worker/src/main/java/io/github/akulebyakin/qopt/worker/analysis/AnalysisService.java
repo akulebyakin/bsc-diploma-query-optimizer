@@ -32,6 +32,7 @@ import io.github.akulebyakin.qopt.worker.analysis.checks.RequestCheck;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -152,6 +153,14 @@ public class AnalysisService {
         AnalysisRun run = repository.saveRun(new AnalysisRun(null, projectId, started, clock.instant(), counts[0],
                 counts[1], properties.nPlusOneThreshold(), properties.fullScanRowThreshold(), fullScan.status(),
                 fullScan.note(), fullScan.explained(), fullScan.failed(), 0, 0, 0), snapshotId, drafts);
+        if (run.id() != null) {
+            // before/after of a fix by the trace (ADR 0065): auxiliary, so a failure leaves the run as stored
+            try {
+                repository.measureTrace(projectId, run.id(), since);
+            } catch (DataAccessException e) {
+                log.warn("Trace measures not stored: project={} run={}", projectId, run.id(), e);
+            }
+        }
         log.info("Analysis done: project={} since={} statements={} requests={} nPlusOne={} fullScan={}"
                         + " fullScanStatus={} plansExplained={} plansFailed={}", projectId, since, run.statements(),
                 run.requests(),
@@ -261,9 +270,10 @@ public class AnalysisService {
                 notes.isEmpty() ? null : String.join("; ", notes), explained, failed, drafts);
     }
 
-    /** A finding of a check as a problem without suggestions (ADR 0050: batch 1 gives advice only). */
+    /** A finding of a check as a problem, with its replayable suggestion if it has one (ADR 0066). */
     private static ProblemDraft draft(CheckFinding finding) {
-        return new ProblemDraft(finding.toProblem(), List.of());
+        return new ProblemDraft(finding.toProblem(),
+                finding.suggestion() == null ? List.of() : List.of(finding.suggestion()));
     }
 
     /**

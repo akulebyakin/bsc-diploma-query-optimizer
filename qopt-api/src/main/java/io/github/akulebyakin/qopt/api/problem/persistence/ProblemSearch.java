@@ -36,6 +36,12 @@ public interface ProblemSearch {
      */
     List<ActivityRow> activity(Collection<Long> problemIds, Instant from, long bucketSeconds, int buckets);
 
+    /**
+     * Trace of the problem's endpoint in the first analysis that found the problem and in the newest later one, in
+     * this order (ADR 0065): none, one or two rows.
+     */
+    List<TraceMeasureRow> traceMeasures(long problemId);
+
     /** Threshold of the detecting run and the statements of the request that ran the problem's statement most often. */
     RequestSample requestSample(long problemId, long analysisRunId);
 }
