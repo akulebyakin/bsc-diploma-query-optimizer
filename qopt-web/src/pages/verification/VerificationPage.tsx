@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useParams } from 'react-router';
 import { useProjectId } from '@/entities/project';
 import { verdicts } from '@/entities/suggestion';
@@ -6,8 +6,8 @@ import { useVerification, useVerificationResult, VerificationStatusChip } from '
 import { serverErrorReference } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
-import { VerificationProgress } from '@/widgets/verification-progress';
+import { announce, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
+import { progressAnnouncement, VerificationProgress } from '@/widgets/verification-progress';
 import { VerificationResultView } from '@/widgets/verification-result';
 
 /** The API does not store the chosen workload (always null); the replay uses the recorded requests of the query. */
@@ -22,15 +22,18 @@ export function VerificationPage() {
   const result = useVerificationResult(id, done);
   const skeleton = useDelayedFlag(verification.isPending || (done && result.isPending));
   const wasActive = useRef(false);
-  const [announce, setAnnounce] = useState('');
   const v = verification.data;
   const failed = verification.isError ? verification : result.isError ? result : null;
 
+  // The app's status region (it outlives this page) announces the queue, each step and the verdict.
+  const progressText = v ? progressAnnouncement(v) : '';
   useEffect(() => {
     if (v?.status === 'QUEUED' || v?.status === 'RUNNING') wasActive.current = true;
     if (v?.status === 'DONE' && wasActive.current && v.verdict)
-      setAnnounce(`Verification finished. Verdict: ${verdicts[v.verdict].label}.`);
-  }, [v?.status, v?.verdict]);
+      announce(`Verification finished. Verdict: ${verdicts[v.verdict].label}.`);
+    else if (progressText) announce(progressText);
+  }, [v?.status, v?.verdict, progressText]);
+  useEffect(() => () => announce(''), []);
 
   useEffect(() => {
     document.title = `${done ? 'Verification result' : 'Verification progress'} - Query Optimizer`;
@@ -39,9 +42,6 @@ export function VerificationPage() {
   const title = done ? 'Verification result' : 'Verification progress';
   return (
     <>
-      <p className="visually-hidden" role="status">
-        {announce}
-      </p>
       <PageHeader
         title={title}
         subtitle={

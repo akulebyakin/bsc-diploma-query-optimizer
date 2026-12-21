@@ -11,6 +11,8 @@ export { SortHeader, Table } from './Table';
 export { tableStyles } from './table-styles';
 export { Tabs } from './Tabs';
 export { Toaster } from './Toaster';
+export { Announcer } from './Announcer';
+export { announce } from './announcer-store';
 export { toast, useToastStore } from './toast-store';
 export { InlineError } from './InlineError';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
