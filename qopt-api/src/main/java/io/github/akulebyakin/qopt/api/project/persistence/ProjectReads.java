@@ -20,6 +20,12 @@ public interface ProjectReads {
     Optional<ConnectionFacts> connection(long projectId);
 
     /**
+     * Keeps the digest and hint of a key that is being replaced, so that ingest can count requests that still carry
+     * it (ADR 0058). Clears an earlier count.
+     */
+    void rememberReplacedKey(long projectId, byte[] tokenSha256, String tokenHint);
+
+    /**
      * Inserts a project and returns it; {@code createdByUserId} becomes a reference to the account without loading it.
      *
      * @throws org.springframework.dao.DataIntegrityViolationException when the name is taken in any letter case
