@@ -51,7 +51,8 @@ deployment and runbook (B16).
 - **Security headers**: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, geolocation, payment, USB off;
   microphone for this origin only, for dictation in the assistant, ADR 0053), `Cross-Origin-Opener-Policy` and
-  `Cross-Origin-Resource-Policy: same-origin`; `server_tokens off`. HSTS belongs to the TLS terminator (Traefik).
+  `Cross-Origin-Resource-Policy: same-origin`, `Strict-Transport-Security` (the same value as the API; Traefik adds
+  none); `server_tokens off`.
 - **Content security policy**:
   `default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self'; img-src 'self'; font-src 'self';
   connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self';
@@ -182,6 +183,9 @@ Idle web container: 5.1 MiB. Java services: section 10.
 - Required: every secret of section 7 plus `IMAGE_TAG`, `QOPT_DOMAIN`, `QOPT_KEYCLOAK_DOMAIN`, `QOPT_GRAFANA_DOMAIN`,
   `DOCKER_GID` and the observability secrets (`QOPT_SNAPSHOT_HOST_DIR` is optional, default `/srv/qopt/snapshots`); `docker compose config` with an empty
   environment fails (checked by the smoke test).
+- Keycloak's admin console and master realm (`/admin`, `/realms/master`) answer only addresses in
+  `QOPT_KEYCLOAK_ADMIN_ALLOW` (CIDRs, comma-separated; default `127.0.0.1/32` = nobody from outside). To open it for
+  a while, set the own IP (`x.x.x.x/32`) in Coolify and redeploy. The platform uses the internal address.
 - Memory limits as in section 7; replay containers 1 GB and 2 CPUs.
 - **Checked against Coolify 4.7.10 on the first deployment (2026-12-07, section 11.8).** Entry point `https` and
   resolver `letsencrypt` match the defaults. Coolify adds its own network (named after the resource UUID) to every

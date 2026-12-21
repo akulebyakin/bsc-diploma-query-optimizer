@@ -788,7 +788,7 @@ export interface paths {
          *     them, without a restart, and the saved slot wins over the environment's. Saving the primary switches the
          *     assistant on even when `QOPT_ASSISTANT_CHAT_ENABLED` is false. `baseUrl` may be left out for a provider with a
          *     default address (required for `CUSTOM`). The key is stored encrypted (AES-256-GCM) and is write-only: left
-         *     out, the stored key of the slot is kept, which is allowed only while the provider stays the same (otherwise
+         *     out, the stored key of the slot is kept, which is allowed only while the provider and the base URL stay the same (otherwise
          *     422 `REQUIRED` on `apiKey`; `CUSTOM` may have no key). 503 `ASSISTANT_UNAVAILABLE` when a key is given but
          *     the API has no secret to encrypt it.
          */
@@ -821,7 +821,7 @@ export interface paths {
         /**
          * Send one test request to a model
          * @description Sends one short request without tools to the model the body describes, before or after it is saved, and says
-         *     whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider) or, for a
+         *     whether it answered. Nothing is saved. A left-out key uses the slot's saved key (same provider and base URL) or, for a
          *     slot from the environment, the environment's key when the address is the same. A provider's refusal (wrong
          *     key, unknown model) is a 200 with `ok` false and the kind of failure; the key is never repeated.
          */

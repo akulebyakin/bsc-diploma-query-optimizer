@@ -1975,3 +1975,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
 - Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
 
+
+## 2026-12-21 - coding role (security review)
+- Done: at the owner's request a security review; fixes: CI does not run pull requests from forks on the self-hosted
+  runners (`changes` skipped, `ci-ok` fails); Keycloak `/admin` and `/realms/master` only from
+  `QOPT_KEYCLOAK_ADMIN_ALLOW` (Traefik IP allow list); a saved assistant key is reused only for the same provider and
+  base URL; replay accepts one statement per text and runs in read-only transactions; HSTS on the SPA pages.
+- Files: `.github/workflows/ci.yml`, `deploy/compose.prod.yml`, `qopt-api/.../settings/ModelSettingsService.java`,
+  `qopt-replay/.../{Workloads,workload/JdbcRunExecutor}.java`, tests, `qopt-web/nginx/security-headers.conf`,
+  `docs/api/openapi.yaml`, `schema.gen.ts`, ADR 0054, `docs/backend/deployment.md`.
+- Next (owner): GitHub setting "Require approval for all external contributors"; OTP for the Keycloak administrator.
+  Open: `docker.sock` in qopt-worker (root on the VM) as an accepted risk; dev npm dependencies.

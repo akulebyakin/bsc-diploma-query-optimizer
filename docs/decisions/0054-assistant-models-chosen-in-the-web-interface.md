@@ -42,7 +42,7 @@ Option B.
 - **API** (ADMINISTRATOR only, new action `CONFIGURE_ASSISTANT`): `GET /assistant/settings`,
   `PUT` and `DELETE /assistant/settings/{slotId}`, `POST /assistant/settings/{slotId}/test` (one request without tools).
   A key is write-only: the answer shows whether a key is set and, for a saved key, its last four characters. An empty
-  key on save keeps the stored key while the provider is the same.
+  key on save keeps the stored key while the provider and the base URL are the same.
 - **SPA:** Administration > Assistant, one card per model with "Test connection", "Save" and "Remove".
 
 ## Consequences

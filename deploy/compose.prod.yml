@@ -223,6 +223,18 @@ services:
       traefik.http.routers.qopt-keycloak.tls: "true"
       traefik.http.routers.qopt-keycloak.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
       traefik.http.services.qopt-keycloak.loadbalancer.server.port: "8080"
+      # The admin console and the master realm (its sign-in is the way to the Keycloak administrator) only from the
+      # addresses in QOPT_KEYCLOAK_ADMIN_ALLOW (comma-separated CIDRs; default: nobody from outside). The platform
+      # reaches the Admin API over the internal address http://keycloak:8080 and is not affected (security review
+      # 2026-12-21).
+      traefik.http.routers.qopt-keycloak-admin.rule: Host(`${QOPT_KEYCLOAK_DOMAIN:?set QOPT_KEYCLOAK_DOMAIN}`) && (PathPrefix(`/admin`) || PathPrefix(`/realms/master`))
+      traefik.http.routers.qopt-keycloak-admin.priority: "200"
+      traefik.http.routers.qopt-keycloak-admin.entrypoints: ${TRAEFIK_ENTRYPOINT:-https}
+      traefik.http.routers.qopt-keycloak-admin.tls: "true"
+      traefik.http.routers.qopt-keycloak-admin.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.qopt-keycloak-admin.service: qopt-keycloak
+      traefik.http.routers.qopt-keycloak-admin.middlewares: qopt-keycloak-admin-allow
+      traefik.http.middlewares.qopt-keycloak-admin-allow.ipallowlist.sourcerange: ${QOPT_KEYCLOAK_ADMIN_ALLOW:-127.0.0.1/32}
     deploy:
       resources:
         limits:
