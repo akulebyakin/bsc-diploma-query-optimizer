@@ -11,6 +11,8 @@ UX Design Specification of the platform and its sources. Start with `ux-specific
 | `adaptive/` | Figma pages 08 Adaptive layouts and 09 Adaptive components as PNGs and a PDF (`adaptive-layouts.pdf`); see [`../adaptive-ui/README.md`](../adaptive-ui/README.md) |
 | `tools/export_pdf.sh` | Builds the PDF in one command: `docs/ux/tools/export_pdf.sh` (needs python3 and Google Chrome or Chromium; no network, no other packages). Uses `tools/md2html.py` (Markdown to print HTML) and `tools/pdf_pages.py` (page numbers for the contents) |
 | `figma.md` | Link to the Figma file "Query Optimizer UX", pages, foundations, components, exports (`figma/*.png`) |
+| `accessibility-report.md` | Accessibility checks of `qopt-web` (axe, keyboard, zoom, layout) and the earlier pass |
+| `usability/session-kit.md` | Usability session kit and results workbook |
 | `tools/contrast.py` | Computes the WCAG contrast ratios of the palette (`python3 docs/ux/tools/contrast.py`; exit code 1 if a pair fails) |
 
 How the parts link: scenario step (for example SC2.3) -> navigation node and screen ID (SCR-07) -> message ID (V-08).
@@ -27,5 +29,4 @@ The same IDs name the frames of the Figma file "Query Optimizer UX" (section 8 o
 | Interactive prototype | Section 8; Figma page 06 |
 | Accessibility checklist | Section 12 |
 
-Status: specification ready. Figma file, PDF export and implementation are tracked in GitHub issues with the label `ux`.
-Usability sessions have not been run yet; section 9.7 is an empty template.
+Status: specification ready; section 9.7 is filled from the session workbook after the usability sessions.

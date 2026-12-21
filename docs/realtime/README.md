@@ -119,19 +119,18 @@ flowchart LR
 in the group `qopt-api-live`. Every replica subscribes to the Redis channel, so a snapshot published once reaches
 the streams on all replicas. A stream holds no thread.
 
-**Security.**
-- Authentication: session cookie or bearer token; otherwise `401` before a stream opens.
-- Authorization: the same roles as the Connection page; unknown project `404`. A stream ends after 15 min and is
-  authorized again.
-- Masking: no SQL text, parameters, keys or personal data in the payload. Endpoint names are route templates
-  (`GET /owners/{id}`), never the requested URL.
+| Security | Rule |
+|---|---|
+| Authentication | session cookie or bearer token; else `401` before a stream opens |
+| Authorization | roles of the Connection page; unknown project `404`; stream ends after 15 min and is re-authorized |
+| Masking | no SQL, parameters, keys or personal data; endpoints are route templates (`GET /owners/{id}`) |
 
-**Limitations.**
-- Five endpoints, one window of five minutes, no chart over time.
-- Every event and every 15 s refresh of an open stream repeats the reads, the aggregate per endpoint included; not
-  cached. The cost grows with the statements of five minutes and was **not measured** under load.
-- No limit of open streams per user.
-- A failed event is logged, not retried; a missed `batch` event is corrected by the next `snapshot` (≤ 15 s).
+| Limitation | |
+|---|---|
+| Scope | five endpoints, one 5-minute window, no chart over time |
+| Cost | every event and 15 s refresh repeats the reads (not cached); **not measured** under load |
+| Streams | no limit per user |
+| Failed event | logged, not retried; the next `snapshot` (≤ 15 s) corrects a missed `batch` |
 
 ## 5. Latency
 **Target:** 1 to 5 s from an accepted batch to the browser. The collector already holds statements for up to 5 s, so
@@ -183,27 +182,24 @@ Screenshots of steps 2 to 5, local stack, 2026-12-03 (they predate the table per
 Production has no monitored application, so a generator posts **synthetic** batches to the project `live-demo`
 since 2026-12-08.
 
-- **What the data is.** [`scripts/demo/live-traffic.py`](../../scripts/demo/live-traffic.py) posts one batch every
-  10 s to the public ingest URL: 2 to 4 requests of the shape of Spring PetClinic. **Every duration is a random
-  number**; no SQL is executed and nothing is measured. The figures say nothing about any application.
-- **What it shows.** The path of section 3 in production: ingest through TLS, Kafka, the live listener, Redis, the
-  stream and the card.
-- **How it runs.** One container outside the Coolify resource (`docs/backend/deployment.md`, section 11.9). It is
-  to be stopped after the review.
+| Item | |
+|---|---|
+| Data | [`scripts/demo/live-traffic.py`](../../scripts/demo/live-traffic.py): one batch every 10 s, 2-4 PetClinic-shaped requests; **every duration is random**, nothing is executed or measured |
+| Shows | the section 3 path in production: TLS ingest, Kafka, listener, Redis, stream, card |
+| Runs | one container outside the Coolify resource (`deployment.md` 11.9); to be stopped after the review |
 
-**Checked on 2026-12-08**, signed in as the demo account:
-- snapshot and stream answer `200`;
-- without a reload, within 26 s the card went from 12 statements in 3 batches to 23 in 6; mean and p95 of
-  `GET /owners` changed from 11.7 / 26.7 ms to 9.2 / 23.4 ms;
-- a project without recent batches shows "Live" and "No statements from an endpoint in the last 5 minutes."
+**Checked 2026-12-08** (demo account): snapshot and stream `200`; without reload, within 26 s the card went from 12
+statements / 3 batches to 23 / 6; `GET /owners` mean/p95 11.7/26.7 → 9.2/23.4 ms; an idle project shows "Live" and
+"No statements from an endpoint in the last 5 minutes."
 
 | | |
 |---|---|
 | ![Live ingest card of live-demo in production](results/2026-12-08-production/1-card.jpg) | ![Table of the slowest endpoints in production](results/2026-12-08-production/2-endpoints.jpg) |
 | 5. Production: counts, windows and the first endpoint. | 6. The table; in the narrow column each endpoint is a block. |
 
-**Defects seen in this check.**
-- A long endpoint name was cut at the edge of the card (screenshot 6). Fixed in pull request 281.
-- "Last batch" shows a time without a date, also when the batch is days old. Not fixed.
-- The browser tab of the Connection page is titled "Problems". Not fixed.
-- The box "Status" above the card keeps the counts of the moment the page was opened. Not fixed.
+| Defect seen | State |
+|---|---|
+| Long endpoint name cut at the card edge (screenshot 6) | fixed, PR 281 |
+| "Last batch" shows a time without a date | open |
+| Connection page tab titled "Problems" | open |
+| "Status" box above the card keeps the counts of page-open time | open |
