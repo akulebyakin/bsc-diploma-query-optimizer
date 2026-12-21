@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import io.github.akulebyakin.qopt.api.suggestion.persistence.BatchWriteRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.OrmFixRecommendation;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.RecommendationEntity;
@@ -56,6 +57,15 @@ class SuggestionChangesTest {
         when(orm.getSummary()).thenReturn("Fetch pets with owners");
         assertThat(SuggestionChanges.change(orm)).isEqualTo("Fetch pets with owners");
         assertThat(SuggestionChanges.diff(orm)).isEmpty();
+    }
+
+    @Test
+    void batchWriteChangeIsTheBatchSizeSetting() {
+        BatchWriteRecommendation batch = mock(BatchWriteRecommendation.class);
+        when(batch.getBatchRows()).thenReturn(12);
+
+        assertThat(SuggestionChanges.change(batch)).isEqualTo("hibernate.jdbc.batch_size=12");
+        assertThat(SuggestionChanges.diff(batch)).isEqualTo("+hibernate.jdbc.batch_size=12");
     }
 
     @Test

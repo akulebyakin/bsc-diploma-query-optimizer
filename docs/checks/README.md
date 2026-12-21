@@ -31,7 +31,7 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 | C02 | `FULL_SCAN` | generic plan has a Seq Scan on a table above the row threshold | P, C | `CREATE INDEX` (btree, `text_pattern_ops`) | yes | **exists** (US2.2) | [3] 5.2.2, [5] |
 | C03 | `REPEATED_QUERY` | a SELECT without placeholders runs >= 2 times in one request (the repeats are identical by construction) | T | reuse the result (local variable, request-scoped or second-level cache) | no | **implemented** (batch 1) | [2] "per-transaction cache", [3] 5.1.2 |
 | C04 | `CHATTY_REQUEST` | median statements per request of an endpoint >= 20 (setting) | T | triage: lists the top repeated fingerprints of the endpoint; points to C01/C03/C05 | no | **implemented** (batch 1) | [1] "one-by-one processing", [3] 5.1.3 |
-| C05 | `WRITE_ONE_BY_ONE` | one INSERT/UPDATE/DELETE fingerprint >= 10 times in a request, every execution with JDBC batch size 1 | T | `hibernate.jdbc.batch_size`, `hibernate.order_inserts/updates`; bulk `UPDATE ... WHERE` for update loops | no | **implemented** (batch 1) | [4], [3] Table 7 "each.update => update_all" |
+| C05 | `WRITE_ONE_BY_ONE` | one INSERT/UPDATE/DELETE fingerprint >= 10 times in a request, every execution with JDBC batch size 1 | T | `hibernate.jdbc.batch_size`, `hibernate.order_inserts/updates`; bulk `UPDATE ... WHERE` for update loops | yes for INSERT (W) | **implemented** (batch 1, W: ADR 0066) | [4], [3] Table 7 "each.update => update_all" |
 | C06 | `SEQUENCE_PER_ROW` | a `nextval(...)` SELECT >= 10 times in a request | T | pooled optimizer: `allocationSize` = sequence `INCREMENT BY` (Hibernate default 50) | no | **implemented** (batch 1) | [9], [10] |
 | C07 | `PAGE_COUNT_SCAN` | a `count(...)` SELECT whose plan scans a large table sequentially, in an endpoint that also runs a paged (`LIMIT`/`FETCH`/`OFFSET`) SELECT on the same table | P, C, T | return `Slice` instead of `Page`; keyset pagination; index if the filter allows it | yes (count with/without index) | **implemented** (batch 1) | [11], [12], [3] 5.3.1 |
 | C08 | `UNBOUNDED_RESULT` | a SELECT without `LIMIT`/`FETCH` whose generic plan estimates >= 1000 result rows (setting) | P | pagination, projection (DTO), `JOIN FETCH` + pagination split into two queries | yes (paged after-variant) | **implemented** (batch 1) | [1] "excessive data", [3] 5.3.1, [13] |
@@ -60,14 +60,14 @@ and are left to code review.
 | C08, C14, C15 | the fix *adds* statements ("one query is worse than three"): statement count and time disagree, the strongest case for the verification gate |
 
 ## 2a. How a fix is verified
-Every check has a way to confirm its fix; R and S are built.
+Every check has a way to confirm its fix; R, S, T and W (INSERTs) are built.
 
 | Code | Method | Status |
 |---|---|---|
 | R | replay of SELECT before/after on the snapshot copy | built (ADR 0005, 0035) |
 | S | restart with the fix: new mapping report, next analysis no longer finds it | built (ADR 0064) |
-| T | second trace before/after: statements per request, JDBC batch size | planned |
-| W | replay of writes in a rolled-back transaction on the copy (amends ADR 0032) | planned |
+| T | trace before/after: executions and statements per request, largest JDBC batch | built (ADR 0065) |
+| W | replay of writes in a rolled-back transaction on the copy (amends ADR 0032) | built for single-row INSERTs (ADR 0066) |
 
 | Check | Method | What is measured |
 |---|---|---|

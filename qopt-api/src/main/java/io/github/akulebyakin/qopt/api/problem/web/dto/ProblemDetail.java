@@ -43,7 +43,8 @@ public record ProblemDetail(
                 description = "Evidence of a check of the catalog (ADR 0050); empty for N_PLUS_ONE and FULL_SCAN"))
         List<ProblemFact> facts,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<Suggestion> suggestions,
-        @Schema(types = {"string", "null"}) String noSuggestionReason) {
+        @Schema(types = {"string", "null"}) String noSuggestionReason,
+        @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace) {
 
     public ProblemDetail {
         callPath = List.copyOf(callPath);

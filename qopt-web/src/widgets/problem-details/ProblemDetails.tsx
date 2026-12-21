@@ -6,6 +6,7 @@ import { formatCount, formatShare } from '@/shared/lib/format';
 import { Banner, CodeBlock } from '@/shared/ui';
 import { RequestStrip } from './RequestStrip';
 import { SuggestionCard } from './SuggestionCard';
+import { TraceCompare } from './TraceCompare';
 import styles from './ProblemDetails.module.css';
 
 interface Props {
@@ -128,6 +129,7 @@ export function ProblemDetails({
           </dl>
         ) : null}
         {advice(p) ? <Banner tone="info">{advice(p)}</Banner> : null}
+        {p.trace ? <TraceCompare trace={p.trace} headingLevel={headingLevel === 1 ? 2 : 3} /> : null}
 
         <div className={styles.code}>
           <CodeBlock label={p.nPlusOne ? 'Repeated query' : 'Query'} code={p.query} highlight hideLabel />

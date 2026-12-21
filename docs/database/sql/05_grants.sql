@@ -121,3 +121,7 @@ GRANT SELECT, INSERT, UPDATE (previous_token_sha256, previous_token_hint, last_r
     ON collector_contact TO svc_api;
 GRANT SELECT, INSERT ON mapping_report TO svc_ingest;
 GRANT SELECT ON mapping_report TO svc_worker;
+GRANT SELECT, INSERT ON problem_trace_measure TO svc_worker;
+GRANT SELECT ON problem_trace_measure TO svc_api;
+GRANT SELECT, INSERT, UPDATE ON batch_write_recommendation TO svc_worker;
+GRANT SELECT ON batch_write_recommendation TO svc_api;

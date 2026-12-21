@@ -288,6 +288,40 @@ class ReplayIT {
     }
 
     @Test
+    void writesOneByOneAndAsABatchAreRolledBackAndCompared() throws Exception {
+        // ADR 0066, method W: 20 copies of existing visits, one statement each vs one batch; the copy keeps its rows
+        String insert = "insert into visits (description,pet_id,visit_date) values (?,?,?)";
+        MeasurementConfig config = MeasurementConfig.defaults().withLatencyPerStatement(Duration.ofNanos(200_000));
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            long visits;
+            snapshot.createVariant("w_reference");
+            try (Connection c = snapshot.connect("w_reference"); Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery("select count(*) from visits")) {
+                rs.next();
+                visits = rs.getLong(1);
+            }
+            VerificationResult r = new Verifier(snapshot, config, SynthesisConfig.defaults(), VerdictConfig.defaults())
+                    .verifyBatchWrite(new BatchWriteChange(insert, 20));
+            print("batch write", r);
+
+            assertThat(r.kind()).isEqualTo(VerificationResult.Kind.BATCH_WRITE);
+            assertThat(r.evidence().beforeWorkload().statements()).isEqualTo(20);
+            assertThat(r.evidence().afterWorkload().statements()).isEqualTo(1);
+            assertThat(r.evidence().beforeWorkload().rows()).isEqualTo(20).isEqualTo(r.evidence().afterWorkload().rows());
+            assertThat(r.evidence().change()).contains("one JDBC batch of 20 rows");
+            try (Connection c = snapshot.connect(r.evidence().beforeDatabase()); Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery("select count(*) from visits")) {
+                rs.next();
+                assertThat(rs.getLong(1)).as("every run was rolled back").isEqualTo(visits);
+            }
+
+            assertThatThrownBy(() -> new Verifier(snapshot, config, SynthesisConfig.defaults(), VerdictConfig.defaults())
+                    .verifyBatchWrite(new BatchWriteChange("update visits set description = ? where id = ?", 5)))
+                    .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("not a single-row INSERT");
+        }
+    }
+
+    @Test
     void runsCannotWriteAndChangesDieWithTheContainer() throws Exception {
         String containerId;
         try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {

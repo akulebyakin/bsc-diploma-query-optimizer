@@ -751,7 +751,8 @@ paths:
         asynchronously. Poll `GET /verifications/{verificationId}` for the status. Checks in order: the body; the
         suggestion exists (404); its statement is a read query, i.e. `changesData` of the suggestion is false
         (422 `STATEMENT_CHANGES_DATA`; the replay runs SELECT and WITH queries only, I-06, so the server refuses such
-        a suggestion instead of queuing a job, whatever the client shows); the project has a database copy
+        a suggestion instead of queuing a job, whatever the client shows; a `BATCH_WRITE` suggestion is the exception:
+        its INSERTs run in rolled-back transactions, ADR 0066); the project has a database copy
         (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that project and `workloadId` one of the offered ids
         (422 `FORMAT`); the period has recorded requests
         (422 `NO_WORKLOAD`); `scenarioVersionId`, when given, is a stored version of this suggestion (422 `FORMAT`)
@@ -2238,6 +2239,53 @@ components:
                 (for example a LIKE pattern with a leading wildcard), or why a check of the catalog stores no
                 suggestion (the fact no_suggestion_reason); null when the problem has a suggestion, for N+1
                 problems, and for detections stored before this field was filled
+            trace:
+              $ref: '#/components/schemas/TraceComparison'
+              description: 'Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint'
+    TraceComparison:
+      type: object
+      description: >-
+        The problem's endpoint in the first analysis that found the problem and in the newest later analysis that saw
+        the endpoint (ADR 0065)
+      required: [before]
+      properties:
+        before:
+          $ref: '#/components/schemas/TraceMeasure'
+        after:
+          $ref: '#/components/schemas/TraceMeasure'
+          description: 'Absent until a later analysis saw the endpoint'
+        change:
+          type: string
+          enum: [FEWER, SAME, MORE]
+          description: >-
+            Executions of the statement per request, after against before; a change within 10 % is SAME. Absent
+            without after
+    TraceMeasure:
+      type: object
+      description: The problem's endpoint in one analysis window
+      required: [analysisRunId, measuredAt, requests, executionsPerRequest, statementsPerRequest, maxBatchSize]
+      properties:
+        analysisRunId:
+          type: integer
+          format: int64
+          description: 'Id of the analysis run'
+        measuredAt:
+          type: string
+          format: date-time
+          description: 'End of the analysis run'
+        requests:
+          type: integer
+          format: int64
+          description: 'Requests of the endpoint in the window'
+        executionsPerRequest:
+          type: number
+          description: "Executions of the problem's statement per request; a JDBC batch counts once"
+        statementsPerRequest:
+          type: number
+          description: 'All statements of the endpoint per request'
+        maxBatchSize:
+          type: integer
+          description: 'Largest JDBC batch of the statement; 0 when it did not run'
     ProblemFact:
       type: object
       description: One fact of a check of the catalog (ADR 0050), in display order
@@ -2301,8 +2349,9 @@ components:
     SuggestionKind:
       type: string
       description: >-
-        CREATE_INDEX = add an index; N_PLUS_ONE_FIX = change the ORM mapping or query; QUERY_REWRITE = rewrite the SQL
-      enum: [CREATE_INDEX, N_PLUS_ONE_FIX, QUERY_REWRITE]
+        CREATE_INDEX = add an index; N_PLUS_ONE_FIX = change the ORM mapping or query; QUERY_REWRITE = rewrite the SQL;
+        BATCH_WRITE = send the single-row INSERTs of one request as one JDBC batch (ADR 0066)
+      enum: [CREATE_INDEX, N_PLUS_ONE_FIX, QUERY_REWRITE, BATCH_WRITE]
     SuggestionStatus:
       type: string
       description: |
@@ -2417,7 +2466,8 @@ components:
             changesData:
               type: boolean
               description: >-
-                True when the statement is not a read query (I-06); the client disables Verify and
+                True when the statement is not a read query and the kind is not `BATCH_WRITE` (I-06, ADR 0066); the
+                client disables Verify and
                 `startVerification` refuses the suggestion (422 `STATEMENT_CHANGES_DATA`)
             runningVerificationId:
               type: [integer, 'null']

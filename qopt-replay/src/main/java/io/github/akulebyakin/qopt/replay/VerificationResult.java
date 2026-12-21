@@ -12,7 +12,7 @@ import java.util.List;
  */
 public record VerificationResult(Kind kind, List<RunRecord> runs, VerdictResult verdict, Evidence evidence) {
 
-    public enum Kind { INDEX, N_PLUS_ONE }
+    public enum Kind { INDEX, N_PLUS_ONE, BATCH_WRITE }
 
     public VerificationResult {
         runs = List.copyOf(runs);

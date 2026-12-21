@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.api.problem.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -61,5 +62,13 @@ class ProblemTextsTest {
             "select|true"})
     void onlySelectAndWithAreReadQueries(String sql, boolean read) {
         assertThat(ProblemTexts.isReadQuery(sql)).isEqualTo(read);
+    }
+
+    @Test
+    void onlyABatchWriteIsVerifiedAlthoughItsStatementWrites() {
+        String insert = "insert into visits (pet_id, visit_date) values (?, ?)";
+        assertThat(ProblemTexts.changesData(RecommendationKind.BATCH_WRITE, insert)).isFalse();
+        assertThat(ProblemTexts.changesData(RecommendationKind.CREATE_INDEX, insert)).isTrue();
+        assertThat(ProblemTexts.changesData(RecommendationKind.CREATE_INDEX, "select 1")).isFalse();
     }
 }

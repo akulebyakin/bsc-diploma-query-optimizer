@@ -5,7 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.akulebyakin.qopt.replay.params.InsertShape;
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
 import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
 /**
@@ -54,9 +56,7 @@ public final class WriteOneByOneCheck implements RequestCheck {
                     + " use a SEQUENCE key with a pooled optimizer."
                     : "Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and"
                     + " hibernate.order_updates=true, or replace the loop by one bulk " + kind + " ... WHERE.";
-            findings.add(new CheckFinding(TYPE, key.endpoint(), key.fingerprint(), acc.sql, acc.executions,
-                    acc.durationNanos, Stats.share(acc.durationNanos, endpointTotals.get(key.endpoint())),
-                    acc.location(), null, List.of(
+            findings.add(finding(key, acc, endpointTotals, List.of(
                             Fact.of("statement_kind", "Statement", kind),
                             Fact.of("table", "Table", table),
                             Fact.of("repeats_max", "Executions in one request (max)", Stats.max(acc.repeats)),
@@ -64,11 +64,26 @@ public final class WriteOneByOneCheck implements RequestCheck {
                                     Stats.number(Stats.median(acc.repeats))),
                             Fact.of("affected_requests", "Requests", acc.repeats.size()),
                             Fact.of("jdbc_batch_size", "JDBC batch size", 1),
-                            Fact.of("advice", "Fix", advice),
-                            Fact.of("no_suggestion_reason", "Why no verified suggestion",
-                                    "The fix is a configuration change for writes; the replay runs SELECT statements"
-                                            + " only (ADR 0032), so it cannot measure it."))));
+                            Fact.of("advice", "Fix", advice)), acc.sql, Stats.max(acc.repeats)));
         });
         return findings;
+    }
+
+    /**
+     * A single-row INSERT gets a {@code BATCH_WRITE} suggestion that the verification replays (ADR 0066); other writes
+     * keep advice only, with the reason as the last fact.
+     */
+    private static CheckFinding finding(Accumulator.Key key, Accumulator acc, Map<String, Long> endpointTotals,
+                                        List<Fact> facts, String sql, int rowsPerRequest) {
+        boolean replayable = InsertShape.of(sql).isPresent();
+        List<Fact> all = new ArrayList<>(facts);
+        if (!replayable) {
+            all.add(Fact.of("no_suggestion_reason", "Why no verified suggestion",
+                    "The replay writes only single-row INSERTs with one placeholder per column (ADR 0066); this"
+                            + " statement is another write, so it cannot measure the fix."));
+        }
+        return new CheckFinding(TYPE, key.endpoint(), key.fingerprint(), sql, acc.executions, acc.durationNanos,
+                Stats.share(acc.durationNanos, endpointTotals.get(key.endpoint())), acc.location(), null, all,
+                replayable ? Recommendation.batchWrite(sql, rowsPerRequest) : null);
     }
 }
