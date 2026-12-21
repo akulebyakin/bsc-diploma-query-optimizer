@@ -127,7 +127,7 @@ First administrator (`AdminBootstrap`): at start-up, when no active account has 
 the new Keycloak user is deleted again and the start-up stops.
 
 Known limits: authorities are fixed at sign-in; a deactivation ends the account's sessions
-(`PlatformSessions.endAll`), and the contract has no operation that changes roles. After a refusal the Keycloak session stays, so "Continue to sign in" signs the same
+(`PlatformSessions.endAll`), and the contract has no operation that changes roles. After a refusal the Keycloak session stays, so "Sign in" signs the same
 Keycloak user in again until it signs out at Keycloak or the session expires. Back-channel logout is not enabled.
 
 ## Configuration

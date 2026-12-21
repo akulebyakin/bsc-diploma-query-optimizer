@@ -361,6 +361,10 @@ Common to every signed-in screen: the main navigation with the 5 sections (sideb
 tablets, bottom tab bar on phones, D23), the project switcher and the account menu; page header with breadcrumbs, title (one `h1`) and the main action on the right.
 
 ### 5.2 SCR-01 Sign in
+
+> Built version: since ADR 0019 the form is on the Keycloak page; since ADR 0059 SCR-01 shows the product name, one
+> status pill (I-01, I-02, ERR-02) and one "Sign in" link. The table below is the original form design.
+
 **Purpose:** let a known user in; nothing else is visible to guests.
 
 | Element | Content (example) | Result of interaction |
@@ -690,8 +694,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 
 | ID | Where | Text |
 |---|---|---|
-| I-01 | SCR-01 | "You have signed out." |
-| I-02 | SCR-01 | "Your session has ended. Sign in again to continue where you left off." |
+| I-01 | SCR-01 | "Signed out" |
+| I-02 | SCR-01 | "Session expired" |
 | I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies." |
 | I-04 | SCR-04 after 60 s | "No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector." |
 | I-05 | SCR-06 | "No suggestion could be generated for this problem: {reason}. The query is shown above." |

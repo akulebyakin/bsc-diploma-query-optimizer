@@ -15,12 +15,12 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
   it('sends a guest to sign in and returns to the page asked for after sign-in', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/verifications');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/sign-in');
     expect(new URLSearchParams(window.location.search).get('next')).toBe('/projects/1/verifications');
 
     // The demo stand-in for the Keycloak login page (ADR 0019).
-    await user.click(screen.getByRole('link', { name: 'Continue to sign in' }));
+    await user.click(screen.getByRole('link', { name: 'Sign in' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Demo sign-in' })).toBeInTheDocument();
     await user.type(screen.getByLabelText('E-mail address'), 'developer@example.org');
     await user.type(screen.getByLabelText('Password'), 'demo');
@@ -50,7 +50,7 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
     await user.type(screen.getByLabelText('E-mail address'), 'former@example.org');
     await user.type(screen.getByLabelText('Password'), 'demo');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeInTheDocument();
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(ERR.ERR02);
     expect(alert).toHaveFocus();
@@ -70,7 +70,7 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
     it('leads to the Keycloak authorization address and keeps the page asked for', async () => {
       setIdentityGateway(serverIdentity);
       renderApp('/projects/1/verifications');
-      const link = await screen.findByRole('link', { name: 'Continue to sign in' });
+      const link = await screen.findByRole('link', { name: 'Sign in' });
       expect(link).toHaveAttribute('href', SIGN_IN_URL);
       // A full page load: React Router leaves it to the browser (reloadDocument), jsdom does not navigate.
       link.addEventListener('click', (e) => e.preventDefault());

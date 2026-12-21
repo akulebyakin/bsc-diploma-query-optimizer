@@ -1966,3 +1966,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   account menu, routes, mocks, icon sprite, `docs/decisions/0056-profile-page-and-own-name.md`.
 - Next: deploy with the next release.
 
+
+## 2026-12-21 - coding role (new sign-in page)
+- Done: SCR-01 rebuilt as mockup variant 3 "Big name" chosen by the owner (ADR 0059): large product name, one status
+  pill (I-01 "Signed out", I-02 "Session expired", ERR-02/ERR-19 in red), one "Sign in" link, "Help" note; a light
+  wanders and follows the mouse, revealing a grid and SQL. Phones use the phone mockup layout. `ProductPreview` and its
+  pictures removed. Checked against the mockup by pixel diff at 1440 x 900 and 390 x 844, and on the 11 ADR 0014
+  devices.
+- Files: `qopt-web/src/pages/sign-in/*`, `qopt-web/src/shared/config/messages.ts`, `qopt-web/public/images/`,
+  tests (`App.test.tsx`, `e2e/pages/SignInPage.ts`, `e2e/errors.spec.ts`, `e2e/system/*`), `docs/decisions/0059-*.md`,
+  `docs/ux/ux-specification.md`, `docs/frontend/{README,api}.md`, `qopt-api/README.md`.
+- Next: the Keycloak login page (theme `qopt`) could follow the same dark look.
