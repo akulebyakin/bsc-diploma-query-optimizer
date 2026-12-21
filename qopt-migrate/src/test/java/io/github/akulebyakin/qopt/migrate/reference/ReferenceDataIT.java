@@ -128,7 +128,8 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
         assertThat(type).containsEntry("name", "N+1 queries");
         assertThat(db.queryForObject("SELECT count(*) FROM problem_status WHERE description LIKE 'placeholder%'",
                 Integer.class)).isZero();
-        assertThat(db.queryForObject("SELECT count(*) FROM recommendation_kind", Integer.class)).isEqualTo(4); // BATCH_WRITE since V30 (ADR 0066)
+        // CREATE_INDEX, N_PLUS_ONE_FIX, QUERY_REWRITE and BATCH_WRITE (V30, ADR 0066)
+        assertThat(db.queryForObject("SELECT count(*) FROM recommendation_kind", Integer.class)).isEqualTo(4);
     }
 
     private static long insertRun(JdbcTemplate db, long projectId) {
