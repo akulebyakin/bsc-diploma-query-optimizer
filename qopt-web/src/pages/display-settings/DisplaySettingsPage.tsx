@@ -9,7 +9,7 @@ export function DisplaySettingsPage() {
   }, []);
   return (
     <>
-      <PageHeader title="Display settings" subtitle="How Query Optimizer looks on this device." />
+      <PageHeader title="Display settings" info="How Query Optimizer looks on this device." />
       <DisplaySettingsForm />
     </>
   );

@@ -72,6 +72,12 @@
   gap: var(--spacing-8);
 }
 
+.cardTitleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
 .cardTitle {
   font: var(--type-title);
 }

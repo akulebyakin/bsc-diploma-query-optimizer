@@ -6,6 +6,9 @@
 }
 
 .legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
   padding: 0;
   margin-bottom: var(--spacing-4);
   font: var(--type-caption);

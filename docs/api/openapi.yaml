@@ -101,6 +101,60 @@ paths:
         '406': { $ref: '#/components/responses/NotAcceptable' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /profile:
+    get:
+      tags: [session]
+      operationId: getProfile
+      summary: Get the own account
+      description: |
+        The signed-in user's own account for the profile page (ADR 0056): full name and e-mail in clear, roles and
+        the last sign-in. Every role may read its own account.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The own account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+              examples:
+                200-profile: { $ref: ./examples/getProfile/200-profile.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [session]
+      operationId: updateProfile
+      summary: Change the own name
+      description: |
+        Changes the full name of the own account (ADR 0056). Surrounding spaces are removed and runs of spaces become
+        one; the same name again changes nothing. The platform stores the name and then sets the given and family
+        name of the linked Keycloak user (best effort: a Keycloak failure is logged, the new name stays). The e-mail
+        cannot be changed here: it is the sign-in name, an administrator changes it.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileUpdate' }
+            examples:
+              rename: { $ref: ./examples/updateProfile/request-rename.json }
+      responses:
+        '200':
+          description: The own account with the new name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+              examples:
+                200-renamed: { $ref: ./examples/updateProfile/200-renamed.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /projects:
     get:
       tags: [projects]
@@ -1606,6 +1660,7 @@ components:
           examples:
             decide-422-reason-too-short: { $ref: ./examples/decide/422-reason-too-short.json }
             registerProject-422-blank-name: { $ref: ./examples/registerProject/422-blank-name.json }
+            updateProfile-422-blank-name: { $ref: ./examples/updateProfile/422-blank-name.json }
     MalformedRequest:
       description: The body is not JSON at all (code `MALFORMED_REQUEST`); a JSON value of the wrong type is a 422
       content:
@@ -1822,6 +1877,40 @@ components:
           type: [integer, 'null']
           format: int64
           description: Reserved for the last opened project; always null (not stored yet)
+
+    Profile:
+      type: object
+      description: The signed-in user's own account (profile page, ADR 0056)
+      required: [id, fullName, email, roles]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the user account'
+        fullName:
+          type: string
+          description: 'Full name, not masked'
+        email:
+          type: string
+          description: 'E-mail address and sign-in name, not masked; only an administrator changes it'
+        roles:
+          type: array
+          description: 'Roles, in the order DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR'
+          items: { $ref: '#/components/schemas/Role' }
+        lastSignInAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Last sign-in; null when never'
+    ProfileUpdate:
+      type: object
+      description: The new full name of the own account
+      required: [fullName]
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 'Full name; not only spaces'
 
     ProjectSummary:
       type: object

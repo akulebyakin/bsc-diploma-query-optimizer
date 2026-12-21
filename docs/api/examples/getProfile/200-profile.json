@@ -1,0 +1,10 @@
+{
+  "summary" : "A developer's own account; name and e-mail are not masked",
+  "value" : {
+    "id" : 4,
+    "fullName" : "Denis Developer",
+    "email" : "Denis.Dev@Example.org",
+    "roles" : [ "DEVELOPER" ],
+    "lastSignInAt" : "2026-11-27T15:25:23.461083Z"
+  }
+}

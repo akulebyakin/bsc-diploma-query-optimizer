@@ -1945,6 +1945,36 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner runs 5 sessions (at least one tech lead); then fill section 9.7 from the workbook and record the design
   changes in section 10.
 
+## 2026-12-21 - coding role (AI assistant colours in Dark)
+- Done: the assistant's gradient (banner, badge, "Explain" buttons, prompt chips) no longer turns pastel in Dark; it
+  uses new fixed tokens `--color-ai-*` with white text, the same as Light. Gradient text keeps AA contrast in Dark with
+  brighter shades of the same hues. ADR 0055 amends ADR 0051.
+- Files: `qopt-web/src/shared/styles/tokens.css`, `qopt-web/src/features/ask-assistant/ui/ai.module.css`,
+  `docs/decisions/0055-*.md`, `docs/decisions/0051-*.md`, `LOG.md`.
+- Next: renew the visual snapshots of SCR-05/06 in Dark if they show the assistant.
+
+## 2026-12-21 - coding role (profile page)
+- Done: at the owner's request a profile page (ADR 0056). `getProfile` (`GET /profile`) and `updateProfile`
+  (`PATCH /profile`) for every role (action `MANAGE_OWN_PROFILE`); the new name is stored in `user_account` and then
+  set on the linked Keycloak user, best effort. The SPA has "Profile" in the account menu (`/profile`): editable full
+  name, read-only e-mail, roles and last sign-in; the menu shows the new initials after a change. No migration (V14
+  already grants `svc_api` UPDATE on `full_name`). E-mail and password changes stay with the administrator/Keycloak.
+- Files: `qopt-api/.../user/{service/OwnProfile,service/ProfileView,web/ProfileController,web/dto/Profile*}.java`,
+  `UserAccountEntity`, `UserAccountRepository`, `KeycloakAdminClient`, `Action`, tests (`ProfileApiIT`,
+  `OwnProfileTest`, `ApiExamplesIT`, `ActionTest`, `AccessProbeController`, `OpenApiContractIT`), `docs/api/`
+  (contract, examples, CHANGELOG, roles table), `qopt-web/src/features/edit-profile/`, `qopt-web/src/pages/profile/`,
+  account menu, routes, mocks, icon sprite, `docs/decisions/0056-profile-page-and-own-name.md`.
+- Next: deploy with the next release.
+
+## 2026-12-21 - coding role (less text in the web interface)
+- Done: at the owner's request hints and explanations moved behind an "i" button (`InfoTip`, ADR 0058): field and
+  segmented-control hints, page purpose lines, Connection and Live ingest notes, privacy note, I-08, AI assistant
+  banner and panel intro, demo sign-in note. "Restart it as usual" shortened. Prompt chips of the assistant are 44 px
+  high on touch screens (the adaptive layout check of SCR-06 failed on main).
+- Files: `qopt-web/src/shared/ui/{InfoTip,Field,SegmentedControl,Layout}*`, pages and widgets that used the hints,
+  `e2e/sc3-decision.spec.ts`, `docs/decisions/0058-*.md`, `LOG.md`.
+- Next: renew the nightly visual snapshots (Docker) and the Figma frames that still show the old lines.
+
 ## 2026-12-21 - analysis role (Experiments 1-3 on three applications)
 - Done: protocol fixed before the runs; 44 defects (31 injected, 13 natural) in PetClinic, RealWorld and JHipster.
   Exp. 1: platform recall 44/44, precision 0.873, F1 0.932; B1 recall 0.614, F1 0.730. Exp. 2/3 on all 20
