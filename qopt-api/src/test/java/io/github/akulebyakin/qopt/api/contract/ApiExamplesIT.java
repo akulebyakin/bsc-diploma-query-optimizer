@@ -540,6 +540,27 @@ class ApiExamplesIT extends AbstractApiIT {
     }
 
     @Test
+    @Order(22)
+    void agentKeys() throws Exception {
+        String create = request("createAgentKey", "request-verify", "A key that may also start verifications",
+                Map.of("name", "Claude Code on my laptop", "projectId", petclinic, "scope", "VERIFY"));
+        MvcResult created = capture("createAgentKey", "201", "201-created", "The key is shown once",
+                post("/api/v1/profile/agent-keys").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(create));
+        long keyId = JSON.readTree(created.getResponse().getContentAsString()).path("key").path("id").asLong();
+        capture("createAgentKey", "422", "422-unknown-project", "No project with this id",
+                post("/api/v1/profile/agent-keys").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"agent\",\"projectId\":999999,\"scope\":\"READ\"}"));
+        capture("listAgentKeys", "200", "200-keys", "The own keys, without the keys themselves",
+                get("/api/v1/profile/agent-keys").with(asDeveloper()));
+        capture("revokeAgentKey", "200", "200-revoked", "The key stops working at once",
+                delete("/api/v1/profile/agent-keys/" + keyId).with(asDeveloper()).with(SignedIn.csrfToken()));
+        capture("revokeAgentKey", "404", "404-other-users-key", "Another user's key reads as not found",
+                delete("/api/v1/profile/agent-keys/" + keyId).with(asLead()).with(SignedIn.csrfToken()));
+    }
+
+    @Test
     @Order(20)
     void handWrittenExamplesValidate() throws Exception {
         JsonNode internal = JSON.readTree(ExampleFiles.ROOT.resolve("hand-written/500-internal.json").toFile());

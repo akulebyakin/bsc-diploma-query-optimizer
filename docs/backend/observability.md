@@ -56,6 +56,7 @@ Micrometer's Prometheus registry turns dots into underscores and adds `_seconds`
 | `qopt_assistant_rejected_total` | counter | `reason` (`empty`, `too_long`, `injection`, `rate_limit`, `budget`) | qopt-api | assistant dashboard |
 | `qopt_assistant_model_calls_total` | counter | `model`, `outcome` (`ok` or the failure kind) | qopt-api | assistant dashboard; every provider call, retries included |
 | `qopt_assistant_feedback_total` | counter | `rating` (`UP`, `DOWN`) | qopt-api | assistant dashboard |
+| `qopt_mcp_tool_calls_total` | counter | `tool` (the ten agent tools), `outcome` (`ok`, `refused`, `rate_limited`) | qopt-api | logs and Prometheus; AI agents over MCP (ADR 0063) |
 
 | Note | |
 |---|---|

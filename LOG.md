@@ -2117,6 +2117,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   (`BatchWriteRecommendation`, `ProblemTexts.changesData`), `openapi.yaml`, CHANGELOG, web label, ADR 0066.
 - Next: UPDATE/DELETE loops and C06/C09/C18 stay on T.
 
+## 2026-12-21 - architecture and coding role (MCP endpoint for AI agents)
+- Done: owner chose "read + start verification". `POST /api/v1/mcp` (stateless Streamable HTTP, 10 tools, five
+  reused from the assistant), agent keys (V31, per person and project, `READ`/`VERIFY`, 90 days, digest only), three
+  profile operations (contract 45 operations, examples), profile card "AI agents" with the Claude Code command.
+- Files: `qopt-migrate/.../V31__agent_keys.sql`, `qopt-api/.../agent/**`, `qopt-api/.../security/AgentKey*`,
+  `SecurityConfig`, `docs/api/**`, `docs/database/**`, `docs/agents/README.md`, `docs/decisions/0063-*`,
+  `docs/backend/observability.md`, `qopt-web/src/features/manage-agent-keys/**`, `LOG.md`.
+- Next: deploy; try with Claude Code on the demo project; thesis section on the closed loop.
+
 ## 2026-12-21 - activity series and before/after medians (API + charts)
 - Done: API fields for the mockup charts (ADR 0062): `activity` on problems (24 hourly or 7/30 daily buckets, one
   grouped query per page), `beforeMedianMs`/`afterMedianMs` on suggestions and verifications, `speedup` on

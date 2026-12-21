@@ -104,6 +104,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("assistant_model_setting", Access.PERSONAL),
             // V26, ADR 0060: connection status; the digest of the replaced key is hidden from app_read
             Map.entry("collector_contact", Access.PERSONAL),
+            // V31, ADR 0063: personal keys of AI agents; the key digest is hidden from app_read
+            Map.entry("agent_key", Access.PERSONAL),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),
             Map.entry("verification_measurement", Access.EVIDENCE),
@@ -180,6 +182,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("collector_contact", new Rights(
                     "SELECT INSERT UPDATE(last_rejected_at,previous_token_hint,previous_token_sha256,rejected_count)",
                     "SELECT INSERT UPDATE(last_data_at,last_rejected_at,last_seen_at,rejected_count)", NONE)),
+            Map.entry("agent_key", new Rights("SELECT INSERT UPDATE(last_used_at,revoked_at)", NONE, NONE)),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
@@ -293,6 +296,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                 "SELECT token_sha256 FROM project",
                 "SELECT api_key_encrypted FROM assistant_model_setting",
                 "SELECT previous_token_sha256 FROM collector_contact",
+                "SELECT key_sha256 FROM agent_key",
                 "INSERT INTO project (name, token_sha256) VALUES ('x', sha256('x'))",
                 "UPDATE recommendation SET summary = 'x'",
                 "DELETE FROM statement_event",

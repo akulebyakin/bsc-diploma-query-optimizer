@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.api.security;
 
 import io.github.akulebyakin.qopt.api.ApiPaths;
+import io.github.akulebyakin.qopt.api.agent.service.AgentKeyService;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -20,7 +21,9 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -33,8 +36,11 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
 
 /**
- * Security of {@code qopt-api} (ADR 0019, 0022): two filter chains.
+ * Security of {@code qopt-api} (ADR 0019, 0022, 0063): three filter chains.
  * <ol>
+ *   <li><b>Agents</b> (only the MCP endpoint {@code /api/v1/mcp}): an agent key in {@code Authorization: Bearer}
+ *       ({@link AgentKeyFilter}), nothing else; stateless, no CSRF (no cookies involved), 401 with
+ *       {@code WWW-Authenticate: Bearer} without a valid key.</li>
  *   <li><b>Bearer</b> (requests with {@code Authorization: Bearer}): JWT resource server with the realm issuer from
  *       configuration, for the experiment scripts; stateless, no CSRF (no cookies involved), only {@code /api/**}.</li>
  *   <li><b>Browser</b> (everything else), the backend for frontend: {@code oauth2Login} with PKCE against Keycloak,
@@ -60,8 +66,37 @@ public class SecurityConfig {
     static final String[] DOCUMENTATION_PATHS = {"/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html",
         "/swagger-ui/**", "/api-docs/**"};
     static final String API_PATHS = "/api/**";
+    /** The MCP endpoint of AI agents (ADR 0063), reached only with an agent key. */
+    static final String MCP_PATH = ApiPaths.V1 + "/mcp";
 
     private static final String BEARER_PREFIX = "bearer ";
+
+    @Bean
+    @Order(0)
+    SecurityFilterChain agentSecurity(HttpSecurity http, ProblemSecurityHandlers handlers, AgentKeyService keys)
+            throws Exception {
+        AuthenticationEntryPoint entryPoint = (request, response, exception) -> {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer realm=\"qopt-agents\"");
+            handlers.commence(request, response, exception);
+        };
+        http.securityMatcher(pathPattern(MCP_PATH))
+                .addFilterBefore(new AgentKeyFilter(keys), AnonymousAuthenticationFilter.class)
+                .authorizeHttpRequests(requests -> requests
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .anyRequest().authenticated())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // the key is sent explicitly by the agent, never by a browser on its own: CSRF does not apply
+                .csrf(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .anonymous(AbstractHttpConfigurer::disable)
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(handlers));
+        return http.build();
+    }
 
     @Bean
     @Order(1)

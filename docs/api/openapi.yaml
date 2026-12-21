@@ -155,6 +155,91 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /profile/agent-keys:
+    get:
+      tags: [session]
+      operationId: listAgentKeys
+      summary: The own agent keys
+      description: |
+        Keys of the signed-in user for AI agents on the MCP endpoint `/api/v1/mcp` (ADR 0063), newest first. A key
+        is never shown again: only its last four characters (`hint`).
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Keys, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AgentKey' }
+              examples:
+                200-keys: { $ref: ./examples/listAgentKeys/200-keys.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [session]
+      operationId: createAgentKey
+      summary: Create an agent key
+      description: |
+        A key for one project, valid 90 days (ADR 0063). `READ` reads problems, suggestions and verifications;
+        `VERIFY` may also start and cancel verifications, if the own roles allow it. The agent acts as the user. The
+        key is in this response only; the platform keeps its SHA-256 digest.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAgentKeyRequest' }
+            examples:
+              verify: { $ref: ./examples/createAgentKey/request-verify.json }
+      responses:
+        '201':
+          description: Created; the key is shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatedAgentKey' }
+              examples:
+                201-created: { $ref: ./examples/createAgentKey/201-created.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /profile/agent-keys/{keyId}:
+    parameters:
+      - name: keyId
+        in: path
+        required: true
+        description: Id of the agent key
+        schema: { type: integer, format: int64 }
+    delete:
+      tags: [session]
+      operationId: revokeAgentKey
+      summary: Revoke an agent key
+      description: |
+        Revokes one of the own keys at once; the key stays listed as `REVOKED`. Revoking again changes nothing.
+        Another user's key reads as not found.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentKey' }
+              examples:
+                200-revoked: { $ref: ./examples/revokeAgentKey/200-revoked.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /projects:
     get:
       tags: [projects]
@@ -1651,6 +1736,7 @@ components:
           examples:
             getProject-404-unknown-project: { $ref: ./examples/getProject/404-unknown-project.json }
             getVerificationResult-404-no-verdict-yet: { $ref: ./examples/getVerificationResult/404-no-verdict-yet.json }
+            revokeAgentKey-404-other-users-key: { $ref: ./examples/revokeAgentKey/404-other-users-key.json }
     ValidationFailed:
       description: |
         Field errors in the body or in the path or query parameters, including a path id that is not a number
@@ -1659,6 +1745,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
+            createAgentKey-422-unknown-project: { $ref: ./examples/createAgentKey/422-unknown-project.json }
             decide-422-reason-too-short: { $ref: ./examples/decide/422-reason-too-short.json }
             registerProject-422-blank-name: { $ref: ./examples/registerProject/422-blank-name.json }
             updateProfile-422-blank-name: { $ref: ./examples/updateProfile/422-blank-name.json }
@@ -1912,6 +1999,80 @@ components:
           minLength: 1
           maxLength: 200
           description: 'Full name; not only spaces'
+    AgentKey:
+      type: object
+      description: A key of an AI agent for the MCP endpoint (ADR 0063), without the key itself
+      required: [id, name, projectId, projectName, scope, hint, status, createdAt, expiresAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 'Id of the key'
+        name:
+          type: string
+          description: 'Label, such as the agent and machine'
+        projectId:
+          type: integer
+          format: int64
+          description: 'The one project the key reads'
+        projectName:
+          type: string
+          description: 'Name of that project'
+        scope:
+          type: string
+          enum: [READ, VERIFY]
+          description: '`READ`, or `VERIFY` to also start and cancel verifications'
+        hint:
+          type: string
+          description: 'Last four characters of the key'
+        status:
+          type: string
+          enum: [ACTIVE, EXPIRED, REVOKED]
+          description: 'Whether the key still works'
+        createdAt:
+          type: string
+          format: date-time
+          description: 'Created'
+        expiresAt:
+          type: string
+          format: date-time
+          description: 'Stops working, 90 days after creation'
+        lastUsedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Last request, to the minute; null when never'
+        revokedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Revoked; null when not'
+    CreateAgentKeyRequest:
+      type: object
+      description: A new agent key
+      required: [name, projectId, scope]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 'Label; not only spaces'
+        projectId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 'The one project the key reads'
+        scope:
+          type: string
+          enum: [READ, VERIFY]
+          description: '`READ`, or `VERIFY` to also start and cancel verifications'
+    CreatedAgentKey:
+      type: object
+      description: A new agent key with the key itself, shown once
+      required: [key, agentKey]
+      properties:
+        key: { $ref: '#/components/schemas/AgentKey' }
+        agentKey:
+          type: string
+          description: 'The key (`qak_` and 43 characters), sent as `Authorization: Bearer`; shown only here'
 
     ProjectSummary:
       type: object

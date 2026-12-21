@@ -7,6 +7,8 @@
 import { delay, http, HttpResponse, type DefaultBodyType } from 'msw';
 import type {
   AddUserRequest,
+  AgentKey,
+  CreateAgentKeyRequest,
   AnalysisSummary,
   AssistantModelRequest,
   AssistantSettings,
@@ -406,6 +408,19 @@ function summaryOf(p: MockProject) {
   return { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot, connection: state, lastDataAt };
 }
 
+function toAgentKey(key: AgentKey & { userId: number }): AgentKey {
+  const view: Partial<typeof key> = { ...key };
+  delete view.userId;
+  return view as AgentKey;
+}
+
+/** 43 base64url characters, like a real agent key (random per run, never stored). */
+function randomKeyBody(): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const bytes = crypto.getRandomValues(new Uint8Array(43));
+  return Array.from(bytes, (b) => alphabet[b % 64]).join('');
+}
+
 const periodMinutes = { '24h': 60 * 24, '7d': 60 * 24 * 7, '30d': 60 * 24 * 30 } as const;
 
 export const handlers = [
@@ -435,6 +450,65 @@ export const handlers = [
     g.user.fullName = fullName;
     g.user.displayName = maskName(fullName);
     return HttpResponse.json(toProfile(g.user));
+  }),
+
+  // ---- agent keys (ADR 0063) ----
+  http.get(api('/profile/agent-keys'), async () => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    return HttpResponse.json(
+      db.agentKeys
+        .filter((k) => k.userId === g.user.id)
+        .map(toAgentKey)
+        .reverse(),
+    );
+  }),
+  http.post(api('/profile/agent-keys'), async ({ request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const body = (await readJson(request)) as Partial<CreateAgentKeyRequest> | undefined;
+    const name = body?.name?.trim() ?? '';
+    const project = db.projects.find((p) => p.id === body?.projectId);
+    const fieldErrors = [
+      ...(name && name.length <= 100 ? [] : [{ field: 'name', code: name ? 'FORMAT' : 'REQUIRED' } as const]),
+      ...(project ? [] : [{ field: 'projectId', code: 'OUT_OF_RANGE' } as const]),
+      ...(body?.scope === 'READ' || body?.scope === 'VERIFY'
+        ? []
+        : [{ field: 'scope', code: 'REQUIRED' } as const]),
+    ];
+    if (fieldErrors.length || !project) return problem(422, { code: 'VALIDATION_FAILED', fieldErrors });
+    const agentKey = `qak_${randomKeyBody()}`;
+    const created = new Date();
+    const key = {
+      userId: g.user.id,
+      id: nextId(),
+      name,
+      projectId: project.id,
+      projectName: project.name,
+      scope: body!.scope!,
+      hint: agentKey.slice(-4),
+      status: 'ACTIVE' as const,
+      createdAt: created.toISOString(),
+      expiresAt: new Date(created.getTime() + 90 * 24 * 3600_000).toISOString(),
+      lastUsedAt: null,
+      revokedAt: null,
+    };
+    db.agentKeys.push(key);
+    return HttpResponse.json({ key: toAgentKey(key), agentKey }, { status: 201 });
+  }),
+  http.delete(api('/profile/agent-keys/:keyId'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const key = db.agentKeys.find((k) => k.id === Number(params.keyId) && k.userId === g.user.id);
+    if (!key) return problem(404, { code: 'NOT_FOUND' });
+    if (!key.revokedAt) {
+      key.revokedAt = new Date().toISOString();
+      key.status = 'REVOKED';
+    }
+    return HttpResponse.json(toAgentKey(key));
   }),
 
   // ---- projects ----

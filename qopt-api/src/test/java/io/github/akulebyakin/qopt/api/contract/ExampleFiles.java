@@ -35,6 +35,8 @@ final class ExampleFiles {
     static final boolean RECORD = Boolean.getBoolean("qopt.examples.record");
     /** Stands in for a newly issued access key: 43 characters like a real one, and obviously not one. */
     static final String EXAMPLE_KEY = "EXAMPLE-not-a-real-access-key-0000000000000";
+    /** An agent key (ADR 0063) has the same form: {@code qak_} and 43 characters. */
+    static final String EXAMPLE_AGENT_KEY = "qak_EXAMPLE-not-a-real-agent-key-00000000000";
 
     private static final Pattern UUID = Pattern.compile(
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
@@ -99,6 +101,13 @@ final class ExampleFiles {
         if (node instanceof ObjectNode object) {
             if (object.has("accessKey")) {
                 object.put("accessKey", EXAMPLE_KEY);
+            }
+            if (object.has("agentKey")) {
+                object.put("agentKey", EXAMPLE_AGENT_KEY);
+            }
+            if (object.has("hint") && object.has("scope")) {
+                // the last characters of a random agent key
+                object.put("hint", "0000");
             }
             Iterator<Map.Entry<String, JsonNode>> fields = object.fields();
             while (fields.hasNext()) {

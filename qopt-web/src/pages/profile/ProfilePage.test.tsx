@@ -41,4 +41,31 @@ describe('ProfilePage (ADR 0056)', () => {
     await user.click(await screen.findByRole('button', { name: /Account menu/ }));
     expect(screen.getAllByRole('link', { name: 'Profile' })[0]).toHaveAttribute('href', '/profile');
   });
+
+  it('creates an agent key, shows it once with the Claude Code command, and revokes it (ADR 0063)', async () => {
+    const user = userEvent.setup();
+    renderApp('/profile', { as: 'developer@example.org' });
+    const card = await screen.findByRole('region', { name: 'AI agents' });
+    expect(await within(card).findByText('No keys.')).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'New key' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New agent key' });
+    await user.click(within(dialog).getByRole('button', { name: 'Create key' }));
+    expect(within(dialog).getByText('Enter a name.')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Name'), 'Claude Code');
+    await user.selectOptions(within(dialog).getByLabelText('Project'), 'Spring PetClinic');
+    await user.click(within(dialog).getByRole('radio', { name: 'Read and verify' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create key' }));
+    const done = await screen.findByRole('dialog', { name: 'Agent key created' });
+    const key = within(done).getByLabelText<HTMLInputElement>('Agent key').value;
+    expect(key).toMatch(/^qak_[A-Za-z0-9_-]{43}$/);
+    expect(
+      within(done).getByText(new RegExp(`claude mcp add --transport http qopt .*/api/v1/mcp`)),
+    ).toBeInTheDocument();
+    await user.click(within(done).getByRole('button', { name: 'Done' }));
+    expect(await within(card).findByText('Claude Code')).toBeInTheDocument();
+    expect(within(card).getByText(new RegExp(`…${key.slice(-4)}`))).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Revoke Claude Code' }));
+    await user.click(await screen.findByRole('button', { name: 'Revoke' }));
+    expect(await within(card).findByText('Revoked')).toBeInTheDocument();
+  });
 });
