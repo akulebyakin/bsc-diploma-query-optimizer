@@ -37,12 +37,13 @@ class PlatformOidcUserServiceTest {
     @SuppressWarnings("unchecked")
     private final OAuth2UserService<OidcUserRequest, OidcUser> delegate = mock(OAuth2UserService.class);
     private final AccountSignIn signIn = mock(AccountSignIn.class);
-    private final PlatformOidcUserService service = new PlatformOidcUserService(delegate, signIn);
+    private final PlatformOidcUserService service = new PlatformOidcUserService(delegate, signIn,
+            new SecurityProperties(null, null, null, null, null, null, PlatformRole.DEVELOPER));
 
     @Test
     void buildsThePrincipalWithTheAccountIdAndTheAuthoritiesOfItsRoles() {
         when(delegate.loadUser(any())).thenReturn(oidcUser(SUBJECT.toString(), true));
-        when(signIn.signIn(any(), any(), any()))
+        when(signIn.signInOrSignUp(any(), any(), any()))
                 .thenReturn(new SignedInAccount(3, Set.of(PlatformRole.TECH_LEAD, PlatformRole.DEVELOPER)));
 
         OidcUser user = service.loadUser(mock(OidcUserRequest.class));
@@ -54,13 +55,14 @@ class PlatformOidcUserServiceTest {
         assertThat(user.getAuthorities()).extracting(GrantedAuthority::getAuthority)
                 .containsExactly(Roles.DEVELOPER, Roles.TECH_LEAD);
         assertThat(user.getIdToken().getTokenValue()).isEqualTo("id-token");
-        verify(signIn).signIn(new IdentityClaims(SUBJECT, "user@example.org", true), null, null);
+        verify(signIn).signInOrSignUp(new IdentityClaims(SUBJECT, "user@example.org", true), null,
+                PlatformRole.DEVELOPER);
     }
 
     @Test
     void aRefusalBecomesAnOAuthErrorWithTheCode() {
         when(delegate.loadUser(any())).thenReturn(oidcUser(SUBJECT.toString(), false));
-        when(signIn.signIn(any(), any(), any()))
+        when(signIn.signInOrSignUp(any(), any(), any()))
                 .thenThrow(new AccountRefusal(ErrorCode.ACCOUNT_DEACTIVATED, "deactivated"));
 
         assertThatThrownBy(() -> service.loadUser(mock(OidcUserRequest.class)))

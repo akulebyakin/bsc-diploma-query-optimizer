@@ -12,6 +12,7 @@ import io.github.akulebyakin.qopt.api.user.persistence.UserAccountRepository;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -122,6 +123,60 @@ class AccountSignInTest {
         ReflectionTestUtils.setField(recent, "lastLoginAt", NOW.minusSeconds(3600));
         signIn.signIn(new IdentityClaims(SUBJECT, null, false), null, issued);
         assertThat(recent.getLastLoginAt()).as("older than the token").isEqualTo(NOW);
+    }
+
+    @Test
+    void aNewIdentityGetsAnAccountWithTheSignUpRole() {
+        when(accounts.findByIdpSubject(SUBJECT)).thenReturn(Optional.empty());
+        when(accounts.findByEmailIgnoringCase("new@example.org")).thenReturn(Optional.empty());
+        when(accounts.save(any())).thenAnswer(call -> {
+            UserAccountEntity saved = call.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 9L);
+            return saved;
+        });
+
+        SignedInAccount result = signIn.signInOrSignUp(new IdentityClaims(SUBJECT, "new@example.org", false),
+                "Nina New", PlatformRole.DEVELOPER);
+
+        assertThat(result.id()).isEqualTo(9);
+        assertThat(result.roles()).containsExactly(PlatformRole.DEVELOPER);
+        ArgumentCaptor<UserAccountEntity> saved = ArgumentCaptor.forClass(UserAccountEntity.class);
+        verify(accounts).save(saved.capture());
+        assertThat(saved.getValue().getEmail()).isEqualTo("new@example.org");
+        assertThat(saved.getValue().getFullName()).isEqualTo("Nina New");
+        assertThat(saved.getValue().getIdpSubject()).isEqualTo(SUBJECT);
+        assertThat(saved.getValue().getLastLoginAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void signUpNeverTakesAnExistingEmail() {
+        UserAccountEntity other = account(3, true, UUID.randomUUID(), null);
+        when(accounts.findByIdpSubject(SUBJECT)).thenReturn(Optional.empty());
+        when(accounts.findByEmailIgnoringCase("a@example.org")).thenReturn(Optional.of(other));
+
+        assertThatThrownBy(() -> signIn.signInOrSignUp(new IdentityClaims(SUBJECT, "a@example.org", false), null,
+                PlatformRole.DEVELOPER)).isInstanceOf(AccountRefusal.class);
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void signUpIsOffWithoutARoleAndNeverRevivesADeactivatedAccount() {
+        when(accounts.findByIdpSubject(SUBJECT)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> signIn.signInOrSignUp(new IdentityClaims(SUBJECT, "n@example.org", true), null,
+                null)).isInstanceOf(AccountRefusal.class);
+
+        when(accounts.findByEmailIgnoringCase("a@example.org")).thenReturn(Optional.of(account(5, false, null, null)));
+        assertThatThrownBy(() -> signIn.signInOrSignUp(new IdentityClaims(SUBJECT, "a@example.org", true), null,
+                PlatformRole.DEVELOPER)).isInstanceOfSatisfying(AccountRefusal.class,
+                        refusal -> assertThat(refusal.code()).isEqualTo(ErrorCode.ACCOUNT_DEACTIVATED));
+        verify(accounts, never()).save(any());
+    }
+
+    @Test
+    void theNameFallsBackToTheEmailsLocalPart() {
+        assertThat(AccountSignIn.nameOf(null, "nina.new@example.org")).isEqualTo("nina.new");
+        assertThat(AccountSignIn.nameOf("  ", "x@example.org")).isEqualTo("x");
+        assertThat(AccountSignIn.nameOf("a".repeat(250), "x@example.org")).hasSize(200);
     }
 
     @Test

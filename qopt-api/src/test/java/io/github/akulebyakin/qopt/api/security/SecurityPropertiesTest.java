@@ -8,7 +8,7 @@ class SecurityPropertiesTest {
 
     @Test
     void defaultsMatchTheRealmAndTheApplication() {
-        SecurityProperties properties = new SecurityProperties(null, " ", null, null, null, null);
+        SecurityProperties properties = new SecurityProperties(null, " ", null, null, null, null, null);
 
         assertThat(properties.signInPage()).isEqualTo("/sign-in");
         assertThat(properties.afterSignIn()).isEqualTo("/");
