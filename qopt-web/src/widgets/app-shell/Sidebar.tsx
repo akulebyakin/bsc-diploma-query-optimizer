@@ -4,6 +4,7 @@ import { Icon, IconButton } from '@/shared/ui';
 import { AccountMenu } from './AccountMenu';
 import { useNavItems } from './nav-items';
 import { ProjectSwitcher } from './ProjectSwitcher';
+import { useNavCounts } from './useNavCounts';
 import styles from './Sidebar.module.css';
 
 interface SidebarProps {
@@ -18,6 +19,7 @@ interface SidebarProps {
 /** Main menu: full sidebar on desktop, side rail on tablets (3.2, ADR 0014). */
 export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarProps) {
   const { items, projectId } = useNavItems();
+  const counts = useNavCounts(projectId);
   return (
     <aside
       id={id}
@@ -53,6 +55,14 @@ export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarP
               >
                 <Icon name={item.icon} />
                 <span className={styles.label}>{item.label}</span>
+                {item.count && counts[item.count] !== undefined ? (
+                  <span
+                    className={cx(styles.count, item.count === 'problems' && styles.badge)}
+                    aria-hidden="true"
+                  >
+                    {counts[item.count]}
+                  </span>
+                ) : null}
               </NavLink>
             </li>
           ))}
