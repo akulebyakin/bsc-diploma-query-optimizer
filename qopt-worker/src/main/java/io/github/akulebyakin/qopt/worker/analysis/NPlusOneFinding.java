@@ -1,5 +1,8 @@
 package io.github.akulebyakin.qopt.worker.analysis;
 
+import java.util.Locale;
+import java.util.Map;
+
 /**
  * One N+1 problem: a repeated statement of one endpoint aggregated over the requests in which it reached the threshold.
  *
@@ -8,6 +11,8 @@ package io.github.akulebyakin.qopt.worker.analysis;
  * @param repeatMedian       median repeat count over the affected requests
  * @param durationNanos      time of the repeated statements in the affected requests
  * @param shareOfEndpointTime {@code durationNanos} divided by the time of all statements of the endpoint
+ * @param parentsByTable     by first table (lower case): the statement on it that most often ran nearest before the
+ *                           repeats; aggregate queries are left out, they return no ids
  */
 public record NPlusOneFinding(
         String endpoint,
@@ -21,5 +26,25 @@ public record NPlusOneFinding(
         int affectedRequests,
         long durationNanos,
         double shareOfEndpointTime,
-        StatementRow.Location location) {
+        StatementRow.Location location,
+        Map<String, Parent> parentsByTable) {
+
+    /** A statement that ran before the repeats. */
+    public record Parent(String fingerprint, String sql) {
+    }
+
+    public NPlusOneFinding {
+        parentsByTable = Map.copyOf(parentsByTable);
+    }
+
+    /**
+     * The finding with the statement on {@code table} as its parent: the foreign key of the repeated statement
+     * references that table, so its rows carry the ids. Unchanged when no such statement ran before the repeats.
+     */
+    public NPlusOneFinding withParentOn(String table) {
+        Parent parent = parentsByTable.get(table.toLowerCase(Locale.ROOT));
+        return parent == null ? this : new NPlusOneFinding(endpoint, fingerprint, sql, parent.fingerprint(),
+                parent.sql(), calls, repeatMax, repeatMedian, affectedRequests, durationNanos, shareOfEndpointTime,
+                location, parentsByTable);
+    }
 }

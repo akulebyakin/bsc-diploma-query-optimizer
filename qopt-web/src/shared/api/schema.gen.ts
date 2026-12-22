@@ -1914,7 +1914,7 @@ export interface components {
             /** @description Coefficient of variation of the BEFORE runs */
             baselineCv: number;
             /**
-             * @description Largest baseline variation that allows a decided verdict
+             * @description Baseline variation above which only a clear effect is decided: interval below 0.8 or above 1.25
              * @default 0.1
              */
             cvLimit: number;

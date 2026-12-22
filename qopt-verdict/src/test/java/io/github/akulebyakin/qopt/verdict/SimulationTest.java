@@ -90,7 +90,7 @@ class SimulationTest {
      * verdict is INCONCLUSIVE, even though the interval excludes 1.
      */
     @Test
-    void noisyBaselineIsInconclusiveEvenForLargeEffect() {
+    void noisyBaselineIsDecidedOnlyForAClearEffect() {
         LogNormalRuns runs = new LogNormalRuns(606);
         int gated = 0;
         int gatedWithIntervalBelowOne = 0;
@@ -102,7 +102,7 @@ class SimulationTest {
             counts.merge(r.verdict(), 1, Integer::sum);
             if (r.baselineCv() > CONFIG.cvLimit()) {
                 gated++;
-                assertThat(r.verdict()).isEqualTo(Verdict.INCONCLUSIVE);
+                assertThat(r.verdict()).isEqualTo(r.ciUpper() < 0.80 ? Verdict.IMPROVES : Verdict.INCONCLUSIVE);
                 if (r.ciUpper() < 1) {
                     gatedWithIntervalBelowOne++;
                 }
@@ -114,6 +114,24 @@ class SimulationTest {
                 + " of which interval below 1 in %d%n", REPS, counts, gated, gatedWithIntervalBelowOne);
         assertThat((double) gated / REPS).isGreaterThanOrEqualTo(0.85);
         assertThat(gatedWithIntervalBelowOne).isEqualTo(gated);
+        assertThat(counts.get(Verdict.IMPROVES)).isGreaterThanOrEqualTo((int) (0.99 * REPS));
+    }
+
+    /** ADR 0070: without an effect a noisy baseline must not produce a clear one, up to a CV of 30 %. */
+    @Test
+    void noisyNullEffectIsAlmostNeverDecided() {
+        LogNormalRuns runs = new LogNormalRuns(707);
+        int decidedOnNoise = 0;
+        for (int rep = 0; rep < REPS; rep++) {
+            VerdictResult r = VerdictCalculator.evaluate(runs.draw(N, MEDIAN_BEFORE, 0.30),
+                    runs.draw(N, MEDIAN_BEFORE, 0.30), CONFIG);
+            if (r.baselineCv() > CONFIG.cvLimit() && r.verdict() != Verdict.INCONCLUSIVE) {
+                decidedOnNoise++;
+            }
+        }
+        System.out.printf("ratio 1.0, CV 30%%/30%%, n=10, %d reps: decided on a noisy baseline %d%n", REPS,
+                decidedOnNoise);
+        assertThat((double) decidedOnNoise / REPS).isLessThanOrEqualTo(0.01);
     }
 
     /**

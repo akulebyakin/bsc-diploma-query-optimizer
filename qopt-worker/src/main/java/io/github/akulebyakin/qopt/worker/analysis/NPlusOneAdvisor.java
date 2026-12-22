@@ -30,12 +30,20 @@ public final class NPlusOneAdvisor {
     private static final Pattern FROM = Pattern.compile(
             "\\bfrom\\s+((?:" + IDENT + "\\.)?" + IDENT + ")(?:\\s+(?:as\\s+)?(" + IDENT + "))?",
             Pattern.CASE_INSENSITIVE);
+    /** {@code count(*)}, {@code max(v.visit_date)}, {@code sum(coalesce(a, b)) as total}. */
+    private static final String AGGREGATE_CALL = "(?:count|sum|min|max|avg)\\s*\\([^()]*+(?:\\([^()]*+\\)[^()]*+)*+\\)"
+            + "(?:\\s+(?!from\\b)(?:as\\s+)?" + IDENT + ")?+";
     private static final Pattern WHERE = Pattern.compile("\\bwhere\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern FK_EQUALS = Pattern.compile(
             "((?:(" + IDENT + ")\\.)?(" + IDENT + ")\\s*=\\s*\\?)", Pattern.CASE_INSENSITIVE);
     // what may follow "where fk = ?" for a safe IN rewrite: nothing, or an ORDER BY without row limits
     private static final Pattern SAFE_TAIL = Pattern.compile("^\\s*(?:order\\s+by\\s+[^?]*)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern ROW_LIMIT = Pattern.compile("\\b(?:limit|offset|fetch)\\b", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern AGGREGATE = Pattern.compile(
+            "^\\s*select\\s+(" + AGGREGATE_CALL + "(?:\\s*,\\s*" + AGGREGATE_CALL + ")*+)\\s+from\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern GROUP_BY = Pattern.compile("\\bgroup\\s+by\\b", Pattern.CASE_INSENSITIVE);
 
     /** Everything a later verification needs, plus the text shown to the developer. */
     public record Fix(String childTable, String fkColumn, String parentTable, String association, int batchSize,
@@ -88,6 +96,8 @@ public final class NPlusOneAdvisor {
                 .or(() -> finding.parentSql() == null ? Optional.empty()
                         : firstTable(finding.parentSql()).map(t -> unqualified(t.table())))
                 .orElse(null);
+        String column = (qualifier == null ? "" : qualifier + ".") + fk.group(3);
+        boolean aggregate = isAggregate(finding.sql());
         String afterSql = null;
         String afterNote = null;
         String tail = finding.sql().substring(fk.end(1));
@@ -97,13 +107,27 @@ public final class NPlusOneAdvisor {
             afterNote = "no IN after-variant: " + fk.group(3) + " = ? is not the only predicate, or the statement has"
                     + " clauses other than ORDER BY after it, so the rewrite could change the result";
         } else {
-            String column = (qualifier == null ? "" : qualifier + ".") + fk.group(3);
             afterSql = finding.sql().substring(0, fk.start(1)) + column + " in (" + IDS_MARKER + ")" + tail;
+            if (aggregate) {
+                Matcher list = AGGREGATE.matcher(finding.sql());
+                list.find();
+                afterSql = afterSql.substring(0, list.start(1)) + column + ", " + afterSql.substring(list.start(1))
+                        .stripTrailing() + " group by " + column;
+            }
         }
         int batchSize = batchSize(finding.repeatMax());
         String association = (parentTable == null ? "?" : parentTable) + " -> " + childTable + "." + fkColumn;
         String location = location(finding.location());
 
+        if (aggregate) {
+            // one value per parent row: @BatchSize and JOIN FETCH load entities and change nothing here (ADR 0071)
+            String snippet = afterSql == null ? "group by " + column : afterSql.replace(IDS_MARKER, ":ids");
+            return Optional.of(new Fix(childTable, fkColumn, parentTable, association, batchSize, finding.sql(),
+                    afterSql, afterNote, finding.parentSql(),
+                    List.of(new OrmChange(OrmChange.GROUP_BY_QUERY, association, snippet)),
+                    "N+1 on " + association + ": up to " + finding.repeatMax() + " aggregate queries per request at "
+                            + location + "; read all values with one query and GROUP BY " + column));
+        }
         String parent = parentTable == null ? "(parent)" : parentTable;
         List<OrmChange> changes = new ArrayList<>();
         changes.add(new OrmChange(OrmChange.BATCH_SIZE, association, "@BatchSize(size = " + batchSize + ")"));
@@ -137,6 +161,16 @@ public final class NPlusOneAdvisor {
             size *= 2;
         }
         return size;
+    }
+
+    /** True for a query that returns only aggregates of the whole result, such as {@code select count(*) from t}. */
+    static boolean isAggregate(String sql) {
+        return AGGREGATE.matcher(sql).find() && !GROUP_BY.matcher(sql).find();
+    }
+
+    /** First table of a statement, without schema and quotes. */
+    static Optional<String> firstTableName(String sql) {
+        return firstTable(sql).map(t -> unqualified(t.table()));
     }
 
     static Optional<TableRef> firstTable(String sql) {

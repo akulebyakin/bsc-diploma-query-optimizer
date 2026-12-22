@@ -1,6 +1,6 @@
 # ADR 0006: Statistical verdict - Welch interval on log times
 
-- Status: accepted
+- Status: accepted; rule 1 amended by ADR 0070
 - Date: 2026-10-28
 - Deciders: owner
 - Resolves the open question "statistical verdict" of ADR 0002.

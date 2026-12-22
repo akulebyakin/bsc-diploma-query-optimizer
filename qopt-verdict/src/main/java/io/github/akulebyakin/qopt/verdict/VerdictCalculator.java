@@ -3,11 +3,12 @@ package io.github.akulebyakin.qopt.verdict;
 import org.apache.commons.math3.distribution.TDistribution;
 
 /**
- * Verdict of ADR 0006: Welch t-interval on log run times, ratio of geometric means (after / before).
+ * Verdict of ADR 0006, rule 1 as amended by ADR 0070: Welch t-interval on log run times, ratio of geometric means (after / before).
  *
  * <p>Rules, applied in this order:
  * <ol>
- *   <li>baseline CV &gt; {@code cvLimit} gives {@link Verdict#INCONCLUSIVE};</li>
+ *   <li>baseline CV &gt; {@code cvLimit} gives {@link Verdict#INCONCLUSIVE}, unless the whole interval is a clear
+ *       effect: below {@link #CLEAR_IMPROVEMENT} or above {@link #CLEAR_DEGRADATION};</li>
  *   <li>CI upper bound &lt; 1 gives {@link Verdict#IMPROVES};</li>
  *   <li>CI lower bound &gt; 1 gives {@link Verdict#DEGRADES};</li>
  *   <li>CI within [{@code neutralLower}, {@code neutralUpper}] (bounds inclusive) gives {@link Verdict#NEUTRAL};</li>
@@ -16,6 +17,12 @@ import org.apache.commons.math3.distribution.TDistribution;
  * Stateless; every call is a pure function of its arguments.
  */
 public final class VerdictCalculator {
+
+    /** On a noisy baseline the interval must lie entirely below this ratio to be an improvement (ADR 0070). */
+    public static final double CLEAR_IMPROVEMENT = 0.80;
+
+    /** On a noisy baseline the interval must lie entirely above this ratio to be a degradation: 1 / 0.80. */
+    public static final double CLEAR_DEGRADATION = 1.25;
 
     private VerdictCalculator() {
     }
@@ -73,12 +80,12 @@ public final class VerdictCalculator {
                 verdict, harmful, bootstrap, config);
     }
 
-    /** The ADR 0006 rule on already computed values; exposed for boundary tests and for re-deciding stored results. */
+    /** The rule on already computed values; exposed for boundary tests and for re-deciding stored results. */
     public static Verdict decide(double baselineCv, double ciLower, double ciUpper, VerdictConfig config) {
         requireFinite("baselineCv", baselineCv);
         requireFinite("ciLower", ciLower);
         requireFinite("ciUpper", ciUpper);
-        if (baselineCv > config.cvLimit()) {
+        if (baselineCv > config.cvLimit() && !(ciUpper < CLEAR_IMPROVEMENT) && !(ciLower > CLEAR_DEGRADATION)) {
             return Verdict.INCONCLUSIVE;
         }
         if (ciUpper < 1) {

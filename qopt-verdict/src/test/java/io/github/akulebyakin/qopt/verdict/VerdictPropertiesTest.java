@@ -244,13 +244,14 @@ class VerdictPropertiesTest {
         double l = lower + shrink * (1 - lower);
         double u = upper - shrink * (upper - 1);
         assertThat(VerdictCalculator.decide(cv, l, u, CONFIG)).isEqualTo(Verdict.NEUTRAL);
-        // the CV gate overrides every interval
+        // the CV gate overrides a neutral interval
         assertThat(VerdictCalculator.decide(Math.nextUp(CONFIG.cvLimit()) + cv, l, u, CONFIG))
                 .isEqualTo(Verdict.INCONCLUSIVE);
     }
 
     private static boolean nearABoundary(VerdictResult r) {
-        double[] edges = {1.0, CONFIG.neutralLower(), CONFIG.neutralUpper(), CONFIG.harmfulThreshold()};
+        double[] edges = {1.0, CONFIG.neutralLower(), CONFIG.neutralUpper(), CONFIG.harmfulThreshold(),
+                0.80, 1.25};
         for (double edge : edges) {
             if (relativelyClose(r.ciLower(), edge) || relativelyClose(r.ciUpper(), edge)) {
                 return true;

@@ -75,3 +75,21 @@ Cloud container, 4 CPUs, 15 GiB RAM, Docker 29.9.3, JDK 25.0.5.1; the replay con
 - RealWorld's comment list is called with a token: the anonymous call fails with LazyInitializationException in the
   unchanged application.
 - Analysis window 60 minutes instead of 2 (each project is new, so the window only has to cover the load).
+
+## Second run, written before it started (2026-12-22)
+Reason: the verdicts of the first run were hard to repeat, and 8 of 20 suggestions had no measurement.
+
+| Changed | Decision |
+|---|---|
+| Verdict on a noisy baseline | ADR 0070; the bound 0.80 was chosen after seeing the first run |
+| Collector, parent statement, parent key, aggregate child | ADR 0071 |
+
+- Applications, data, load, ground truth, label rules, run counts and machine limits stay as above.
+- Experiment 1 runs again only because the replay needs new traces. A problem with the same type, endpoint, table and
+  statement keeps its label; a new one is labelled by the rules above.
+- Experiments 2 and 3 run for **every** suggestion, also those measured before. No result of the first run is reused.
+- New metric, **repeatability**: share of measured suggestions whose first verdict of Experiment 2 (20 runs) and
+  verdict of Experiment 3 (20 runs) are equal. Reported for the rule of ADR 0070 and, on the same runs, for the rule of
+  ADR 0006.
+- All results are reported, also if they are worse than those of the first run. The first run stays in
+  `results/exp1/<app>/2026-12-21*` and in the comparison table of the report.

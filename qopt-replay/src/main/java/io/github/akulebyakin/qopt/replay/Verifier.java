@@ -95,6 +95,10 @@ public final class Verifier {
         try (Connection before = snapshot.connect(names[0]); Connection after = snapshot.connect(names[1])) {
             List<String> notes = new ArrayList<>();
             NPlusOneWorkload.KeyColumn key = keyColumn(before, change.parentKey(), notes);
+            if (change.groupedBatch()) {
+                notes.add("the batch statement returns no group for an id without rows; the ids are compared, the row"
+                        + " count only as an upper bound");
+            }
             SynthesizedStatement parent = ParameterSynthesizer.synthesize(before, change.parent(), synthesis);
             Workload w0 = new NPlusOneWorkload(parent, key, change.childSql(), change.batchSqlTemplate(),
                     change.batchForm(), change.batchSize(), NPlusOneWorkload.Mode.BEFORE);
@@ -108,7 +112,9 @@ public final class Verifier {
             return measure(VerificationResult.Kind.N_PLUS_ONE, names, before, w0, after, w1, description,
                     List.of(evidenceOf(parent, change.parent())),
                     notes, started, (b, a) -> {
-                        if (!b.keysDigest().equals(a.keysDigest()) || b.rows() != a.rows()) {
+                        // a grouped batch returns no group for an id without rows, where the child returned one row
+                        boolean sameRows = change.groupedBatch() ? a.rows() <= b.rows() : a.rows() == b.rows();
+                        if (!b.keysDigest().equals(a.keysDigest()) || !sameRows) {
                             throw new IllegalStateException("N+1 variants read different ids or rows: " + b + " vs " + a);
                         }
                     });
@@ -179,7 +185,9 @@ public final class Verifier {
 
     /**
      * The parent result column with the child id. For a foreign key: the column it references in the copy's catalog;
-     * without a foreign key, the single-column primary key of the parent table; otherwise the replay is refused.
+     * for a child read by its own key (a to-one association), the foreign key column of the parent table that
+     * references it; without a foreign key, the single-column primary key of the parent table; otherwise the replay is
+     * refused.
      */
     static NPlusOneWorkload.KeyColumn keyColumn(Connection c, NPlusOneChange.ParentKey key, List<String> notes)
             throws SQLException {
@@ -208,26 +216,64 @@ public final class Verifier {
             }
         }
         if (key.parentTable() != null) {
+            List<String> toOne = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("""
-                    select a.attname
-                    from pg_index i
-                    join pg_class t on t.oid = i.indrelid
-                    join pg_attribute a on a.attrelid = t.oid and a.attnum = i.indkey[0]
-                    where i.indisprimary and i.indnkeyatts = 1 and pg_table_is_visible(t.oid) and t.relname = ?""")) {
+                    select ca.attname
+                    from pg_constraint k
+                    join pg_class pt on pt.oid = k.conrelid
+                    join pg_attribute ca on ca.attrelid = k.conrelid and ca.attnum = k.conkey[1]
+                    join pg_class ct on ct.oid = k.confrelid
+                    join pg_attribute pa on pa.attrelid = k.confrelid and pa.attnum = k.confkey[1]
+                    where k.contype = 'f' and cardinality(k.conkey) = 1 and pg_table_is_visible(pt.oid)
+                      and pg_table_is_visible(ct.oid) and pt.relname = ? and ct.relname = ? and pa.attname = ?
+                    order by k.oid""")) {
                 ps.setString(1, key.parentTable());
+                ps.setString(2, key.childTable());
+                ps.setString(3, key.fkColumn());
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        NPlusOneWorkload.KeyColumn column = new NPlusOneWorkload.KeyColumn(key.parentTable(), rs.getString(1));
-                        notes.add("child id read from parent column " + column + " (primary key of " + key.parentTable()
-                                + "; the copy has no foreign key on " + key.childTable() + "." + key.fkColumn() + ")");
-                        return column;
+                    while (rs.next()) {
+                        toOne.add(rs.getString(1));
                     }
                 }
+            }
+            if (toOne.size() == 1) {
+                NPlusOneWorkload.KeyColumn column = new NPlusOneWorkload.KeyColumn(key.parentTable(), toOne.get(0));
+                notes.add("child id read from parent column " + column + " (foreign key " + column + " to "
+                        + key.childTable() + "." + key.fkColumn() + " in the copy)");
+                return column;
+            }
+            // the child is read by its own primary key: the ids are not the primary key of the parent table
+            if (toOne.size() > 1 || key.fkColumn().equals(primaryKey(c, key.childTable()))) {
+                throw new ReplayRefusedException("the copy has no single foreign key from " + key.parentTable() + " to "
+                        + key.childTable() + "." + key.fkColumn()
+                        + ", so the parent column holding the child ids is unknown");
+            }
+            String primaryKey = primaryKey(c, key.parentTable());
+            if (primaryKey != null) {
+                NPlusOneWorkload.KeyColumn column = new NPlusOneWorkload.KeyColumn(key.parentTable(), primaryKey);
+                notes.add("child id read from parent column " + column + " (primary key of " + key.parentTable()
+                        + "; the copy has no foreign key on " + key.childTable() + "." + key.fkColumn() + ")");
+                return column;
             }
         }
         throw new ReplayRefusedException("the copy has no foreign key on " + key.childTable() + "." + key.fkColumn()
                 + (key.parentTable() == null ? "" : " and no single-column primary key on " + key.parentTable())
                 + ", so the parent column holding the child ids is unknown");
+    }
+
+    /** The single-column primary key of a table, or null. */
+    private static String primaryKey(Connection c, String table) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                select a.attname
+                from pg_index i
+                join pg_class t on t.oid = i.indrelid
+                join pg_attribute a on a.attrelid = t.oid and a.attnum = i.indkey[0]
+                where i.indisprimary and i.indnkeyatts = 1 and pg_table_is_visible(t.oid) and t.relname = ?""")) {
+            ps.setString(1, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
     }
 
     private interface ProbeCheck {

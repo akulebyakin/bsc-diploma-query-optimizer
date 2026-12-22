@@ -4,10 +4,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * US2.1 rule: within one request, a statement followed by at least {@code threshold} statements of one fingerprint
@@ -64,10 +67,23 @@ public final class NPlusOneDetector {
                 continue;
             }
             StatementRow parent = null;
+            boolean returnsRows = false;
+            Map<String, StatementRow> nearestByTable = new LinkedHashMap<>();
+            Set<String> seen = new HashSet<>(Set.of(entry.getKey()));
             for (int i = repeats.get(0) - 1; i >= 0; i--) {
-                if (!request.get(i).fingerprint().equals(entry.getKey())) {
-                    parent = request.get(i);
-                    break;
+                StatementRow before = request.get(i);
+                if (!seen.add(before.fingerprint())) {
+                    continue;
+                }
+                boolean rows = Fingerprints.isQuery(before.sql()) && !NPlusOneAdvisor.isAggregate(before.sql());
+                // the nearest statement that returns rows; without one, the nearest statement
+                if (parent == null || (rows && !returnsRows)) {
+                    parent = before;
+                    returnsRows = rows;
+                }
+                if (rows) {
+                    NPlusOneAdvisor.firstTableName(before.sql())
+                            .ifPresent(t -> nearestByTable.putIfAbsent(t.toLowerCase(Locale.ROOT), before));
                 }
             }
             if (parent == null) {
@@ -78,6 +94,11 @@ public final class NPlusOneDetector {
             acc.repeatCounts.add(repeats.size());
             acc.parents.merge(parent.fingerprint(), 1, Integer::sum);
             acc.parentSql.putIfAbsent(parent.fingerprint(), parent.sql());
+            nearestByTable.forEach((table, row) -> {
+                acc.parentsByTable.computeIfAbsent(table, k -> new LinkedHashMap<>())
+                        .merge(row.fingerprint(), 1, Integer::sum);
+                acc.parentSql.putIfAbsent(row.fingerprint(), row.sql());
+            });
             for (int position : repeats) {
                 StatementRow child = request.get(position);
                 acc.durationNanos += child.durationNanos();
@@ -95,6 +116,11 @@ public final class NPlusOneDetector {
             Key key = entry.getKey();
             Accumulator acc = entry.getValue();
             String parentFingerprint = mostFrequent(acc.parents);
+            Map<String, NPlusOneFinding.Parent> parentsByTable = new HashMap<>();
+            acc.parentsByTable.forEach((table, counts) -> {
+                String fingerprint = mostFrequent(counts);
+                parentsByTable.put(table, new NPlusOneFinding.Parent(fingerprint, acc.parentSql.get(fingerprint)));
+            });
             long total = endpointTotals.getOrDefault(key.endpoint(), 0L);
             findings.add(new NPlusOneFinding(
                     key.endpoint(),
@@ -108,7 +134,8 @@ public final class NPlusOneDetector {
                     acc.repeatCounts.size(),
                     acc.durationNanos,
                     total == 0 ? 0.0 : (double) acc.durationNanos / total,
-                    acc.locations.isEmpty() ? StatementRow.Location.UNKNOWN : mostFrequent(acc.locations)));
+                    acc.locations.isEmpty() ? StatementRow.Location.UNKNOWN : mostFrequent(acc.locations),
+                    parentsByTable));
         }
         findings.sort(Comparator.comparingDouble(NPlusOneFinding::shareOfEndpointTime).reversed());
         return findings;
@@ -144,6 +171,7 @@ public final class NPlusOneDetector {
         final String sql;
         final List<Integer> repeatCounts = new ArrayList<>();
         final Map<String, Integer> parents = new LinkedHashMap<>();
+        final Map<String, Map<String, Integer>> parentsByTable = new LinkedHashMap<>();
         final Map<String, String> parentSql = new HashMap<>();
         final Map<StatementRow.Location, Integer> locations = new LinkedHashMap<>();
         long durationNanos;
