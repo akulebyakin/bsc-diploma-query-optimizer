@@ -1,0 +1,30 @@
+{
+  "verdict": "IMPROVES",
+  "ratio": 0.018520433016956335,
+  "ciLower": 0.01769906317566971,
+  "ciUpper": 0.019379920605463768,
+  "baselineCv": 0.057219218323727845,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 2771.2903665,
+    "p95Ms": 3011.9011159,
+    "queriesPerRequest": 1.0
+  },
+  "after": {
+    "medianMs": 50.406684,
+    "p95Ms": 59.61329325,
+    "queriesPerRequest": 1.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": -5287366282614349161,
+    "synthesisSeed": -4150232581525143585,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c",
+    "scenarioVersionId": null
+  },
+  "workload": "GET /reports/owners-by-phone|24h",
+  "measuredRuns": 40
+}

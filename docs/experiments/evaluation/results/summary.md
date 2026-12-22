@@ -4,64 +4,72 @@
 
 | App | Defects (injected + natural) | Platform found | B1 found | Reported problems (without C04) | TP (of them not in ground truth) | FP | C04 triage findings | B1 top-10 that are defects |
 |---|---|---|---|---|---|---|---|---|
-| PetClinic | 13 (11 + 2) | 13 | 9 | 18 | 17 (2) | 1 | 4 | 9/10 |
-| RealWorld | 19 (10 + 9) | 19 | 10 | 31 | 29 (7) | 2 | 4 | 10/10 |
-| JHipster | 12 (10 + 2) | 12 | 8 | 22 | 16 (1) | 6 | 3 | 8/10 |
-| **All** | 44 (31 + 13) | 44 | 27 | 71 | 62 (10) | 9 | 11 | 27/30 |
+| PetClinic | 13 (11 + 2) | 13 | 9 | 22 | 18 (3) | 4 | 4 | 9/10 |
+| RealWorld | 19 (10 + 9) | 19 | 10 | 35 | 32 (10) | 3 | 4 | 10/10 |
+| JHipster | 12 (10 + 2) | 12 | 8 | 23 | 16 (1) | 7 | 3 | 8/10 |
+| **All** | 44 (31 + 13) | 44 | 27 | 80 | 66 (14) | 14 | 11 | 27/30 |
 
 | Approach | Recall | Precision | F1 |
 |---|---|---|---|
-| Platform (P) | 1.000 | 0.873 | 0.932 |
+| Platform (P) | 1.000 | 0.825 | 0.904 |
 | B1 manual top 10 | 0.614 | 0.900 | 0.730 |
 
-Recall on defects of implemented checks: platform 38/38, B1 22/38. On C12/C13 (no own check, found as FULL_SCAN without a suggestion): platform 6/6, B1 5/6.
+Recall on defects of implemented checks: platform 38/38, B1 23/38. On C12/C13 (no own check, found as FULL_SCAN without a suggestion): platform 6/6, B1 4/6.
 
 Injected: platform 31/31, B1 17/31. Natural: platform 13/13, B1 10/13.
 
 | Check | Defects | Platform | B1 |
 |---|---|---|---|
-| C01 | 7 | 7 | 6 |
+| C01 | 7 | 7 | 5 |
 | C02 | 9 | 9 | 6 |
 | C03 | 3 | 3 | 0 |
-| C05 | 3 | 3 | 1 |
-| C06 | 3 | 3 | 0 |
+| C05 | 3 | 3 | 2 |
+| C06 | 3 | 3 | 1 |
 | C07 | 6 | 6 | 5 |
 | C08 | 4 | 4 | 4 |
 | C09 | 3 | 3 | 0 |
-| C12 | 3 | 3 | 3 |
+| C12 | 3 | 3 | 2 |
 | C13 | 3 | 3 | 2 |
 
 ## Experiments 2 and 3: verification of every suggestion (KPI2, KPI3)
 
 | App | # | Kind | Change | Exp. 2 verdict | Ratio (95% CI) | Before / after median ms | Baseline CV | Exp. 3 verdict | Exp. 3 ratio (95% CI) | Exp. 3 class |
 |---|---|---|---|---|---|---|---|---|---|---|
-| PetClinic | 6 | N_PLUS_ONE_FIX | `@BatchSize(size = 64)` | IMPROVES | 0.125 (0.117-0.134) | 329.4 / 41.0 | 5.1% | INCONCLUSIVE | 0.127 (0.114-0.140) | faster |
-| PetClinic | 7 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | FAILED | - (---) | - / - | -% | FAILED | - (---) | no measurement |
-| PetClinic | 8 | CREATE_INDEX | `CREATE INDEX "qopt_owners_last_name_pattern_idx" ON "public"."owners" ("last_name" text_pattern_ops)` | IMPROVES | 0.028 (0.025-0.030) | 2070.9 / 58.5 | 9.3% | INCONCLUSIVE | 0.023 (0.021-0.025) | faster |
-| PetClinic | 9 | CREATE_INDEX | `CREATE INDEX "qopt_visits_visit_date_idx" ON "public"."visits" ("visit_date")` | DEGRADES | 1.435 (1.355-1.520) | 3634.5 / 5500.0 | 7.6% | INCONCLUSIVE | 1.405 (1.321-1.494) | harmful |
-| PetClinic | 10 | CREATE_INDEX | `CREATE INDEX "qopt_owners_telephone_idx" ON "public"."owners" ("telephone")` | IMPROVES | 0.018 (0.017-0.019) | 2661.2 / 47.8 | 7.0% | INCONCLUSIVE | 0.017 (0.015-0.018) | faster |
-| RealWorld | 11 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
-| RealWorld | 12 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
-| RealWorld | 13 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
-| RealWorld | 14 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
-| RealWorld | 19 | CREATE_INDEX | `CREATE INDEX "qopt_comments_created_at_idx" ON "public"."comments" ("created_at")` | INCONCLUSIVE | 1.097 (1.043-1.155) | 1074.2 / 1183.9 | 11.3% | INCONCLUSIVE | 1.080 (0.978-1.192) | no clear effect |
-| RealWorld | 20 | CREATE_INDEX | `CREATE INDEX "qopt_comments_article_id_idx" ON "public"."comments" ("article_id")` | IMPROVES | 0.008 (0.008-0.009) | 5862.6 / 47.5 | 5.9% | IMPROVES | 0.009 (0.008-0.010) | faster |
-| RealWorld | 21 | CREATE_INDEX | `CREATE INDEX "qopt_articles_created_at_idx" ON "public"."articles" ("created_at")` | IMPROVES | 0.014 (0.013-0.015) | 2580.4 / 36.7 | 7.0% | IMPROVES | 0.015 (0.013-0.016) | faster |
-| RealWorld | 22 | CREATE_INDEX | `CREATE INDEX "qopt_articles_slug_idx" ON "public"."articles" ("slug")` | IMPROVES | 0.013 (0.013-0.014) | 4039.9 / 54.3 | 6.1% | INCONCLUSIVE | 0.015 (0.014-0.016) | faster |
-| RealWorld | 23 | CREATE_INDEX | `CREATE INDEX "qopt_articles_tags_tag_id_idx" ON "public"."articles_tags" ("tag_id")` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
-| RealWorld | 24 | CREATE_INDEX | `CREATE INDEX "qopt_article_favorites_user_id_idx" ON "public"."article_favorites" ("user_id")` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
-| RealWorld | 25 | CREATE_INDEX | `CREATE INDEX "qopt_users_name_idx" ON "public"."users" ("name")` | IMPROVES | 0.106 (0.095-0.119) | 517.6 / 52.8 | 9.0% | INCONCLUSIVE | 0.089 (0.083-0.097) | faster |
-| RealWorld | 26 | CREATE_INDEX | `CREATE INDEX "qopt_users_email_idx" ON "public"."users" ("email")` | IMPROVES | 0.079 (0.073-0.085) | 507.0 / 40.3 | 9.1% | INCONCLUSIVE | 0.082 (0.076-0.088) | faster |
-| JHipster | 27 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
-| JHipster | 28 | CREATE_INDEX | `CREATE INDEX "qopt_operation_description_idx" ON "public"."operation" ("description")` | IMPROVES | 0.005 (0.004-0.006) | 8387.4 / 40.6 | 4.6% | IMPROVES | 0.005 (0.005-0.005) | faster |
-| JHipster | 29 | CREATE_INDEX | `CREATE INDEX "qopt_operation_date_idx" ON "public"."operation" ("date")` | DEGRADES | 1.400 (1.309-1.497) | 2336.1 / 3174.0 | 9.3% | DEGRADES | 1.368 (1.281-1.461) | harmful |
+| PetClinic | 1 | N_PLUS_ONE_FIX | `@BatchSize(size = 64)` | DEGRADES | 1.120 (1.045-1.200) | 46.5 / 51.3 | 9.1% | INCONCLUSIVE | 1.120 (0.899-1.395) | no clear effect |
+| PetClinic | 3 | N_PLUS_ONE_FIX | `GROUP BY query` | IMPROVES | 0.122 (0.114-0.131) | 402.2 / 48.5 | 9.6% | IMPROVES | 0.122 (0.113-0.132) | faster |
+| PetClinic | 4 | CREATE_INDEX | `CREATE INDEX "qopt_visits_visit_date_idx" ON "public"."visits" ("visit_date")` | DEGRADES | 1.271 (1.207-1.338) | 2422.7 / 3117.9 | 5.2% | DEGRADES | 1.316 (1.242-1.394) | harmful |
+| PetClinic | 5 | CREATE_INDEX | `CREATE INDEX "qopt_owners_last_name_pattern_idx" ON "public"."owners" ("last_name" text_pattern_ops)` | IMPROVES | 0.031 (0.028-0.033) | 1602.6 / 47.9 | 10.1% | IMPROVES | 0.030 (0.028-0.033) | faster |
+| PetClinic | 6 | CREATE_INDEX | `CREATE INDEX "qopt_owners_telephone_idx" ON "public"."owners" ("telephone")` | IMPROVES | 0.019 (0.018-0.019) | 2771.3 / 50.4 | 5.7% | IMPROVES | 0.018 (0.017-0.019) | faster |
+| RealWorld | 7 | N_PLUS_ONE_FIX | `GROUP BY query` | IMPROVES | 0.114 (0.108-0.121) | 889.4 / 100.8 | 7.3% | IMPROVES | 0.110 (0.103-0.117) | faster |
+| RealWorld | 8 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | IMPROVES | 0.125 (0.118-0.132) | 378.8 / 48.9 | 8.9% | IMPROVES | 0.124 (0.114-0.134) | faster |
+| RealWorld | 9 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | IMPROVES | 0.157 (0.147-0.167) | 318.0 / 49.6 | 6.0% | IMPROVES | 0.159 (0.148-0.171) | faster |
+| RealWorld | 10 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | IMPROVES | 0.256 (0.242-0.271) | 205.3 / 52.8 | 8.8% | IMPROVES | 0.254 (0.243-0.266) | faster |
+| RealWorld | 15 | CREATE_INDEX | `CREATE INDEX "qopt_comments_created_at_idx" ON "public"."comments" ("created_at")` | NEUTRAL | 1.003 (0.960-1.049) | 781.3 / 780.5 | 6.3% | INCONCLUSIVE | 1.009 (0.952-1.069) | no clear effect |
+| RealWorld | 16 | CREATE_INDEX | `CREATE INDEX "qopt_comments_article_id_idx" ON "public"."comments" ("article_id")` | IMPROVES | 0.009 (0.009-0.010) | 4153.7 / 38.7 | 11.2% | IMPROVES | 0.009 (0.008-0.010) | faster |
+| RealWorld | 17 | CREATE_INDEX | `CREATE INDEX "qopt_articles_tags_tag_id_idx" ON "public"."articles_tags" ("tag_id")` | IMPROVES | 0.608 (0.581-0.637) | 131.3 / 80.5 | 3.8% | IMPROVES | 0.561 (0.528-0.597) | faster |
+| RealWorld | 18 | CREATE_INDEX | `CREATE INDEX "qopt_articles_created_at_idx" ON "public"."articles" ("created_at")` | IMPROVES | 0.018 (0.017-0.020) | 5255.6 / 96.2 | 14.7% | IMPROVES | 0.019 (0.018-0.021) | faster |
+| RealWorld | 19 | CREATE_INDEX | `CREATE INDEX "qopt_articles_slug_idx" ON "public"."articles" ("slug")` | IMPROVES | 0.018 (0.017-0.020) | 2328.0 / 41.9 | 9.3% | IMPROVES | 0.019 (0.018-0.021) | faster |
+| RealWorld | 20 | CREATE_INDEX | `CREATE INDEX "qopt_article_favorites_user_id_idx" ON "public"."article_favorites" ("user_id")` | IMPROVES | 0.016 (0.015-0.018) | 3720.4 / 59.8 | 10.9% | IMPROVES | 0.013 (0.012-0.014) | faster |
+| RealWorld | 21 | CREATE_INDEX | `CREATE INDEX "qopt_users_name_idx" ON "public"."users" ("name")` | IMPROVES | 0.095 (0.082-0.111) | 1087.1 / 114.8 | 23.0% | IMPROVES | 0.101 (0.095-0.109) | faster |
+| RealWorld | 22 | CREATE_INDEX | `CREATE INDEX "qopt_users_email_idx" ON "public"."users" ("email")` | IMPROVES | 0.080 (0.073-0.087) | 764.3 / 62.6 | 15.8% | IMPROVES | 0.079 (0.073-0.086) | faster |
+| JHipster | 23 | N_PLUS_ONE_FIX | `@BatchSize(size = 32)` | INCONCLUSIVE | 1.181 (1.114-1.253) | 52.6 / 61.7 | 11.5% | INCONCLUSIVE | 1.145 (1.071-1.223) | harmful |
+| JHipster | 24 | BATCH_WRITE | `Send the 20 INSERTs of one request as one JDBC batch` | REFUSED | - (---) | - / - | -% | REFUSED | - (---) | no measurement |
+| JHipster | 25 | CREATE_INDEX | `CREATE INDEX "qopt_operation_description_idx" ON "public"."operation" ("description")` | IMPROVES | 0.005 (0.005-0.006) | 10924.4 / 54.4 | 6.5% | IMPROVES | 0.006 (0.005-0.006) | faster |
+| JHipster | 26 | CREATE_INDEX | `CREATE INDEX "qopt_operation_date_idx" ON "public"."operation" ("date")` | DEGRADES | 1.231 (1.179-1.284) | 1308.4 / 1635.2 | 8.4% | INCONCLUSIVE | 1.340 (1.235-1.454) | harmful |
 
 | Group | Suggestions | Measured | Median speedup (1/ratio) | Range | Exp. 3: faster | no clear effect | harmful | no measurement |
 |---|---|---|---|---|---|---|---|---|
-| P: accepted by the gate (IMPROVES) | 9 | 9 | 56.15x | 7.99x-204.46x | 100% | 0% | 0% | 0% |
-| B2: every suggestion, no gate | 20 | 12 | 24.50x | 0.70x-204.46x | 45% | 5% | 10% | 40% |
+| P: accepted by the gate (IMPROVES) | 15 | 15 | 12.56x | 1.64x-192.96x | 100% | 0% | 0% | 0% |
+| B2: every suggestion, no gate | 21 | 20 | 8.46x | 0.79x-192.96x | 71% | 10% | 14% | 5% |
 
-Exp. 2 verdicts: DEGRADES 2, FAILED 1, IMPROVES 9, INCONCLUSIVE 1, REFUSED 7.
+Exp. 2 verdicts: DEGRADES 3, IMPROVES 15, INCONCLUSIVE 1, NEUTRAL 1, REFUSED 1.
 
-Accepted suggestions whose independent replay was again faster (interval below 0.95): 9/9.
+Accepted suggestions whose independent replay was again faster (interval below 0.95): 15/15.
+
+## Repeatability: first verdict of Exp. 2 against Exp. 3 (20 runs each)
+
+| Rule, applied to the same runs | Same verdict | IMPROVES in Exp. 2, again IMPROVES in Exp. 3 | Differs |
+|---|---|---|---|
+| ADR 0070 (clear effect decided on a noisy baseline) | 19/20 | 15/15 | PetClinic #1: DEGRADES / INCONCLUSIVE |
+| ADR 0006 | 13/20 | 8/9 | PetClinic #1: DEGRADES / INCONCLUSIVE, PetClinic #5: INCONCLUSIVE / IMPROVES, RealWorld #9: IMPROVES / INCONCLUSIVE, RealWorld #16: INCONCLUSIVE / IMPROVES, RealWorld #18: INCONCLUSIVE / IMPROVES, RealWorld #20: INCONCLUSIVE / IMPROVES, RealWorld #21: INCONCLUSIVE / IMPROVES |
 

@@ -1,0 +1,30 @@
+{
+  "verdict": "IMPROVES",
+  "ratio": 0.12232609937016321,
+  "ciLower": 0.1138618602351405,
+  "ciUpper": 0.13141955134245115,
+  "baselineCv": 0.09554522096037484,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 402.214376,
+    "p95Ms": 479.57775195,
+    "queriesPerRequest": 21.0
+  },
+  "after": {
+    "medianMs": 48.494594,
+    "p95Ms": 63.4162839,
+    "queriesPerRequest": 2.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": -7836011111837819684,
+    "synthesisSeed": 1080854420555666256,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c",
+    "scenarioVersionId": null
+  },
+  "workload": "GET /reports/owner-pet-counts|24h",
+  "measuredRuns": 40
+}

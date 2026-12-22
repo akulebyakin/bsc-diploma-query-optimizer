@@ -1,0 +1,30 @@
+{
+  "verdict": "INCONCLUSIVE",
+  "ratio": 1.3398835221594028,
+  "ciLower": 1.2345265936567558,
+  "ciUpper": 1.4542318182361031,
+  "baselineCv": 0.12287010978818814,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 1673.231392,
+    "p95Ms": 2263.96348495,
+    "queriesPerRequest": 1.0
+  },
+  "after": {
+    "medianMs": 2260.122699,
+    "p95Ms": 3059.2584296500004,
+    "queriesPerRequest": 1.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": 5112686111814865158,
+    "synthesisSeed": -1718901925211540168,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c",
+    "scenarioVersionId": null
+  },
+  "workload": "GET /api/reports/operations-since|24h",
+  "measuredRuns": 40
+}

@@ -1,0 +1,30 @@
+{
+  "verdict": "INCONCLUSIVE",
+  "ratio": 1.0090678483954951,
+  "ciLower": 0.9521506405587439,
+  "ciUpper": 1.0693874259938536,
+  "baselineCv": 0.0686595249273393,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 757.686469,
+    "p95Ms": 851.8994722500001,
+    "queriesPerRequest": 1.0
+  },
+  "after": {
+    "medianMs": 754.9776295,
+    "p95Ms": 973.5262126,
+    "queriesPerRequest": 1.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": 926720054307227386,
+    "synthesisSeed": -134440642210298271,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c",
+    "scenarioVersionId": null
+  },
+  "workload": "GET /reports/comments-since|24h",
+  "measuredRuns": 40
+}
