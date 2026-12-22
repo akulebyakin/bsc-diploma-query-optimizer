@@ -2227,3 +2227,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/decisions/{0070,0071}*`.
 - Next: put the new numbers into the thesis (3.11, abstract, conclusion); replay repeated child ids of a projection
   query; new primary keys for a replayed batch write.
+
+## 2026-12-22 - coding role (Spring Boot 4.2.1)
+- Done: dependency update of PR 332 with the fixes it needs: the API sets `instance` in problem responses itself,
+  springdoc stays on 3.2.0 (Jackson 2), one Swagger UI version. The nightly scan needs the new Tomcat.
+- Files: `pom.xml`, `qopt-*/pom.xml`, `qopt-api/src/main/java/.../error/ProblemInstanceConfig.java`, `.github/dependabot.yml`.
+- Next: check the next nightly run.
