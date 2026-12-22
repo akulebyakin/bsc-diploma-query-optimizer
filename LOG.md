@@ -2200,3 +2200,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/{widgets/verification-result,features/decide-suggestion,pages/verification,shared/ui/CodeLine*}`,
   `qopt-web/e2e/`, `docs/ux/`, `docs/frontend/`, `docs/testing/qa/03-test-cases/`.
 - Next: renew the visual snapshots `scr-09*` (Docker) and the Figma frames of SCR-09.
+
+## 2026-12-22 - coding role (visual snapshots renewed)
+- Done: all 42 reference images (SCR-04, 05, 06, 07, 09, 09 Reject dialog, 16) made again in the Playwright container.
+  Old and new images compared: the differences come from ADR 0051, 0058, 0060, 0061, 0068 and 0069. A second run
+  passed 42 of 42 in UTC and in another time zone.
+- Files: `qopt-web/e2e/__screenshots__/`.
+- Next: Figma frames of SCR-09.
