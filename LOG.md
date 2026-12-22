@@ -2207,3 +2207,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   passed 42 of 42 in UTC and in another time zone.
 - Files: `qopt-web/e2e/__screenshots__/`.
 - Next: Figma frames of SCR-09.
+
+## 2026-12-22 - design role (Figma frames of SCR-09)
+- Done: SCR-09 redrawn in Figma to match the build (ADR 0069): page 05 (17 light frames, 3 of them new: Plans,
+  Conditions, History; 2 dark), page 06 (9 prototype frames, links kept), page 07 (accessibility board), page 08
+  (10 adaptive frames). File version "SCR-09: the answer first (ADR 0069)"; the old look is in the version before it.
+  17 PNG exports and pages 4-5 of `adaptive-layouts.pdf` replaced.
+- Files: `docs/ux/figma.md`, `docs/ux/ux-specification.md`, `docs/ux/accessibility-report.md`, `docs/ux/figma/`,
+  `docs/ux/adaptive/`.
+- Next: none.
