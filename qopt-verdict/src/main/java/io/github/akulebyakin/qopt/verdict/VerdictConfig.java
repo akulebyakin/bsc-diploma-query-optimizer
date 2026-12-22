@@ -5,7 +5,8 @@ package io.github.akulebyakin.qopt.verdict;
  *
  * @param minRuns            minimum number of runs per variant (US4.2: 10)
  * @param confidence         two-sided confidence level of both intervals (0.95)
- * @param cvLimit            baseline coefficient of variation above which the verdict is inconclusive (0.10)
+ * @param cvLimit            baseline coefficient of variation above which only a clear effect gets a verdict (0.10,
+ *                           ADR 0070)
  * @param neutralLower       lower edge of the neutral zone for the ratio after / before (0.95)
  * @param neutralUpper       upper edge of the neutral zone (1.05)
  * @param harmfulThreshold   ratio that the interval lower bound must exceed to flag a change harmful (KPI3: 1.05)

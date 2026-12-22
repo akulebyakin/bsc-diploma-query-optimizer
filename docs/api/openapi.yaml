@@ -3012,7 +3012,7 @@ components:
         cvLimit:
           type: number
           default: 0.1
-          description: 'Largest baseline variation that allows a decided verdict'
+          description: 'Baseline variation above which only a clear effect is decided: interval below 0.8 or above 1.25'
         before:
           $ref: '#/components/schemas/VariantStats'
           description: 'Statistics without the change'

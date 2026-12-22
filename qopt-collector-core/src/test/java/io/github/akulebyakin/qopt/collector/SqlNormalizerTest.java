@@ -19,9 +19,35 @@ class SqlNormalizerTest {
     @Test
     void replacesStringAndNumberLiterals() {
         assertThat(n("select * from owners where last_name = 'Davis' and id = 42 limit 10"))
-                .isEqualTo("select * from owners where last_name = ? and id = ? limit ?");
+                .isEqualTo("select * from owners where last_name = ? and id = ? limit 10");
         assertThat(n("select 3.14, .5, 1e10, 2.5E-3, 0x1F from t")).isEqualTo("select ?, ?, ?, ?, ? from t");
         assertThat(n("where x in (1,2,3) and y=-7")).isEqualTo("where x in (?,?,?) and y=-?");
+    }
+
+    @Test
+    void keepsRowCountsAndTheConstantOfExists() {
+        // ADR 0071: part of the statement, not of the data; without them the statement cannot be replayed
+        assertThat(n("select a.id from articles a order by a.id desc limit 20 offset 40"))
+                .isEqualTo("select a.id from articles a order by a.id desc limit 20 offset 40");
+        assertThat(n("select id from t OFFSET 5 ROWS FETCH  FIRST 10 rows only"))
+                .isEqualTo("select id from t OFFSET 5 ROWS FETCH  FIRST 10 rows only");
+        assertThat(n("select id from t fetch next 3 rows only")).isEqualTo("select id from t fetch next 3 rows only");
+        assertThat(n("where exists(select 1 from tags t where t.id = 7)"))
+                .isEqualTo("where exists(select 1 from tags t where t.id = ?)");
+        assertThat(n("where exists ( select 1 from tags t)")).isEqualTo("where exists ( select 1 from tags t)");
+    }
+
+    @Test
+    void masksEveryOtherNumberNearThoseKeywords() {
+        assertThat(n("select id from t limit 2.5")).isEqualTo("select id from t limit ?");
+        assertThat(n("select id from t limit 1e3")).isEqualTo("select id from t limit ?");
+        assertThat(n("select id from t limit 10 + 5")).isEqualTo("select id from t limit ? + ?");
+        assertThat(n("select id from t limit '10'")).isEqualTo("select id from t limit ?");
+        assertThat(n("select id from t where credit_limit = 10")).isEqualTo("select id from t where credit_limit = ?");
+        assertThat(n("select daily_limit 10")).isEqualTo("select daily_limit ?");
+        assertThat(n("select t.limit 10")).isEqualTo("select t.limit ?");
+        assertThat(n("select 1 from t")).isEqualTo("select ? from t");
+        assertThat(n("where exists(select 41111 from t)")).isEqualTo("where exists(select ? from t)");
     }
 
     @Test
@@ -63,7 +89,7 @@ class SqlNormalizerTest {
         assertThat(n("where a like ? escape '\\' and b like ? escape '\\' offset ? rows"))
                 .isEqualTo("where a like ? escape ? and b like ? escape ? offset ? rows");
         assertThat(n("where a like ? escape '\\' and city = 'Madison' limit 5"))
-                .isEqualTo("where a like ? escape ? and city = ? limit ?").doesNotContain("Madison");
+                .isEqualTo("where a like ? escape ? and city = ? limit 5").doesNotContain("Madison");
     }
 
     @Test

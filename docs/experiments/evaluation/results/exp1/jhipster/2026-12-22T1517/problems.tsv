@@ -1,0 +1,27 @@
+id	type	status	endpoint	tbl	calls	total_ms	no_suggestion	suggestions	sql
+92	CHATTY_REQUEST	OPEN	GET /api/reports/recent-operations		63	23.1		0	select b.name from bank_account b where b.id = ?
+90	CHATTY_REQUEST	OPEN	POST /api/reports/operations/import		62	24.5		0	insert into operation (amount,bank_account_id,date,description,id) values (?,?,?,?,?)
+91	CHATTY_REQUEST	OPEN	POST /api/reports/transfer-log/import		63	28.2		0	select nextval(?)
+96	DUPLICATE_INDEX	OPEN		public.bank_account	6	75.8		0	select o1_0.id,o1_0.amount,ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id,o1_0.date,o1_0.description from operation o1_0 left join bank_account ba1_0 on ba1_0.id=o1_0.bank_account_id offset ? rows fetch first ? rows only
+108	FULL_SCAN	OPEN	GET /api/bank-accounts	bank_account	3	33.9	no equality, range or prefix LIKE predicate in the filter	0	select ba1_0.id,ba1_0.balance,ba1_0.name,u1_0.id,u1_0.activated,u1_0.activation_key,u1_0.created_by,u1_0.created_date,u1_0.email,u1_0.first_name,u1_0.image_url,u1_0.lang_key,u1_0.last_modified_by,u1_0.last_modified_date,u1_0.last_name,u1_0.login,u1_0.password_hash,u1_0.reset_date,u1_0.reset_key from bank_account ba1_0 left join jhi_user u1_0 on u1_0.id=ba1_0.user_id
+100	FULL_SCAN	OPEN	GET /api/operations	operation	9	123.2	no equality, range or prefix LIKE predicate in the filter	0	select count(o1_0.id) from operation o1_0
+105	FULL_SCAN	OPEN	GET /api/operations	operation	6	75.8	no equality, range or prefix LIKE predicate in the filter	0	select o1_0.id,o1_0.amount,ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id,o1_0.date,o1_0.description from operation o1_0 left join bank_account ba1_0 on ba1_0.id=o1_0.bank_account_id offset ? rows fetch first ? rows only
+106	FULL_SCAN	OPEN	GET /api/operations	bank_account	6	75.8	no equality, range or prefix LIKE predicate in the filter	0	select o1_0.id,o1_0.amount,ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id,o1_0.date,o1_0.description from operation o1_0 left join bank_account ba1_0 on ba1_0.id=o1_0.bank_account_id offset ? rows fetch first ? rows only
+112	FULL_SCAN	OPEN	GET /api/operations	operation	3	4.2	no equality, range or prefix LIKE predicate in the filter	0	select o1_0.id,o1_0.amount,ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id,o1_0.date,o1_0.description from operation o1_0 left join bank_account ba1_0 on ba1_0.id=o1_0.bank_account_id fetch first ? rows only
+113	FULL_SCAN	OPEN	GET /api/operations	bank_account	3	4.2	no equality, range or prefix LIKE predicate in the filter	0	select o1_0.id,o1_0.amount,ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id,o1_0.date,o1_0.description from operation o1_0 left join bank_account ba1_0 on ba1_0.id=o1_0.bank_account_id fetch first ? rows only
+111	FULL_SCAN	OPEN	GET /api/reports/accounts	bank_account	9	11.3	no equality, range or prefix LIKE predicate in the filter	0	select count(ba1_0.id) from bank_account ba1_0
+109	FULL_SCAN	OPEN	GET /api/reports/accounts-containing	bank_account	9	19.4	no equality, range or prefix LIKE predicate in the filter	0	select b.id, b.name from bank_account b where b.name like ? || ? || ?
+101	FULL_SCAN	OPEN	GET /api/reports/operations-by-description	operation	9	120.4		1	select o.id, o.amount from operation o where o.description = ?
+98	FULL_SCAN	OPEN	GET /api/reports/operations-by-description-ci	operation	9	352.1	no equality, range or prefix LIKE predicate in the filter	0	select o.id, o.amount from operation o where lower(o.description) = lower(?)
+103	FULL_SCAN	OPEN	GET /api/reports/operations-since	operation	9	116.3		1	select o.id, o.amount from operation o where o.date > ? order by o.date
+104	FULL_SCAN	OPEN	GET /api/reports/operations-since-count	operation	6	88.8		0	select count(*) from operation o where o.date >= ?
+95	IN_MEMORY_PAGINATION	OPEN	GET /api/operations		9	9.4		0	select o1_0.id,o1_0.amount,o1_0.bank_account_id,o1_0.date,o1_0.description,l1_0.operation_id,l1_1.id,l1_1.label from operation o1_0 left join rel_operation__label l1_0 on o1_0.id=l1_0.operation_id left join label l1_1 on l1_1.id=l1_0.label_id where o1_0.id in (?)
+88	N_PLUS_ONE	OPEN	GET /api/reports/recent-operations		60	21.1		1	select b.name from bank_account b where b.id = ?
+99	PAGE_COUNT_SCAN	OPEN	GET /api/operations	public.operation	9	123.2		0	select count(o1_0.id) from operation o1_0
+110	PAGE_COUNT_SCAN	OPEN	GET /api/reports/accounts	public.bank_account	9	11.3		0	select count(ba1_0.id) from bank_account ba1_0
+89	REPEATED_QUERY	OPEN	GET /api/reports/label-panel		9	13.2		0	select l.id, l.label from label l order by l.label
+94	SEQUENCE_PER_ROW	OPEN	POST /api/reports/transfer-log/import		60	25.9		0	select nextval(?)
+107	UNBOUNDED_RESULT	OPEN	GET /api/bank-accounts		3	33.9		0	select ba1_0.id,ba1_0.balance,ba1_0.name,u1_0.id,u1_0.activated,u1_0.activation_key,u1_0.created_by,u1_0.created_date,u1_0.email,u1_0.first_name,u1_0.image_url,u1_0.lang_key,u1_0.last_modified_by,u1_0.last_modified_date,u1_0.last_name,u1_0.login,u1_0.password_hash,u1_0.reset_date,u1_0.reset_key from bank_account ba1_0 left join jhi_user u1_0 on u1_0.id=ba1_0.user_id
+97	UNBOUNDED_RESULT	OPEN	GET /api/reports/operations-by-description-ci		9	352.1		0	select o.id, o.amount from operation o where lower(o.description) = lower(?)
+102	UNBOUNDED_RESULT	OPEN	GET /api/reports/operations-since		9	116.3		0	select o.id, o.amount from operation o where o.date > ? order by o.date
+93	WRITE_ONE_BY_ONE	OPEN	POST /api/reports/operations/import	operation	60	23.1		1	insert into operation (amount,bank_account_id,date,description,id) values (?,?,?,?,?)

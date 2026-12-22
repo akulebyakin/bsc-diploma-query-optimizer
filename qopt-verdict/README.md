@@ -1,6 +1,6 @@
 # qopt-verdict
 
-Pure statistics module of the verdict in ADR 0006 (`docs/decisions/0006-statistical-verdict.md`), US4.2, US5.2, KPI2, KPI3 and NFR3. Java 17, no Spring, no I/O, no static mutable state. Only dependency: Apache Commons Math 3.6.1 (t and normal quantiles, Mersenne Twister generator).
+Pure statistics module of the verdict in ADR 0006 (`docs/decisions/0006-statistical-verdict.md`, rule 1 amended by ADR 0070), US4.2, US5.2, KPI2, KPI3 and NFR3. Java 17, no Spring, no I/O, no static mutable state. Only dependency: Apache Commons Math 3.6.1 (t and normal quantiles, Mersenne Twister generator).
 
 ## Usage
 ```java
@@ -26,7 +26,7 @@ r.bootstrap().lower();           // sensitivity check only
 |---|---|---|
 | `minRuns` | 10 | US4.2 |
 | `confidence` | 0.95 | US4.2 |
-| `cvLimit` | 0.10 | ADR 0006 rule 1 |
+| `cvLimit` | 0.10 | ADR 0006 rule 1; the clear-effect bounds 0.80 and 1.25 are constants (ADR 0070) |
 | `neutralLower`, `neutralUpper` | 0.95, 1.05 | ADR 0006 rule 4 |
 | `harmfulThreshold` | 1.05 | KPI3 |
 | `bootstrapResamples` | 10,000 (minimum 500) | sensitivity check |
@@ -45,7 +45,11 @@ Let `b_1..b_m` be the before and `a_1..a_n` the after run times, `x = ln b`, `y 
 ## Rule order (ADR 0006)
 ```mermaid
 flowchart TD
-    A{"baseline CV > cvLimit (0.10)?"} -->|yes| I1[INCONCLUSIVE]
+    A{"baseline CV > cvLimit (0.10)?"} -->|yes| N{"CI upper < 0.80?"}
+    N -->|yes| IM
+    N -->|no| M{"CI lower > 1.25?"}
+    M -->|yes| DG
+    M -->|no| I1[INCONCLUSIVE]
     A -->|no| B{"CI upper < 1?"}
     B -->|yes| IM[IMPROVES]
     B -->|no| C{"CI lower > 1?"}
@@ -56,7 +60,7 @@ flowchart TD
 ```
 
 `harmful` (KPI3) = `ciLower > harmfulThreshold`, from the interval alone, also when the CV gate gives `INCONCLUSIVE`
-(a large degradation on a noisy baseline still counts). This is a reading of ADR 0006.
+(a degradation of 1.05-1.25 on a noisy baseline still counts). This is a reading of ADR 0006.
 
 ## Definitions
 - **Baseline CV**: sample standard deviation (divisor `m - 1`) of the raw before times divided by their arithmetic mean. It is computed on the raw times, not the log times. A value equal to `cvLimit` passes the gate.
@@ -93,11 +97,12 @@ Observed on 2026-11-01 (output lines of `SimulationTest`):
 | Known improvement | ratio 0.5, CV 3% | IMPROVES 2000 / 2000 |
 | Known degradation | ratio 1.5, CV 3% | DEGRADES 2000 / 2000 |
 | Null effect | ratio 1.0, CV 2% | NEUTRAL 1921, IMPROVES 39, DEGRADES 40 |
-| Noisy baseline | ratio 0.5, baseline CV 15%, after CV 3% | INCONCLUSIVE 1788, IMPROVES 212 |
+| Noisy baseline, clear effect | ratio 0.5, baseline CV 15%, after CV 3% | IMPROVES 2000 / 2000; the CV gate alone would leave 1,788 undecided |
+| Noisy baseline, no effect (22 Dec 2026) | ratio 1.0, CV 30% / 30% | 1 of 2,000 decided on a noisy baseline |
 
 | Result | Reading |
 |---|---|
-| Noisy baseline | observed CV of ten runs varies: ≤ 10 % in 212 of 2,000 → `IMPROVES`; the other 1,788 `INCONCLUSIVE` although the interval lay below 1 (conservative, as ADR 0006 intends) |
+| Noisy baseline | the observed CV of ten runs is above 10 % in 1,788 of 2,000; the interval lies below 0.80, so ADR 0070 decides |
 | Null effect | 79 false `IMPROVES`/`DEGRADES` (3.95 %) match the 5 % error of a 95 % interval; rules 2 and 3 come before `NEUTRAL` |
 | BCa undercoverage | 0.914 instead of 0.95: the known small-sample behaviour that made BCa a sensitivity check only |
 

@@ -47,7 +47,11 @@ function Numbers({ result: r }: { result: VerificationResult }) {
         <Fact
           label="Baseline variation"
           value={formatShare(r.baselineCv)}
-          note={`limit ${formatShare(r.cvLimit)}`}
+          note={
+            r.baselineCv > r.cvLimit && r.verdict !== 'INCONCLUSIVE'
+              ? 'high, but the effect is clear'
+              : `limit ${formatShare(r.cvLimit)}`
+          }
         />
       </dl>
       <details className={styles.runs}>

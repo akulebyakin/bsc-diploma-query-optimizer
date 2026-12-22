@@ -1,0 +1,30 @@
+{
+  "verdict": "IMPROVES",
+  "ratio": 0.12366254535742671,
+  "ciLower": 0.11425731049300432,
+  "ciUpper": 0.13384198401216466,
+  "baselineCv": 0.08225771183502456,
+  "cvLimit": 0.1,
+  "before": {
+    "medianMs": 464.008722,
+    "p95Ms": 531.4049561,
+    "queriesPerRequest": 21.0
+  },
+  "after": {
+    "medianMs": 56.025217,
+    "p95Ms": 75.02073610000001,
+    "queriesPerRequest": 2.0
+  },
+  "conditions": {
+    "warmupRuns": 3,
+    "cpuLimit": 2.0,
+    "memoryLimitMb": 1024,
+    "latencyMs": 0.0,
+    "orderSeed": -8532008320555415966,
+    "synthesisSeed": -7188983303282579722,
+    "imageDigest": "sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c",
+    "scenarioVersionId": null
+  },
+  "workload": "GET /articles|24h",
+  "measuredRuns": 40
+}

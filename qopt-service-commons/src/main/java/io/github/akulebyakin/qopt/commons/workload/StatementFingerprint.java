@@ -16,7 +16,9 @@ import java.util.regex.Pattern;
  * <p>Input is the collector's normalized SQL, in which literals are already replaced by {@code ?} (US1.4). The
  * fingerprint text collapses whitespace, lower-cases everything outside double-quoted identifiers and writes every
  * {@code IN (?, ..., ?)} list as {@code in (?)}, so that statements that differ only in list length fall into one
- * group. The fingerprint is the SHA-256 (lower-case hex) of that text.
+ * group. Row counts and the constant of {@code EXISTS (SELECT 1}, which the collector keeps since ADR 0071, are written
+ * as {@code ?} again: pages of different size are one statement, and texts stored before stay in their group. The
+ * fingerprint is the SHA-256 (lower-case hex) of that text.
  */
 public final class StatementFingerprint {
 
@@ -24,13 +26,17 @@ public final class StatementFingerprint {
     // possessive quantifiers: a list of 50,000 placeholders must not recurse once per element (Sonar rule S5998)
     private static final Pattern IN_LIST = Pattern.compile("\\bin\\s*+\\(\\s*+\\?(?:\\s*+,\\s*+\\?)*+\\s*+\\)");
 
+    private static final Pattern ROW_COUNT = Pattern.compile("(?<![\\w$.\"])(limit|offset|fetch first|fetch next) \\d++");
+    private static final Pattern EXISTS_ONE = Pattern.compile("(?<![\\w$.\"])(exists ?\\( ?select) 1\\b");
+
     private StatementFingerprint() {
     }
 
     /** The fingerprint text of a normalized statement. */
     public static String normalize(String sql) {
         String collapsed = WHITESPACE.matcher(sql.strip()).replaceAll(" ");
-        return IN_LIST.matcher(lowerOutsideQuotes(collapsed)).replaceAll("in (?)");
+        String lists = IN_LIST.matcher(lowerOutsideQuotes(collapsed)).replaceAll("in (?)");
+        return EXISTS_ONE.matcher(ROW_COUNT.matcher(lists).replaceAll("$1 ?")).replaceAll("$1 ?");
     }
 
     /** SHA-256 (hex) of the fingerprint text; stored per statement. */

@@ -9,7 +9,7 @@ showed a gap. "Effect" counts test inputs (one parameterised test with six rows 
 |---|---|---|---|---|---|
 | 2.1 | Runs per variant (V-08) | EP + BVA | every integer 0-100 (101) and non-integers | 6 + 1 nominal | none |
 | 2.2 | N+1 threshold (US2.1) | EP + BVA | repeat counts 1-∞ per request shape | 3 boundary + 5 class + properties | none |
-| 2.3 | Verdict rule (ADR 0006) | EP + BVA | continuous (cv, lower, upper) | 5 classes, 14 boundary points | none |
+| 2.3 | Verdict rule (ADR 0006) | EP + BVA | continuous (cv, lower, upper) | 5 classes, 18 boundary points | none |
 | 2.4 | Reject reason (V-10, V-11) | EP + BVA | lengths 0-∞ | before 4, after 7 | 10, 500 and a padded 9 were untested |
 | 2.5 | Project name (V-04, V-05) | EP + BVA | lengths 0-∞, letter case | before 4, after 6 | 1 and 100 were untested |
 | 2.6 | Paging `page`, `size` | EP + BVA | 2 integers | before 4 invalid + 1 valid (other endpoint), after 4 + 3 | valid `size` 1 and 200 on problems |
@@ -51,7 +51,7 @@ neighbour (`Math.nextUp`/`nextDown`):
 
 | Rule | Class | Boundary points tested |
 |---|---|---|
-| 1 | CV > 0.10 → INCONCLUSIVE | 0.10 (IMPROVES), nextUp(0.10) (INCONCLUSIVE) |
+| 1 | CV > 0.10 → INCONCLUSIVE, unless upper < 0.80 or lower > 1.25 (ADR 0070) | 0.10 (IMPROVES), nextUp(0.10) (INCONCLUSIVE); upper nextDown(0.80), 0.80; lower nextUp(1.25), 1.25 |
 | 2 | upper < 1 → IMPROVES | nextDown(1.0) (IMPROVES), 1.0 (not IMPROVES) |
 | 3 | lower > 1 → DEGRADES | nextUp(1.0) (DEGRADES), 1.0 (not DEGRADES) |
 | 4 | [lower, upper] ⊆ [0.95, 1.05] → NEUTRAL | 0.95 and 1.05 inclusive; nextDown(0.95), nextUp(1.05) (INCONCLUSIVE) |

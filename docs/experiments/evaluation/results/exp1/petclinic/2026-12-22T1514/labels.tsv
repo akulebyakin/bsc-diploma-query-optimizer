@@ -1,0 +1,27 @@
+problem	label	defect	reason
+10	CHATTY	-	triage finding (C04), left out of precision
+2	CHATTY	-	triage finding (C04), left out of precision
+11	CHATTY	-	triage finding (C04), left out of precision
+13	CHATTY	-	triage finding (C04), left out of precision
+21	TP-defect	P-I10	
+3	FP	-	EAGER Owner.pets: every measured page that loads owners shows their pets, so no avoidable load
+4	FP	-	EAGER Vet.specialties: the vet list shows them and they come in one batch
+5	FP	-	EAGER Pet.type: a join with a table of 6 rows inside the pets statement, no statement of its own
+6	TP-other	-	EAGER Pet.visits: the owner list loads all visits of the listed pets and does not show them
+27	TP-defect	P-N1	the count query of the owner search, reported as a full scan as well
+28	TP-defect	P-N2	
+29	TP-defect	P-I12	
+32	TP-defect	P-I3	
+31	TP-defect	P-I11	
+25	TP-defect	P-I8	the count of P-I8, reported as a full scan as well
+23	TP-other	-	visits after a recent date read ~1-5% of the table by a sequential scan; an index on visit_date helps (same endpoint as P-I9)
+30	FP	P-C1	control: the filter keeps almost all rows
+8	TP-defect	P-I2	
+1	TP-defect	P-I1	
+26	TP-defect	P-N1	
+24	TP-defect	P-I8	
+9	TP-defect	P-I5	
+16	TP-defect	P-I7	
+22	TP-defect	P-I9	
+14	TP-other	-	inserts into visit_notes one by one: the same endpoint as P-I7; no JDBC batch size is set, so this is a real C05 finding
+15	TP-defect	P-I6	

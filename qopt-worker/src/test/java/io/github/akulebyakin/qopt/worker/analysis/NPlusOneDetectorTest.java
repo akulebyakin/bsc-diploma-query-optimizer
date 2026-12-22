@@ -49,6 +49,30 @@ class NPlusOneDetectorTest {
         });
     }
 
+    /** RealWorld, GET /articles: the page, its count(*), then per article the tags and the favourites. */
+    @Test
+    void parentIsTheStatementOnTheReferencedTableNotItsCountOrASibling() {
+        String page = "select a.id, a.title from articles a fetch first ? rows only";
+        String count = "select count(a.id) from articles a";
+        String tags = "select t.article_id, t.tag_id from articles_tags t where t.article_id=?";
+        String favourites = "select f.article_id, f.user_id from article_favorites f where f.article_id=?";
+        Rows rows = new Rows().add("r1", page).add("r1", count);
+        for (int i = 0; i < 10; i++) {
+            rows.add("r1", tags).add("r1", favourites);
+        }
+        List<NPlusOneFinding> findings = NPlusOneDetector.detect(rows.list(), 10);
+
+        assertThat(findings).hasSize(2).allSatisfy(f -> {
+            NPlusOneFinding known = f.withParentOn("articles");
+            assertThat(known.parentSql()).isEqualTo(page);
+            assertThat(known.parentFingerprint()).isEqualTo(StatementFingerprint.of(page));
+            assertThat(f.withParentOn("users")).isEqualTo(f); // no such statement before the repeats
+        });
+        // without a catalog a count(*) is still no parent: it returns no ids
+        assertThat(findings).filteredOn(f -> f.sql().equals(tags)).singleElement()
+                .satisfies(f -> assertThat(f.parentSql()).isEqualTo(page));
+    }
+
     @Test
     void interleavedRequestsAreCountedSeparately() {
         // two requests of 6 repeats each, interleaved in time: 12 statements together, but 6 per request

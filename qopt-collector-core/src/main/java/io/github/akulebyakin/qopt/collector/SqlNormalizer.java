@@ -1,5 +1,7 @@
 package io.github.akulebyakin.qopt.collector;
 
+import java.util.regex.Pattern;
+
 /**
  * Replaces inline literals in SQL text with {@code ?} (US1.4, NFR4).
  *
@@ -9,6 +11,10 @@ package io.github.akulebyakin.qopt.collector;
  * an identifier, and comments. Comments are removed because they may carry values. Double-quoted identifiers, JDBC
  * placeholders {@code ?} and positional parameters {@code $1} are kept. This is a lexer, not a parser: it does not
  * validate SQL and never throws for malformed input (an unterminated literal is replaced up to the end of the text).
+ *
+ * <p>Two numbers are kept because they belong to the statement and not to the data (ADR 0071): a plain integer row count
+ * after {@code LIMIT}, {@code OFFSET} or {@code FETCH FIRST|NEXT}, and the {@code 1} of {@code EXISTS (SELECT 1}. A
+ * masked one would be a placeholder without a JDBC parameter, and the statement could not be replayed.
  *
  * <p>A backslash before a quote ({@code \'}) inside a plain string has two readings: with
  * {@code standard_conforming_strings=on} (PostgreSQL's default) the backslash is an ordinary character and the quote
@@ -21,6 +27,16 @@ package io.github.akulebyakin.qopt.collector;
  * first such string to the end of the statement is replaced by one {@code ?}.
  */
 public final class SqlNormalizer {
+
+    /** What precedes a row count; the word must not be part of a name such as {@code credit_limit} or {@code t.limit}. */
+    private static final Pattern ROW_COUNT_BEFORE = Pattern.compile(
+            "(?<![\\w$.\"])(?:limit|offset|fetch\\s{1,20}(?:first|next))\\s{1,20}$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern EXISTS_BEFORE = Pattern.compile(
+            "(?<![\\w$.\"])exists\\s{0,20}\\(\\s{0,20}select\\s{1,20}$", Pattern.CASE_INSENSITIVE);
+    /** Longer digit runs are masked: no page has that many rows, but a card or phone number has as many digits. */
+    private static final int MAX_ROW_COUNT_DIGITS = 9;
+    /** Characters before the number that the patterns above can span. */
+    private static final int KEYWORD_WINDOW = 80;
 
     private SqlNormalizer() {
     }
@@ -124,7 +140,11 @@ public final class SqlNormalizer {
                     scan.i++;
                 } else {
                     scan.i = skipNumber(sql, i);
-                    out.append('?');
+                    if (isStatementConstant(sql, i, scan.i)) {
+                        out.append(sql, i, scan.i);
+                    } else {
+                        out.append('?');
+                    }
                 }
             } else {
                 out.append(c);
@@ -132,6 +152,23 @@ public final class SqlNormalizer {
             }
         }
         return new Lexed(out.toString(), scan.complete, scan.backslashQuote);
+    }
+
+    /** True for a row count or the constant of {@code EXISTS (SELECT 1} that stands alone, not in an expression. */
+    private static boolean isStatementConstant(String sql, int start, int end) {
+        if (end - start > MAX_ROW_COUNT_DIGITS || !sql.substring(start, end).chars().allMatch(c -> isDigit((char) c))) {
+            return false;
+        }
+        int after = end;
+        while (after < sql.length() && Character.isWhitespace(sql.charAt(after))) {
+            after++;
+        }
+        if (after < sql.length() && !Character.isLetter(sql.charAt(after)) && ");,".indexOf(sql.charAt(after)) < 0) {
+            return false;
+        }
+        String before = sql.substring(Math.max(0, start - KEYWORD_WINDOW), start);
+        return ROW_COUNT_BEFORE.matcher(before).find()
+                || (end - start == 1 && sql.charAt(start) == '1' && EXISTS_BEFORE.matcher(before).find());
     }
 
     private static char next(String s, int i) {

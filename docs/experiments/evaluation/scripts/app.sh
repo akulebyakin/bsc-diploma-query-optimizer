@@ -88,16 +88,17 @@ start_db() {
   sleep 2
 }
 
+# exec: the recorded pid is the application itself, not a wrapping shell that would leave it running
 run_app() { # run_app <extra env...>: starts the app in the background with the collector settings of the caller
   local jdbc=jdbc:postgresql://localhost:$port/$db
   if curl -s -o /dev/null "$base/"; then echo "port $http is in use: stop the old $app first" >&2; return 1; fi
   case $app in
-    petclinic) env "$@" POSTGRES_URL=$jdbc POSTGRES_USER=eval POSTGRES_PASS=eval nohup "$java_bin" -jar "$(jar)" \
+    petclinic) exec env "$@" POSTGRES_URL=$jdbc POSTGRES_USER=eval POSTGRES_PASS=eval nohup "$java_bin" -jar "$(jar)" \
                  --spring.profiles.active=postgres --spring.sql.init.mode=never --server.port=$http ;;
-    realworld) env "$@" nohup "$java_bin" -jar "$(jar)" --spring.datasource.url=$jdbc --spring.datasource.username=eval \
+    realworld) exec env "$@" nohup "$java_bin" -jar "$(jar)" --spring.datasource.url=$jdbc --spring.datasource.username=eval \
                  --spring.datasource.password=eval --spring.sql.init.mode=never --server.port=$http \
                  --logging.level.sql=INFO ;;
-    jhipster)  env "$@" nohup "$java_bin" -jar "$(jar)" --spring.profiles.active=dev --spring.datasource.url=$jdbc \
+    jhipster)  exec env "$@" nohup "$java_bin" -jar "$(jar)" --spring.profiles.active=dev --spring.datasource.url=$jdbc \
                  --spring.datasource.username=eval --spring.datasource.password=eval --spring.liquibase.contexts=dev \
                  --spring.docker.compose.enabled=false --server.port=$http ;;
   esac > "$work/logs/$app.log" 2>&1 &

@@ -322,29 +322,30 @@ public class AnalysisService {
     }
 
     /** US3.2; {@code session} null when no analysis database is available. */
-    private ProblemDraft nPlusOneDraft(NPlusOneFinding f, Session session) {
+    private ProblemDraft nPlusOneDraft(NPlusOneFinding found, Session session) {
+        Optional<NPlusOneAdvisor.Fix> withoutCatalog = NPlusOneAdvisor.advise(found, Optional.empty());
+        Optional<Table> child = session == null ? Optional.empty()
+                : withoutCatalog.flatMap(fix -> session.table(null, fix.childTable()));
+        Optional<String> referenced = child.flatMap(t -> session.referencedTable(t.oid(),
+                withoutCatalog.orElseThrow().fkColumn()));
+        NPlusOneFinding f = referenced.map(found::withParentOn).orElse(found);
         Problem problem = new Problem(null, Problem.N_PLUS_ONE, Problem.OPEN, f.endpoint(), f.fingerprint(), f.sql(),
                 f.calls(), f.durationNanos(), f.shareOfEndpointTime(), f.location(),
                 new Problem.NPlusOne(f.parentSql(), f.repeatMax(), f.repeatMedian(), f.affectedRequests()), null);
-        Optional<NPlusOneAdvisor.Fix> withoutCatalog = NPlusOneAdvisor.advise(f, Optional.empty());
         if (withoutCatalog.isEmpty()) {
             return new ProblemDraft(problem, List.of());
         }
         NPlusOneAdvisor.Fix fix = withoutCatalog.get();
         String supportingIndex = null;
-        if (session != null) {
-            Optional<Table> child = session.table(null, fix.childTable());
-            if (child.isPresent()) {
-                Optional<String> referenced = session.referencedTable(child.get().oid(), fix.fkColumn());
-                if (referenced.isPresent()) {
-                    fix = NPlusOneAdvisor.advise(f, referenced).orElse(fix);
-                }
-                supportingIndex = IndexAdvisor.advise(child.get(),
-                                List.of(new Predicate(fix.fkColumn(), Kind.EQUALITY, 1)),
-                                session.columns(child.get().oid()), new IndexAdvisor.LikeShapes(Map.of()),
-                                session.indexes(child.get().oid()))
-                        .candidate().map(IndexAdvisor.IndexCandidate::ddl).orElse(null);
+        if (child.isPresent()) {
+            if (referenced.isPresent()) {
+                fix = NPlusOneAdvisor.advise(f, referenced).orElse(fix);
             }
+            supportingIndex = IndexAdvisor.advise(child.get(),
+                            List.of(new Predicate(fix.fkColumn(), Kind.EQUALITY, 1)),
+                            session.columns(child.get().oid()), new IndexAdvisor.LikeShapes(Map.of()),
+                            session.indexes(child.get().oid()))
+                    .candidate().map(IndexAdvisor.IndexCandidate::ddl).orElse(null);
         }
         Recommendation recommendation = new Recommendation(null, null, Recommendation.N_PLUS_ONE_FIX,
                 Recommendation.UNVERIFIED, fix.summary(), supportingIndex, fix.beforeSql(), fix.afterSqlTemplate(),

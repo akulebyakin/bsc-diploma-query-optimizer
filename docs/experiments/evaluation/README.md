@@ -1,6 +1,7 @@
 # Experiments 1-3: detection, speedup and harmful share on three applications
 
-Protocol (fixed before the runs, commit `62a34d6`): [PROTOCOL.md](PROTOCOL.md). Generated tables:
+Protocol (fixed before the runs: first run in commit `62a34d6`, second run in `e6704e9`): [PROTOCOL.md](PROTOCOL.md).
+The results are those of the **second run** (2026-12-22); the section "First and second run" compares them. Generated tables:
 [results/summary.md](results/summary.md). Figures: `results/figures/`. Level: **Thesis** (research question,
 CONTEXT.md).
 
@@ -16,7 +17,7 @@ CONTEXT.md).
 - **Defects.** 31 injected (a "reports" feature per app, `apps/<app>/inject/`, one defect per endpoint) and 13
   natural defects found by reading the unchanged code before the run; 3 control endpoints where a sequential scan
   is correct. Ground truth: `ground-truth/<app>.csv`.
-- **Platform.** `main` at `5f6f267` (all checks of batch 1, ADR 0050), services as jars on the host against the
+- **Platform.** Commit `e6704e9` (verdict rule of ADR 0070, replay of ADR 0071, mapping checks of ADR 0064), services as jars on the host against the
   `docker-compose.yml` infrastructure, default thresholds, analysis window 60 minutes (each project is new).
 - **Machine.** Cloud container, 4 CPUs, 15 GiB, Docker 29.9.3, JDK 25.0.5.1; replay container 2 CPUs / 1 GB.
 - **Run.** `scripts/app.sh <app> prepare|db`, `scripts/exp1.sh <app>`, `scripts/verify.sh <results dir>`,
@@ -30,38 +31,42 @@ CONTEXT.md).
 ### Results
 | App | Defects (injected + natural) | Platform found | B1 found | Reported problems (without C04) | FP | B1 top 10 that are defects |
 |---|---|---|---|---|---|---|
-| PetClinic | 13 (11 + 2) | 13 | 9 | 18 | 1 | 9/10 |
-| RealWorld | 19 (10 + 9) | 19 | 10 | 31 | 2 | 10/10 |
-| JHipster | 12 (10 + 2) | 12 | 8 | 22 | 6 | 8/10 |
-| **All** | **44 (31 + 13)** | **44** | **27** | **71** | **9** | **27/30** |
+| PetClinic | 13 (11 + 2) | 13 | 9 | 22 | 4 | 9/10 |
+| RealWorld | 19 (10 + 9) | 19 | 10 | 35 | 3 | 10/10 |
+| JHipster | 12 (10 + 2) | 12 | 8 | 23 | 7 | 8/10 |
+| **All** | **44 (31 + 13)** | **44** | **27** | **80** | **14** | **27/30** |
 
 | Approach | Recall | Precision | F1 |
 |---|---|---|---|
-| Platform | 1.000 (44/44) | 0.873 (62/71) | 0.932 |
+| Platform | 1.000 (44/44) | 0.825 (66/80) | 0.904 |
+| Platform without the mapping checks (ADR 0064) | 1.000 (44/44) | 0.873 (62/71) | 0.932 |
 | B1, manual top 10 by total time | 0.614 (27/44) | 0.900 (27/30) | 0.730 |
 
 ![Recall per application](results/figures/exp1-recall.png)
 ![Recall per defect class](results/figures/exp1-recall-by-check.png)
 
-- B1 finds the expensive reads (C08 unbounded results, C12 leading-wildcard search: 4/4 and 3/3) and none of the
-  defects whose single statements are cheap: repeated queries (C03, 0/3), sequence per row (C06, 0/3), duplicate
-  indexes (C09, 0/3, no statement at all) and most one-by-one writes (C05, 1/3).
-- Of the 62 true findings, 10 are real inefficiencies that were not in the ground truth: the same root cause in a
+- B1 finds the expensive reads (C08 unbounded results 4/4, C07 page counts 5/6) and none of the
+  repeated queries (C03, 0/3) and duplicate indexes (C09, 0/3, no statement at all); of sequence per row (C06) it
+  finds 1/3.
+- Of the 66 true findings, 14 are real inefficiencies that were not in the ground truth: the same root cause in a
   second endpoint (slug lookup, user name lookup), the count query of the tag listing, a full scan of
-  `article_favorites` by user in the feed, and inserts without JDBC batching next to the sequence defects.
-- The 9 false positives: the 3 controls (a sequential scan that is the right plan is still reported as a full
+  `article_favorites` by user in the feed, inserts without JDBC batching next to the sequence defects,
+  and 4 EAGER associations that load data nobody reads or cause a known N+1.
+- The 14 false positives: 5 of the 9 findings of the mapping checks (4 EAGER associations whose data the pages show or
+  that no measured statement loads; 1 "in-memory pagination" of a query that already pages in two steps); the 3 controls (a sequential scan that is the right plan is still reported as a full
   scan); 5 full scans of the paged list queries of RealWorld and JHipster, where the generic plan scans the table
   but the page is read up to its limit (4 of them in JHipster's generated `GET /api/operations`); 1 unbounded
   result where the generic plan of `lower(description) = ?` estimates 2,500 rows and the real filter returns one.
-- Per application, precision is 0.944 (PetClinic), 0.935 (RealWorld) and 0.727 (JHipster): the well-written
-  generated application produces most false positives, all from plan-based checks on paged queries.
+- Per application, precision is 0.818 (PetClinic), 0.914 (RealWorld) and 0.696 (JHipster): the well-written
+  generated application produces most false positives, mainly from plan-based checks on paged queries.
 - C12 and C13 have no own check; the full-scan check reported all 6 such defects and correctly proposed no index for
   them ("no equality, range or prefix LIKE predicate in the filter").
 - C04 (chatty request) fired 11 times, always on an endpoint of an N+1, sequence or write defect; as a triage
   finding it is not counted.
 
 ### Interpretation
-KPI1 is met on this set: recall 1.0 >= 0.90, precision 0.873 >= 0.80, F1 0.932 above B1's 0.730. The advantage over
+KPI1 is met on this set: recall 1.0 >= 0.90, precision 0.825 >= 0.80, F1 0.904 above B1's 0.730. Precision
+is below B1's 0.900, and the mapping checks lower it: they are right in 4 of 9 findings. The advantage over
 B1 comes from defects whose cost is spread over many cheap statements or lies in the schema. The result must be
 read with the limitations below; the strongest is that the defects were written by the author of the checks.
 
@@ -76,8 +81,8 @@ read with the limitations below; the strongest is that the defects were written 
   not occur in this run.
 - **B1 is generous.** A defect counts as found when one of its statements is in the top 10; a developer still has
   to recognise the defect. The load hits every defect endpoint, which also helps B1.
-- **One run per application.** Detection is deterministic for the trace checks; the plan checks depend on the
-  analysis copy and its statistics. A repeated run was not made.
+- **Two runs.** The second run reported all 71 problems of the first one again; the 9 new ones all come from checks
+  added between the runs.
 - **Hand labels.** Each reported problem was labelled by one person (the author's agent); the reasons are in
   `results/exp1/<app>/<run>/labels.tsv`.
 
@@ -86,42 +91,66 @@ read with the limitations below; the strongest is that the defects were written 
   does the gate keep harmful suggestions out?
 - **Hypothesis.** KPI2: median speedup of accepted suggestions >= 2x. KPI3: harmful share <= 5% (harmful = lower
   95% bound of after/before above 1.05 in the independent replay).
-- **Setup.** All 20 suggestions of Experiment 1 (14 indexes, 6 `@BatchSize`). Exp. 2: replay on the snapshot copy,
-  20 runs per variant (40 more after INCONCLUSIVE). Exp. 3: a second, independent replay with 20 runs. P = accepted
-  by the gate (IMPROVES); B2 = every suggestion without the gate. Full table: `results/summary.md`.
+- **Setup.** All 21 suggestions of Experiment 1 (13 indexes, 7 N+1 fixes, 1 batch write). Exp. 2: replay on the
+  snapshot copy, 20 runs per variant (40 more after INCONCLUSIVE). Exp. 3: a second, independent replay with 20 runs.
+  P = accepted by the gate (IMPROVES); B2 = every suggestion without the gate. Full table: `results/summary.md`.
 
 ### Results
 | Group | Suggestions | Measured | Median speedup | Range | Exp. 3: faster | no clear effect | harmful | no measurement |
 |---|---|---|---|---|---|---|---|---|
-| P: accepted by the gate | 9 | 9 | **56.15x** | 7.99x-204.46x | 9 | 0 | **0** | 0 |
-| B2: every suggestion | 20 | 12 | 24.50x | 0.70x-204.46x | 9 | 1 | **2** | 8 |
+| P: accepted by the gate | 15 | 15 | **12.56x** | 1.64x-192.96x | 15 | 0 | **0** | 0 |
+| B2: every suggestion | 21 | 20 | 8.46x | 0.79x-192.96x | 15 | 2 | **3** | 1 |
 
-Exp. 2 verdicts: IMPROVES 9, DEGRADES 2, INCONCLUSIVE 1, FAILED 1, REFUSED 7.
+Exp. 2 verdicts: IMPROVES 15, DEGRADES 3, NEUTRAL 1, INCONCLUSIVE 1, REFUSED 1.
+
+| Repeatability: first verdict of Exp. 2 = verdict of Exp. 3 | Same verdict | IMPROVES stays IMPROVES |
+|---|---|---|
+| Rule of ADR 0070 | **19/20** | 15/15 |
+| Rule of ADR 0006, same runs | 13/20 | 8/9 |
 
 ![Ratio after/before per suggestion](results/figures/exp2-3-ratios.png)
 ![Independent replay outcome](results/figures/exp3-outcomes.png)
 
 | Case | Suggestion | Result |
 |---|---|---|
-| Harmful, blocked | PetClinic #9 index `visits(visit_date)` | ratio 1.435, again 1.405 in Exp. 3 |
-| Harmful, blocked | JHipster #29 index `operation(date)` | ratio 1.400, again 1.368 in Exp. 3 |
-| No clear effect | RealWorld #19 index `comments(created_at)` | ratio 1.097, CV 11.3% |
-| Failed | PetClinic #7 `@BatchSize` on a `count(*)` child | batched variant reads other rows |
-| Refused (7) | 5 `@BatchSize`, 2 indexes in RealWorld/JHipster | a `LIMIT`/`FETCH` literal masked by the collector cannot be restored |
+| Harmful, blocked | PetClinic #4 index `visits(visit_date)` | ratio 1.271, again 1.316 in Exp. 3 |
+| Harmful, blocked | JHipster #26 index `operation(date)` | ratio 1.231, again 1.340 in Exp. 3 |
+| Harmful in the replay, blocked | JHipster #23 `@BatchSize` on `bank_account` | ratio 1.181 and 1.145; replay artefact, see Limitations |
+| Slower in the replay, blocked | PetClinic #1 `@BatchSize` on `pets` | ratio 1.120 twice; the same artefact |
+| No effect | RealWorld #15 index `comments(created_at)` | ratio 1.003, NEUTRAL |
+| Refused | JHipster #24 `BATCH_WRITE` | the replayed rows repeat existing primary keys (risk named in ADR 0066) |
 
 ### Interpretation
-- KPI2 met: median 56.15x >= 2x; every accepted suggestion was faster again in the independent replay (9/9).
-- KPI3 met for P: 0/9 harmful. Without the gate (B2) 2/20 = 10% would be harmful, above the 5% limit: both are
-  indexes for wide date-range queries, where an index scan reads more pages than the sequential scan.
+- KPI2 met: median 12.56x >= 2x; every accepted suggestion was faster again in the independent replay (15/15).
+- KPI3 met for P: 0/15 harmful. Without the gate (B2) 3/21 = 14% would be harmful, above the 5% limit; without the
+  replay artefact 2/21 = 10%. The two real cases are indexes for wide date-range queries, where an index scan reads
+  more pages than the sequential scan.
+- The gate now decides 5 of 7 N+1 fixes as IMPROVES (first run: 1 of 6, and that one was invalid).
 
 ### Limitations
-- 8 of 20 suggestions could not be measured (7 refused, 1 failed); the gate is silent on them, so the platform
-  cannot claim a benefit there. The refusal comes from literal masking in the collector, the failure shows that
-  the `@BatchSize` advice is wrong for aggregate child queries (`count(*)` per parent).
-- Many Exp. 3 verdicts are INCONCLUSIVE only because the baseline CV is just above 10% (ADR 0006) while their
-  intervals lie far below 1; the class "faster" uses the interval.
+- **The replay sends each child id once**, as Hibernate does for entities. Two endpoints read a column with their own
+  query per row and so repeat equal ids. In both, the import of the load gives the 20 newest rows one parent, so the
+  replay has one lookup before and one after and cannot show the benefit. The gate errs on the safe side here.
+- **The bound 0.80 of ADR 0070 was chosen after the first run.** The second run is new data on the same three
+  applications; other applications could give other repeatability.
+- **One machine.** Exp. 3 repeats the replay on the same machine and snapshot.
 - Replay measures database time on a copy, not end-to-end latency under concurrent load. B3 (LLM suggestions) was
   not part of this run.
+
+## First and second run
+| | First run, 2026-12-21 | Second run, 2026-12-22 |
+|---|---|---|
+| Precision / recall / F1 | 0.873 / 1.000 / 0.932 | 0.825 / 1.000 / 0.904 |
+| Suggestions measured | 12/20 | 20/21 |
+| Accepted (IMPROVES) | 9 | 15 |
+| Median speedup of accepted | 56.15x | 12.56x |
+| Harmful: P / B2 | 0/9 / 2/20 | 0/15 / 3/21 |
+
+- **The median is lower** because N+1 fixes (4x-9x) are now measured; the first run accepted almost only indexes.
+- **Causes of the 8 missing results:** 5 masked `LIMIT`/`FETCH` literals, 2 wrong parent statements, 1 `@BatchSize`
+  on a `count(*)` child. All 8 are fixed by ADR 0071.
+- **Correction to the first run:** its accepted PetClinic `@BatchSize` fix (8x) used visit ids as pet ids and is not
+  valid. Without it the first run accepted 8 suggestions.
 
 ## Candidate applications
 Checked on 2026-12-21 through the GitHub API and the build files of each default branch.

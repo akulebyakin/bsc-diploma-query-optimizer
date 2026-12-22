@@ -21,6 +21,17 @@ class StatementFingerprintTest {
     }
 
     @Test
+    void rowCountsAndTheConstantOfExistsDoNotSplitAGroup() {
+        // ADR 0071: a text stored by an older collector (all literals masked) stays in the same group
+        assertThat(StatementFingerprint.of("select id from t limit 20 offset 40"))
+                .isEqualTo(StatementFingerprint.of("select id from t LIMIT ? OFFSET ?"));
+        assertThat(StatementFingerprint.normalize("select id from t offset 5 rows fetch first 10 rows only"))
+                .isEqualTo("select id from t offset ? rows fetch first ? rows only");
+        assertThat(StatementFingerprint.of("select id from t where exists(select 1 from u)"))
+                .isEqualTo(StatementFingerprint.of("select id from t where exists(select ? from u)"));
+    }
+
+    @Test
     void fingerprintIsSha256HexOfTheText() {
         // SHA-256("abc"), FIPS 180-2 test vector
         assertThat(StatementFingerprint.sha256("abc"))

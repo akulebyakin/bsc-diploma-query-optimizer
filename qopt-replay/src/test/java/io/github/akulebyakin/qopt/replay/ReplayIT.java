@@ -288,6 +288,56 @@ class ReplayIT {
     }
 
     @Test
+    void toOneLoadsReadTheIdsFromTheForeignKeyOfTheParentTable() throws Exception {
+        // visits -> pets.id: the ids are visits.pet_id, not the primary key of visits (ADR 0071)
+        FocusedStatement parent = new FocusedStatement(
+                "select v.id, v.pet_id, v.visit_date from visits v order by v.id desc limit 20", List.of());
+        String pet = "select p.id, p.name from pets p where p.id = ?";
+        NPlusOneChange change = NPlusOneChange.batchFetch(parent,
+                NPlusOneChange.ParentKey.foreignKey("pets", "id", "visits"), pet,
+                NPlusOneWorkload.BatchForm.ANY_ARRAY, 0);
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            Verifier verifier = new Verifier(snapshot, MeasurementConfig.defaults(),
+                    SynthesisConfig.defaults().withParameterSets(4), VerdictConfig.defaults());
+            VerificationResult r = verifier.verifyNPlusOne(change);
+
+            assertThat(r.evidence().notes()).contains("child id read from parent column visits.pet_id"
+                    + " (foreign key visits.pet_id to pets.id in the copy)");
+            WorkloadStats before = r.evidence().beforeWorkload();
+            // every id is the pet of a visit, so every child statement finds its row
+            assertThat(before.rows()).isEqualTo(4 * 20L + before.childStatements());
+
+            NPlusOneChange unrelated = NPlusOneChange.batchFetch(new FocusedStatement(
+                    "select o.id from owners o order by o.id limit 20", List.of()),
+                    NPlusOneChange.ParentKey.foreignKey("pets", "id", "owners"), pet,
+                    NPlusOneWorkload.BatchForm.ANY_ARRAY, 0);
+            assertThatThrownBy(() -> verifier.verifyNPlusOne(unrelated)).isInstanceOf(ReplayRefusedException.class)
+                    .hasMessageContaining("no single foreign key from owners to pets.id");
+        }
+    }
+
+    @Test
+    void repeatedCountsAreComparedWithOneGroupedQuery() throws Exception {
+        FocusedStatement parent = new FocusedStatement("select o.id from owners o order by o.id limit 20", List.of());
+        NPlusOneChange change = new NPlusOneChange(parent, NPlusOneChange.ParentKey.foreignKey("pets", "owner_id",
+                "owners"), "select count(*) from pets p where p.owner_id = ?",
+                "select p.owner_id, count(*) from pets p where p.owner_id = any (?) group by p.owner_id",
+                NPlusOneWorkload.BatchForm.ANY_ARRAY, 0);
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.defaults())) {
+            VerificationResult r = new Verifier(snapshot, MeasurementConfig.defaults(),
+                    SynthesisConfig.defaults().withParameterSets(4), VerdictConfig.defaults()).verifyNPlusOne(change);
+
+            WorkloadStats before = r.evidence().beforeWorkload();
+            WorkloadStats after = r.evidence().afterWorkload();
+            assertThat(before.childStatements()).isEqualTo(4 * 20);
+            assertThat(after.childStatements()).isEqualTo(4);
+            assertThat(before.keysDigest()).isEqualTo(after.keysDigest());
+            assertThat(after.rows()).isLessThanOrEqualTo(before.rows());
+            assertThat(r.evidence().notes()).anyMatch(n -> n.contains("no group"));
+        }
+    }
+
+    @Test
     void writesOneByOneAndAsABatchAreRolledBackAndCompared() throws Exception {
         // ADR 0066, method W: 20 copies of existing visits, one statement each vs one batch; the copy keeps its rows
         String insert = "insert into visits (description,pet_id,visit_date) values (?,?,?)";

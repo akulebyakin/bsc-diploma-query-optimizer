@@ -117,13 +117,14 @@ class BrowserSignInIT extends AbstractApiIT {
     void aSecondSignInFindsTheAccountBySubject() {
         UUID subject = IdentityProvider.createUser("dina.dba@example.org", true);
         new Browser().signIn(APP, "dina.dba@example.org", IdentityProvider.PASSWORD);
-        // the e-mail changes in Keycloak; the account is still found by its subject
+        // the e-mail changes in Keycloak, and with it the user name (registrationEmailAsUsername); the account is still
+        // found by its subject
         var user = IdentityProvider.realm().users().get(subject.toString()).toRepresentation();
         user.setEmail("dina.renamed@example.org");
         IdentityProvider.realm().users().get(subject.toString()).update(user);
 
         Browser browser = new Browser();
-        browser.signIn(APP, "dina.dba@example.org", IdentityProvider.PASSWORD);
+        browser.signIn(APP, "dina.renamed@example.org", IdentityProvider.PASSWORD);
 
         assertThat(browser.get(APP + "/api/v1/session").body()).contains("\"roles\":[\"DBA\"]",
                 "\"email\":\"dina.dba@example.org\"");

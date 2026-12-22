@@ -201,7 +201,7 @@ PetClinic run of 2026-11-27, only where its report shows it.
 | Technique | BVA |
 | Requirements | US4.2, NFR3 |
 | Risks | R03 |
-| Expected result from | ADR 0006; US4.2 |
+| Expected result from | ADR 0006, ADR 0070; US4.2 |
 | Automated by | `qopt-verdict/src/test/java/io/github/akulebyakin/qopt/verdict/VerdictRuleTest.java`; `qopt-verdict/src/test/java/io/github/akulebyakin/qopt/verdict/VerdictPropertiesTest.java`; `qopt-verdict/src/test/java/io/github/akulebyakin/qopt/verdict/WorkedExamplesTest.java` |
 | Cycle 0 | - |
 | Last result | PASS |
@@ -212,7 +212,7 @@ PetClinic run of 2026-11-27, only where its report shows it.
 **Steps:**
 1. Evaluate the boundary inputs of [04-test-design.md](../04-test-design.md) section 2.3.
 
-**Expected result:** CV 0.10 with [0.40, 0.50]: IMPROVES; CV nextUp(0.10): INCONCLUSIVE; upper nextDown(1): IMPROVES; [0.97, 1.0]: NEUTRAL; lower nextUp(1): DEGRADES; [0.95, 1.05]: NEUTRAL; [nextDown(0.95), 1.01]: INCONCLUSIVE; harmful only above 1.05.
+**Expected result:** CV 0.10 with [0.40, 0.50]: IMPROVES; CV nextUp(0.10) with [0.85, 0.95]: INCONCLUSIVE; CV 0.15 with upper nextDown(0.80): IMPROVES, 0.80: INCONCLUSIVE; CV 0.15 with lower nextUp(1.25): DEGRADES, 1.25: INCONCLUSIVE; upper nextDown(1): IMPROVES; [0.97, 1.0]: NEUTRAL; lower nextUp(1): DEGRADES; [0.95, 1.05]: NEUTRAL; [nextDown(0.95), 1.01]: INCONCLUSIVE; harmful only above 1.05.
 
 ## TC-VER-10 Fewer than 10 runs per variant are rejected by the verdict module
 

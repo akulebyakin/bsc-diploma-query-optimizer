@@ -4,6 +4,7 @@ import io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload;
 import io.github.akulebyakin.qopt.replay.workload.NPlusOneWorkload.BatchForm;
 
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * An N+1 fix (US3.2) to verify as SQL (ADR 0005): the parent statement, the child statement issued once per parent row,
@@ -19,6 +20,8 @@ import java.util.Objects;
  */
 public record NPlusOneChange(FocusedStatement parent, ParentKey parentKey, String childSql, String batchSqlTemplate,
                              BatchForm batchForm, int batchSize) {
+
+    private static final Pattern GROUP_BY = Pattern.compile("\\bgroup\\s+by\\b", Pattern.CASE_INSENSITIVE);
 
     /**
      * Where the child id is in the parent result: a column label, or the foreign key of the child statement, resolved
@@ -72,6 +75,11 @@ public record NPlusOneChange(FocusedStatement parent, ParentKey parentKey, Strin
         } catch (IllegalArgumentException e) {
             throw new ReplayRefusedException(e.getMessage());
         }
+    }
+
+    /** Whether the batch statement returns one row per group instead of the rows of the child statements (ADR 0071). */
+    public boolean groupedBatch() {
+        return GROUP_BY.matcher(batchSqlTemplate).find();
     }
 
     /** All ids of a parent execution in one batch statement; the id read by column label. */

@@ -18,9 +18,20 @@ class VerdictRuleTest {
     @Test
     void rule1CvGateComesFirst() {
         assertThat(decide(0.10, 0.40, 0.50)).isEqualTo(Verdict.IMPROVES);
-        assertThat(decide(Math.nextUp(0.10), 0.40, 0.50)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(0.15, 1.50, 1.60)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(Math.nextUp(0.10), 0.85, 0.95)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.15, 1.05, 1.16)).isEqualTo(Verdict.INCONCLUSIVE);
         assertThat(decide(0.15, 0.99, 1.01)).isEqualTo(Verdict.INCONCLUSIVE);
+    }
+
+    @Test
+    void clearEffectIsDecidedOnANoisyBaseline() {
+        // ADR 0070: the whole interval beyond 0.80 or 1.25, bounds exclusive
+        assertThat(decide(0.15, 0.40, Math.nextDown(0.80))).isEqualTo(Verdict.IMPROVES);
+        assertThat(decide(0.15, 0.40, 0.80)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.15, Math.nextUp(1.25), 1.60)).isEqualTo(Verdict.DEGRADES);
+        assertThat(decide(0.15, 1.25, 1.60)).isEqualTo(Verdict.INCONCLUSIVE);
+        // the clear zone applies to noisy baselines only
+        assertThat(decide(LOW_CV, 0.90, 0.95)).isEqualTo(Verdict.IMPROVES);
     }
 
     @Test
@@ -84,7 +95,7 @@ class VerdictRuleTest {
     }
 
     @Test
-    void noisyBaselineWithLargeDegradationIsInconclusiveButHarmful() {
+    void noisyBaselineWithLargeDegradationDegradesAndIsHarmful() {
         // before CV about 16%, after three times slower
         double[] before = {10, 13, 8, 12, 9, 14, 10, 11, 8.5, 12.5};
         double[] after = new double[before.length];
@@ -94,7 +105,7 @@ class VerdictRuleTest {
         VerdictResult r = VerdictCalculator.evaluate(before, after);
         assertThat(r.baselineCv()).isGreaterThan(0.10);
         assertThat(r.ciLower()).isGreaterThan(1.05);
-        assertThat(r.verdict()).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(r.verdict()).isEqualTo(Verdict.DEGRADES);
         assertThat(r.harmful()).isTrue();
     }
 
@@ -150,7 +161,7 @@ class VerdictRuleTest {
         VerdictConfig wide = new VerdictConfig(10, 0.95, 0.20, 0.90, 1.10, 1.10, 10_000, 1);
         assertThat(VerdictCalculator.decide(0.15, 0.91, 1.09, wide)).isEqualTo(Verdict.NEUTRAL);
         assertThat(VerdictCalculator.decide(0.15, 0.91, 1.09, C)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(VerdictCalculator.decide(Math.nextUp(0.20), 0.5, 0.6, wide)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(VerdictCalculator.decide(Math.nextUp(0.20), 0.7, 0.85, wide)).isEqualTo(Verdict.INCONCLUSIVE);
         assertThat(VerdictCalculator.isHarmful(1.08, wide)).isFalse();
         assertThat(VerdictCalculator.isHarmful(1.08, C)).isTrue();
     }

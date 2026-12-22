@@ -93,7 +93,7 @@ def exp23():
             s = sugg.get(sid, {})
             out.append({
                 "app": app, "suggestion": sid, "kind": v["kind"],
-                "change": s.get("index_ddl") or ("@BatchSize(size = %s)" % s.get("batch") if s.get("batch") else ""),
+                "change": s.get("index_ddl") or ("GROUP BY query" if "GROUP BY" in s.get("summary", "") else None) or ("@BatchSize(size = %s)" % s.get("batch") if s.get("batch") else s.get("summary", "")),
                 "exp2_verdict": final,
                 "exp2_ratio": res2 and res2.get("ratio"), "exp2_lo": res2 and res2.get("ciLower"),
                 "exp2_hi": res2 and res2.get("ciUpper"), "exp2_cv": res2 and res2.get("baselineCv"),
@@ -120,6 +120,33 @@ def classify(lo, hi):
     if hi < 0.95:
         return "faster"
     return "no clear effect"
+
+
+def verdict(res, clear_effect=True):
+    """Verdict from the saved numbers: ADR 0006, with (clear_effect) or without the amendment of ADR 0070."""
+    lo, hi = res["ciLower"], res["ciUpper"]
+    if res["baselineCv"] > res["cvLimit"] and not (clear_effect and (hi < 0.80 or lo > 1.25)):
+        return "INCONCLUSIVE"
+    if hi < 1:
+        return "IMPROVES"
+    if lo > 1:
+        return "DEGRADES"
+    return "NEUTRAL" if lo >= 0.95 and hi <= 1.05 else "INCONCLUSIVE"
+
+
+def repeatability():
+    """First verdict of Experiment 2 against Experiment 3 (20 runs each), for both rules on the same runs."""
+    pairs = []
+    for app in APPS:
+        d = latest(app)
+        for s in tsv(os.path.join(d, "suggestions.tsv")):
+            first, again = (load_json(os.path.join(d, "verifications", f"{s['id']}-{x}.json"))
+                            for x in ("exp2-a1", "exp3"))
+            if first and again:
+                if verdict(first) != first["verdict"] or verdict(again) != again["verdict"]:
+                    raise ValueError(f"{app} #{s['id']}: saved verdict differs from the rule of ADR 0070")
+                pairs.append((app, s["id"], first, again))
+    return pairs
 
 
 def pct(a, b):
@@ -208,8 +235,8 @@ def figures(rows, per_app, sv):
         ax.set_xlabel("Ratio of geometric means after/before (log scale; < 1 = faster)")
         ax.plot([], [], "o-", color=blue, label="Exp. 2 verification")
         ax.plot([], [], "s-", color=orange, label="Exp. 3 independent replay")
-        ax.legend(frameon=False, loc="lower right", fontsize=8)
-        ax.set_title("Experiments 2-3: measured effect of each suggestion (95% interval)", color=ink, fontsize=11,
+        ax.legend(frameon=False, loc="upper left", fontsize=8)
+        ax.set_title("Experiments 2-3: effect per suggestion (95% interval)", color=ink, fontsize=11,
                      loc="left")
         fig.tight_layout()
         fig.savefig(os.path.join(figdir, "exp2-3-ratios.png"))
@@ -328,6 +355,19 @@ def main():
         agree = sum(1 for s in sv if s["exp2_verdict"] == "IMPROVES" and classify(s["exp3_lo"], s["exp3_hi"]) == "faster")
         L.append(f"Accepted suggestions whose independent replay was again faster (interval below 0.95): "
                  f"{agree}/{len(accepted)}.\n")
+
+        pairs = repeatability()
+        L.append("## Repeatability: first verdict of Exp. 2 against Exp. 3 (20 runs each)\n")
+        L.append("| Rule, applied to the same runs | Same verdict | IMPROVES in Exp. 2, again IMPROVES in Exp. 3 | "
+                 "Differs |")
+        L.append("|---|---|---|---|")
+        for name, clear in [("ADR 0070 (clear effect decided on a noisy baseline)", True), ("ADR 0006", False)]:
+            v = [(a, i, verdict(x, clear), verdict(y, clear)) for a, i, x, y in pairs]
+            imp = [t for t in v if t[2] == "IMPROVES"]
+            differs = ", ".join(f"{NAMES[a]} #{i}: {x} / {y}" for a, i, x, y in v if x != y) or "-"
+            L.append(f"| {name} | {sum(x == y for _, _, x, y in v)}/{len(v)} | "
+                     f"{sum(t[3] == 'IMPROVES' for t in imp)}/{len(imp)} | {differs} |")
+        L.append("")
 
     figures(rows, per_app, sv)
     with open(os.path.join(ROOT, "results", "summary.md"), "w") as f:

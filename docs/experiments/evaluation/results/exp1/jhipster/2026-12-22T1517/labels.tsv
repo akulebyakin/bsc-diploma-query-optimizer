@@ -1,0 +1,27 @@
+problem	label	defect	reason
+92	CHATTY	-	triage finding (C04), left out of precision
+90	CHATTY	-	triage finding (C04), left out of precision
+91	CHATTY	-	triage finding (C04), left out of precision
+96	TP-defect	J-I7	
+108	TP-defect	J-N2	the list of all accounts reads the whole table by design of J-N2
+100	TP-defect	J-N1	the count of J-N1, reported as a full scan as well
+105	FP	-	page query of operations: the generic plan joins by hash with a scan of operation; the page itself is read by its limit
+106	FP	-	the same page query, scan of bank_account in the generic hash join
+112	FP	-	second form of the page query (other sort), as problem 105
+113	FP	-	second form of the page query (other sort), as problem 106
+111	TP-defect	J-I10	the count of J-I10, reported as a full scan as well
+109	TP-defect	J-I8	
+101	TP-defect	J-I6	
+98	TP-defect	J-I9	
+103	TP-other	-	operations after a recent date by a sequential scan; an index on date helps (same endpoint as J-I5)
+104	FP	J-C1	control: the filter keeps almost all rows
+95	FP	-	the statement loads one page by ids (where id in (?)): the application already pages in two queries
+88	TP-defect	J-I1	
+99	TP-defect	J-N1	
+110	TP-defect	J-I10	
+89	TP-defect	J-I2	
+94	TP-defect	J-I4	
+107	TP-defect	J-N2	
+97	FP	-	the generic plan estimates 0.5% of the operations for lower(description) = ?; the real filter returns one row: not an unbounded result
+102	TP-defect	J-I5	
+93	TP-defect	J-I3	

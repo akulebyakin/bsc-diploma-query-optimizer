@@ -6,7 +6,8 @@ package io.github.akulebyakin.qopt.commons.suggestion;
  * docs/database/data-dictionary.md). Before, each service declared its own record, the two drifted apart and every N+1
  * suggestion written by the worker failed to load in qopt-api (defect E2E-1).
  *
- * @param type    kind of change, one of {@link #BATCH_SIZE}, {@link #DEFAULT_BATCH_FETCH_SIZE}, {@link #JOIN_FETCH}
+ * @param type    kind of change, one of {@link #BATCH_SIZE}, {@link #DEFAULT_BATCH_FETCH_SIZE}, {@link #JOIN_FETCH},
+ *                {@link #GROUP_BY_QUERY}
  * @param target  what the change applies to; the worker names the association by table and foreign key, e.g.
  *                {@code pets -> visits.pet_id}, because entity names are not visible in SQL
  * @param snippet code that can be pasted as it is (an annotation, a property line, a JPQL fragment), never prose:
@@ -20,4 +21,6 @@ public record OrmChange(String type, String target, String snippet) {
     public static final String DEFAULT_BATCH_FETCH_SIZE = "DEFAULT_BATCH_FETCH_SIZE";
     /** {@code JOIN FETCH} of the association in the parent query. */
     public static final String JOIN_FETCH = "JOIN_FETCH";
+    /** One {@code GROUP BY} query instead of an aggregate query per parent row (ADR 0071). */
+    public static final String GROUP_BY_QUERY = "GROUP_BY_QUERY";
 }

@@ -2216,3 +2216,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/figma.md`, `docs/ux/ux-specification.md`, `docs/ux/accessibility-report.md`, `docs/ux/figma/`,
   `docs/ux/adaptive/`.
 - Next: none.
+
+## 2026-12-22 - coding and analysis role (repeatable verdicts, second run of Experiments 1-3)
+- Done: a clear effect is decided on a noisy baseline (ADR 0070); the replay measures `LIMIT` queries, the right parent
+  key and `count(*)` children (ADR 0071); `BrowserSignInIT` signs in with the user name Keycloak has after an e-mail
+  change. Experiments 2 and 3 repeated for all 21 suggestions: 20 measured (was 12 of 20), 15 accepted, 0 harmful,
+  median speedup 12.56x (was 56.15x), same verdict in 19 of 20 repeats (13 of 20 with the old rule). Precision with the
+  mapping checks of ADR 0064: 0.825 (was 0.873).
+- Files: `qopt-{verdict,replay,worker,collector-core,service-commons,web,api}/`, `docs/experiments/evaluation/`,
+  `docs/decisions/{0070,0071}*`.
+- Next: put the new numbers into the thesis (3.11, abstract, conclusion); replay repeated child ids of a projection
+  query; new primary keys for a replayed batch write.

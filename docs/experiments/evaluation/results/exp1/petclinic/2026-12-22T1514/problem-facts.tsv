@@ -1,0 +1,124 @@
+problem_id	name	value
+2	statements_median	51
+2	statements_max	51
+2	requests	3
+2	distinct_statements	2
+2	threshold	20
+2	top_1	50.0 per request: select p.name from pets p where p.id = ?
+2	top_2	1.0 per request: select rv1_0.id,rv1_0.visit_date,rv1_0.description,rv1_0.pet_id from visits rv1_0 order by rv1_0.id desc fetch first ? …
+2	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+2	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+3	association	Owner.pets
+3	kind	ONE_TO_MANY
+3	fetch	EAGER
+3	table	pets
+3	statements	4
+3	executions	399
+3	advice	Remove fetch = FetchType.EAGER from Owner.pets (collections are LAZY by default) and load the collection where a use case needs it: JOIN FETCH, @EntityGraph.
+3	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+4	association	Vet.specialties
+4	kind	MANY_TO_MANY
+4	fetch	EAGER
+4	table	vet_specialties
+4	statements	1
+4	executions	1
+4	advice	Remove fetch = FetchType.EAGER from Vet.specialties (collections are LAZY by default) and load the collection where a use case needs it: JOIN FETCH, @EntityGraph.
+4	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+5	association	Pet.type
+5	kind	MANY_TO_ONE
+5	fetch	EAGER (JPA default for to-one)
+5	table	types
+5	statements	3
+5	executions	78
+5	advice	Declare @ManyToOne(fetch = FetchType.LAZY) on Pet.type and fetch it where a use case needs it: JOIN FETCH or @EntityGraph.
+5	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+6	association	Pet.visits
+6	kind	ONE_TO_MANY
+6	fetch	EAGER
+6	table	visits
+6	statements	10
+6	executions	117
+6	advice	Remove fetch = FetchType.EAGER from Pet.visits (collections are LAZY by default) and load the collection where a use case needs it: JOIN FETCH, @EntityGraph.
+6	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+9	repeats_max	3
+9	repeats_median	3
+9	affected_requests	3
+9	redundant_executions	6
+9	advice	Read the result once per request and reuse it (a local variable, a request-scoped bean or the second-level cache).
+9	no_suggestion_reason	The fix removes executions in application code; the replay measures SQL statements, so the effect is the count of removed executions.
+10	statements_median	21
+10	statements_max	21
+10	requests	9
+10	distinct_statements	2
+10	threshold	20
+10	top_1	20.0 per request: select count(*) from pets p where p.owner_id = ?
+10	top_2	1.0 per request: select o.id from owners o order by o.id limit ? offset ?
+10	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+10	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+11	statements_median	40
+11	statements_max	40
+11	requests	3
+11	distinct_statements	2
+11	threshold	20
+11	top_1	20.0 per request: select nextval(?)
+11	top_2	20.0 per request: insert into visit_notes (note,visit_id,id) values (?,?,?)
+11	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+11	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+13	statements_median	20
+13	statements_max	20
+13	requests	3
+13	distinct_statements	1
+13	threshold	20
+13	top_1	20.0 per request: insert into visits (visit_date,description,pet_id) values (?,?,?)
+13	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+13	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+14	statement_kind	INSERT
+14	table	visit_notes
+14	repeats_max	20
+14	repeats_median	20
+14	affected_requests	3
+14	hibernate_batch_size	not set
+14	hibernate_order_inserts	not set
+14	cause	hibernate.jdbc.batch_size is not set above 1
+14	jdbc_batch_size	Set spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true.
+14	advice	Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true. With GenerationType.IDENTITY Hibernate cannot batch inserts; use a SEQUENCE key with a pooled optimizer.
+15	statement_kind	INSERT
+15	table	visits
+15	repeats_max	20
+15	repeats_median	20
+15	affected_requests	3
+15	hibernate_batch_size	not set
+15	hibernate_order_inserts	not set
+15	cause	IDENTITY_BLOCKS_BATCHING: Visit has an IDENTITY id, so Hibernate inserts each row alone to learn its id; batching settings cannot help
+15	jdbc_batch_size	Map the id of Visit with GenerationType.SEQUENCE and a pooled optimizer (@SequenceGenerator allocationSize 50, sequence INCREMENT BY 50), then enable spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true.
+15	advice	Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true. With GenerationType.IDENTITY Hibernate cannot batch inserts; use a SEQUENCE key with a pooled optimizer.
+16	calls_max	20
+16	calls_median	20
+16	affected_requests	3
+16	cause	Sequence ids without pooling: VisitNote (visit_note_seq, allocationSize 1)
+16	advice	Set @SequenceGenerator(allocationSize = 50) on VisitNote and ALTER SEQUENCE ... INCREMENT BY 50, so one call reserves 50 ids.
+16	no_suggestion_reason	The fix is a mapping and sequence change; the replay runs the recorded SELECT statements, so it cannot measure fewer sequence calls.
+21	table	public.visits
+21	duplicate_index	public.idx_visits_pet_id
+21	kept_index	public.idx_visits_pet
+21	definition	CREATE INDEX idx_visits_pet_id ON public.visits USING btree (pet_id)
+21	copies	2
+21	advice	DROP INDEX public.idx_visits_pet_id; then find what creates it (for example a schema script without index names that runs on every start, spring.sql.init.mode=always) so it does not come back.
+21	no_suggestion_reason	A duplicate index costs time on every write and disk space; the replay measures reads only, so it can show that reads do not get slower, not the gain.
+22	estimated_rows	300,551
+22	threshold	1,000
+22	first_table	visits
+22	advice	Page the result (Pageable, LIMIT) or read fewer columns (a DTO projection). If Hibernate logs HHH000104 or HHH90003004, a collection is fetched with pagination and paged in memory: page the ids first, then fetch the collection for those ids.
+22	no_suggestion_reason	A paged or projected variant changes what the application reads; its SQL is not built by the platform yet (batch 2, query rewrite).
+24	table	public.visits
+24	table_rows	901,652
+24	scan_filter	none
+24	paged_statement	select rv1_0.id,rv1_0.visit_date,rv1_0.description,rv1_0.pet_id from visits rv1_0 order by rv1_0.id offset ? rows fetch first ? rows only
+24	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+24	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
+26	table	public.owners
+26	table_rows	100,010
+26	scan_filter	(o1_0.last_name ~~ 'a%'::text)
+26	paged_statement	select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_0.last_name like ? escape ? fetch first ? rows on…
+26	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+26	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.

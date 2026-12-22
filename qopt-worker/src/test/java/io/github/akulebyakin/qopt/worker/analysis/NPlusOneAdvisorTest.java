@@ -13,7 +13,7 @@ class NPlusOneAdvisorTest {
 
     static NPlusOneFinding finding(String sql, String parentSql, int repeatMax) {
         return new NPlusOneFinding("GET /owners", StatementFingerprint.of(sql), sql, "p", parentSql, 31, repeatMax, 15.5, 2,
-                1000, 0.5, Rows.CONTROLLER);
+                1000, 0.5, Rows.CONTROLLER, java.util.Map.of());
     }
 
     @Test
@@ -107,6 +107,29 @@ class NPlusOneAdvisorTest {
     }
 
     @Test
+    void repeatedAggregateIsReplacedByOneGroupedQuery() {
+        NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.advise(finding("select count(*) from article_favorites f"
+                + " where f.article_id = ?", "select a.id from articles a order by a.id desc limit 20", 20),
+                Optional.empty()).orElseThrow();
+        assertThat(fix.afterSqlTemplate()).isEqualTo("select f.article_id, count(*) from article_favorites f"
+                + " where f.article_id in ({ids}) group by f.article_id");
+        // @BatchSize and JOIN FETCH load entities; they do nothing for an aggregate query
+        assertThat(fix.ormChanges()).containsExactly(new OrmChange(OrmChange.GROUP_BY_QUERY,
+                "articles -> article_favorites.article_id", "select f.article_id, count(*) from article_favorites f"
+                + " where f.article_id in (:ids) group by f.article_id"));
+        assertThat(fix.summary()).contains("GROUP BY").doesNotContain("@BatchSize").doesNotContain("JOIN FETCH");
+    }
+
+    @Test
+    void repeatedAggregateWithAnotherPredicateHasNoAfterVariant() {
+        NPlusOneAdvisor.Fix fix = NPlusOneAdvisor.advise(finding("select max(v.visit_date), count(v.id) from visits v"
+                + " where v.pet_id = ? and v.deleted = ?", Rows.PETS_SQL, 12), Optional.empty()).orElseThrow();
+        assertThat(fix.afterSqlTemplate()).isNull();
+        assertThat(fix.ormChanges()).containsExactly(new OrmChange(OrmChange.GROUP_BY_QUERY, fix.association(),
+                "group by v.pet_id"));
+    }
+
+    @Test
     void noRecommendationWithoutAForeignKeyEquality() {
         assertThat(NPlusOneAdvisor.advise(finding("select * from visits v where v.visit_date > ?", null, 10),
                 Optional.empty())).isEmpty();
@@ -183,7 +206,7 @@ class NPlusOneAdvisorTest {
     void codeLocationText() {
         String sql = "select * from visits v where v.pet_id = ?";
         java.util.function.Function<StatementRow.Location, String> summary = location -> NPlusOneAdvisor.advise(
-                new NPlusOneFinding("GET /", "f", sql, "p", null, 10, 10, 10, 1, 1, 1.0, location), Optional.empty())
+                new NPlusOneFinding("GET /", "f", sql, "p", null, 10, 10, 10, 1, 1, 1.0, location, java.util.Map.of()), Optional.empty())
                 .orElseThrow().summary();
         assertThat(summary.apply(new StatementRow.Location("Repo", "load", 0))).contains("at Repo.load():0;");
         assertThat(summary.apply(new StatementRow.Location("a.b.Repo", "load", -1))).contains("at Repo.load();");

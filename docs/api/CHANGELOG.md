@@ -4,6 +4,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
 ## 0.10.0 - unreleased
+### Changed
+- `VerificationResult.cvLimit`: above it a verdict needs a clear effect, the interval below 0.8 or above 1.25 (ADR 0070).
+  Only the meaning; no field changes.
+
 ### Added
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
