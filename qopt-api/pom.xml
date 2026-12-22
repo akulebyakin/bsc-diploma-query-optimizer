@@ -16,9 +16,9 @@
   <properties>
     <!-- service side (ADR 0020) -->
     <maven.compiler.release>25</maven.compiler.release>
-    <!-- springdoc 3.2.0 is the release built and tested against Spring Boot 4.1.2 (the parent's spring-boot4.version),
-         see its release notes; 3.2.1 moves to Spring Boot 4.2 and swagger-core 3 (Jackson 3) -->
-    <springdoc.version>3.3.0</springdoc.version>
+    <!-- stays on 3.2.0: 3.2.1 moves to swagger-core 3 (Jackson 3), which swagger-parser and openapi-diff of the
+         contract tests do not support; ignored in .github/dependabot.yml -->
+    <springdoc.version>3.2.0</springdoc.version>
     <!-- 1.5.x is the line on Jackson 2, which swagger-parser and the YAML reader of the tests use -->
     <json-schema-validator.version>1.5.9</json-schema-validator.version>
     <swagger-ui.version>5.36.0</swagger-ui.version>
@@ -148,7 +148,7 @@
       <version>${springdoc.version}</version>
     </dependency>
     <dependency>
-      <!-- swagger-ui 5.35.1 (the version springdoc 3.2.1 ships) fixes the DOMPurify advisories GHSA-cg2g-xh64-v4q7,
+      <!-- swagger-ui 5.35.1 and later fix the DOMPurify advisories GHSA-cg2g-xh64-v4q7,
            GHSA-mrv2-3pqr-j5jr and GHSA-c6gr-qvv4-5v3f of the 5.34.0 that springdoc 3.2.0 brings;
            springdoc.swagger-ui.version in application.yml must name the same version -->
       <groupId>org.webjars</groupId>
