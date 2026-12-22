@@ -249,5 +249,5 @@ test('a verification of the index suggestion reaches a final status', async () =
   // the count statement on the 20,000-owner copy is replayed and measured (DONE on 2026-11-25, about 13 s)
   expect(final, 'final status of the verification').toBe('DONE');
   await page.reload();
-  await expect(progress.resultHeading).toBeVisible();
+  await expect(progress.answer).toBeVisible();
 });

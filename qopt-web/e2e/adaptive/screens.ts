@@ -40,14 +40,14 @@ export const screens: Screen[] = [
     name: 'SCR-09 Verification result',
     account: 'techLead',
     path: '/projects/1/verifications/301',
-    ready: 'Verification result',
+    ready: 'Load visits in batches',
   },
   {
     id: 'scr-09-decision',
     name: 'SCR-09 Decision (Reject dialog)',
     account: 'techLead',
     path: '/projects/1/verifications/301',
-    ready: 'Verification result',
+    ready: 'Load visits in batches',
     open: 'Reject',
   },
   {

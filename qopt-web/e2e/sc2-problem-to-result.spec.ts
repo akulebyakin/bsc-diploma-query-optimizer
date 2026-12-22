@@ -24,18 +24,11 @@ test('SC2: open a problem and see the verification result', async ({ page }) => 
   // SC2.5: the tested suggestion opens its result
   await details.openResult.click();
   const result = new VerificationPage(page);
-  await expect(result.resultHeading).toBeVisible();
+  await expect(result.answer).toBeVisible();
   await expect(result.inSummary('Improves')).toBeVisible();
-  await expect(
-    result.inSummary(
-      'The change makes the query faster, and the measurements are consistent enough to be sure.',
-    ),
-  ).toBeVisible();
   await expect(result.inSummary('4.5x faster')).toBeVisible();
   await expect(result.runsChart).toHaveAccessibleName(/10 runs before the change, median 14.2 ms/);
-  await expect(result.certaintyChart).toHaveAccessibleName(
-    /Ratio after to before 0.22, 95% range 0.21 to 0.23/,
-  );
+  await expect(result.inSummary('95% range 4.3x to 4.8x')).toBeVisible();
 
   // Evidence on demand: 10 runs before, 10 after, plus the header row
   await result.showMeasuredRuns();

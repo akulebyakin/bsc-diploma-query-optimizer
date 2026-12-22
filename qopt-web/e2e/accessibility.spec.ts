@@ -8,7 +8,7 @@ const pages = [
     path: '/projects/1/problems/101',
     ready: 'Visits loaded one pet at a time',
   },
-  { name: 'Verification result', path: '/projects/1/verifications/301', ready: 'Verification result' },
+  { name: 'Verification result', path: '/projects/1/verifications/301', ready: 'Load visits in batches' },
   { name: 'Connection', path: '/projects/1/settings/connection', ready: 'Project settings' },
   { name: 'Suggestions', path: '/projects/1/suggestions', ready: 'Suggestions' },
 ];

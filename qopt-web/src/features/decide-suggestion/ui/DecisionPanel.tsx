@@ -1,21 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { can, useCurrentUser } from '@/entities/session';
-import { SuggestionStatusChip, useDecide } from '@/entities/suggestion';
+import { SuggestionStatusChip, useDecide, verdicts, verdictSentence } from '@/entities/suggestion';
 import { isApiError, type Suggestion, type Verdict } from '@/shared/api';
 import { C, ERR, I, S } from '@/shared/config/messages';
-import { formatDateTime, formatTime } from '@/shared/lib/format';
-import { Banner, Button, ConfirmDialog, Dialog, InfoTip, TextArea, toast, ActionBar } from '@/shared/ui';
+import { formatDate, formatShare, formatTime } from '@/shared/lib/format';
+import { Banner, Button, ConfirmDialog, Dialog, InfoTip, TextArea, toast } from '@/shared/ui';
 import { acceptSchema, rejectSchema } from '../model/schema';
 import styles from './DecisionPanel.module.css';
-
-const verbs: Record<string, string> = {
-  UNVERIFIED: 'Created',
-  VERIFIED: 'Tested',
-  ACCEPTED: 'Accepted',
-  REJECTED: 'Rejected',
-};
 
 function conflictText(error: unknown): string | null {
   if (!isApiError(error) || error.code !== 'DECISION_CONFLICT') return null;
@@ -28,8 +21,20 @@ function conflictText(error: unknown): string | null {
   );
 }
 
-/** Decision part of the SCR-09 summary column (SC3): tech leads act, other roles see status and history. */
-export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion; verdict: Verdict }) {
+interface DecisionPanelProps {
+  suggestion: Suggestion;
+  verdict: Verdict;
+  baselineCv: number;
+  cvLimit: number;
+  /** The step the verdict asks for instead of accepting ("Verify again with more runs"); open to every role. */
+  action?: ReactNode;
+}
+
+/**
+ * Decision bar of SCR-09 (SC3, ADR 0069): one line that asks for the decision, says why there is none to make, or states
+ * the one made; tech leads get the buttons. The history is a section of the evidence.
+ */
+export function DecisionPanel({ suggestion, verdict, baselineCv, cvLimit, action }: DecisionPanelProps) {
   const user = useCurrentUser();
   const decide = useDecide(suggestion.id);
   const [dialog, setDialog] = useState<'accept' | 'reject' | 'reopen' | null>(null);
@@ -96,55 +101,58 @@ export function DecisionPanel({ suggestion, verdict }: { suggestion: Suggestion;
     );
   }
 
+  // The history is oldest first; its last entry made the current status.
+  const last = suggestion.history.at(-1);
+  const line = decided ? (
+    <SuggestionStatusChip status={suggestion.status} />
+  ) : acceptBlocked ? (
+    verdictSentence(verdict, baselineCv, cvLimit)
+  ) : mayDecide ? (
+    'Accept this fix?'
+  ) : (
+    verdicts[verdict].next
+  );
+  const variedTooMuch = verdict === 'INCONCLUSIVE' && baselineCv > cvLimit;
+
   return (
-    <section className={styles.panel} aria-labelledby="decision-title">
-      <span className={styles.titleRow}>
-        <h2 id="decision-title" ref={title} tabIndex={-1} className={styles.title}>
-          Decision
-        </h2>
-        {mayDecide && !decided && acceptBlocked ? <InfoTip>{I.I08}</InfoTip> : null}
-      </span>
-      {/* The verdict stands in the summary strip above; here only the state of the decision. */}
-      <span className={styles.chips}>
-        <SuggestionStatusChip status={suggestion.status} />
-      </span>
+    <section className={styles.panel} aria-label="Decision">
       {conflict ? <Banner tone="error">{conflict}</Banner> : null}
-      {mayDecide ? (
-        decided ? (
-          <Button onClick={() => setDialog('reopen')}>Reopen decision</Button>
-        ) : (
-          <>
-            <ActionBar className={styles.buttons}>
-              <Button
-                variant="primary"
-                disabled={acceptBlocked}
-                aria-describedby={acceptBlocked ? 'i08' : undefined}
-                onClick={() => setDialog('accept')}
-              >
+      <div className={styles.bar}>
+        <div className={styles.text}>
+          <h2 ref={title} tabIndex={-1} className={styles.title}>
+            {line}
+          </h2>
+          {decided && last ? (
+            <>
+              <span>
+                {last.changedBy ?? 'The platform'} · {formatDate(last.changedAt)}
+              </span>
+              {last.reason ? <q className={styles.muted}>{last.reason}</q> : null}
+            </>
+          ) : null}
+          {!decided && variedTooMuch ? (
+            <span className={styles.muted}>
+              {formatShare(baselineCv)}, limit {formatShare(cvLimit)}
+            </span>
+          ) : null}
+          {!decided && acceptBlocked && !action ? (
+            <span className={styles.muted}>{verdicts[verdict].next}</span>
+          ) : null}
+          {mayDecide && !decided && acceptBlocked ? <InfoTip>{I.I08}</InfoTip> : null}
+        </div>
+        {mayDecide || (action && !decided) ? (
+          <div className={styles.buttons}>
+            {mayDecide && decided ? <Button onClick={() => setDialog('reopen')}>Reopen</Button> : null}
+            {mayDecide && !decided ? <Button onClick={() => setDialog('reject')}>Reject</Button> : null}
+            {mayDecide && !decided && !acceptBlocked ? (
+              <Button variant="primary" onClick={() => setDialog('accept')}>
                 Accept
               </Button>
-              <Button onClick={() => setDialog('reject')}>Reject</Button>
-            </ActionBar>
-            {acceptBlocked ? (
-              <span id="i08" className="visually-hidden">
-                {I.I08}
-              </span>
             ) : null}
-          </>
-        )
-      ) : null}
-      <h3 className={styles.historyTitle}>History</h3>
-      <ol className={styles.history} aria-label="History">
-        {[...suggestion.history].reverse().map((h, i) => (
-          <li key={`${h.changedAt}-${i}`}>
-            <span>
-              {verbs[h.newStatus] ?? h.newStatus} by {h.changedBy ?? 'the platform'},{' '}
-              {formatDateTime(h.changedAt)}
-            </span>
-            {h.reason ? <q className={styles.reason}>{h.reason}</q> : null}
-          </li>
-        ))}
-      </ol>
+            {decided ? null : action}
+          </div>
+        ) : null}
+      </div>
 
       <Dialog
         open={dialog === 'accept'}

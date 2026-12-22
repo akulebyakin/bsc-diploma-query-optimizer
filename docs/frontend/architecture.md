@@ -97,7 +97,7 @@ Navigation diagram and scenarios: [user-flows.md](user-flows.md).
 
 ## Performance
 - Code splitting: one chunk per route; vendor chunks for React and the router, TanStack Query and Zustand, and the
-  forms libraries; Recharts only in the verification chunk; the mock worker only when `VITE_API_MOCK=true`.
+  forms libraries; the mock worker only when `VITE_API_MOCK=true`.
 - Initial JavaScript about 104 kB gzip (app 15.7, React and router 77.4, Query and Zustand 11.3).
 - Memoization where it pays: filtering and sorting of the problem list (`useMemo`), table rows and charts (`memo`),
   stable callbacks for row handlers; skeletons only after 300 ms so fast answers do not flash.

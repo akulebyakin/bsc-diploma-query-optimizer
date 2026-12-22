@@ -32,7 +32,7 @@ if (!('matchMedia' in window) || typeof window.matchMedia !== 'function') {
   });
 }
 
-// jsdom has no ResizeObserver; the chart container of Recharts subscribes to it.
+// jsdom has no ResizeObserver; the tour and the layout subscribe to it.
 if (typeof window.ResizeObserver === 'undefined') {
   window.ResizeObserver = class {
     observe(): void {}

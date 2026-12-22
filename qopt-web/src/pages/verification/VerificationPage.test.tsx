@@ -40,7 +40,7 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
   it('shows every recorded plan pair; for an N+1 fix the child statement against the batch (ADR 0043)', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
-    await user.click(await screen.findByText('Execution plans before and after'));
+    await user.click(await screen.findByRole('tab', { name: 'Plans' }));
     expect(screen.getByRole('region', { name: 'Plans of parent' })).toBeInTheDocument();
     const batch = screen.getByRole('region', { name: 'Plans of child -> batch' });
     const after = within(batch).getByRole('list', { name: 'Plan tree after' });
@@ -48,35 +48,74 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(within(after).getByText('estimate changed')).toBeInTheDocument();
   });
 
-  it('shows the verdict, the numbers, both charts and the measured runs', async () => {
+  it('names the fix, answers with the verdict and the speedup, and shows the numbers and measured runs', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Verification result' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Load visits in batches' }),
+    ).toBeInTheDocument();
     const summary = await screen.findByRole('region', { name: 'Summary' });
-    expect(within(summary).getAllByText('Improves')[0]).toBeInTheDocument();
+    expect(within(summary).getByText('Improves')).toBeInTheDocument();
     // Speedup is 1 / ratio of geometric means (1 / 0.22), not the ratio of medians 14.2 / 3.1 (E2E-7).
     expect(within(summary).getByText('4.5x faster')).toBeInTheDocument();
-    expect(within(summary).getByText('Speedup (geometric mean)')).toBeInTheDocument();
+    expect(within(summary).getByText('95% range 4.3x to 4.8x')).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /10 runs before the change, median 14.2 ms/ }),
+      within(summary).getByRole('group', { name: /10 runs before the change, median 14.2 ms/ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /Ratio after to before 0.22/ })).toBeInTheDocument();
-    expect(screen.getByText(/Fix: @BatchSize/)).toBeInTheDocument();
+    await user.click(within(summary).getByRole('button', { name: 'More information' }));
+    expect(within(summary).getByRole('note')).toHaveTextContent(/consistent enough to be sure/);
 
-    await user.click(screen.getByText('Measured runs'));
-    const runs = screen.getByRole('table', { name: /Measured runs/ });
+    const numbers = screen.getByRole('tabpanel', { name: 'Numbers' });
+    expect(within(numbers).getByText('was 14.5 ms')).toBeInTheDocument();
+    await user.click(within(numbers).getByText('Measured runs'));
     // 10 runs before and 10 after, plus the header row.
-    expect(within(runs).getAllByRole('row')).toHaveLength(21);
-    expect(screen.getByText('Conditions of the run')).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: /Measured runs/ })).getAllByRole('row')).toHaveLength(21);
     expect(document.title).toBe('Verification result - Query Optimizer');
   });
 
-  it('names the recorded requests as the workload when the API sends none (E2E-5)', async () => {
+  it('copies the fix', async () => {
+    const user = userEvent.setup();
     renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
-    expect(
-      await screen.findByText(/Workload: recorded requests of the query · Database copy/),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Workload: null/)).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Copy the fix' }));
+    expect(await screen.findByText('Copied.')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe('@BatchSize(size = 20) on Pet.visits');
+  });
+
+  it('moves between the evidence tabs with the arrow keys and opens the one named in the URL', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/verifications/301?show=history', { as: 'developer@example.org' });
+    const history = await screen.findByRole('tab', { name: 'History' });
+    expect(history).toHaveAttribute('aria-selected', 'true');
+    history.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Numbers' })).toHaveFocus();
+    expect(screen.getByRole('tabpanel', { name: 'Numbers' })).toBeInTheDocument();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('list', { name: 'History' })).toBeInTheDocument();
+  });
+
+  it('opens the evidence in place on a phone, one section at a time', async () => {
+    const width = window.innerWidth;
+    window.innerWidth = 390;
+    try {
+      const user = userEvent.setup();
+      renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
+      const numbers = await screen.findByRole('button', { name: 'Numbers' });
+      expect(numbers).toHaveAttribute('aria-expanded', 'false');
+      await user.click(numbers);
+      expect(screen.getByText('Typical (median)')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'History' }));
+      expect(numbers).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('list', { name: 'History' })).toBeInTheDocument();
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
+  it('names the recorded requests as the workload when the API sends none (E2E-5)', async () => {
+    renderApp('/projects/1/verifications/301?show=conditions', { as: 'developer@example.org' });
+    expect(await screen.findByText('Recorded requests of the query')).toBeInTheDocument();
+    expect(screen.queryByText('null')).not.toBeInTheDocument();
   });
 
   it('shows ERR-19 with the reference when the result fails to load (E2E-4)', async () => {
@@ -93,30 +132,29 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     const duplicate = db.suggestions.find((s) => s.id === 201);
     if (duplicate) duplicate.mergedIntoId = 206;
     renderApp('/projects/1/verifications/301', { as: 'tech.lead@example.org' });
-    const summary = await screen.findByRole('complementary', { name: 'Decision and next steps' });
-    expect(await within(summary).findByText(I.I12, { exact: false })).toBeInTheDocument();
-    expect(within(summary).getByRole('link', { name: 'Open the current suggestion' })).toHaveAttribute(
+    expect(await screen.findByText(I.I12, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the current suggestion' })).toHaveAttribute(
       'href',
       '/projects/1/suggestions/206/verify',
     );
-    expect(within(summary).queryByRole('button', { name: /Accept/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Decision' })).not.toBeInTheDocument();
   });
 
-  it('offers "Verify again with more runs" for an inconclusive result and blocks Accept', async () => {
+  it('offers "Verify again with more runs" for an inconclusive result and no Accept (I-08)', async () => {
     renderApp('/projects/1/verifications/302', { as: 'tech.lead@example.org' });
     expect(await screen.findByRole('link', { name: 'Verify again with more runs' })).toHaveAttribute(
       'href',
       '/projects/1/suggestions/203/verify',
     );
-    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
-    expect(screen.getByText(I.I08)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    expect(screen.getByText('0.9x to 1.2x')).toBeInTheDocument();
   });
 
   it('shows the decision panel without buttons to a developer (SC3, role table 3.3)', async () => {
     renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
     const panel = await screen.findByRole('region', { name: 'Decision' });
     expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(panel).getByRole('list', { name: 'History' })).toBeInTheDocument();
+    expect(within(panel).getByText('A tech lead can accept it.')).toBeInTheDocument();
   });
 
   it('lets the tech lead accept, then reopen the decision', async () => {
@@ -130,10 +168,10 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(
       await screen.findByText('Suggestion accepted. Apply the change in your code or a migration.'),
     ).toBeInTheDocument();
-    expect(await within(panel).findByRole('button', { name: 'Reopen decision' })).toBeInTheDocument();
+    expect(await within(panel).findByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     expect(db.suggestions.find((s) => s.id === 201)?.status).toBe('ACCEPTED');
 
-    await user.click(within(panel).getByRole('button', { name: 'Reopen decision' }));
+    await user.click(within(panel).getByRole('button', { name: 'Reopen' }));
     const confirm = screen.getByRole('dialog', { name: 'Reopen the decision?' });
     await user.click(within(confirm).getByRole('button', { name: 'Reopen' }));
     expect(await within(panel).findByRole('button', { name: 'Accept' })).toBeEnabled();

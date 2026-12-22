@@ -27,7 +27,8 @@ describe('ProductTour (ADR 0057)', () => {
     expect(await within(dialog).findByRole('heading', { name: 'Your account' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Finish' }));
     expect(JSON.parse(localStorage.getItem(TOUR_STORAGE_KEY)!)).toEqual([1]);
-  });
+    // The longest walk through the whole app: 1.4 s on a free CI runner, over the default 5 s on a busy one.
+  }, 15_000);
 
   it('does not open again after it was skipped', async () => {
     const user = userEvent.setup();

@@ -19,7 +19,7 @@ flowchart TD
     E1["E1 Accept is disabled when verdict is not 'Improves':<br/>'Only suggestions that improve the speed can be accepted.'"]:::err
     E2["E2 Someone else decided meanwhile:<br/>'This suggestion was already accepted by A. P. Reload to see it.'"]:::err
     E3["E3 Role missing (not a tech lead): buttons hidden;<br/>direct request -> 'You do not have permission...'"]:::err
-    L2["A2 Change of mind: 'Reopen decision'<br/>(Accepted -> Tested, Rejected -> Not verified)"]:::alt
+    L2["A2 Change of mind: 'Reopen'<br/>(Accepted -> Tested, Rejected -> Not verified)"]:::alt
     F([Success: decision with reason stored in the history;<br/>developer applies the change outside the platform]):::ok
 
     S --> C1 --> C2 --> D1

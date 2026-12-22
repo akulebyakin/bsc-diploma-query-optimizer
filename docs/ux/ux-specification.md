@@ -298,7 +298,7 @@ Alternative and error flows:
 |---|---|---|---|---|
 | SC3.1 | Opens Suggestions, filter Status = Tested | Tested suggestions with verdict and speedup | SCR-10 | The tech lead's queue: what waits for a decision |
 | SC3.2 | Opens the latest result | Verdict first, then numbers and runs | SCR-09 | Persona 2 looks for the verdict and its certainty first |
-| SC3.3 | Opens "Details": runs, execution plans before and after, conditions of the run | Expanded sections on the same page | SCR-09 | Evidence on demand without leaving the page (US5.3) |
+| SC3.3 | Opens "Plans", "Conditions" or "Numbers" | Tabs on the same page | SCR-09 | Evidence on demand without leaving the page (US5.3) |
 | SC3.4a | "Accept", optional note, confirm | Status Accepted; history entry with name and time | SCR-09 + dialog | Records who decided and why (IN5) |
 | SC3.4b | "Reject", required reason, confirm | Status Rejected; history entry | SCR-09 + dialog | A rejected fix without a reason would be proposed again |
 
@@ -569,19 +569,37 @@ cannot be reached, banner ERR-13 is shown and polling continues. Progress change
 ### 5.9 SCR-09 Verification result and decision
 **Purpose:** answer "does the fix help, how much, how sure" first, then show the evidence (SC2.5, SC3).
 
-Layout: a right column "Summary and decision" (340 px) holds the verdict chip, the status chip, the verdict
-sentence, the metric rows, the decision buttons, the history and the safety note, so the answer and the action are
-visible together without scrolling. The left column holds the two charts and the collapsed details (D19).
+Layout (ADR 0069): one column. The fix, the answer and the decision are visible together without scrolling; the
+evidence is one click below them.
 
 | Block | Content (example) | Result of interaction |
 |---|---|---|
-| Header | Breadcrumb "Verifications / Load visits in batches"; title "Verification result"; verdict chip "Improves" (icon + text); line "Fix: @BatchSize on Pet.visits. Workload: GET /owners on database copy petclinic-copy." While the API does not store the chosen workload (`workload` is null), the line reads "Workload: recorded requests of the query". | - |
-| Verdict explanation (one sentence, summary column) | Improves: "The change makes the query faster, and the measurements are consistent enough to be sure." | See verdict texts below |
-| Metric rows (summary column) | Typical duration (median) 14.2 ms -> 3.1 ms; Worst case (95th percentile) 15.1 ms -> 3.4 ms; Speedup (geometric mean) 4.6x faster, the inverse of the ratio that the 95% range refers to, so it can differ slightly from the ratio of the medians; Queries per request 21 -> 8 | - |
-| Duration of each run (chart) | Dots per run, before and after, median line; text alternative = the runs table | - |
-| How certain the result is (chart) | Ratio after/before 0.22, "95% range 0.21 to 0.23", band "No meaningful effect" 0.95-1.05 shaded; checks "10 + 10 runs", "Baseline variation 3% (limit 10%)" | "What does this mean?" expands a 3-line explanation |
-| Details (collapsed sections) | Measured runs (table, ms); Execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers, nodes that differ marked "Changed", "Only before" or "Only after" in text, raw JSON behind "Show JSON" (US5.3, ADR 0043); Conditions of the run (copy, seeds, CPU, memory, image) | Each section expands in place; state kept in the URL |
-| Decision (summary column, below the metric rows) | Status chip; Tech lead: "Accept" (primary), "Reject" (secondary); history list "Tested by D. K., 23 Nov 2026, 10:12" | Dialogs below; other roles see status and history only |
+| Header | Breadcrumb "Verifications / Result"; title = the fix, "Load visits in batches" | - |
+| Fix | `@BatchSize(size = 20) on Pet.visits` in monospace | "Copy the fix" copies it (S-02) |
+| Answer | Verdict chip "Improves" (icon + text); "4.5x faster", the inverse of the ratio of geometric means; "95% range 4.3x to 4.8x"; two bars to the medians, 14.2 ms and 3.1 ms, with one dot per run | "i" opens the verdict sentence and how the speedup is measured |
+| Decision | One line, see below; Tech lead: "Reject", "Accept" (primary) | Dialogs below |
+| Numbers | Typical (median), Worst case (95th percentile), Queries per request, Baseline variation, each with "was" or its limit; Measured runs (table, collapsed) | Expands in place |
+| Plans | Execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers; nodes that differ marked "Changed", "Only before" or "Only after" in text (US5.3, ADR 0043) | "Show JSON" |
+| Conditions | Copy, workload ("Recorded requests of the query" while the API sends null), runs, seeds, CPU, memory, image | - |
+| History | "Tested by D. K., 23 Nov 2026, 10:12", newest first | - |
+| Safety note | "Tested on a copy. The production database was not touched." | - |
+
+Numbers, Plans, Conditions and History are tabs; on a phone they are sections that open in place. The open one is in
+the URL (`?show=plans`).
+
+| Verdict | Large line | Line under it |
+|---|---|---|
+| Improves | "4.5x faster" | "95% range 4.3x to 4.8x" |
+| No meaningful effect | "About the same" | "95% range 0.98x to 1.03x" |
+| Makes it worse | "1.3x slower" | "95% range 1.2x to 1.4x" |
+| Inconclusive | the range, "0.9x to 1.2x" | "Could be slower or faster" |
+
+| State | Decision line | Buttons (Tech lead) |
+|---|---|---|
+| Improves, not decided | "Accept this fix?"; other roles: "A tech lead can accept it." | Reject, Accept |
+| Inconclusive | verdict sentence; "14%, limit 10%" when the runs varied too much | Reject; "Verify again with more runs" (every role) |
+| No effect or worse | verdict sentence, "Try another suggestion." | Reject |
+| Decided | status chip, who, date, reason | Reopen |
 
 Verdict texts (chip + sentence + next step):
 
@@ -593,9 +611,9 @@ Verdict texts (chip + sentence + next step):
 | Inconclusive | amber, question mark | "The measurements varied too much to decide." or "The result is not certain enough to decide." | "Verify again with more runs" |
 
 Dialogs:
-- **Accept:** "Accept this suggestion?"; field "Note (optional)", up to 500 characters (V-11); buttons "Accept" / "Cancel"; success S-04. When the verdict is not "Improves", "Accept" is disabled and I-08 is shown under it.
+- **Accept:** "Accept this suggestion?"; field "Note (optional)", up to 500 characters (V-11); buttons "Accept" / "Cancel"; success S-04. When the verdict is not "Improves", there is no "Accept"; I-08 is behind the "i" of the decision line.
 - **Reject:** "Reject this suggestion?"; field "Reason" (required, 10-500 characters; V-10, V-11); buttons "Reject" (danger) / "Cancel"; success S-05.
-- **Reopen decision:** confirmation C-04.
+- **Reopen:** confirmation C-04.
 - Conflict: ERR-09; nothing is overwritten.
 
 **Figma frames**
@@ -913,7 +931,7 @@ never removed.
 | Code block | plain, diff (+ / - lines with sign and colour) | "Copy" button; horizontal scroll, no wrapping of code | SCR-03, 04, 06, 07 |
 | Metric row | before -> after; single value | Label left, "after" value right in `type.metric`, "before" muted after it ("from 14.2 ms"); units always written | SCR-09 |
 | Detail pane | with header actions "Open full page" and "Close details" | Opens next to the list; focus moves to the pane title; Esc closes it and returns focus to the row; `aria-label` names the problem | SCR-05 |
-| Charts | run dots; certainty range | Text alternative or table; marks 3:1 contrast; no information by colour only (before = grey circles, after = green diamonds) | SCR-09 |
+| Charts | bars to the median with run dots | Text alternative or table; marks 3:1 contrast; no information by colour only (rows named Before and After) | SCR-09 |
 | Progress | step list; progress bar | Current step has icon + "In progress" text; `aria-live="polite"` on step change | SCR-08 |
 | Banner | info, success, warning, error | Icon + title + text + optional action; errors use `role="alert"` | All |
 | Toast | success, error | 6 s, pauses on hover and focus, can be closed, never the only place of an error | Copy, decisions |
@@ -955,8 +973,8 @@ Figma prototype (page 06, Smart Animate) and in the application (CSS variables i
 | Toasts (S-01 to S-05, ERR-04) | Fade in and rise by 8 px | base, ease out |
 | Banners with `role="alert"` or `"status"`, field errors | Fade in and drop by 8 px | base, ease out |
 | SCR-08 progress card | Cross-fade to the next state at each 5 s refresh (view transition when the new state is shown) | base, ease in and out |
-| Verdict block on SCR-09 (verdict chips and sentence) | Fades in when the result loads | base, ease out |
-| "Measured runs", "Execution plans before and after", "Conditions of the run", "What does this mean?", "Show execution plan" | Smooth expand and collapse where the browser supports `::details-content`; elsewhere they open at once | base, ease in and out |
+| Answer block on SCR-09 | Fades in when the result loads | base, ease out |
+| "Measured runs", "Show JSON", "Show execution plan" | Smooth expand and collapse where the browser supports `::details-content`; elsewhere they open at once | base, ease in and out |
 | Buttons and icon buttons | Colour change on hover; press moves the button down by 1 px | fast, ease out |
 
 **Not animated:** charts, numbers (metrics, key numbers, counters, share of time), table rows, page changes, the
@@ -1130,6 +1148,7 @@ Problems found and changes made:
 | D22 | Minimal, functional motion (owner's request, 24 Nov 2026): 100-200 ms transitions only where something changes after an action or a status change (detail pane, dialogs, messages, SCR-08 steps, verdict, expand and collapse, button feedback); one set of tokens for Figma and CSS; all motion off with "reduce motion" (6.7) | The product is a tool for reading measurements: motion must not delay reading, suggest a trend in numbers or draw attention away from the verdict (principle "Evidence first"); short entrances show where new content appeared, which helps screen magnifier users find it; fixed tokens keep the prototype and the build alike; vestibular disorders make "reduce motion" a hard requirement (WCAG 2.3.3, adopted in row 23) | No motion at all (state changes such as a pane opening or a toast appearing are easy to miss); richer motion with animated charts, counting numbers and page transitions (slower to read, numbers in motion look like live data, more to test) |
 | D23 | Adaptive layout for every device class (owner's brief for the Adaptive UI criterion, 24 Nov 2026; ADR 0014): shared breakpoints, bottom tab bar on phones, side rail on tablets, sidebar on desktop; 1, 2 or 3 panes; 44 px touch targets; SCR-16 Display settings. Supersedes D13 | The platform is also checked away from the desk (a running verification, a decision); one interface for every screen keeps the specification and the build in line | Desktop only with reflow (D13); a separate mobile application (two interfaces) |
 | D24 | First-visit tour over the real interface (owner's request, 21 Dec 2026; ADR 0057): highlights each section and ends with how to connect a project; once per user and browser, reopened from the account menu | New users did not know what the five sections hold and did not find the connection steps under "Project settings"; pointing at the real element works on every navigation pattern | A welcome page with text (does not show where things are); a third-party tour library (one more dependency, its own focus handling and styles) |
+| D25 | Verification result in one column: the fix, one large answer, the decision, evidence in tabs (owner's choice of three mockups, 22 Dec 2026; ADR 0069) | The verdict was told three times (tiles and two charts) while the fix and the next step were hard to find | Same two columns with one chart; before and after side by side with the plan |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |
