@@ -2193,3 +2193,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/src/main/{java/**/assistant,java/**/agent/service,resources/assistant}`, `docs/api/openapi.yaml`,
   `docs/ai-assistant/`, `qopt-web/src/{features/ask-assistant,pages/suggestions,pages/verify,widgets/problem-details}`.
 - Next: check an answer of the real model in production; renew the visual snapshots of SCR-06, SCR-07 and SCR-10 (Docker).
+
+## 2026-12-22 - coding role (verification result: answer first)
+- Done: UX review of SCR-09 and three mockups; owner chose B. One column: fix with Copy, large answer with the 95% range
+  and run bars, decision line, evidence tabs (sections on a phone, `?show=` in the URL). Recharts removed. ADR 0069, D25.
+- Files: `qopt-web/src/{widgets/verification-result,features/decide-suggestion,pages/verification,shared/ui/CodeLine*}`,
+  `qopt-web/e2e/`, `docs/ux/`, `docs/frontend/`, `docs/testing/qa/03-test-cases/`.
+- Next: renew the visual snapshots `scr-09*` (Docker) and the Figma frames of SCR-09.

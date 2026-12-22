@@ -10,8 +10,8 @@ for (const width of [1440, 1024, 390]) {
   test(`expanded plans with long lines do not widen the page at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await SignInPage.as(page, 'techLead', '/projects/1/verifications/301');
-    await expect(page.getByRole('heading', { level: 1, name: 'Verification result' })).toBeVisible();
-    await page.locator('summary', { hasText: 'Execution plans before and after' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Load visits in batches' })).toBeVisible();
+    await page.getByRole(width < 600 ? 'button' : 'tab', { name: 'Plans' }).click();
     const batch = page.getByRole('region', { name: 'Plans of child -> batch' });
     const after = batch.getByRole('region', { name: 'Plan after' });
     await expect(after.getByRole('definition').filter({ hasText: "pet_id = ANY ('{1,2,3" })).toBeVisible();

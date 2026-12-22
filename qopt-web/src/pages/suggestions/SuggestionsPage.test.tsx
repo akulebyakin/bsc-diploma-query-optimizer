@@ -86,7 +86,9 @@ describe('SuggestionsPage (SCR-10, SC3.1)', () => {
     );
     const row = screen.getByRole('link', { name: 'Load visits in batches' }).closest('tr')!;
     await user.click(within(row).getByText('Visits loaded one pet at a time'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Verification result' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Load visits in batches' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the speedup and "Not tested" in the right columns', async () => {

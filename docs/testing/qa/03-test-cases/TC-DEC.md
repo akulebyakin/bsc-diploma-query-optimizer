@@ -142,4 +142,4 @@ PetClinic run of 2026-11-27, only where its report shows it.
 1. Open a verification result.
 2. Send ACCEPT through the API.
 
-**Expected result:** No "Accept", "Reject" or "Reopen decision"; status and history are shown; the API answers 403 `FORBIDDEN`.
+**Expected result:** No "Accept", "Reject" or "Reopen"; status and history are shown; the API answers 403 `FORBIDDEN`.

@@ -49,23 +49,29 @@ test('focus order on Problems: sidebar, header, filters, table, then the detail 
   await expect(row).toBeFocused();
 });
 
-test('focus order on Verification result: sidebar, breadcrumb, evidence, then the decision', async ({
+test('focus order on Verification result: the fix, the answer, the decision, then the evidence', async ({
   page,
 }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/verifications/301');
   await expect(page.getByRole('button', { name: 'Accept', exact: true })).toBeVisible();
-  await page.keyboard.press('Tab');
-  const order = await tabRegions(page, 40);
-  expect(order.slice(0, 3)).toEqual(['aside: Main menu', 'breadcrumb', 'main']);
-  expect(order).toContain('aside: Decision and next steps');
-  expect(order.indexOf('aside: Decision and next steps')).toBeGreaterThan(order.indexOf('main'));
+  await page.getByRole('button', { name: 'Copy the fix' }).focus();
+  const names: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    names.push(
+      await page.evaluate(
+        () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '',
+      ),
+    );
+  }
+  expect(names).toEqual(['More information', 'Reject', 'Accept', 'Numbers']);
 });
 
 test('decision dialogs: focus starts inside, stays inside, Esc returns it, and a decision keeps it on the panel', async ({
   page,
 }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/verifications/301');
-  await expect(page.getByRole('heading', { level: 1, name: 'Verification result' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Load visits in batches' })).toBeVisible();
   const reject = page.getByRole('button', { name: 'Reject', exact: true });
   for (const name of ['Accept', 'Reject']) {
     const trigger = page.getByRole('button', { name, exact: true });
@@ -88,16 +94,15 @@ test('decision dialogs: focus starts inside, stays inside, Esc returns it, and a
     await expect(trigger).toBeFocused();
   }
 
-  // Reject: the buttons are replaced by "Reopen decision"; focus moves to the panel title, not to the page body.
+  // Reject: the buttons are replaced by "Reopen"; focus moves to the line that states the decision, not to the page body.
   await reject.focus();
   await page.keyboard.press('Enter');
   await page.keyboard.type('Too risky for this release.');
   await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click();
-  const decision = page.getByRole('heading', { level: 2, name: 'Decision' });
-  await expect(decision).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: 'Rejected' })).toBeFocused();
   await expect(page.getByText('Suggestion rejected. The reason is saved in the history.')).toBeVisible();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Reopen decision' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Reopen' })).toBeFocused();
 
   // Reopen (C-04): the safe choice has focus; after confirming, focus again stays on the panel.
   await page.keyboard.press('Enter');
@@ -105,7 +110,7 @@ test('decision dialogs: focus starts inside, stays inside, Esc returns it, and a
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(decision).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: 'Accept this fix?' })).toBeFocused();
 });
 
 test('a filter change keeps focus on the filter and announces the number of problems', async ({ page }) => {

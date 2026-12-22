@@ -16,7 +16,7 @@ test('SC3: the tech lead finds a tested suggestion and rejects it with a reason'
 
   // SC3.2-SC3.3: the result with the decision panel
   const result = new VerificationPage(page);
-  await expect(result.resultHeading).toBeVisible();
+  await expect(result.answer).toBeVisible();
   await expect(result.accept).toBeEnabled();
 
   // SC3.4b with SC3-E1: a reason shorter than 10 characters is refused (V-10), then a valid one is saved
@@ -27,6 +27,7 @@ test('SC3: the tech lead finds a tested suggestion and rejects it with a reason'
   await result.rejectWithReason('The batch size hides a missing index on visits.pet_id.');
   await expect(shell.message('Suggestion rejected. The reason is saved in the history.')).toBeVisible();
   await expect(result.reopen).toBeVisible();
+  await result.showEvidence('History');
   await expect(result.history.getByRole('listitem').first()).toContainText(/^Rejected by A\. P\./);
   await expect(result.history.getByRole('listitem').first()).toContainText(
     'The batch size hides a missing index on visits.pet_id.',
@@ -36,7 +37,7 @@ test('SC3: the tech lead finds a tested suggestion and rejects it with a reason'
 test('SC3: the tech lead accepts a suggestion with a note and reopens the decision', async ({ page }) => {
   const shell = await SignInPage.as(page, 'techLead', '/projects/1/verifications/301');
   const result = new VerificationPage(page);
-  await expect(result.resultHeading).toBeVisible();
+  await expect(result.answer).toBeVisible();
 
   // SC3.4a: accept with a note
   await result.acceptWithNote('Clear gain on the owners search.');
@@ -48,14 +49,15 @@ test('SC3: the tech lead accepts a suggestion with a note and reopens the decisi
   // C-04: reopening returns the suggestion to "Tested", the history keeps the decision
   await result.reopenDecision();
   await expect(result.accept).toBeEnabled();
+  await result.showEvidence('History');
   await expect(result.history).toContainText('Accepted by A. P.');
 });
 
 test('SC3: an inconclusive result cannot be accepted (I-08)', async ({ page }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/verifications/302');
   const result = new VerificationPage(page);
-  await expect(result.resultHeading).toBeVisible();
-  await expect(result.accept).toBeDisabled();
+  await expect(result.answer).toBeVisible();
+  await expect(result.accept).toHaveCount(0);
   const decision = page.getByRole('region', { name: 'Decision' });
   await decision.getByRole('button', { name: 'More information' }).click();
   await expect(decision.getByRole('note')).toHaveText(
@@ -67,8 +69,9 @@ test('SC3: an inconclusive result cannot be accepted (I-08)', async ({ page }) =
 test('SC3 roles: a developer sees the status and history but not the decision buttons', async ({ page }) => {
   await SignInPage.as(page, 'developer', '/projects/1/verifications/301');
   const result = new VerificationPage(page);
-  await expect(result.resultHeading).toBeVisible();
+  await expect(result.answer).toBeVisible();
   await expect(result.decision).toBeVisible();
+  await result.showEvidence('History');
   await expect(result.history).toBeVisible();
   await expect(result.decision.getByRole('button')).toHaveCount(0);
 });

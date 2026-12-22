@@ -41,9 +41,9 @@ Tests: `e2e/sc2-problem-to-result.spec.ts` (accept), `src/features/decide-sugges
 | Step | Route or element | What the application does |
 |---|---|---|
 | SC3.1 | `/projects/:id/suggestions?status=VERIFIED` | The decision queue: tested suggestions with verdict and speedup |
-| SC3.2 | `/projects/:id/verifications/:vid` | Verdict first (summary column), then charts |
-| SC3.3 | "Measured runs", "Execution plans before and after", "Conditions of the run" | Expand in place |
-| SC3.4 | Decision panel | Accept (note up to 500, S-04), Reject (reason 10-500, V-10, V-11, S-05), Reopen (C-04); Accept disabled with I-08 unless "Improves"; ERR-09 if someone else decided |
+| SC3.2 | `/projects/:id/verifications/:vid` | Verdict and speedup first, then the decision and the evidence |
+| SC3.3 | Tabs "Numbers", "Plans", "Conditions", "History" (sections on a phone) | Change in place, `?show=` in the URL |
+| SC3.4 | Decision panel | Accept (note up to 500, S-04), Reject (reason 10-500, V-10, V-11, S-05), Reopen (C-04); no Accept unless "Improves" (I-08 behind the "i"); ERR-09 if someone else decided |
 
 ## Error and alternative paths covered by tests
 | Path | Test |

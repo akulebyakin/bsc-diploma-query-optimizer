@@ -10,9 +10,6 @@ import { announce, InlineError, PageHeader, SkeletonBlock } from '@/shared/ui';
 import { progressAnnouncement, VerificationProgress } from '@/widgets/verification-progress';
 import { VerificationResultView } from '@/widgets/verification-result';
 
-/** The API does not store the chosen workload (always null); the replay uses the recorded requests of the query. */
-export const WORKLOAD_FALLBACK = 'recorded requests of the query';
-
 /** SCR-08 while queued or running, SCR-09 when finished; the switch happens in place and is announced. */
 export function VerificationPage() {
   const projectId = useProjectId();
@@ -39,19 +36,15 @@ export function VerificationPage() {
     document.title = `${done ? 'Verification result' : 'Verification progress'} - Query Optimizer`;
   }, [done]);
 
-  const title = done ? 'Verification result' : 'Verification progress';
+  // The result is named after the fix it is about (ADR 0069); until it is there, after what the page does.
+  const name = v?.suggestionTitle ?? 'Verification';
   return (
     <>
       <PageHeader
-        title={title}
-        subtitle={
-          done && result.data
-            ? `Fix: ${result.data.suggestion.change} · Workload: ${result.data.workload ?? WORKLOAD_FALLBACK} · Database copy: ${result.data.snapshotName}`
-            : undefined
-        }
+        title={done ? name : 'Verification progress'}
         breadcrumbs={[
           { label: 'Verifications', to: paths.verifications(projectId) },
-          { label: v?.suggestionTitle ?? 'Verification' },
+          { label: done ? 'Result' : name },
         ]}
         meta={v && !done ? <VerificationStatusChip status={v.status} /> : null}
       />

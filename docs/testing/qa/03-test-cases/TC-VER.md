@@ -259,9 +259,9 @@ PetClinic run of 2026-11-27, only where its report shows it.
 **Steps:**
 1. Open `/projects/{id}/verifications/{vid}`.
 
-**Expected result:** Median and p95 before and after, "Speedup (geometric mean)" equal to 1 / ratio, the 95 % interval, runs per variant and the verdict are shown; the speedup equals the Speedup column of the Suggestions list.
+**Expected result:** The verdict, the speedup equal to 1 / ratio, its 95 % range and every run are shown in the answer; median and p95 before and after are under "Numbers"; the speedup equals the Speedup column of the Suggestions list.
 
-## TC-VER-12 The result header names the workload, never "null" (E2E-5)
+## TC-VER-12 The result names the workload, never "null" (E2E-5)
 
 | Field | Value |
 |---|---|
@@ -280,9 +280,9 @@ PetClinic run of 2026-11-27, only where its report shows it.
 **Preconditions:** A DONE verification created by the worker on the real API.
 
 **Steps:**
-1. Open the result page.
+1. Open the result page and its tab "Conditions".
 
-**Expected result:** Header "Workload: recorded requests of the query on database copy ..."; the word "null" does not appear.
+**Expected result:** "Conditions" shows "Workload: Recorded requests of the query" and the database copy; the word "null" does not appear.
 
 ## TC-VER-13 Plans before and after are shown as trees with the changed nodes marked
 
@@ -303,6 +303,6 @@ PetClinic run of 2026-11-27, only where its report shows it.
 **Preconditions:** A DONE verification of an index suggestion (plans recorded with EXPLAIN ANALYZE after the measured runs).
 
 **Steps:**
-1. Open the result and expand "Execution plans before and after".
+1. Open the result and its tab "Plans".
 
 **Expected result:** Both plans are shown side by side as trees; the changed node (Seq Scan -> Index Scan) is marked "Changed"; nodes show estimated cost and, for new plans, actual time, rows and loops; long lines do not widen the page.

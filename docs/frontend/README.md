@@ -112,7 +112,7 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 |---|---|
 | 1. Architecture: FSD, feature modules, lazy routes | layers `app`, `pages`, `widgets`, `features`, `entities`, `shared`; import rules in `eslint.config.js`; [architecture.md](architecture.md) |
 | 2. Performance | chunk per route and vendor chunks (`vite.config.ts`); `useMemo`/`memo` in the problems table and charts; [bundle report](bundle/bundle-report.html); Lighthouse 95-100 in all categories ([results](lighthouse/README.md)) |
-| 3. UI and UX | kit in `src/shared/ui` from Figma tokens (`tokens.css`); charts `RunsChart.tsx` (Recharts), `CertaintyChart.tsx` (SVG); Light/Dark/System theme; `prefers-reduced-motion`; axe in both themes and keyboard flow (`e2e/accessibility.spec.ts`) |
+| 3. UI and UX | kit in `src/shared/ui` from Figma tokens (`tokens.css`); small charts in plain HTML and SVG (`shared/ui/charts.tsx`, `ResultHero.tsx`); Light/Dark/System theme; `prefers-reduced-motion`; axe in both themes and keyboard flow (`e2e/accessibility.spec.ts`) |
 
 ### Testing
 | Requirement | Implementation |
