@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip, useProblem } from '@/entities/problem';
 import { useProjectId } from '@/entities/project';
-import { AssistantPanel, useAssistantAvailable } from '@/features/ask-assistant';
+import { AssistantPanel, useAssistantAvailable, type AssistantRequest } from '@/features/ask-assistant';
 import { serverErrorReference } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { useDevice } from '@/shared/lib/device';
@@ -36,7 +36,7 @@ export function ProblemPane() {
   const location = useLocation();
   const requested = assistantRequested(location.state);
   const assistant = useAssistantAvailable();
-  const [chat, setChat] = useState<{ question?: string } | null>(requested ? {} : null);
+  const [chat, setChat] = useState<AssistantRequest | null>(requested ? {} : null);
   const hadChat = useRef(chat !== null);
   const query = params.toString() ? `?${params.toString()}` : '';
   const listHref = `${paths.problems(projectId)}${query}`;
@@ -103,6 +103,7 @@ export function ProblemPane() {
           problemId={problem.data.id}
           problemType={problem.data.type}
           question={chat.question}
+          suggestionId={chat.suggestionId}
           maxLength={assistant.maxLength}
         />
       ) : problem.data ? (
@@ -111,7 +112,7 @@ export function ProblemPane() {
           projectId={projectId}
           headingLevel={2}
           showChips={false}
-          onAskAssistant={(question) => setChat({ question })}
+          onAskAssistant={setChat}
           split={device.panes === 3}
         />
       ) : problem.isError ? (

@@ -26,6 +26,7 @@ public class PromptLibrary {
         EXPLAIN_FULL_SCAN("assistant/templates/explain-full-scan.md"),
         EXPLAIN_N_PLUS_ONE("assistant/templates/explain-n-plus-one.md"),
         EXPLAIN_CHECK("assistant/templates/explain-check.md"),
+        EXPLAIN_SUGGESTION("assistant/templates/explain-suggestion.md"),
         INTERPRET_VERIFICATION("assistant/templates/interpret-verification.md");
 
         private final String resource;
@@ -68,9 +69,10 @@ public class PromptLibrary {
                 .strip();
     }
 
-    public String template(Template template, Long problemId, Long verificationId) {
+    public String template(Template template, Long problemId, Long suggestionId, Long verificationId) {
         return templates.get(template)
                 .replace("{{problemId}}", problemId == null ? "" : Long.toString(problemId))
+                .replace("{{suggestionId}}", suggestionId == null ? "" : Long.toString(suggestionId))
                 .replace("{{verificationId}}", verificationId == null ? "" : Long.toString(verificationId))
                 .strip()
                 .replace('\n', ' ');

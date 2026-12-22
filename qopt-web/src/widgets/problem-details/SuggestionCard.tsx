@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { can, useCurrentUser } from '@/entities/session';
 import { SuggestionStatusChip, VerdictChip, verdicts } from '@/entities/suggestion';
+import { ExplainSuggestionButton } from '@/features/ask-assistant';
 import type { Suggestion } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -12,6 +13,7 @@ export function SuggestionCard({
   suggestion: s,
   projectId,
   problemId,
+  onExplain,
   primary,
   headingLevel,
 }: {
@@ -19,6 +21,8 @@ export function SuggestionCard({
   projectId: number;
   /** The problem the card is shown for; the other problems of the suggestion are linked (ADR 0034). */
   problemId: number;
+  /** The pane explains the suggestion in place; without it the chat is a dialog. */
+  onExplain?: () => void;
   primary: boolean;
   headingLevel: 3 | 4;
 }) {
@@ -35,6 +39,13 @@ export function SuggestionCard({
       <div className={styles.suggestionMain}>
         <Heading id={`s-${s.id}`}>{resultHref ? <Link to={resultHref}>{s.title}</Link> : s.title}</Heading>
         <code className={styles.change}>{s.change}</code>
+        <ExplainSuggestionButton
+          projectId={projectId}
+          problemId={problemId}
+          suggestionId={s.id}
+          title={s.title}
+          onOpen={onExplain}
+        />
       </div>
       <span className={styles.suggestionSide}>
         {s.verdict === 'IMPROVES' && s.speedup ? (

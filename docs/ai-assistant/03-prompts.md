@@ -92,7 +92,7 @@ Design notes (why the prompt says what it says):
 ## Templates
 
 The SPA sends a template instead of typed text for the prepared questions (`SendMessageRequest.template`). The server
-fills `{{problemId}}` (the pinned problem) or `{{verificationId}}` and stores the filled text as the question, with
+fills `{{problemId}}` (the pinned problem), `{{suggestionId}}` or `{{verificationId}}` and stores the filled text as the question, with
 `template` set.
 
 ### EXPLAIN_FULL_SCAN (needs a conversation pinned to a problem)
@@ -125,6 +125,17 @@ costs time. Give the platform's advice (the fact "Fix") and say why the replay c
 fact "Why no verified suggestion"); do not promise a speedup that no verification measured.
 ~~~
 
+### EXPLAIN_SUGGESTION (needs `suggestionId`, ADR 0068)
+
+<!-- prompt-file: templates/explain-suggestion.md -->
+~~~text
+Explain suggestion {{suggestionId}}, a fix the platform proposes. Read it with get_suggestion, then read its problem
+with get_problem. Say in plain words what exactly would change (the index, the mapping or code, or the statement) and
+where to make the change, why it should help with this problem, and what it costs or can break (for example slower
+writes and disk space for an index, more memory for a larger fetch). Then say what its latest verification says; if it
+was never verified, say that its effect is not measured yet and that the user can verify it.
+~~~
+
 ### INTERPRET_VERIFICATION (needs `verificationId`)
 
 <!-- prompt-file: templates/interpret-verification.md -->
@@ -136,7 +147,7 @@ the variation of the runs was acceptable, and what changed in the execution plan
 
 ## Tool definitions
 
-The model receives five tools in the OpenAI `tools` format. The names, descriptions and JSON schemas are in the tool
+The model receives six tools in the OpenAI `tools` format. The names, descriptions and JSON schemas are in the tool
 classes (`qopt-api/.../assistant/service/tool/*Tool.java`); 02-architecture.md lists them. In the last of at most
 `QOPT_ASSISTANT_MAX_TOOL_ROUNDS` (default 4) rounds, no tools are offered, so the model must answer.
 

@@ -44,6 +44,17 @@ describe('SuggestionsPage (SCR-10, SC3.1)', () => {
     expect(within(untested).getByRole('link', { name: 'Verify' })).toBeInTheDocument();
   });
 
+  it('opens the assistant about a suggestion without leaving the list (ADR 0068)', async () => {
+    const user = userEvent.setup();
+    server.use(http.get('*/api/v1/assistant', () => HttpResponse.json({ maxMessageLength: 2000 })));
+    renderApp('/projects/1/suggestions', { as: 'tech.lead@example.org' });
+    await user.click(
+      await screen.findByRole('button', { name: 'Explain suggestion: Load visits in batches' }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'AI assistant' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/projects/1/suggestions');
+  });
+
   it('combines kind and verdict filters and clears them', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/suggestions?kind=CREATE_INDEX&verdict=IMPROVES', { as: 'tech.lead@example.org' });

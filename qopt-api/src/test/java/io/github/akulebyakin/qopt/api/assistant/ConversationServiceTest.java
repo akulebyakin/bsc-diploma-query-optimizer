@@ -166,7 +166,7 @@ class ConversationServiceTest {
     }
 
     SendCommand text(String text) {
-        return new SendCommand(text, null, null, null);
+        return new SendCommand(text, null, null, null, null);
     }
 
     @Test
@@ -229,12 +229,24 @@ class ConversationServiceTest {
         ConversationService service = service();
         String id = service.create(PROJECT, 7L).id();
         AssistantViews.Exchange exchange = service.send(id, new SendCommand(null, PromptLibrary.Template
-                .EXPLAIN_FULL_SCAN, null, "RU"));
+                .EXPLAIN_FULL_SCAN, null, null, "RU"));
         assertThat(exchange.question().template()).isEqualTo("EXPLAIN_FULL_SCAN");
         assertThat(exchange.question().text()).startsWith("Explain problem 7, a full table scan.");
         assertThat(primary.requests().getFirst().getFirst().content()).contains("about problem 7")
                 .contains("Answer in Russian");
         assertThat(exchange.answer().text()).contains("[RU]");
+    }
+
+    @Test
+    void explainSuggestionNamesTheSuggestionAndNeedsItsId() {
+        ConversationService service = service();
+        String id = service.create(PROJECT, 7L).id();
+        AssistantViews.Exchange exchange = service.send(id, new SendCommand(null, PromptLibrary.Template
+                .EXPLAIN_SUGGESTION, 12L, null, null));
+        assertThat(exchange.question().text()).startsWith("Explain suggestion 12,").doesNotContain("{{");
+        SendCommand withoutId = new SendCommand(null, PromptLibrary.Template.EXPLAIN_SUGGESTION, null, null, null);
+        assertThatThrownBy(() -> service.send(id, withoutId)).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
     }
 
     @Test

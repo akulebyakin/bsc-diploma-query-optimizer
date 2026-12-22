@@ -20,6 +20,6 @@ public record AssistantMessage(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean changesData,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         @Schema(allowableValues = {"EXPLAIN_FULL_SCAN", "EXPLAIN_N_PLUS_ONE", "EXPLAIN_CHECK",
-                "INTERPRET_VERIFICATION"})
+                "EXPLAIN_SUGGESTION", "INTERPRET_VERIFICATION"})
         String template) {
 }

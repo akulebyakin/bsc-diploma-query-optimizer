@@ -2259,10 +2259,16 @@ export interface components {
             /**
              * @description A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE` and
              *     `EXPLAIN_CHECK` (the other problem types, ADR 0050) need a conversation pinned to a problem,
+             *     `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`,
              *     `INTERPRET_VERIFICATION` needs `verificationId`
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "INTERPRET_VERIFICATION";
+            /**
+             * Format: int64
+             * @description With `EXPLAIN_SUGGESTION`, the suggestion to explain
+             */
+            suggestionId?: number;
             /**
              * Format: int64
              * @description With `INTERPRET_VERIFICATION`, the verification to interpret
@@ -2354,7 +2360,7 @@ export interface components {
              * @description Questions only; the template the text was built from
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "INTERPRET_VERIFICATION";
         };
         /** @description Where an answer came from */
         AnswerSources: {

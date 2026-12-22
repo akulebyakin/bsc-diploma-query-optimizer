@@ -328,14 +328,23 @@ public class ConversationService {
                 if (conversation.problemId() == null) {
                     throw fieldError("template", FieldErrorCode.FORMAT);
                 }
-                yield new InputGuard.Accepted(prompts.template(command.template(), conversation.problemId(), null),
+                yield new InputGuard.Accepted(prompts.template(command.template(), conversation.problemId(), null,
+                        null),
                         language);
+            }
+            case EXPLAIN_SUGGESTION -> {
+                if (command.suggestionId() == null) {
+                    throw fieldError("suggestionId", FieldErrorCode.REQUIRED);
+                }
+                yield new InputGuard.Accepted(prompts.template(command.template(), null, command.suggestionId(),
+                        null), language);
             }
             case INTERPRET_VERIFICATION -> {
                 if (command.verificationId() == null) {
                     throw fieldError("verificationId", FieldErrorCode.REQUIRED);
                 }
-                yield new InputGuard.Accepted(prompts.template(command.template(), null, command.verificationId()),
+                yield new InputGuard.Accepted(prompts.template(command.template(), null, null,
+                        command.verificationId()),
                         language);
             }
         };

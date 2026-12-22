@@ -25,6 +25,7 @@ public class ScriptedLlmClient implements LlmClient {
     public static final String MARK = "Scripted test answer (no language model):";
 
     private static final Pattern PROBLEM = Pattern.compile("problem (\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SUGGESTION = Pattern.compile("suggestion (\\d+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern VERIFICATION = Pattern.compile("verification (\\d+)", Pattern.CASE_INSENSITIVE);
 
     private final String model;
@@ -83,6 +84,10 @@ public class ScriptedLlmClient implements LlmClient {
             Matcher verification = VERIFICATION.matcher(text);
             if (verification.find()) {
                 return call(model, "get_verification_result", "{\"verificationId\":" + verification.group(1) + "}");
+            }
+            Matcher suggestion = SUGGESTION.matcher(text);
+            if (suggestion.find()) {
+                return call(model, "get_suggestion", "{\"suggestionId\":" + suggestion.group(1) + "}");
             }
             Matcher problem = PROBLEM.matcher(text);
             if (problem.find()) {

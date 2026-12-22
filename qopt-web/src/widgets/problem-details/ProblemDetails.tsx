@@ -1,5 +1,5 @@
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
-import { AskAssistantButton } from '@/features/ask-assistant';
+import { AskAssistantButton, type AssistantRequest } from '@/features/ask-assistant';
 import type { ProblemDetail } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { formatCount, formatShare } from '@/shared/lib/format';
@@ -19,7 +19,7 @@ interface Props {
   /** Shows "Explain with AI assistant" and its offered questions under the title (ADR 0051). */
   showAssistant?: boolean;
   /** The pane opens the chat in place of these details; without it the chat is a dialog. */
-  onAskAssistant?: (question?: string) => void;
+  onAskAssistant?: (request: AssistantRequest) => void;
   /** Opens the assistant at once ("Explain the top problem" on a narrow screen). */
   autoOpenAssistant?: boolean;
   /** Ultrawide screens (ADR 0014): the suggestions get their own column next to the details. */
@@ -110,7 +110,7 @@ export function ProblemDetails({
               projectId={projectId}
               problemId={p.id}
               problemType={p.type}
-              onOpen={onAskAssistant}
+              onOpen={onAskAssistant && ((question) => onAskAssistant({ question }))}
               autoOpen={autoOpenAssistant}
             />
           </span>
@@ -164,6 +164,7 @@ export function ProblemDetails({
               suggestion={s}
               projectId={projectId}
               problemId={p.id}
+              onExplain={onAskAssistant && (() => onAskAssistant({ suggestionId: s.id }))}
               primary={i === 0}
               headingLevel={headingLevel === 1 ? 3 : 4}
             />

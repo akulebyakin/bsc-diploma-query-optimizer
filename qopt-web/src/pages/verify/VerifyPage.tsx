@@ -2,6 +2,7 @@ import { useParams } from 'react-router';
 import { useProjectId } from '@/entities/project';
 import { SuggestionStatusChip, suggestionKinds, useSuggestion } from '@/entities/suggestion';
 import { useVerificationOptions } from '@/entities/verification';
+import { ExplainSuggestionButton } from '@/features/ask-assistant';
 import { VerifyForm } from '@/features/start-verification';
 import { serverErrorReference } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
@@ -37,6 +38,12 @@ export function VerifyPage() {
               <h2 id="change-title">{s.title}</h2>
               <Chip label={suggestionKinds[s.kind]} tone="neutral" icon="lightbulb" />
               <SuggestionStatusChip status={s.status} />
+              <ExplainSuggestionButton
+                projectId={projectId}
+                problemId={s.problemId}
+                suggestionId={s.id}
+                title={s.title}
+              />
             </div>
             {s.diff ? (
               <CodeBlock label="Change" code={s.diff} diff />

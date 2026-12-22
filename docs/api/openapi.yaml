@@ -3468,11 +3468,17 @@ components:
           description: The question; 1 to 2000 characters after normalization
         template:
           type: string
-          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, INTERPRET_VERIFICATION]
+          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, EXPLAIN_SUGGESTION, INTERPRET_VERIFICATION]
           description: |
             A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE` and
             `EXPLAIN_CHECK` (the other problem types, ADR 0050) need a conversation pinned to a problem,
+            `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`,
             `INTERPRET_VERIFICATION` needs `verificationId`
+        suggestionId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: With `EXPLAIN_SUGGESTION`, the suggestion to explain
         verificationId:
           type: integer
           format: int64
@@ -3570,7 +3576,7 @@ components:
           description: The answer contains a statement that changes data or the schema (other than CREATE INDEX)
         template:
           type: string
-          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, INTERPRET_VERIFICATION]
+          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, EXPLAIN_SUGGESTION, INTERPRET_VERIFICATION]
           description: Questions only; the template the text was built from
     AnswerSources:
       type: object

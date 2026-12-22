@@ -219,7 +219,12 @@ h1.title {
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
+  align-items: flex-start;
   min-width: 0;
+}
+
+.suggestionMain > button {
+  margin-top: var(--spacing-4);
 }
 
 .suggestionMain h3,

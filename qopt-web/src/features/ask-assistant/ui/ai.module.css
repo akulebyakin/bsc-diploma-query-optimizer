@@ -138,6 +138,14 @@
     var(--ai-gradient) border-box;
 }
 
+/* "Explain" at a suggestion (ADR 0068): a prompt with the assistant's icon. */
+.explain {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
 @keyframes flow {
   to {
     background-position: -300% 0;

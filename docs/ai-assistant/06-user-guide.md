@@ -21,6 +21,11 @@ AI assistant" on a problem, it is off. Nothing about it is shown then.
 5. Ask follow-up questions in the field **Your question** (up to 2000 characters) and click **Send** (or press
    Ctrl+Enter). Write in English or Russian; the answer comes in the language of your question.
 
+## Ask about a suggestion
+Click **Explain** at a suggestion: on its card in a problem, in the **Suggestions** list, or on **Verify suggestion**.
+The assistant says what would change and where, why it should help, what it can cost, and what its last verification
+says (ADR 0068).
+
 ## Dictate a question
 In Chrome, Edge and Safari a **Dictate** button is next to **Send** (Firefox has no speech recognition, so the button
 is not shown there). Click it and speak: the words appear in **Your question** as you talk, after any text already
