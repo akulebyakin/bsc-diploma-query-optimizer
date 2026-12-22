@@ -16,12 +16,12 @@
   <properties>
     <!-- service side (ADR 0020) -->
     <maven.compiler.release>25</maven.compiler.release>
-    <!-- springdoc 3.2.0 is the release built and tested against Spring Boot 4.1.2 (the parent's spring-boot4.version),
-         see its release notes; 3.2.1 moves to Spring Boot 4.2 and swagger-core 3 (Jackson 3) -->
+    <!-- stays on 3.2.0: 3.2.1 moves to swagger-core 3 (Jackson 3), which swagger-parser and openapi-diff of the
+         contract tests do not support; ignored in .github/dependabot.yml -->
     <springdoc.version>3.2.0</springdoc.version>
     <!-- 1.5.x is the line on Jackson 2, which swagger-parser and the YAML reader of the tests use -->
     <json-schema-validator.version>1.5.9</json-schema-validator.version>
-    <swagger-ui.version>5.35.1</swagger-ui.version>
+    <swagger-ui.version>5.36.0</swagger-ui.version>
     <!-- contract test (ADR 0021): openapi-diff, Apache-2.0 -->
     <openapi-diff.version>2.1.7</openapi-diff.version>
     <!-- architecture rules (architecture.md section 4), Apache-2.0 -->
@@ -48,7 +48,7 @@
              commons-compress 1.28 itself depends on -->
         <groupId>commons-io</groupId>
         <artifactId>commons-io</artifactId>
-        <version>2.20.0</version>
+        <version>2.22.0</version>
       </dependency>
       <dependency>
         <groupId>org.springframework.boot</groupId>
@@ -148,7 +148,7 @@
       <version>${springdoc.version}</version>
     </dependency>
     <dependency>
-      <!-- swagger-ui 5.35.1 (the version springdoc 3.2.1 ships) fixes the DOMPurify advisories GHSA-cg2g-xh64-v4q7,
+      <!-- swagger-ui 5.35.1 and later fix the DOMPurify advisories GHSA-cg2g-xh64-v4q7,
            GHSA-mrv2-3pqr-j5jr and GHSA-c6gr-qvv4-5v3f of the 5.34.0 that springdoc 3.2.0 brings;
            springdoc.swagger-ui.version in application.yml must name the same version -->
       <groupId>org.webjars</groupId>

@@ -192,7 +192,7 @@ springdoc:
     version: openapi_3_1
   swagger-ui:
     path: /swagger-ui.html
-    version: 5.35.1                  # the swagger-ui webjar version in pom.xml
+    version: 5.36.0                  # the swagger-ui webjar version in pom.xml
     # the reviewed contract with its texts and examples first, the document generated from the code second (ADR 0031)
     urls:
       - name: Contract (docs/api/openapi.yaml)

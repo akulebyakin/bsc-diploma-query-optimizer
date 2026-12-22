@@ -18,6 +18,9 @@ updates:
       # (pin and reason in pom.xml, jqwik.version)
       - dependency-name: 'net.jqwik:*'
         versions: ['>= 1.10.0']
+      # springdoc 3.2.1 needs Jackson 3 in swagger-core, the contract tests need Jackson 2 (qopt-api/pom.xml)
+      - dependency-name: 'org.springdoc:*'
+        versions: ['>= 3.2.1']
     groups:
       maven-minor-and-patch:
         update-types: [minor, patch]
