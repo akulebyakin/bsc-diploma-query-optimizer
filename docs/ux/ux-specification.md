@@ -618,21 +618,21 @@ Dialogs:
 
 **Figma frames**
 
-![SCR-09 Verification result, Improves, tech lead view with the decision panel](figma/screens/SCR-09%20Verification%20result%20-%20Improves%20%28Tech%20lead%20view%29.png)
+![SCR-09 Verification result, Improves, tech lead view: the answer, the decision, the evidence tabs](figma/screens/SCR-09%20Verification%20result%20-%20Improves%20%28Tech%20lead%20view%29.png)
 
-*Figure 5.19. SCR-09 Verification result, Improves, tech lead view with the decision panel. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-4442).*
+*Figure 5.19. SCR-09 Verification result, Improves, tech lead view: the answer, the decision, the evidence tabs. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-4442).*
 
-![SCR-09 Verification result, Inconclusive with Accept disabled (I-08)](figma/screens/SCR-09%20Verification%20result%20-%20Inconclusive%20%28I-08%29.png)
+![SCR-09 Verification result, Inconclusive: no Accept, I-08 behind the i](figma/screens/SCR-09%20Verification%20result%20-%20Inconclusive%20%28I-08%29.png)
 
-*Figure 5.20. SCR-09 Verification result, Inconclusive with Accept disabled (I-08). [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-5238).*
+*Figure 5.20. SCR-09 Verification result, Inconclusive: no Accept, I-08 behind the i. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-5238).*
 
 ![SCR-09 Verification result, Reject dialog with validation error V-10](figma/screens/SCR-09%20Verification%20result%20-%20Reject%20dialog%20V-10.png)
 
 *Figure 5.21. SCR-09 Verification result, Reject dialog with validation error V-10. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-5805).*
 
-![SCR-09 Verification result, details expanded: runs, plans, conditions](figma/screens/SCR-09%20Verification%20result%20-%20Details%20expanded.png)
+![SCR-09 Verification result, measured runs open](figma/screens/SCR-09%20Verification%20result%20-%20Details%20expanded.png)
 
-*Figure 5.22. SCR-09 Verification result, details expanded: runs, plans, conditions. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-7158).*
+*Figure 5.22. SCR-09 Verification result, measured runs open. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=29-7158).*
 
 ### 5.10 Other screens (short)
 | Screen | Content | Empty |

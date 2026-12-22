@@ -124,7 +124,8 @@ landmarks, heading levels, text alternatives and a notes panel. Images: `docs/ux
 | Muted text on selected background | pair would be 4.47:1 Light; none of 81 muted layers sits on it (selected row uses `color.text.secondary`, 6.65:1); build maps muted → secondary in `.is-selected`, `[aria-current="page"]` |
 | Boards (24 Nov) | tech lead boards drop the Administration stop; whole section 12 checklist added as a board |
 | Fixed in the build | sidebar landmark renamed "Main" → "Sidebar" |
-| Frame vs build | build has focusable breadcrumbs on SCR-07, SCR-09; SCR-09 details summaries come before Accept/Reject; SCR-07 frame shows a Copy button the build lacks |
+| SCR-09 board (22 Dec 2026) | redrawn for ADR 0069 with the focus order, landmarks and headings of the build; 44 text layers, lowest 5.71:1 Light, 7.95:1 Dark |
+| Frame vs build | build has focusable breadcrumbs on SCR-07; SCR-07 frame shows a Copy button the build lacks |
 
 ## 6. Result per checklist row in the earlier pass (section 12)
 
