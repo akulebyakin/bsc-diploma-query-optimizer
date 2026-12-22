@@ -32,7 +32,10 @@ interface Props {
   onClose: () => void;
   projectId: number;
   problemId: number;
-  problemType: ProblemType;
+  /** Chooses the prepared question about the problem; not needed with a suggestion. */
+  problemType?: ProblemType;
+  /** Explain this suggestion of the problem instead of the problem (ADR 0068). */
+  suggestionId?: number;
   /** Longest message the server accepts (AssistantInfo.maxMessageLength). */
   maxLength: number;
   /** A question to send as typed text instead of the prepared one (the offered questions, ADR 0051). */
@@ -48,13 +51,13 @@ type Failed = { error: unknown; retry: (() => void) | null };
 const staticDemo = (error: unknown) =>
   env.useMockApi && isApiError(error) && error.code === 'ASSISTANT_UNAVAILABLE';
 
-const template = (type: ProblemType): NonNullable<SendMessageRequest['template']> => {
+const template = (type: ProblemType | undefined): NonNullable<SendMessageRequest['template']> => {
   if (type === 'N_PLUS_ONE') return 'EXPLAIN_N_PLUS_ONE';
   if (type === 'FULL_SCAN') return 'EXPLAIN_FULL_SCAN';
   return 'EXPLAIN_CHECK';
 };
 
-const question = (type: ProblemType) => {
+const question = (type: ProblemType | undefined) => {
   if (type === 'N_PLUS_ONE') return 'Explain this N+1 problem.';
   if (type === 'FULL_SCAN') return 'Explain this full table scan.';
   return 'Explain this problem.';
@@ -74,6 +77,7 @@ export function AssistantPanel({
   projectId,
   problemId,
   problemType,
+  suggestionId,
   maxLength,
   question: firstQuestion,
   inline = false,
@@ -128,7 +132,16 @@ export function AssistantPanel({
   }
 
   function explain(c: AssistantConversation) {
-    ask(c, { template: template(problemType), language: preferredLanguage() }, question(problemType));
+    const language = preferredLanguage();
+    if (suggestionId === undefined)
+      ask(c, { template: template(problemType), language }, question(problemType));
+    else ask(c, { template: 'EXPLAIN_SUGGESTION', suggestionId, language }, 'Explain this suggestion.');
+  }
+
+  /** The offered question, the suggestion to explain or, in a new conversation, the prepared question. */
+  function askFirst(c: AssistantConversation) {
+    if (firstQuestion) ask(c, { text: firstQuestion }, firstQuestion);
+    else explain(c);
   }
 
   function start(explainNow: boolean) {
@@ -139,8 +152,7 @@ export function AssistantPanel({
     create.mutate(problemId, {
       onSuccess: (c) => {
         setConversation(c);
-        if (explainNow && firstQuestion) ask(c, { text: firstQuestion }, firstQuestion);
-        else if (explainNow) explain(c);
+        if (explainNow) askFirst(c);
       },
       onError: (error) => setFailed({ error, retry: () => start(explainNow) }),
     });
@@ -148,7 +160,7 @@ export function AssistantPanel({
 
   /**
    * Shows an earlier conversation with its messages. `opening`: it is the one the panel opened with, so the offered
-   * question is asked in it, and a conversation the server no longer keeps is replaced by a new one.
+   * question or suggestion is asked in it, and a conversation the server no longer keeps is replaced by a new one.
    */
   function resume(id: string, opening: boolean) {
     setFailed(null);
@@ -157,7 +169,7 @@ export function AssistantPanel({
       onSuccess: (c) => {
         setConversation(c);
         setMessages(c.messages);
-        if (opening && firstQuestion) ask(c, { text: firstQuestion }, firstQuestion);
+        if (opening && (firstQuestion || suggestionId !== undefined)) askFirst(c);
       },
       onError: (error) => {
         if (isApiError(error) && error.code === 'NOT_FOUND') {
@@ -315,7 +327,9 @@ export function AssistantPanel({
         </Banner>
       ) : null}
       {conversation && messages.length === 0 && !busy && !failed ? (
-        <Button onClick={() => explain(conversation)}>Explain this problem</Button>
+        <Button onClick={() => explain(conversation)}>
+          {suggestionId === undefined ? 'Explain this problem' : 'Explain this suggestion'}
+        </Button>
       ) : null}
       <form className={styles.form} onSubmit={submit} noValidate>
         <TextArea

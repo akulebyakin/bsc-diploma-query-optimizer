@@ -12,6 +12,7 @@ import type {
 } from '@/shared/api/types';
 import { renderWithProviders, signInAs } from '@/test/render';
 import { AskAssistantButton } from './AskAssistantButton';
+import { ExplainSuggestionButton } from './ExplainSuggestionButton';
 
 // Test data only: the answers below are written by this test, not by a language model.
 const api = (path: string) => `*/api/v1${path}`;
@@ -168,6 +169,32 @@ describe('AskAssistantButton and AssistantPanel (ADR 0046)', () => {
     const dialog = screen.getByRole('dialog', { name: 'AI assistant' });
     await within(dialog).findByRole('article', { name: 'Answer of the assistant' });
     expect(sent).toEqual([{ template: 'EXPLAIN_CHECK', language: 'EN' }]);
+  });
+
+  it('explains a suggestion, also in a conversation it continues (ADR 0068)', async () => {
+    signInAs('developer@example.org');
+    const sent = assistantOn(() => exchange('Explain suggestion 201.', 'Test answer: a batch fetch.', 'EN'));
+    server.use(http.get(api('/assistant/conversations/:id'), () => HttpResponse.json(conversation)));
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ExplainSuggestionButton
+        projectId={1}
+        problemId={101}
+        suggestionId={201}
+        title="Load visits in batches"
+      />,
+    );
+    const explain = await screen.findByRole('button', {
+      name: 'Explain suggestion: Load visits in batches',
+    });
+    for (const times of [1, 2]) {
+      await user.click(explain);
+      const dialog = screen.getByRole('dialog', { name: 'AI assistant' });
+      await within(dialog).findByText('Test answer: a batch fetch.');
+      expect(sent).toHaveLength(times);
+      expect(sent.at(-1)).toEqual({ template: 'EXPLAIN_SUGGESTION', suggestionId: 201, language: 'EN' });
+      await user.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    }
   });
 
   it('shows the typing indicator until the answer arrives', async () => {

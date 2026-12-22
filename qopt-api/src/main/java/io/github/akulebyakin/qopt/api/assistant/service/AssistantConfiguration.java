@@ -10,6 +10,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmClientFactory;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.OpenAiCompatibleClient;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.AssistantTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.GetProblemTool;
+import io.github.akulebyakin.qopt.api.assistant.service.tool.GetSuggestionTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.GetVerificationResultTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListSuggestionsTool;
@@ -55,6 +56,11 @@ public class AssistantConfiguration {
     @Bean
     ListSuggestionsTool assistantListSuggestions(SuggestionService suggestions) {
         return new ListSuggestionsTool(suggestions);
+    }
+
+    @Bean
+    GetSuggestionTool assistantGetSuggestion(SuggestionService suggestions, ProblemService problems) {
+        return new GetSuggestionTool(suggestions, problems);
     }
 
     @Bean

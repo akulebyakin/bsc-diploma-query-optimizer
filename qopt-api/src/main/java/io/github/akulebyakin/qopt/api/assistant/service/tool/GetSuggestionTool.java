@@ -1,27 +1,28 @@
-package io.github.akulebyakin.qopt.api.agent.service.tool;
+package io.github.akulebyakin.qopt.api.assistant.service.tool;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-import io.github.akulebyakin.qopt.api.agent.service.AgentPrincipal;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolSpec;
-import io.github.akulebyakin.qopt.api.assistant.service.tool.ToolResult;
-import io.github.akulebyakin.qopt.api.security.Action;
+import io.github.akulebyakin.qopt.api.error.ApiException;
+import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionItem;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
+import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import tools.jackson.databind.JsonNode;
 
 /** {@code get_suggestion}: one suggested fix with the change to apply (DDL, ORM snippet or rewritten SQL). */
-public class GetSuggestionTool implements AgentTool {
+public class GetSuggestionTool implements AssistantTool {
 
     private final SuggestionService suggestions;
-    private final ProjectOf projectOf;
+    private final ProblemService problems;
 
-    public GetSuggestionTool(SuggestionService suggestions, ProjectOf projectOf) {
+    public GetSuggestionTool(SuggestionService suggestions, ProblemService problems) {
         this.suggestions = suggestions;
-        this.projectOf = projectOf;
+        this.problems = problems;
     }
 
     @Override
@@ -37,20 +38,27 @@ public class GetSuggestionTool implements AgentTool {
     }
 
     @Override
-    public Action action() {
-        return Action.VIEW;
+    public ToolResult run(JsonNode arguments, ToolContext context) {
+        Optional<Long> id = Arguments.id(arguments, "suggestionId");
+        if (id.isEmpty()) {
+            return ToolResult.error("suggestionId is required; list_suggestions and get_problem list the ids");
+        }
+        return inProject(id.get(), context).map(GetSuggestionTool::result)
+                .orElseGet(() -> ToolResult.error(ProjectScope.unknown("suggestion", id.get())));
     }
 
-    @Override
-    public ToolResult run(JsonNode arguments, AgentPrincipal caller) {
-        Long id = InProject.id(arguments, "suggestionId").orElse(null);
-        if (id == null) {
-            return ToolResult.error(InProject.missing("suggestionId"));
+    /** The suggestion if its problem is in the conversation's project; one of another project reads as unknown. */
+    private Optional<SuggestionDetails> inProject(long suggestionId, ToolContext context) {
+        SuggestionDetails details;
+        try {
+            details = suggestions.getSuggestion(suggestionId);
+        } catch (ApiException e) {
+            if (e.code() == ErrorCode.NOT_FOUND) {
+                return Optional.empty();
+            }
+            throw e;
         }
-        if (!InProject.owns(caller, projectOf.suggestion(id))) {
-            return ToolResult.error(InProject.unknown("suggestion", id));
-        }
-        return result(suggestions.getSuggestion(id));
+        return ProjectScope.problem(problems, details.summary().problemId(), context).map(p -> details);
     }
 
     private static ToolResult result(SuggestionDetails d) {

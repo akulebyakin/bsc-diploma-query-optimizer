@@ -71,6 +71,8 @@ class AssistantApiIT {
     static Project otherProject;
     static long problem;
     static long foreignProblem;
+    static long suggestion;
+    static long foreignSuggestion;
     static long verification;
 
     @DynamicPropertySource
@@ -88,7 +90,8 @@ class AssistantApiIT {
                 10000, 300, 0.4);
         foreignProblem = FIXTURES.fullScanProblem(otherProject, "select c.id from carts c where c.user_id = ?",
                 "carts", 5000, 30, 0.2);
-        long suggestion = FIXTURES.indexSuggestion(project, problem, "Index on owners(last_name)");
+        suggestion = FIXTURES.indexSuggestion(project, problem, "Index on owners(last_name)");
+        foreignSuggestion = FIXTURES.indexSuggestion(otherProject, foreignProblem, "Index on carts(user_id)");
         verification = FIXTURES.finishedVerification(project, suggestion, "IMPROVES", 0.125);
     }
 
@@ -153,6 +156,24 @@ class AssistantApiIT {
         mvc.perform(get("/api/v1/assistant/conversations/" + id).with(asDeveloper())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.problemId").value(problem))
                 .andExpect(jsonPath("$.messages.length()").value(2));
+    }
+
+    @Test
+    void explainsASuggestionWithItsChange() throws Exception {
+        String id = conversation(problem);
+        JsonNode exchange = send(id, "{\"template\":\"EXPLAIN_SUGGESTION\",\"suggestionId\":" + suggestion + "}", 200);
+        assertThat(exchange.path("question").path("template").asText()).isEqualTo("EXPLAIN_SUGGESTION");
+        assertThat(exchange.path("answer").path("sources").path("tools").toString())
+                .isEqualTo("[\"get_suggestion\"]");
+        assertThat(exchange.path("answer").path("sources").path("refs").toString())
+                .isEqualTo("[\"suggestion:" + suggestion + "\"]");
+        assertThat(ScriptedModels.PRIMARY.requests().getLast().getLast().content()).contains("\"change\":")
+                .contains("Index on owners(last_name)");
+
+        send(id, "{\"template\":\"EXPLAIN_SUGGESTION\"}", 422);
+        send(id, "{\"template\":\"EXPLAIN_SUGGESTION\",\"suggestionId\":" + foreignSuggestion + "}", 200);
+        assertThat(ScriptedModels.PRIMARY.requests().getLast().getLast().content())
+                .contains("does not exist in this project").doesNotContain("carts");
     }
 
     @Test

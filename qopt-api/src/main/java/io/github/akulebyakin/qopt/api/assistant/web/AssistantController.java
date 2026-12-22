@@ -123,7 +123,7 @@ public class AssistantController {
             @PathVariable @Pattern(regexp = UUID) String conversationId,
             @Valid @RequestBody SendMessageRequest request) {
         return AssistantMapper.exchange(conversations.send(conversationId, new SendCommand(request.text(),
-                request.template(), request.verificationId(), request.language())));
+                request.template(), request.suggestionId(), request.verificationId(), request.language())));
     }
 
     @Operation(operationId = "sendFeedback", summary = "Thumbs up or down on an answer")

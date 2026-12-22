@@ -13,7 +13,7 @@ flowchart LR
     S --> G[guard: InputGuard, LanguageDetector, AnswerCheck]
     S --> L[UsageLimits]
     S --> PL[PromptLibrary<br/>resources/assistant/*.md]
-    S --> T[tools: list_problems, get_problem,<br/>list_suggestions, get_verification_result,<br/>summarize_plan_change]
+    S --> T[tools: list_problems, get_problem,<br/>list_suggestions, get_suggestion,<br/>get_verification_result,<br/>summarize_plan_change]
     S --> R[llm: ModelRouter]
     R --> O1[OpenAiCompatibleClient primary]
     R --> O2[OpenAiCompatibleClient fallback]
@@ -46,7 +46,7 @@ sequenceDiagram
   C->>S: send (owner checked, else 404)
   S->>S: InputGuard (NFC, control chars, 1..2000, injection) else 422
   S->>S: UsageLimits (per minute, per day) else 429 + Retry-After
-  S->>R: system prompt + last 20 messages + question, 5 tools
+  S->>R: system prompt + last 20 messages + question, 6 tools
   R->>P: chat/completions (retry once on 429/5xx/timeout, then fallback)
   P-->>R: tool_calls
   R-->>S: completion

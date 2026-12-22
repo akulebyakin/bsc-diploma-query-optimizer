@@ -40,6 +40,9 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   Additive. Added before 0.10.0 was released.
 - Connection status (ADR 0060): `ConnectionStatus` gains `lastSeenAt`, `lastDataAt`, `rejectedRequests` and
   `replacedKeyHint`; `ProjectSummary` gains `connection` and `lastDataAt`. Shared schema `ConnectionState`.
+- Explanation of a suggestion by the assistant (ADR 0068): `SendMessageRequest.template` gains `EXPLAIN_SUGGESTION`
+  with the new member `suggestionId`; `AssistantMessage.template` may return it. Additive. Added before 0.10.0 was
+  released.
 ### Changed
 - `ConnectionStatus.state` is now `ConnectionState`: `WAITING`, `LIVE`, `IDLE`, `SILENT`, `REJECTED` (ADR 0060).
   `RECEIVING` is gone; a client that tested for it should test for "not `WAITING`". Changed before 0.10.0 was

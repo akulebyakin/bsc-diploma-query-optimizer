@@ -1,5 +1,5 @@
 import { cx } from '@/shared/lib/cx';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { problemTypes, useProblems } from '@/entities/problem';
 import { useProjectId } from '@/entities/project';
@@ -11,6 +11,7 @@ import {
   useSuggestions,
   verdicts,
 } from '@/entities/suggestion';
+import { AssistantPanel, ExplainSuggestionButton, useAssistantAvailable } from '@/features/ask-assistant';
 import type { SuggestionKind, SuggestionStatus, SuggestionSummary, Verdict } from '@/shared/api';
 import { E } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -54,6 +55,8 @@ export function SuggestionsPage() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const mayVerify = can(user, 'verify');
+  const assistant = useAssistantAvailable();
+  const [explained, setExplained] = useState<SuggestionSummary | null>(null);
   const [params, setParams] = useSearchParams();
   const suggestions = useSuggestions(projectId);
   const problems = useProblems(projectId, '30d');
@@ -214,7 +217,19 @@ export function SuggestionsPage() {
                     <Link className={tableStyles.rowLink} to={target(s)} onClick={(e) => e.stopPropagation()}>
                       {s.title}
                     </Link>
-                    <span className={styles.sub}>{suggestionKinds[s.kind]}</span>
+                    <span className={styles.sub}>
+                      {suggestionKinds[s.kind]}
+                      {/* A click here explains the suggestion, it does not open the row. */}
+                      <span onClick={(e) => e.stopPropagation()} role="presentation">
+                        <ExplainSuggestionButton
+                          projectId={projectId}
+                          problemId={s.problemId}
+                          suggestionId={s.id}
+                          title={s.title}
+                          onOpen={() => setExplained(s)}
+                        />
+                      </span>
+                    </span>
                   </td>
                   <td className={cx(styles.problem, styles.problemCol)}>
                     {type ? (
@@ -274,6 +289,16 @@ export function SuggestionsPage() {
           </tbody>
         </Table>
       )}
+      {explained ? (
+        <AssistantPanel
+          open
+          onClose={() => setExplained(null)}
+          projectId={projectId}
+          problemId={explained.problemId}
+          suggestionId={explained.id}
+          maxLength={assistant.maxLength}
+        />
+      ) : null}
     </>
   );
 }

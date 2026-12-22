@@ -2185,3 +2185,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docker-compose.local.yml`, `scripts/local/`, `docs/run-locally.md` (1.6), `.env.example`,
   `scripts/docker/stack-smoke.sh` (config check of the overlay), `LOG.md`.
 - Next: try it with the owner's real project compose (Spring Boot 3 or 4 app with the starter).
+
+## 2026-12-22 - coding role (the assistant explains a suggestion)
+- Done: owner asked that the AI assistant also explains suggestions. New prepared question `EXPLAIN_SUGGESTION` with
+  `suggestionId`; `get_suggestion` is now a tool of the chat too (one implementation for chat and agents). **Explain**
+  on the suggestion card, in the Suggestions list and on Verify suggestion. ADR 0068.
+- Files: `qopt-api/src/main/{java/**/assistant,java/**/agent/service,resources/assistant}`, `docs/api/openapi.yaml`,
+  `docs/ai-assistant/`, `qopt-web/src/{features/ask-assistant,pages/suggestions,pages/verify,widgets/problem-details}`.
+- Next: check an answer of the real model in production; renew the visual snapshots of SCR-06, SCR-07 and SCR-10 (Docker).
