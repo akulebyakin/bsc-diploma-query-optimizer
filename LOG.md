@@ -2233,3 +2233,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   springdoc stays on 3.2.0 (Jackson 2), one Swagger UI version. The nightly scan needs the new Tomcat.
 - Files: `pom.xml`, `qopt-*/pom.xml`, `qopt-api/src/main/java/.../error/ProblemInstanceConfig.java`, `.github/dependabot.yml`.
 - Next: check the next nightly run.
+
+## 2026-12-23 - coding role (nightly scans)
+- Done: the nightly run after the Spring Boot update passes except two scans. Licence names of allowed licences and the
+  module `qopt-scenario` added. Accepted until 2027-02-28, no free fix exists: 3 CVEs in the HTTP client inside
+  docker-java 3.7.1 (local socket only) and 12 in Spring 6.2.19 (compile only, Boot 3 starter).
+- Files: `.trivyignore.yaml`, `config/`, `pom.xml`.
+- Next: look for a docker-java release after 3.7.1 before 2027-02-28.
