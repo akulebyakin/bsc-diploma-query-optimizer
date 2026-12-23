@@ -17,3 +17,10 @@ vulnerabilities:
     # only talks HTTP/1.1 to the local Docker socket of the worker, not HTTP/2 to a network peer.
     statement: shaded in docker-java-transport-zerodep 3.7.1 (latest release); used only against the local Docker socket
     expired_at: 2027-02-28
+  - id: CVE-2026-71290
+    # CRITICAL, "Server impersonation via improper TLS hostname verification" in httpclient5 5.5.1, fixed in 5.6.4 (nightly
+    # ci run 51292178295 of 2026-12-23). Shaded inside the same docker-java-transport-zerodep 3.7.1, still the latest
+    # release on Maven Central (checked 2026-12-23). The flaw is in the TLS check of the async client; the worker talks
+    # to the local Docker socket without TLS.
+    statement: shaded in docker-java-transport-zerodep 3.7.1 (latest release); used only against the local Docker socket
+    expired_at: 2027-02-28
