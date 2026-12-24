@@ -18,11 +18,12 @@
   </suppress>
   <suppress until="2027-02-28">
     <notes><![CDATA[
-      Accepted risk, reviewed 2026-12-23. spring-core 6.2.19 is only what qopt-spring-boot3-starter compiles and tests
-      against; no image contains it, and a user's application brings its own Spring. 6.2.20 with the fixes is for
+      Accepted risk, reviewed 2026-12-23. Spring Framework 6.2.19 is only what qopt-spring-boot3-starter compiles and
+      tests against; no image contains it, and a user's application brings its own Spring. 6.2.20 with the fixes is for
       enterprise support only (spring.io/security/cve-2026-47892), so 6.2.19 is the last free release.
+      The report names one jar for the whole framework, so the rule covers all of them.
     ]]></notes>
-    <packageUrl regex="true">^pkg:maven/org\.springframework/spring-core@6\.2\.19$</packageUrl>
+    <packageUrl regex="true">^pkg:maven/org\.springframework/spring-[a-z]+@6\.2\.19$</packageUrl>
     <cve>CVE-2026-47884</cve>
     <cve>CVE-2026-47885</cve>
     <cve>CVE-2026-47886</cve>
