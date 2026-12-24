@@ -2256,3 +2256,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/usability/petclinic-demo-answers.md`, `docs/ux/README.md`.
 - Next: start the demo on a Mac; tester instruction.
 - Open questions: none.
+
+## 2026-12-24 - review role (usability test on the PetClinic demo)
+- Done: at the owner's request the usability test runs on the real platform with petclinic-qopt-demo instead of
+  the Figma prototype. Short Russian guide for the participant with a picture (start, sign-in, rules), expected
+  answers per task added to the answers page, kit points to the demo. Participant report is a Google Doc (six tasks).
+- Files: `docs/ux/usability/{tester-guide.md,img/first-sign-in.png,petclinic-demo-answers.md,session-kit.md}`, `LOG.md`.
+- Next: owner runs the sessions; then section 9.7.
