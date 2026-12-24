@@ -20,11 +20,8 @@ Consent forms, recordings and raw notes stay in `private/` (git-ignored).
 
 ## 2. Before each session (10 min)
 
-- [ ] Medium chosen and the same for all participants: Figma prototype, page 06
-      ([SC1 Connect](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-3&starting-point-node-id=64%3A3),
-      [SC2 Verify](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-240&starting-point-node-id=64%3A240),
-      [SC3 Decide](https://www.figma.com/proto/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=64-570&starting-point-node-id=64%3A570)),
-      or the running platform with PetClinic demo data (`docs/demo-account.md`; refresh the dates first).
+- [ ] Medium: the real platform with [petclinic-qopt-demo](https://github.com/akulebyakin/petclinic-qopt-demo)
+      (participant guide [`tester-guide.md`](tester-guide.md), answers [`petclinic-demo-answers.md`](petclinic-demo-answers.md)).
 - [ ] The states the tasks need are reachable: an "Improves" and an "Inconclusive" result (T4), one "Improves" and
       one "Makes it worse" suggestion awaiting a decision (T5), signed in as a tech lead for T5.
 - [ ] Prototype reset to its start frame; browser zoom 100 %; notifications off.
