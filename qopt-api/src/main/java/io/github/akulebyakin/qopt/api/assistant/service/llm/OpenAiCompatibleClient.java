@@ -28,6 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class OpenAiCompatibleClient implements LlmClient {
 
     private static final int MAX_ERROR_BODY = 300;
+    private static final int MAX_TOOL_NAME = 64;
 
     private final AssistantProperties.Model settings;
     private final HttpClient http;
@@ -112,9 +113,10 @@ public class OpenAiCompatibleClient implements LlmClient {
                     call.put("id", c.id());
                     call.put("type", "function");
                     ObjectNode function = call.putObject("function");
-                    function.put("name", c.name());
+                    boolean own = endpoint.toString().equals(c.extraOrigin());
+                    function.put("name", own ? c.name() : safeName(c.name()));
                     function.put("arguments", c.arguments());
-                    if (c.extraContent() != null && endpoint.toString().equals(c.extraOrigin())) {
+                    if (c.extraContent() != null && own) {
                         call.set("extra_content", json.readTree(c.extraContent()));
                     }
                 }
@@ -174,6 +176,16 @@ public class OpenAiCompatibleClient implements LlmClient {
         String model = root.path("model").isString() ? root.path("model").asString() : settings.model();
         return new Completion(model, content, calls, usage.path("prompt_tokens").asLong(0),
                 usage.path("completion_tokens").asLong(0));
+    }
+
+    /**
+     * A tool name in the form OpenAI accepts. Gemini sometimes calls a tool that does not exist, with a name like
+     * {@code get_verification_ret:}; OpenAI refuses a history with such a name (HTTP 400), so the fallback could not
+     * answer.
+     */
+    private static String safeName(String name) {
+        String safe = name.replaceAll("[^a-zA-Z0-9_-]", "_");
+        return safe.isEmpty() ? "unknown" : safe.substring(0, Math.min(safe.length(), MAX_TOOL_NAME));
     }
 
     /** Why the model stopped, for the log; a short word of the provider (for example "length"), never the answer. */
