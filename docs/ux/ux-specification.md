@@ -674,7 +674,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-12 | SCR-12 File | `pg_dump` custom format | "This file is not a pg_dump custom-format file. Create it with pg_dump -Fc and try again." |
 | V-13 | SCR-13 Full name | Required, not only spaces, at most 200 characters | "Enter the user's full name." |
 | V-14 | SCR-13 Roles | At least one | "Select at least one role." |
-| V-15 | SCR-13 Temporary password | At least 12 characters | "Use at least 12 characters." |
+| V-15 | SCR-13 Temporary password | At least 7 characters, a Latin letter and a symbol | "Use at least 7 characters with a Latin letter and a symbol." |
 | V-16 | SCR-12 File name | File exists in the folder for database copies | "There is no file named {name} in the folder for database copies. Copy the file there first." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:

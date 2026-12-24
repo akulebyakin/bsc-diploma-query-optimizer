@@ -7,6 +7,8 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 ### Changed
 - `VerificationResult.cvLimit`: above it a verdict needs a clear effect, the interval below 0.8 or above 1.25 (ADR 0070).
   Only the meaning; no field changes.
+- `AddUserRequest.temporaryPassword`: `minLength` 7 instead of 12; it needs a Latin letter and a symbol, otherwise 422
+  `FORMAT` (ADR 0072).
 
 ### Added
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and

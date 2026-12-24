@@ -21,9 +21,9 @@ public record AddUserRequest(
         @ArraySchema(schema = @Schema(ref = "#/components/schemas/Role"), minItems = 1,
                 arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED))
         @NotEmpty List<@NotNull PlatformRole> roles,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 12,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 7,
                 accessMode = Schema.AccessMode.WRITE_ONLY)
-        @NotNull @Size(min = 12) String temporaryPassword) {
+        @NotNull @Size(min = 7) String temporaryPassword) {
 
     @Override
     public String toString() {
