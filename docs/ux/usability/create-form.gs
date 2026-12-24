@@ -1,6 +1,7 @@
 /**
  * Creates the participant report of the usability test as a Google Form with a response spreadsheet.
- * Run once at https://script.google.com (new project, paste, Run createUsabilityForm, allow access).
+ * Not used: the owner chose not to grant the script access; the form was built by hand in Google Forms.
+ * Kept as the exact specification of the form. Run once at https://script.google.com to rebuild it.
  * Tasks and wording: tester-guide.md and session-kit.md. Answers stay in petclinic-demo-answers.md.
  */
 function createUsabilityForm() {
