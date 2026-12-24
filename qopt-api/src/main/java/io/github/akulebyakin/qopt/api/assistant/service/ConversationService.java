@@ -284,7 +284,8 @@ public class ConversationService {
         envelope.put("notice", NOTICE.formatted(context.projectId()));
         if (tool == null) {
             metrics.toolCall("unknown", false);
-            envelope.put("data", Map.of("error", "no tool " + call.name()));
+            envelope.put("data", Map.of("error", "no tool " + call.name() + "; the tools are "
+                    + String.join(", ", tools.keySet())));
             return json.writeValueAsString(envelope);
         }
         ToolResult result;

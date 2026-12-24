@@ -63,7 +63,8 @@ sequenceDiagram
 ```
 
 A provider's own data in a tool call (Gemini's `extra_content`) goes back only to the endpoint that sent it, so a switch
-to the fallback in the middle of an answer sends the other provider nothing it does not know.
+to the fallback in the middle of an answer sends the other provider nothing it does not know. A tool name the primary
+invented is sent to it with only letters, digits, `_` and `-`, because OpenAI refuses any other name with HTTP 400.
 
 If no model answers, the result is 503 `ASSISTANT_UNAVAILABLE`, and a log line and a meter record it. A final
 answer without text (for example a tool call in the last round, where no tools are offered) counts as a failure of the
