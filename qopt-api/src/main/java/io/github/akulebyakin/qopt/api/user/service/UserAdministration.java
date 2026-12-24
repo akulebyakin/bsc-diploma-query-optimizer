@@ -201,7 +201,7 @@ public class UserAdministration {
                 throw emailTaken();
             }
             if (e.rejectedInput()) {
-                // the realm's password policy (length, not the user name, history); Keycloak's message stays in the log
+                // the realm's password policy (length, Latin letter, symbol, not the user name, history); Keycloak's message stays in the log
                 log.info("Keycloak refused the new user's password: {}", e.getMessage());
                 throw new ApiException(ErrorCode.VALIDATION_FAILED, "the password does not meet the password policy",
                         Map.of(ProblemFactory.FIELD_ERRORS, List.of(

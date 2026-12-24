@@ -14,7 +14,7 @@
   "duplicateEmailsAllowed": false,
   "editUsernameAllowed": false,
   "internationalizationEnabled": false,
-  "passwordPolicy": "length(12) and notUsername and passwordHistory(3) and hashAlgorithm(argon2)",
+  "passwordPolicy": "length(7) and regexPattern(.*[A-Za-z].*) and specialChars(1) and notUsername and passwordHistory(3) and hashAlgorithm(argon2)",
   "bruteForceProtected": true,
   "bruteForceStrategy": "MULTIPLE",
   "permanentLockout": false,

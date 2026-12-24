@@ -2234,6 +2234,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `pom.xml`, `qopt-*/pom.xml`, `qopt-api/src/main/java/.../error/ProblemInstanceConfig.java`, `.github/dependabot.yml`.
 - Next: check the next nightly run.
 
+## 2026-12-24 - coding role (simpler password policy)
+- Done: passwords need 7 characters, a Latin letter and a symbol instead of 12 characters (ADR 0072, owner's decision);
+  own texts for the password errors of the sign-up form. `check-realm.sh` had failed since ADR 0067 (the e-mail
+  became the user name); fixed, 86/86 passed.
+- Files: `deploy/keycloak/`, `scripts/`, `qopt-api` (`AddUserRequest`), `qopt-web` (add user), `docs/`.
+- Next: change the policy of the production realm in the admin console (a realm is imported only once).
+
 ## 2026-12-23 - coding role (nightly scans)
 - Done: the nightly run after the Spring Boot update passes except two scans. Licence names of allowed licences and the
   module `qopt-scenario` added. Accepted until 2027-02-28, no free fix exists: 3 CVEs in the HTTP client inside

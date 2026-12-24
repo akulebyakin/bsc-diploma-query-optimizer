@@ -188,7 +188,7 @@ All codes: [Errors](../reference/errors.md).
   the session and CSRF cookies are `Secure` by default (`QOPT_COOKIE_SECURE=false` is meant for the local stack only).
 - **Least privilege.** Give the scripts account the roles the script needs, not ADMINISTRATOR by habit.
 - **Temporary passwords.** `addUser` sends the first password to Keycloak only; Keycloak asks for a new one at the
-  first sign-in and enforces the password policy (at least 12 characters, not the user name, not one of the last 3).
+  first sign-in and enforces the password policy (at least 7 characters with a Latin letter and a symbol, not the user name, not one of the last 3).
 - **Brute force.** Keycloak locks an account for 60 seconds after 5 failed sign-ins, doubling up to 15 minutes; there
   is no permanent lockout. The platform API itself has no rate limit ([Caching and rate limits](../reference/caching-and-rate-limits.md)).
 - **Deactivation is immediate.** `deactivateUser` disables the Keycloak account, ends the user's sessions and makes
