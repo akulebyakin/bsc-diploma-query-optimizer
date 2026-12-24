@@ -1815,6 +1815,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
+            addMember-403-not-the-owner: { $ref: ./examples/addMember/403-not-the-owner.json }
             createAccessKey-403-not-the-owner: { $ref: ./examples/createAccessKey/403-not-the-owner.json }
     NotFound:
       description: Unknown id, or a project the caller may not open (code `NOT_FOUND`, SCR-14 ERR-18)
@@ -1824,6 +1825,7 @@ components:
           examples:
             getProject-404-unknown-project: { $ref: ./examples/getProject/404-unknown-project.json }
             getVerificationResult-404-no-verdict-yet: { $ref: ./examples/getVerificationResult/404-no-verdict-yet.json }
+            removeMember-404-not-a-member: { $ref: ./examples/removeMember/404-not-a-member.json }
             revokeAgentKey-404-other-users-key: { $ref: ./examples/revokeAgentKey/404-other-users-key.json }
     ValidationFailed:
       description: |
@@ -1833,6 +1835,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
+            addMember-422-no-such-account: { $ref: ./examples/addMember/422-no-such-account.json }
             createAgentKey-422-unknown-project: { $ref: ./examples/createAgentKey/422-unknown-project.json }
             decide-422-reason-too-short: { $ref: ./examples/decide/422-reason-too-short.json }
             registerProject-422-blank-name: { $ref: ./examples/registerProject/422-blank-name.json }
