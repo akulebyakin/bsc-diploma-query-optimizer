@@ -1,0 +1,41 @@
+# PetClinic demo: answers
+
+**Do not show this page to testers.** It lists every defect in
+[petclinic-qopt-demo](https://github.com/akulebyakin/petclinic-qopt-demo), the application of the usability test.
+
+Packages below are under `org.springframework.samples.petclinic`.
+
+| Problem type | Page | Place in code | Cause |
+|---|---|---|---|
+| `N_PLUS_ONE` | `GET /owners` | `owner/OwnerController.processFindForm`, `owner/Pet.visits` | `EAGER`, one query per pet |
+| `N_PLUS_ONE` | `GET /reports/pets-per-owner` | `reports/ReportController.petsPerOwner` | a count per owner in a loop |
+| `CHATTY_REQUEST` | `GET /reports/pets-per-owner`, both imports | `reports/ReportController` | 20 or more queries per request |
+| `FULL_SCAN` | `GET /reports/owners-by-phone` | `reports/ReportRepository.ownersByTelephone` | no index on `owners.telephone` |
+| `FULL_SCAN` | `GET /reports/owners-by-name` | `reports/ReportRepository` | `lower(last_name)` cannot use the index |
+| `FULL_SCAN` | `GET /owners` | `owner/OwnerRepository.findByLastNameStartingWith` | the index does not support `LIKE 'x%'` |
+| `FULL_SCAN`, `UNBOUNDED_RESULT` | `GET /reports/visits-after` | `reports/ReportController.visitsAfter` | no index on `visit_date`, no limit |
+| `PAGE_COUNT_SCAN` | `GET /reports/visits`, `GET /owners` | `reports/ReportController.visits` | `Page` counts all rows for every page |
+| `REPEATED_QUERY` | `GET /reports/pet-types` | `reports/ReportController.petTypes` | the same query twice |
+| `WRITE_ONE_BY_ONE` | `POST /reports/visits/import`, `POST /reports/notes/import` | `reports/ReportController` | no JDBC batches |
+| `SEQUENCE_PER_ROW` | `POST /reports/notes/import` | `reports/VisitNote` | `allocationSize = 1` |
+| `IN_MEMORY_PAGINATION` | `GET /vets.html` | `vet/VetRepository.findAll(Pageable)` | `join fetch` with a page, sorted by the collection |
+| `EAGER_FETCH` | several | `Owner.pets`, `Pet.visits`, `Pet.type`, `Vet.specialties` | `FetchType.EAGER` |
+| `OPEN_SESSION_IN_VIEW` | all | `application.properties` | `spring.jpa.open-in-view=false` is missing |
+| `DUPLICATE_INDEX` | - | `demo/migrations/V5__report_indexes.sql` | `idx_visits_pet` repeats `idx_visits_pet_id` |
+
+## State after the start
+
+| Suggestion | State |
+|---|---|
+| Index on `owners.telephone` | tested, Improves, no decision |
+| Index on `visits.visit_date` | tested, Inconclusive |
+| Load `Pet.visits` in batches | not tested, the tester does it |
+| One query for the number of pets, index on `owners.last_name` | not tested |
+
+## Update the platform version
+
+The demo uses the published images of one commit. Change the tag in `docker-compose.yml`. If the starter changed too, build it
+into `lib/maven` and change `qopt.version` in `pom.xml`.
+
+Since Hibernate 7.4 a page with `join fetch` is limited in SQL. It is still cut in memory when the query sorts by the
+collection first.

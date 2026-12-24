@@ -13,6 +13,7 @@ UX Design Specification of the platform and its sources. Start with `ux-specific
 | `figma.md` | Link to the Figma file "Query Optimizer UX", pages, foundations, components, exports (`figma/*.png`) |
 | `accessibility-report.md` | Accessibility checks of `qopt-web` (axe, keyboard, zoom, layout) and the earlier pass |
 | `usability/session-kit.md` | Usability session kit and results workbook |
+| `usability/petclinic-demo-answers.md` | Defects of the demo application of the usability test; not for testers |
 | `tools/contrast.py` | Computes the WCAG contrast ratios of the palette (`python3 docs/ux/tools/contrast.py`; exit code 1 if a pair fails) |
 
 How the parts link: scenario step (for example SC2.3) -> navigation node and screen ID (SCR-07) -> message ID (V-08).

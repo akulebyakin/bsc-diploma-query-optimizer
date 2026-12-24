@@ -2248,3 +2248,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   docker-java 3.7.1 (local socket only) and 12 in Spring 6.2.19 (compile only, Boot 3 starter).
 - Files: `.trivyignore.yaml`, `config/`, `pom.xml`.
 - Next: look for a docker-java release after 3.7.1 before 2027-02-28.
+
+## 2026-12-24 - coding role (PetClinic demo for the usability test)
+- Done: public fork `petclinic-qopt-demo`: PetClinic with 12 problem types, generated data (40,000 owners) and Query
+  Optimizer in one Docker Compose. In the cloud: all 12 types found, sign-in works, the `Pet.visits` fix gets Improves
+  (4x, 20 runs). On an Apple Silicon Mac: images pulled and built, not started.
+- Files: `docs/ux/usability/petclinic-demo-answers.md`, `docs/ux/README.md`.
+- Next: start the demo on a Mac; tester instruction.
+- Open questions: none.
