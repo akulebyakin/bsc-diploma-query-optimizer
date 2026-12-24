@@ -2265,3 +2265,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   answers per task added to the answers page, kit points to the demo. Participant report is a Google Doc (six tasks).
 - Files: `docs/ux/usability/{tester-guide.md,img/first-sign-in.png,petclinic-demo-answers.md,session-kit.md}`, `LOG.md`.
 - Next: owner runs the sessions; then section 9.7.
+
+## 2026-12-24 — Trial run of the usability test (Claude, not a participant)
+
+- Done: participant report moved to a Google Form (PR 362). Claude ran the whole test once on a fresh
+  petclinic-qopt-demo: start to `Ready` 2 min 46 s (images already built), sign-up of a new account works,
+  tasks 1–6 completed. Answer for task 2 now names the frame the UI shows. Trial answer is in the form's sheet,
+  marked as not a participant; it is not used in section 9.7.
+- Found: sign-up password needs 12 characters with no hint before typing; share of time is 100 % on 9 rows;
+  "0.8× faster" for a slower, rejected fix in Verified fixes; Inconclusive when the whole range is below 1x.
+- Files: `docs/ux/usability/{petclinic-demo-answers.md,session-kit.md}`, `LOG.md`.
+- Next: owner runs the 5 sessions; then section 9.7.
