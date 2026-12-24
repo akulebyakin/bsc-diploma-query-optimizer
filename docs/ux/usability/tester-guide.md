@@ -10,7 +10,7 @@ moderator: petclinic-demo-answers.md, never shown to the participant. -->
 
 ```mermaid
 flowchart LR
-    A[1. Запустить демо<br/>10–15 мин] --> B[2. Войти<br/>в Query Optimizer] --> C[3. Шесть заданий<br/>~40 мин] --> D[4. Заполнить отчёт]
+    A[1. Запустить демо<br/>5–15 мин] --> B[2. Войти<br/>в Query Optimizer] --> C[3. Шесть заданий<br/>~40 мин] --> D[4. Заполнить отчёт]
 ```
 
 ## 1. Запустить демо
