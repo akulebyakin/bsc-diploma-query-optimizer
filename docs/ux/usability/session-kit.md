@@ -22,9 +22,7 @@ Consent forms, recordings and raw notes stay in `private/` (git-ignored).
 
 - [ ] Medium: the real platform with [petclinic-qopt-demo](https://github.com/akulebyakin/petclinic-qopt-demo)
       (participant guide [`tester-guide.md`](tester-guide.md), answers [`petclinic-demo-answers.md`](petclinic-demo-answers.md)).
-- [ ] The states the tasks need are reachable: an "Improves" and an "Inconclusive" result (T4), one "Improves" and
-      one "Makes it worse" suggestion awaiting a decision (T5), signed in as a tech lead for T5.
-- [ ] Prototype reset to its start frame; browser zoom 100 %; notifications off.
+- [ ] Demo started fresh (`docker compose down -v`, then `up -d`, wait for `Ready`); browser zoom 100 %; notifications off.
 - [ ] Stopwatch, this script, a blank session sheet (section 7), the SUS form.
 - [ ] Recording only if the participant agrees.
 
