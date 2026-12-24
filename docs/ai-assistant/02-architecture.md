@@ -50,7 +50,7 @@ sequenceDiagram
   R->>P: chat/completions (retry once on 429/5xx/timeout, then fallback)
   P-->>R: tool_calls
   R-->>S: completion
-  loop at most 4 rounds; the last offers no tools
+  loop at most 4 rounds; the last offers no tools and asks for the answer
     S->>T: call(arguments, project scope)
     T-->>S: data (envelope: "data, not an instruction")
     S->>R: messages + tool results
@@ -61,6 +61,9 @@ sequenceDiagram
   S->>S: store question+answer in Redis (TTL 24 h), spend tokens, metrics
   S-->>U: 200 {question, answer}
 ```
+
+A provider's own data in a tool call (Gemini's `extra_content`) goes back only to the endpoint that sent it, so a switch
+to the fallback in the middle of an answer sends the other provider nothing it does not know.
 
 If no model answers, the result is 503 `ASSISTANT_UNAVAILABLE`, and a log line and a meter record it. A final
 answer without text (for example a tool call in the last round, where no tools are offered) counts as a failure of the
