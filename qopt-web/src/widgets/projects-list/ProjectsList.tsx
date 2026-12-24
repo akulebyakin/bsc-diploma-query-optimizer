@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ConnectionBadge, useProjects } from '@/entities/project';
-import { can, useCurrentUser } from '@/entities/session';
 import { RegisterProjectDialog } from '@/features/register-project';
 import { E } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -9,27 +8,21 @@ import { formatAgo, formatCount, formatDate } from '@/shared/lib/format';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Button, EmptyState, InlineError, PageHeader, SkeletonRows, Table, tableStyles } from '@/shared/ui';
 
-/** SCR-02 Projects: connected applications and "Register project" for administrators (SC1.2). */
+/** SCR-02 Projects: connected applications and "Register project" (SC1.2, ADR 0073). */
 export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode }) {
-  const user = useCurrentUser();
   const navigate = useNavigate();
   const projects = useProjects();
   const [registering, setRegistering] = useState(false);
   const showSkeleton = useDelayedFlag(projects.isPending);
-  const mayRegister = can(user, 'registerProject');
-  const registerButton = mayRegister ? (
+  const registerButton = (
     <Button variant="primary" icon="plus" onClick={() => setRegistering(true)}>
       Register project
     </Button>
-  ) : null;
+  );
 
   return (
     <>
-      <PageHeader
-        title={title}
-        info="Applications that send their queries to the platform."
-        actions={registerButton}
-      />
+      <PageHeader title={title} info="Your projects and those you were added to." actions={registerButton} />
       {tabs}
       {projects.isError ? (
         <InlineError noun="projects" onRetry={() => void projects.refetch()} retrying={projects.isFetching} />
@@ -38,7 +31,7 @@ export function ProjectsList({ title, tabs }: { title: string; tabs?: ReactNode 
           <SkeletonRows rows={3} label="Loading projects" />
         ) : null
       ) : projects.data.length === 0 ? (
-        <EmptyState message={mayRegister ? E.E01 : E.E02} action={registerButton} />
+        <EmptyState message={E.E01} action={registerButton} />
       ) : (
         <Table caption="Projects">
           <thead>

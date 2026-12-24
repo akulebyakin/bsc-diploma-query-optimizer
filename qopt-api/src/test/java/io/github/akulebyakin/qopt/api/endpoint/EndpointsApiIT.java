@@ -56,12 +56,12 @@ class EndpointsApiIT extends AbstractApiIT {
                 + "RETURNING id", Long.class, "endpoints-" + UUID.randomUUID(), UUID.randomUUID().toString());
         db.update("INSERT INTO endpoint (project_id, name) VALUES (?, 'GET /a')", project);
         var request = get("/api/v1/projects/" + project + "/endpoints").with(SignedIn.as(viewer, PlatformRole.DEVELOPER));
-        assertStatementCount(mvc, statements, request, 3).andExpect(jsonPath("$.length()").value(1));
+        assertStatementCount(mvc, statements, request, 4).andExpect(jsonPath("$.length()").value(1));
         long one = statements.count();
         for (int i = 0; i < 49; i++) {
             db.update("INSERT INTO endpoint (project_id, name) VALUES (?, ?)", project, "GET /e" + i);
         }
-        assertStatementCount(mvc, statements, request, 3).andExpect(jsonPath("$.length()").value(50));
+        assertStatementCount(mvc, statements, request, 4).andExpect(jsonPath("$.length()").value(50));
         assertThat(statements.count()).isEqualTo(one);
     }
 

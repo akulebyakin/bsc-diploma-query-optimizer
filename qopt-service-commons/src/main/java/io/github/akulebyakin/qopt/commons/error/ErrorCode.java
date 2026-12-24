@@ -11,7 +11,7 @@ public enum ErrorCode {
     ACCOUNT_DEACTIVATED(403),
     /** Role missing (ERR-08, ERR-17). */
     FORBIDDEN(403),
-    /** Unknown ID (ERR-18); every user with a role sees every project. */
+    /** Unknown ID (ERR-18), or a project the user may not open (ADR 0073): both answer alike. */
     NOT_FOUND(404),
     /** Field errors. */
     VALIDATION_FAILED(422),

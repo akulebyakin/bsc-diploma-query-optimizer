@@ -56,7 +56,7 @@ class ProjectsApiIT extends AbstractApiIT {
     // ---------------------------------------------------------------- listProjects
 
     @Test
-    void listShowsEveryProjectWithItsFigures() throws Exception {
+    void listShowsTheProjectsOfAMemberWithTheirFigures() throws Exception {
         mvc.perform(get("/api/v1/projects").with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.name == 'petclinic-demo')].hasSnapshot").value(hasItem(true)))
@@ -187,12 +187,19 @@ class ProjectsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.project.name").value(one));
     }
 
+    /** ADR 0073: a person who has just signed up registers a project and owns it. */
     @Test
-    void onlyAnAdministratorMayRegister() throws Exception {
-        for (PlatformRole role : List.of(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)) {
-            mvc.perform(registerRequest("Forbidden " + UUID.randomUUID()).with(SignedIn.as(developer, role)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    void everyRoleMayRegisterAndOwnsTheProject() throws Exception {
+        for (PlatformRole role : PlatformRole.values()) {
+            long person = TestAccounts.outsider("Rita Registers", role);
+            String body = mvc.perform(registerRequest("Own " + UUID.randomUUID()).with(SignedIn.as(person, role)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.project.canManage").value(true))
+                    .andReturn().getResponse().getContentAsString();
+            long id = ((Number) JsonPath.read(body, "$.project.id")).longValue();
+            mvc.perform(get("/api/v1/projects/" + id).with(SignedIn.as(person, role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.canManage").value(true));
         }
     }
 
@@ -239,7 +246,7 @@ class ProjectsApiIT extends AbstractApiIT {
         assertThat(((Number) expected.get("queries")).longValue()).isPositive();
 
         assertStatementCount(mvc, statements, get("/api/v1/projects/" + expected.get("id") + "/connection")
-                        .with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 2)
+                        .with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 3)
                 .andExpect(status().isOk())
                 // demo data was received days ago and has no contact row: times come from ingest_batch (ADR 0060)
                 .andExpect(jsonPath("$.state").value("SILENT"))
@@ -293,7 +300,7 @@ class ProjectsApiIT extends AbstractApiIT {
     }
 
     @Test
-    void onlyAnAdministratorMayCreateAKey() throws Exception {
+    void aMemberWhoIsNotTheOwnerMayNotCreateAKey() throws Exception {
         long id = register("Keyless " + UUID.randomUUID());
         byte[] digest = db.queryForObject("SELECT token_sha256 FROM project WHERE id = ?", byte[].class, id);
         for (PlatformRole role : List.of(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)) {

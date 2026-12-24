@@ -44,10 +44,10 @@ public class AccessProbeController {
         return "DECIDE";
     }
 
-    @Allowed(Action.CREATE_ACCESS_KEY)
-    @GetMapping("/CREATE_ACCESS_KEY")
-    public String createAccessKey() {
-        return "CREATE_ACCESS_KEY";
+    @Allowed(Action.MANAGE_PROJECT)
+    @GetMapping("/MANAGE_PROJECT")
+    public String manageProject() {
+        return "MANAGE_PROJECT";
     }
 
     @Allowed(Action.ADD_SNAPSHOT)

@@ -106,6 +106,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("collector_contact", Access.PERSONAL),
             // V31, ADR 0063: personal keys of AI agents; the key digest is hidden from app_read
             Map.entry("agent_key", Access.PERSONAL),
+            // V32, ADR 0073: members of a project; account ids only, no personal data
+            Map.entry("project_member", Access.READ_WRITE),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),
             Map.entry("verification_measurement", Access.EVIDENCE),
@@ -183,6 +185,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                     "SELECT INSERT UPDATE(last_rejected_at,previous_token_hint,previous_token_sha256,rejected_count)",
                     "SELECT INSERT UPDATE(last_data_at,last_rejected_at,last_seen_at,rejected_count)", NONE)),
             Map.entry("agent_key", new Rights("SELECT INSERT UPDATE(last_used_at,revoked_at)", NONE, NONE)),
+            Map.entry("project_member", new Rights("SELECT INSERT DELETE", NONE, NONE)),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),

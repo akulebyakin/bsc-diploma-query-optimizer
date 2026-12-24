@@ -31,6 +31,25 @@ public class CurrentUser implements CurrentUserIdSource {
         return Optional.empty();
     }
 
+    /** True for an administrator: owns every project as far as access is concerned (ADR 0073). */
+    public boolean isAdministrator() {
+        return has(Roles.ADMINISTRATOR);
+    }
+
+    /**
+     * True when project membership does not limit the caller: an administrator, or the experiment script client, whose
+     * service account the operator sets up (ADR 0073).
+     */
+    public boolean opensEveryProject() {
+        return isAdministrator() || has(Roles.SCRIPT_CLIENT);
+    }
+
+    private static boolean has(String authority) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.isAuthenticated() && authentication.getAuthorities().stream()
+                .anyMatch(granted -> authority.equals(granted.getAuthority()));
+    }
+
     @Override
     public Optional<Long> currentUserId() {
         return id();

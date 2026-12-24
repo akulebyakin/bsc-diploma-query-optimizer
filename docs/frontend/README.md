@@ -67,7 +67,7 @@ No Keycloak in the demo (ADR 0019): "Sign in" opens `/demo-sign-in`. Password fo
 | `developer@example.org` | Developer | Problems, Verify, own verifications |
 | `tech.lead@example.org` | Tech lead, Developer | Decision panel (Accept, Reject, Reopen) |
 | `dba@example.org` | DBA | Add database copy |
-| `admin@example.org` | Administrator | Register project, access keys, Administration |
+| `admin@example.org` | Administrator | Every project, access keys, members, Administration |
 | `former@example.org` | Developer, deactivated | ERR-02 after sign-in |
 
 Error paths: wrong password → ERR-01; `sessionStorage.setItem('qopt.mock.fail', 'problems')` → problem list fails with

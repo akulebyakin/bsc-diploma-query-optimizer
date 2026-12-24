@@ -114,13 +114,14 @@ export interface paths {
         };
         /**
          * List projects
-         * @description All registered projects with their list figures, ordered by name ignoring case, then id. Not paged.
+         * @description The projects the caller may open with their list figures, ordered by name ignoring case, then id; empty for a
+         *     new account. An administrator gets every project. Not paged.
          */
         get: operations["listProjects"];
         put?: never;
         /**
          * Register a project
-         * @description Creates a project with a new access key and returns the plain key once, with the four collector settings to
+         * @description Creates a project owned by the caller, with a new access key, and returns the plain key once, with the four collector settings to
          *     paste into the monitored application. Surrounding spaces of the name are removed; a name that is already used
          *     in any letter case is refused. The response carries `Location` and `Cache-Control: no-store`.
          */
@@ -258,9 +259,65 @@ export interface paths {
          * Replace the access key
          * @description Creates a new access key and returns it once (`Cache-Control: no-store`); the old key stops working (C-02).
          *     The event `ProjectKeyRotated` tells `qopt-ingest` to drop its cached digest of the old key. No request body.
+         *     Only the owner of the project and administrators; a member gets 403.
          */
         post: operations["createAccessKey"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List members
+         * @description The people who may open the project, the owner first. Administrators are not listed. Not paged.
+         */
+        get: operations["listMembers"];
+        put?: never;
+        /**
+         * Add a member
+         * @description Gives the account with this e-mail access to the project (ADR 0073). Only the owner of the project and
+         *     administrators; a member gets 403. No active account with the e-mail: 422 on `email`. Adding a person of the
+         *     project again changes nothing.
+         */
+        post: operations["addMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the member's account */
+                userId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member
+         * @description The person loses the project at once; their agent keys for it stop working. Only the owner of the project and
+         *     administrators; a member gets 403. The owner is not a member and cannot be removed: 404.
+         */
+        delete: operations["removeMember"];
         options?: never;
         head?: never;
         patch?: never;
@@ -399,8 +456,7 @@ export interface paths {
         };
         /**
          * List suggestions
-         * @description Suggestions of the project ordered by id (SCR-10). Every filter is optional and exact. An unknown project gives
-         *     an empty page, not 404.
+         * @description Suggestions of the project ordered by id (SCR-10). Every filter is optional and exact.
          */
         get: operations["listSuggestions"];
         put?: never;
@@ -569,7 +625,7 @@ export interface paths {
         };
         /**
          * List verifications
-         * @description Verifications of the project, newest first (SCR-11). An unknown project gives an empty page, not 404.
+         * @description Verifications of the project, newest first (SCR-11).
          */
         get: operations["listVerifications"];
         put?: never;
@@ -1002,8 +1058,8 @@ export interface components {
              *     |---|---|---|
              *     | `UNAUTHENTICATED` | 401 | Not signed in, session ended, or bearer token refused |
              *     | `ACCOUNT_DEACTIVATED` | 403 | The account was deactivated |
-             *     | `FORBIDDEN` | 403 | Role missing, not the own verification, or CSRF token missing |
-             *     | `NOT_FOUND` | 404 | Unknown id, or no such resource yet |
+             *     | `FORBIDDEN` | 403 | Role missing, not the owner of the project, not the own verification, or CSRF token missing |
+             *     | `NOT_FOUND` | 404 | Unknown id, a project the caller may not open, or no such resource yet |
              *     | `METHOD_NOT_ALLOWED` | 405 | Method not supported by the resource |
              *     | `NOT_ACCEPTABLE` | 406 | `Accept` excludes JSON |
              *     | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not `application/json` |
@@ -1250,6 +1306,35 @@ export interface components {
              * @description When the last batch with statements arrived; null before
              */
             lastDataAt?: string | null;
+            /** @description The caller owns the project or is an administrator: may replace the key and choose the members */
+            canManage: boolean;
+        };
+        /** @description A person who may open a project */
+        ProjectMember: {
+            /**
+             * Format: int64
+             * @description Id of the account
+             */
+            userId: number;
+            /** @description Masked name ("D. K."); the own name in clear */
+            displayName: string;
+            /** @description Masked e-mail (`d***@example.org`); the own one in clear */
+            email: string;
+            /** @description Registered the project; cannot be removed */
+            owner: boolean;
+            /**
+             * Format: date-time
+             * @description When the person was added; for the owner, when the project was registered
+             */
+            addedAt: string;
+        };
+        /** @description The person to add to a project */
+        AddMemberRequest: {
+            /**
+             * Format: email
+             * @description E-mail of an existing active account, in any letter case
+             */
+            email: string;
         };
         /** @description A new project */
         RegisterProjectRequest: {
@@ -2405,8 +2490,8 @@ export interface components {
             };
         };
         /**
-         * @description Role missing or CSRF token missing on a state-changing request (code `FORBIDDEN`, SCR-14 ERR-17), or a bearer
-         *     token of a deactivated account (code `ACCOUNT_DEACTIVATED`)
+         * @description Role missing, not the owner of the project, or CSRF token missing on a state-changing request (code `FORBIDDEN`,
+         *     SCR-14 ERR-17), or a bearer token of a deactivated account (code `ACCOUNT_DEACTIVATED`)
          */
         Forbidden: {
             headers: {
@@ -2416,7 +2501,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Unknown id (code `NOT_FOUND`, SCR-14 ERR-18) */
+        /** @description Unknown id, or a project the caller may not open (code `NOT_FOUND`, SCR-14 ERR-18) */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -2878,6 +2963,99 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMember"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    addMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMember"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the member's account */
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     startAnalysis: {
         parameters: {
             query?: never;
@@ -3087,6 +3265,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
@@ -3375,6 +3554,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];

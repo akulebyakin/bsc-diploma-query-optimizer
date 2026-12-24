@@ -33,16 +33,18 @@ describe('can (UX spec 3.3)', () => {
     expect(can(user(role), 'decide')).toBe(expected);
   });
 
-  it('allows registering projects, new access keys and administration only to administrators', () => {
-    for (const action of ['registerProject', 'createAccessKey', 'administer'] as const) {
-      expect(can(user('ADMINISTRATOR'), action)).toBe(true);
-      expect(can(user('DEVELOPER', 'TECH_LEAD', 'DBA'), action)).toBe(false);
-    }
+  it('allows administration only to administrators', () => {
+    expect(can(user('ADMINISTRATOR'), 'administer')).toBe(true);
+    expect(can(user('DEVELOPER', 'TECH_LEAD', 'DBA'), 'administer')).toBe(false);
   });
 
-  it.each<Role>(['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'])('askAssistant: %s -> true', (role) => {
-    expect(can(user(role), 'askAssistant')).toBe(true);
-  });
+  it.each<Role>(['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'])(
+    'askAssistant and registerProject: %s -> true',
+    (role) => {
+      expect(can(user(role), 'askAssistant')).toBe(true);
+      expect(can(user(role), 'registerProject')).toBe(true);
+    },
+  );
 
   it('allows adding database copies only to a DBA', () => {
     expect(can(user('DBA'), 'addSnapshot')).toBe(true);

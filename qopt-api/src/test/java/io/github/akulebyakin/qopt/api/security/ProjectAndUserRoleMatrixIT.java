@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.security;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,8 +60,13 @@ class ProjectAndUserRoleMatrixIT extends AbstractApiIT {
                 new Operation("getLiveIngest", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/live")),
                 new Operation("streamLiveIngest", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/live/stream")
                         .accept(MediaType.TEXT_EVENT_STREAM)),
-                new Operation("createAccessKey", Action.CREATE_ACCESS_KEY,
+                new Operation("createAccessKey", Action.MANAGE_PROJECT,
                         () -> post("/api/v1/projects/" + UNKNOWN + "/access-key").with(SignedIn.csrfToken())),
+                new Operation("listMembers", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/members")),
+                new Operation("addMember", Action.MANAGE_PROJECT, () -> json(
+                        post("/api/v1/projects/" + UNKNOWN + "/members"), "{\"email\":\"x@example.org\"}")),
+                new Operation("removeMember", Action.MANAGE_PROJECT,
+                        () -> delete("/api/v1/projects/" + UNKNOWN + "/members/1").with(SignedIn.csrfToken())),
                 new Operation("listEndpoints", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/endpoints")),
                 new Operation("listSnapshots", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/snapshots")),
                 new Operation("addSnapshot", Action.ADD_SNAPSHOT, () -> json(

@@ -712,3 +712,14 @@ CREATE INDEX agent_key_project_idx ON agent_key (project_id);
 COMMENT ON TABLE agent_key IS
     'Personal key of an AI agent for the MCP endpoint (ADR 0063): one user, one project, READ or VERIFY';
 COMMENT ON COLUMN agent_key.key_sha256 IS 'SHA-256 digest of the key; the key itself is shown once and never stored';
+-- Members of a project besides its owner (V32, ADR 0073)
+CREATE TABLE project_member (
+    project_id       bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    user_id          bigint      NOT NULL REFERENCES user_account (id) ON DELETE CASCADE,
+    added_at         timestamptz NOT NULL DEFAULT now(),
+    added_by_user_id bigint      REFERENCES user_account (id) ON DELETE SET NULL,
+    PRIMARY KEY (project_id, user_id)
+);
+CREATE INDEX project_member_user_idx ON project_member (user_id);
+COMMENT ON TABLE project_member IS
+    'Users who may open a project besides its owner (project.created_by_user_id) and administrators (ADR 0073)';

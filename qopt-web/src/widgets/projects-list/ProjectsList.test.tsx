@@ -33,23 +33,24 @@ describe('ProjectsList (SCR-02, SC1.2)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/projects/2/problems'));
   });
 
-  it('shows "Register project" to an administrator only', async () => {
+  it('lists own projects and those the user is a member of (ADR 0073)', async () => {
+    db.projects[0]!.ownerId = 1;
+    db.projects[0]!.members = [];
+    db.projects[1]!.members = [];
     renderApp('/projects', { as: 'developer@example.org' });
-    await screen.findByRole('table', { name: 'Projects' });
-    expect(screen.queryByRole('button', { name: 'Register project' })).not.toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Projects' });
+    expect(
+      within(table)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Spring PetClinic', 'Billing API']);
   });
 
-  it('shows E-01 with the register action to an administrator when there are no projects', async () => {
-    server.use(http.get(projectsUrl, () => HttpResponse.json([])));
-    renderApp('/admin/projects', { as: 'admin@example.org' });
+  it('shows a new user E-01 with the register action', async () => {
+    db.projects.forEach((p) => (p.members = []));
+    renderApp('/projects', { as: 'developer@example.org' });
     expect(await screen.findByText(E.E01)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Register project' })).toHaveLength(2);
-  });
-
-  it('shows E-02 to other roles when there are no projects', async () => {
-    server.use(http.get(projectsUrl, () => HttpResponse.json([])));
-    renderApp('/projects', { as: 'developer@example.org' });
-    expect(await screen.findByText(E.E02)).toBeInTheDocument();
   });
 
   it('shows ERR-11 when the projects cannot be loaded', async () => {

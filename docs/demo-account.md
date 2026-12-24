@@ -11,7 +11,8 @@ synthetic data set. This page says how to use it and what it can and cannot show
 | Sign-in | https://qopt.kulebiakin.com, button "Sign in" (Keycloak page `qopt-auth.kulebiakin.com`) |
 | E-mail | `demo@qopt.kulebiakin.com` |
 | Password | sent by the owner to each expert privately; it is never written in this repository |
-| Roles | `DEVELOPER`, `TECH_LEAD`, `DBA` (no `ADMINISTRATOR`: no users, no project registration, no keys) |
+| Roles | `DEVELOPER`, `TECH_LEAD`, `DBA` (no `ADMINISTRATOR`: no user management) |
+| Projects | member of the four demo projects below (ADR 0073), not their owner: no new keys, no member changes |
 
 The account is shared. A decision on a suggestion made by one expert is seen by the next one.
 

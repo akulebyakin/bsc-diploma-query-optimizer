@@ -98,9 +98,9 @@ and the action. Y = allowed, - = 403 `FORBIDDEN` (guest: 401 `UNAUTHENTICATED`).
 | CANCEL_OWN_VERIFICATION | Y | Y | Y | - | - | - | as its account |
 | CANCEL_ANY_VERIFICATION | - | Y | - | - | - | - | - |
 | DECIDE | - | Y | - | - | - | - | - |
-| CREATE_ACCESS_KEY | - | - | - | Y | - | - | - |
+| MANAGE_PROJECT (key, members; own project, ADR 0073) | Y | Y | Y | Y | - | - | as its account |
 | ADD_SNAPSHOT | - | - | Y | - | - | - | as its account |
-| REGISTER_PROJECT | - | - | - | Y | - | - | - |
+| REGISTER_PROJECT | Y | Y | Y | Y | - | - | as its account |
 | MANAGE_USERS | - | - | - | Y | - | - | - |
 | START_ANALYSIS | - | - | - | Y | - | - | Y |
 

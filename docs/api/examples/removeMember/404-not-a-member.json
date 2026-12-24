@@ -1,0 +1,11 @@
+{
+  "summary" : "The owner is not a member and cannot be removed",
+  "value" : {
+    "detail" : "no member 1 in project 3",
+    "instance" : "/api/v1/projects/3/members/1",
+    "status" : 404,
+    "title" : "Not Found",
+    "code" : "NOT_FOUND",
+    "reference" : "DBD3-91C0"
+  }
+}

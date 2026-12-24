@@ -13,7 +13,8 @@ import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
  * API with the authorities that may perform it; rights add up, so a user may perform an action when any of their
  * authorities is listed. Controllers name the action with {@link Allowed}; tests iterate this matrix.
  *
- * <p>Ownership rules ("own verifications") are checked by the service of the operation, after this check.
+ * <p>Ownership rules ("own verifications", the owner of a project) are checked by the service of the operation, after
+ * this check. Whether the caller may open the project at all is a separate check of every path (ADR 0073).
  */
 public enum Action {
 
@@ -27,12 +28,17 @@ public enum Action {
     CANCEL_ANY_VERIFICATION(roles(PlatformRole.TECH_LEAD)),
     /** "Accept", "Reject", "Reopen decision" ({@code decide}). */
     DECIDE(roles(PlatformRole.TECH_LEAD)),
-    /** "Create new key" ({@code createAccessKey}). */
-    CREATE_ACCESS_KEY(roles(PlatformRole.ADMINISTRATOR)),
+    /**
+     * "Create new key" and the members of a project ({@code createAccessKey}, {@code addMember},
+     * {@code removeMember}): every role, of the project's owner; an administrator for every project (ADR 0073).
+     */
+    MANAGE_PROJECT(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA,
+            PlatformRole.ADMINISTRATOR)),
     /** "Add database copy" ({@code addSnapshot}). */
     ADD_SNAPSHOT(roles(PlatformRole.DBA)),
-    /** "Register project" ({@code registerProject}). */
-    REGISTER_PROJECT(roles(PlatformRole.ADMINISTRATOR)),
+    /** "Register project" ({@code registerProject}): the caller becomes the owner (ADR 0073). */
+    REGISTER_PROJECT(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA,
+            PlatformRole.ADMINISTRATOR)),
     /** Administration pages ({@code listUsers}, {@code addUser}, {@code PATCH /users/{id}}). */
     MANAGE_USERS(roles(PlatformRole.ADMINISTRATOR)),
     /** The query tuning assistant: every role that may read problems may ask about them (ADR 0046). */

@@ -102,8 +102,18 @@ A script that runs longer than 5 minutes fetches a new token before each call or
 the same token.
 
 ## 5. Roles and what each may call
-Four roles (table `role`, `GET /roles`); a user may have several, and rights add up. There is no project membership:
-every user with a role sees every project. The column "Guest" means no sign-in is needed. This table is generated from
+Four roles (table `role`, `GET /roles`); a user may have several, and rights add up. Every operation on a
+project also needs access to that project ([ADR 0073](../../decisions/0073-project-members.md)):
+
+| Caller | Opens the project | Replaces the key, chooses members |
+|---|---|---|
+| Owner (registered it) | yes | yes |
+| Member | yes | 403 `FORBIDDEN` |
+| ADMINISTRATOR | yes, every project | yes |
+| Any token of `qopt-scripts` | yes, every project | as its account |
+| Anybody else | 404 `NOT_FOUND`, like an unknown id | 404 |
+
+The column "Guest" means no sign-in is needed. This table is generated from
 `x-qopt-roles` of [`openapi.yaml`](../openapi.yaml), which `OpenApiContractIT` compares with the checks in the code;
 `RolesTableTest` keeps this page equal to the contract.
 
@@ -116,12 +126,15 @@ every user with a role sees every project. The column "Guest" means no sign-in i
 | `createAgentKey` | `POST /profile/agent-keys` | - | yes | yes | yes | yes |
 | `revokeAgentKey` | `DELETE /profile/agent-keys/{keyId}` | - | yes | yes | yes | yes |
 | `listProjects` | `GET /projects` | - | yes | yes | yes | yes |
-| `registerProject` | `POST /projects` | - | - | - | - | yes |
+| `registerProject` | `POST /projects` | - | yes | yes | yes | yes |
 | `getProject` | `GET /projects/{projectId}` | - | yes | yes | yes | yes |
 | `getConnection` | `GET /projects/{projectId}/connection` | - | yes | yes | yes | yes |
 | `getLiveIngest` | `GET /projects/{projectId}/live` | - | yes | yes | yes | yes |
 | `streamLiveIngest` | `GET /projects/{projectId}/live/stream` | - | yes | yes | yes | yes |
-| `createAccessKey` | `POST /projects/{projectId}/access-key` | - | - | - | - | yes |
+| `createAccessKey` | `POST /projects/{projectId}/access-key` | - | yes | yes | yes | yes |
+| `listMembers` | `GET /projects/{projectId}/members` | - | yes | yes | yes | yes |
+| `addMember` | `POST /projects/{projectId}/members` | - | yes | yes | yes | yes |
+| `removeMember` | `DELETE /projects/{projectId}/members/{userId}` | - | yes | yes | yes | yes |
 | `startAnalysis` ¹ | `POST /projects/{projectId}/analyses` | - | - | - | - | yes |
 | `getLatestAnalysis` | `GET /projects/{projectId}/analyses/latest` | - | yes | yes | yes | yes |
 | `listEndpoints` | `GET /projects/{projectId}/endpoints` | - | yes | yes | yes | yes |
@@ -171,10 +184,10 @@ Rules beyond the role:
 | Status | Code | When | What the client does |
 |---|---|---|---|
 | 401 | `UNAUTHENTICATED` | No cookie or session ended; bearer token missing, expired, badly signed or of another client | Browser: open the sign-in page. Script: get a new token, then retry once |
-| 403 | `FORBIDDEN` | Role missing, not the own verification, or CSRF token missing on POST/PATCH | Do not retry; show "not allowed" or ask an administrator for the role. For a CSRF failure, read the `XSRF-TOKEN` cookie again |
+| 403 | `FORBIDDEN` | Role missing, not the owner of the project, not the own verification, or CSRF token missing on POST/PATCH | Do not retry; show "not allowed" or ask an administrator for the role. For a CSRF failure, read the `XSRF-TOKEN` cookie again |
 | 403 | `ACCOUNT_DEACTIVATED` | Bearer token of a deactivated account | Stop; an administrator must reactivate the account (not possible in the API yet) |
 
-Examples: [401](../examples/getProject/401-not-signed-in.json), [403](../examples/createAccessKey/403-role-missing.json).
+Examples: [401](../examples/getProject/401-not-signed-in.json), [403](../examples/createAccessKey/403-not-the-owner.json).
 All codes: [Errors](../reference/errors.md).
 
 ## 7. Security warnings

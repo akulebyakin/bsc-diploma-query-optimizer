@@ -32,6 +32,7 @@ import io.github.akulebyakin.qopt.api.error.ProblemFactory;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemFilter;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
+import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.observability.TraceReferences;
@@ -72,6 +73,7 @@ public class ConversationService {
     private final Map<String, AssistantTool> tools = new LinkedHashMap<>();
     private final AssistantMetrics metrics;
     private final ProblemService problems;
+    private final ProjectAccess access;
     private final CurrentUser currentUser;
     private final ObjectProvider<Tracer> tracer;
     private final JsonMapper json;
@@ -80,8 +82,8 @@ public class ConversationService {
     @SuppressWarnings("java:S107") // the collaborators of one use case; a parameter object would only hide them
     public ConversationService(AssistantProperties properties, ConversationStore store, UsageLimits limits,
             InputGuard guard, PromptLibrary prompts, AssistantModels models, List<AssistantTool> tools,
-            AssistantMetrics metrics, ProblemService problems, CurrentUser currentUser, ObjectProvider<Tracer> tracer,
-            JsonMapper json, Clock clock) {
+            AssistantMetrics metrics, ProblemService problems, ProjectAccess access, CurrentUser currentUser,
+            ObjectProvider<Tracer> tracer, JsonMapper json, Clock clock) {
         this.properties = properties;
         this.store = store;
         this.limits = limits;
@@ -91,6 +93,7 @@ public class ConversationService {
         tools.forEach(t -> this.tools.put(t.name(), t));
         this.metrics = metrics;
         this.problems = problems;
+        this.access = access;
         this.currentUser = currentUser;
         this.tracer = tracer;
         this.json = json;
@@ -127,7 +130,8 @@ public class ConversationService {
         return view(conversation);
     }
 
-    /** @throws ApiException {@code NOT_FOUND} when the conversation expired, never existed or is someone else's */
+    /** @throws ApiException {@code NOT_FOUND} when the conversation expired, never existed, is someone else's or is about
+     *                      a project the user may no longer open */
     public AssistantViews.Conversation get(String conversationId) {
         requireEnabled();
         return view(owned(conversationId));
@@ -385,7 +389,8 @@ public class ConversationService {
         } catch (DataAccessException e) {
             throw storeUnavailable(e);
         }
-        return found.filter(c -> c.userId() == user)
+        // the user may have been removed from the project since (ADR 0073)
+        return found.filter(c -> c.userId() == user && access.mayOpen(c.projectId()))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "no conversation " + conversationId));
     }
 

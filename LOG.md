@@ -2234,6 +2234,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `pom.xml`, `qopt-*/pom.xml`, `qopt-api/src/main/java/.../error/ProblemInstanceConfig.java`, `.github/dependabot.yml`.
 - Next: check the next nightly run.
 
+## 2026-12-24 - coding role (project members)
+- Done: a project is visible only to its owner, members and administrators, in the list, every API path, agent keys and
+  the assistant (ADR 0073). Every role registers projects; the owner manages members and the key. The demo account stays
+  a member of the demo projects.
+- Files: `V32__project_members.sql`, `qopt-api/.../project/`, `qopt-web/src/pages/settings/MembersPage.tsx`,
+  `docs/api/`, `docs/database/`, `docs/ux/ux-specification.md`.
+- Next: after the deployment add members to projects of other accounts; decide on e-mail verification at sign-up.
+
 ## 2026-12-23 - coding role (nightly scans)
 - Done: the nightly run after the Spring Boot update passes except two scans. Licence names of allowed licences and the
   module `qopt-scenario` added. Accepted until 2027-02-28, no free fix exists: 3 CVEs in the HTTP client inside

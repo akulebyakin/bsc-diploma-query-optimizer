@@ -112,7 +112,7 @@ class VerificationApiIT extends AbstractApiIT {
         long older = fixtures.snapshot(project, null);
 
         assertStatementCount(mvc, statements, get("/api/v1/suggestions/{id}/verification-options",
-                suggestion.recommendationId()).with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 6)
+                suggestion.recommendationId()).with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 7)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workloads[0].id").value("GET /owners|24h"))
                 .andExpect(jsonPath("$.workloads[0].label").value("Recorded requests of GET /owners, last 24 hours"))
@@ -314,7 +314,7 @@ class VerificationApiIT extends AbstractApiIT {
                 String.class, id)).isEqualTo("0.000");
 
         assertStatementCount(mvc, statements, get("/api/v1/verifications/{id}", id)
-                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 2)
+                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 3)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.status").value("QUEUED"))
@@ -375,9 +375,7 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(status().isUnprocessableContent());
         mvc.perform(get("/api/v1/projects/{id}/verifications", Long.MAX_VALUE)
                         .with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(0))
-                .andExpect(jsonPath("$.page.totalElements").value(0));
+                .andExpect(status().isNotFound());
     }
 
     private long count(MockHttpServletRequestBuilder request) throws Exception {
@@ -477,7 +475,7 @@ class VerificationApiIT extends AbstractApiIT {
         assertThat(caches.getCache(CacheConfig.RECORDED_REQUESTS).get(suggestion.recommendationId())).isNotNull();
 
         assertStatementCount(mvc, statements, get("/api/v1/verifications/{id}/result", id)
-                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 10) // 9 + further problems (ADR 0034)
+                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 11) // further problems (ADR 0034), membership (ADR 0073)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verification.status").value("DONE"))
                 .andExpect(jsonPath("$.verification.verdict").value("IMPROVES"))

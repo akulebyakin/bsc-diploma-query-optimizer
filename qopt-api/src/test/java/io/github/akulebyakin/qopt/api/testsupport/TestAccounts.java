@@ -33,6 +33,11 @@ public final class TestAccounts {
         return id;
     }
 
+    /** A new active account that is a member of no project, like a person who has just signed up. */
+    public static long outsider(String fullName, PlatformRole... roles) {
+        return create(ApiDatabase.OUTSIDER + UUID.randomUUID() + "@example.org", fullName, roles);
+    }
+
     /** Actor ids of the audit rows of one table row, oldest first. */
     public static List<Long> auditActors(String table, Object primaryKey) {
         return ApiDatabase.adminJdbc().queryForList(

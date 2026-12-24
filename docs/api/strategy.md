@@ -12,7 +12,7 @@ Epic: #199.
 | Operator of a monitored application | Connecting the collector to the ingest endpoint | [Ingest API](reference/ingest.openapi.yaml), [Tutorial](guides/tutorial-verify-a-suggestion.md) step 2 |
 | Reviewer of the diploma | Completeness, accuracy, method | This page, [README](README.md) |
 
-Documented: the REST API of `qopt-api` under `/api/v1` (40 operations), the ingest endpoint of `qopt-ingest` and the
+Documented: the REST API of `qopt-api` under `/api/v1` (48 operations), the ingest endpoint of `qopt-ingest` and the
 Kafka events between the services (cross-service contracts). Not documented as API: Actuator endpoints (management
 port, not routed publicly, ADR 0023), Keycloak's own endpoints (referenced, not repeated).
 
@@ -118,5 +118,4 @@ flowchart LR
 | Site fonts | Redoc pages load web fonts from a CDN; offline they fall back to system fonts |
 | `npm audit` of `docs/api` | findings only in development tools (esbuild, mermaid-cli automation, katex in mermaid; pages do not render math); Dependabot proposes updates |
 | Stated limitations | `Verification.step` 4 for DONE else null; `run`, `secondsLeft` null; `workloadId` checked, not stored (`VerificationResult.workload` null); `CurrentUser.lastProjectId` null |
-| Inconsistency kept | `listSuggestions`, `listVerifications` answer an unknown project with an empty page; other project operations 404 |
 | Example data | produced by the real service on synthetic demo data (`docs/database/test-data.md`) |

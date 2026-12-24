@@ -19,7 +19,7 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 
 ## 2. Structure and normalization (third normal form)
 
-38 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
+44 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
 
 | Block | Tables | Purpose |
 |---|---|---|
@@ -38,7 +38,7 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 | Type | Examples |
 |---|---|
 | One-to-many | project → batches, statements, problems; recommendation → verifications; verification → measurements |
-| Many-to-many (link table) | users ↔ roles (`user_role`); problems ↔ analysis runs (`problem_detection`, with the load of that run); recommendation ↔ further problems (`recommendation_problem`) |
+| Many-to-many (link table) | users ↔ roles (`user_role`); users ↔ projects (`project_member`); problems ↔ analysis runs (`problem_detection`, with the load of that run); recommendation ↔ further problems (`recommendation_problem`) |
 | One-to-one | `verification_run` → `verification_verdict`; `problem_detection` → `n_plus_one_evidence` / `full_scan_evidence`; `recommendation` → one subtype table (PK is also FK) |
 | Optional (nullable FK) | statement → endpoint, code location; problem → endpoint; actions → user (`ON DELETE SET NULL`) |
 | Self-describing | `recommendation_status_transition` relates `recommendation_status` to itself |

@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type ConnectionStatus, type ProjectSummary, type RegisteredProject } from '@/shared/api';
+import {
+  api,
+  type ConnectionStatus,
+  type ProjectMember,
+  type ProjectSummary,
+  type RegisteredProject,
+} from '@/shared/api';
 
 export const projectKeys = {
   all: ['projects'] as const,
   one: (id: number) => ['projects', id] as const,
   connection: (id: number) => ['projects', id, 'connection'] as const,
   live: (id: number) => ['projects', id, 'live'] as const,
+  members: (id: number) => ['projects', id, 'members'] as const,
 };
 
 export function useProjects() {
@@ -48,5 +55,31 @@ export function useCreateAccessKey(id: number) {
   return useMutation({
     mutationFn: () => api.post<RegisteredProject>(`/projects/${id}/access-key`),
     onSuccess: () => client.invalidateQueries({ queryKey: projectKeys.connection(id) }),
+  });
+}
+
+/** Who may open the project (ADR 0073); the owner comes first. */
+export function useMembers(id: number) {
+  return useQuery({
+    queryKey: projectKeys.members(id),
+    queryFn: ({ signal }) => api.get<ProjectMember[]>(`/projects/${id}/members`, { signal }),
+    meta: { inlineErrors: true },
+  });
+}
+
+export function useAddMember(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) => api.post<ProjectMember>(`/projects/${id}/members`, { email }),
+    meta: { handlesErrors: true },
+    onSuccess: () => client.invalidateQueries({ queryKey: projectKeys.members(id) }),
+  });
+}
+
+export function useRemoveMember(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) => api.delete(`/projects/${id}/members/${userId}`),
+    onSettled: () => client.invalidateQueries({ queryKey: projectKeys.members(id) }),
   });
 }

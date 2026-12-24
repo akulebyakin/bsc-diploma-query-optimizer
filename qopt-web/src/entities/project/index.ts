@@ -1,10 +1,13 @@
 export {
   projectKeys,
+  useAddMember,
   useConnection,
   useCreateAccessKey,
+  useMembers,
   useProject,
   useProjects,
   useRegisterProject,
+  useRemoveMember,
 } from './api/projects';
 export {
   BACKOFF_MAX_MS,

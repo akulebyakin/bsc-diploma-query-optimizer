@@ -36,9 +36,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class SuggestionsApiIT extends AbstractApiIT {
 
     static final ProblemFixtures FIXTURES = new ProblemFixtures();
-    // plus one for the further problems of the suggestions (ADR 0034)
-    static final int LIST_STATEMENTS = 5;
-    static final int DETAIL_STATEMENTS = 6;
+    // plus one for the further problems of the suggestions (ADR 0034) and one for the membership (ADR 0073)
+    static final int LIST_STATEMENTS = 6;
+    static final int DETAIL_STATEMENTS = 7;
 
     static long viewerId;
     static long leadId;
@@ -131,10 +131,8 @@ class SuggestionsApiIT extends AbstractApiIT {
     }
 
     @Test
-    void unknownProjectHasNoSuggestions() throws Exception {
-        mvc.perform(list(Long.MAX_VALUE))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", hasSize(0)));
+    void anUnknownProjectIsNotFound() throws Exception {
+        mvc.perform(list(Long.MAX_VALUE)).andExpect(status().isNotFound());
     }
 
     @Test

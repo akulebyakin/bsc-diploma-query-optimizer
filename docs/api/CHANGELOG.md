@@ -7,8 +7,15 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 ### Changed
 - `VerificationResult.cvLimit`: above it a verdict needs a clear effect, the interval below 0.8 or above 1.25 (ADR 0070).
   Only the meaning; no field changes.
+- Projects are open to their owner, members and administrators only (ADR 0073): `listProjects` returns those, and every
+  operation on another project or its problems, suggestions and verifications answers 404. `listSuggestions` and
+  `listVerifications` answer 404 for an unknown project instead of an empty page.
+- `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
+  `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
+  `ProjectSummary.canManage`.
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
   project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent

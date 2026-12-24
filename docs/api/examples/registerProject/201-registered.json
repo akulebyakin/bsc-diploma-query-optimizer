@@ -9,7 +9,8 @@
       "registeredAt" : "2026-11-27T09:13:22.490499Z",
       "hasSnapshot" : false,
       "connection" : "WAITING",
-      "lastDataAt" : null
+      "lastDataAt" : null,
+      "canManage" : true
     },
     "accessKey" : "EXAMPLE-not-a-real-access-key-0000000000000",
     "settings" : [ "qopt.enabled=true", "qopt.token=EXAMPLE-not-a-real-access-key-0000000000000", "qopt.collector-url=<platform address>", "qopt.app-packages=<base package of your application>" ]

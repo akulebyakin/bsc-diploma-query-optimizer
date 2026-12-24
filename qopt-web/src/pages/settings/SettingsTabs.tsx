@@ -8,6 +8,7 @@ export function SettingsTabs({ projectId }: { projectId: number }) {
       tabs={[
         { to: paths.connection(projectId), label: 'Connection' },
         { to: paths.snapshots(projectId), label: 'Database copies' },
+        { to: paths.members(projectId), label: 'Members' },
       ]}
     />
   );

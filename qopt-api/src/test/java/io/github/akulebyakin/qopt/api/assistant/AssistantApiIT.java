@@ -127,6 +127,23 @@ class AssistantApiIT {
         return JSON.writeValueAsString(java.util.Map.of("text", text));
     }
 
+    /** ADR 0073: a conversation is closed with the project it is about. */
+    @Test
+    void aRemovedMemberLosesTheConversation() throws Exception {
+        String conversation = conversation(null);
+        mvc.perform(get("/api/v1/assistant/conversations/" + conversation).with(asDeveloper()))
+                .andExpect(status().isOk());
+        var db = io.github.akulebyakin.qopt.api.testsupport.ApiDatabase.adminJdbc();
+        db.update("DELETE FROM project_member WHERE project_id = ? AND user_id = ?", project.id(), developer);
+        try {
+            mvc.perform(get("/api/v1/assistant/conversations/" + conversation).with(asDeveloper()))
+                    .andExpect(status().isNotFound());
+            send(conversation, text("Which problems are open?"), 404);
+        } finally {
+            db.update("INSERT INTO project_member (project_id, user_id) VALUES (?, ?)", project.id(), developer);
+        }
+    }
+
     @Test
     void showsItsSettingsToEveryRoleAndNotToGuests() throws Exception {
         for (PlatformRole role : PlatformRole.values()) {

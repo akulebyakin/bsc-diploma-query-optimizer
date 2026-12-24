@@ -13,6 +13,7 @@ import io.github.akulebyakin.qopt.api.agent.persistence.AgentKeyRepository;
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
 import io.github.akulebyakin.qopt.api.error.ProblemFactory;
+import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
@@ -25,7 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Personal agent keys (ADR 0063): a signed-in user creates, lists and revokes keys of the own account; the MCP endpoint
  * accepts a key with {@link #authenticate}. A key reads one project and lives {@link #LIFETIME}; its owner's roles are
- * read again at every request, so a removed role or a deactivated account takes effect at once.
+ * and project access are read again at every request, so a removed role or membership or a deactivated account takes
+ * effect at once.
  */
 @Service
 public class AgentKeyService {
@@ -38,11 +40,13 @@ public class AgentKeyService {
     private static final Logger log = LoggerFactory.getLogger(AgentKeyService.class);
 
     private final AgentKeyRepository keys;
+    private final ProjectAccess access;
     private final CurrentUser currentUser;
     private final Clock clock;
 
-    public AgentKeyService(AgentKeyRepository keys, CurrentUser currentUser, Clock clock) {
+    public AgentKeyService(AgentKeyRepository keys, ProjectAccess access, CurrentUser currentUser, Clock clock) {
         this.keys = keys;
+        this.access = access;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -59,12 +63,13 @@ public class AgentKeyService {
     /**
      * Creates a key of the signed-in user for one project and returns it once (operation {@code createAgentKey}).
      *
-     * @throws ApiException {@code VALIDATION_FAILED} on {@code projectId} for an unknown project
+     * @throws ApiException {@code VALIDATION_FAILED} on {@code projectId} for an unknown project and
+     *                      for one the user may not open (ADR 0073)
      */
     @Transactional
     public NewAgentKey create(String name, long projectId, AgentScope scope) {
         long userId = userId();
-        String projectName = keys.projectName(projectId).orElseThrow(() -> new ApiException(
+        String projectName = keys.projectName(projectId).filter(found -> access.mayOpen(projectId)).orElseThrow(() -> new ApiException(
                 ErrorCode.VALIDATION_FAILED, null, Map.of(ProblemFactory.FIELD_ERRORS,
                 List.of(new ProblemFactory.FieldErrorItem("projectId", FieldErrorCode.OUT_OF_RANGE)))));
         String key = AgentKeys.generate();
@@ -94,7 +99,7 @@ public class AgentKeyService {
 
     /**
      * The caller of a key: empty for an unknown, revoked or expired key, and for an owner without an active account or
-     * without any role. Records the use at most once a minute.
+     * without any role or without access to the project. Records the use at most once a minute.
      */
     @Transactional
     public Optional<AgentPrincipal> authenticate(String key) {
@@ -115,6 +120,11 @@ public class AgentKeyService {
         if (roles.isEmpty()) {
             log.info("Agent key {} refused: owner {} is deactivated or has no role", entity.getId(),
                     entity.getUserId());
+            return Optional.empty();
+        }
+        if (!access.mayOpen(entity.getProjectId(), entity.getUserId(), roles.contains(PlatformRole.ADMINISTRATOR))) {
+            log.info("Agent key {} refused: owner {} may not open project {}", entity.getId(), entity.getUserId(),
+                    entity.getProjectId());
             return Optional.empty();
         }
         if (entity.getLastUsedAt() == null || entity.getLastUsedAt().plus(USE_RESOLUTION).isBefore(now)) {
