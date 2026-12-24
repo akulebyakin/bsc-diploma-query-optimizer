@@ -213,6 +213,9 @@ services:
       retries: 30
       start_period: 60s
     labels:
+      # Compose does not notice changed theme files; a new value makes the next deployment recreate the container.
+      # Raise it with every change in deploy/keycloak/themes.
+      qopt.theme-version: "2"
       traefik.enable: "true"
       # Coolify puts every service on its own network (named after the resource UUID) and connects its proxy only
       # to that one; without this label Traefik may pick the address of another network and time out (seen on the
