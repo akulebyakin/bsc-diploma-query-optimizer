@@ -2239,8 +2239,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   own texts for the password errors of the sign-up form. `check-realm.sh` had failed since ADR 0067 (the e-mail
   became the user name); fixed, 86/86 passed.
 - Files: `deploy/keycloak/`, `scripts/`, `qopt-api` (`AddUserRequest`), `qopt-web` (add user), `docs/`.
-- Production: the realm policy was changed in the admin console. The new texts did not appear after the deployment,
-  because Compose kept the old Keycloak container; label `qopt.theme-version` in `deploy/compose.prod.yml` recreates it.
+- Production: the realm policy was changed in the admin console. The new texts are not shown there: the Coolify
+  resource is still pinned to `b49f7d8` (entry of 2026-12-07), so no later change in `deploy/` reaches the server. The
+  label `qopt.theme-version` of pull request 356 rested on a wrong guess (an old container) and has no effect.
+- Open question: set the resource back to `HEAD`? The owner decides.
 
 ## 2026-12-23 - coding role (nightly scans)
 - Done: the nightly run after the Spring Boot update passes except two scans. Licence names of allowed licences and the
