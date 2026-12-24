@@ -423,6 +423,26 @@ class ConversationServiceTest {
     }
 
     @Test
+    void theLastRoundAsksForTheAnswerAndTheRequestIsNotStored() {
+        properties = properties(true, 2, 10);
+        // like Gemini in production: calls a tool until it is told that there are no more
+        primary = new ScriptedLlmClient("primary-model", messages ->
+                ConversationService.LAST_ROUND.equals(messages.getLast().content())
+                        ? new Completion("primary-model", "from the data read", List.of(), 1, 1)
+                        : new Completion("primary-model", null, List.of(new ToolCall("c", "list_problems", "{}")), 1,
+                                1));
+        ConversationService service = service();
+        String id = service.create(PROJECT, null).id();
+        AssistantViews.Message answer = service.send(id, text("explain")).answer();
+        assertThat(answer.text()).isEqualTo("from the data read");
+        assertThat(answer.sources().fallbackUsed()).isFalse();
+        assertThat(fallback.requests()).isEmpty();
+        assertThat(primary.requests().get(0)).noneMatch(m -> ConversationService.LAST_ROUND.equals(m.content()));
+        assertThat(service.get(id).messages()).extracting(AssistantViews.Message::text)
+                .containsExactly("explain", "from the data read");
+    }
+
+    @Test
     void conversationsAreVisibleToTheirOwnerOnlyAndNotWhileDisabled() {
         ConversationService service = service();
         String id = service.create(PROJECT, null).id();

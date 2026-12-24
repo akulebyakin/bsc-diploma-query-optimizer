@@ -149,7 +149,11 @@ the variation of the runs was acceptable, and what changed in the execution plan
 
 The model receives six tools in the OpenAI `tools` format. The names, descriptions and JSON schemas are in the tool
 classes (`qopt-api/.../assistant/service/tool/*Tool.java`); 02-architecture.md lists them. In the last of at most
-`QOPT_ASSISTANT_MAX_TOOL_ROUNDS` (default 4) rounds, no tools are offered, so the model must answer.
+`QOPT_ASSISTANT_MAX_TOOL_ROUNDS` (default 4) rounds, no tools are offered and a last user
+message, never stored or shown, asks for the answer (`ConversationService.LAST_ROUND`):
+
+> No more data can be read for this answer. Answer the question now, from the data read above. If something is
+> missing, say so in one sentence.
 
 ## Tool result envelope
 

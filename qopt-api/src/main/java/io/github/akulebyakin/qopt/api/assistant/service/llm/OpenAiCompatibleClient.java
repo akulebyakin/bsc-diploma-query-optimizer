@@ -114,7 +114,7 @@ public class OpenAiCompatibleClient implements LlmClient {
                     ObjectNode function = call.putObject("function");
                     function.put("name", c.name());
                     function.put("arguments", c.arguments());
-                    if (c.extraContent() != null) {
+                    if (c.extraContent() != null && endpoint.toString().equals(c.extraOrigin())) {
                         call.set("extra_content", json.readTree(c.extraContent()));
                     }
                 }
@@ -162,16 +162,24 @@ public class OpenAiCompatibleClient implements LlmClient {
             String arguments = function.path("arguments").isString() ? function.path("arguments").asString() : "{}";
             JsonNode extra = call.path("extra_content");
             calls.add(new ToolCall(call.path("id").asString("call-" + calls.size()), function.path("name").asString(),
-                    arguments, extra.isObject() ? extra.toString() : null));
+                    arguments, extra.isObject() ? extra.toString() : null,
+                    extra.isObject() ? endpoint.toString() : null));
         }
         String content = message.path("content").isString() ? message.path("content").asString() : null;
         if (calls.isEmpty() && (content == null || content.isBlank())) {
-            throw new LlmException(LlmException.Kind.INVALID_RESPONSE, "the response has neither text nor tool calls");
+            throw new LlmException(LlmException.Kind.INVALID_RESPONSE, "the response has neither text nor "
+                    + "tool calls, finish_reason=" + finishReason(root));
         }
         JsonNode usage = root.path("usage");
         String model = root.path("model").isString() ? root.path("model").asString() : settings.model();
         return new Completion(model, content, calls, usage.path("prompt_tokens").asLong(0),
                 usage.path("completion_tokens").asLong(0));
+    }
+
+    /** Why the model stopped, for the log; a short word of the provider (for example "length"), never the answer. */
+    private static String finishReason(JsonNode root) {
+        String reason = root.path("choices").path(0).path("finish_reason").asString("none");
+        return reason.substring(0, Math.min(reason.length(), 60));
     }
 
     /** The provider's error type or code only; the message could echo the request. */
