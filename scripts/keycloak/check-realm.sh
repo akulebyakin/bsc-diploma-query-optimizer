@@ -137,7 +137,7 @@ api() { curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/admin/realms/qo
 REALM="$(api "")"
 r() { jq -r "$1" <<<"$REALM"; }
 expect "passwordPolicy" "$(r .passwordPolicy)" \
-  "length(12) and notUsername and passwordHistory(3) and hashAlgorithm(argon2)"
+  "length(7) and regexPattern(.*[A-Za-z].*) and specialChars(1) and notUsername and passwordHistory(3) and hashAlgorithm(argon2)"
 expect "bruteForceProtected" "$(r .bruteForceProtected)" "true"
 expect "bruteForceStrategy" "$(r .bruteForceStrategy)" "MULTIPLE"
 expect "failureFactor" "$(r .failureFactor)" "5"
@@ -190,8 +190,9 @@ check_secret grafana "$GRAFANA_CLIENT_SECRET"
 expect "no users in the realm after import (service accounts excluded)" "$(api /users/count)" "0"
 
 echo "== Password policy, hashing and lockout on a throwaway user"
-USERNAME="policy-check"
+# registrationEmailAsUsername: the e-mail is the user name
 EMAIL="policy-check@example.invalid"
+USERNAME="$EMAIL"
 curl -fsS -o /dev/null -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   "$BASE/admin/realms/qopt/users" \
   -d "{\"username\":\"$USERNAME\",\"email\":\"$EMAIL\",\"firstName\":\"Policy\",\"lastName\":\"Check\",\"enabled\":true}"
@@ -201,10 +202,13 @@ set_password() { # set_password <password> -> HTTP status
     -H 'Content-Type: application/json' "$BASE/admin/realms/qopt/users/$USER_ID/reset-password" \
     -d "$(jq -n --arg v "$1" '{type:"password",temporary:false,value:$v}')"
 }
-expect "11-character password refused" "$(set_password 'Abcdefgh1!x')" "400"
-expect "password equal to the user name refused" "$(set_password 'policy-check')" "400"
+expect "6-character password refused" "$(set_password 'Abcde!')" "400"
+expect "password without a symbol refused" "$(set_password 'Abcdefgh1')" "400"
+expect "password without a Latin letter refused" "$(set_password '1234567!')" "400"
+expect "7 characters with a Latin letter and a symbol accepted" "$(set_password 'abcdef!')" "204"
+expect "password equal to the user name refused" "$(set_password "$USERNAME")" "400"
 GOOD_PASSWORD="Pw-$(openssl rand -hex 8)"
-expect "12+ character password accepted" "$(set_password "$GOOD_PASSWORD")" "204"
+expect "long password accepted" "$(set_password "$GOOD_PASSWORD")" "204"
 expect "reusing the current password refused (history)" "$(set_password "$GOOD_PASSWORD")" "400"
 ALGORITHM="$(api "/users/$USER_ID/credentials" | jq -r '.[] | select(.type=="password") | .credentialData' \
   | jq -r .algorithm)"

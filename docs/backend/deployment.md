@@ -290,7 +290,7 @@ Owner's accounts needed. Secrets: `openssl rand -hex 32`, kept only in Coolify o
 ### 11.3 First administrator
 
 - **Platform.** Before the first start set `QOPT_ADMIN_USER` (e-mail) and `QOPT_ADMIN_PASSWORD` (temporary, at least
-  12 characters, not the user name). When no active `ADMINISTRATOR` exists, `qopt-api` creates the Keycloak user via
+  7 characters with a Latin letter and a symbol, not the user name). When no active `ADMINISTRATOR` exists, `qopt-api` creates the Keycloak user via
   client `qopt-api-admin` and the platform account (`AdminBootstrap`). Sign in once and set a new password, then
   delete `QOPT_ADMIN_PASSWORD` from Coolify.
 - **Keycloak `master`.** `KC_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD` create a temporary admin. Sign in to

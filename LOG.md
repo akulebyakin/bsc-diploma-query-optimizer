@@ -2234,6 +2234,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `pom.xml`, `qopt-*/pom.xml`, `qopt-api/src/main/java/.../error/ProblemInstanceConfig.java`, `.github/dependabot.yml`.
 - Next: check the next nightly run.
 
+## 2026-12-24 - coding role (simpler password policy)
+- Done: passwords need 7 characters, a Latin letter and a symbol instead of 12 characters (ADR 0072, owner's decision);
+  own texts for the password errors of the sign-up form. `check-realm.sh` had failed since ADR 0067 (the e-mail
+  became the user name); fixed, 86/86 passed.
+- Files: `deploy/keycloak/`, `scripts/`, `qopt-api` (`AddUserRequest`), `qopt-web` (add user), `docs/`.
+- Production: the realm policy was changed in the admin console. The new texts did not appear after the deployment,
+  because Compose kept the old Keycloak container; label `qopt.theme-version` in `deploy/compose.prod.yml` recreates it.
+
 ## 2026-12-24 - coding role (project members)
 - Done: a project is visible only to its owner, members and administrators, in the list, every API path, agent keys and
   the assistant (ADR 0073). Every role registers projects; the owner manages members and the key. The demo account stays

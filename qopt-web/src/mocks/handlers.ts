@@ -1268,7 +1268,7 @@ export const handlers = [
     const body = (await request.json()) as AddUserRequest;
     if (db.users.some((u) => u.email.toLowerCase() === body.email.trim().toLowerCase()))
       return problem(409, { code: 'EMAIL_TAKEN' });
-    if (!body.roles.length || body.temporaryPassword.length < 12 || !body.fullName.trim())
+    if (!body.roles.length || body.temporaryPassword.length < 7 || !body.fullName.trim())
       return problem(422, { code: 'VALIDATION_FAILED' });
     const user: MockUser = {
       id: nextId(),

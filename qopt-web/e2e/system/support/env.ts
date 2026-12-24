@@ -15,7 +15,7 @@ export const systemEnv = {
   snapshotFile: process.env.QOPT_SYSTEM_SNAPSHOT ?? '',
 } as const;
 
-/** A password that satisfies the realm policy (12 characters, not the user name, not one of the last three). */
+/** A password that satisfies the realm policy (7 characters, a Latin letter, a symbol, not the user name, not one of the last three). */
 export function newPassword(): string {
   const random = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =>
     b.toString(16).padStart(2, '0'),

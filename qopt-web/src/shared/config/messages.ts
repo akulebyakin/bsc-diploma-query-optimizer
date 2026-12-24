@@ -17,7 +17,7 @@ export const V = {
   V12: 'This file is not a pg_dump custom-format file. Create it with pg_dump -Fc and try again.',
   V13: "Enter the user's full name.",
   V14: 'Select at least one role.',
-  V15: 'Use at least 12 characters.',
+  V15: 'Use at least 7 characters with a Latin letter and a symbol.',
   V16: (name: string) =>
     `There is no file named ${name} in the folder for database copies. Copy the file there first.`,
   V17: 'No active account has this e-mail address. The person must sign up first.',

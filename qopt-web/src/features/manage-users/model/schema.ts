@@ -7,7 +7,12 @@ export const addUserSchema = z.object({
   email: emailField(V.V01_USER),
   fullName: z.string().trim().min(1, V.V13).max(200, V.V13),
   roles: z.array(z.enum(['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'])).min(1, V.V14),
-  temporaryPassword: z.string().min(12, V.V15),
+  // the realm's password policy (ADR 0072); a symbol is anything but a letter or a digit, as in Keycloak
+  temporaryPassword: z
+    .string()
+    .min(7, V.V15)
+    .regex(/[A-Za-z]/, V.V15)
+    .regex(/[^\p{L}\p{Nd}]/u, V.V15),
 });
 
 export type AddUserValues = z.infer<typeof addUserSchema>;

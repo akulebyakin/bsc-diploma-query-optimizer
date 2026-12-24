@@ -3335,7 +3335,7 @@ components:
           items: { $ref: '#/components/schemas/Role' }
         temporaryPassword:
           type: string
-          minLength: 12
+          minLength: 7
           writeOnly: true
           description: First password, sent only to Keycloak, which asks for a new one at the first sign-in
 

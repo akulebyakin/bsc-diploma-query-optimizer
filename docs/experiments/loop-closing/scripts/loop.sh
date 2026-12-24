@@ -122,7 +122,7 @@ case $case in
       --data-urlencode "password=$(cat "$work/admin-password" 2>/dev/null || echo "$QOPT_ADMIN_PASSWORD")")
     if grep -q 'login-update-password' <<< "$page"; then
       # the first administrator's password is temporary: set a new random one, kept in $work (git-ignored)
-      openssl rand -hex 16 > "$work/admin-password"; chmod 600 "$work/admin-password"
+      echo "Loop-$(openssl rand -hex 16)" > "$work/admin-password"; chmod 600 "$work/admin-password"
       action=$(grep -o 'action="[^"]*"' <<< "$page" | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
       curl -s -o /dev/null -c "$jar" -b "$jar" -L "$action" --data-urlencode "password-new=$(cat "$work/admin-password")" \
         --data-urlencode "password-confirm=$(cat "$work/admin-password")"
@@ -131,7 +131,7 @@ case $case in
     xsrf=$(awk '$6 == "XSRF-TOKEN" {print $7}' "$jar")
     status=$(curl -s -o /dev/null -w '%{http_code}' -c "$jar" -b "$jar" -X POST http://localhost:8088/api/v1/users \
       -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $xsrf" \
-      --data "{\"email\":\"$runner\",\"fullName\":\"Loop Runner\",\"roles\":[\"DEVELOPER\",\"TECH_LEAD\",\"DBA\",\"ADMINISTRATOR\"],\"temporaryPassword\":\"$(openssl rand -hex 16)\"}")
+      --data "{\"email\":\"$runner\",\"fullName\":\"Loop Runner\",\"roles\":[\"DEVELOPER\",\"TECH_LEAD\",\"DBA\",\"ADMINISTRATOR\"],\"temporaryPassword\":\"Loop-$(openssl rand -hex 16)\"}")
     log "POST /users as the administrator: $status"
     [[ $status == 201 || $status == 409 ]] || exit 1
     "$here/platform.sh" restart-api "$runner"
