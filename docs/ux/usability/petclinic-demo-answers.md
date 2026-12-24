@@ -23,6 +23,19 @@ Packages below are under `org.springframework.samples.petclinic`.
 | `OPEN_SESSION_IN_VIEW` | all | `application.properties` | `spring.jpa.open-in-view=false` is missing |
 | `DUPLICATE_INDEX` | - | `demo/migrations/V5__report_indexes.sql` | `idx_visits_pet` repeats `idx_visits_pet_id` |
 
+## Expected answers per task
+
+Tasks: the participant's report (Google Doc) and [`tester-guide.md`](tester-guide.md).
+
+| Task | Success when |
+|---|---|
+| 1 Connection | Opens Project settings, Connection; names the dependency and the settings of SCR-04 |
+| 2 Slow code | Names `OwnerController.processFindForm` and `Pet.visits` (N+1 on `GET /owners`) |
+| 3 Verification | Verification of "Load `Pet.visits` in batches" started with 20 runs |
+| 4 Result | Own verification: Improves and how certain; `visits.visit_date`: Inconclusive, no conclusion (verdicts can differ per computer: read the screen) |
+| 5 Decision | Accepts the `owners.telephone` index; does not accept `visits.visit_date` and explains why |
+| 6 Free look | Any; compare the named problems with the table above |
+
 ## State after the start
 
 | Suggestion | State |
