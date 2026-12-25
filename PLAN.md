@@ -28,7 +28,7 @@ least 5 working days before the pre-defense.
 | Database (`docs/database/`) | 3NF schema, roles per service, masking, migrations to V26 | - |
 | Front-end, adaptive UI (`docs/frontend/`, `docs/adaptive-ui/`) | SPA on the real API, 11 device projects in CI | phone check on a real iPhone and Android |
 | UX (`docs/ux/`) | specification, Figma, session kit | usability sessions (5 participants) → spec 9.7 |
-| Testing (`docs/testing/`) | two cycles, 26 defects, report | chartered exploratory session; load rerun; NFR1 |
+| Testing (`docs/testing/`) | two cycles, system test on a private service, 48 defects, report | chartered exploratory session; load rerun; NFR1 |
 | CI/CD, containerization | green `ci`, deploy pipeline, image scans | - |
 | AI assistant (`docs/ai-assistant/`) | real model in production, fallback vendor, models set in the UI (ADR 0054) | k6 with 10 users; forced provider failure; screenshots |
 | Real-time (`docs/realtime/`) | live ingest over SSE, measured locally; connection state with collector heartbeat (ADR 0060) | latency through production TLS; stop `qopt-live-demo` |
@@ -43,6 +43,8 @@ least 5 working days before the pre-defense.
 - [ ] Ask the supervisor which criteria count and whether to group them
 
 ### Engineering
+- [ ] Repeat the system test on the private service with the fixes of ADR 0074
+- [ ] Rerun Experiment 1: mapping checks and the index rule are stricter (ADR 0074)
 - [ ] T2 stage 3 (Could): parameter rules per column, scenario generated from the captured workload
 - [ ] T3: result-equivalence check for rewrites in `qopt-replay`
 - [ ] Assistant: decide `ASSISTANT_INPUT_REFUSED` vs `VALIDATION_FAILED` for empty and too long messages

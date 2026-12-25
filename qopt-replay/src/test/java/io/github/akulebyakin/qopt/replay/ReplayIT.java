@@ -75,6 +75,33 @@ class ReplayIT {
         }
     }
 
+    /** DEF-36 (#375): a copy of PostgreSQL 17 is replayed on 17, and a configured other version is noted. */
+    @Test
+    void aCopyIsReplayedOnItsOwnMajorVersion() throws Exception {
+        Path dump17 = dir.resolve("seventeen.dump");
+        String image17 = ContainerSettings.IMAGES.get(17);
+        try (PostgreSQLContainer source = new PostgreSQLContainer(
+                DockerImageName.parse(image17).asCompatibleSubstituteFor("postgres"))) {
+            source.start();
+            exec(source, "psql", "-U", source.getUsername(), "-d", source.getDatabaseName(), "-c",
+                    "create table t (id int primary key)");
+            exec(source, "pg_dump", "-U", source.getUsername(), "-Fc", "-f", "/tmp/t.dump", source.getDatabaseName());
+            source.copyFileFromContainer("/tmp/t.dump", dump17.toString());
+        }
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump17, ContainerSettings.defaults())) {
+            assertThat(snapshot.evidence().imageReference()).isEqualTo(image17);
+            assertThat(snapshot.evidence().serverVersion()).startsWith("PostgreSQL 17.");
+            assertThat(snapshot.evidence().notes()).noneMatch(n -> n.contains("comes from PostgreSQL"));
+        }
+        ContainerSettings d = ContainerSettings.defaults();
+        try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump17, new ContainerSettings(
+                ContainerSettings.DEFAULT_IMAGE, d.cpus(), d.memoryBytes(), d.shmBytes(), d.sharedBuffers(),
+                d.restoreTimeout()))) {
+            assertThat(snapshot.evidence().notes()).anyMatch(n -> n.contains("comes from PostgreSQL 17.")
+                    && n.contains("tested on 18."));
+        }
+    }
+
     @Test
     void indexVariantPrefixLikeWithTextPatternOps() throws Exception {
         List<ParamShape> likeShapes = List.of(
@@ -92,6 +119,7 @@ class ReplayIT {
 
             VerdictResult v = r.verdict();
             assertThat(v.ratio()).isLessThan(1.0);
+            assertThat(r.evidence().emptyQueryNanos()).isPositive();
             assertThat(r.measured(Variant.BEFORE)).hasSize(10);
             assertThat(r.measured(Variant.AFTER)).hasSize(10);
             assertThat(r.runs().stream().filter(RunRecord::warmup)).hasSize(6);

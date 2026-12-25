@@ -63,7 +63,7 @@ test('SC3: an inconclusive result cannot be accepted (I-08)', async ({ page }) =
   await expect(decision.getByRole('note')).toHaveText(
     'Only suggestions with the verdict "Improves" can be accepted.',
   );
-  await expect(page.getByRole('link', { name: 'Verify again with more runs' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Verify again' })).toBeVisible();
 });
 
 test('SC3 roles: a developer sees the status and history but not the decision buttons', async ({ page }) => {

@@ -68,22 +68,28 @@ class LogicScriptsTest {
     }
 
     /**
-     * 04 = the body of V11, with its {@code v_recommendation_overview} replaced by the redefinition of V20 (which adds
-     * {@code merged_into_id}, ADR 0034); V20 writes it as {@code CREATE OR REPLACE VIEW}, 04 creates it.
+     * 04 = the body of V11, with three views replaced by their later redefinitions: {@code v_recommendation_overview}
+     * of V20 (ADR 0034), {@code v_problem_list} and {@code v_verification_summary} of V32 (ADR 0074). The migrations
+     * write {@code CREATE OR REPLACE VIEW}, 04 creates them.
      */
     @Test
-    void viewsScriptHoldsTheBodyOfV11WithTheOverviewOfV20() throws IOException {
+    void viewsScriptHoldsTheBodyOfV11WithTheViewsOfV20AndV32() throws IOException {
         List<String> documented = docs("04_views.sql");
         assertThat(documented).isNotEmpty().noneMatch(l -> l.matches("^(GRANT|REVOKE) .*"));
-        List<String> v11 = parts("V11__views_and_masking.sql").body();
-        List<String> overview = new ArrayList<>(
-                statement(parts("V20__one_index_recommendation_per_ddl.sql").body(),
-                        "CREATE OR REPLACE VIEW v_recommendation_overview AS"));
-        overview.set(0, "CREATE VIEW v_recommendation_overview AS");
-        List<String> old = statement(v11, "CREATE VIEW v_recommendation_overview AS");
-        int start = Collections.indexOfSubList(v11, old);
-        List<String> expected = concat(v11.subList(0, start), overview, v11.subList(start + old.size(), v11.size()));
+        List<String> expected = parts("V11__views_and_masking.sql").body();
+        expected = redefined(expected, "V20__one_index_recommendation_per_ddl.sql", "v_recommendation_overview");
+        expected = redefined(expected, "V32__unknown_share_and_request_times.sql", "v_problem_list");
+        expected = redefined(expected, "V32__unknown_share_and_request_times.sql", "v_verification_summary");
         assertThat(documented).isEqualTo(expected);
+    }
+
+    private static List<String> redefined(List<String> views, String migration, String view) throws IOException {
+        List<String> latest = new ArrayList<>(
+                statement(parts(migration).body(), "CREATE OR REPLACE VIEW " + view + " AS"));
+        latest.set(0, "CREATE VIEW " + view + " AS");
+        List<String> old = statement(views, "CREATE VIEW " + view + " AS");
+        int start = Collections.indexOfSubList(views, old);
+        return concat(views.subList(0, start), latest, views.subList(start + old.size(), views.size()));
     }
 
     /** The lines of the statement that starts with {@code firstLine}, up to the line that ends in a semicolon. */

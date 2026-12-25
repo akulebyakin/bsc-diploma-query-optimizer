@@ -7,9 +7,9 @@
       "suggestionTitle" : "Index on owners(last_name) for prefix search",
       "problemId" : 1,
       "status" : "DONE",
-      "requestedAt" : "2026-11-21T20:12:42.833252Z",
-      "startedAt" : "2026-11-21T20:12:47.833252Z",
-      "finishedAt" : "2026-11-27T18:25:23.461083Z",
+      "requestedAt" : "2026-12-20T07:47:02.191631Z",
+      "startedAt" : "2026-12-20T07:47:07.191631Z",
+      "finishedAt" : "2027-01-23T17:34:01.326404Z",
       "requestedBy" : "D. D.",
       "repetitions" : 10,
       "queuePosition" : null,
@@ -22,14 +22,14 @@
     "suggestion" : {
       "id" : 2,
       "problemId" : 1,
-      "problemTitle" : "Full scan of owners",
+      "problemTitle" : "Full scan of owners by last_name",
       "kind" : "CREATE_INDEX",
       "status" : "ACCEPTED",
       "title" : "Index on owners(last_name) for prefix search",
       "verdict" : "IMPROVES",
       "speedup" : 8.123476848090982,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2026-11-27T18:25:23.461083Z",
+      "lastTestedAt" : "2027-01-23T17:34:01.326404Z",
       "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
       "diff" : null,
       "expectedEffect" : null,
@@ -38,19 +38,19 @@
       "history" : [ {
         "oldStatus" : null,
         "newStatus" : "UNVERIFIED",
-        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedAt" : "2027-01-23T17:34:01.326404Z",
         "changedBy" : "O. A.",
         "reason" : "test data"
       }, {
         "oldStatus" : "UNVERIFIED",
         "newStatus" : "VERIFIED",
-        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedAt" : "2027-01-23T17:34:01.326404Z",
         "changedBy" : "D. D.",
         "reason" : "test data"
       }, {
         "oldStatus" : "VERIFIED",
         "newStatus" : "ACCEPTED",
-        "changedAt" : "2026-11-27T18:25:23.461083Z",
+        "changedAt" : "2027-01-23T17:34:01.326404Z",
         "changedBy" : "T. L.",
         "reason" : "verdict improves, CI below 1"
       } ],
@@ -195,7 +195,12 @@
       "orderSeed" : 1042,
       "synthesisSeed" : 1007,
       "imageDigest" : "sha256:f6c987b5cac0c0c46603014925a538121f3e01077eb99c76fcad5008b543d140",
-      "scenarioVersionId" : null
+      "scenarioVersionId" : null,
+      "requestsPerRun" : 1,
+      "copyVersion" : null,
+      "serverVersion" : null,
+      "emptyQueryMs" : null,
+      "notes" : [ ]
     }
   }
 }

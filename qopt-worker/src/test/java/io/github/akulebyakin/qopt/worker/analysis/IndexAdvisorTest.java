@@ -260,4 +260,55 @@ class IndexAdvisorTest {
         String full = "qopt_" + table52 + "t_c_idx";
         assertThat(cut).hasSize(63).isEqualTo(full.substring(0, 54) + "_" + StatementFingerprint.sha256(full).substring(0, 8));
     }
+
+    // a filter that converts the column
+
+    private static final Table ORDERS = new Table(2, "public", "orders", 20_000);
+    private static final Index STATUS = new Index("orders_status_idx", "btree", true, false, List.of("status"),
+            List.of("enum_ops"));
+
+    private static Advice cast(Column column, String castType, double matchingRows) {
+        return IndexAdvisor.advise(ORDERS, List.of(new Predicate(column.name(), Kind.EQUALITY, 1, null, castType)),
+                Map.of(column.name(), column), NO_SHAPES, List.of(STATUS), matchingRows);
+    }
+
+    @Test
+    void anIndexOnAConvertedEnumColumnIsNotCalledCovering() {
+        Advice advice = cast(new Column("status", "order_status", null, null, true), "text", 5_000);
+        assertThat(advice.candidate()).isEmpty();
+        assertThat(advice.reason()).isEqualTo("the filter converts status from order_status to text, so index"
+                + " orders_status_idx cannot be used. Compare status without the conversion: bind the parameter as"
+                + " order_status (Hibernate: @JdbcTypeCode(SqlTypes.NAMED_ENUM) on the attribute)");
+    }
+
+    @Test
+    void aConvertedNumberHintsAtAnExpressionIndex() {
+        assertThat(cast(new Column("number", "int8", null, null), "text", 1).reason())
+                .contains("an index on number cannot be used").endsWith("create an index on ((number)::text)");
+    }
+
+    @Test
+    void aCastThatKeepsTheIndexUsableIsNotAConversion() {
+        // PostgreSQL prints (email)::text for every comparison of a varchar column
+        assertThat(cast(new Column("status", "varchar", "c", "en_US.utf8"), "text", 1).reason())
+                .isEqualTo("existing index orders_status_idx already covers the columns");
+    }
+
+    // a condition that keeps a large part of the table
+
+    @Test
+    void noIndexWhenALargePartOfTheTableMatches() {
+        Column current = new Column("is_current", "bool", null, null);
+        assertThat(cast(current, null, 10_000).reason()).contains("about 50% of the table matches")
+                .contains("partial index");
+        assertThat(cast(current, null, 5_000).candidate()).as("the limit itself").isEmpty();
+        assertThat(cast(current, null, 4_999).candidate()).isPresent();
+        assertThat(cast(current, null, 0).candidate()).as("no estimate").isPresent();
+    }
+
+    @Test
+    void theEstimateOfARangeWithAParameterIsNotTrusted() {
+        assertThat(IndexAdvisor.advise(OWNERS, List.of(new Predicate("created", Kind.RANGE, 1)), columns("C"),
+                NO_SHAPES, List.of(), 6_667).candidate()).isPresent();
+    }
 }

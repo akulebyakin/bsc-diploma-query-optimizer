@@ -75,7 +75,7 @@ Library additions made for the screens: Dialog variants access key, add user and
 
 **Example values not in the specification** (marked on the frames): second Problems row, full-scan query, plan and
 index suggestion, I-05 reason, I-06 write suggestion, AI text, metrics of the No effect / Worse / Inconclusive results
-(following ADR 0006: neutral 0.95-1.05, worse > 1.05, inconclusive baseline variation > 10 % without a clear effect), run seed and latency,
+(following ADR 0006: neutral 0.95-1.05, worse > 1.05, else inconclusive, ADR 0074), run seed and latency,
 list rows of SCR-10..13 (masked names, example.org), versions in ERR-15. Access key always masked; run conditions per
 ADR 0005 (3 warm-ups, 2 CPUs, 2 GB, postgres:18.0 by digest).
 

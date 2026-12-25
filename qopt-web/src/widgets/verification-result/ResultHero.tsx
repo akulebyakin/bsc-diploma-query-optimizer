@@ -1,7 +1,7 @@
-import { verdictSentence, verdicts } from '@/entities/suggestion';
+import { verdicts } from '@/entities/suggestion';
 import type { Measurement, VerificationResult } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
-import { formatMs } from '@/shared/lib/format';
+import { formatCount, formatMs } from '@/shared/lib/format';
 import { Icon, InfoTip } from '@/shared/ui';
 import { headline } from './headline';
 import styles from './ResultHero.module.css';
@@ -64,16 +64,17 @@ export function ResultHero({ result: r }: { result: VerificationResult }) {
         <div className={styles.note}>
           <span>{note}</span>
           <InfoTip>
-            {verdictSentence(r.verdict, r.baselineCv, r.cvLimit)} The speedup compares the geometric means of{' '}
-            {r.verification.repetitions} + {r.verification.repetitions} runs; the true value lies in the 95%
-            range with high probability. Less than 5% faster or slower counts as no meaningful effect.
+            {v.sentence} The speedup compares the geometric means of {r.verification.repetitions} +{' '}
+            {r.verification.repetitions} runs; the times are per request, and each run repeats the request{' '}
+            {formatCount(r.conditions.requestsPerRun)} times. The true value lies in the 95% range with high
+            probability. Less than 5% faster or slower counts as no meaningful effect.
           </InfoTip>
         </div>
       </div>
       <div
         className={styles.bars}
         role="group"
-        aria-label={`${before.length} runs before the change, median ${r.before.medianMs} ms; ${after.length} runs after, median ${r.after.medianMs} ms. Every run is under Numbers, Measured runs.`}
+        aria-label={`Time per request. ${before.length} runs before the change, median ${formatMs(r.before.medianMs)}; ${after.length} runs after, median ${formatMs(r.after.medianMs)}. Every run is under Numbers, Measured runs.`}
       >
         <Bar label="Before" medianMs={r.before.medianMs} runs={before} max={max} />
         <Bar label="After" medianMs={r.after.medianMs} runs={after} max={max} after />

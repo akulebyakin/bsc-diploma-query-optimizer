@@ -9,7 +9,7 @@ type Measure = Trace['before'];
 const CHANGE: Record<NonNullable<Trace['change']>, { label: string; tone: ChipTone; icon: IconName }> = {
   FEWER: { label: 'Fewer runs', tone: 'success', icon: 'arrow-down' },
   SAME: { label: 'No change', tone: 'neutral', icon: 'equal' },
-  MORE: { label: 'More runs', tone: 'danger', icon: 'arrow-up' },
+  MORE: { label: 'More runs', tone: 'neutral', icon: 'arrow-up' },
 };
 
 const perRequest = (n: number) => (n >= 10 ? n.toFixed(0) : n.toFixed(1));
@@ -34,16 +34,17 @@ export function TraceCompare({ trace, headingLevel }: { trace: Trace; headingLev
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const change = trace.change ? CHANGE[trace.change] : null;
   return (
-    <section className={styles.trace} aria-label="Trace before and after">
+    <section className={styles.trace} aria-label="First and latest analysis">
       <div className={styles.traceHead}>
-        <Heading className={styles.traceTitle}>Before / after</Heading>
+        <Heading className={styles.traceTitle}>First / latest analysis</Heading>
         <InfoTip>
           Measured by the analysis on this endpoint: first when the problem was found, then in the newest
-          later analysis. Runs = executions of this query; a JDBC batch counts once.
+          later analysis. The traffic may differ, so a change does not prove a fix. Runs = executions of this
+          query; a JDBC batch counts once.
         </InfoTip>
         {change ? <Chip label={change.label} tone={change.tone} icon={change.icon} /> : null}
       </div>
-      <Table caption="Trace before and after">
+      <Table caption="First and latest analysis">
         <thead>
           <tr>
             <th scope="col">Analysis</th>
@@ -62,8 +63,8 @@ export function TraceCompare({ trace, headingLevel }: { trace: Trace; headingLev
           </tr>
         </thead>
         <tbody>
-          <Row name="Before" m={trace.before} />
-          {trace.after ? <Row name="After" m={trace.after} /> : null}
+          <Row name="First found" m={trace.before} />
+          {trace.after ? <Row name="Latest" m={trace.after} /> : null}
         </tbody>
       </Table>
     </section>

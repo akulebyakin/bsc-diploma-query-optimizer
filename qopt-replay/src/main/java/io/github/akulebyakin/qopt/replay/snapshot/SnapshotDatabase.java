@@ -6,6 +6,7 @@ import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
 import org.postgresql.Driver;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.Container;
+import org.testcontainers.containers.ContainerFetchException;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
@@ -29,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -78,11 +80,36 @@ public final class SnapshotDatabase implements AutoCloseable {
         this.evidence = evidence;
     }
 
-    /** Starts the container, checks image and limits, and restores the snapshot into the template database. */
+    /**
+     * Starts the container, checks image and limits, and restores the snapshot into the template database. Without a
+     * configured image the container has the PostgreSQL version of the copy (ADR 0074); when that image cannot be
+     * fetched, the default image is used. A version other than the copy's is noted in the evidence.
+     */
     public static SnapshotDatabase start(Path snapshotFile, ContainerSettings settings) {
         if (!Files.isRegularFile(snapshotFile)) {
             throw new IllegalArgumentException("snapshot file not found: " + snapshotFile);
         }
+        ContainerSettings chosen = settings.forCopy(header(snapshotFile));
+        try {
+            return startWith(snapshotFile, chosen);
+        } catch (ContainerFetchException e) {
+            if (settings.image() != null || ContainerSettings.DEFAULT_IMAGE.equals(chosen.image())) {
+                throw e;
+            }
+            return startWith(snapshotFile, chosen.withImage(ContainerSettings.DEFAULT_IMAGE));
+        }
+    }
+
+    /** The header of the dump, or null when it is no custom-format archive ({@code pg_restore} then reports it). */
+    private static DumpHeader.Info header(Path snapshotFile) {
+        try (InputStream in = Files.newInputStream(snapshotFile)) {
+            return DumpHeader.read(in).orElse(null);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static SnapshotDatabase startWith(Path snapshotFile, ContainerSettings settings) {
         String sha256 = sha256(snapshotFile);
         long size;
         try {
@@ -110,6 +137,7 @@ public final class SnapshotDatabase implements AutoCloseable {
             List<String> repoDigests = checkImage(container, settings);
             String[] cgroup = checkLimits(container, settings, notes);
             String[] dumpVersions = restore(container, snapshotFile, sha256, settings.restoreTimeout());
+            versionNote(dumpVersions[0], container).ifPresent(notes::add);
             SnapshotEvidence evidence = inspect(container, settings, repoDigests, cgroup, sha256, size, dumpVersions, notes);
             return new SnapshotDatabase(container, evidence);
         } catch (Throwable e) {
@@ -126,6 +154,24 @@ public final class SnapshotDatabase implements AutoCloseable {
             }
             throw new IllegalStateException("snapshot restore failed: " + e.getMessage(), e);
         }
+    }
+
+    /** Says that the copy comes from another major version than the server it was restored into. */
+    private static Optional<String> versionNote(String dumpedFrom, PostgreSQLContainer container) throws SQLException {
+        if (dumpedFrom == null) {
+            return Optional.empty();
+        }
+        try (Connection c = adminConnection(container, ADMIN)) {
+            String server = c.getMetaData().getDatabaseProductVersion();
+            return major(dumpedFrom) == major(server) ? Optional.empty()
+                    : Optional.of("the database copy comes from PostgreSQL " + version(dumpedFrom)
+                            + " but was tested on " + version(server) + "; plans can differ between major versions");
+        }
+    }
+
+    /** {@code 17.6} of {@code 17.6 (Debian 17.6-1.pgdg13+1)}. */
+    private static String version(String full) {
+        return full.split("\\s", 2)[0];
     }
 
     private static List<String> checkImage(PostgreSQLContainer container, ContainerSettings settings) {

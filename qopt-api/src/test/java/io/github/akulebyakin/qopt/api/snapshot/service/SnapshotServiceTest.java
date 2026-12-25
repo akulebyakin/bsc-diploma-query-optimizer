@@ -86,7 +86,7 @@ class SnapshotServiceTest {
         doThrow(new ApiException(ErrorCode.NOT_FOUND, "no project")).when(projects).requireExists(7L);
 
         expect(() -> service.add(7L, "missing.dump"), ErrorCode.NOT_FOUND);
-        expect(() -> service.list(7L), ErrorCode.NOT_FOUND);
+        expect(() -> service.list(7L, true), ErrorCode.NOT_FOUND);
     }
 
     @Test
@@ -95,9 +95,9 @@ class SnapshotServiceTest {
         SnapshotService withoutFolder = new SnapshotService(repository, projects, currentUser,
                 new SnapshotProperties("  "), transactions);
 
-        assertThat(service.list(1L).folderConfigured()).isTrue();
-        assertThat(service.list(1L).items()).extracting(SnapshotView::registeredBy).containsNull();
-        assertThat(withoutFolder.list(1L).folderConfigured()).isFalse();
+        assertThat(service.list(1L, true).folderConfigured()).isTrue();
+        assertThat(service.list(1L, true).items()).extracting(SnapshotView::registeredBy).containsNull();
+        assertThat(withoutFolder.list(1L, true).folderConfigured()).isFalse();
         assertThat(new SnapshotProperties(null).folder()).isEmpty();
     }
 

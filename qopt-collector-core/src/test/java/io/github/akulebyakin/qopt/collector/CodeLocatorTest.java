@@ -27,6 +27,25 @@ class CodeLocatorTest {
                 new CodeLocation("org.springframework.samples.petclinic.owner.OwnerController", "processFindForm", 112));
     }
 
+    /** Shared by every repository of the test application (issue #379). */
+    abstract static class BaseRepository {
+    }
+
+    abstract static class ReportTemplate {
+    }
+
+    @Test
+    void takesTheCallerOfASharedRepositoryBaseClass() {
+        Frame base = new Frame("com.acme.BaseRepository", "findPage", 40, BaseRepository.class);
+        Frame service = new Frame("com.acme.OrderService", "list", 12, CodeLocatorTest.class);
+        assertThat(locator.locate(Stream.of(base, new Frame("org.springframework.aop.Aop", "invoke", 1), service)))
+                .isEqualTo(new CodeLocation("com.acme.OrderService", "list", 12));
+        // nothing else of the application on the stack: the shared frame is better than none
+        assertThat(locator.locate(Stream.of(base))).isEqualTo(new CodeLocation("com.acme.BaseRepository", "findPage", 40));
+        // an abstract class that is no repository is a place in code like any other
+        assertThat(CodeLocator.isSharedRepository(ReportTemplate.class)).isFalse();
+    }
+
     @Test
     void packagePrefixMustMatchWholeSegment() {
         assertThat(locator.isApplicationFrame(new Frame("com.acmesoft.Foo", "bar", 1))).isFalse();

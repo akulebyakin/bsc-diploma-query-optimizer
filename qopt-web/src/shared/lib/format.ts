@@ -19,11 +19,15 @@ const timeWithSeconds = new Intl.DateTimeFormat('en-GB', {
 export const formatCount = (n: number): string => numberFormat.format(n);
 /** 0.62 -> "62%" */
 export const formatShare = (share: number): string => `${Math.round(share * 100)}%`;
+/** 14.234 -> "14.2", 1.7 -> "1.70", 0.113 -> "0.113": three figures for the short times of one request. */
+export const formatDuration = (ms: number): string => ms.toFixed(ms < 1 ? 3 : ms < 10 ? 2 : 1);
 /** 14.234 -> "14.2 ms" */
-export const formatMs = (ms: number): string => `${ms.toFixed(ms < 1 ? 2 : 1)} ms`;
+export const formatMs = (ms: number): string => `${formatDuration(ms)} ms`;
+/** 4.58 -> "4.6x"; near 1 two decimals, so that a small change does not read as none: 1.04 -> "1.04x" */
+const times = (factor: number): string => `${factor.toFixed(factor < 1.1 ? 2 : 1)}x`;
 /** 4.58 -> "4.6x faster"; below 1 -> "1.3x slower" */
 export const formatSpeedup = (speedup: number): string =>
-  speedup >= 1 ? `${speedup.toFixed(1)}x faster` : `${(1 / speedup).toFixed(1)}x slower`;
+  speedup >= 1 ? `${times(speedup)} faster` : `${times(1 / speedup)} slower`;
 /** Queries per request, an average over replayed requests: 2 -> "2", 4.25 -> "4.3", 3.3333 -> "3.3" */
 export const formatQueries = (n: number): string => queriesFormat.format(n);
 /** "23 Nov 2026, 10:12" */

@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-03T15:47Z",
+ "generated": "2026-12-25T20:49Z",
  "linesOfCode": {
-  "java": 22663,
-  "web": 8119,
-  "total": 30782
+  "java": 33194,
+  "web": 12643,
+  "total": 45837
  },
  "cycles": {
   "0": {
@@ -189,50 +189,51 @@
   }
  },
  "defects": {
-  "total": 26,
-  "product": 17,
+  "total": 48,
+  "product": 39,
   "byType": {
    "documentation": 1,
    "environment": 4,
-   "product": 17,
+   "product": 39,
    "test": 4
   },
   "bySeverity": {
    "Critical": 1,
-   "Major": 9,
-   "Minor": 15,
-   "Trivial": 1
+   "Major": 16,
+   "Minor": 29,
+   "Trivial": 2
   },
   "byStatus": {
-   "Closed": 22,
+   "Closed": 44,
    "Open": 4
   },
   "byStage": {
    "post-merge": 6,
    "pre-merge": 10,
-   "system": 10
+   "system": 32
   },
   "byRisk": {
    "R01": 1,
-   "R02": 2,
-   "R04": 2,
+   "R02": 3,
+   "R03": 4,
+   "R04": 3,
    "R05": 1,
    "R07": 1,
-   "R08": 1,
+   "R08": 7,
    "R09": 5,
-   "R11": 2,
-   "R12": 3,
+   "R11": 3,
+   "R12": 12,
    "R13": 3,
    "R15": 5
   },
   "productBySeverity": {
    "Critical": 1,
-   "Major": 6,
-   "Minor": 9,
-   "Trivial": 1
+   "Major": 13,
+   "Minor": 23,
+   "Trivial": 2
   },
-  "densityPerKloc": 0.552,
-  "leakagePreMerge": 0.5882,
+  "densityPerKloc": 0.851,
+  "leakagePreMerge": 0.8205,
   "leakedProduct": [
    "DEF-01",
    "DEF-02",
@@ -243,9 +244,31 @@
    "DEF-07",
    "DEF-18",
    "DEF-19",
-   "DEF-26"
+   "DEF-26",
+   "DEF-27",
+   "DEF-28",
+   "DEF-29",
+   "DEF-30",
+   "DEF-31",
+   "DEF-32",
+   "DEF-33",
+   "DEF-34",
+   "DEF-35",
+   "DEF-36",
+   "DEF-37",
+   "DEF-38",
+   "DEF-39",
+   "DEF-40",
+   "DEF-41",
+   "DEF-42",
+   "DEF-43",
+   "DEF-44",
+   "DEF-45",
+   "DEF-46",
+   "DEF-47",
+   "DEF-48"
   ],
-  "closedShare": 0.8462
+  "closedShare": 0.9167
  },
  "catalogue": {
   "cases": 60,
@@ -272,14 +295,14 @@
  "riskPriorities": {
   "P1": {
    "risks": 6,
-   "defects": 6,
-   "productMajorOrWorse": 3,
+   "defects": 12,
+   "productMajorOrWorse": 6,
    "cases": 23
   },
   "P2": {
    "risks": 5,
-   "defects": 14,
-   "productMajorOrWorse": 3,
+   "defects": 21,
+   "productMajorOrWorse": 7,
    "cases": 26
   },
   "P3": {
@@ -290,7 +313,7 @@
   },
   "P4": {
    "risks": 1,
-   "defects": 3,
+   "defects": 12,
    "productMajorOrWorse": 0,
    "cases": 2
   }

@@ -28,10 +28,11 @@ public record ProblemDetail(
         @Schema(types = {"string", "null"}, description = "e.g. OwnerController.processFindForm()")
         String placeInCode,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long calls,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0", maximum = "1")
-        double shareOfTime,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, types = {"number", "null"}, minimum = "0", maximum = "1")
+        Double shareOfTime,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long leadProblemId,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
                 schema = @Schema(minimum = "0")) List<Integer> activity,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long projectId,
@@ -46,6 +47,8 @@ public record ProblemDetail(
         List<ProblemFact> facts,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<Suggestion> suggestions,
         @Schema(types = {"string", "null"}) String noSuggestionReason,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED))
+        List<RelatedProblem> sameQuery,
         @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace) {
 
     public ProblemDetail {
@@ -53,5 +56,6 @@ public record ProblemDetail(
         callPath = List.copyOf(callPath);
         facts = List.copyOf(facts);
         suggestions = List.copyOf(suggestions);
+        sameQuery = List.copyOf(sameQuery);
     }
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useAddSnapshot } from '@/entities/snapshot';
+import { useAddSnapshot, useSnapshots } from '@/entities/snapshot';
 import { isApiError } from '@/shared/api';
 import { ERR, V } from '@/shared/config/messages';
-import { Button, Dialog, TextField, toast } from '@/shared/ui';
+import { Button, Dialog, SelectField, TextField, toast } from '@/shared/ui';
 
 function message(error: unknown, fileName: string): string {
   if (!isApiError(error)) return ERR.ERR19('not available');
@@ -20,7 +20,7 @@ function message(error: unknown, fileName: string): string {
   }
 }
 
-/** SCR-12 "Add database copy" (DBA): the name of a pg_dump file in the server folder (ADR 0010). */
+/** SCR-12 "Add database copy" (DBA): a pg_dump file of the server folder, chosen from the list or typed (ADR 0010). */
 export function AddSnapshotDialog({
   projectId,
   open,
@@ -31,6 +31,7 @@ export function AddSnapshotDialog({
   onClose: () => void;
 }) {
   const add = useAddSnapshot(projectId);
+  const files = useSnapshots(projectId).data?.files ?? [];
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<string | undefined>();
   const close = () => {
@@ -60,7 +61,7 @@ export function AddSnapshotDialog({
           e.preventDefault();
           const name = fileName.trim();
           if (!name) {
-            setError('Enter the file name.');
+            setError(files.length > 0 ? 'Select a file.' : 'Enter the file name.');
             return;
           }
           add.mutate(name, {
@@ -72,14 +73,26 @@ export function AddSnapshotDialog({
           });
         }}
       >
-        <TextField
-          label="File name"
-          hint="Name of a pg_dump custom-format file in the folder for database copies on the platform server."
-          value={fileName}
-          error={error}
-          onChange={(e) => setFileName(e.target.value)}
-          placeholder="petclinic-copy.dump"
-        />
+        {files.length > 0 ? (
+          <SelectField
+            label="File"
+            hint="pg_dump custom-format files in the folder for database copies that are not added yet."
+            placeholder="Select a file"
+            value={fileName}
+            error={error}
+            onChange={(e) => setFileName(e.target.value)}
+            options={files.map((name) => ({ value: name, label: name }))}
+          />
+        ) : (
+          <TextField
+            label="File name"
+            hint="Name of a pg_dump custom-format file in the folder for database copies on the platform server."
+            value={fileName}
+            error={error}
+            onChange={(e) => setFileName(e.target.value)}
+            placeholder="petclinic-copy.dump"
+          />
+        )}
       </form>
     </Dialog>
   );

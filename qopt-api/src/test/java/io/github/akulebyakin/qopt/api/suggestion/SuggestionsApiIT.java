@@ -97,7 +97,7 @@ class SuggestionsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.items[*].id").value(contains((int) indexSuggestion, (int) ormSuggestion,
                         (int) rewriteSuggestion)))
                 .andExpect(jsonPath("$.items[0].problemId").value(problemId))
-                .andExpect(jsonPath("$.items[0].problemTitle").value("Full scan of owners"))
+                .andExpect(jsonPath("$.items[0].problemTitle").value("Full scan of owners by last_name"))
                 .andExpect(jsonPath("$.items[0].kind").value("CREATE_INDEX"))
                 .andExpect(jsonPath("$.items[0].status").value("VERIFIED"))
                 .andExpect(jsonPath("$.items[0].title").value("Add an index on owners.last_name"))

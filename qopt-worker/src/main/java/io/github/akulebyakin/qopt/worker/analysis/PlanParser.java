@@ -13,7 +13,7 @@ public final class PlanParser {
 
     /**
      * A {@code Seq Scan} node: schema (only with {@code VERBOSE}, else null), relation name, alias, estimated output
-     * rows, filter or null.
+     * rows of all processes together (a parallel plan prints them per process), filter or null.
      */
     public record SeqScan(String schema, String relation, String alias, double planRows, String filter) {
     }
@@ -25,7 +25,7 @@ public final class PlanParser {
         JsonNode root = JSON.readTree(explainJson);
         List<SeqScan> scans = new ArrayList<>();
         for (JsonNode statement : root) {
-            collect(statement.get("Plan"), scans);
+            collect(statement.get("Plan"), 1, scans);
         }
         return scans;
     }
@@ -45,18 +45,25 @@ public final class PlanParser {
         return 0;
     }
 
-    private static void collect(JsonNode node, List<SeqScan> scans) {
+    /**
+     * {@code processes}: what the planner divided the rows of a parallel scan by, from the {@code Gather} above it:
+     * the workers plus the share of the leader (1 - 0.3 per worker, {@code get_parallel_divisor}).
+     */
+    private static void collect(JsonNode node, double processes, List<SeqScan> scans) {
         if (node == null || node.isNull()) {
             return;
         }
         if ("Seq Scan".equals(text(node, "Node Type")) && node.hasNonNull("Relation Name")) {
             scans.add(new SeqScan(text(node, "Schema"), text(node, "Relation Name"), text(node, "Alias"),
-                    node.path("Plan Rows").asDouble(), text(node, "Filter")));
+                    node.path("Plan Rows").asDouble()
+                            * (node.path("Parallel Aware").asBoolean(false) ? processes : 1), text(node, "Filter")));
         }
+        int workers = node.path("Workers Planned").asInt(0);
+        double below = workers > 0 ? workers + Math.max(0, 1 - 0.3 * workers) : processes;
         JsonNode children = node.get("Plans");
         if (children != null) {
             for (JsonNode child : children) {
-                collect(child, scans);
+                collect(child, below, scans);
             }
         }
     }

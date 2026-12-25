@@ -1,11 +1,13 @@
 package io.github.akulebyakin.qopt.worker.analysis.checks;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.FingerprintGroup;
 import io.github.akulebyakin.qopt.worker.analysis.Problem;
 import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
@@ -27,6 +29,25 @@ final class Trace {
                     endpoint, 100_000, sql, StatementFingerprint.of(sql), LOCATION, batchSize));
         }
         return this;
+    }
+
+    Trace add(String requestId, String endpoint, String sql, StatementRow.Location location) {
+        requests.computeIfAbsent(requestId, k -> new ArrayList<>()).add(new StatementRow(nextId++, requestId, endpoint,
+                100_000, sql, StatementFingerprint.of(sql), location, 1));
+        return this;
+    }
+
+    Collection<List<StatementRow>> requests() {
+        return requests.values();
+    }
+
+    /** One group per statement and endpoint, like the repository. */
+    List<FingerprintGroup> groups() {
+        Map<List<String>, List<StatementRow>> rows = new LinkedHashMap<>();
+        requests.values().forEach(request -> request.forEach(r -> rows
+                .computeIfAbsent(List.of(r.fingerprint(), r.endpoint()), k -> new ArrayList<>()).add(r)));
+        return rows.values().stream().map(g -> new FingerprintGroup(g.get(0).fingerprint(), g.get(0).endpoint(),
+                g.get(0).sql(), g.size(), 100_000L * g.size(), g.get(0).location())).toList();
     }
 
     List<CheckFinding> run(RequestCheck check) {

@@ -561,7 +561,8 @@ public class AnalysisRepository {
                   AND (?::text IS NULL OR v.endpoint = ?)
                   AND (?::text IS NULL OR v.type = ?)
                   AND (?::text IS NULL OR v.status = ?)
-                ORDER BY v.endpoint NULLS LAST, v.share_of_endpoint_time DESC, v.problem_id""",
+                ORDER BY v.endpoint NULLS LAST, v.share_of_endpoint_time DESC NULLS LAST,
+                         v.problem_id""",
                 (rs, n) -> problem(rs), projectId, endpoint, endpoint, type, type, status, status);
     }
 
@@ -627,7 +628,7 @@ public class AnalysisRepository {
         }
         return new Problem(rs.getLong("id"), type, rs.getString("status"), rs.getString("endpoint"),
                 rs.getString("fingerprint"), rs.getString("statement_sql"), rs.getLong("calls"),
-                rs.getLong("total_duration_ns"), rs.getDouble("share_of_endpoint_time"),
+                rs.getLong("total_duration_ns"), rs.getObject("share_of_endpoint_time", Double.class),
                 location(rs, rs.findColumn("location_class")), n, f, g);
     }
 

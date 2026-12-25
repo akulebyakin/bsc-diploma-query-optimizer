@@ -73,6 +73,14 @@ public class ProblemListView {
     @Column(name = "last_detected_at")
     private Instant lastDetectedAt;
 
+    /** The finding of the same query closest to the cause; its own id for the lead and without an endpoint. */
+    @Column(name = "lead_problem_id")
+    private Long leadProblemId;
+
+    /** What the finding is about (association, collection, index or table), from the facts of the latest run. */
+    @Column(name = "subject")
+    private String subject;
+
     protected ProblemListView() {
         // for JPA
     }
@@ -131,6 +139,14 @@ public class ProblemListView {
 
     public Long getRankInEndpoint() {
         return rankInEndpoint;
+    }
+
+    public Long getLeadProblemId() {
+        return leadProblemId;
+    }
+
+    public String getSubject() {
+        return subject;
     }
 
     public Instant getFirstDetectedAt() {

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -17,7 +18,9 @@ import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 /**
  * C15 {@code IN_MEMORY_PAGINATION} ({@code docs/checks/README.md}), with the mapping report (ADR 0064) telling which
  * join is a collection: an endpoint counts the rows of an entity's table (a {@code Page}) and reads that table joined
- * with one of its collections without {@code LIMIT}/{@code OFFSET}. Hibernate cannot limit rows of a collection fetch
+ * with one of its collections without {@code LIMIT}/{@code OFFSET}. Both statements must start from the entity's table
+ * and have the same filter, otherwise the count belongs to another query; a statement for a known list of ids is
+ * bounded by that list and is not a page. Hibernate cannot limit rows of a collection fetch
  * in SQL, so it reads every row and pages in memory (warning HHH90003004, earlier HHH000104).
  */
 public final class InMemoryPaginationCheck implements MappingCheck {
@@ -27,7 +30,8 @@ public final class InMemoryPaginationCheck implements MappingCheck {
     private static final String GUARD = "hibernate.query.fail_on_pagination_over_collection_fetch";
 
     @Override
-    public List<CheckFinding> check(MappingReport report, List<FingerprintGroup> groups) {
+    public List<CheckFinding> check(MappingReport report, List<FingerprintGroup> groups,
+                                    Map<String, Long> endpointTotals) {
         List<CheckFinding> findings = new ArrayList<>();
         Set<List<String>> seen = new LinkedHashSet<>();
         for (AssociationMapping a : report.associations()) {
@@ -44,20 +48,22 @@ public final class InMemoryPaginationCheck implements MappingCheck {
             for (FingerprintGroup g : groups) {
                 String sql = g.sql();
                 if (g.endpoint() == null || !Mappings.read(sql) || SqlShapes.count(sql) || SqlShapes.paged(sql)
-                        || !SqlShapes.mentionsTable(sql, ownerTable) || !SqlShapes.mentionsTable(sql, child)
+                        || !startsFrom(sql, ownerTable) || SqlShapes.filteredByIds(sql)
+                        || !SqlShapes.mentionsTable(sql, child)
                         || !sql.toLowerCase(Locale.ROOT).contains(" join ")) {
                     continue;
                 }
                 Optional<FingerprintGroup> count = groups.stream()
                         .filter(c -> Objects.equals(c.endpoint(), g.endpoint()) && SqlShapes.count(c.sql())
-                                && SqlShapes.mentionsTable(c.sql(), ownerTable))
+                                && startsFrom(c.sql(), ownerTable)
+                                && SqlShapes.filter(c.sql()).equals(SqlShapes.filter(sql)))
                         .findFirst();
                 if (count.isEmpty() || !seen.add(List.of(g.endpoint(), g.fingerprint()))) {
                     continue;
                 }
                 String name = Mappings.simple(a.entity()) + "." + a.attribute();
                 findings.add(new CheckFinding(TYPE, g.endpoint(), g.fingerprint(), sql, g.calls(), g.durationNanos(),
-                        0.0, g.location(), null, List.of(
+                        Stats.share(g.durationNanos(), endpointTotals.get(g.endpoint())), g.location(), null, List.of(
                         Fact.of("collection", "Collection fetched with the page", name),
                         Fact.of("count_statement", "Count of the page", SqlShapes.shorten(count.get().sql(), 160)),
                         Fact.of("limit", "LIMIT/OFFSET in this statement", "none"),
@@ -67,10 +73,16 @@ public final class InMemoryPaginationCheck implements MappingCheck {
                                 + ". Set " + GUARD + "=true so such a query fails in tests instead of reading every"
                                 + " row."),
                         Fact.of("no_suggestion_reason", "Why no verified suggestion",
-                                "The two-query after-variant is not built yet (batch 2); the replay can measure it"
-                                        + " once it is."))));
+                                "The fix replaces one query by two, and the check on a database copy compares single"
+                                        + " queries. After the change, the next analysis shows whether the time went"
+                                        + " down."))));
             }
         }
         return findings;
+    }
+
+    private static boolean startsFrom(String sql, String table) {
+        return SqlShapes.firstTable(sql).filter(SqlShapes.bareName(SqlShapes.unquote(table))::equalsIgnoreCase)
+                .isPresent();
     }
 }

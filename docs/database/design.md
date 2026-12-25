@@ -140,8 +140,8 @@ All are in `sql/04_views.sql`.
 
 | View | Used by | What it simplifies |
 |---|---|---|
-| `v_problem_list` | Problem list (US5.1), ranking (US2.4) | Latest metrics of each problem, endpoint, SQL, code location and the rank inside the endpoint (window function `rank()`) |
-| `v_verification_summary` | Comparison view (US5.2) | Median and p95 before and after (from raw runs, warm-ups excluded), speedup and its interval, verdict |
+| `v_problem_list` | Problem list (US5.1), ranking (US2.4) | Latest metrics of each problem, endpoint, SQL, code location and the rank inside the endpoint (window function `rank()`); the lead finding of the same query and the finding's subject |
+| `v_verification_summary` | Comparison view (US5.2) | Median and p95 of one request before and after (from raw runs, warm-ups excluded, divided by the requests of a run), speedup and its interval, verdict |
 | `v_recommendation_overview` | Recommendation list | Each recommendation with its latest verification and verdict (`LATERAL` join); requester shown masked |
 | `v_user_account_masked` | Read-only role, support | Users with masked e-mail and name (`security.md`) |
 | `mv_endpoint_daily_stats` (materialized) | Trend per endpoint and day | Aggregation over the largest table, refreshed by a scheduled job through `refresh_endpoint_daily_stats()` with `REFRESH MATERIALIZED VIEW CONCURRENTLY` (readers are not blocked; needs the unique index on it) |

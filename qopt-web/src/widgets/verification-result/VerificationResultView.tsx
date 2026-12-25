@@ -3,10 +3,11 @@ import { DecisionHistory, DecisionPanel } from '@/features/decide-suggestion';
 import type { VerificationResult } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatMs, formatQueries, formatShare } from '@/shared/lib/format';
+import { formatCount, formatDuration, formatMs, formatQueries, formatShare } from '@/shared/lib/format';
 import { Banner, ButtonLink, CodeLine, Icon, Table, tableStyles } from '@/shared/ui';
 import { EvidenceSections } from './EvidenceSections';
 import { PlanComparison } from './PlanComparison';
+import { runsForVerdict } from './next-step';
 import { ResultHero } from './ResultHero';
 import styles from './VerificationResult.module.css';
 
@@ -30,12 +31,12 @@ function Numbers({ result: r }: { result: VerificationResult }) {
     <>
       <dl className={styles.facts}>
         <Fact
-          label="Typical (median)"
+          label="Typical request (median)"
           value={formatMs(r.after.medianMs)}
           note={`was ${formatMs(r.before.medianMs)}`}
         />
         <Fact
-          label="Worst case (95th percentile)"
+          label="Slow request (95th percentile)"
           value={formatMs(r.after.p95Ms)}
           note={`was ${formatMs(r.before.p95Ms)}`}
         />
@@ -47,11 +48,7 @@ function Numbers({ result: r }: { result: VerificationResult }) {
         <Fact
           label="Baseline variation"
           value={formatShare(r.baselineCv)}
-          note={
-            r.baselineCv > r.cvLimit && r.verdict !== 'INCONCLUSIVE'
-              ? 'high, but the effect is clear'
-              : `limit ${formatShare(r.cvLimit)}`
-          }
+          note={r.baselineCv > r.cvLimit ? 'high: a busy machine or short runs' : undefined}
         />
       </dl>
       <details className={styles.runs}>
@@ -60,7 +57,7 @@ function Numbers({ result: r }: { result: VerificationResult }) {
           <span className={styles.factNote}>{r.measurements.length}</span>
           <Icon name="chevron-down" />
         </summary>
-        <Table caption="Measured runs in the order they ran, in milliseconds">
+        <Table caption="Measured runs in the order they ran, milliseconds per request">
           <thead>
             <tr>
               <th scope="col">Order</th>
@@ -78,7 +75,7 @@ function Numbers({ result: r }: { result: VerificationResult }) {
               <tr key={m.sequenceNo}>
                 <td className={tableStyles.num}>{m.sequenceNo}</td>
                 <td>{m.variant === 'BEFORE' ? 'Before' : 'After'}</td>
-                <td className={tableStyles.num}>{m.durationMs.toFixed(2)}</td>
+                <td className={tableStyles.num}>{formatDuration(m.durationMs)}</td>
                 <td className={tableStyles.num}>{m.statementCount}</td>
               </tr>
             ))}
@@ -87,6 +84,12 @@ function Numbers({ result: r }: { result: VerificationResult }) {
       </details>
     </>
   );
+}
+
+/** "Copy 17.12, tested on 18.0"; one version when both are the same or only one is known. */
+function versions(copy: string | null | undefined, server: string | null | undefined): string {
+  if (copy && server && copy !== server) return `Copy ${copy}, tested on ${server}`;
+  return server ?? copy ?? 'Not recorded';
 }
 
 function Conditions({ result: r }: { result: VerificationResult }) {
@@ -102,6 +105,8 @@ function Conditions({ result: r }: { result: VerificationResult }) {
       <dd>
         {r.verification.repetitions} + {r.verification.repetitions}
       </dd>
+      <dt>Requests per run</dt>
+      <dd>{formatCount(c.requestsPerRun)}</dd>
       <dt>Warm-up runs per variant</dt>
       <dd>{c.warmupRuns}</dd>
       <dt>CPU limit</dt>
@@ -114,6 +119,10 @@ function Conditions({ result: r }: { result: VerificationResult }) {
       <dd>
         {c.orderSeed}, {c.synthesisSeed}
       </dd>
+      <dt>PostgreSQL</dt>
+      <dd>{versions(c.copyVersion, c.serverVersion)}</dd>
+      <dt>Empty query</dt>
+      <dd>{c.emptyQueryMs == null ? 'Not recorded' : formatMs(c.emptyQueryMs)}</dd>
       <dt>PostgreSQL image</dt>
       <dd className={styles.digest}>{c.imageDigest ?? 'Not recorded'}</dd>
     </dl>
@@ -129,6 +138,7 @@ export function VerificationResultView({
   projectId: number;
 }) {
   const merged = r.suggestion.mergedIntoId;
+  const moreRuns = r.verdict === 'INCONCLUSIVE' ? runsForVerdict(r, r.verification.repetitions) : null;
   return (
     <div className={styles.page}>
       <CodeLine code={r.suggestion.change} copyLabel="Copy the fix" />
@@ -141,17 +151,36 @@ export function VerificationResultView({
         <DecisionPanel
           suggestion={r.suggestion}
           verdict={r.verdict}
-          baselineCv={r.baselineCv}
-          cvLimit={r.cvLimit}
+          next={
+            r.verdict === 'INCONCLUSIVE' && moreRuns === null
+              ? 'More runs will hardly change this. Use a less busy machine or longer runs.'
+              : undefined
+          }
           action={
             r.verdict === 'INCONCLUSIVE' ? (
-              <ButtonLink to={paths.verify(projectId, r.suggestion.id)} variant="primary">
-                Verify again with more runs
-              </ButtonLink>
+              moreRuns === null ? (
+                <ButtonLink to={paths.verify(projectId, r.suggestion.id)}>Verify again</ButtonLink>
+              ) : (
+                <ButtonLink
+                  to={`${paths.verify(projectId, r.suggestion.id)}?runs=${moreRuns}`}
+                  variant="primary"
+                >
+                  Verify again with {moreRuns} runs
+                </ButtonLink>
+              )
             ) : null
           }
         />
       )}
+      {r.conditions.notes.length > 0 ? (
+        <Banner tone="warning">
+          <ul className={styles.notes}>
+            {r.conditions.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </Banner>
+      ) : null}
       <EvidenceSections
         sections={[
           { id: 'numbers', title: 'Numbers', content: <Numbers result={r} /> },

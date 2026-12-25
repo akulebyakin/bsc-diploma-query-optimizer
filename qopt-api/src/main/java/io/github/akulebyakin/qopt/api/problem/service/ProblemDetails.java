@@ -3,6 +3,8 @@ package io.github.akulebyakin.qopt.api.problem.service;
 import java.time.Instant;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+
 /**
  * A problem with its evidence (SCR-06), without its suggestions, which the suggestion feature adds.
  *
@@ -12,10 +14,12 @@ import java.util.List;
  * @param nPlusOne    evidence of an N+1 problem, null for other types
  * @param fullScan    evidence of a full scan, null for other types
  * @param facts       evidence of a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan
+ * @param sameQuery   the other findings of the same query, the likely cause first (ADR 0074)
  * @param trace       the trace before and after (ADR 0065); null before the first measured analysis
  */
 public record ProblemDetails(ProblemItem summary, long projectId, String query, boolean readQuery,
-        List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan, List<Fact> facts, Trace trace) {
+        List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan, List<Fact> facts, Trace trace,
+        List<RelatedProblem> sameQuery) {
 
     /** Name of the fact that says why a check of the catalog stores no suggestion. */
     public static final String NO_SUGGESTION_REASON = "no_suggestion_reason";
@@ -23,12 +27,13 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
     public ProblemDetails {
         callPath = List.copyOf(callPath);
         facts = List.copyOf(facts);
+        sameQuery = List.copyOf(sameQuery);
     }
 
-    /** Without a trace comparison. */
+    /** Without a trace comparison and other findings. */
     public ProblemDetails(ProblemItem summary, long projectId, String query, boolean readQuery,
             List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan, List<Fact> facts) {
-        this(summary, projectId, query, readQuery, callPath, nPlusOne, fullScan, facts, null);
+        this(summary, projectId, query, readQuery, callPath, nPlusOne, fullScan, facts, null, List.of());
     }
 
     /** Without facts (N+1 and full scan). */
@@ -40,6 +45,10 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
     /** The value of the fact {@code name}, or null. */
     public String fact(String name) {
         return facts.stream().filter(f -> f.name().equals(name)).map(Fact::value).findFirst().orElse(null);
+    }
+
+    /** Another finding of the same query; {@code likelyCause} marks the one that leads. */
+    public record RelatedProblem(long id, ProblemType type, String title, boolean likelyCause) {
     }
 
     /** One named fact of a check of the catalog; {@code unit} null without one. */

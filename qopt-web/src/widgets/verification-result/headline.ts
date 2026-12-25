@@ -1,9 +1,13 @@
 import type { VerificationResult } from '@/shared/api';
 import { formatSpeedup } from '@/shared/lib/format';
 
-/** "7.7x to 8.3x"; two decimals when one would show the same number twice ("0.98x to 1.02x"). */
+/**
+ * "7.7x to 8.3x"; two decimals near 1x, where one would hide the slower side ("0.96x to 1.06x"), and when one would show
+ * the same number twice.
+ */
 export function formatRange(low: number, high: number): string {
-  const digits = low.toFixed(1) === high.toFixed(1) ? 2 : 1;
+  const nearOne = low < 1.1 && high < 10;
+  const digits = nearOne || low.toFixed(1) === high.toFixed(1) ? 2 : 1;
   return `${low.toFixed(digits)}x to ${high.toFixed(digits)}x`;
 }
 

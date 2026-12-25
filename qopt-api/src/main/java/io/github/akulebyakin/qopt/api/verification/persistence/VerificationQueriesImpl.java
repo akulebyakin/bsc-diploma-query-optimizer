@@ -44,7 +44,8 @@ class VerificationQueriesImpl implements VerificationQueries {
         return Optional.of(new SuggestionFacts(r.getId(), r.getProjectId(), r.getProblem().getId(),
                 r.getProblem().getType(), r.getProblem().getEndpointId(), r.getProblem().getFingerprintId(),
                 r.getKind(), r.getStatus(), r.getSummary(), r.getBeforeSql(), change(r), problem.endpoint(),
-                problem.sql(), problem.scannedTable(), problemIds, r.getMergedIntoId()));
+                problem.sql(), problem.scannedTable(), problem.scanFilter(), problem.subject(),
+                problemIds, r.getMergedIntoId()));
     }
 
     /**
@@ -54,29 +55,25 @@ class VerificationQueriesImpl implements VerificationQueries {
      */
     private ProblemFacts problemFacts(long problemId) {
         List<?> rows = entityManager.createNativeQuery("""
-                SELECT e.name, f.fingerprint_sql, s.table_name
+                SELECT e.name, f.fingerprint_sql, s.table_name, s.scan_filter, v.subject
                   FROM problem p
                   JOIN query_fingerprint f ON f.id = p.fingerprint_id
                   LEFT JOIN endpoint e ON e.id = p.endpoint_id
-                  LEFT JOIN LATERAL (SELECT d.analysis_run_id
-                                       FROM problem_detection d
-                                       JOIN analysis_run a ON a.id = d.analysis_run_id
-                                      WHERE d.problem_id = p.id
-                                      ORDER BY a.started_at DESC, a.id DESC
-                                      LIMIT 1) latest ON true
+                  LEFT JOIN v_problem_list v ON v.problem_id = p.id
                   LEFT JOIN full_scan_evidence s
-                         ON s.problem_id = p.id AND s.analysis_run_id = latest.analysis_run_id
+                         ON s.problem_id = p.id AND s.analysis_run_id = v.last_run_id
                  WHERE p.id = :id""")
                 .setParameter("id", problemId)
                 .getResultList();
         if (rows.isEmpty()) {
-            return new ProblemFacts(null, null, null);
+            return new ProblemFacts(null, null, null, null, null);
         }
         Object[] row = (Object[]) rows.getFirst();
-        return new ProblemFacts((String) row[0], (String) row[1], (String) row[2]);
+        return new ProblemFacts((String) row[0], (String) row[1], (String) row[2], (String) row[3],
+                (String) row[4]);
     }
 
-    private record ProblemFacts(String endpoint, String sql, String scannedTable) {
+    private record ProblemFacts(String endpoint, String sql, String scannedTable, String scanFilter, String subject) {
     }
 
     /** One line that names the change of each recommendation kind. */

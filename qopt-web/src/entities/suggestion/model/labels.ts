@@ -46,15 +46,7 @@ export const verdicts: Record<
     label: 'Inconclusive',
     tone: 'warning',
     icon: 'circle-help',
-    sentence: 'The result is not certain enough to decide.',
-    next: 'Verify again with more runs.',
+    sentence: 'The 95% range is too wide to decide.',
+    next: 'Verify again.',
   },
 };
-
-/** INCONCLUSIVE has two sentences in the spec: high variation of the before runs, or a wide interval. */
-export function verdictSentence(verdict: Verdict, baselineCv?: number, cvLimit = 0.1): string {
-  if (verdict === 'INCONCLUSIVE' && baselineCv !== undefined && baselineCv > cvLimit) {
-    return 'The measurements varied too much to decide.';
-  }
-  return verdicts[verdict].sentence;
-}

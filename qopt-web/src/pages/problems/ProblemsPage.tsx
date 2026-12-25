@@ -28,6 +28,7 @@ import {
 import { ProblemsOverview } from '@/widgets/problems-overview';
 import { ProblemsTable } from '@/widgets/problems-table';
 import { ProblemFullPage, type ProblemNavigationState } from './ProblemPane';
+import { SetupSteps } from './SetupSteps';
 import styles from './ProblemsPage.module.css';
 
 /** Short period names of the header and the Calls column (ADR 0061). */
@@ -169,7 +170,7 @@ export function ProblemsPage() {
       >
         {state === 'REJECTED'
           ? 'Wrong key: the application sends the old access key.'
-          : `No data from the application.${lastContact ? ` Last contact ${formatAgo(lastContact)}.` : ''}`}
+          : `The application is not connected${lastContact ? `, last contact ${formatAgo(lastContact)}` : ''}.`}
       </Banner>
     ) : null;
 
@@ -184,6 +185,7 @@ export function ProblemsPage() {
         }
       />
       {connectionBanner}
+      {data && selectedId === null ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
       {data?.hasQueries && selectedId === null ? (
         <ProblemsOverview projectId={projectId} items={data.items} period={filters.period} />
       ) : null}

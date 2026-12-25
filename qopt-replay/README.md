@@ -55,7 +55,7 @@ try (SnapshotDatabase snapshot = SnapshotDatabase.start(dump, ContainerSettings.
 ## Snapshot database (`snapshot`)
 | Item | Rule |
 |---|---|
-| Container | one PostgreSQL per job; default `postgres:18.0@sha256:41fc5342eefba6cc2ccda736aaf034bbbb7c3df0fdb81516eba1ba33f360162c` (pinned PetClinic image). Image must be pinned by digest; after start the repository digests must contain it, else start-up fails |
+| Container | one PostgreSQL per job, of the major version of the copy: 16, 17 or 18, else the next one (`ContainerSettings.IMAGES`, ADR 0074). Image must be pinned by digest; after start the repository digests must contain it, else start-up fails |
 | Limits | 2 CPUs, 2 GiB (swap = memory), 256 MiB `/dev/shm`; checked in the Docker host config and the cgroup v2 files (`cpu.max`, `memory.max`); mismatch fails; cgroup v1 → evidence note |
 | Server settings | `jit=off`, `autovacuum=off`, `shared_buffers=512MB` (configurable), `fsync=off` (accepted for SELECT-only rolled-back runs; write workloads must revisit) |
 | Restore | SHA-256 on host and in the container (mismatch fails); `pg_restore --list` refuses a dump from a newer major; restore into `qopt_template` with `--no-owner --no-privileges --exit-on-error` within `restoreTimeout` (30 min), `ANALYZE`; template set `is_template true allow_connections false` |

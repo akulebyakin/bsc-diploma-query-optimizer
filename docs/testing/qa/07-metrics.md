@@ -22,7 +22,7 @@ Computed by `scripts/testing/qa-metrics.py report` into [`metrics/summary.json`]
 |---|---|
 | Pass rate | passed / executed; executed = run and not skipped; for the API collection one assertion is one check |
 | Execution share of the catalogue | (PASS + FAIL + BLOCKED) / cases |
-| Defect density | product defects / KLOC; KLOC = non-blank lines of `src/main/java` of the reactor modules plus `qopt-web/src` without tests, mocks and generated files (30,782 lines: Java 22,663, SPA 8,119) |
+| Defect density | product defects / KLOC; KLOC = non-blank lines of `src/main/java` of the reactor modules plus `qopt-web/src` without tests, mocks and generated files (45,837 lines on 2026-12-25: Java 33,194, SPA 12,643) |
 | Leakage past the pre-merge suite | product defects with stage `post-merge` or `system` / all product defects |
 | Line coverage | covered lines / lines (JaCoCo aggregate; V8 for the SPA) |
 | Mutation score | killed (incl. timed out) / generated mutations; strength = killed / mutations with coverage |
@@ -64,19 +64,27 @@ Computed by `scripts/testing/qa-metrics.py report` into [`metrics/summary.json`]
 All modules above the 80 % gate (starters lowest, 80.6 %). The added tests check boundaries of code that already ran, so coverage does not move: it measures what ran, not what was checked (section 6).
 
 ## 5. Defects and leakage
-26 defects: 17 product, 4 test, 4 environment, 1 documentation; Critical 1, Major 9, Minor 15, Trivial 1; 22 closed,
-4 open (DEF-21, DEF-22 environment; DEF-24 documentation; DEF-25 test host).
+| | Cycles 0-2 (2026-12-03) | With the system test on a private service (2026-12-25) |
+|---|---|---|
+| Defects | 26 | 48 |
+| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 39 / 4 / 4 / 1 |
+| Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 16 / 29 / 2 |
+| Closed / open | 22 / 4 | 44 / 4 (DEF-21, DEF-22 environment; DEF-24 documentation; DEF-25 test host) |
+| Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 0.85 (45.8 KLOC) |
+| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 82.0 % (32 of 39) |
+
+The 22 new defects come from the first run on a service that is not a demo application: enum columns, shared base
+classes and queries by lists of ids do not occur in PetClinic.
 
 | Metric | Value |
 |---|---|
-| Defect density | 0.55 product defects per 1,000 lines (17 / 30.8 KLOC) |
-| Leakage past the pre-merge suite | 58.8 % (10 of 17 product defects: DEF-01-07 by the system test, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough) |
+| Found after the pre-merge suite | DEF-01-07 and DEF-27-48 by system tests, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough |
 | Retest of E2E-1..7 | 7 of 7 passed (Newman, UI retest, automated tests) |
-| Closed | 84.6 % |
+| Closed | 91.7 % |
 
 ![Defects](metrics/defects.svg)
 
-Over half the product defects passed the pre-merge suites; the severe ones lie between components (worker ↔ API JSON, Hibernate shapes ↔ replay), where unit tests share the code's assumptions. Each now has a cross-component test ([10](10-methods-comparison.md)). One defect moves leakage by 6 points.
+Most product defects passed the pre-merge suites; the severe ones lie between components (worker ↔ API JSON, Hibernate shapes ↔ replay), where unit tests share the code's assumptions. Each now has a cross-component test ([10](10-methods-comparison.md)).
 
 ## 6. Mutation testing (cycle 2; PIT 1.30.2, 2:43 min)
 | Module (targets of strategy section 6) | Mutations | Killed | Score | Line coverage of the module |
@@ -97,7 +105,7 @@ No uncovered mutant, so strength = score; within one point of 2026-11-24. Before
 
 ![Risk against defects](metrics/risk.svg)
 
-P1-P2 risks got 49 of 60 cases (82 %) and hold 20 of 26 defects (6 of 7 Critical/Major product). P1 was scored after cycle 0, so history supports rather than proves the ranking. P1 areas showed no new defect or regression; new defects were in P2-P4. DEF-26 (P4, texts) was found only by the walkthrough.
+P1-P2 risks got 49 of 60 cases (82 %) and hold 20 of the 26 defects of cycles 0-2 (6 of 7 Critical/Major product). P1 was scored after cycle 0, so history supports rather than proves the ranking. P1 areas showed no new defect or regression; new defects were in P2-P4. DEF-26 (P4, texts) was found only by the walkthrough.
 
 ## 8. Requirements coverage
 | Set | Requirements | With cases | With automated tests | All cases passed in cycle 2 |

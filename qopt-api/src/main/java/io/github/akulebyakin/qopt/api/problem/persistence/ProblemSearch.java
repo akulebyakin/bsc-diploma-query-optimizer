@@ -23,6 +23,9 @@ public interface ProblemSearch {
     /** One problem with the evidence of its latest detection; empty when unknown or never detected. */
     Optional<ProblemRow> findRow(long problemId);
 
+    /** Every finding of the query that {@code leadProblemId} leads, the lead included, by id (ADR 0074). */
+    List<ProblemRow> findSameQuery(long leadProblemId);
+
     /** Facts of one detection by a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan. */
     List<ProblemFactRow> facts(long problemId, long analysisRunId);
 

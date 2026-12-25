@@ -148,4 +148,18 @@ class PlanAndCatalogChecksTest {
                 .index("specialties", "s2", false, false, false, "name");
         assertThat(new DuplicateIndexCheck().check(session, List.of(group("GET /owners", PAGE, 1)))).isEmpty();
     }
+
+    @Test
+    void aDuplicateNamedAfterAnotherTableSaysSo() {
+        StubSession session = new StubSession()
+                .index("owners", "owners_pkey", true, true, true, "id")
+                .index("owners", "pets_id_idx", false, false, false, "id")
+                .index("pets", "pets_pkey", true, true, true, "id");
+        assertThat(new DuplicateIndexCheck().check(session, List.of(group("GET /owners", PAGE, 1)))).singleElement()
+                .satisfies(f -> {
+                    assertThat(f.shareOfEndpointTime()).isNull();
+                    assertThat(Trace.fact(f, "named_after")).isEqualTo("pets");
+                    assertThat(Trace.fact(f, "advice")).endsWith("check whether pets lacks this index.");
+                });
+    }
 }

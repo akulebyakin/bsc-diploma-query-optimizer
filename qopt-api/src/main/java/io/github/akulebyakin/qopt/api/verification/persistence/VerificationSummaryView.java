@@ -86,6 +86,9 @@ public class VerificationSummaryView {
     @Column(name = "latency_ms")
     private BigDecimal latencyMs;
 
+    @Column(name = "requests_per_run")
+    private Integer requestsPerRun;
+
     protected VerificationSummaryView() {
         // for JPA
     }
@@ -164,6 +167,10 @@ public class VerificationSummaryView {
 
     public Double getBaselineCv() {
         return baselineCv;
+    }
+
+    public Integer getRequestsPerRun() {
+        return requestsPerRun;
     }
 
     public BigDecimal getLatencyMs() {

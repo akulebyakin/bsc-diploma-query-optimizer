@@ -83,9 +83,30 @@ public interface AnalysisDatabase {
      * A column: {@code baseType} is the {@code pg_type.typname} of its type (e.g. {@code text}, {@code varchar},
      * {@code bpchar}, {@code citext}); {@code collationProvider} is {@code c} (libc), {@code i} (ICU), {@code b}
      * (builtin) or null for a non-collatable type; {@code collationLocale} the locale of the effective collation (the
-     * database default resolved).
+     * database default resolved); {@code enumType} is true for a PostgreSQL enum.
      */
-    record Column(String name, String baseType, String collationProvider, String collationLocale) {
+    record Column(String name, String baseType, String collationProvider, String collationLocale, boolean enumType) {
+
+        /** Names {@code format_type} prints where they differ from {@code pg_type.typname}. */
+        private static final Map<String, String> SQL_NAMES = Map.of("int2", "smallint", "int4", "integer",
+                "int8", "bigint", "bool", "boolean", "float4", "real", "float8", "double precision",
+                "bpchar", "character", "timestamp", "timestamp without time zone",
+                "timestamptz", "timestamp with time zone");
+
+        Column(String name, String baseType, String collationProvider, String collationLocale) {
+            this(name, baseType, collationProvider, collationLocale, false);
+        }
+
+        /**
+         * True if an index on the column still serves a filter that shows it as {@code (column)::castType}:
+         * {@code varchar} to {@code text} only relabels the value and both use the same operator class. Every other
+         * cast converts the value, so the planner cannot look it up in an index on the plain column.
+         */
+        boolean indexableAs(String castType) {
+            return castType == null || castType.equals(SQL_NAMES.getOrDefault(baseType, baseType))
+                    || ("varchar".equals(baseType) && (castType.equals("text")
+                            || castType.startsWith("character varying")));
+        }
 
         /** True if the collation sorts by bytes or code points, so a default btree serves a prefix LIKE. */
         boolean cLikeCollation() {

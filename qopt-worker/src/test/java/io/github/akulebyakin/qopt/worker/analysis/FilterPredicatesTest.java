@@ -20,7 +20,7 @@ class FilterPredicatesTest {
     void castsQualifiersConstantsAndQuotedIdentifiers() {
         assertThat(FilterPredicates.parse("(((last_name)::text ~~ $1) AND (o.city = 'Madison'::text)"
                 + " AND (\"Weird Col\" < 5))", "o")).containsExactly(
-                new Predicate("last_name", Kind.LIKE, 1),
+                new Predicate("last_name", Kind.LIKE, 1, null, "text"),
                 new Predicate("city", Kind.EQUALITY, 0, "Madison"),
                 new Predicate("Weird Col", Kind.RANGE, 0, "5"));
     }
@@ -74,5 +74,14 @@ class FilterPredicatesTest {
         String column = "c".repeat(100_000);
         assertThat(FilterPredicates.parse("((\"" + column + "\" = '" + constant + "'::text))", "t")).containsExactly(
                 new Predicate(column, Kind.EQUALITY, 0, constant));
+    }
+
+    @Test
+    void theConversionOfTheColumnIsKept() {
+        assertThat(FilterPredicates.parse("((status)::text = $1)", "o")).singleElement()
+                .satisfies(p -> assertThat(p.castType()).isEqualTo("text"));
+        assertThat(FilterPredicates.parse("(((email)::character varying(20))::text = $1)", "o")).isEmpty();
+        assertThat(FilterPredicates.parse("(status = ($1)::order_status)", "o")).singleElement()
+                .satisfies(p -> assertThat(p.castType()).isNull());
     }
 }

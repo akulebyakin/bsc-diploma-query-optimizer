@@ -28,7 +28,7 @@ import net.jqwik.api.constraints.Scale;
  *
  * <p>Floating point sums depend on the order of the summands, so values that are equal in exact arithmetic are
  * compared with a relative tolerance, and a verdict is compared only when no interval bound lies within that
- * tolerance of a rule boundary (1, the neutral edges, the CV limit), where a last-bit difference may legitimately
+ * tolerance of a rule boundary (the neutral edges), where a last-bit difference may legitimately
  * change the outcome.
  */
 class VerdictPropertiesTest {
@@ -80,18 +80,17 @@ class VerdictPropertiesTest {
         VerdictResult r = VerdictCalculator.evaluate(before, after, CONFIG);
 
         assertThat(r.verdict()).isEqualTo(
-                VerdictCalculator.decide(r.baselineCv(), r.ciLower(), r.ciUpper(), CONFIG));
+                VerdictCalculator.decide(r.ciLower(), r.ciUpper(), CONFIG));
         assertThat(r.harmful()).isEqualTo(r.ciLower() > CONFIG.harmfulThreshold());
         switch (r.verdict()) {
-            case IMPROVES -> assertThat(r.ciUpper()).isLessThan(1.0);
-            case DEGRADES -> assertThat(r.ciLower()).isGreaterThan(1.0);
+            case IMPROVES -> assertThat(r.ciUpper()).isLessThan(CONFIG.neutralLower());
+            case DEGRADES -> assertThat(r.ciLower()).isGreaterThan(CONFIG.neutralUpper());
             case NEUTRAL -> {
                 assertThat(r.ciLower()).isGreaterThanOrEqualTo(CONFIG.neutralLower());
                 assertThat(r.ciUpper()).isLessThanOrEqualTo(CONFIG.neutralUpper());
             }
-            case INCONCLUSIVE -> assertThat(r.baselineCv() > CONFIG.cvLimit()
-                    || (r.ciLower() <= 1 && r.ciUpper() >= 1
-                    && (r.ciLower() < CONFIG.neutralLower() || r.ciUpper() > CONFIG.neutralUpper()))).isTrue();
+            case INCONCLUSIVE -> assertThat(crosses(r, CONFIG.neutralLower()) || crosses(r, CONFIG.neutralUpper()))
+                    .isTrue();
         }
         // the generator must reach every outcome, otherwise the property would be vacuous for some rules
         Statistics.collect(r.verdict());
@@ -100,10 +99,12 @@ class VerdictPropertiesTest {
                 c.check(v).count((Integer n) -> n >= 5);
             }
         });
-        if (r.harmful()) {
-            // harmful means lower bound > 1.05 > 1: never an improvement or neutral, whatever the CV
-            assertThat(r.verdict()).isIn(Verdict.DEGRADES, Verdict.INCONCLUSIVE);
-        }
+        // the harmful threshold is the upper edge of the neutral zone
+        assertThat(r.harmful()).isEqualTo(r.verdict() == Verdict.DEGRADES);
+    }
+
+    private static boolean crosses(VerdictResult r, double edge) {
+        return r.ciLower() <= edge && edge <= r.ciUpper();
     }
 
     @Property(seed = SEED, tries = 200)
@@ -141,15 +142,14 @@ class VerdictPropertiesTest {
         assertRelativelyClose(swapped.welchDf(), r.welchDf());
         assertRelativelyClose(swapped.speedup(), r.ratio());
 
-        boolean bothQuiet = r.baselineCv() <= CONFIG.cvLimit() && swapped.baselineCv() <= CONFIG.cvLimit();
-        if (bothQuiet && !nearABoundary(r) && !nearABoundary(swapped)) {
+        if (!nearABoundary(r) && !nearABoundary(swapped)) {
             switch (r.verdict()) {
+                // the neutral zone [0.95, 1.05] is not symmetric on the log scale (1 / 1.05 = 0.9524 > 0.95):
+                // an interval mirrored at 1 may cross an edge that the original did not reach
                 case IMPROVES -> assertThat(swapped.verdict()).isEqualTo(Verdict.DEGRADES);
-                case DEGRADES -> assertThat(swapped.verdict()).isEqualTo(Verdict.IMPROVES);
-                // the neutral zone [0.95, 1.05] is not symmetric on the log scale (1 / 0.95 = 1.0526 > 1.05):
-                // a neutral interval mirrored still contains 1, but may leave the zone at the upper edge
+                case DEGRADES -> assertThat(swapped.verdict()).isIn(Verdict.IMPROVES, Verdict.INCONCLUSIVE);
                 case NEUTRAL -> assertThat(swapped.verdict()).isIn(Verdict.NEUTRAL, Verdict.INCONCLUSIVE);
-                case INCONCLUSIVE -> assertThat(swapped.verdict()).isIn(Verdict.NEUTRAL, Verdict.INCONCLUSIVE);
+                case INCONCLUSIVE -> assertThat(swapped.verdict()).isNotEqualTo(Verdict.IMPROVES);
             }
         }
     }
@@ -237,27 +237,22 @@ class VerdictPropertiesTest {
     @Property(seed = SEED, tries = 500)
     void narrowingANeutralIntervalKeepsItNeutral(@ForAll @DoubleRange(min = 0.95, max = 1.0) double lower,
                                                  @ForAll @DoubleRange(min = 1.0, max = 1.05) double upper,
-                                                 @ForAll @DoubleRange(min = 0, max = 1) double shrink,
-                                                 @ForAll @DoubleRange(min = 0, max = 0.10) double cv) {
+                                                 @ForAll @DoubleRange(min = 0, max = 1) double shrink) {
         // [lower, upper] lies in the zone and contains 1; any sub-interval that still contains 1 is neutral too
-        assertThat(VerdictCalculator.decide(cv, lower, upper, CONFIG)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(VerdictCalculator.decide(lower, upper, CONFIG)).isEqualTo(Verdict.NEUTRAL);
         double l = lower + shrink * (1 - lower);
         double u = upper - shrink * (upper - 1);
-        assertThat(VerdictCalculator.decide(cv, l, u, CONFIG)).isEqualTo(Verdict.NEUTRAL);
-        // the CV gate overrides a neutral interval
-        assertThat(VerdictCalculator.decide(Math.nextUp(CONFIG.cvLimit()) + cv, l, u, CONFIG))
-                .isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(VerdictCalculator.decide(l, u, CONFIG)).isEqualTo(Verdict.NEUTRAL);
     }
 
     private static boolean nearABoundary(VerdictResult r) {
-        double[] edges = {1.0, CONFIG.neutralLower(), CONFIG.neutralUpper(), CONFIG.harmfulThreshold(),
-                0.80, 1.25};
+        double[] edges = {CONFIG.neutralLower(), CONFIG.neutralUpper(), CONFIG.harmfulThreshold()};
         for (double edge : edges) {
             if (relativelyClose(r.ciLower(), edge) || relativelyClose(r.ciUpper(), edge)) {
                 return true;
             }
         }
-        return relativelyClose(r.baselineCv(), CONFIG.cvLimit());
+        return false;
     }
 
     private static boolean relativelyClose(double x, double y) {

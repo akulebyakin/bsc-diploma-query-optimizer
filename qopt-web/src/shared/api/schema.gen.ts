@@ -1397,7 +1397,7 @@ export interface components {
             type: components["schemas"]["ProblemType"];
             /** @description Detection status */
             status: components["schemas"]["ProblemStatus"];
-            /** @description Built by the server, e.g. "Repeated queries on pets" or "Full scan of owners" */
+            /** @description Built by the server, e.g. "Repeated queries on pets" or "Full scan of owners by city" */
             title: string;
             /** @description Built by the server, e.g. "11 repeated queries per request" */
             summary: string;
@@ -1407,8 +1407,8 @@ export interface components {
             placeInCode?: string | null;
             /** @description Executions of the statement counted by that run */
             calls: number;
-            /** @description Share of the endpoint's database time taken by the statement */
-            shareOfTime: number;
+            /** @description Share of the endpoint's database time taken by the statement; null when it was not measured */
+            shareOfTime: number | null;
             /** @description Sum of the statement's execution times in that run, in milliseconds */
             totalDurationMs: number;
             /**
@@ -1416,6 +1416,11 @@ export interface components {
              * @description When an analysis last detected the problem
              */
             lastDetectedAt: string;
+            /**
+             * Format: int64
+             * @description Findings of one query at one endpoint with the same status share this id: that of the finding closest to the cause (ADR 0074). The own id for a finding that stands alone or leads
+             */
+            leadProblemId: number;
             /** @description Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30 days for 7d and 30d; the last 24 hours in getProblem (ADR 0062) */
             activity: number[];
         };
@@ -1453,8 +1458,24 @@ export interface components {
             suggestions: components["schemas"]["Suggestion"][];
             /** @description Why the analysis proposed no index for a full scan without any suggestion, from its latest detection (for example a LIKE pattern with a leading wildcard), or why a check of the catalog stores no suggestion (the fact no_suggestion_reason); null when the problem has a suggestion, for N+1 problems, and for detections stored before this field was filled */
             noSuggestionReason?: string | null;
+            /** @description The other findings of the same query, the likely cause first (ADR 0074) */
+            sameQuery: components["schemas"]["RelatedProblem"][];
             /** @description Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint */
             trace?: components["schemas"]["TraceComparison"];
+        };
+        /** @description Another finding of the same query (ADR 0074) */
+        RelatedProblem: {
+            /**
+             * Format: int64
+             * @description Id of the problem
+             */
+            id: number;
+            /** @description Kind of problem */
+            type: components["schemas"]["ProblemType"];
+            /** @description Title as in the problem list */
+            title: string;
+            /** @description True for the finding closest to the cause */
+            likelyCause: boolean;
         };
         /** @description The problem's endpoint in the first analysis that found the problem and in the newest later analysis that saw the endpoint (ADR 0065) */
         TraceComparison: {
@@ -1541,7 +1562,7 @@ export interface components {
         SuggestionStatus: "UNVERIFIED" | "VERIFIED" | "ACCEPTED" | "REJECTED";
         /**
          * @description Outcome of a verification (ADR 0006): IMPROVES, NEUTRAL or DEGRADES from the confidence interval of the time
-         *     ratio against the neutral zone; INCONCLUSIVE when the interval is too wide or the baseline too noisy
+         *     ratio against the neutral zone; INCONCLUSIVE when the interval is too wide (ADR 0074)
          * @enum {string}
          */
         Verdict: "IMPROVES" | "NEUTRAL" | "DEGRADES" | "INCONCLUSIVE";
@@ -1865,9 +1886,9 @@ export interface components {
              * @enum {string}
              */
             variant: "BEFORE" | "AFTER";
-            /** @description Run time in milliseconds */
+            /** @description Time of one request in the run, in milliseconds */
             durationMs: number;
-            /** @description Statements (round trips) in the run */
+            /** @description Statements (round trips) in the whole run */
             statementCount: number;
         };
         /** @description A recorded plan before the change with the one at the same position after (ADR 0043) */
@@ -1914,7 +1935,7 @@ export interface components {
             /** @description Coefficient of variation of the BEFORE runs */
             baselineCv: number;
             /**
-             * @description Baseline variation above which only a clear effect is decided: interval below 0.8 or above 1.25
+             * @description Baseline variation above which the measurement counts as noisy; it does not change the verdict (ADR 0074)
              * @default 0.1
              */
             cvLimit: number;
@@ -1963,13 +1984,23 @@ export interface components {
                  * @description Stored scenario version the replay ran (ADR 0042); null for the defaults
                  */
                 scenarioVersionId?: number | null;
+                /** @description Requests one measured run repeats to reach the minimum run time. Every time of the result is already divided by it (ADR 0074) */
+                requestsPerRun: number;
+                /** @description PostgreSQL version the database copy comes from; null when not recorded */
+                copyVersion?: string | null;
+                /** @description PostgreSQL version the replay ran on; null when not recorded */
+                serverVersion?: string | null;
+                /** @description Time of an empty query on the copy, which no change can shorten; null when not recorded */
+                emptyQueryMs?: number | null;
+                /** @description Caveats of the replay, e.g. runs below the minimum run time or another PostgreSQL version */
+                notes: string[];
             };
         };
         /** @description Statistics of the measured runs of one variant; 0 when there are none */
         VariantStats: {
-            /** @description Median run time in milliseconds */
+            /** @description Median time of one request in milliseconds */
             medianMs: number;
-            /** @description 95th percentile of run time in milliseconds */
+            /** @description 95th percentile of the time of one request in milliseconds */
             p95Ms: number;
             /** @description Statements one replayed request sends: the statements of one execution of the variant's workload divided by its parameter sets (one parameter set of the replayed statement, for an N+1 suggestion of the parent statement, stands for one request); for results stored without this evidence, the average statements per measured run */
             queriesPerRequest: number;
@@ -2004,6 +2035,8 @@ export interface components {
             items: components["schemas"]["Snapshot"][];
             /** @description False when the server folder is not configured (I-10); no copy can be added */
             folderConfigured: boolean;
+            /** @description Custom-format dumps of the folder that the project does not have yet, newest first, at most 100; empty for a user who may not add a copy */
+            files: string[];
         };
         /** @description A user account as shown to an administrator */
         User: {

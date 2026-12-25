@@ -67,7 +67,7 @@ public class GetProblemTool implements AssistantTool {
         data.put("statementWithPlaceholders", p.query());
         data.put("readQuery", p.readQuery());
         data.put("calls", p.summary().calls());
-        data.put("shareOfEndpointTime", Math.round(p.summary().shareOfTime() * 1000) / 1000d);
+        data.put("shareOfEndpointTime", ListProblemsTool.share(p.summary().shareOfTime()));
         if (p.nPlusOne() != null) {
             Map<String, Object> n = new LinkedHashMap<>();
             n.put("repeatedQueriesInOneRequest", p.nPlusOne().repeated());
@@ -91,6 +91,10 @@ public class GetProblemTool implements AssistantTool {
             p.facts().forEach(fact -> facts.put(fact.label(), fact.unit() == null ? fact.value()
                     : fact.value() + " " + fact.unit()));
             data.put("facts", facts);
+        }
+        if (!p.sameQuery().isEmpty()) {
+            data.put("sameQuery", p.sameQuery().stream().map(r -> Map.of("problemId", r.id(), "title", r.title(),
+                    "likelyCause", r.likelyCause())).toList());
         }
         List<Map<String, Object>> list = new ArrayList<>();
         for (SuggestionDetails s : suggestions.suggestionsOfProblem(p.summary().id())) {

@@ -314,7 +314,7 @@ CREATE TABLE problem_detection (
     project_id             bigint           NOT NULL,
     calls                  bigint           NOT NULL CHECK (calls >= 1),
     total_duration_ns      bigint           NOT NULL CHECK (total_duration_ns >= 0),
-    share_of_endpoint_time double precision NOT NULL CHECK (share_of_endpoint_time BETWEEN 0 AND 1),
+    share_of_endpoint_time double precision CHECK (share_of_endpoint_time BETWEEN 0 AND 1),
     PRIMARY KEY (problem_id, analysis_run_id),
     CONSTRAINT problem_detection_problem_fk FOREIGN KEY (problem_id, project_id)
         REFERENCES problem (id, project_id) ON DELETE CASCADE,
@@ -323,6 +323,8 @@ CREATE TABLE problem_detection (
 );
 CREATE INDEX problem_detection_run_idx ON problem_detection (analysis_run_id);
 COMMENT ON TABLE problem_detection IS 'Many-to-many link between problems and the analysis runs that found them, with measured load';
+COMMENT ON COLUMN problem_detection.share_of_endpoint_time IS
+    'Share of the endpoint''s database time, 0..1 (US2.4); NULL = not measured';
 
 CREATE TABLE n_plus_one_evidence (
     problem_id            bigint           NOT NULL,

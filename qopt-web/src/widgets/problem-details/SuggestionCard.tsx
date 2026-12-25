@@ -1,10 +1,12 @@
 import { Link } from 'react-router';
+import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { SuggestionStatusChip, VerdictChip, verdicts } from '@/entities/suggestion';
 import { ExplainSuggestionButton } from '@/features/ask-assistant';
 import type { Suggestion } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
+import { formatDuration, formatMs } from '@/shared/lib/format';
 import { ButtonLink, Dumbbell, toneColor } from '@/shared/ui';
 import styles from './ProblemDetails.module.css';
 
@@ -28,12 +30,32 @@ export function SuggestionCard({
 }) {
   const user = useCurrentUser();
   const mayVerify = can(user, 'verify');
+  const noCopy = useProject(projectId).data?.hasSnapshot === false;
   const tested = s.lastVerificationId != null && s.verdict != null;
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
   const others = s.problemIds.filter((id) => id !== problemId);
   const resultHref =
     tested && s.lastVerificationId ? paths.verification(projectId, s.lastVerificationId) : null;
   const decided = s.status === 'ACCEPTED' || s.status === 'REJECTED';
+  const open = !decided && !s.runningVerificationId;
+  // One reason at a time: the statement first, it holds for every role and project.
+  const blocked = !open
+    ? null
+    : s.changesData
+      ? { text: I.I06 }
+      : !mayVerify
+        ? {
+            text: I.I18,
+            link: can(user, 'administer') ? { to: paths.adminUsers, label: 'Change roles' } : undefined,
+          }
+        : noCopy
+          ? {
+              text: I.I19,
+              link: can(user, 'addSnapshot')
+                ? { to: paths.snapshots(projectId), label: 'Add database copy' }
+                : undefined,
+            }
+          : null;
   return (
     <article className={styles.suggestion} aria-labelledby={`s-${s.id}`}>
       <div className={styles.suggestionMain}>
@@ -53,12 +75,10 @@ export function SuggestionCard({
         ) : s.verdict ? (
           <VerdictChip verdict={s.verdict} />
         ) : null}
-        {decided || (!s.verdict && !s.runningVerificationId && !(mayVerify && !s.changesData)) ? (
-          <SuggestionStatusChip status={s.status} />
-        ) : null}
+        {decided ? <SuggestionStatusChip status={s.status} /> : null}
         {s.runningVerificationId ? (
           <Link to={paths.verification(projectId, s.runningVerificationId)}>{ERR.ERR06}</Link>
-        ) : mayVerify && !s.changesData && !decided ? (
+        ) : open && !blocked ? (
           <ButtonLink
             to={paths.verify(projectId, s.id)}
             variant={tested ? 'ghost' : primary ? 'primary' : 'secondary'}
@@ -73,7 +93,7 @@ export function SuggestionCard({
             className={styles.compareAfter}
             style={{ color: `var(--color-${verdicts[s.verdict].tone}-text)` }}
           >
-            {s.afterMedianMs.toFixed(1)}
+            {formatDuration(s.afterMedianMs)}
           </span>
           <Dumbbell
             className={styles.compareBar}
@@ -81,9 +101,9 @@ export function SuggestionCard({
             after={s.afterMedianMs}
             max={Math.max(s.beforeMedianMs, s.afterMedianMs) / 0.92}
             color={toneColor(verdicts[s.verdict].tone)}
-            label={`Typical duration ${s.beforeMedianMs.toFixed(1)} ms before, ${s.afterMedianMs.toFixed(1)} ms after`}
+            label={`Typical time per request ${formatMs(s.beforeMedianMs)} before, ${formatMs(s.afterMedianMs)} after`}
           />
-          <span className={styles.compareBefore}>{s.beforeMedianMs.toFixed(1)}</span>
+          <span className={styles.compareBefore}>{formatDuration(s.beforeMedianMs)}</span>
         </div>
       ) : null}
       {others.length > 0 ? (
@@ -98,12 +118,20 @@ export function SuggestionCard({
           . One verification and one decision cover all of them.
         </p>
       ) : null}
-      {mayVerify && s.changesData ? (
+      {blocked ? (
         <p className={styles.note}>
-          <button type="button" disabled className={styles.disabledButton} aria-describedby={`i06-${s.id}`}>
+          <button type="button" disabled className={styles.disabledButton} aria-describedby={`why-${s.id}`}>
             Verify
           </button>
-          <span id={`i06-${s.id}`}>{I.I06}</span>
+          <span id={`why-${s.id}`}>
+            {blocked.text}
+            {blocked.link ? (
+              <>
+                {' '}
+                <Link to={blocked.link.to}>{blocked.link.label}</Link>
+              </>
+            ) : null}
+          </span>
         </p>
       ) : null}
     </article>

@@ -65,11 +65,15 @@ class VerificationMapperTest {
                 VerdictCode.IMPROVES, 0.1, 0.09, 0.11, 0.95, 1.05, 0.03, 0.1, new VariantStats(100, 110, 2),
                 new VariantStats(10, 11, 2), List.of(new MeasurementView(7, "BEFORE", 100, 2)), "[]", null,
                 List.of(new PlanPair("child -> batch", "select 1", "select 2", "[]", "[{}]")),
-                new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null, null)));
+                new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null, null, 4, "17.6", "17.12", 0.05,
+                        List.of("a note"))));
 
         assertThat(info.suggestion().history()).hasSize(1);
         assertThat(info.suggestion().diff()).isNull();
         assertThat(info.workload()).isNull();
+        assertThat(info.conditions().requestsPerRun()).isEqualTo(4);
+        assertThat(info.conditions().copyVersion()).isEqualTo("17.6");
+        assertThat(info.conditions().notes()).containsExactly("a note");
         assertThat(info.before().p95Ms()).isEqualTo(110);
         assertThat(info.measurements().getFirst().variant()).isEqualTo("BEFORE");
         assertThat(info.conditions().memoryLimitMb()).isEqualTo(1024);

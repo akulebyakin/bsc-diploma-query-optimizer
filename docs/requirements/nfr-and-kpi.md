@@ -15,7 +15,7 @@ All values are **proposals** to be checked in a pilot. KPI2 and KPI3 definitions
 |---|---|---|---|---|
 | NFR1 | Performance | Agent must not slow the target noticeably | p95 latency up <= 5%, CPU up <= 3%, default sampling, 200 req/s | Load test with/without agent, >= 10 runs, 95% CI |
 | NFR2 | Performance | Results soon after collection; verification in acceptable time | Problems for 100,000 statements visible within 60 s; 10 runs per variant on a snapshot <= 1 GB within 15 min | Timed tests on reference machine |
-| NFR3 | Measurement validity | Statistically sound verdicts | >= 10 runs per variant; 95% interval; baseline variation > 10% = inconclusive unless the effect is clear; verdict rule of ADR 0006 and ADR 0070 | Automated unit test of the pure verdict module with synthetic runs of known effect (interval coverage, verdicts) |
+| NFR3 | Measurement validity | Statistically sound verdicts | >= 10 runs per variant; 95% interval; verdict rule of ADR 0006 as amended by ADR 0074 | Automated unit test of the pure verdict module with synthetic runs of known effect (interval coverage, verdicts) |
 | NFR4 | Privacy | Raw parameter values do not leave the application by default | 0 raw values in metadata DB for 100% of test statements | Automated scan after test suite |
 | NFR5 | Security | Authenticated access, protected transport | 100% endpoints need token or role; TLS >= 1.2; no high-severity dependency finding | Integration tests; dependency check in CI |
 | NFR6 | Availability | Platform available; agent fails safe | >= 99% in a 30-day pilot; 0 agent exceptions reach application code in fault injection | Uptime check; fault injection |

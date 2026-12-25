@@ -23,12 +23,10 @@ const shown: Suggestion = {
   problemIds: [101],
 };
 
-const stable = { baselineCv: 0.03, cvLimit: 0.1 };
-
 describe('DecisionPanel (SCR-09, SC3)', () => {
   it('hides the decision buttons from a developer and says who can decide', () => {
     signInAs('developer@example.org');
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('A tech lead can accept it.')).toBeInTheDocument();
@@ -37,7 +35,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
   it('offers no Accept and explains why (I-08) when the verdict is not "Improves"', async () => {
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="DEGRADES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="DEGRADES" />);
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
     expect(
@@ -50,19 +48,20 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
     );
   });
 
-  it('names the variation of the runs when that made the result inconclusive', () => {
+  it('shows the next step it is given instead of the usual one of the verdict', () => {
     signInAs('tech.lead@example.org');
     renderWithProviders(
-      <DecisionPanel suggestion={shown} verdict="INCONCLUSIVE" baselineCv={0.14} cvLimit={0.1} />,
+      <DecisionPanel suggestion={shown} verdict="INCONCLUSIVE" next="Use a less busy machine." />,
     );
-    expect(screen.getByText('The measurements varied too much to decide.')).toBeInTheDocument();
-    expect(screen.getByText('14%, limit 10%')).toBeInTheDocument();
+    expect(screen.getByText('The 95% range is too wide to decide.')).toBeInTheDocument();
+    expect(screen.getByText('Use a less busy machine.')).toBeInTheDocument();
+    expect(screen.queryByText('Verify again.')).not.toBeInTheDocument();
   });
 
   it('asks for a reason of at least 10 characters before rejecting (V-10)', async () => {
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     const dialog = screen.getByRole('dialog', { name: 'Reject this suggestion?' });
     await user.type(within(dialog).getByLabelText('Reason'), 'too slow');
@@ -77,7 +76,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
   it('shows ERR-09 and overwrites nothing when someone else decided meanwhile (SC3-E2)', async () => {
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     // Another tech lead rejects the suggestion after this page was loaded.
     const stored = db.suggestions.find((s) => s.id === 201)!;
     stored.status = 'REJECTED';
@@ -107,7 +106,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
   it('rejects with a reason, shows S-05 and saves the reason in the history', async () => {
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     const dialog = screen.getByRole('dialog', { name: 'Reject this suggestion?' });
     await user.type(within(dialog).getByLabelText('Reason'), 'The batch size hides a missing index.');
@@ -124,7 +123,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
   it('shows V-11 when the reason is longer than 500 characters', async () => {
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     const dialog = screen.getByRole('dialog', { name: 'Reject this suggestion?' });
     await user.click(within(dialog).getByLabelText('Reason'));
@@ -137,7 +136,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
   it('closes the dialog with Cancel and sends nothing', async () => {
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     await user.click(
       within(screen.getByRole('dialog', { name: 'Accept this suggestion?' })).getByRole('button', {
@@ -150,9 +149,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
 
   it('shows "Reopen" instead of the buttons for a decided suggestion', () => {
     signInAs('tech.lead@example.org');
-    renderWithProviders(
-      <DecisionPanel suggestion={{ ...shown, status: 'ACCEPTED' }} verdict="IMPROVES" {...stable} />,
-    );
+    renderWithProviders(<DecisionPanel suggestion={{ ...shown, status: 'ACCEPTED' }} verdict="IMPROVES" />);
     expect(screen.getByRole('button', { name: 'Reopen' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
   });
@@ -180,7 +177,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
 
   it('states the decision with who, when and why', () => {
     signInAs('developer@example.org');
-    renderWithProviders(<DecisionPanel suggestion={rejected} verdict="NEUTRAL" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={rejected} verdict="NEUTRAL" />);
     const panel = screen.getByRole('region', { name: 'Decision' });
     expect(within(panel).getByRole('heading', { name: 'Rejected' })).toBeInTheDocument();
     expect(panel).toHaveTextContent('A. P. · 21 Nov 2026');
@@ -203,7 +200,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
     );
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     await user.click(
       within(screen.getByRole('dialog', { name: 'Accept this suggestion?' })).getByRole('button', {
@@ -225,7 +222,7 @@ describe('DecisionPanel (SCR-09, SC3)', () => {
     server.use(http.post('*/api/v1/suggestions/:id/decision', reply));
     signInAs('tech.lead@example.org');
     const user = userEvent.setup();
-    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" {...stable} />);
+    renderWithProviders(<DecisionPanel suggestion={shown} verdict="IMPROVES" />);
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     const dialog = screen.getByRole('dialog', { name: 'Accept this suggestion?' });
     await user.click(within(dialog).getByRole('button', { name: 'Accept' }));

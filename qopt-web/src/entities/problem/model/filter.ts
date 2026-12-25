@@ -62,6 +62,23 @@ export function hasActiveFilters(filters: ProblemFilters): boolean {
   );
 }
 
+type Row = ProblemSummary;
+
+/** Compares two values in the direction of the sort; a value that was not measured (null) is last either way. */
+function compare(a: number | null, b: number | null, direction: 1 | -1): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  return direction * (a - b);
+}
+
+/** Puts the other findings of a query right after its lead finding (ADR 0074); a lead that is filtered out changes nothing. */
+function groupByLead(sorted: Row[]): Row[] {
+  const shown = new Set(sorted.map((p) => p.id));
+  const isFollower = (p: Row) => p.leadProblemId !== p.id && shown.has(p.leadProblemId);
+  return sorted
+    .filter((p) => !isFollower(p))
+    .flatMap((lead) => [lead, ...sorted.filter((p) => isFollower(p) && p.leadProblemId === lead.id)]);
+}
+
 /** Endpoint, type, status and search filter; sort by share of time (default) or calls. Pure: input unchanged. */
 export function applyProblemFilters(
   items: readonly ProblemSummary[],
@@ -69,9 +86,9 @@ export function applyProblemFilters(
 ): ProblemSummary[] {
   const q = filters.q.trim().toLowerCase();
   const direction = filters.order === 'asc' ? 1 : -1;
-  const primary = (p: ProblemSummary) => (filters.sort === 'calls' ? p.calls : p.shareOfTime);
-  const secondary = (p: ProblemSummary) => (filters.sort === 'calls' ? p.shareOfTime : p.calls);
-  return items
+  const primary = (p: Row) => (filters.sort === 'calls' ? p.calls : p.shareOfTime);
+  const secondary = (p: Row) => (filters.sort === 'calls' ? p.shareOfTime : p.calls);
+  const sorted = items
     .filter((p) => !filters.endpoint || p.endpoint === filters.endpoint)
     .filter((p) => filters.type === 'ALL' || p.type === filters.type)
     .filter((p) => filters.status === 'ALL' || p.status === filters.status)
@@ -84,6 +101,9 @@ export function applyProblemFilters(
     )
     .sort(
       (a, b) =>
-        direction * (primary(a) - primary(b)) || direction * (secondary(a) - secondary(b)) || a.id - b.id,
+        compare(primary(a), primary(b), direction) ||
+        compare(secondary(a), secondary(b), direction) ||
+        a.id - b.id,
     );
+  return groupByLead(sorted);
 }

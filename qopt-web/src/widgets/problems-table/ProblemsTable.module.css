@@ -1,8 +1,13 @@
 .problem {
+  min-width: 13.75rem;
+}
+
+.problemBody {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.125rem;
-  min-width: 13.75rem;
+  min-width: 0;
 }
 
 .titleLine {
@@ -14,6 +19,15 @@
 
 .titleLine a {
   font: var(--type-body-strong);
+}
+
+.endpoint {
+  overflow-wrap: anywhere;
+}
+
+/* Other findings of one query stay under its first finding (ADR 0074). */
+.follower {
+  padding-left: var(--spacing-24) !important;
 }
 
 /* Calls with the sparkline of the period before them (ADR 0062). */

@@ -80,58 +80,40 @@ class SimulationTest {
         Map<Verdict, Integer> counts = verdicts(505, 1.0, 0.02, 0.02);
         print("ratio 1.0, CV 2%", counts);
         assertThat(share(counts, Verdict.NEUTRAL)).isGreaterThanOrEqualTo(0.90);
-        // a false improves / degrades happens at about the 5% error rate of the interval
-        assertThat(share(counts, Verdict.IMPROVES) + share(counts, Verdict.DEGRADES)).isLessThanOrEqualTo(0.08);
+        // a false improves / degrades needs an interval beyond the neutral zone
+        assertThat(share(counts, Verdict.IMPROVES) + share(counts, Verdict.DEGRADES)).isLessThanOrEqualTo(0.001);
     }
 
-    /**
-     * True baseline CV 15%, true ratio 0.5. The gate acts on the observed CV of ten runs, which itself varies: in some
-     * repetitions it falls below 10% and the interval rules apply. Whenever the observed CV exceeds the limit the
-     * verdict is INCONCLUSIVE, even though the interval excludes 1.
-     */
+    /** A clear effect is decided on a noisy baseline (true baseline CV 15%, true ratio 0.5). */
     @Test
-    void noisyBaselineIsDecidedOnlyForAClearEffect() {
-        LogNormalRuns runs = new LogNormalRuns(606);
-        int gated = 0;
-        int gatedWithIntervalBelowOne = 0;
-        Map<Verdict, Integer> counts = new EnumMap<>(Verdict.class);
-        for (int rep = 0; rep < REPS; rep++) {
-            double[] before = runs.draw(N, MEDIAN_BEFORE, 0.15);
-            double[] after = runs.draw(N, MEDIAN_BEFORE * 0.5, 0.03);
-            VerdictResult r = VerdictCalculator.evaluate(before, after, CONFIG);
-            counts.merge(r.verdict(), 1, Integer::sum);
-            if (r.baselineCv() > CONFIG.cvLimit()) {
-                gated++;
-                assertThat(r.verdict()).isEqualTo(r.ciUpper() < 0.80 ? Verdict.IMPROVES : Verdict.INCONCLUSIVE);
-                if (r.ciUpper() < 1) {
-                    gatedWithIntervalBelowOne++;
-                }
-            } else {
-                assertThat(r.verdict()).isEqualTo(Verdict.IMPROVES);
-            }
-        }
-        System.out.printf("verdicts, ratio 0.5, baseline CV 15%%, n=10, %d reps: %s; observed CV > 10%% in %d,"
-                + " of which interval below 1 in %d%n", REPS, counts, gated, gatedWithIntervalBelowOne);
-        assertThat((double) gated / REPS).isGreaterThanOrEqualTo(0.85);
-        assertThat(gatedWithIntervalBelowOne).isEqualTo(gated);
-        assertThat(counts.get(Verdict.IMPROVES)).isGreaterThanOrEqualTo((int) (0.99 * REPS));
+    void noisyBaselineIsDecidedForAClearEffect() {
+        Map<Verdict, Integer> counts = verdicts(606, 0.5, 0.15, 0.03);
+        print("ratio 0.5, baseline CV 15%", counts);
+        assertThat(share(counts, Verdict.IMPROVES)).isGreaterThanOrEqualTo(0.99);
     }
 
-    /** ADR 0070: without an effect a noisy baseline must not produce a clear one, up to a CV of 30 %. */
+    /** ADR 0074: without a limit on the variation, noise alone must still not produce an effect. */
     @Test
-    void noisyNullEffectIsAlmostNeverDecided() {
-        LogNormalRuns runs = new LogNormalRuns(707);
-        int decidedOnNoise = 0;
-        for (int rep = 0; rep < REPS; rep++) {
-            VerdictResult r = VerdictCalculator.evaluate(runs.draw(N, MEDIAN_BEFORE, 0.30),
-                    runs.draw(N, MEDIAN_BEFORE, 0.30), CONFIG);
-            if (r.baselineCv() > CONFIG.cvLimit() && r.verdict() != Verdict.INCONCLUSIVE) {
-                decidedOnNoise++;
-            }
+    void nullEffectIsRarelyAnEffectAtAnyVariation() {
+        for (double cv : new double[] {0.05, 0.10, 0.15, 0.30}) {
+            Map<Verdict, Integer> counts = verdicts(707, 1.0, cv, cv);
+            print("ratio 1.0, CV " + Math.round(100 * cv) + "%", counts);
+            assertThat(share(counts, Verdict.IMPROVES) + share(counts, Verdict.DEGRADES)).isLessThanOrEqualTo(0.05);
         }
-        System.out.printf("ratio 1.0, CV 30%%/30%%, n=10, %d reps: decided on a noisy baseline %d%n", REPS,
-                decidedOnNoise);
-        assertThat((double) decidedOnNoise / REPS).isLessThanOrEqualTo(0.01);
+    }
+
+    /** ADR 0074: with enough runs a change without an effect is NEUTRAL also on a noisy machine (CV 12%). */
+    @Test
+    void moreRunsDecideANullEffectOnANoisyBaseline() {
+        LogNormalRuns runs = new LogNormalRuns(909);
+        int neutral = 0;
+        for (int rep = 0; rep < REPS; rep++) {
+            VerdictResult r = VerdictCalculator.evaluate(runs.draw(150, MEDIAN_BEFORE, 0.12),
+                    runs.draw(150, MEDIAN_BEFORE, 0.12), CONFIG);
+            neutral += r.verdict() == Verdict.NEUTRAL ? 1 : 0;
+        }
+        System.out.printf("ratio 1.0, CV 12%%/12%%, n=150, %d reps: NEUTRAL %d%n", REPS, neutral);
+        assertThat((double) neutral / REPS).isGreaterThanOrEqualTo(0.85);
     }
 
     /**

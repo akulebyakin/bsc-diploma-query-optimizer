@@ -19,6 +19,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,8 +49,10 @@ public class SnapshotController {
             mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
     @Allowed(Action.VIEW)
     @GetMapping(path = "/projects/{projectId}/snapshots", produces = MediaType.APPLICATION_JSON_VALUE)
-    public SnapshotList listSnapshots(@Parameter(required = true) @PathVariable long projectId) {
-        return SnapshotMapper.toList(snapshots.list(projectId));
+    public SnapshotList listSnapshots(@Parameter(required = true) @PathVariable long projectId,
+            @Parameter(hidden = true) Authentication authentication) {
+        return SnapshotMapper.toList(snapshots.list(projectId, Action.ADD_SNAPSHOT.allows(
+                authentication.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList())));
     }
 
     @Operation(operationId = "addSnapshot", summary = "Register a pg_dump file from the server folder (DBA; ADR 0010)")
