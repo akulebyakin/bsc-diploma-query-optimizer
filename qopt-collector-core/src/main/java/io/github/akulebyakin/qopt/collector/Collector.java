@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.io.InputStream;
 import java.util.Properties;
@@ -111,6 +112,13 @@ public final class Collector implements AutoCloseable {
         }, "qopt-mapping-report");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /** Queues a finished request (ADR 0076); null, a request that is not reported, is ignored. Never blocks. */
+    public void record(RequestEvent request) {
+        if (request != null) {
+            queue.offer(request);
+        }
     }
 
     /** The listener, for applications that build their own datasource-proxy. */

@@ -1,13 +1,18 @@
 package io.github.akulebyakin.qopt.collector;
 
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 /**
  * Per-thread holder of the current HTTP request: a random request id, the endpoint and the sampling decision.
  *
  * <p>The web integration of a starter calls {@link #begin} when a request enters, {@link #setRoutePattern} once the
- * framework has matched a route, and {@link #end} in a {@code finally} block. Statements executed on other threads
+ * framework has matched a route, and {@link #finish} (or {@link #detach} for an asynchronous request) in a
+ * {@code finally} block. Statements executed on other threads
  * (async processing, thread pools) are not linked to the request; they are collected as outside a request.
  * All methods are fail-open.
  */
@@ -52,7 +57,33 @@ public final class RequestContext {
         }
     }
 
-    /** Ends the request on the current thread. */
+    /** Marks the request as one for a static file: it is reported only if it runs SQL. */
+    public static void markStaticResource() {
+        Info info = CURRENT.get();
+        if (info != null) {
+            info.staticResource = true;
+        }
+    }
+
+    /**
+     * Ends the request on the current thread and returns its measurement (ADR 0076), or null if there is nothing to
+     * report: no request, an unsampled one, or a static file or unmatched URL without SQL.
+     */
+    public static RequestEvent finish() {
+        return detach().get();
+    }
+
+    /**
+     * Ends the request on the current thread; the returned supplier measures it when called. For asynchronous
+     * requests, which are complete only later and on another thread. See {@link #finish} for a null result.
+     */
+    public static Supplier<RequestEvent> detach() {
+        Info info = CURRENT.get();
+        CURRENT.remove();
+        return () -> info == null ? null : info.measure();
+    }
+
+    /** Ends the request on the current thread without a measurement. */
     public static void end() {
         CURRENT.remove();
     }
@@ -77,13 +108,38 @@ public final class RequestContext {
         final String requestId;
         final String method;
         final boolean sampled;
+        final long startedAtMillis = System.currentTimeMillis();
+        final long startNanos = System.nanoTime();
+        final AtomicLong databaseNanos = new AtomicLong();
+        final AtomicInteger statements = new AtomicInteger();
         volatile String endpoint;
+        volatile boolean staticResource;
 
         Info(String requestId, String method, String endpoint, boolean sampled) {
             this.requestId = requestId;
             this.method = method;
             this.endpoint = endpoint;
             this.sampled = sampled;
+        }
+
+        void addDatabaseTime(long nanos, int executed) {
+            databaseNanos.addAndGet(nanos);
+            statements.addAndGet(executed);
+        }
+
+        RequestEvent measure() {
+            try {
+                boolean noRoute = staticResource || endpoint.endsWith(UNMATCHED);
+                if (!sampled || (noRoute && statements.get() == 0)) {
+                    return null;
+                }
+                long duration = Math.max(0, System.nanoTime() - startNanos);
+                return new RequestEvent(requestId, endpoint, startedAtMillis, duration,
+                        Math.min(duration, databaseNanos.get()), statements.get());
+            } catch (RuntimeException e) {
+                CollectorDiagnostics.internalError(e);
+                return null;
+            }
         }
     }
 }

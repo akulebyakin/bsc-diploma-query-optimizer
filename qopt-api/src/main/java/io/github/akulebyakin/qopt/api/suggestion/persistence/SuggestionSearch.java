@@ -16,6 +16,9 @@ public interface SuggestionSearch {
     /** One page of suggestions: the page query and the count query. */
     Page<SuggestionRow> search(SuggestionCriteria criteria);
 
+    /** Every suggestion of a project that is neither rejected nor merged into another one, by ID. */
+    List<SuggestionRow> findCurrentRows(long projectId);
+
     /** One suggestion with its kind-specific columns; empty when unknown. */
     Optional<SuggestionRow> findRow(long recommendationId);
 

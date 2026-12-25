@@ -16,7 +16,8 @@ final class LiveMapper {
     static LiveIngest toDto(LiveSnapshot s) {
         return new LiveIngest(s.projectId(), utc(s.generatedAt()), s.totalStatements(), s.totalBatches(),
                 s.endpoints(), utc(s.lastReceivedAt()), s.lastBatchId(), window(s.lastMinute()),
-                window(s.lastFiveMinutes()), s.slowestEndpoints().stream().map(LiveMapper::endpoint).toList());
+                window(s.lastFiveMinutes()), s.slowestEndpoints().stream().map(LiveMapper::endpoint).toList(),
+                Math.round(s.lastMinuteRequests() * 100 / 60.0) / 100.0);
     }
 
     private static LiveIngest.Endpoint endpoint(LiveSnapshot.EndpointTime e) {

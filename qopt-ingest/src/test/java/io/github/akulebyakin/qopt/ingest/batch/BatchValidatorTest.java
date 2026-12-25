@@ -17,7 +17,10 @@ import io.github.akulebyakin.qopt.protocol.MappingReport.EntityMapping;
 import io.github.akulebyakin.qopt.protocol.MappingReport.Fetch;
 import io.github.akulebyakin.qopt.protocol.MappingReport.IdGeneration;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 
 import org.junit.jupiter.api.Test;
 
@@ -81,6 +84,29 @@ class BatchValidatorTest {
                 new CodeLocation("C".repeat(BatchValidator.MAX_LOCATION_CLASS + 1), "m", 1), 1, true);
         assertThatThrownBy(() -> validator.validate(TestBatches.batch(List.of(loc))))
                 .hasMessageContaining("location.className");
+    }
+
+    private static EventBatch requests(RequestEvent... requests) {
+        return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(),
+                TrafficSource.TESTS, List.of(requests));
+    }
+
+    @Test
+    void checksRequestsLikeStatements() {
+        BatchValidator one = new BatchValidator(1);
+        RequestEvent valid = new RequestEvent("r1", "GET /vets", 1793568000000L, 5, 5, 1);
+        assertThatCode(() -> one.validate(requests(valid))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> one.validate(requests(valid, valid)))
+                .isInstanceOf(InvalidBatchException.class).hasMessage("batch has 2 requests, limit is 1");
+        assertThatThrownBy(() -> one.validate(requests(new RequestEvent(" ", "GET /vets", 0, 5, 5, 1))))
+                .isInstanceOf(InvalidBatchException.class).hasMessage("requests[0].requestId is blank");
+        assertThatThrownBy(() -> one.validate(requests(new RequestEvent("r1", "x".repeat(501), 0, 5, 5, 1))))
+                .isInstanceOf(InvalidBatchException.class).hasMessageContaining("requests[0].endpoint is longer");
+        assertThatThrownBy(() -> one.validate(requests(new RequestEvent("r1", "GET /vets", -1, 5, 5, 1))))
+                .isInstanceOf(InvalidBatchException.class).hasMessageContaining("requests[0].startedAtEpochMillis");
+        assertThatThrownBy(() -> one.validate(requests(new RequestEvent("r1", "GET /vets", 0, 5, 6, 1))))
+                .isInstanceOf(InvalidBatchException.class)
+                .hasMessage("requests[0].databaseNanos is larger than durationNanos");
     }
 
     @Test

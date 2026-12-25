@@ -725,3 +725,43 @@ CREATE TABLE project_member (
 CREATE INDEX project_member_user_idx ON project_member (user_id);
 COMMENT ON TABLE project_member IS
     'Users who may open a project besides its owner (project.created_by_user_id) and administrators (ADR 0073)';
+-- Requests and their hourly totals per endpoint (V34, ADR 0076)
+CREATE TABLE request_event (
+    project_id      bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    request_id      varchar(100) NOT NULL CHECK (btrim(request_id) <> ''),
+    endpoint_id     bigint       NOT NULL,
+    source          varchar(20)  NOT NULL CHECK (source IN ('APPLICATION', 'TESTS')),
+    started_at      timestamptz  NOT NULL,
+    duration_ns     bigint       CHECK (duration_ns >= 0),  -- NULL = not measured (collector before ADR 0076)
+    database_ns     bigint       NOT NULL CHECK (database_ns >= 0),
+    statement_count integer      NOT NULL CHECK (statement_count >= 0),
+    PRIMARY KEY (project_id, request_id),
+    CONSTRAINT request_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
+        REFERENCES endpoint (id, project_id)
+);
+CREATE INDEX request_event_project_started_idx ON request_event (project_id, started_at);
+COMMENT ON TABLE request_event IS 'One HTTP request of the application with its time in the database (ADR 0076)';
+COMMENT ON COLUMN request_event.duration_ns IS
+    'Time of the whole request; NULL when the collector did not measure it (before ADR 0076)';
+
+CREATE TABLE endpoint_hourly (
+    project_id      bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    hour            timestamptz NOT NULL,
+    endpoint_id     bigint      NOT NULL,
+    source          varchar(20) NOT NULL CHECK (source IN ('APPLICATION', 'TESTS')),
+    duration_bucket smallint    NOT NULL CHECK (duration_bucket >= -1),
+    requests        bigint      NOT NULL CHECK (requests >= 0),
+    duration_ns     bigint      NOT NULL CHECK (duration_ns >= 0),
+    database_ns     bigint      NOT NULL CHECK (database_ns >= 0),
+    statement_count bigint      NOT NULL CHECK (statement_count >= 0),
+    min_duration_ns bigint,
+    max_duration_ns bigint,
+    PRIMARY KEY (project_id, hour, endpoint_id, source, duration_bucket),
+    CONSTRAINT endpoint_hourly_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
+        REFERENCES endpoint (id, project_id),
+    CONSTRAINT endpoint_hourly_measured_ck CHECK ((duration_bucket = -1) = (min_duration_ns IS NULL)
+        AND (min_duration_ns IS NULL) = (max_duration_ns IS NULL))
+);
+COMMENT ON TABLE endpoint_hourly IS
+    'Totals of request_event per hour, endpoint, source and duration bucket (ADR 0076), so that long periods read fast';
+COMMENT ON COLUMN endpoint_hourly.duration_bucket IS 'duration_bucket(duration_ns) of the requests; -1 = not measured';

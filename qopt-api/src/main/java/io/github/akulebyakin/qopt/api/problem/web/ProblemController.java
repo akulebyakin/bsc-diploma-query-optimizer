@@ -7,6 +7,7 @@ import java.util.Map;
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
 import io.github.akulebyakin.qopt.api.PageInfo;
+import io.github.akulebyakin.qopt.api.QueryValues;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemFilter;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemDetail;

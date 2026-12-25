@@ -7,6 +7,7 @@ import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
 /**
@@ -53,6 +54,13 @@ public class BatchValidator {
         }
         for (int i = 0; i < statements.size(); i++) {
             validate("statements[" + i + "].", statements.get(i));
+        }
+        List<RequestEvent> requests = batch.requests() == null ? List.of() : batch.requests();
+        if (requests.size() > maxStatements) {
+            throw new InvalidBatchException("batch has " + requests.size() + " requests, limit is " + maxStatements);
+        }
+        for (int i = 0; i < requests.size(); i++) {
+            validate("requests[" + i + "].", requests.get(i));
         }
     }
 
@@ -106,6 +114,15 @@ public class BatchValidator {
             if (a.batchSize() < 0) {
                 throw new InvalidBatchException(prefix + "batchSize is negative");
             }
+        }
+    }
+
+    private static void validate(String prefix, RequestEvent r) {
+        requireText(prefix + "requestId", r.requestId(), MAX_REQUEST_ID);
+        requireText(prefix + "endpoint", r.endpoint(), MAX_ENDPOINT);
+        epochMillis(prefix + "startedAtEpochMillis", r.startedAtEpochMillis());
+        if (r.databaseNanos() > r.durationNanos()) {
+            throw new InvalidBatchException(prefix + "databaseNanos is larger than durationNanos");
         }
     }
 

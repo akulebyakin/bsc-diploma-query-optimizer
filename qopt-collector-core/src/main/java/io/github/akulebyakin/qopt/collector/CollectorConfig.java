@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.collector;
 
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -20,6 +21,8 @@ import java.util.Objects;
  * @param requestTimeout HTTP request timeout
  * @param heartbeatInterval longest time without a request to the platform: when no batch was sent for this long,
  *                          an empty batch tells the platform that the application is running (ADR 0060)
+ * @param source         what the application runs for (ADR 0076); null to find out from the call stack: a collector
+ *                       started by a test framework reports {@link TrafficSource#TESTS}
  */
 public record CollectorConfig(
         URI collectorUrl,
@@ -31,7 +34,11 @@ public record CollectorConfig(
         Duration flushInterval,
         Duration connectTimeout,
         Duration requestTimeout,
-        Duration heartbeatInterval) {
+        Duration heartbeatInterval,
+        TrafficSource source) {
+
+    private static final List<String> TEST_FRAMEWORKS =
+            List.of("org.junit.", "org.testng.", "org.springframework.test.context.");
 
     public static final int DEFAULT_QUEUE_CAPACITY = 10_000;
     public static final int DEFAULT_BATCH_SIZE = 500;
@@ -66,13 +73,26 @@ public record CollectorConfig(
         requirePositive(connectTimeout, "connectTimeout");
         requirePositive(requestTimeout, "requestTimeout");
         requirePositive(heartbeatInterval, "heartbeatInterval");
+        source = source == null ? detectSource(Thread.currentThread().getStackTrace()) : source;
     }
 
     /** Settings with default queue, batch and timeout values. */
     public static CollectorConfig of(URI collectorUrl, String token, String appName, List<String> appPackages) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
                 DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT,
-                DEFAULT_HEARTBEAT_INTERVAL);
+                DEFAULT_HEARTBEAT_INTERVAL, null);
+    }
+
+    /** {@link TrafficSource#TESTS} if a test framework is on the call stack. */
+    static TrafficSource detectSource(StackTraceElement[] stack) {
+        for (StackTraceElement frame : stack) {
+            for (String framework : TEST_FRAMEWORKS) {
+                if (frame.getClassName().startsWith(framework)) {
+                    return TrafficSource.TESTS;
+                }
+            }
+        }
+        return TrafficSource.APPLICATION;
     }
 
     /** True if the token would travel unencrypted to another machine (http to a non-loopback host, NFR5). */
@@ -91,7 +111,7 @@ public record CollectorConfig(
         return "CollectorConfig[collectorUrl=" + collectorUrl + ", appName=" + appName + ", appPackages="
                 + appPackages + ", queueCapacity=" + queueCapacity + ", batchSize=" + batchSize + ", flushInterval="
                 + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
-                + ", heartbeatInterval=" + heartbeatInterval + "]";
+                + ", heartbeatInterval=" + heartbeatInterval + ", source=" + source + "]";
     }
 
     private static void requirePositive(Duration d, String name) {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
 import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -64,6 +65,15 @@ class SuggestionSearchImpl implements SuggestionSearch {
 
         return new PageImpl<>(rows.getResultList(), PageRequest.of(criteria.page(), criteria.size()),
                 count.getSingleResult());
+    }
+
+    @Override
+    public List<SuggestionRow> findCurrentRows(long projectId) {
+        return entityManager.createQuery(SELECT_LIST + " where o.projectId = :projectId and o.mergedIntoId is null"
+                        + " and o.status <> :rejected order by o.recommendationId", SuggestionRow.class)
+                .setParameter("projectId", projectId)
+                .setParameter("rejected", RecommendationStatus.REJECTED)
+                .getResultList();
     }
 
     @Override

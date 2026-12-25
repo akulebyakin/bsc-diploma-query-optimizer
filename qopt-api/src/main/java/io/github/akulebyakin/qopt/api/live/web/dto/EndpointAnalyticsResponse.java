@@ -1,0 +1,69 @@
+package io.github.akulebyakin.qopt.api.live.web.dto;
+
+import java.math.BigInteger;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+/**
+ * Schema {@code EndpointAnalytics}: request times per endpoint over a period (ADR 0076). Times, counts, endpoint names
+ * and titles of findings only; no SQL text, parameter values or personal data.
+ */
+@Schema(name = "EndpointAnalytics")
+public record EndpointAnalyticsResponse(
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime from,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime to,
+        @Schema(types = {"string", "null"}, format = "date-time") OffsetDateTime firstRequestAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long measuredRequests,
+        @Schema(types = {"number", "null"}) Double meanResponseMs,
+        @Schema(types = {"number", "null"}) Double meanDatabaseMs,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long stepSeconds,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Point> series,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Endpoint> endpoints) {
+
+    /** Schema {@code EndpointAnalyticsPoint}: requests that started in one step of the series. */
+    @Schema(name = "EndpointAnalyticsPoint")
+    public record Point(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime at,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
+            @Schema(types = {"number", "null"}) Double meanResponseMs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double meanDatabaseMs) {
+    }
+
+    /** Schema {@code EndpointTimes}: one endpoint of the period. */
+    @Schema(name = "EndpointTimes")
+    public record Endpoint(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long measuredRequests,
+            @Schema(types = {"number", "null"}) Double meanResponseMs,
+            @Schema(types = {"number", "null"}) Double p95ResponseMs,
+            @Schema(types = {"number", "null"}) Double minResponseMs,
+            @Schema(types = {"number", "null"}) Double maxResponseMs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double meanDatabaseMs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double queriesPerRequest,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Problem> problems,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Suggestion> suggestions) {
+    }
+
+    /** Schema {@code EndpointProblem}: an open problem of the endpoint. */
+    @Schema(name = "EndpointProblem")
+    public record Problem(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ProblemType type,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title) {
+    }
+
+    /** Schema {@code EndpointSuggestion}: a suggestion for a problem of the endpoint. */
+    @Schema(name = "EndpointSuggestion")
+    public record Suggestion(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            VerdictCode verdict,
+            @Schema(types = {"number", "null"}) Double speedup) {
+    }
+}
