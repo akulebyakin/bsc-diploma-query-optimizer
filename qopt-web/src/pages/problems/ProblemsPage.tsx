@@ -68,6 +68,15 @@ export function ProblemsPage() {
     document.title = 'Problems - Query Optimizer';
   }, []);
 
+  // The short row of an open problem and its row in the full list are different elements, so the focus that the closed
+  // problem leaves behind returns to its row once the full list is there (2.4.3).
+  const lastOpen = useRef<number | null>(null);
+  useEffect(() => {
+    if (selectedId === null && lastOpen.current !== null && document.activeElement === document.body)
+      document.querySelector<HTMLAnchorElement>(`tr[data-problem-id="${lastOpen.current}"] a`)?.focus();
+    lastOpen.current = selectedId;
+  }, [selectedId]);
+
   // Memoized: filtering and sorting run only when the data or the filters change, not on every pane update.
   const visible = useMemo(
     () => applyProblemFilters(problems.data?.items ?? [], filters),

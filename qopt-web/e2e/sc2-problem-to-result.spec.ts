@@ -9,8 +9,9 @@ test('SC2: open a problem and see the verification result', async ({ page }) => 
   // SC2.1: filter by endpoint; most expensive problem first
   await problems.filter('Endpoint', 'GET /owners');
   await expect(page).toHaveURL(/endpoint=GET\+%2Fowners/);
-  await expect(problems.rows.first()).toContainText('Same query repeated: visits');
-  await expect(problems.rows.first()).toContainText('62%');
+  await expect(problems.rows.first()).toContainText('Too many queries per request');
+  await expect(problems.rows.nth(1)).toContainText('Same query repeated: visits');
+  await expect(problems.rows.nth(1)).toContainText('62%');
 
   // SC2.2: the detail pane with the repeat strip, the query and the place in code
   await problems.openProblem('Same query repeated: visits');

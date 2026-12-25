@@ -66,6 +66,8 @@ for (const screen of screens) {
       const main = document.querySelector('main');
       if (!bar || !main || document.querySelector('dialog[open]')) return false;
       const last = Array.from(main.querySelectorAll('*'))
+        // Content of a closed <details> has a box, but it is not shown.
+        .filter((el) => el.closest('summary') ?? !el.closest('details:not([open])'))
         .filter((el) => el.getBoundingClientRect().height > 0)
         .pop();
       return Boolean(last && last.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1);

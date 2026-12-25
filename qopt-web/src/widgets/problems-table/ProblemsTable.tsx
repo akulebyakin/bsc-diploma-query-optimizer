@@ -192,9 +192,11 @@ export function ProblemsTable({
   if (compact)
     return (
       <Table caption="Problems">
-        <thead className="visually-hidden">
+        <thead className={styles.shortHead}>
           <tr>
-            <th scope="col">Problem</th>
+            <th scope="col">
+              <span className="visually-hidden">Problem</span>
+            </th>
           </tr>
         </thead>
         <tbody>

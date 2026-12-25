@@ -95,6 +95,12 @@
 }
 
 /* The short list beside an open problem (ADR 0081). */
+.shortHead th {
+  height: 0;
+  padding: 0;
+  border: 0;
+}
+
 .short td {
   padding: 0.8125rem 0.875rem;
   vertical-align: top;

@@ -101,12 +101,8 @@ export function ProblemPane() {
     if (pane.current.getBoundingClientRect().top < 0) pane.current.scrollIntoView({ block: 'start' });
   }, [problem.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- only when another problem opens
 
-  const close = useCallback(() => {
-    void navigate(listHref);
-    window.requestAnimationFrame(() =>
-      document.querySelector<HTMLAnchorElement>(`tr[data-problem-id="${id}"] a`)?.focus(),
-    );
-  }, [navigate, listHref, id]);
+  // The page returns focus to the row.
+  const close = useCallback(() => void navigate(listHref), [navigate, listHref]);
   useEscape(true, assistant.open ? assistant.close : close);
 
   const closeButton = <IconButton icon="x" label="Close details" className={styles.close} onClick={close} />;

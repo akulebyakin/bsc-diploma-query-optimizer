@@ -12,18 +12,20 @@ export function CodePath({ frames }: { frames: string[] }) {
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see the line above */}
       <ol className={styles.frames} tabIndex={0} aria-label="Place in code">
         {frames.map((frame, i) => {
-          const dot = frame.indexOf('.');
+          // "Class.method()" splits at the dot, a mapping "Class.field @Annotation" before the annotation.
+          const mapping = frame.includes(' @');
+          const cut = frame.indexOf(mapping ? ' @' : '.');
           return (
             <li
               key={i}
-              className={cx(frame.includes('@') && styles.mapping)}
+              className={cx(mapping && styles.mapping)}
               style={{ '--depth': Math.max(0, i - 1) } as CSSProperties}
             >
-              {dot > 0 ? (
+              {cut > 0 ? (
                 <>
-                  <span className={styles.frameClass}>{frame.slice(0, dot)}</span>
-                  <span className={styles.frameDot}>.</span>
-                  <span className={styles.frameMethod}>{frame.slice(dot + 1)}</span>
+                  <span className={styles.frameClass}>{frame.slice(0, cut)}</span>
+                  <span className={styles.frameDot}>{mapping ? ' ' : '.'}</span>
+                  <span className={styles.frameMethod}>{frame.slice(cut + 1)}</span>
                 </>
               ) : (
                 frame
