@@ -71,6 +71,10 @@
   min-height: 3rem;
 }
 
+.folderPath .code {
+  flex-basis: 10rem; /* on a phone the path takes its own line instead of breaking in the middle */
+}
+
 .found {
   display: flex;
   align-items: center;
