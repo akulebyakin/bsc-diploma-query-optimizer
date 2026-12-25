@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.boot3;
 
+import io.github.akulebyakin.qopt.collector.BackgroundRuns;
 import io.github.akulebyakin.qopt.collector.Collector;
 import io.github.akulebyakin.qopt.collector.CollectorConfig;
 import io.github.akulebyakin.qopt.collector.Sampler;
@@ -60,7 +61,8 @@ public class QoptAutoConfiguration {
             CollectorConfig config = new CollectorConfig(parseUrl(properties.getCollectorUrl()),
                     properties.getToken(), appName, packages, properties.getQueueCapacity(),
                     properties.getBatchSize(), properties.getFlushInterval(), properties.getConnectTimeout(),
-                    properties.getRequestTimeout(), properties.getHeartbeatInterval(), properties.getSource());
+                    properties.getRequestTimeout(), properties.getHeartbeatInterval(), properties.getSource(),
+                    properties.getBackgroundSampleRate());
             LOG.info("qopt collector enabled: " + config);
             return Collector.start(config);
         } catch (BindException e) {
@@ -113,6 +115,20 @@ public class QoptAutoConfiguration {
                 }
             }
         };
+    }
+
+    /** Starts runs of background work (ADR 0084); applications may use it for work without a Spring annotation. */
+    @Bean
+    @ConditionalOnMissingBean
+    public BackgroundRuns qoptBackgroundRuns(ObjectProvider<Collector> collector) {
+        return new BackgroundRuns(collector::getIfAvailable);
+    }
+
+    /** Names the runs of jobs, listeners and asynchronous methods; off with {@code qopt.background-runs=false}. */
+    @Bean
+    @ConditionalOnProperty(prefix = "qopt", name = "background-runs", havingValue = "true", matchIfMissing = true)
+    static QoptWorkPostProcessor qoptWorkPostProcessor(ObjectProvider<BackgroundRuns> runs) {
+        return new QoptWorkPostProcessor(runs);
     }
 
     /** The mapping report of JPA applications (ADR 0064); off with {@code qopt.mapping-report=false}. */

@@ -5,6 +5,7 @@ import java.lang.reflect.Modifier;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -28,6 +29,11 @@ public final class CodeLocator {
 
     /** JDK dynamic proxy classes are named {@code $Proxy<n>}; user classes such as {@code Foo$ProxyHelper} are not. */
     private static final Pattern JDK_PROXY = Pattern.compile("(^|[.$])\\$Proxy\\d+$");
+
+    /** Method of a lambda body, e.g. {@code lambda$run$0}; the name inside is the method that contains it. */
+    private static final Pattern LAMBDA = Pattern.compile("lambda\\$(.+)\\$\\d+");
+
+    private static final Pattern ANONYMOUS = Pattern.compile("(\\$\\d+)+$");
 
     private final List<String> prefixes;
 
@@ -64,6 +70,33 @@ public final class CodeLocator {
             shared = shared == null ? frame : shared;
         }
         return shared == null ? null : location(shared);
+    }
+
+    /**
+     * Entry point of the current thread in application code, as {@code Class.method}: the last application frame of the
+     * stack, without {@code main} if there is another one. {@code unknown} without an application frame.
+     */
+    String outermost() {
+        return WALKER.walk(frames -> outermost(frames.map(
+                f -> new Frame(f.getClassName(), f.getMethodName(), f.getLineNumber()))));
+    }
+
+    String outermost(Stream<Frame> frames) {
+        Frame last = null;
+        for (Iterator<Frame> it = frames.filter(this::isApplicationFrame).iterator(); it.hasNext();) {
+            Frame frame = it.next();
+            if (last == null || !"main".equals(frame.methodName())) {
+                last = frame;
+            }
+        }
+        if (last == null) {
+            return "unknown";
+        }
+        // the simple name, as for a named run; an anonymous class goes by the class around it
+        String type = ANONYMOUS.matcher(last.className()).replaceFirst("");
+        type = type.substring(Math.max(type.lastIndexOf('.'), type.lastIndexOf('$')) + 1);
+        Matcher lambda = LAMBDA.matcher(last.methodName());
+        return type + "." + (lambda.matches() ? lambda.group(1) : last.methodName());
     }
 
     private static CodeLocation location(Frame f) {

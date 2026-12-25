@@ -105,8 +105,8 @@ INFO
 }
 
 cmd_starter() {
-  log "install qopt-spring-boot3-starter and qopt-spring-boot4-starter into the local Maven repository"
-  ./mvnw -B -ntp -q -pl qopt-spring-boot3-starter,qopt-spring-boot4-starter -am install -DskipTests -Djacoco.skip=true
+  log "install qopt-spring-boot3-starter, qopt-spring-boot4-starter and qopt-temporal into the local Maven repository"
+  ./mvnw -B -ntp -q -pl qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-temporal -am install -DskipTests -Djacoco.skip=true
   log "done: io.github.akulebyakin.qopt:qopt-spring-boot{3,4}-starter:$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
 }
 

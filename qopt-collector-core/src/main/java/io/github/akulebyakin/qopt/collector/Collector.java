@@ -29,13 +29,15 @@ public final class Collector implements AutoCloseable {
     private final BatchSender sender;
     private final QueryExecutionListener listener;
     private final BatchTransport mappingTransport;
+    private final double backgroundSampleRate;
 
     private Collector(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport,
                       Consumer<StatementEvent> sinkOverride) {
         this.mappingTransport = mappingTransport;
+        this.backgroundSampleRate = config.backgroundSampleRate();
         this.queue = new EventQueue(config.queueCapacity());
         this.sender = new BatchSender(queue, transport, config, VERSION);
-        this.listener = new StatementListener(new CodeLocator(config.appPackages()),
+        this.listener = new StatementListener(new CodeLocator(config.appPackages()), config.backgroundSampleRate(),
                 sinkOverride != null ? sinkOverride : queue::offer);
     }
 
@@ -119,6 +121,11 @@ public final class Collector implements AutoCloseable {
         if (request != null) {
             queue.offer(request);
         }
+    }
+
+    /** Share of the background runs that are collected, 0 to 1. */
+    double backgroundSampleRate() {
+        return backgroundSampleRate;
     }
 
     /** The listener, for applications that build their own datasource-proxy. */

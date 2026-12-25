@@ -4,6 +4,7 @@ import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.ttddyy.dsproxy.ExecutionInfo;
 import net.ttddyy.dsproxy.QueryInfo;
@@ -18,17 +19,25 @@ import net.ttddyy.dsproxy.proxy.ParameterSetOperation;
  * A JDBC batch of a {@code PreparedStatement} becomes one event with {@code batchSize} = number of parameter sets and
  * the shapes of the first set. A {@code Statement} batch with several SQL strings becomes one event per string; the
  * measured time is split evenly between them.
+ *
+ * <p>A statement outside a request and a named run gets the kind {@link WorkKind#OTHER}: its run is one use of a
+ * connection, so the statements of a transaction stay together, and its name is the outermost application frame.
  */
 final class StatementListener implements QueryExecutionListener {
 
     private static final String START_NANOS = "qopt.startNanos";
     private static final String START_MILLIS = "qopt.startMillis";
 
+    /** Tells the connections of this application start from those of another one. */
+    private static final String START_ID = UUID.randomUUID().toString().substring(0, 13);
+
     private final CodeLocator locator;
     private final Consumer<StatementEvent> sink;
+    private final double backgroundSampleRate;
 
-    StatementListener(CodeLocator locator, Consumer<StatementEvent> sink) {
+    StatementListener(CodeLocator locator, double backgroundSampleRate, Consumer<StatementEvent> sink) {
         this.locator = locator;
+        this.backgroundSampleRate = backgroundSampleRate;
         this.sink = sink;
     }
 
@@ -68,6 +77,14 @@ final class StatementListener implements QueryExecutionListener {
             CodeLocation location = locator.locate();
             String requestId = request == null ? null : request.requestId;
             String endpoint = request == null ? null : request.endpoint;
+            if (request == null && location != null && execInfo.getConnectionId() != null) {
+                // neither a request nor a named run: one use of a connection is the run (ADR 0084)
+                requestId = START_ID + "-" + execInfo.getConnectionId();
+                if (!BackgroundRuns.sampled(requestId.hashCode(), backgroundSampleRate)) {
+                    return;
+                }
+                endpoint = RequestContext.unitName(WorkKind.OTHER, locator.outermost());
+            }
             for (QueryInfo query : queryInfoList) {
                 List<List<ParameterSetOperation>> sets = query.getParametersList();
                 List<ParamShape> params = sets == null || sets.isEmpty() ? List.of() : ParamShapes.of(sets.get(0));
