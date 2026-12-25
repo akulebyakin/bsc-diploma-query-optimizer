@@ -167,6 +167,7 @@
   /* Only the dot is left of the state; its word stays the accessible name. */
   .live {
     justify-content: center;
+    min-height: max(1.5rem, var(--size-target-min));
     padding: 0;
   }
 
