@@ -1,0 +1,11 @@
+{
+  "summary" : "Not a dump in the custom format",
+  "value" : {
+    "detail" : "not a custom-format dump (pg_dump -Fc)",
+    "instance" : "/api/v1/projects/1/snapshot-uploads/f3dba59b-0b4c-445d-aa46-2d5f49807879/complete",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "SNAPSHOT_FORMAT",
+    "reference" : "3FD1-EB13"
+  }
+}

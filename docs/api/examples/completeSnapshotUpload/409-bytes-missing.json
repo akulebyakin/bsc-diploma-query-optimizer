@@ -1,0 +1,12 @@
+{
+  "summary" : "The upload is not complete; continue from offset",
+  "value" : {
+    "detail" : "the next part starts at the given offset",
+    "instance" : "/api/v1/projects/1/snapshot-uploads/f3dba59b-0b4c-445d-aa46-2d5f49807879/complete",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "SNAPSHOT_UPLOAD_OFFSET",
+    "reference" : "3B9F-3A9E",
+    "offset" : 4
+  }
+}

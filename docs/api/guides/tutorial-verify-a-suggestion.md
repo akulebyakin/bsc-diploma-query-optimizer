@@ -20,8 +20,8 @@ flowchart LR
 
 ## Before you start
 - **Roles.** Each step needs a role ([Authentication](authentication.md), section 5): registering a project needs
-  ADMINISTRATOR, a database copy DBA or ADMINISTRATOR, starting a verification DEVELOPER, TECH_LEAD or DBA, a decision TECH_LEAD. For
-  the tutorial, give the scripts account the roles ADMINISTRATOR, TECH_LEAD and DBA on the Administration page; in
+  ADMINISTRATOR, a database copy DBA or ADMINISTRATOR, starting a verification DEVELOPER, TECH_LEAD or DBA, a
+  decision TECH_LEAD. For the tutorial, give the scripts account the roles ADMINISTRATOR, TECH_LEAD and DBA on the Administration page; in
   real use these are different people.
 - **A token that is fresh.** Tokens live 5 minutes. A helper that fetches a new one for each call:
 
@@ -109,8 +109,8 @@ UPLOAD=$(api POST "/projects/$PROJECT/snapshot-uploads" \
 ID=$(jq -r .id <<<"$UPLOAD"); PART=$(jq .partBytes <<<"$UPLOAD"); OFFSET=$(jq .offset <<<"$UPLOAD")
 while [ "$OFFSET" -lt "$SIZE" ]; do
   OFFSET=$(tail -c +$((OFFSET + 1)) "$FILE" | head -c "$PART" | curl -sf -X PUT --data-binary @- \
-    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/octet-stream' \
-    "$BASE/projects/$PROJECT/snapshot-uploads/$ID?offset=$OFFSET" | jq .offset)
+    -H "Authorization: Bearer $(token)" -H 'Content-Type: application/octet-stream' \
+    "$QOPT/projects/$PROJECT/snapshot-uploads/$ID?offset=$OFFSET" | jq .offset)
 done
 api POST "/projects/$PROJECT/snapshot-uploads/$ID/complete" | jq
 ```

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -354,6 +355,31 @@ class ApiExamplesIT extends AbstractApiIT {
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(dump));
         capture("completeSnapshotUpload", "201", "201-registered", "Checked and registered",
                 post(upload + "/complete").with(asDba()).with(SignedIn.csrfToken()));
+
+        capture("uploadSnapshotPart", "422", "422-format", "Not a dump in the custom format",
+                part(unfinishedUpload(uploads, "copy.sql"), 0, "CREATE TABLE owners (id bigint);"));
+        // the first part is too short to tell, so the end of the upload does
+        String broken = unfinishedUpload(uploads, "broken.dump");
+        mvc.perform(part(broken, 0, "PGDM"));
+        capture("completeSnapshotUpload", "409", "409-bytes-missing", "The upload is not complete; continue from offset",
+                post(broken + "/complete").with(asDba()).with(SignedIn.csrfToken()));
+        mvc.perform(part(broken, 4, "x".repeat(28)));
+        capture("completeSnapshotUpload", "422", "422-format", "Not a dump in the custom format",
+                post(broken + "/complete").with(asDba()).with(SignedIn.csrfToken()));
+    }
+
+    /** Starts an upload of 32 bytes and returns its path. */
+    private String unfinishedUpload(String uploads, String fileName) throws Exception {
+        String answer = mvc.perform(post(uploads).with(asDba()).with(SignedIn.csrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fileName\":\"" + fileName + "\",\"sizeBytes\":32,\"lastModified\":1}"))
+                .andReturn().getResponse().getContentAsString();
+        return uploads + "/" + JSON.readTree(answer).get("id").asText();
+    }
+
+    private static MockHttpServletRequestBuilder part(String upload, long offset, String bytes) {
+        return put(upload).param("offset", String.valueOf(offset)).with(asDba()).with(SignedIn.csrfToken())
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test

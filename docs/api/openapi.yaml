@@ -1298,6 +1298,8 @@ paths:
         content:
           application/octet-stream:
             schema: { type: string, format: binary, description: Bytes of the file }
+            examples:
+              part: { summary: The first bytes of a dump, value: PGDMP }
       responses:
         '200':
           description: Stored; `offset` is where the next part starts
@@ -1326,6 +1328,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-format: { $ref: ./examples/uploadSnapshotPart/422-format.json }
         '500': { $ref: '#/components/responses/InternalError' }
     delete:
       tags: [snapshots]
@@ -1373,12 +1377,16 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-bytes-missing: { $ref: ./examples/completeSnapshotUpload/409-bytes-missing.json }
         '422':
           description: >-
             Not a custom-format dump (code `SNAPSHOT_FORMAT`, V-12) or unsupported server version (code `SNAPSHOT_VERSION`, ERR-15)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-format: { $ref: ./examples/completeSnapshotUpload/422-format.json }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /assistant:
