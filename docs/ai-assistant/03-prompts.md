@@ -3,7 +3,7 @@
 The prompts are files in `qopt-api/src/main/resources/assistant/`, loaded at start-up by `PromptLibrary`. This page
 quotes them verbatim. `PromptDocumentationTest` (qopt-api) fails when a block below differs from its file, so the
 documentation cannot drift from the code. `GET /assistant` reports `promptVersion`: the first 12 hex characters of the
-SHA-256 of all four files.
+SHA-256 of all prompt files.
 
 All prompts are in English. The answer language is set by `{{language}}` (English or Russian): for typed text it is
 detected from the question (`LanguageDetector`: Russian when at least a quarter of the letters are Cyrillic), for a
@@ -16,7 +16,8 @@ Placeholders:
 - `{{language}}`: `English` or `Russian`;
 - `{{pinnedProblem}}`: empty, or for a pinned conversation the line
   `- This conversation is about problem <id> of this project. "This problem" means problem <id>; get_problem without
-  an id reads it.`
+  an id reads it.`; in a conversation about a problem type (ADR 0084) its name, code, description, rule, fix and check
+  from the catalogue `qopt/problem-types.json` instead.
 
 <!-- prompt-file: system-prompt.md -->
 ~~~text
@@ -92,8 +93,8 @@ Design notes (why the prompt says what it says):
 ## Templates
 
 The SPA sends a template instead of typed text for the prepared questions (`SendMessageRequest.template`). The server
-fills `{{problemId}}` (the pinned problem), `{{suggestionId}}` or `{{verificationId}}` and stores the filled text as the question, with
-`template` set.
+fills `{{problemId}}` (the pinned problem), `{{problemType}}` (its name), `{{suggestionId}}` or
+`{{verificationId}}` and stores the filled text as the question, with `template` set.
 
 ### EXPLAIN_FULL_SCAN (needs a conversation pinned to a problem)
 
@@ -134,6 +135,32 @@ with get_problem. Say in plain words what exactly would change (the index, the m
 where to make the change, why it should help with this problem, and what it costs or can break (for example slower
 writes and disk space for an index, more memory for a larger fetch). Then say what its latest verification says; if it
 was never verified, say that its effect is not measured yet and that the user can verify it.
+~~~
+
+### EXPLAIN_PROBLEM_TYPE (needs a conversation about a problem type, ADR 0084)
+
+<!-- prompt-file: templates/explain-problem-type.md -->
+~~~text
+Explain simply what the problem type "{{problemType}}" means. Two or three short sentences for a person who does not
+know the term, with one comparison from everyday life, and why it makes an application slow. No code and no SQL.
+~~~
+
+### PROBLEM_TYPE_EXAMPLE (needs a conversation about a problem type, ADR 0084)
+
+<!-- prompt-file: templates/problem-type-example.md -->
+~~~text
+Give one short example of the problem type "{{problemType}}": a page or a request of a small application, what the
+database is asked to do, with invented round numbers, and what the user of the page notices. Say that the example is
+invented.
+~~~
+
+### PROBLEM_TYPE_FIX (needs a conversation about a problem type, ADR 0084)
+
+<!-- prompt-file: templates/problem-type-fix.md -->
+~~~text
+Say how to fix the problem type "{{problemType}}" in a Spring and Hibernate application on PostgreSQL: the usual fix
+first with a few lines of code or one setting, then what it can cost or break, then how this platform checks that it
+helped.
 ~~~
 
 ### INTERPRET_VERIFICATION (needs `verificationId`)

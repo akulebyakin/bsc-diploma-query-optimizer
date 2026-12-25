@@ -119,7 +119,10 @@ change (ADR 0004, ADR 0029) and is not part of batch 1 or 2. C17 no longer needs
    shows them as a list with the advice above the query, the assistant reads them through `get_problem`.
 5. **Tests**: one positive and one negative unit test per rule (`RequestChecksTest`, `PlanAndCatalogChecksTest`); a
    ground-truth defect in a bench app for Exp.1 with the check id, so precision and recall can be counted per check.
-6. **Labels and prompt**: the type's label in `qopt-web/src/entities/problem/model/labels.ts` (the filter lists every
+6. **Catalogue**: the type's card in `qopt-service-commons/src/main/resources/qopt/problem-types.json` (name, group,
+   description, example, rule with its threshold, fix, how the fix is checked). The page "Problem types" and the
+   assistant read it (ADR 0084). Without it `ProblemTypeCatalogTest` fails and `qopt-api` does not start.
+7. **Labels and prompt**: the type's label in `qopt-web/src/entities/problem/model/labels.ts` (the filter lists every
    label), one line in the "Problem types" section of
    `qopt-api/src/main/resources/assistant/system-prompt.md`, quoted verbatim in `docs/ai-assistant/03-prompts.md`.
 

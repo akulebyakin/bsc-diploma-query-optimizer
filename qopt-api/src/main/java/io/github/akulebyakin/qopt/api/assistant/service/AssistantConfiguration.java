@@ -20,6 +20,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRow
 import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingsService;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.SecretCipher;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
+import io.github.akulebyakin.qopt.api.problemtype.service.ProblemTypeCatalog;
 import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
@@ -50,7 +51,7 @@ public class AssistantConfiguration {
     }
 
     @Bean
-    GetProblemTool assistantGetProblem(ProblemService problems, SuggestionService suggestions) {
+    GetProblemTool assistantGetProblem(ProblemService problems, ProblemTypeCatalog problemTypes, SuggestionService suggestions) {
         return new GetProblemTool(problems, suggestions);
     }
 
@@ -66,12 +67,12 @@ public class AssistantConfiguration {
 
     @Bean
     GetVerificationResultTool assistantGetVerificationResult(VerificationService verifications,
-            ProblemService problems, JsonMapper json) {
+            ProblemService problems, ProblemTypeCatalog problemTypes, JsonMapper json) {
         return new GetVerificationResultTool(verifications, problems, json);
     }
 
     @Bean
-    SummarizePlanChangeTool assistantSummarizePlanChange(VerificationService verifications, ProblemService problems,
+    SummarizePlanChangeTool assistantSummarizePlanChange(VerificationService verifications, ProblemService problems, ProblemTypeCatalog problemTypes,
             JsonMapper json) {
         return new SummarizePlanChangeTool(verifications, problems, json);
     }
@@ -125,10 +126,10 @@ public class AssistantConfiguration {
     @SuppressWarnings("java:S107")
     ConversationService conversationService(AssistantProperties properties, ConversationStore store,
             UsageLimits limits, InputGuard guard, PromptLibrary prompts, AssistantModels models,
-            List<AssistantTool> tools, AssistantMetrics metrics, ProblemService problems, ProjectAccess access,
+            List<AssistantTool> tools, AssistantMetrics metrics, ProblemService problems, ProblemTypeCatalog problemTypes, ProjectAccess access,
             CurrentUser currentUser, ObjectProvider<Tracer> tracer, JsonMapper json, Clock clock) {
         return new ConversationService(properties, store, limits, guard, prompts, models, tools, metrics, problems,
-                access, currentUser, tracer, json, clock);
+                problemTypes, access, currentUser, tracer, json, clock);
     }
 
     private static String model(AssistantProperties.Model model) {

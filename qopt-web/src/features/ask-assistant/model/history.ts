@@ -7,6 +7,8 @@
 export interface HistoryEntry {
   id: string;
   problemId: number | null;
+  /** The problem type of the catalogue the conversation is about (ADR 0084). */
+  problemType?: string | null;
   /** The first question as shown in the panel, shortened. */
   title: string;
   /** ISO time of the last answer. */
@@ -44,11 +46,7 @@ export function shortTitle(text: string): string {
 }
 
 /** Puts the conversation first; an entry it already has keeps its title. */
-export function rememberConversation(
-  userId: number,
-  projectId: number,
-  entry: { id: string; problemId: number | null; title: string; updatedAt: string },
-): HistoryEntry[] {
+export function rememberConversation(userId: number, projectId: number, entry: HistoryEntry): HistoryEntry[] {
   const all = readHistory(userId, projectId);
   const old = all.find((e) => e.id === entry.id);
   const next = [
@@ -65,7 +63,16 @@ export function forgetConversation(userId: number, projectId: number, id: string
   return next;
 }
 
-/** The most recent conversation about the problem, if this browser has one. */
-export function latestAbout(userId: number, projectId: number, problemId: number): HistoryEntry | undefined {
-  return readHistory(userId, projectId).find((e) => e.problemId === problemId);
+/** What a conversation is about: a found problem, or a problem type of the catalogue. */
+export type Subject = { problemId: number } | { problemType: string };
+
+export function isAbout(entry: HistoryEntry, subject: Subject): boolean {
+  return 'problemId' in subject
+    ? entry.problemId === subject.problemId
+    : entry.problemType === subject.problemType;
+}
+
+/** The most recent conversation about the problem or the type, if this browser has one. */
+export function latestAbout(userId: number, projectId: number, subject: Subject): HistoryEntry | undefined {
+  return readHistory(userId, projectId).find((e) => isAbout(e, subject));
 }

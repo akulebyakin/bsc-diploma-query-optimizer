@@ -349,6 +349,7 @@ all states; the others are drawn in their filled and empty states.
 | SCR-15 | Live view (planned, US6.1 Should) | Problems (tab) | Signed in | - | US6.1 | - |
 | SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
 | SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
+| SCR-18 | Problem types | Problem types (sidebar, under the project sections; on a phone from Problems) | Any, also without sign-in; counts and assistant: signed in | - | ADR 0084 | - |
 
 Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
 tablets, bottom tab bar on phones, D23), the project switcher and the account menu; page header with breadcrumbs, title (one `h1`) and the main action on the right.
@@ -652,6 +653,7 @@ Dialogs:
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
+| SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
 **Figma frames**

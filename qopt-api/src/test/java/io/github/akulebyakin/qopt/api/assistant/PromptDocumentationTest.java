@@ -39,7 +39,7 @@ class PromptDocumentationTest {
                 files.put(name, Files.readString(file, StandardCharsets.UTF_8).stripTrailing());
             }
         }
-        assertThat(files).hasSize(6);
+        assertThat(files).hasSize(9);
         assertThat(quoted).containsExactlyInAnyOrderEntriesOf(files);
     }
 }

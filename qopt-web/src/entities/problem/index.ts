@@ -1,4 +1,4 @@
-export { problemKeys, useEndpoints, useProblem, useProblems } from './api/problems';
+export { problemKeys, useEndpoints, useProblem, useProblems, useProblemTypes } from './api/problems';
 export {
   applyProblemFilters,
   defaultProblemFilters,

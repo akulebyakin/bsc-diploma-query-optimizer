@@ -19,6 +19,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the
+  catalogue of everything the platform can find (ADR 0084). `CreateConversationRequest.problemType`,
+  `AssistantConversation.problemType` and the templates `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
+  `PROBLEM_TYPE_FIX` let the assistant explain a kind of problem. Additive.
 - Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
   `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
   `ProjectSummary.canManage`.

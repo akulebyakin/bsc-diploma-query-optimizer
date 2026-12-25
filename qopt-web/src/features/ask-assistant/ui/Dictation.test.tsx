@@ -30,6 +30,7 @@ const conversation: AssistantConversation = {
   id: '3f0c1a52-7c1e-4a8f-9f5e-2b8f0e4c9d12',
   projectId: 1,
   problemId: 101,
+  problemType: null,
   createdAt: '2026-12-03T10:00:00Z',
   expiresAt: '2026-12-04T10:00:00Z',
   messages: [],

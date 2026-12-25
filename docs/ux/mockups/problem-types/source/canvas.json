@@ -1,0 +1,85 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T22:38:29Z"
+ },
+ "title": "Каталог проблем: макет",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Каталог: ассистент закрыт",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Open.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "2. Нажали Ask AI: ассистент открыт",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "NewCheck.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "3. Добавили новую проверку: появилась сама",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Phone.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 390,
+   "h": 844,
+   "title": "4. Телефон: список",
+   "is_interactive": true
+  },
+  "PhoneType.dc.html": {
+   "x": 470,
+   "y": 1020,
+   "w": 390,
+   "h": 844,
+   "title": "5. Телефон: описание",
+   "is_interactive": true
+  },
+  "PhoneAssistant.dc.html": {
+   "x": 940,
+   "y": 1020,
+   "w": 390,
+   "h": 844,
+   "title": "6. Телефон: ассистент",
+   "is_interactive": true
+  },
+  "Dark.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "7. Тёмная тема",
+   "is_interactive": true,
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Open.dc.html",
+  "NewCheck.dc.html",
+  "Phone.dc.html",
+  "PhoneType.dc.html",
+  "PhoneAssistant.dc.html",
+  "Dark.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

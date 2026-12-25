@@ -2,8 +2,7 @@ import { Navigate, type RouteObject } from 'react-router';
 import { NotFoundPage } from '@/pages/system';
 import { env } from '@/shared/config/env';
 import { paths } from '@/shared/config/routes';
-import { AppShell } from '@/widgets/app-shell';
-import { AdminGuard, GuestOnly, RequireAccess, SignedInRedirect, SignInRoute } from './guards';
+import { AdminGuard, AppFrame, GuestOnly, RequireAccess, SignedInRedirect, SignInRoute } from './guards';
 import { RouteError } from './RouteError';
 
 /**
@@ -39,11 +38,7 @@ export const routes: RouteObject[] = [
   },
   ...(env.useMockApi || import.meta.env.MODE === 'test' ? [demoSignInRoute] : []),
   {
-    element: (
-      <RequireAccess>
-        <AppShell />
-      </RequireAccess>
-    ),
+    element: <AppFrame />,
     errorElement: <RouteError />,
     children: [
       { index: true, element: <SignedInRedirect /> },
@@ -106,6 +101,10 @@ export const routes: RouteObject[] = [
             lazy: () => import('@/pages/settings').then((m) => ({ Component: m.MembersPage })),
           },
         ],
+      },
+      {
+        path: 'problem-types/:type?',
+        lazy: () => import('@/pages/problem-types').then((m) => ({ Component: m.ProblemTypesPage })),
       },
       {
         path: 'profile',
