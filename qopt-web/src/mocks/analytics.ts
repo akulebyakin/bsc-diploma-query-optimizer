@@ -13,7 +13,7 @@ interface MockTimes {
   queries: number;
 }
 
-/** Request times of Spring PetClinic: the numbers of the approved mockup (docs/ux/live-page). */
+/** Request times of Spring PetClinic: the numbers of the approved mockup (docs/ux/mockups/live-page). */
 const petclinic: Record<string, MockTimes> = {
   'GET /owners': {
     requests: 48_210,

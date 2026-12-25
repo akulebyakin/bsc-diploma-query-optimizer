@@ -26,7 +26,7 @@ export const screens: Screen[] = [
     name: 'SCR-06 Problem details',
     account: 'developer',
     path: '/projects/1/problems/101',
-    ready: 'Visits loaded one pet at a time',
+    ready: 'The same query runs 14 times in one request',
   },
   {
     id: 'scr-07',

@@ -77,9 +77,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
   it('reads the filters of a shared link and shows problems not found in the latest analysis', async () => {
     renderApp('/projects/1/problems?status=NOT_DETECTED&period=30d', { as: 'developer@example.org' });
     const table = await screen.findByRole('table', { name: /Problems/ });
-    expect(
-      within(table).getByRole('link', { name: 'Pet types listed without an index' }),
-    ).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'Search without an index: types' })).toBeInTheDocument();
     expect(within(table).getAllByRole('row')).toHaveLength(2);
   });
 
@@ -215,7 +213,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     expect(screen.getByRole('group', { name: 'Filters' })).toBeInTheDocument();
     server.resetHandlers();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('link', { name: 'Visits loaded one pet at a time' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Same query repeated: visits' })).toBeInTheDocument();
     expect(screen.queryByText(ERR.ERR11('problems'))).not.toBeInTheDocument();
   });
 
@@ -235,9 +233,9 @@ describe('Problem details (SCR-06, SC2.2)', () => {
   it('opens a problem in the pane, with the repeat strip, the query and the suggestions', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'tech.lead@example.org' });
-    await user.click(await screen.findByRole('link', { name: 'Visits loaded one pet at a time' }));
+    await user.click(await screen.findByRole('link', { name: 'Same query repeated: visits' }));
     const pane = await screen.findByRole('complementary', {
-      name: 'Details: Visits loaded one pet at a time',
+      name: 'Details: Same query repeated: visits',
     });
     expect(window.location.pathname).toBe('/projects/1/problems/101');
     expect(
@@ -249,19 +247,25 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     expect(
       within(pane).getByRole('heading', { level: 4, name: 'Load visits in batches' }),
     ).toBeInTheDocument();
-    expect(within(pane).getByRole('link', { name: 'Load visits in batches' })).toHaveAttribute(
+    const card = within(pane).getByRole('article', { name: 'Load visits in batches' });
+    expect(card).toHaveTextContent('4.6× faster');
+    expect(within(card).getByRole('link', { name: 'Open fix: Load visits in batches' })).toHaveAttribute(
       'href',
       '/projects/1/verifications/301',
     );
     expect(
-      within(pane).getByRole('heading', { level: 2, name: 'Visits loaded one pet at a time' }),
+      within(pane).getByRole('link', { name: 'Test fix: Fetch visits with a join' }),
+    ).toBeInTheDocument();
+    expect(
+      within(pane).getByRole('heading', { level: 2, name: 'The same query runs 14 times in one request' }),
     ).toHaveFocus();
+    expect(within(pane).getByText('of the database time, 14.2 of 22.9 ms', { exact: false })).toBeVisible();
   });
 
   it('closes the pane with Escape and keeps the filters of the list', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems/101?type=N_PLUS_ONE', { as: 'developer@example.org' });
-    await screen.findByRole('complementary', { name: 'Details: Visits loaded one pet at a time' });
+    await screen.findByRole('complementary', { name: 'Details: Same query repeated: visits' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(window.location.pathname).toBe('/projects/1/problems'));
     expect(window.location.search).toBe('?type=N_PLUS_ONE');
@@ -271,27 +275,72 @@ describe('Problem details (SCR-06, SC2.2)', () => {
   it('closes the pane with its close button', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems/102', { as: 'developer@example.org' });
-    await screen.findByRole('complementary', { name: 'Details: Owners searched without an index' });
+    await screen.findByRole('complementary', { name: 'Details: Search without an index: owners' });
     await user.click(screen.getByRole('button', { name: 'Close details' }));
     await waitFor(() => expect(window.location.pathname).toBe('/projects/1/problems'));
   });
 
-  it('opens the full page from the pane, with the plan of a full table scan and a breadcrumb back', async () => {
+  it('opens a direct link as a full page, with the raw numbers closed, a way back and the next problem', async () => {
     const user = userEvent.setup();
-    renderApp('/projects/1/problems/102?type=FULL_SCAN', { as: 'developer@example.org' });
-    await screen.findByRole('complementary', { name: 'Details: Owners searched without an index' });
-    await user.click(screen.getByRole('button', { name: 'Open full page' }));
+    renderApp('/projects/1/problems/102?view=full&type=FULL_SCAN', { as: 'developer@example.org' });
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Owners searched without an index' }),
+      await screen.findByRole('heading', { level: 1, name: 'The database reads all 100,000 rows of owners' }),
     ).toBeInTheDocument();
-    expect(new URLSearchParams(window.location.search).get('view')).toBe('full');
-    expect(screen.getByText('Show execution plan')).toBeInTheDocument();
-    expect(screen.getByText('rows in public.owners')).toBeInTheDocument();
+    expect(screen.getByText('Rows in the table')).not.toBeVisible();
+    await user.click(screen.getByText('SQL and raw numbers'));
+    expect(screen.getByText('Rows in the table')).toBeVisible();
+    expect(screen.getByLabelText('Execution plan')).toBeVisible();
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByRole('link', { name: 'Problems' })).toHaveAttribute(
       'href',
       '/projects/1/problems?type=FULL_SCAN',
     );
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Next problem' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/projects/1/problems/105'),
+    );
+  });
+
+  it('shows where the queries of a chatty request come from, each with its own fix (ADR 0081)', async () => {
+    renderApp('/projects/1/problems/108', { as: 'developer@example.org' });
+    const pane = await screen.findByRole('complementary', { name: 'Details: Too many queries per request' });
+    expect(
+      await within(pane).findByRole('heading', { level: 2, name: 'One request runs 21 database queries' }),
+    ).toBeInTheDocument();
+    expect(
+      within(pane).getByRole('img', {
+        name: 'Usually 21 queries per request, at most 27; up to 20 is normal',
+      }),
+    ).toBeInTheDocument();
+    const rows = within(within(pane).getByRole('region', { name: 'Where the 21 come from' })).getAllByRole(
+      'listitem',
+    );
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining('visits by pet_id14Load visits in batches4.6× faster'),
+      'types by id4',
+      expect.stringContaining('owners by last_name1Add an index on owners.last_name'),
+      'other 2 queries2',
+    ]);
+    expect(within(rows[0]!).getByRole('link', { name: 'Open fix: Load visits in batches' })).toHaveAttribute(
+      'href',
+      '/projects/1/problems/101',
+    );
+    expect(within(pane).queryByRole('heading', { name: 'How to fix it' })).toBeNull();
+    // Always 100% for this type, so it is not shown.
+    expect(within(pane).queryByText(/of the database time/)).toBeNull();
+  });
+
+  it('keeps the filters behind their button while a problem is open', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/problems/101', { as: 'developer@example.org' });
+    const button = await screen.findByRole('button', { name: 'Filters' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('group', { name: 'Filters' })).toBeNull();
+    expect(await screen.findByText('6 open, 24 h')).toBeInTheDocument();
+    await user.click(button);
+    expect(screen.getByRole('group', { name: 'Filters' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Status' })).toBeInTheDocument();
   });
 
   it('explains why there is no suggestion (I-05)', async () => {
@@ -301,20 +350,20 @@ describe('Problem details (SCR-06, SC2.2)', () => {
     ).toBeInTheDocument();
   });
 
-  it('disables Verify with I-06 for a suggestion that changes data', async () => {
+  it('disables "Test fix" with I-06 for a suggestion that changes data', async () => {
     renderApp('/projects/1/problems/106?view=full', { as: 'developer@example.org' });
     const note = await screen.findByText(I.I06);
-    const button = screen.getByRole('button', { name: 'Verify' });
+    const button = screen.getByRole('button', { name: /^Test fix/ });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-describedby', note.id);
   });
 
-  it('shows no Verify action to an administrator, who may not start verifications', async () => {
+  it('shows no test action to an administrator, who may not start verifications', async () => {
     renderApp('/projects/1/problems/105?view=full', { as: 'admin@example.org' });
     expect(
       await screen.findByRole('heading', { level: 3, name: 'Add an index on visits.pet_id' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Verify' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Test fix/ })).not.toBeInTheDocument();
   });
 
   it('links to the running verification instead of offering a second one (ERR-06)', async () => {
@@ -335,7 +384,7 @@ describe('Problem details (SCR-06, SC2.2)', () => {
   });
 });
 
-describe('AI assistant in the pane (ADR 0051)', () => {
+describe('AI assistant of a problem (ADR 0051, ADR 0083)', () => {
   // Test data only: the answer below is written by this test, not by a language model.
   const info: AssistantInfo = {
     model: 'test-model',
@@ -388,23 +437,26 @@ describe('AI assistant in the pane (ADR 0051)', () => {
     return sent;
   }
 
-  it('opens the chat in place of the details and goes back to them', async () => {
+  it('opens beside the details with "Ask AI", empty, and gives focus back when closed (ADR 0083)', async () => {
     const sent = assistantOn();
     const user = userEvent.setup();
     renderApp('/projects/1/problems/101', { as: 'developer@example.org' });
     const pane = await screen.findByRole('complementary', {
-      name: 'Details: Visits loaded one pet at a time',
+      name: 'Details: Same query repeated: visits',
     });
-    await user.click(await within(pane).findByRole('button', { name: 'Explain with AI assistant' }));
-    expect(within(pane).getByRole('heading', { level: 2, name: 'AI assistant' })).toHaveFocus();
-    expect(await within(pane).findByRole('article', { name: 'Answer of the assistant' })).toBeInTheDocument();
+    await user.click(await within(pane).findByRole('button', { name: 'Ask AI' }));
+    const chat = screen.getByRole('region', { name: 'AI assistant' });
+    expect(within(chat).getByRole('heading', { level: 2, name: 'AI assistant' })).toHaveFocus();
+    expect(within(pane).queryByRole('button', { name: 'Ask AI' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sent).toEqual([{ template: 'EXPLAIN_N_PLUS_ONE', language: 'EN' }]);
+    await user.click(await within(chat).findByRole('button', { name: 'Why is it slow?' }));
+    expect(await within(chat).findByRole('article', { name: 'Answer of the assistant' })).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
 
-    await user.click(within(pane).getByRole('button', { name: 'Back to the problem' }));
-    expect(
-      within(pane).getByRole('heading', { level: 2, name: 'Visits loaded one pet at a time' }),
-    ).toHaveFocus();
+    // Escape closes the assistant first, the problem stays open.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'AI assistant' })).toBeNull();
+    expect(within(pane).getByRole('button', { name: 'Ask AI' })).toHaveFocus();
   });
 
   it('explains the top problem from the hint on the list', async () => {
@@ -412,11 +464,11 @@ describe('AI assistant in the pane (ADR 0051)', () => {
     const user = userEvent.setup();
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     await user.click(await screen.findByRole('button', { name: 'Explain the top problem' }));
-    const pane = await screen.findByRole('complementary', { name: /^Details: / });
+    const chat = await screen.findByRole('region', { name: 'AI assistant' });
     const [topTitle] = expectedTitles((p) => p.status === 'OPEN');
     const top = db.problems.find((p) => p.title === topTitle);
     expect(window.location.pathname).toBe(`/projects/1/problems/${top?.id}`);
-    expect(await within(pane).findByRole('article', { name: 'Answer of the assistant' })).toBeInTheDocument();
+    expect(await within(chat).findByRole('article', { name: 'Answer of the assistant' })).toBeInTheDocument();
     expect(sent).toHaveLength(1);
   });
 });

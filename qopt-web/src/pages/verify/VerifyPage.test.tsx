@@ -27,7 +27,7 @@ describe('VerifyPage (SCR-07, SC2.3, SC2.4)', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Database copy').value).toBe('1');
     expect(screen.getByRole('spinbutton', { name: 'Runs per variant' })).toHaveValue('10');
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(crumbs).getByRole('link', { name: 'Visits filtered without an index' })).toHaveAttribute(
+    expect(within(crumbs).getByRole('link', { name: 'Search without an index: visits' })).toHaveAttribute(
       'href',
       '/projects/1/problems/105',
     );

@@ -9,9 +9,9 @@ import type {
   AssistantMessage,
   SendMessageRequest,
 } from '@/shared/api/types';
+import { AssistantDialog } from '@/test/AssistantDialog';
 import { renderWithProviders, signInAs } from '@/test/render';
 import type { Recognition } from '../model/useDictation';
-import { AskAssistantButton } from './AskAssistantButton';
 
 // Test data only: the recognized speech and the answer are written by this test.
 const api = (path: string) => `*/api/v1${path}`;
@@ -105,8 +105,8 @@ afterEach(() => {
 async function openPanel() {
   signInAs('developer@example.org');
   const user = userEvent.setup();
-  renderWithProviders(<AskAssistantButton projectId={1} problemId={101} problemType="N_PLUS_ONE" />);
-  await user.click(await screen.findByRole('button', { name: 'Explain with AI assistant' }));
+  renderWithProviders(<AssistantDialog />);
+  await user.click(await screen.findByRole('button', { name: 'Open the assistant' }));
   const dialog = screen.getByRole('dialog', { name: 'AI assistant' });
   await within(dialog).findByText('Test answer 1.');
   return { user, dialog };

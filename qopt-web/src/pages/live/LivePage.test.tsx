@@ -86,7 +86,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
       expect.stringMatching(/^\/projects\/1\/(problems|verifications)\/\d+$/),
     );
     const owners = within(await rowOf('GET /owners'));
-    expect(owners.getByRole('link', { name: '2 problems' })).toHaveAttribute(
+    expect(owners.getByRole('link', { name: '3 problems' })).toHaveAttribute(
       'href',
       '/projects/1/problems?endpoint=GET+%2Fowners&period=30d',
     );
@@ -109,7 +109,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
       await within(pane).findByRole('img', { name: 'Average response of this endpoint over the period' }),
     ).toBeInTheDocument();
     expect(within(within(pane).getByRole('region', { name: 'Problems' })).getAllByRole('link')).toHaveLength(
-      2,
+      3,
     );
     const fixes = within(pane).getByRole('region', { name: 'Suggestions' });
     expect(within(fixes).getByRole('link', { name: /Load visits in batches/ })).toHaveTextContent('4.6×');

@@ -25,6 +25,9 @@ public interface SuggestionSearch {
     /** The suggestions of a problem with their kind-specific columns, by ID. */
     List<SuggestionRow> findRowsOfProblem(long problemId);
 
+    /** The current suggestions of several problems, as in the list, by ID; none for an empty list. */
+    List<SuggestionRow> findRowsOfProblems(Collection<Long> problemIds);
+
     /** Finished verifications with a verdict of the given suggestions, latest first. */
     List<FinishedVerification> finishedVerifications(Collection<Long> recommendationIds);
 

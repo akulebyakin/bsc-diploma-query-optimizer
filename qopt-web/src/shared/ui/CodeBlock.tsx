@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { copyText } from '@/shared/lib/clipboard';
 import { cx } from '@/shared/lib/cx';
-import { ERR, S } from '@/shared/config/messages';
-import { IconButton } from './Button';
+import { S } from '@/shared/config/messages';
 import styles from './CodeBlock.module.css';
-import { toast } from './toast-store';
+import { CopyButton } from './CopyButton';
 
 interface CodeBlockProps {
   code: string;
@@ -66,24 +63,14 @@ export function CodeBlock({
   hideLabel = false,
   className,
 }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
-  async function onCopy() {
-    if (await copyText(code)) {
-      toast.success(copiedMessage);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } else {
-      toast.error(ERR.ERR04);
-    }
-  }
   return (
     <div className={cx(styles.block, hideLabel && styles.bare, className)}>
       <div className={styles.head}>
         {label && !hideLabel ? <span className={styles.label}>{label}</span> : <span />}
-        <IconButton
-          icon={copied ? 'check' : 'copy'}
+        <CopyButton
+          text={code}
           label={label ? `${copyLabel} ${label.toLowerCase()}` : copyLabel}
-          onClick={() => void onCopy()}
+          message={copiedMessage}
         />
       </div>
       {/* Focusable so keyboard users can scroll long lines (WCAG 2.1.1, axe scrollable-region-focusable). */}
