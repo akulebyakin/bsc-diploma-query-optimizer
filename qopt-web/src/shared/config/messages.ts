@@ -73,6 +73,8 @@ export const I = {
   I13: 'Your own account keeps the role Administrator.',
   I14: 'The user is signed out and signs in again with the new roles.',
   I10: 'Adding database copies is off on this platform: set QOPT_SNAPSHOT_UPLOAD_DIR or QOPT_SNAPSHOT_DIR.',
+  /** SCR-12: the server folder works, uploads do not (ADR 0078). */
+  I20: 'Upload is not available on this server yet.',
   /** A duplicate index suggestion merged into another one by migration V20 (ADR 0034). */
   I12: 'This suggestion was merged into another suggestion with the same index. Verify and decide that one.',
   /** Watch class, under 320 px (ADR 0014): a read-only status view. */

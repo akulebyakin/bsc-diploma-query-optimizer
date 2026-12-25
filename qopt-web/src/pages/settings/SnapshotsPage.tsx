@@ -72,7 +72,10 @@ function Copies({ projectId, list }: { projectId: number; list: SnapshotList }) 
       />
     ) : null;
   const serverFolder = folder ? (
-    <ServerFolder projectId={projectId} folder={folder} second={upload !== undefined} onAdded={onAdded} />
+    <>
+      {upload ? null : <Banner tone="info">{I.I20}</Banner>}
+      <ServerFolder projectId={projectId} folder={folder} second={upload !== undefined} onAdded={onAdded} />
+    </>
   ) : null;
 
   let content;

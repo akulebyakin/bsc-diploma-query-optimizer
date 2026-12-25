@@ -213,6 +213,27 @@ describe('SnapshotsPage (SCR-12)', () => {
     expect(screen.getByRole('cell', { name: 'petclinic-copy.dump' })).toBeInTheDocument();
   });
 
+  it.each([1, 2])(
+    'says that upload is off when only the server folder is set up (project %i)',
+    async (id) => {
+      const items = db.snapshots[id] ?? [];
+      server.use(
+        http.get(snapshotsUrl, () =>
+          HttpResponse.json({
+            items,
+            folderConfigured: true,
+            files: [],
+            folder: { path: '/srv/dumps', files: [] },
+          }),
+        ),
+      );
+      renderApp(page(id), { as: 'dba@example.org' });
+      expect(await screen.findByText(I.I20)).toBeInTheDocument();
+      expect(screen.getByText('/srv/dumps')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Upload|Choose file/ })).not.toBeInTheDocument();
+    },
+  );
+
   it('shows I-10 when neither an upload nor the server folder is set up', async () => {
     server.use(
       http.get(snapshotsUrl, () => HttpResponse.json({ items: [], folderConfigured: false, files: [] })),

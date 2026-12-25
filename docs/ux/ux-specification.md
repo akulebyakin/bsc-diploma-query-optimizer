@@ -728,6 +728,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
 | I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
+| I-20 | SCR-12, uploads off | "Upload is not available on this server yet." |
 | I-10 | SCR-12 | "Adding database copies is off on this platform: set QOPT_SNAPSHOT_UPLOAD_DIR or QOPT_SNAPSHOT_DIR." |
 | I-11 | Any screen under 320 px (watch) | "Status only. Open on a larger screen to act." |
 | I-13 | SCR-13 "Change roles", own account | "Your own account keeps the role Administrator." |
