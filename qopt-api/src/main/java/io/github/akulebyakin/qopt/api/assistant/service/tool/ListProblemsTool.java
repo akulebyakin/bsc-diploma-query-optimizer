@@ -64,7 +64,8 @@ public class ListProblemsTool implements AssistantTool {
             item.put("endpoint", p.endpoint());
             item.put("placeInCode", p.placeInCode());
             item.put("calls", p.calls());
-            item.put("shareOfEndpointTime", Math.round(p.shareOfTime() * 1000) / 1000d);
+            item.put("shareOfEndpointTime", share(p.shareOfTime()));
+            item.put("sameQueryAsProblemId", p.leadProblemId() == p.id() ? null : p.leadProblemId());
             item.put("totalDurationMs", Math.round(p.totalDurationMs() * 10) / 10d);
             items.add(item);
             refs.add("problem:" + p.id());
@@ -74,6 +75,11 @@ public class ListProblemsTool implements AssistantTool {
         data.put("fullScanCheckSkipped", page.fullScanSkipped());
         data.put("problems", items);
         return new ToolResult(data, refs);
+    }
+
+    /** Share with three decimals; null = not measured, which is not zero (ADR 0074). */
+    static Double share(Double value) {
+        return value == null ? null : Double.valueOf(Math.round(value * 1000) / 1000d);
     }
 
     private static java.util.Optional<ProblemType> type(String value) {

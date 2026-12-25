@@ -18,7 +18,7 @@ describe('headline of a verification result (SCR-09, ADR 0069)', () => {
 
   it('shows the range instead of one number when the result is not certain', () => {
     expect(headline({ verdict: 'INCONCLUSIVE', ratio: 0.94, ciLower: 0.81, ciUpper: 1.09 })).toEqual({
-      title: '0.9x to 1.2x',
+      title: '0.92x to 1.23x',
       note: 'Could be slower or faster',
     });
     expect(headline({ verdict: 'INCONCLUSIVE', ratio: 0.7, ciLower: 0.5, ciUpper: 0.97 }).note).toBe(

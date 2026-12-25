@@ -1,6 +1,6 @@
 # qopt-verdict
 
-Pure statistics module of the verdict in ADR 0006 (`docs/decisions/0006-statistical-verdict.md`, rule 1 amended by ADR 0070), US4.2, US5.2, KPI2, KPI3 and NFR3. Java 17, no Spring, no I/O, no static mutable state. Only dependency: Apache Commons Math 3.6.1 (t and normal quantiles, Mersenne Twister generator).
+Pure statistics module of the verdict in ADR 0006 (`docs/decisions/0006-statistical-verdict.md`, rule amended by ADR 0074), US4.2, US5.2, KPI2, KPI3 and NFR3. Java 17, no Spring, no I/O, no static mutable state. Only dependency: Apache Commons Math 3.6.1 (t and normal quantiles, Mersenne Twister generator).
 
 ## Usage
 ```java
@@ -19,15 +19,15 @@ r.bootstrap().lower();           // sensitivity check only
 ```
 `evaluate` throws `IllegalArgumentException` if a variant has fewer than `minRuns` runs, contains a value that is zero, negative, NaN or infinite, or has values so large that its mean or variance overflows. The input arrays are copied and not modified.
 
-`VerdictCalculator.decide(cv, ciLower, ciUpper, config)` applies the rule to stored values; `isHarmful(ciLower, config)` gives the KPI3 flag. Both reject non-finite arguments, so a NaN CV cannot pass the gate.
+`VerdictCalculator.decide(ciLower, ciUpper, config)` applies the rule to stored values; `isHarmful(ciLower, config)` gives the KPI3 flag. Both reject non-finite arguments.
 
 ### Configuration (`VerdictConfig.defaults()`)
 | Parameter | Default | Source |
 |---|---|---|
 | `minRuns` | 10 | US4.2 |
 | `confidence` | 0.95 | US4.2 |
-| `cvLimit` | 0.10 | ADR 0006 rule 1; the clear-effect bounds 0.80 and 1.25 are constants (ADR 0070) |
-| `neutralLower`, `neutralUpper` | 0.95, 1.05 | ADR 0006 rule 4 |
+| `cvLimit` | 0.10 | reported with the baseline CV; does not change the verdict (ADR 0074) |
+| `neutralLower`, `neutralUpper` | 0.95, 1.05 | ADR 0006, ADR 0074 |
 | `harmfulThreshold` | 1.05 | KPI3 |
 | `bootstrapResamples` | 10,000 (minimum 500) | sensitivity check |
 | `bootstrapSeed` | 20261028 | fixed for reproducibility |
@@ -42,28 +42,21 @@ Let `b_1..b_m` be the before and `a_1..a_n` the after run times, `x = ln b`, `y 
   `CI = exp(ȳ - x̄ ± t(1 - α/2, df) · se)` with `α = 1 - confidence`. `df` is not rounded. If both variants have zero spread, `se = 0` and the interval collapses to `R`.
 - `speedupLower() = 1 / ciUpper`, `speedupUpper() = 1 / ciLower`.
 
-## Rule order (ADR 0006)
+## Rule order (ADR 0074)
 ```mermaid
 flowchart TD
-    A{"baseline CV > cvLimit (0.10)?"} -->|yes| N{"CI upper < 0.80?"}
-    N -->|yes| IM
-    N -->|no| M{"CI lower > 1.25?"}
-    M -->|yes| DG
-    M -->|no| I1[INCONCLUSIVE]
-    A -->|no| B{"CI upper < 1?"}
-    B -->|yes| IM[IMPROVES]
-    B -->|no| C{"CI lower > 1?"}
-    C -->|yes| DG[DEGRADES]
-    C -->|no| D{"0.95 ≤ CI lower and CI upper ≤ 1.05?"}
-    D -->|yes| NE[NEUTRAL]
-    D -->|no| I2[INCONCLUSIVE]
+    A{"CI upper < 0.95?"} -->|yes| IM[IMPROVES]
+    A -->|no| B{"CI lower > 1.05?"}
+    B -->|yes| DG[DEGRADES]
+    B -->|no| C{"0.95 ≤ CI lower and CI upper ≤ 1.05?"}
+    C -->|yes| NE[NEUTRAL]
+    C -->|no| I[INCONCLUSIVE]
 ```
 
-`harmful` (KPI3) = `ciLower > harmfulThreshold`, from the interval alone, also when the CV gate gives `INCONCLUSIVE`
-(a degradation of 1.05-1.25 on a noisy baseline still counts). This is a reading of ADR 0006.
+`harmful` (KPI3) = `ciLower > harmfulThreshold`; with the default 1.05 it is the same condition as `DEGRADES`.
 
 ## Definitions
-- **Baseline CV**: sample standard deviation (divisor `m - 1`) of the raw before times divided by their arithmetic mean. It is computed on the raw times, not the log times. A value equal to `cvLimit` passes the gate.
+- **Baseline CV**: sample standard deviation (divisor `m - 1`) of the raw before times divided by their arithmetic mean. It is computed on the raw times, not the log times.
 - **Median and p95**: percentiles by linear interpolation between order statistics, Hyndman and Fan type 7 (the default of R `quantile` and NumPy `percentile`): on the sorted values `t_(0) ≤ … ≤ t_(k-1)`, `h = (k - 1) p`, result `t_(⌊h⌋) + (h - ⌊h⌋)(t_(⌊h⌋+1) - t_(⌊h⌋))`. With 10 runs, p95 interpolates between the 9th and 10th smallest values.
 - **Bootstrap sensitivity interval**: BCa interval (Efron and Tibshirani 1993, ch. 14) of the ratio of arithmetic means `mean(a) / mean(b)`, as named in ADR 0006 option C.
   - Resampling: each resample draws `m` before runs and `n` after runs independently with replacement (stratified by variant), with `org.apache.commons.math3.random.MersenneTwister(seed)`, so the same input and seed give the same interval on every JVM.
@@ -83,11 +76,11 @@ All tests are unit tests without Docker (`*Test`, Surefire). Every random genera
 |---|---|
 | `WorkedExamplesTest` | improvement, neutral, unequal sizes (degrades, harmful), confidence 0.90, skewed example (BCa 0.716 vs percentile 0.635). Reference: SciPy 1.13.1 / NumPy 1.26.4 (commands in the class comment). Welch, df, means, CV, median, p95, acceleration within 1e-9; BCa bounds within 0.004; `z0` within 0.04 of a 1M-resample reference |
 | `BcaBootstrapTest` | adjusted levels vs hand values, bounds from known replicates, ties in `z0`, NaN when `1 - a z ≤ 0` |
-| `VerdictRuleTest` | every rule boundary (`nextUp`/`nextDown` around 0.10, 1, 0.95, 1.05), precedence, harmful threshold, constant runs |
+| `VerdictRuleTest` | every rule boundary (`nextUp`/`nextDown` around 0.95 and 1.05), harmful threshold, constant runs |
 | `InputValidationTest`, `StatsTest`, `DeterminismTest` | input checks; percentile and CV by hand; same seed → equal result, other seed changes only the bootstrap |
 | `SimulationTest` | log-normal runs, known ratio, n = 10, 2,000 repetitions (Welch coverage 10,000, band [0.94, 0.96]: a z quantile instead of t would fail), `σ = sqrt(ln(1 + CV²))` |
 
-Observed on 2026-11-01 (output lines of `SimulationTest`):
+Observed on 2026-12-25 (output lines of `SimulationTest`):
 
 | Check | Setting | Observed |
 |---|---|---|
@@ -96,14 +89,17 @@ Observed on 2026-11-01 (output lines of `SimulationTest`):
 | BCa coverage (1,000 reps, 2,000 resamples) | ratio of means 0.7, CV 5% / 5% | 0.9140 |
 | Known improvement | ratio 0.5, CV 3% | IMPROVES 2000 / 2000 |
 | Known degradation | ratio 1.5, CV 3% | DEGRADES 2000 / 2000 |
-| Null effect | ratio 1.0, CV 2% | NEUTRAL 1921, IMPROVES 39, DEGRADES 40 |
-| Noisy baseline, clear effect | ratio 0.5, baseline CV 15%, after CV 3% | IMPROVES 2000 / 2000; the CV gate alone would leave 1,788 undecided |
-| Noisy baseline, no effect (22 Dec 2026) | ratio 1.0, CV 30% / 30% | 1 of 2,000 decided on a noisy baseline |
+| Null effect | ratio 1.0, CV 2% | NEUTRAL 2000 / 2000 |
+| Null effect | ratio 1.0, CV 10% | IMPROVES 2, DEGRADES 2, else INCONCLUSIVE |
+| Null effect | ratio 1.0, CV 15% | IMPROVES 9, DEGRADES 11, else INCONCLUSIVE |
+| Null effect | ratio 1.0, CV 30% | IMPROVES 24, DEGRADES 18, else INCONCLUSIVE |
+| Noisy baseline, clear effect | ratio 0.5, baseline CV 15%, after CV 3% | IMPROVES 2000 / 2000 |
+| Noisy baseline, no effect, more runs | ratio 1.0, CV 12%, n = 150 | NEUTRAL 1799 / 2000 |
 
 | Result | Reading |
 |---|---|
-| Noisy baseline | the observed CV of ten runs is above 10 % in 1,788 of 2,000; the interval lies below 0.80, so ADR 0070 decides |
-| Null effect | 79 false `IMPROVES`/`DEGRADES` (3.95 %) match the 5 % error of a 95 % interval; rules 2 and 3 come before `NEUTRAL` |
+| False verdicts | at most 2.1 % at a CV of 30 %: the interval has to miss the neutral zone, not only 1 |
+| More runs | end an undecided result also on a noisy machine |
 | BCa undercoverage | 0.914 instead of 0.95: the known small-sample behaviour that made BCa a sensitivity check only |
 
 ### NEUTRAL and the baseline CV at n = 10
@@ -113,7 +109,7 @@ With sampling noise (true ratio 1, both variants with the same CV) the share of 
 
 | CV | 2% | 3% | 4% | 4.5% | 5% | 5.5% | 6% | 7% |
 |---|---|---|---|---|---|---|---|---|
-| NEUTRAL share | 0.948 | 0.853 | 0.508 | 0.302 | 0.165 | 0.087 | 0.031 | 0.008 |
+| NEUTRAL share | 1.000 | 0.873 | 0.509 | 0.302 | 0.165 | 0.087 | 0.031 | 0.008 |
 
 The ADR bound is necessary, not typical: at `n = 10` a no-effect change is `NEUTRAL` in at least half of the
 repetitions only up to a CV of about 4 %.

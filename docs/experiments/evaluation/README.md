@@ -137,6 +137,22 @@ Exp. 2 verdicts: IMPROVES 15, DEGRADES 3, NEUTRAL 1, INCONCLUSIVE 1, REFUSED 1.
 - Replay measures database time on a copy, not end-to-end latency under concurrent load. B3 (LLM suggestions) was
   not part of this run.
 
+## Verdicts under the rule of ADR 0074
+The verdict rule changed on 2026-12-25, after these runs. The saved verdicts stay; the table applies both rules to the
+same intervals.
+
+| | Rule of ADR 0070 (saved) | Rule of ADR 0074 |
+|---|---|---|
+| Exp. 2 | IMPROVES 15, DEGRADES 3, NEUTRAL 1, INCONCLUSIVE 1 | the same counts |
+| Exp. 3 | IMPROVES 15, DEGRADES 1, INCONCLUSIVE 4 | IMPROVES 15, DEGRADES 3, INCONCLUSIVE 2 |
+| First verdict of Exp. 2 = Exp. 3 | 19/20 | 20/20 |
+| PetClinic #1 | DEGRADES, then INCONCLUSIVE | INCONCLUSIVE twice |
+| JHipster #23 | INCONCLUSIVE twice | DEGRADES twice |
+| JHipster #26 | DEGRADES, then INCONCLUSIVE | DEGRADES twice |
+
+Accepted suggestions, the median speedup and the harmful share do not change. The mapping checks (C15, A01) and the
+index rule are also stricter now, so precision and recall of Experiment 1 need a new run.
+
 ## First and second run
 | | First run, 2026-12-21 | Second run, 2026-12-22 |
 |---|---|---|

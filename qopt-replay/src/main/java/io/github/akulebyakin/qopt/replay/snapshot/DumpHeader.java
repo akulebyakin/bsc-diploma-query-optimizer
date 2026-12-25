@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.api.snapshot.service;
+package io.github.akulebyakin.qopt.replay.snapshot;
 
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -12,10 +12,10 @@ import java.util.regex.Pattern;
  * Reads the header of a {@code pg_dump} custom-format archive ({@code pg_dump -Fc}) as written by
  * {@code WriteHead} in PostgreSQL's {@code pg_backup_archiver.c}: magic {@code PGDMP}, archive version, integer and
  * offset sizes, format, compression, creation time, database name, then the server and pg_dump versions (archive
- * version 1.10 and later). Only what SCR-12 needs is returned: the server version as {@code major.minor}. Ported
- * unchanged from {@code qopt-platform} (ADR 0010).
+ * version 1.10 and later). Returned are the archive version and the server version as {@code major.minor}: qopt-api
+ * shows it for a registered copy (SCR-12), and the replay picks the PostgreSQL image by it (ADR 0074).
  */
-final class DumpHeader {
+public final class DumpHeader {
 
     /** Custom format code in the header ({@code archCustom}). */
     private static final int FORMAT_CUSTOM = 1;
@@ -25,10 +25,10 @@ final class DumpHeader {
     }
 
     /** What the header says, or empty when the file is not a custom-format archive (V-12). */
-    record Info(int archiveMajor, int archiveMinor, String serverVersion, int serverMajor) {
+    public record Info(int archiveMajor, int archiveMinor, String serverVersion, int serverMajor) {
     }
 
-    static Optional<Info> read(InputStream raw) throws IOException {
+    public static Optional<Info> read(InputStream raw) throws IOException {
         DataInputStream in = new DataInputStream(raw);
         byte[] magic = new byte[5];
         if (in.read(magic) != 5 || !"PGDMP".equals(new String(magic, StandardCharsets.US_ASCII))) {

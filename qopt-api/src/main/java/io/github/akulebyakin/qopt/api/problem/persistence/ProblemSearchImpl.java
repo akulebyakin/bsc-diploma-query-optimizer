@@ -111,6 +111,14 @@ class ProblemSearchImpl implements ProblemSearch {
     }
 
     @Override
+    public List<ProblemRow> findSameQuery(long leadProblemId) {
+        return entityManager.createQuery(SELECT_ROW + FROM + " where v.leadProblemId = :lead order by v.problemId",
+                        ProblemRow.class)
+                .setParameter("lead", leadProblemId)
+                .getResultList();
+    }
+
+    @Override
     public List<ProblemFactRow> facts(long problemId, long analysisRunId) {
         Query query = entityManager.createNativeQuery("""
                         SELECT name, label, value, unit FROM problem_fact
@@ -242,10 +250,12 @@ class ProblemSearchImpl implements ProblemSearch {
     }
 
     static String orderBy(ProblemCriteria criteria) {
-        String direction = criteria.ascending() ? " asc" : " desc";
+        // a share that was not measured comes last in both directions; findings of one query stay together (ADR 0074)
+        String direction = (criteria.ascending() ? " asc" : " desc") + " nulls last";
         String first = criteria.sort() == ProblemSort.CALLS ? "v.calls" : "v.shareOfEndpointTime";
         String second = criteria.sort() == ProblemSort.CALLS ? "v.shareOfEndpointTime" : "v.calls";
-        return " order by " + first + direction + ", " + second + direction + ", v.problemId asc";
+        return " order by " + first + direction + ", " + second + direction
+                + ", v.leadProblemId asc, case when v.problemId = v.leadProblemId then 0 else 1 end asc, v.problemId asc";
     }
 
     /** Escapes the wildcards of LIKE ({@code \}, {@code %}, {@code _}) so that the search text matches literally. */

@@ -265,7 +265,7 @@ ITEMS = [
         req('List problems', 'GET', P + '/problems', ok('problems') + [
             "const items = pm.response.json().items;",
             "pm.test('problems: an N+1 and a full scan are found', () => { pm.expect(items.map(p => p.type)).to.include.members(['N_PLUS_ONE', 'FULL_SCAN']); });",
-            "pm.test('problems: sorted by share of time, descending', () => { for (let i = 1; i < items.length; i++) pm.expect(items[i - 1].shareOfTime).to.be.at.least(items[i].shareOfTime); });",
+            "pm.test('problems: sorted by share of time, descending', () => { for (let i = 1; i < items.length; i++) pm.expect(items[i - 1].shareOfTime ?? -1).to.be.at.least(items[i].shareOfTime ?? -1); });",
             "pm.test('problems: page object present', () => pm.expect(pm.response.json().page).to.include.keys('number','size','totalElements','totalPages'));",
             "pm.collectionVariables.set('nPlusOneProblem', String(items.find(p => p.type === 'N_PLUS_ONE').id));",
         ], tc='TC-DET-05'),

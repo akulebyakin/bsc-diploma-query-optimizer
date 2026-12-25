@@ -47,6 +47,7 @@ import org.springframework.stereotype.Service;
 public class AnalysisService {
 
     static final int MIN_GENERIC_PLAN_VERSION = 16;
+    static final String NO_FILTER = "the query reads the whole table: it has no condition on it, so no index can help";
 
     private static final Logger log = LoggerFactory.getLogger(AnalysisService.class);
 
@@ -95,23 +96,24 @@ public class AnalysisService {
         Map<String, Long> endpointTotals = repository.endpointTotals(projectId, since);
         NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());
         List<RequestCheck> requestChecks = new ArrayList<>(Checks.requestChecks(checks, properties.nPlusOneThreshold()));
+        // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks
+        MappingReport mapping = checks.enabled() ? repository.latestMapping(projectId).orElse(null) : null;
+        List<MappingCheck> mappingChecks = new ArrayList<>(mapping == null ? List.of() : Checks.mappingChecks(checks));
         repository.forEachRequest(projectId, since, request -> {
             detector.acceptRequest(request);
+            mappingChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(mapping, request)));
             requestChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(request)));
         });
         List<NPlusOneFinding> nPlusOne = detector.findings(endpointTotals);
         List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, since);
-        // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks
-        MappingReport mapping = checks.enabled() ? repository.latestMapping(projectId).orElse(null) : null;
         List<ProblemDraft> traceDrafts = new ArrayList<>();
         for (RequestCheck check : requestChecks) {
             safely(projectId, check, () -> check.findings(endpointTotals)
                     .forEach(f -> traceDrafts.add(draft(MappingCauses.explain(f, mapping, groups)))));
         }
-        if (mapping != null) {
-            for (MappingCheck check : Checks.mappingChecks(checks)) {
-                safely(projectId, check, () -> check.check(mapping, groups).forEach(f -> traceDrafts.add(draft(f))));
-            }
+        for (MappingCheck check : mappingChecks) {
+            safely(projectId, check, () -> check.check(mapping, groups, endpointTotals)
+                    .forEach(f -> traceDrafts.add(draft(f))));
         }
 
         FullScanResult fullScan;
@@ -252,7 +254,10 @@ public class AnalysisService {
                 }
                 List<Predicate> predicates = FilterPredicates.parse(scan.filter(), scan.alias());
                 IndexAdvisor.Advice advice = IndexAdvisor.advise(t, predicates, session.columns(t.oid()), shapes,
-                        session.indexes(t.oid()));
+                        session.indexes(t.oid()), scan.planRows());
+                if (scan.filter() == null) {
+                    advice = new IndexAdvisor.Advice(Optional.empty(), NO_FILTER);
+                }
                 for (FingerprintGroup g : entry.getValue()) {
                     drafts.add(fullScanDraft(g, t, scan, advice, endpointTotals));
                 }
@@ -314,8 +319,9 @@ public class AnalysisService {
         List<Recommendation> recommendations = advice.candidate()
                 .map(c -> List.of(new Recommendation(null, null, Recommendation.CREATE_INDEX,
                         Recommendation.UNVERIFIED,
-                        "Sequential scan on " + t.qualifiedName() + " (about " + Math.round(t.estimatedRows())
-                                + " rows); proposed index on " + columnList(c),
+                        "Add an index on " + t.name() + (c.columns().size() == 1
+                                && c.columns().get(0).opclass() == null ? "." + columnList(c)
+                                : " (" + columnList(c) + ")"),
                         c.ddl(), g.sql(), null, null, null, null, null, null, null, null, null)))
                 .orElse(List.of());
         return new ProblemDraft(problem, recommendations);

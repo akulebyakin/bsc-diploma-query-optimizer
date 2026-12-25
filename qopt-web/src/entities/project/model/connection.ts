@@ -11,7 +11,7 @@ export const CONNECTION: Record<ConnectionState, { label: string; tone: Connecti
     hint: 'The application is running but sent no queries for 2 minutes.',
   },
   SILENT: {
-    label: 'No data',
+    label: 'Not connected',
     tone: 'warning',
     hint: 'Nothing arrived for more than 3 minutes: the application is stopped or cannot reach the platform.',
   },
@@ -21,7 +21,7 @@ export const CONNECTION: Record<ConnectionState, { label: string; tone: Connecti
     hint: 'The application sends the old access key. Put the new key in its settings and restart it.',
   },
   WAITING: {
-    label: 'Not connected',
+    label: 'Never connected',
     tone: 'neutral',
     hint: 'Nothing has arrived since the key was created.',
   },

@@ -130,7 +130,7 @@ export function initialProjects(): MockProject[] {
       firstQueryAt: ago(60 * 24 * 9 - 5),
       endpoints: 3,
       queries: 620,
-      // stopped three hours ago: the demo shows "No data"
+      // stopped three hours ago: the demo shows "Not connected"
       streaming: false,
       lastSeenAt: ago(180),
       lastDataAt: ago(185),
@@ -198,7 +198,10 @@ const visitsSequence = Array.from({ length: 21 }, (_, i) =>
 const ownersPlan = `Seq Scan on owners  (cost=0.00..2137.00 rows=120 width=58)
   Filter: ((last_name)::text ~~ 'Dav%'::text)`;
 
-type MockProblem = Omit<ProblemDetail, 'suggestions' | 'facts' | 'activity'> & {
+type MockProblem = Omit<
+  ProblemDetail,
+  'suggestions' | 'facts' | 'activity' | 'leadProblemId' | 'sameQuery'
+> & {
   projectId: number;
   facts?: ProblemDetail['facts'];
 };
@@ -1054,5 +1057,10 @@ export function conditions(id: number): VerificationResult['conditions'] {
     synthesisSeed: 9_100 + id,
     imageDigest: 'sha256:6f1e0c2b7d9a4e3f8b5c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a',
     scenarioVersionId: null,
+    requestsPerRun: 12,
+    copyVersion: '18.0',
+    serverVersion: '18.0',
+    emptyQueryMs: 0.05,
+    notes: [],
   };
 }

@@ -138,7 +138,8 @@ public class SuggestionService {
         linked.getOrDefault(overview.getRecommendationId(), List.of()).stream()
                 .filter(id -> !problemIds.contains(id))
                 .forEach(problemIds::add);
-        String problemTitle = ProblemTexts.title(overview.getProblemType(), row.problemSql(), row.scannedTable());
+        String problemTitle = ProblemTexts.title(overview.getProblemType(), row.problemSql(),
+                new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject()));
         return new SuggestionItem(overview.getRecommendationId(), overview.getProblemId(), problemTitle,
                 overview.getKind(), overview.getStatus(), overview.getSummary(),
                 finished == null ? null : finished.verdict(),

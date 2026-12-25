@@ -13,7 +13,8 @@ import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
  * {@code nPlusOne}, {@code fullScan} and {@code generic} is set: the first two for their types, {@code generic} for the
  * checks of the catalog (ADR 0050).
  *
- * @param shareOfEndpointTime time of the problem's statements divided by the time of all statements of the endpoint
+ * @param shareOfEndpointTime time of the problem's statements divided by the time of all statements of the endpoint;
+ *                            null when the problem belongs to no endpoint (a mapping, a setting, an index)
  */
 public record Problem(
         Long id,
@@ -24,7 +25,7 @@ public record Problem(
         String statementSql,
         long calls,
         long totalDurationNanos,
-        double shareOfEndpointTime,
+        Double shareOfEndpointTime,
         StatementRow.Location location,
         NPlusOne nPlusOne,
         FullScan fullScan,
@@ -38,7 +39,7 @@ public record Problem(
 
     /** N+1 or full scan (the types that existed before ADR 0050). */
     public Problem(Long id, String type, String status, String endpoint, String fingerprint, String statementSql,
-                   long calls, long totalDurationNanos, double shareOfEndpointTime, StatementRow.Location location,
+                   long calls, long totalDurationNanos, Double shareOfEndpointTime, StatementRow.Location location,
                    NPlusOne nPlusOne, FullScan fullScan) {
         this(id, type, status, endpoint, fingerprint, statementSql, calls, totalDurationNanos, shareOfEndpointTime,
                 location, nPlusOne, fullScan, null);

@@ -179,7 +179,8 @@ export function SignInPage() {
       <div className={styles.help}>
         {helpOpen ? (
           <p id={helpId} className={styles.helpNote}>
-            You sign in with your company account. Forgot your password? Ask your administrator.
+            You sign in with your company account. Forgot your password? Ask your administrator. A new account
+            has a temporary password: copy it without spaces and change it at the first sign-in.
           </p>
         ) : null}
         <button

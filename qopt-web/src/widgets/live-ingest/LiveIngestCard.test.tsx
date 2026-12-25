@@ -123,9 +123,9 @@ describe('LiveIngestCard with useLiveIngest (SCR-04 live ingest, docs/realtime/R
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByRole('rowheader')).toHaveTextContent('GET /owners');
     expect(rows[0]).toHaveTextContent('100');
-    expect(rows[0]).toHaveTextContent('4.2 ms');
+    expect(rows[0]).toHaveTextContent('4.20 ms');
     expect(rows[0]).toHaveTextContent('19.1 ms');
-    expect(rows[1]).toHaveTextContent('0.85 ms');
+    expect(rows[1]).toHaveTextContent('0.850 ms');
 
     act(() =>
       source.emit(

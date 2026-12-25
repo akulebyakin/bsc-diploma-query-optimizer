@@ -17,7 +17,8 @@ import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
  * @param sql                 normalized SQL of that statement
  * @param calls               executions counted by the check
  * @param durationNanos       time of those executions
- * @param shareOfEndpointTime {@code durationNanos} divided by the time of all statements of the endpoint
+ * @param shareOfEndpointTime {@code durationNanos} divided by the time of all statements of the endpoint;
+ *                            null when the finding has no endpoint, so nothing was measured
  * @param subject             see {@link Problem.Generic#subject()}
  * @param facts               evidence in display order; the last facts are {@code advice} and, without a
  *                            suggestion, {@code no_suggestion_reason}
@@ -31,7 +32,7 @@ public record CheckFinding(
         String sql,
         long calls,
         long durationNanos,
-        double shareOfEndpointTime,
+        Double shareOfEndpointTime,
         StatementRow.Location location,
         String subject,
         List<Problem.Fact> facts,
@@ -43,7 +44,7 @@ public record CheckFinding(
 
     /** Advice only. */
     public CheckFinding(String type, String endpoint, String fingerprint, String sql, long calls, long durationNanos,
-                        double shareOfEndpointTime, StatementRow.Location location, String subject,
+                        Double shareOfEndpointTime, StatementRow.Location location, String subject,
                         List<Problem.Fact> facts) {
         this(type, endpoint, fingerprint, sql, calls, durationNanos, shareOfEndpointTime, location, subject, facts,
                 null);

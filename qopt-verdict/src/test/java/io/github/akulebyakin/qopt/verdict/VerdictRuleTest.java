@@ -5,67 +5,60 @@ import static org.assertj.core.api.Assertions.within;
 
 import org.junit.jupiter.api.Test;
 
-/** Boundaries of each ADR 0006 rule and their order, on the rule function directly. */
+/** Boundaries of each verdict rule (ADR 0006, ADR 0074), on the rule function directly. */
 class VerdictRuleTest {
 
     private static final VerdictConfig C = VerdictConfig.defaults();
-    private static final double LOW_CV = 0.02;
 
-    private static Verdict decide(double cv, double lower, double upper) {
-        return VerdictCalculator.decide(cv, lower, upper, C);
+    private static Verdict decide(double lower, double upper) {
+        return VerdictCalculator.decide(lower, upper, C);
     }
 
     @Test
-    void rule1CvGateComesFirst() {
-        assertThat(decide(0.10, 0.40, 0.50)).isEqualTo(Verdict.IMPROVES);
-        assertThat(decide(Math.nextUp(0.10), 0.85, 0.95)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(0.15, 1.05, 1.16)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(0.15, 0.99, 1.01)).isEqualTo(Verdict.INCONCLUSIVE);
+    void improvesOnlyBelowTheNeutralZone() {
+        assertThat(decide(0.80, Math.nextDown(0.95))).isEqualTo(Verdict.IMPROVES);
+        assertThat(decide(0.80, 0.95)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.80, 0.99)).isEqualTo(Verdict.INCONCLUSIVE);
     }
 
     @Test
-    void clearEffectIsDecidedOnANoisyBaseline() {
-        // ADR 0070: the whole interval beyond 0.80 or 1.25, bounds exclusive
-        assertThat(decide(0.15, 0.40, Math.nextDown(0.80))).isEqualTo(Verdict.IMPROVES);
-        assertThat(decide(0.15, 0.40, 0.80)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(0.15, Math.nextUp(1.25), 1.60)).isEqualTo(Verdict.DEGRADES);
-        assertThat(decide(0.15, 1.25, 1.60)).isEqualTo(Verdict.INCONCLUSIVE);
-        // the clear zone applies to noisy baselines only
-        assertThat(decide(LOW_CV, 0.90, 0.95)).isEqualTo(Verdict.IMPROVES);
+    void degradesOnlyAboveTheNeutralZone() {
+        assertThat(decide(Math.nextUp(1.05), 1.20)).isEqualTo(Verdict.DEGRADES);
+        assertThat(decide(1.05, 1.20)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(1.01, 1.20)).isEqualTo(Verdict.INCONCLUSIVE);
     }
 
     @Test
-    void rule2UpperBoundStrictlyBelowOne() {
-        assertThat(decide(LOW_CV, 0.80, Math.nextDown(1.0))).isEqualTo(Verdict.IMPROVES);
-        // upper bound exactly 1 is not an improvement; [0.97, 1] lies in the neutral zone
-        assertThat(decide(LOW_CV, 0.97, 1.0)).isEqualTo(Verdict.NEUTRAL);
-        assertThat(decide(LOW_CV, 0.80, 1.0)).isEqualTo(Verdict.INCONCLUSIVE);
+    void neutralZoneIsInclusive() {
+        assertThat(decide(0.95, 1.05)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(decide(Math.nextDown(0.95), 1.01)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.99, Math.nextUp(1.05))).isEqualTo(Verdict.INCONCLUSIVE);
+        // distinguishable from 1, but too small to matter
+        assertThat(decide(0.97, 0.99)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(decide(1.01, 1.04)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(decide(0.90, 1.10)).isEqualTo(Verdict.INCONCLUSIVE);
+    }
+
+    /** DEF-31 (#370): six checks of an index without a real effect; one was DEGRADES and one had to be NEUTRAL. */
+    @Test
+    void intervalsOfTheSystemTestOf20261225() {
+        assertThat(decide(1.018, 1.133)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.950, 1.041)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(decide(0.904, 1.086)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.947, 1.045)).isEqualTo(Verdict.INCONCLUSIVE);
     }
 
     @Test
-    void rule2PrecedesNeutral() {
-        // statistically distinguishable from 1 although practically small: improves, not neutral
-        assertThat(decide(LOW_CV, 0.97, 0.99)).isEqualTo(Verdict.IMPROVES);
-    }
-
-    @Test
-    void rule3LowerBoundStrictlyAboveOne() {
-        assertThat(decide(LOW_CV, Math.nextUp(1.0), 1.20)).isEqualTo(Verdict.DEGRADES);
-        assertThat(decide(LOW_CV, 1.0, 1.03)).isEqualTo(Verdict.NEUTRAL);
-        assertThat(decide(LOW_CV, 1.0, 1.20)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(LOW_CV, 1.01, 1.04)).isEqualTo(Verdict.DEGRADES);
-    }
-
-    @Test
-    void rule4NeutralZoneIsInclusive() {
-        assertThat(decide(LOW_CV, 0.95, 1.05)).isEqualTo(Verdict.NEUTRAL);
-        assertThat(decide(LOW_CV, Math.nextDown(0.95), 1.01)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(LOW_CV, 0.99, Math.nextUp(1.05))).isEqualTo(Verdict.INCONCLUSIVE);
-    }
-
-    @Test
-    void rule5Otherwise() {
-        assertThat(decide(LOW_CV, 0.90, 1.10)).isEqualTo(Verdict.INCONCLUSIVE);
+    void variationOfTheBaselineIsNoRule() {
+        // CV about 12%, forty runs: the interval is narrow enough for a verdict
+        double[] runs = new double[40];
+        for (int i = 0; i < runs.length; i++) {
+            runs[i] = 50 * (1 + 0.12 * (i % 2 == 0 ? 1 : -1));
+        }
+        VerdictResult r = VerdictCalculator.evaluate(runs, runs.clone(), new VerdictConfig(10, 0.95, 0.10, 0.94, 1.06,
+                1.06, 10_000, 1));
+        assertThat(r.baselineCv()).isGreaterThan(0.10);
+        assertThat(r.verdict()).isEqualTo(Verdict.NEUTRAL);
     }
 
     @Test
@@ -147,21 +140,18 @@ class VerdictRuleTest {
     }
 
     @Test
-    void harmfulIsIndependentOfTheVerdictOrder() {
-        // CI entirely above 1.05 with a quiet baseline: degrades and harmful
-        assertThat(decide(LOW_CV, 1.06, 1.10)).isEqualTo(Verdict.DEGRADES);
+    void everyDegradationIsHarmful() {
+        assertThat(decide(1.06, 1.10)).isEqualTo(Verdict.DEGRADES);
         assertThat(VerdictCalculator.isHarmful(1.06, C)).isTrue();
-        // CI above 1 but not above 1.05: degrades, not harmful (KPI3 uses its own threshold)
-        assertThat(decide(LOW_CV, 1.01, 1.10)).isEqualTo(Verdict.DEGRADES);
+        assertThat(decide(1.01, 1.10)).isEqualTo(Verdict.INCONCLUSIVE);
         assertThat(VerdictCalculator.isHarmful(1.01, C)).isFalse();
     }
 
     @Test
-    void ruleUsesTheConfiguredZoneAndCvLimit() {
+    void ruleUsesTheConfiguredZone() {
         VerdictConfig wide = new VerdictConfig(10, 0.95, 0.20, 0.90, 1.10, 1.10, 10_000, 1);
-        assertThat(VerdictCalculator.decide(0.15, 0.91, 1.09, wide)).isEqualTo(Verdict.NEUTRAL);
-        assertThat(VerdictCalculator.decide(0.15, 0.91, 1.09, C)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(VerdictCalculator.decide(Math.nextUp(0.20), 0.7, 0.85, wide)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(VerdictCalculator.decide(0.91, 1.09, wide)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(VerdictCalculator.decide(0.91, 1.09, C)).isEqualTo(Verdict.INCONCLUSIVE);
         assertThat(VerdictCalculator.isHarmful(1.08, wide)).isFalse();
         assertThat(VerdictCalculator.isHarmful(1.08, C)).isTrue();
     }

@@ -337,6 +337,37 @@ class DatabaseRulesIT extends AbstractMigratedDatabaseIT {
         assertThat(apiJdbc.queryForObject(column.formatted("count(*)"), Long.class, undetected)).isZero();
     }
 
+    @Test
+    void findingsOfOneQueryShareTheLeadAndAnUnknownShareRanksLast() {
+        Ids ids = setUpProject("petclinic-lead");
+        String copy = """
+                INSERT INTO problem (project_id, problem_key, type, fingerprint_id, endpoint_id)
+                SELECT project_id, repeat(?, 64), ?, fingerprint_id, CASE WHEN ? THEN endpoint_id END
+                  FROM problem WHERE id = ? RETURNING id""";
+        long pagination = workerJdbc.queryForObject(copy, Long.class, "1", "IN_MEMORY_PAGINATION", true, ids.problem());
+        long eager = workerJdbc.queryForObject(copy, Long.class, "2", "EAGER_FETCH", false, ids.problem());
+        long run = runDetecting(ids.project(), 1, ids.problem());
+        String detection = """
+                INSERT INTO problem_detection (problem_id, analysis_run_id, project_id, calls, total_duration_ns,
+                                               share_of_endpoint_time) VALUES (?, ?, ?, 1, 1, NULL)""";
+        workerJdbc.update(detection, pagination, run, ids.project());
+        workerJdbc.update(detection, eager, run, ids.project());
+        workerJdbc.update("""
+                INSERT INTO problem_fact (problem_id, analysis_run_id, position, name, label, value)
+                VALUES (?, ?, 1, 'association', 'Association', 'Pet.owner'), (?, ?, 2, 'table', 'Table', 'owners')""",
+                eager, run, eager, run);
+
+        String column = "SELECT %s FROM v_problem_list WHERE problem_id = ?";
+        for (long problem : new long[] {ids.problem(), pagination}) {
+            assertThat(apiJdbc.queryForObject(column.formatted("lead_problem_id"), Long.class, problem))
+                    .as("the pagination causes the scan").isEqualTo(pagination);
+        }
+        assertThat(apiJdbc.queryForObject(column.formatted("lead_problem_id"), Long.class, eager)).isEqualTo(eager);
+        assertThat(apiJdbc.queryForObject(column.formatted("subject"), String.class, eager)).isEqualTo("Pet.owner");
+        assertThat(apiJdbc.queryForObject(column.formatted("rank_in_endpoint"), Long.class, pagination))
+                .as("not measured ranks after 50%").isEqualTo(2L);
+    }
+
     static Stream<Arguments> userAccountColumns() {
         return Stream.of(
                 Arguments.of("id", true),

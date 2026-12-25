@@ -117,7 +117,7 @@ COLS = {
  "type": "Problem type (reference)", "status": "Current status (reference)",
  "first_detected_at": "First detection", "last_detected_at": "Latest detection", "problem_id": "Problem",
  "analysis_run_id": "Analysis run", "calls": "Executions in the analyzed window",
- "total_duration_ns": "Sum of execution times in nanoseconds", "share_of_endpoint_time": "Share of the endpoint's database time, 0..1 (US2.4)",
+ "total_duration_ns": "Sum of execution times in nanoseconds", "share_of_endpoint_time": "Share of the endpoint's database time, 0..1 (US2.4); NULL = not measured",
  "parent_fingerprint_id": "Statement that precedes the repeated statements; NULL if not found",
  "repeat_max": "Largest number of repeats in one request", "repeat_median": "Median number of repeats per affected request",
  "affected_requests": "Requests that showed the pattern", "table_schema": "Schema of the table", "table_name": "Table",

@@ -2,10 +2,13 @@ package io.github.akulebyakin.qopt.worker.analysis.checks;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.IndexEntry;
@@ -31,7 +34,9 @@ public final class DuplicateIndexCheck implements CatalogCheck {
     @Override
     public List<CheckFinding> check(AnalysisDatabase.Session session, List<FingerprintGroup> groups) {
         Map<List<String>, List<IndexEntry>> same = new LinkedHashMap<>();
+        Set<String> tables = new HashSet<>();
         for (IndexEntry entry : session.indexCatalog()) {
+            tables.add(entry.table());
             same.computeIfAbsent(List.of(entry.schema(), entry.table(), entry.signature()), k -> new ArrayList<>())
                     .add(entry);
         }
@@ -53,22 +58,44 @@ public final class DuplicateIndexCheck implements CatalogCheck {
                 }
                 FingerprintGroup g = anchor.get();
                 String qualified = duplicate.schema() + "." + duplicate.name();
-                findings.add(new CheckFinding(TYPE, null, g.fingerprint(), g.sql(), g.calls(), g.durationNanos(), 0.0,
-                        g.location(), qualified, List.of(
+                List<Fact> facts = new ArrayList<>(List.of(
                         Fact.of("table", "Table", kept.schema() + "." + kept.table()),
                         Fact.of("duplicate_index", "Duplicate index", qualified),
                         Fact.of("kept_index", "Same as", kept.schema() + "." + kept.name()),
                         Fact.of("definition", "Definition of the duplicate", duplicate.definition()),
-                        Fact.of("copies", "Indexes with this definition", indexes.size()),
+                        Fact.of("copies", "Indexes with this definition", indexes.size())));
+                String other = tableNamedBy(duplicate, tables);
+                if (other != null) {
+                    facts.add(Fact.of("named_after", "Named after another table", other));
+                }
+                facts.addAll(List.of(
                         Fact.of("advice", "Fix", "DROP INDEX " + qualified + "; then find what creates it (for"
                                 + " example a schema script without index names that runs on every start,"
-                                + " spring.sql.init.mode=always) so it does not come back."),
+                                + " spring.sql.init.mode=always) so it does not come back."
+                                + (other == null ? "" : " Its name starts with \"" + other + "\", so it was probably"
+                                        + " meant for that table: check whether " + other + " lacks this index.")),
                         Fact.of("no_suggestion_reason", "Why no verified suggestion",
                                 "A duplicate index costs time on every write and disk space; the replay measures"
-                                        + " reads only, so it can show that reads do not get slower, not the gain."))));
+                                        + " reads only, so it can show that reads do not get slower, not the gain.")));
+                findings.add(new CheckFinding(TYPE, null, g.fingerprint(), g.sql(), g.calls(), g.durationNanos(), null,
+                        g.location(), qualified, facts));
             }
         }
         return findings;
+    }
+
+    /**
+     * The table of the catalog whose name the index name starts with (after an {@code idx_}-like prefix), when that is
+     * not the table of the index; null otherwise. The longest match decides, so {@code order_items_id_idx} names
+     * {@code order_items} and not {@code order}.
+     */
+    static String tableNamedBy(IndexEntry index, Set<String> tables) {
+        String name = index.name().toLowerCase(Locale.ROOT).replaceFirst("^(idx|ix|index|uk|uq)_", "");
+        return tables.stream()
+                .filter(t -> name.startsWith(t.toLowerCase(Locale.ROOT) + "_"))
+                .max(Comparator.comparingInt(String::length))
+                .filter(t -> !t.equals(index.table()))
+                .orElse(null);
     }
 
     /** Most expensive write of the table, else most expensive statement that names it. */

@@ -358,6 +358,7 @@ public class VerificationRepository {
         }
         evidence.put("repetitionsPerRun", e.repetitions());
         evidence.put("calibrationNanos", e.calibrationNanos());
+        evidence.put("emptyQueryNanos", e.emptyQueryNanos());
         evidence.put("order", e.order());
         evidence.put("beforeDatabase", e.beforeDatabase());
         evidence.put("afterDatabase", e.afterDatabase());

@@ -56,8 +56,8 @@ Addresses (all bound to `127.0.0.1`; ports can be changed in `.env`):
 | http://localhost:8180 | Keycloak; admin console with `KC_BOOTSTRAP_ADMIN_USERNAME` / `KC_BOOTSTRAP_ADMIN_PASSWORD` | `KC_HTTP_PORT` |
 | `127.0.0.1:55433` | PostgreSQL | `QOPT_DB_HOST_PORT` |
 
-Sign in with `QOPT_ADMIN_USER` and the temporary password `QOPT_ADMIN_PASSWORD` (first administrator; Keycloak asks
-for a new password, ADR 0019). The first start takes a few minutes.
+Sign in with `QOPT_ADMIN_USER` and the temporary password `QOPT_ADMIN_PASSWORD` (first administrator with all roles;
+Keycloak asks for a new password, ADR 0019). The first start takes a few minutes.
 
 ```bash
 docker compose ps

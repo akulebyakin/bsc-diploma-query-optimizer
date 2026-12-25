@@ -148,8 +148,10 @@ public class GetReportTool implements AgentTool {
         m.put("callPath", details.callPath());
         m.put("calls", item.calls());
         m.put("totalDurationMs", round(item.totalDurationMs()));
+        m.put("sameQueryAsProblemId", item.leadProblemId() == item.id() ? null : item.leadProblemId());
         // shares do not add up across endpoints, so the report sorts and sums total time instead
-        m.put("shareOfEndpointTime", Math.round(item.shareOfTime() * 1000) / 1000d);
+        m.put("shareOfEndpointTime", item.shareOfTime() == null ? null
+                : Double.valueOf(Math.round(item.shareOfTime() * 1000) / 1000d));
         String sql = details.query();
         m.put("statement", sql == null || sql.length() <= STATEMENT_CHARS ? sql
                 : sql.substring(0, STATEMENT_CHARS) + " ...");

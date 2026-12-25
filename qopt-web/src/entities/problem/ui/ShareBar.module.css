@@ -12,6 +12,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.unknown {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
 /* Phone list (ADR 0061): the bar takes the whole width of the card, the number stays at the end. */
 @container table (width < 37.5rem) {
   .wrap {

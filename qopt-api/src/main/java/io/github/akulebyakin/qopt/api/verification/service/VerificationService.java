@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
@@ -66,8 +68,12 @@ public class VerificationService {
     static final String ONE_ACTIVE_INDEX = "verification_run_one_active_uq";
     static final Set<VerificationStatus> ACTIVE = EnumSet.of(VerificationStatus.QUEUED, VerificationStatus.RUNNING);
     private static final double NANOS_PER_MILLI = 1_000_000.0;
+    private static final Pattern SERVER_VERSION = Pattern.compile("\\d+(?:\\.\\d+)*");
     /** Largest value of {@code verification_run.latency_ms} ({@code numeric(8,3)}). */
     static final BigDecimal MAX_LATENCY_MS = new BigDecimal("99999.999");
+
+    /** Seeds stay below 2^53, the largest range that JavaScript shows exactly, so a result can be repeated. */
+    static final long MAX_SEED = 1L << 53;
 
     private final VerificationRunRepository runs;
     private final RecordedRequestsCounter recordedRequests;
@@ -173,7 +179,7 @@ public class VerificationService {
         if (request.scenarioVersionId() == null) {
             run = new QueuedRun(suggestion.projectId(), suggestion.id(), request.snapshotId(),
                     currentUser.id().orElse(null), request.repetitions(), VerificationRules.WARMUP_RUNS,
-                    random.nextLong(), random.nextLong(),
+                    random.nextLong(MAX_SEED), random.nextLong(MAX_SEED),
                     suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX ? nPlusOneLatencyMs : BigDecimal.ZERO,
                     null);
         } else {
@@ -247,7 +253,7 @@ public class VerificationService {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "the verification has no result"));
         SuggestionView suggestion = suggestionView(suggestion(row.recommendationId()));
         List<MeasurementView> measurements = runs.findMeasuredRuns(verificationId).stream()
-                .map(VerificationService::measurement).toList();
+                .map(m -> measurement(m, facts.requestsPerRun())).toList();
         return new VerificationResultView(view(row), suggestion, snapshotName(facts.snapshotFileName()),
                 facts.verdict(), value(facts.ratio()), value(facts.ciLower()), value(facts.ciUpper()),
                 verdictSetting(facts.evidence(), "neutralLower", VerificationRules.NEUTRAL_LOWER),
@@ -261,7 +267,10 @@ public class VerificationService {
                 Plans.first(facts.evidence(), "afterPlans"), Plans.pairs(facts.evidence()),
                 new RunConditions(facts.warmupRuns(), facts.cpuLimit().doubleValue(), facts.memoryLimitMb(),
                         facts.latencyMs().doubleValue(), facts.orderSeed(), facts.synthesisSeed(),
-                        facts.imageDigest(), facts.scenarioVersionId()));
+                        facts.imageDigest(), facts.scenarioVersionId(), facts.requestsPerRun(),
+                        snapshotVersion(facts.evidence(), "dumpedFrom"),
+                        snapshotVersion(facts.evidence(), "serverVersion"), emptyQueryMs(facts.evidence()),
+                        notes(facts.evidence())));
     }
 
     private SuggestionView suggestionView(SuggestionFacts s) {
@@ -270,7 +279,8 @@ public class VerificationService {
                 .findFirst();
         List<StatusChangeView> history = runs.findHistory(s.id()).stream()
                 .map(VerificationService::statusChange).toList();
-        return new SuggestionView(s.id(), s.problemId(), ProblemTexts.title(s.problemType(), s.problemSql(), s.scannedTable()),
+        return new SuggestionView(s.id(), s.problemId(), ProblemTexts.title(s.problemType(), s.problemSql(),
+                        new ProblemTexts.Evidence(s.scannedTable(), s.scanFilter(), s.subject())),
                 s.kind(), s.status(), s.title(), done.map(LatestDone::verdict).orElse(null),
                 done.map(LatestDone::speedup).orElse(null), latest.map(LatestRun::id).orElse(null),
                 done.map(LatestDone::finishedAt).orElse(null), s.change(),
@@ -328,8 +338,9 @@ public class VerificationService {
         return new StatusChangeView(h.oldStatus(), h.newStatus(), h.changedAt(), h.changedBy(), h.reason());
     }
 
-    private static MeasurementView measurement(VerificationMeasurementEntity m) {
-        return new MeasurementView(m.getSequenceNo(), m.getVariant(), m.getDurationNs() / NANOS_PER_MILLI,
+    /** The time of one request: a measured run repeats the workload to reach the minimum run time (ADR 0074). */
+    private static MeasurementView measurement(VerificationMeasurementEntity m, int requestsPerRun) {
+        return new MeasurementView(m.getSequenceNo(), m.getVariant(), m.getDurationNs() / NANOS_PER_MILLI / requestsPerRun,
                 m.getStatementCount());
     }
 
@@ -360,6 +371,26 @@ public class VerificationService {
             return n.doubleValue();
         }
         return fallback;
+    }
+
+    /** {@code 17.6} from {@code evidence.snapshot} ({@code 17.6 (Debian ...)} or {@code PostgreSQL 17.6 ...}). */
+    static String snapshotVersion(Map<String, Object> evidence, String key) {
+        if (evidence.get("snapshot") instanceof Map<?, ?> snapshot && snapshot.get(key) instanceof String full) {
+            Matcher m = SERVER_VERSION.matcher(full);
+            return m.find() ? m.group() : null;
+        }
+        return null;
+    }
+
+    /** Median time of an empty query on the copy; null for results before it was measured. */
+    static Double emptyQueryMs(Map<String, Object> evidence) {
+        return evidence.get("emptyQueryNanos") instanceof Number n ? n.doubleValue() / NANOS_PER_MILLI : null;
+    }
+
+    /** Caveats the worker recorded with the replay, in its order. */
+    static List<String> notes(Map<String, Object> evidence) {
+        return evidence.get("notes") instanceof List<?> notes ? notes.stream().map(String::valueOf).toList()
+                : List.of();
     }
 
     static VariantStats stats(Double medianNs, Double p95Ns, Number statements) {

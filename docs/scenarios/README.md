@@ -24,8 +24,8 @@ so a scenario run on the command line gives the result the platform would give w
 | `batchForm`, `batchSize` | no | `ANY_ARRAY` (Hibernate's form on PostgreSQL) or `IN_LIST`; largest ids per batch, 0 for all | `ANY_ARRAY`, 0 |
 | `measurement` | no | `warmupRuns`, `measuredRuns` (at least 10), `orderSeed`, `latencyMs`, `minRunMs`, `maxRepetitions` | 3, 10, fixed seed, 0, 50, 1000 |
 | `synthesis` | no | `seed`, `parameterSets`, `rowLimit`, `rowOffset`, `arrayElements` | fixed seed, 10, 20, 0, 16 |
-| `container` | no | `image` pinned by digest, `cpus`, `memoryMb` | `postgres:18.0` by digest, 2, 2048 |
-| `verdict` | no | `neutralLower`, `neutralUpper`, `cvLimit` | 0.95, 1.05, 0.10 |
+| `container` | no | `image` pinned by digest, `cpus`, `memoryMb` | the version of the copy (16, 17 or 18), 2, 2048 |
+| `verdict` | no | `neutralLower`, `neutralUpper`, `cvLimit` | 0.95, 1.05, 0.10 (`cvLimit` is only reported, ADR 0074) |
 
 Unknown members are refused, so a typing error cannot silently fall back to a default.
 

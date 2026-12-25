@@ -38,12 +38,15 @@ class ProblemSearchImplTest {
                 .containsEntry("search", "%owner\\_\\%%");
     }
 
+    private static final String SAME_QUERY = ", v.leadProblemId asc,"
+            + " case when v.problemId = v.leadProblemId then 0 else 1 end asc, v.problemId asc";
+
     @Test
     void orderIsBySortKeyThenTheOtherMetricThenId() {
         assertThat(ProblemSearchImpl.orderBy(criteria(ProblemSort.SHARE, false)))
-                .isEqualTo(" order by v.shareOfEndpointTime desc, v.calls desc, v.problemId asc");
+                .isEqualTo(" order by v.shareOfEndpointTime desc nulls last, v.calls desc nulls last" + SAME_QUERY);
         assertThat(ProblemSearchImpl.orderBy(criteria(ProblemSort.CALLS, true)))
-                .isEqualTo(" order by v.calls asc, v.shareOfEndpointTime asc, v.problemId asc");
+                .isEqualTo(" order by v.calls asc nulls last, v.shareOfEndpointTime asc nulls last" + SAME_QUERY);
     }
 
     @Test

@@ -150,12 +150,12 @@ class AssistantRepository {
                 LEFT JOIN endpoint e ON e.id = p.endpoint_id
                 LEFT JOIN code_location l ON l.id = p.code_location_id
                 WHERE p.project_id = ? AND p.type = 'FULL_SCAN' AND p.status = 'OPEN'
-                ORDER BY d.share_of_endpoint_time DESC, p.id""", (rs, n) -> {
+                ORDER BY d.share_of_endpoint_time DESC NULLS LAST, p.id""", (rs, n) -> {
                     int line = rs.getInt("line_number");
                     Integer lineNumber = rs.wasNull() ? null : line;
                     return new Problem(rs.getLong("id"), Problem.FULL_SCAN, Problem.OPEN, rs.getString("endpoint"),
                             rs.getString("fingerprint"), rs.getString("normalized_sql"), rs.getLong("calls"),
-                            rs.getLong("total_duration_ns"), rs.getDouble("share_of_endpoint_time"),
+                            rs.getLong("total_duration_ns"), rs.getObject("share_of_endpoint_time", Double.class),
                             new StatementRow.Location(rs.getString("class_name"), rs.getString("method_name"),
                                     lineNumber), null,
                             new Problem.FullScan(rs.getString("table_schema"), rs.getString("table_name"),

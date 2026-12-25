@@ -9,12 +9,16 @@ import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+import io.github.akulebyakin.qopt.replay.snapshot.DumpHeader;
 
 /**
  * Checks of a file named for registration (ADR 0010), ported from {@code qopt-platform}'s {@code SnapshotService}: a
@@ -31,6 +35,8 @@ record DumpFile(String fileName, String serverVersion, long sizeBytes, String sh
     static final int MIN_MAJOR = 9;
     static final int MAX_MAJOR = 18;
     static final String SUPPORTED = "9.2 to 18";
+
+    private static final int MAX_NAMES = 100;
 
     /** One path element of letters, digits, dot, underscore and hyphen, not starting with a dot. */
     private static final Pattern FILE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$");
@@ -72,6 +78,33 @@ record DumpFile(String fileName, String serverVersion, long sizeBytes, String sh
                     HexFormat.of().formatHex(in.getMessageDigest().digest()));
         } catch (IOException | NoSuchAlgorithmException e) {
             throw notADump();
+        }
+    }
+
+    /** Names of the custom-format dumps in the folder, newest first; at most {@value #MAX_NAMES}. */
+    static List<String> names(Optional<Path> folder) {
+        if (folder.isEmpty()) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(folder.get())) {
+            return files.filter(DumpFile::isDump)
+                    .sorted(Comparator.comparingLong((Path p) -> p.toFile().lastModified()).reversed())
+                    .limit(MAX_NAMES).map(p -> String.valueOf(p.getFileName())).toList();
+        } catch (IOException e) {
+            // an unreadable folder: the dialog still takes a typed name and says what is wrong with it
+            return List.of();
+        }
+    }
+
+    private static boolean isDump(Path file) {
+        if (!FILE_NAME.matcher(String.valueOf(file.getFileName())).matches()
+                || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            return DumpHeader.read(in).isPresent();
+        } catch (IOException e) {
+            return false;
         }
     }
 

@@ -1,0 +1,29 @@
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-24);
+  margin: 0;
+  padding: var(--spacing-12);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  list-style: none;
+}
+
+.steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.steps li[data-done] {
+  color: var(--color-text-secondary);
+}
+
+@media (--touch) {
+  .steps a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-target-min);
+  }
+}

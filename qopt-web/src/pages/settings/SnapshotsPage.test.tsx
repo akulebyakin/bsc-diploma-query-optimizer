@@ -9,8 +9,14 @@ import { renderApp } from '@/test/render';
 
 const snapshotsUrl = '*/api/v1/projects/:projectId/snapshots';
 
+/** The dialog of a server that lists no files: the name is typed. */
 async function openAdd(projectId = 1) {
   const user = userEvent.setup();
+  server.use(
+    http.get(snapshotsUrl, () =>
+      HttpResponse.json({ items: db.snapshots[projectId] ?? [], folderConfigured: true, files: [] }),
+    ),
+  );
   renderApp(`/projects/${projectId}/settings/database-copies`, { as: 'dba@example.org' });
   await screen.findByRole('heading', { level: 1, name: 'Project settings' });
   const buttons = await screen.findAllByRole('button', { name: 'Add database copy' });
@@ -55,6 +61,20 @@ describe('SnapshotsPage (SCR-12)', () => {
     expect(await screen.findByText('Database copy added.')).toBeInTheDocument();
     expect(await screen.findByRole('cell', { name: 'visits-copy.dump' })).toBeInTheDocument();
     expect(db.snapshots[2]?.map((s) => s.fileName)).toEqual(['visits-copy.dump']);
+  });
+
+  it('offers the files of the folder that are not added yet', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/1/settings/database-copies', { as: 'dba@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Add database copy' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add database copy' });
+    const file = within(dialog).getByLabelText<HTMLSelectElement>('File');
+    expect([...file.options].map((o) => o.text)).toEqual(['Select a file', 'visits-copy.dump']);
+    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
+    expect(await within(dialog).findByText('Select a file.')).toBeInTheDocument();
+    await user.selectOptions(file, 'visits-copy.dump');
+    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
+    expect(await screen.findByRole('cell', { name: 'visits-copy.dump' })).toBeInTheDocument();
   });
 
   it('asks for a file name before sending', async () => {

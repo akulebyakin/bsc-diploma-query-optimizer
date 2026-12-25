@@ -18,9 +18,14 @@ public final class FilterPredicates {
 
     /**
      * One term; {@code paramIndex} is the {@code $n} of the compared value, or 0 for a constant, whose text (without
-     * a cast, quotes removed) is then in {@code constant}.
+     * a cast, quotes removed) is then in {@code constant}. {@code castType} is the type the filter converts the
+     * column to ({@code (status)::text = $1}), null when the column is compared as it is.
      */
-    public record Predicate(String column, Kind kind, int paramIndex, String constant) {
+    public record Predicate(String column, Kind kind, int paramIndex, String constant, String castType) {
+
+        public Predicate(String column, Kind kind, int paramIndex, String constant) {
+            this(column, kind, paramIndex, constant, null);
+        }
 
         public Predicate(String column, Kind kind, int paramIndex) {
             this(column, kind, paramIndex, null);
@@ -35,7 +40,8 @@ public final class FilterPredicates {
 
     // (alias.)column, optionally wrapped as (column)::type, then an operator and the compared value
     private static final Pattern TERM = Pattern.compile(
-            "^\\(?(?:(\\w+)\\.)?(\\w+|\"(?:[^\"]|\"\")++\")\\)?(?:::[a-z][a-z0-9_ ]*(?:\\[\\])?)?\\s+(=|<=|>=|<|>|~~)\\s+(.+)$");
+            "^\\(?(?:(\\w+)\\.)?(\\w+|\"(?:[^\"]|\"\")++\")\\)?"
+            + "(?:::([a-z][a-z0-9_ ]*(?:\\(\\d+(?:,\\d+)?\\))?(?:\\[\\])?))?\\s+(=|<=|>=|<|>|~~)\\s+(.+)$");
     private static final Pattern PARAM = Pattern.compile("\\$(\\d+)");
     private static final Pattern CONSTANT = Pattern.compile(
             "^(?:'((?:[^']|'')*+)'|(-?\\d+(?:\\.\\d+)?))(?:::[a-z][a-z0-9_ ]*)?$");
@@ -58,7 +64,7 @@ public final class FilterPredicates {
             if (!m.matches() || (m.group(1) != null && !m.group(1).equals(alias))) {
                 continue;
             }
-            String value = m.group(4).strip();
+            String value = m.group(5).strip();
             Matcher param = PARAM.matcher(value);
             Matcher constant = CONSTANT.matcher(value);
             int paramIndex;
@@ -71,12 +77,13 @@ public final class FilterPredicates {
             } else {
                 continue; // compares with another column or expression
             }
-            Kind kind = switch (m.group(3)) {
+            Kind kind = switch (m.group(4)) {
                 case "=" -> Kind.EQUALITY;
                 case "~~" -> Kind.LIKE;
                 default -> Kind.RANGE;
             };
-            predicates.add(new Predicate(unquote(m.group(2)), kind, paramIndex, constantText));
+            predicates.add(new Predicate(unquote(m.group(2)), kind, paramIndex, constantText,
+                    m.group(3)));
         }
         return predicates;
     }

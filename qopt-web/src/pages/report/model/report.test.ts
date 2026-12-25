@@ -18,6 +18,7 @@ const problem = (id: number, patch: Partial<ProblemSummary> = {}): ProblemSummar
   totalDurationMs: 100,
   lastDetectedAt: hoursAgo(1),
   activity: [],
+  leadProblemId: id,
   ...patch,
 });
 

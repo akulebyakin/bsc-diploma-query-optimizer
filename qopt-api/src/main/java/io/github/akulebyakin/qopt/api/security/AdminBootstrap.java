@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * First administrator (ADR 0019): at start-up, when no active platform account has the role {@code ADMINISTRATOR} and
  * {@code QOPT_ADMIN_USER} (an e-mail) and {@code QOPT_ADMIN_PASSWORD} are set, creates the Keycloak user with that
  * temporary password (or reuses an existing Keycloak user with that e-mail, keeping its password) and the platform
- * account with {@code ADMINISTRATOR}, linked by subject. If the platform row cannot be written, a Keycloak user created
+ * account with every role (ADR 0074), linked by subject. If the platform row cannot be written, a Keycloak user created
  * here is deleted again. A failure stops the start-up, so that a misconfiguration is noticed at once.
  */
 @Component

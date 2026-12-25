@@ -201,8 +201,7 @@ class AnalysisServiceScenarioTest {
                 assertThat(r.status()).isEqualTo(Recommendation.UNVERIFIED);
                 assertThat(r.indexDdl()).isEqualTo(
                         "CREATE INDEX \"qopt_owners_city_idx\" ON \"public\".\"owners\" (\"city\")");
-                assertThat(r.summary()).isEqualTo("Sequential scan on public.owners (about 10001 rows); proposed"
-                        + " index on city");
+                assertThat(r.summary()).isEqualTo("Add an index on owners.city");
                 assertThat(r.beforeSql()).isEqualTo(FIND_BY_CITY);
             });
         });

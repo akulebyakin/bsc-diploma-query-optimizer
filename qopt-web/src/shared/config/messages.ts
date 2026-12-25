@@ -58,8 +58,10 @@ export const I = {
   I02: 'Session expired',
   I03: 'Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies.',
   I04: 'No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector.',
-  I05: (reason: string) =>
-    `No suggestion could be generated for this problem: ${reason}. The query is shown above.`,
+  I05: (reason: string) => `This fix cannot be tested automatically: ${reason.trim().replace(/\.+$/, '')}.`,
+  /** Next to a disabled "Verify" (issues 6 and 16 of the system test). */
+  I18: 'Needs the Developer, Tech lead or DBA role.',
+  I19: 'Needs a database copy.',
   I06: 'Verification covers read queries in this release.',
   I07: 'Verification cancelled. Nothing was changed. You can start it again.',
   I08: 'Only suggestions with the verdict "Improves" can be accepted.',
@@ -91,7 +93,7 @@ export const E = {
   E05: 'No problems found in the queries of the selected period.',
   E06: 'No suggestions yet. Suggestions appear when problems are found.',
   E07: 'No verifications yet. Start one from a suggestion.',
-  E08: 'No database copies. Without a copy, full table scans are not checked and suggestions cannot be tested.',
+  E08: 'No database copies. Suggestions cannot be tested without one.',
 } as const;
 
 export const C = {

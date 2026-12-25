@@ -74,7 +74,7 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(document.title).toBe('Verification result - Query Optimizer');
   });
 
-  it('says why a noisy baseline still got a verdict (ADR 0070)', async () => {
+  it('marks a noisy baseline without questioning the verdict (ADR 0074)', async () => {
     const numbers = resultNumbers[301]!;
     const quiet = numbers.baselineCv;
     numbers.baselineCv = 0.14;
@@ -82,7 +82,7 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
       renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
       const panel = await screen.findByRole('tabpanel', { name: 'Numbers' });
       expect(within(panel).getByText('14%')).toBeInTheDocument();
-      expect(within(panel).getByText('high, but the effect is clear')).toBeInTheDocument();
+      expect(within(panel).getByText('high: a busy machine or short runs')).toBeInTheDocument();
     } finally {
       numbers.baselineCv = quiet;
     }
@@ -118,7 +118,7 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
       const numbers = await screen.findByRole('button', { name: 'Numbers' });
       expect(numbers).toHaveAttribute('aria-expanded', 'false');
       await user.click(numbers);
-      expect(screen.getByText('Typical (median)')).toBeInTheDocument();
+      expect(screen.getByText('Typical request (median)')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'History' }));
       expect(numbers).toHaveAttribute('aria-expanded', 'false');
       expect(screen.getByRole('list', { name: 'History' })).toBeInTheDocument();
@@ -155,14 +155,17 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     expect(screen.queryByRole('region', { name: 'Decision' })).not.toBeInTheDocument();
   });
 
-  it('offers "Verify again with more runs" for an inconclusive result and no Accept (I-08)', async () => {
+  it('offers no Accept for an inconclusive result and says when more runs will not help (I-08)', async () => {
     renderApp('/projects/1/verifications/302', { as: 'tech.lead@example.org' });
-    expect(await screen.findByRole('link', { name: 'Verify again with more runs' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Verify again' })).toHaveAttribute(
       'href',
       '/projects/1/suggestions/203/verify',
     );
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
-    expect(screen.getByText('0.9x to 1.2x')).toBeInTheDocument();
+    expect(screen.getByText('0.92x to 1.23x')).toBeInTheDocument();
+    expect(
+      screen.getByText('More runs will hardly change this. Use a less busy machine or longer runs.'),
+    ).toBeInTheDocument();
   });
 
   it('shows the decision panel without buttons to a developer (SC3, role table 3.3)', async () => {

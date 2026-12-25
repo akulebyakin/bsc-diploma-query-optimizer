@@ -67,7 +67,7 @@
         "neutralLower": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.95 },
         "neutralUpper": { "type": "number", "exclusiveMinimum": 1, "default": 1.05 },
         "cvLimit": { "type": "number", "exclusiveMinimum": 0, "default": 0.1,
-          "description": "Baseline coefficient of variation above which the verdict is INCONCLUSIVE unless the effect is clear (ADR 0070)" }
+          "description": "Baseline coefficient of variation from which the result carries a remark; it does not change the verdict (ADR 0074)" }
       }
     }
   },

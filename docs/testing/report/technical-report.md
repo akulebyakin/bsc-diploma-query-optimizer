@@ -85,7 +85,8 @@ Tools and versions: [08](../qa/08-tools.md).
 - Load (2026-11-25, not rerun): 20 users, p95 reads 34.2 ms, ingest 71.0 ms, 0 failures.
 
 ## 5. Defects
-26 defects (17 product, 4 test, 4 environment, 1 documentation); 1 Critical, 9 Major, 15 Minor, 1 Trivial; 22 closed.
+26 defects (17 product, 4 test, 4 environment, 1 documentation); 1 Critical, 9 Major, 15 Minor, 1 Trivial; 22 closed (state of cycle 2; 22 more
+from the system test of 2026-12-25 are in the [defect log](../qa/06-defect-log.md)).
 
 | Found in this work | Severity | Status 2026-12-07 |
 |---|---|---|

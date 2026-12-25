@@ -2,6 +2,7 @@
 
 - Status: accepted (owner's choice "reliability of the verification", 2026-12-22)
 - Date: 2026-12-22
+- Amended by: ADR 0074 (no CV gate; the interval is compared with the neutral zone)
 - Amends: ADR 0006, rule 1 (CV gate); US4.2 and NFR3 reworded
 
 ## Context

@@ -20,7 +20,12 @@ function expectedTitles(
   return db.problems
     .filter((p) => p.projectId === 1 && Date.now() - new Date(p.lastDetectedAt).getTime() <= DAY_MS)
     .filter(keep)
-    .sort((a, b) => dir * (a[by] - b[by]) || dir * (a.shareOfTime - b.shareOfTime) || a.id - b.id)
+    .sort(
+      (a, b) =>
+        dir * ((a[by] ?? 0) - (b[by] ?? 0)) ||
+        dir * ((a.shareOfTime ?? 0) - (b.shareOfTime ?? 0)) ||
+        a.id - b.id,
+    )
     .map((p) => p.title);
 }
 
@@ -150,9 +155,9 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
 
   it('shows a one-line banner with "Check" when the application stopped sending (ADR 0060)', async () => {
     renderApp('/projects/2/problems', { as: 'developer@example.org' });
-    expect(await screen.findByRole('link', { name: 'Connection: No data' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Connection: Not connected' })).toBeInTheDocument();
     expect(
-      await screen.findByText('No data from the application. Last contact 3 h ago.'),
+      await screen.findByText('The application is not connected, last contact 3 h ago.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Check' })).toHaveAttribute(
       'href',

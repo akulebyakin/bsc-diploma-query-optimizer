@@ -1,7 +1,10 @@
 package io.github.akulebyakin.qopt.api.problem.service;
 
 import java.text.NumberFormat;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,30 +23,91 @@ public final class ProblemTexts {
     private static final Pattern READ_QUERY = Pattern.compile("^\\s*\\(?\\s*(select|with)\\b",
             Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern COUNT_QUERY = Pattern.compile("^\\s*select\\s+count\\s*\\(", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LITERAL = Pattern.compile("'(?:[^']|'')*'");
+    private static final Pattern CAST = Pattern.compile("::(?:\"[^\"]+\"|character varying|bit varying|double precision"
+            + "|time(?:stamp)? with(?:out)? time zone|[a-z_][\\w.]*)(?:\\(\\d+(?:,\\d+)?\\))?(?:\\[\\])?");
+    /** A name that is no parameter, no alias before a dot and no function before a parenthesis. */
+    private static final Pattern COLUMN = Pattern.compile(
+            "(?<![\\w$\"])(\"[^\"]+\"|[A-Za-z_]\\w*+)(?!\\s*\\(|\\.)");
+    private static final Set<String> FILTER_WORDS = Set.of("AND", "OR", "NOT", "IS", "NULL", "TRUE", "FALSE", "ANY",
+            "ALL", "IN", "LIKE", "BETWEEN", "DISTINCT", "FROM", "ARRAY", "CASE", "WHEN", "THEN", "ELSE", "END",
+            "COLLATE", "CURRENT_DATE", "CURRENT_TIMESTAMP", "UNKNOWN");
+    private static final int TITLE_COLUMNS = 2;
+
     private ProblemTexts() {
     }
 
     /**
-     * Title, e.g. "Repeated queries on visits" or "Full scan of owners".
+     * What the title of a problem is built from: always the finding's own evidence, never the first table of the query
+     * when the evidence names another one (ADR 0074).
      *
-     * @param scannedTable table of the full-scan evidence; when null, the first table after {@code FROM} in the query
+     * @param scannedTable table of the full-scan evidence, else null
+     * @param scanFilter   filter of the full-scan evidence as the plan shows it, else null
+     * @param subject      association, collection, index or table of the facts of a catalog check, else null
      */
-    public static String title(ProblemType type, String statementSql, String scannedTable) {
-        String table = scannedTable != null ? scannedTable : firstTable(statementSql);
+    public record Evidence(String scannedTable, String scanFilter, String subject) {
+    }
+
+    /** Title, e.g. "Repeated queries on visits", "Full scan of orders by status" or "Eager association Job.order". */
+    public static String title(ProblemType type, String statementSql, Evidence evidence) {
+        String subject = evidence.subject();
+        String table = evidence.scannedTable() != null ? evidence.scannedTable()
+                : subject != null ? subject : firstTable(statementSql);
         return switch (type) {
-            case N_PLUS_ONE -> table == null ? "Repeated queries" : "Repeated queries on " + table;
-            case FULL_SCAN -> table == null ? "Full table scan" : "Full scan of " + table;
-            case REPEATED_QUERY -> table == null ? "Identical query repeated" : "Identical query repeated on " + table;
+            case N_PLUS_ONE -> with("Repeated queries", " on ", table);
+            case FULL_SCAN -> table == null ? "Full table scan" : "Full scan of " + table
+                    + by(evidence.scanFilter()) + (isCount(statementSql) ? " (count)" : "");
+            case REPEATED_QUERY -> with("Identical query repeated", " on ", table);
             case CHATTY_REQUEST -> "Too many statements per request";
             case WRITE_ONE_BY_ONE -> "Writes without batching";
             case SEQUENCE_PER_ROW -> "Sequence call per new row";
-            case PAGE_COUNT_SCAN -> table == null ? "Page count scans a table" : "Page count scans " + table;
-            case UNBOUNDED_RESULT -> table == null ? "Unbounded result" : "Unbounded result from " + table;
-            case DUPLICATE_INDEX -> "Duplicate index";
-            case EAGER_FETCH -> table == null ? "Eager association" : "Eager association loads " + table;
-            case IN_MEMORY_PAGINATION -> "Pagination in memory";
+            case PAGE_COUNT_SCAN -> with("Page count scans", " ", table == null ? "a table" : table);
+            case UNBOUNDED_RESULT -> with("Unbounded result", " from ", table);
+            case DUPLICATE_INDEX -> with("Duplicate index", " ", subject);
+            case EAGER_FETCH -> with("Eager association", " ", subject);
+            case IN_MEMORY_PAGINATION -> with("Pagination in memory", " of ", subject);
             case OPEN_SESSION_IN_VIEW -> "Open Session in View";
         };
+    }
+
+    private static String with(String name, String link, String object) {
+        return object == null ? name : name + link + object;
+    }
+
+    /** {@code " by status, type"}: the first columns of a plan filter; empty when it names none. */
+    private static String by(String scanFilter) {
+        List<String> columns = filterColumns(scanFilter);
+        if (columns.isEmpty()) {
+            return "";
+        }
+        String names = String.join(", ", columns.subList(0, Math.min(TITLE_COLUMNS, columns.size())));
+        return " by " + names + (columns.size() > TITLE_COLUMNS ? ", ..." : "");
+    }
+
+    /**
+     * Columns of a filter as {@code EXPLAIN} prints it, in order, each once: {@code ((status)::text = $1)} gives
+     * {@code status}. Literals, casts, functions, table aliases and SQL words are left out; a filter with a subplan
+     * gives none, because its text does not tell the columns of the two queries apart.
+     */
+    static List<String> filterColumns(String scanFilter) {
+        if (scanFilter == null || scanFilter.contains("SubPlan")) {
+            return List.of();
+        }
+        String text = CAST.matcher(LITERAL.matcher(scanFilter).replaceAll(" ")).replaceAll(" ");
+        Set<String> columns = new LinkedHashSet<>();
+        Matcher matcher = COLUMN.matcher(text);
+        while (matcher.find()) {
+            String name = matcher.group(1);
+            if (!FILTER_WORDS.contains(name.toUpperCase(Locale.ROOT))) {
+                columns.add(name.replace("\"", ""));
+            }
+        }
+        return List.copyOf(columns);
+    }
+
+    private static boolean isCount(String sql) {
+        return sql != null && COUNT_QUERY.matcher(sql).find();
     }
 
     /**
@@ -72,8 +136,8 @@ public final class ProblemTexts {
             case PAGE_COUNT_SCAN -> "Every page view counts a large table";
             case UNBOUNDED_RESULT -> "Many rows without LIMIT (planner estimate)";
             case DUPLICATE_INDEX -> "Two indexes with the same definition";
-            case EAGER_FETCH -> "An association is always loaded with its owner (FetchType.EAGER)";
-            case IN_MEMORY_PAGINATION -> "A page is cut in memory after reading every row";
+            case EAGER_FETCH -> "Always loaded with its owner (FetchType.EAGER)";
+            case IN_MEMORY_PAGINATION -> "Every row is read, then the page is cut in the application";
             case OPEN_SESSION_IN_VIEW -> "Lazy loading can run while the view renders";
             case N_PLUS_ONE, FULL_SCAN -> throw new IllegalArgumentException(type + " has its own summary");
         };

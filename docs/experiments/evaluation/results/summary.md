@@ -72,4 +72,5 @@ Accepted suggestions whose independent replay was again faster (interval below 0
 |---|---|---|---|
 | ADR 0070 (clear effect decided on a noisy baseline) | 19/20 | 15/15 | PetClinic #1: DEGRADES / INCONCLUSIVE |
 | ADR 0006 | 13/20 | 8/9 | PetClinic #1: DEGRADES / INCONCLUSIVE, PetClinic #5: INCONCLUSIVE / IMPROVES, RealWorld #9: IMPROVES / INCONCLUSIVE, RealWorld #16: INCONCLUSIVE / IMPROVES, RealWorld #18: INCONCLUSIVE / IMPROVES, RealWorld #20: INCONCLUSIVE / IMPROVES, RealWorld #21: INCONCLUSIVE / IMPROVES |
+| ADR 0074 (interval against the neutral zone, no CV gate) | 20/20 | 15/15 | - |
 
