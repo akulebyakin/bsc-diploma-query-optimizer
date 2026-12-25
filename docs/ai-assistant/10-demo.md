@@ -41,7 +41,7 @@ For 10 minutes, leave out steps 2 and 4.
 0. **What it is.** It explains, in English or Russian, the problems the platform found and the verification results.
    It reads the platform's data with five read-only tools. It writes no suggestion and starts no verification
    (ADR 0046), so it cannot weaken the measured part of the work.
-1. **Full scan, prepared question.** On the hint click **Explain the top problem**, or open "Full scan of owners" and
+1. **Full scan, prepared question.** On the hint click **Explain the top problem**, or open "Search without an index: owners" and
    click **Explain with AI assistant** under the title. In the detail pane the chat replaces the details. Expected:
    table `owners`, about 100 010 rows read and 500 returned, prefix `LIKE` without an index, suggestion 2
    (`text_pattern_ops` index), verdict IMPROVES, speedup about 8.1. Under the answer: "Generated, not tested",
@@ -55,7 +55,7 @@ For 10 minutes, leave out steps 2 and 4.
    what changed in the plan?` Expected: `get_verification_result` and `summarize_plan_change`; ratio 0.123, 95 %
    interval [0.118, 0.128] against the neutral zone [0.95, 1.05], CV 0.04 under 0.1, Seq Scan → Index Scan, median
    97.4 → 11.75 ms.
-4. **Russian and N+1.** "Repeated queries on visits" → **Explain with AI assistant** → type
+4. **Russian and N+1.** "Same query repeated: visits" → **Explain with AI assistant** → type
    `Почему этот запрос выполняется так много раз и как это исправить?` Expected: Russian answer, lazy loading of
    `Pet.visits`, about 12 repeats, `@BatchSize` (suggestion 1, INCONCLUSIVE). The offered questions under the title
    ("Why is it slow?", "How do I fix it?", "Where is it in the code?") are sent as typed text and work the same way.

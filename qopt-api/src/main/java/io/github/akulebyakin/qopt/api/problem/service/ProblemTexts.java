@@ -49,17 +49,17 @@ public final class ProblemTexts {
     public record Evidence(String scannedTable, String scanFilter, String subject) {
     }
 
-    /** Title, e.g. "Repeated queries on visits", "Full scan of orders by status" or "Eager association Job.order". */
+    /** Title, e.g. "Same query repeated: visits", "Search without an index: orders by status" or "Eager association Job.order". */
     public static String title(ProblemType type, String statementSql, Evidence evidence) {
         String subject = evidence.subject();
         String table = evidence.scannedTable() != null ? evidence.scannedTable()
                 : subject != null ? subject : firstTable(statementSql);
         return switch (type) {
-            case N_PLUS_ONE -> with("Repeated queries", " on ", table);
-            case FULL_SCAN -> table == null ? "Full table scan" : "Full scan of " + table
+            case N_PLUS_ONE -> with("Same query repeated", ": ", table);
+            case FULL_SCAN -> table == null ? "Search without an index" : "Search without an index: " + table
                     + by(evidence.scanFilter()) + (isCount(statementSql) ? " (count)" : "");
             case REPEATED_QUERY -> with("Identical query repeated", " on ", table);
-            case CHATTY_REQUEST -> "Too many statements per request";
+            case CHATTY_REQUEST -> "Too many queries per request";
             case WRITE_ONE_BY_ONE -> "Writes without batching";
             case SEQUENCE_PER_ROW -> "Sequence call per new row";
             case PAGE_COUNT_SCAN -> with("Page count scans", " ", table == null ? "a table" : table);

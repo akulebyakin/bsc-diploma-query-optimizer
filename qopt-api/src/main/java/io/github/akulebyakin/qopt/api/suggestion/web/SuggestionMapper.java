@@ -40,7 +40,7 @@ public final class SuggestionMapper {
                 new PageInfo(page.number(), page.size(), page.totalElements(), page.totalPages()));
     }
 
-    static SuggestionSummary toSummary(SuggestionItem item) {
+    public static SuggestionSummary toSummary(SuggestionItem item) {
         return new SuggestionSummary(item.id(), item.problemId(), item.problemTitle(), item.kind(), item.status(),
                 item.title(), item.verdict(), item.speedup(), item.beforeMedianMs(), item.afterMedianMs(),
                 item.lastVerificationId(), item.lastTestedAt(),

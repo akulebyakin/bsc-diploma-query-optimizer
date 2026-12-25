@@ -4,17 +4,21 @@ import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.problem.persistence.FullScanEvidenceEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.NPlusOneEvidenceEntity;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemCriteria;
+import io.github.akulebyakin.qopt.api.problem.persistence.ProblemFactRow;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemListView;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemRepository;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemRow;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProblemSort;
 import io.github.akulebyakin.qopt.api.problem.persistence.ProjectFacts;
 import io.github.akulebyakin.qopt.api.problem.persistence.RequestSample;
+import io.github.akulebyakin.qopt.api.problem.persistence.TopStatementRow;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 
@@ -25,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Problems of a project (operations {@code listProblems} and {@code getProblem}), ported from the platform's
  * {@code ProblemBrowser}. Read-only transactions with a fixed number of statements: the list sends the project facts,
- * the page and the count; the detail sends the row, the trace measures (ADR 0065) and, for N+1, the sample request.
+ * the page, the count and, when the page has problems of the check catalog, their numbers; the detail sends the row, the trace measures (ADR 0065) and, for N+1, the sample request;
+ * for a chatty request, the findings of its most repeated queries (ADR 0081).
  */
 @Service
 public class ProblemService {
@@ -63,8 +68,12 @@ public class ProblemService {
         List<Long> ids = page.getContent().stream().map(row -> row.problem().getProblemId()).toList();
         Map<Long, List<Integer>> activity = window.series(problems.activity(ids, window.from(),
                 window.bucketSeconds(), window.buckets()));
+        Map<Long, Map<String, String>> numbers = problems.latestFacts(page.getContent().stream()
+                .filter(row -> ProblemMeasure.fromFacts(row.problem().getType()))
+                .map(row -> row.problem().getProblemId()).toList(), ProblemMeasure.factNames());
         List<ProblemItem> items = page.getContent().stream()
-                .map(row -> summary(row, window.seriesOf(activity, row.problem().getProblemId())))
+                .map(row -> summary(row, numbers.getOrDefault(row.problem().getProblemId(), Map.of()),
+                        window.seriesOf(activity, row.problem().getProblemId())))
                 .toList();
         return new ProblemPage(items, facts.getHasQueries(), FULL_SCAN_SKIPPED.equals(facts.getFullScanStatus()),
                 filter.page(), filter.size(), page.getTotalElements(), page.getTotalPages());
@@ -84,10 +93,10 @@ public class ProblemService {
         ActivityWindow window = ActivityWindow.of(null, clock.instant());
         Map<Long, List<Integer>> activity = window.series(problems.activity(List.of(problemId), window.from(),
                 window.bucketSeconds(), window.buckets()));
-        ProblemItem summary = summary(row, window.seriesOf(activity, problemId));
         ProblemDetails.NPlusOneFacts nPlusOne = null;
         ProblemDetails.FullScanFacts fullScan = null;
         List<ProblemDetails.Fact> facts = List.of();
+        List<ProblemDetails.TopQuery> topQueries = List.of();
         if (view.getType() == ProblemType.N_PLUS_ONE) {
             nPlusOne = nPlusOne(row.nPlusOne(), problems.requestSample(problemId, view.getLastRunId()));
         } else if (row.fullScan() != null) {
@@ -95,9 +104,16 @@ public class ProblemService {
             fullScan = new ProblemDetails.FullScanFacts(evidence.getTableName(), evidence.getTableRows(),
                     evidence.getPlanRows(), evidence.getScanFilter(), evidence.getNoSuggestionReason());
         } else if (view.getType() != ProblemType.FULL_SCAN && view.getLastRunId() != null) {
-            facts = problems.facts(problemId, view.getLastRunId()).stream()
+            List<ProblemFactRow> rows = problems.facts(problemId, view.getLastRunId());
+            if (view.getType() == ProblemType.CHATTY_REQUEST) {
+                topQueries = topQueries(view, rows);
+            }
+            facts = rows.stream()
                     .map(f -> new ProblemDetails.Fact(f.name(), f.label(), f.value(), f.unit())).toList();
         }
+        ProblemItem summary = summary(row, facts.stream()
+                        .collect(Collectors.toMap(ProblemDetails.Fact::name, ProblemDetails.Fact::value, (a, b) -> a)),
+                window.seriesOf(activity, problemId));
         List<String> callPath = summary.placeInCode() == null ? List.of() : List.of(summary.placeInCode());
         ProblemDetails.Trace trace = ProblemDetails.Trace.of(problems.traceMeasures(problemId).stream()
                 .map(m -> new ProblemDetails.Measure(m.analysisRunId(), m.measuredAt(), m.requests(), m.executions(),
@@ -105,7 +121,29 @@ public class ProblemService {
                 .toList());
         return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
                 ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts, trace,
-                sameQuery(view));
+                sameQuery(view), topQueries);
+    }
+
+    /** The most repeated queries of a chatty request with their own findings (ADR 0081): at most two statements. */
+    private List<ProblemDetails.TopQuery> topQueries(ProblemListView view, List<ProblemFactRow> facts) {
+        List<TopQueries.Top> tops = TopQueries.parse(facts);
+        List<TopStatementRow> statements = problems.topStatements(view.getProblemId(), view.getLastRunId(),
+                tops.stream().map(TopQueries.Top::text).distinct().toList());
+        Map<Long, ProblemRow> findings = problems.findRows(statements.stream().map(TopStatementRow::problemId)
+                        .filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(r -> r.problem().getProblemId(), r -> r));
+        return tops.stream().map(top -> {
+            List<TopStatementRow> matches = TopQueries.matches(top.text(), statements);
+            return new ProblemDetails.TopQuery(top.perRequest(),
+                    matches.isEmpty() ? top.text() : matches.getFirst().sql(),
+                    matches.stream().map(TopStatementRow::problemId).distinct().map(findings::get)
+                            .filter(Objects::nonNull)
+                            .map(r -> new ProblemDetails.RelatedProblem(r.problem().getProblemId(),
+                                    r.problem().getType(), title(r),
+                                    r.problem().getProblemId().equals(r.problem().getLeadProblemId())))
+                            .sorted(Comparator.comparing(r -> !r.likelyCause()))
+                            .toList());
+        }).toList();
     }
 
     /** The other findings of the problem's query, the likely cause first. */
@@ -138,7 +176,18 @@ public class ProblemService {
                 evidence == null ? null : evidence.getAffectedRequests(), sample.repeated());
     }
 
-    static ProblemItem summary(ProblemRow row, List<Integer> activity) {
+    /** How large the problem is: from its evidence, or from the facts of a check of the catalog. */
+    private static ProblemMeasure measure(ProblemRow row, Map<String, String> facts) {
+        if (row.nPlusOne() != null) {
+            return new ProblemMeasure(row.nPlusOne().getRepeatMax(), ProblemMeasure.Unit.TIMES);
+        }
+        if (row.fullScan() != null) {
+            return new ProblemMeasure(row.fullScan().getTableRows(), ProblemMeasure.Unit.ROWS);
+        }
+        return ProblemMeasure.ofFacts(row.problem().getType(), facts);
+    }
+
+    static ProblemItem summary(ProblemRow row, Map<String, String> facts, List<Integer> activity) {
         ProblemListView view = row.problem();
         NPlusOneEvidenceEntity nPlusOne = row.nPlusOne();
         FullScanEvidenceEntity fullScan = row.fullScan();
@@ -150,6 +199,6 @@ public class ProblemService {
                 view.getCalls() == null ? 0 : view.getCalls(),
                 view.getShareOfEndpointTime(),
                 view.getTotalDurationNs() == null ? 0 : view.getTotalDurationNs() / NANOS_PER_MILLI,
-                view.getLastDetectedAt(), view.getLeadProblemId(), activity);
+                view.getLastDetectedAt(), view.getLeadProblemId(), measure(row, facts), activity);
     }
 }
