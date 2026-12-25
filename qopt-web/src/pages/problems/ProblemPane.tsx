@@ -97,7 +97,7 @@ export function ProblemPane() {
         <AssistantPanel
           key={problem.data.id}
           open
-          inline
+          layout="inline"
           onClose={() => setChat(null)}
           projectId={projectId}
           problemId={problem.data.id}

@@ -45,7 +45,13 @@ export type IconName =
   | 'panel-left-open'
   | 'panel-left-close'
   | 'mic'
-  | 'file-chart-column';
+  | 'file-chart-column'
+  | 'history'
+  | 'square-pen'
+  | 'list'
+  | 'chevron-left'
+  | 'thumbs-up'
+  | 'thumbs-down';
 
 interface IconProps {
   name: IconName;
