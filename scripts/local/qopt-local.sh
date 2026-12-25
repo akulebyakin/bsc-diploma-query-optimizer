@@ -7,6 +7,7 @@
 #   scripts/local/qopt-local.sh key               print the access key of the local project
 #   scripts/local/qopt-local.sh analyse           run an analysis of the local project now and wait for it
 #   scripts/local/qopt-local.sh report [--csv]    print the detected problems of the local project
+#   scripts/local/qopt-local.sh mcp               agent key of the local project + the command for Claude Code (ADR 0080)
 #   scripts/local/qopt-local.sh selftest          run the example test compose (scripts/local/example), analyse, report
 #   scripts/local/qopt-local.sh down [-v]         stop (-v also deletes the database volume)
 #
@@ -25,6 +26,12 @@ load_env() {
   [[ -f "$ENV_FILE" ]] || die ".env not found: run 'scripts/local/qopt-local.sh up' first"
   set -a; . "$ENV_FILE"; set +a
   project_name="${QOPT_LOCAL_PROJECT_NAME:-local}"
+}
+
+# SQL as qopt_api (svc_api): only for the local agent key of cmd_mcp
+api_sql() {
+  compose exec -T -e PGPASSWORD="$QOPT_DB_API_PASSWORD" postgres \
+    psql -h 127.0.0.1 -U qopt_api -d qopt -v ON_ERROR_STOP=1 "$@"
 }
 
 # read-only SQL as qopt_report (member of app_read, docs/database/security.md)
@@ -146,6 +153,48 @@ SELECT problem_id, type, status, endpoint, calls,
 SQL
 }
 
+# A user "Local agent" (role DEVELOPER) owns a VERIFY key of the local project, written as qopt_api (svc_api, ADR 0063).
+# The key is kept in .env and replaced when it is missing, revoked or expires within a day (keys live 90 days).
+cmd_mcp() {
+  load_env
+  local id key active url
+  id="$(project_id)"
+  key="${QOPT_LOCAL_AGENT_KEY:-}"
+  active=0
+  if [[ -n "$key" ]]; then
+    active="$(api_sql -qtA -v key="$key" <<<"SELECT count(*) FROM agent_key WHERE key_sha256 = sha256(convert_to(:'key', 'UTF8'))
+      AND revoked_at IS NULL AND expires_at > now() + interval '1 day';" | tr -d '[:space:]')"
+  fi
+  if [[ "$active" == 0 ]]; then
+    key="qak_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+    api_sql -qtA -v id="$id" -v key="$key" >/dev/null <<'SQL'
+INSERT INTO user_account (email, full_name)
+SELECT 'local-agent@qopt.local', 'Local agent'
+ WHERE NOT EXISTS (SELECT 1 FROM user_account WHERE lower(email) = 'local-agent@qopt.local');
+INSERT INTO user_role (user_id, role_code)
+SELECT id, 'DEVELOPER' FROM user_account WHERE lower(email) = 'local-agent@qopt.local'
+ON CONFLICT DO NOTHING;
+UPDATE agent_key SET revoked_at = now()
+ WHERE revoked_at IS NULL AND project_id = :id
+   AND user_id = (SELECT id FROM user_account WHERE lower(email) = 'local-agent@qopt.local');
+INSERT INTO agent_key (user_id, project_id, name, scope, key_sha256, key_hint, expires_at)
+SELECT id, :id, 'local', 'VERIFY', sha256(convert_to(:'key', 'UTF8')), right(:'key', 4), now() + interval '90 days'
+  FROM user_account WHERE lower(email) = 'local-agent@qopt.local';
+SQL
+    sed -i.bak '/^QOPT_LOCAL_AGENT_KEY=/d; /^# agent key of the local project/d' "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+    printf '# agent key of the local project (scripts/local/qopt-local.sh mcp)\nQOPT_LOCAL_AGENT_KEY=%s\n' "$key" >> "$ENV_FILE"
+    log "new agent key written to .env"
+  fi
+  url="${QOPT_PUBLIC_URL:-http://localhost:${QOPT_HTTP_PORT:-8088}}/api/v1/mcp"
+  cat <<INFO
+Add qopt to Claude Code (run in the folder of your project):
+
+  claude mcp add --transport http qopt $url --header "Authorization: Bearer $key"
+
+Then ask Claude Code: "Use qopt get_report and fix the problems in this code."
+INFO
+}
+
 cmd_selftest() {
   load_env
   local example=(docker compose -f scripts/local/example/compose.yml)
@@ -165,7 +214,8 @@ case "${1:-}" in
   key) load_env; echo "${QOPT_LOCAL_PROJECT_KEY:?no key in .env}" ;;
   analyse|analyze) cmd_analyse ;;
   report) shift; cmd_report "$@" ;;
+  mcp) cmd_mcp ;;
   selftest) cmd_selftest ;;
   down) shift; compose down "$@" ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
