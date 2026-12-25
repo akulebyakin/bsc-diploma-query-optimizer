@@ -27,7 +27,8 @@ public record VerificationResultInfo(
         @Schema(types = {"string", "null"}, deprecated = true) String planBefore,
         @Schema(types = {"string", "null"}, deprecated = true) String planAfter,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<PlanPairInfo> plans,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ConditionsInfo conditions) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ConditionsInfo conditions,
+        @Schema(types = {"object", "null"}) RunSavingInfo saving) {
 
     public VerificationResultInfo {
         measurements = List.copyOf(measurements);

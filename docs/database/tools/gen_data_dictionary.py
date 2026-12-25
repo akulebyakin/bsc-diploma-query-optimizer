@@ -45,11 +45,11 @@ TABLES = {
  "database_snapshot": ("A pg_dump file of the target database, registered for execution plans and replay.", "The same file (by SHA-256) is registered once per project; size positive; server version like 18 or 18.1."),
  "problem_trace_measure": ("Trace of a problem's endpoint in one analysis window (ADR 0065): the run that found the problem and a later run compare before and after a fix.", "Append-only; counts only; one row per problem and run when the endpoint had requests in the window."),
  "batch_write_recommendation": ("Batch writes proposal of a WRITE_ONE_BY_ONE problem (ADR 0066): the verification writes batch_rows rows one by one and as one JDBC batch on the database copy, every run rolled back.", "One-to-one with recommendation; kind BATCH_WRITE (checked by a trigger)."),
- "request_event": ("One HTTP request with its total time and its time in the database, reported by the collector (ADR 0076); also requests without SQL.", "One row per request id and project; duration NULL when the collector did not measure it (before ADR 0076); no URL, parameter or user."),
+ "request_event": ("One HTTP request or run of background work (ADR 0084) with its total time and its time in the database, reported by the collector (ADR 0076); also requests without SQL.", "One row per request id and project; duration NULL when the collector did not measure it (before ADR 0076); no URL, parameter or user."),
  "endpoint_hourly": ("Totals of request_event per UTC hour, endpoint, source and duration bucket (ADR 0076), from which the Live page reads long periods and percentiles.", "Written in the transaction that stores the requests, so it always equals the sum of request_event; rebuild_endpoint_hourly(project) computes it again. Bucket -1 holds the requests without a measured time and only it has no minimum and maximum."),
  "mapping_report": ("JPA mapping and selected Hibernate settings of the application, sent by the collector once after start (ADR 0064); the worker reads the newest per project.", "Append-only; report is a JSON object (qopt-protocol MappingReport) with names and the six settings of MappingReport.SETTINGS only."),
  "ingest_batch": ("One request of the collector with a batch of statements.", "statement_count equals the number of statement_event rows of the batch; dropped_events not negative; sent_at is the collector clock, received_at the platform clock."),
- "endpoint": ("HTTP method and route of the application, e.g. GET /owners/{id}.", "Unique per project; route templates, not concrete URLs (no ids or personal data in the name)."),
+ "endpoint": ("HTTP method and route of the application, e.g. GET /owners/{id}, or background work, e.g. JOB InvoiceJob.send (ADR 0084).", "Unique per project; route templates, not concrete URLs (no ids or personal data in the name)."),
  "code_location": ("First application frame in the call stack (class, method, line).", "Unique per project; line -1 when the class has no line information."),
  "query_fingerprint": ("Group of statements that differ only in literals and IN-list length.", "fingerprint = SHA-256 (hex, lower case) of fingerprint_sql; unique per project."),
  "statement_text": ("A distinct normalized SQL text, stored once.", "sql_sha256 = SHA-256 of normalized_sql; unique per project; bind values are always '?'."),
@@ -230,10 +230,12 @@ COLS_T = {
  ("verification_measurement", "statement_count"): "Statements (round trips) in this run",
  ("verification_status", "is_active"): "True if the job is waiting or running",
  ("user_account", "is_active"): "False = user cannot sign in; row kept for history",
- ("endpoint", "name"): "HTTP method and route template, e.g. GET /owners/{ownerId}",
+ ("endpoint", "name"): "HTTP method and route template, e.g. GET /owners/{ownerId}, or kind, class and method of background work",
  ("analysis_run", "started_at"): "Start of the run", ("verification_run", "started_at"): "When the snapshot container started",
  ("statement_event", "started_at"): "When the statement started (application clock)",
  ("verification_run", "status"): "Job status (reference verification_status)",
+ ("verification_run", "workload_period"): "Period before the start whose recorded executions are replayed (ADR 0084); NULL = all, for older jobs",
+ ("endpoint", "kind"): "HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER, computed from the first word of name (ADR 0084)",
  ("verification_run", "scenario_version_id"): "Stored scenario the job ran (ADR 0042); NULL for a job with the defaults",
  ("scenario_version", "recommendation_id"): "Suggestion whose verification the scenario describes",
  ("scenario_version", "version"): "Version number per suggestion, from 1",
@@ -327,7 +329,7 @@ def main():
                 if n in pkcols: keys.append("PK")
                 for r in fk_by_col.get(n, []): keys.append("FK → " + r)
                 if n in uq_by_col: keys.append("UQ")
-                default = "identity" if c["identity"] else (c["default"] or "")
+                default = "identity" if c["identity"] else " ".join((c["default"] or "").split())
                 checks = "; ".join(chk_by_col.get(n, []))
                 desc = COLS_T.get((tn, n)) or COLS.get(n)
                 if desc is None:

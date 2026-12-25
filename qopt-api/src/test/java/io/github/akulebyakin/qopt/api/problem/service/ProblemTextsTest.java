@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class ProblemTextsTest {
 
     private static String title(ProblemType type, String sql, String table, String filter, String subject) {
-        return ProblemTexts.title(type, sql, new ProblemTexts.Evidence(table, filter, subject));
+        return ProblemTexts.title(type, sql, new ProblemTexts.Evidence(table, filter, subject, null));
     }
 
     @Test
@@ -72,10 +72,12 @@ class ProblemTextsTest {
 
     @Test
     void summaryUsesTheEvidence() {
-        assertThat(ProblemTexts.summary(ProblemType.N_PLUS_ONE, 14, null)).isEqualTo("14 repeated queries per request");
-        assertThat(ProblemTexts.summary(ProblemType.N_PLUS_ONE, null, null)).isEqualTo("Repeated queries (N+1)");
-        assertThat(ProblemTexts.summary(ProblemType.FULL_SCAN, null, 100010.4)).isEqualTo("about 100,010 rows read");
-        assertThat(ProblemTexts.summary(ProblemType.FULL_SCAN, null, null)).isEqualTo("Full table scan");
+        assertThat(ProblemTexts.summary(ProblemType.N_PLUS_ONE, 14, null, null)).isEqualTo("14 repeated queries per request");
+        assertThat(ProblemTexts.summary(ProblemType.N_PLUS_ONE, null, null, null)).isEqualTo("Repeated queries (N+1)");
+        assertThat(ProblemTexts.summary(ProblemType.N_PLUS_ONE, 14, null, "JOB InvoiceJob.sendPending"))
+                .isEqualTo("14 repeated queries per run");
+        assertThat(ProblemTexts.summary(ProblemType.FULL_SCAN, null, 100010.4, null)).isEqualTo("about 100,010 rows read");
+        assertThat(ProblemTexts.summary(ProblemType.FULL_SCAN, null, null, null)).isEqualTo("Full table scan");
     }
 
     @Test

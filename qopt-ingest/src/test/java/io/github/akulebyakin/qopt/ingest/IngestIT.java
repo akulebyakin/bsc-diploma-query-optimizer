@@ -18,6 +18,7 @@ import io.github.akulebyakin.qopt.ingest.testsupport.TableScanner;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -185,6 +186,26 @@ class IngestIT extends AbstractIngestIT {
         assertThat(adminJdbc.queryForMap("SELECT duration_bucket::int AS bucket, requests, database_ns"
                 + " FROM endpoint_hourly")).containsEntry("bucket", -1).containsEntry("requests", 2L)
                 .containsEntry("database_ns", 602_000L);
+        hourlyTotalsEqualTheRows(projectId);
+    }
+
+    @Test
+    void runsOfUnknownWorkAreSummedUpBesideTheReportedRequests() {
+        String key = newKey();
+        long projectId = createProject("petclinic-background", key);
+        StatementEvent s = TestBatches.ownersStatement("c1");
+        StatementEvent other = new StatementEvent("c1", "OTHER ReportThread.run", s.startedAtEpochMillis(),
+                s.durationNanos(), s.sql(), s.params(), s.location(), s.batchSize(), s.success());
+
+        ingest(key, body(new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
+                List.of(other, TestBatches.ownersStatement("r9")), TrafficSource.APPLICATION, List.of(new RequestEvent(
+                "j1", "JOB InvoiceJob.sendPending", 1793567999120L, 40_000_000, 30_000_000, 21)))));
+
+        // r9 belongs to a request that the collector reports when it ends
+        assertThat(adminJdbc.queryForList("""
+                SELECT r.request_id || ' ' || e.kind || ' ' || (r.duration_ns IS NULL) FROM request_event r
+                JOIN endpoint e ON e.id = r.endpoint_id ORDER BY 1""", String.class))
+                .containsExactly("c1 OTHER true", "j1 JOB false");
         hourlyTotalsEqualTheRows(projectId);
     }
 

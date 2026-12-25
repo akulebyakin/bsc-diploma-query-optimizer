@@ -136,7 +136,7 @@ public class ProblemService {
         FullScanEvidenceEntity fullScan = row.fullScan();
         return ProblemTexts.title(view.getType(), view.getStatementSql(), new ProblemTexts.Evidence(
                 fullScan == null ? null : fullScan.getTableName(), fullScan == null ? null : fullScan.getScanFilter(),
-                view.getSubject()));
+                view.getSubject(), view.getEndpoint()));
     }
 
     private static ProblemDetails.NPlusOneFacts nPlusOne(NPlusOneEvidenceEntity evidence, RequestSample sample) {
@@ -154,7 +154,7 @@ public class ProblemService {
         return new ProblemItem(view.getProblemId(), view.getType(), view.getStatus(),
                 title(row),
                 ProblemTexts.summary(view.getType(), nPlusOne == null ? null : nPlusOne.getRepeatMax(),
-                        fullScan == null ? null : fullScan.getTableRows()),
+                        fullScan == null ? null : fullScan.getTableRows(), view.getEndpoint()),
                 view.getEndpoint(), ProblemTexts.placeInCode(view.getClassName(), view.getMethodName()),
                 view.getCalls() == null ? 0 : view.getCalls(),
                 view.getShareOfEndpointTime(),

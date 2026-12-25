@@ -4,7 +4,7 @@ import java.util.Set;
 
 /**
  * Kind of work of an endpoint (ADR 0084), told by the first word of its name. The same rule as the computed column
- * {@code endpoint.kind} (V38); EndpointKindIT checks that both agree.
+ * {@code endpoint.kind} (V38); EndpointKindTest and DatabaseRulesIT check both with the same names.
  */
 public enum EndpointKind {
     HTTP, ACTIVITY, JOB, LISTENER, ASYNC, OTHER;

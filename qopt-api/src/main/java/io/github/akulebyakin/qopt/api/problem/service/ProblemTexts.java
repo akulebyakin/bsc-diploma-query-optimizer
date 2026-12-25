@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
@@ -45,8 +46,9 @@ public final class ProblemTexts {
      * @param scannedTable table of the full-scan evidence, else null
      * @param scanFilter   filter of the full-scan evidence as the plan shows it, else null
      * @param subject      association, collection, index or table of the facts of a catalog check, else null
+     * @param endpoint     endpoint or background work the problem was found in (ADR 0084), or null
      */
-    public record Evidence(String scannedTable, String scanFilter, String subject) {
+    public record Evidence(String scannedTable, String scanFilter, String subject, String endpoint) {
     }
 
     /** Title, e.g. "Repeated queries on visits", "Full scan of orders by status" or "Eager association Job.order". */
@@ -59,7 +61,7 @@ public final class ProblemTexts {
             case FULL_SCAN -> table == null ? "Full table scan" : "Full scan of " + table
                     + by(evidence.scanFilter()) + (isCount(statementSql) ? " (count)" : "");
             case REPEATED_QUERY -> with("Identical query repeated", " on ", table);
-            case CHATTY_REQUEST -> "Too many statements per request";
+            case CHATTY_REQUEST -> "Too many statements per " + EndpointKind.unitOf(evidence.endpoint());
             case WRITE_ONE_BY_ONE -> "Writes without batching";
             case SEQUENCE_PER_ROW -> "Sequence call per new row";
             case PAGE_COUNT_SCAN -> with("Page count scans", " ", table == null ? "a table" : table);
@@ -114,12 +116,13 @@ public final class ProblemTexts {
      * One-line summary: "14 repeated queries per request" (N+1) or "about 100,010 rows read" (full scan); without
      * evidence the long name of the type.
      */
-    public static String summary(ProblemType type, Integer repeatMax, Double tableRows) {
+    public static String summary(ProblemType type, Integer repeatMax, Double tableRows, String endpoint) {
         if (type == ProblemType.N_PLUS_ONE) {
-            return repeatMax == null ? "Repeated queries (N+1)" : repeatMax + " repeated queries per request";
+            return repeatMax == null ? "Repeated queries (N+1)" : repeatMax + " repeated queries per "
+                    + EndpointKind.unitOf(endpoint);
         }
         if (type != ProblemType.FULL_SCAN) {
-            return checkSummary(type);
+            return checkSummary(type, endpoint);
         }
         return tableRows == null ? "Full table scan"
                 : "about " + NumberFormat.getIntegerInstance(Locale.ENGLISH).format(Math.round(tableRows))
@@ -127,10 +130,11 @@ public final class ProblemTexts {
     }
 
     /** The one-line description of a check of the catalog (ADR 0050); the facts are in the detail. */
-    static String checkSummary(ProblemType type) {
+    static String checkSummary(ProblemType type, String endpoint) {
         return switch (type) {
-            case REPEATED_QUERY -> "The same SELECT runs more than once in one request";
-            case CHATTY_REQUEST -> "Many SQL statements per request of this endpoint";
+            case REPEATED_QUERY -> "The same SELECT runs more than once in one " + EndpointKind.unitOf(endpoint);
+            case CHATTY_REQUEST -> "Many SQL statements per " + EndpointKind.unitOf(endpoint)
+                    + (EndpointKind.of(endpoint) == EndpointKind.HTTP ? " of this endpoint" : "");
             case WRITE_ONE_BY_ONE -> "One write per row without JDBC batching";
             case SEQUENCE_PER_ROW -> "One sequence call per generated id";
             case PAGE_COUNT_SCAN -> "Every page view counts a large table";

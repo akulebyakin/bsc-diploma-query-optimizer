@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
@@ -43,19 +44,22 @@ public final class SequencePerRowCheck implements RequestCheck {
     @Override
     public List<CheckFinding> findings(Map<String, Long> endpointTotals) {
         List<CheckFinding> findings = new ArrayList<>();
-        accumulators.forEach((key, acc) -> findings.add(new CheckFinding(TYPE, key.endpoint(), key.fingerprint(),
+        accumulators.forEach((key, acc) -> {
+            String unit = EndpointKind.unitOf(key.endpoint());
+            findings.add(new CheckFinding(TYPE, key.endpoint(), key.fingerprint(),
                 acc.sql, acc.executions, acc.durationNanos,
                 Stats.share(acc.durationNanos, endpointTotals.get(key.endpoint())), acc.location(), null, List.of(
-                        Fact.of("calls_max", "Sequence calls in one request (max)", Stats.max(acc.repeats)),
-                        Fact.of("calls_median", "Sequence calls in one request (median)",
+                        Fact.of("calls_max", "Sequence calls in one " + unit + " (max)", Stats.max(acc.repeats)),
+                        Fact.of("calls_median", "Sequence calls in one " + unit + " (median)",
                                 Stats.number(Stats.median(acc.repeats))),
-                        Fact.of("affected_requests", "Requests", acc.repeats.size()),
+                        Fact.of("affected_requests", Stats.units(unit), acc.repeats.size()),
                         Fact.of("advice", "Fix", "Use a pooled optimizer: @SequenceGenerator(allocationSize = 50)"
                                 + " and ALTER SEQUENCE ... INCREMENT BY 50, so one call reserves 50 ids. The"
                                 + " allocation size and the sequence increment must be equal."),
                         Fact.of("no_suggestion_reason", "Why no verified suggestion",
                                 "The fix is a mapping and sequence change; the replay runs the recorded SELECT"
-                                        + " statements, so it cannot measure fewer sequence calls.")))));
+                                        + " statements, so it cannot measure fewer sequence calls."))));
+        });
         return findings;
     }
 }

@@ -148,7 +148,7 @@ public class SuggestionService {
                 .filter(id -> !problemIds.contains(id))
                 .forEach(problemIds::add);
         String problemTitle = ProblemTexts.title(overview.getProblemType(), row.problemSql(),
-                new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject()));
+                new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject(), null));
         return new SuggestionItem(overview.getRecommendationId(), overview.getProblemId(), problemTitle,
                 overview.getKind(), overview.getStatus(), overview.getSummary(),
                 finished == null ? null : finished.verdict(),

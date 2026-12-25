@@ -142,3 +142,6 @@ GRANT SELECT, INSERT, UPDATE (requests, duration_ns, database_ns, statement_coun
     ON endpoint_hourly TO svc_ingest;
 GRANT EXECUTE ON FUNCTION duration_bucket(bigint) TO svc_ingest, svc_api;
 GRANT SELECT ON request_event, endpoint_hourly TO svc_api;
+
+-- the last runs of rare jobs for the analysis (V38, ADR 0084)
+GRANT SELECT ON request_event TO svc_worker;

@@ -43,6 +43,11 @@ final class Stats {
         return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
     }
 
+    /** Label of a count of requests or runs. */
+    static String units(String unit) {
+        return "run".equals(unit) ? "Runs" : "Requests";
+    }
+
     static double share(long part, Long total) {
         return total == null || total == 0 ? 0.0 : Math.min(1.0, (double) part / total);
     }

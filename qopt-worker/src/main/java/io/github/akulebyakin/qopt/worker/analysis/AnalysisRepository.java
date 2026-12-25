@@ -9,6 +9,7 @@ import java.time.ZoneOffset;
 import java.time.OffsetDateTime;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -63,8 +64,13 @@ public class AnalysisRepository {
              LEFT JOIN code_location l ON l.id = e.code_location_id)""";
 
     private static final int CHUNK = 1000;
-    /** Restricts {@link #STATEMENTS} or {@code statement_event} to the analysis window; two parameters, see ts. */
-    private static final String WINDOW = " AND (?::timestamptz IS NULL OR started_at >= ?)";
+    /** Restricts {@link #STATEMENTS} or {@code statement_event} to an {@link AnalysisWindow}; parameters: w.args(). */
+    private static final String WINDOW =
+            " AND (?::timestamptz IS NULL OR started_at >= ? OR request_id = ANY (?::text[]))";
+    /** Newest runs of rare background work that an analysis adds, per name (ADR 0084). */
+    private static final int RARE_RUNS = 20;
+    /** Rare background work is analysed until its newest run is this much older than the window. */
+    private static final Duration RARE_LIMIT = Duration.ofDays(30);
     // the shared contract of orm_changes (ADR 0033); strict like qopt-api, so that a drift of the format fails here too
     private static final TypeReference<List<OrmChange>> ORM_CHANGES = new TypeReference<>() {
     };
@@ -115,36 +121,62 @@ public class AnalysisRepository {
     }
 
     /**
-     * Start of the analysis window (ADR 0036): {@code window} before the newest recorded statement of the project;
-     * null for a zero window (all statements) or a project without statements.
+     * The statements to analyse: those from {@code window} before the newest recorded one on (ADR 0036), and for
+     * background work that did not run since then its last runs, so that a weekly job is analysed as well (ADR 0084).
+     * All statements for a zero window or a project without statements.
      */
-    public Instant windowStart(long projectId, Duration window) {
-        if (window.isZero()) {
-            return null;
-        }
+    public AnalysisWindow window(long projectId, Duration window) {
+        Instant since = window.isZero() ? null : windowStart(projectId, window);
+        return since == null ? AnalysisWindow.ALL : new AnalysisWindow(since, rareRuns(projectId, since, window));
+    }
+
+    private List<String> rareRuns(long projectId, Instant since, Duration window) {
+        // the runs around the newest one only: an older run may still have a problem that was fixed since
+        return jdbc.queryForList("""
+                SELECT r.request_id
+                FROM (SELECT p.id, (SELECT max(started_at) FROM request_event WHERE endpoint_id = p.id) AS newest
+                      FROM endpoint p WHERE p.project_id = ? AND p.kind <> 'HTTP') n
+                CROSS JOIN LATERAL (SELECT request_id FROM request_event
+                                    WHERE endpoint_id = n.id
+                                      AND started_at >= n.newest - make_interval(secs => ?)
+                                    ORDER BY started_at DESC LIMIT ?) r
+                WHERE n.newest < ? AND n.newest >= ?""", String.class, projectId, window.toMillis() / 1000.0,
+                RARE_RUNS, ts(since), ts(since.minus(RARE_LIMIT)));
+    }
+
+    private Instant windowStart(long projectId, Duration window) {
         OffsetDateTime newest = jdbc.queryForObject(
                 "SELECT max(started_at) FROM statement_event WHERE project_id = ?", OffsetDateTime.class, projectId);
         return newest == null ? null : newest.toInstant().minus(window);
     }
 
+    /** The leading parameters followed by those of {@link #WINDOW}. */
+    private static Object[] args(AnalysisWindow window, Object... leading) {
+        Object[] args = Arrays.copyOf(leading, leading.length + 3);
+        args[leading.length] = ts(window.since());
+        args[leading.length + 1] = ts(window.since());
+        args[leading.length + 2] = window.runArray();
+        return args;
+    }
+
     /** Statement count and number of distinct requests. */
-    public long[] counts(long projectId, Instant since) {
+    public long[] counts(long projectId, AnalysisWindow window) {
         return jdbc.queryForObject(
                 "SELECT count(*), count(DISTINCT request_id) FROM statement_event WHERE project_id = ?" + WINDOW,
-                (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}, projectId, ts(since), ts(since));
+                (rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}, args(window, projectId));
     }
 
     /** Total statement time per endpoint (null key: statements without an endpoint). */
-    public Map<String, Long> endpointTotals(long projectId, Instant since) {
+    public Map<String, Long> endpointTotals(long projectId, AnalysisWindow window) {
         Map<String, Long> totals = new HashMap<>();
         jdbc.query("SELECT endpoint, sum(duration_ns) FROM " + STATEMENTS + " s WHERE project_id = ?" + WINDOW
                         + " GROUP BY endpoint",
-                (RowCallbackHandler) rs -> totals.put(rs.getString(1), rs.getLong(2)), projectId, ts(since), ts(since));
+                (RowCallbackHandler) rs -> totals.put(rs.getString(1), rs.getLong(2)), args(window, projectId));
         return totals;
     }
 
     /** Streams the statements of every request in execution order (start time, then arrival), one request at a time. */
-    public void forEachRequest(long projectId, Instant since, Consumer<List<StatementRow>> consumer) {
+    public void forEachRequest(long projectId, AnalysisWindow window, Consumer<List<StatementRow>> consumer) {
         readOnly.executeWithoutResult(status -> {
             List<StatementRow> current = new ArrayList<>();
             streaming.query("""
@@ -162,7 +194,7 @@ public class AnalysisRepository {
                     current.clear();
                 }
                 current.add(row);
-            }, projectId, ts(since), ts(since));
+            }, args(window, projectId));
             if (!current.isEmpty()) {
                 consumer.accept(List.copyOf(current));
             }
@@ -170,7 +202,7 @@ public class AnalysisRepository {
     }
 
     /** All fingerprint and endpoint groups of the project. */
-    public List<FingerprintGroup> fingerprintGroups(long projectId, Instant since) {
+    public List<FingerprintGroup> fingerprintGroups(long projectId, AnalysisWindow window) {
         Map<List<String>, StatementRow.Location> locations = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (fingerprint, endpoint) fingerprint, endpoint,
@@ -183,7 +215,7 @@ public class AnalysisRepository {
                       GROUP BY 1, 2, 3, 4, 5) t
                 ORDER BY fingerprint, endpoint, n DESC, location_class, location_method, location_line""",
                 (RowCallbackHandler) rs -> locations.put(key(rs.getString(1), rs.getString(2)), location(rs, 3)),
-                projectId, ts(since), ts(since));
+                args(window, projectId));
         return jdbc.query("""
                 SELECT g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration
                 FROM (SELECT fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration, min(id) AS sample
@@ -197,11 +229,11 @@ public class AnalysisRepository {
                 (rs, n) -> new FingerprintGroup(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getLong(5), locations.getOrDefault(key(rs.getString(1), rs.getString(2)),
                         StatementRow.Location.UNKNOWN)),
-                projectId, ts(since), ts(since));
+                args(window, projectId));
     }
 
     /** Prefix-shaped and total executions per parameter index of one fingerprint (from the stored value shapes). */
-    public IndexAdvisor.LikeShapes likeShapes(long projectId, Instant since, String fingerprint) {
+    public IndexAdvisor.LikeShapes likeShapes(long projectId, AnalysisWindow window, String fingerprint) {
         Map<Integer, long[]> counts = new HashMap<>();
         jdbc.query("""
                 SELECT (p->>'index')::int,
@@ -216,7 +248,7 @@ public class AnalysisRepository {
                 GROUP BY 1""",
                 (RowCallbackHandler) rs -> counts.put(rs.getInt(1),
                         new long[] {rs.getLong(2), rs.getLong(3), rs.getLong(4)}),
-                projectId, fingerprint, ts(since), ts(since));
+                args(window, projectId, fingerprint));
         return new IndexAdvisor.LikeShapes(counts);
     }
 
@@ -375,7 +407,7 @@ public class AnalysisRepository {
      * and the largest batch. A problem whose endpoint had no request in the window gets no row, so "after" exists only
      * when the endpoint ran again. Returns the number of rows written.
      */
-    public int measureTrace(long projectId, long analysisRunId, Instant since) {
+    public int measureTrace(long projectId, long analysisRunId, AnalysisWindow window) {
         return jdbc.update("""
                 INSERT INTO problem_trace_measure (problem_id, analysis_run_id, requests, executions,
                                                    endpoint_statements, max_batch_size)
@@ -391,12 +423,13 @@ public class AnalysisRepository {
                            FROM statement_event s
                            JOIN statement_text t ON t.id = s.statement_text_id
                            WHERE s.project_id = ? AND s.endpoint_id IS NOT NULL AND s.request_id IS NOT NULL
-                             AND (?::timestamptz IS NULL OR s.started_at >= ?)
+                             AND (?::timestamptz IS NULL OR s.started_at >= ? OR s.request_id = ANY (?::text[]))
                            GROUP BY s.endpoint_id, t.fingerprint_id) f
                        ON f.endpoint_id = p.endpoint_id AND f.fingerprint_id = p.fingerprint_id
                 WHERE p.project_id = ? AND e.requests > 0
                 ON CONFLICT (problem_id, analysis_run_id) DO NOTHING""",
-                analysisRunId, projectId, ts(since), ts(since), projectId, ts(since), ts(since), projectId);
+                analysisRunId, projectId, ts(window.since()), ts(window.since()), window.runArray(), projectId,
+                ts(window.since()), ts(window.since()), window.runArray(), projectId);
     }
 
     /**

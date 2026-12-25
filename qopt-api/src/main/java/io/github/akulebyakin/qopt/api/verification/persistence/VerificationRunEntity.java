@@ -110,6 +110,10 @@ public class VerificationRunEntity {
     @Column(name = "scenario_version_id", updatable = false)
     private Long scenarioVersionId;
 
+    /** Code of the period whose recorded executions are replayed (V38, ADR 0084); null for older jobs. */
+    @Column(name = "workload_period", length = 3, updatable = false)
+    private String workloadPeriod;
+
     protected VerificationRunEntity() {
         // for JPA
     }
@@ -135,6 +139,7 @@ public class VerificationRunEntity {
         this.memoryLimitMb = DEFAULT_MEMORY_LIMIT_MB;
         this.evidence = Map.of();
         this.scenarioVersionId = run.scenarioVersionId();
+        this.workloadPeriod = run.workloadPeriod();
     }
 
     public Long getId() {
@@ -212,6 +217,10 @@ public class VerificationRunEntity {
 
     public String getFailureReason() {
         return failureReason;
+    }
+
+    public String getWorkloadPeriod() {
+        return workloadPeriod;
     }
 
     public Long getScenarioVersionId() {

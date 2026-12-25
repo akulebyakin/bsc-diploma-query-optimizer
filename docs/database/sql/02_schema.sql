@@ -175,10 +175,19 @@ COMMENT ON COLUMN mapping_report.report IS 'The MappingReport of qopt-protocol a
 CREATE TABLE endpoint (
     id         bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
-    name       varchar(500) NOT NULL CHECK (btrim(name) <> ''),  -- HTTP method and route, e.g. 'GET /owners/{id}'
+    name       varchar(500) NOT NULL CHECK (btrim(name) <> ''),  -- HTTP method and route, e.g. 'GET /owners/{id}',
+                                                                  -- or background work, e.g. 'JOB InvoiceJob.send'
+    -- "OTHER /route" and "OTHER [unmatched]" are requests with an unusual HTTP method (V38, ADR 0084)
+    kind       varchar(10)  NOT NULL GENERATED ALWAYS AS (
+        CASE WHEN split_part(name, ' ', 1) IN ('ACTIVITY', 'JOB', 'ASYNC') THEN split_part(name, ' ', 1)
+             WHEN split_part(name, ' ', 1) IN ('KAFKA', 'RABBIT', 'JMS') THEN 'LISTENER'
+             WHEN name ~ '^OTHER [^/\[]' THEN 'OTHER'
+             ELSE 'HTTP' END) STORED,
     CONSTRAINT endpoint_name_uq UNIQUE (project_id, name),
     CONSTRAINT endpoint_id_project_uq UNIQUE (id, project_id)
 );
+COMMENT ON COLUMN endpoint.kind IS
+    'Kind of work: HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER; computed from the first word of the name (ADR 0084)';
 
 CREATE TABLE code_location (
     id          bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -578,6 +587,7 @@ CREATE TABLE verification_run (
     evidence             jsonb        NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(evidence) = 'object'),
     -- stored scenario the job ran (V23, ADR 0042); NULL for a job with the defaults
     scenario_version_id  bigint,
+    workload_period      varchar(3)   CHECK (workload_period IN ('24h', '7d', '30d')),  -- V38, ADR 0084
     CONSTRAINT verification_run_id_project_uq UNIQUE (id, project_id),
     CONSTRAINT verification_run_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
         REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
@@ -591,6 +601,8 @@ CREATE TABLE verification_run (
     CHECK (status NOT IN ('DONE', 'FAILED') OR finished_at IS NOT NULL),
     CHECK (status <> 'RUNNING' OR started_at IS NOT NULL)
 );
+COMMENT ON COLUMN verification_run.workload_period IS
+    'Period before requested_at whose recorded executions are replayed; NULL = all (jobs before ADR 0084)';
 -- business rule: at most one waiting or running verification per recommendation
 CREATE UNIQUE INDEX verification_run_one_active_uq ON verification_run (recommendation_id)
     WHERE status IN ('QUEUED', 'RUNNING');
@@ -740,6 +752,8 @@ CREATE TABLE request_event (
         REFERENCES endpoint (id, project_id)
 );
 CREATE INDEX request_event_project_started_idx ON request_event (project_id, started_at);
+-- the last runs of one endpoint (V38, ADR 0084)
+CREATE INDEX request_event_endpoint_started_idx ON request_event (endpoint_id, started_at DESC);
 COMMENT ON TABLE request_event IS 'One HTTP request of the application with its time in the database (ADR 0076)';
 COMMENT ON COLUMN request_event.duration_ns IS
     'Time of the whole request; NULL when the collector did not measure it (before ADR 0076)';

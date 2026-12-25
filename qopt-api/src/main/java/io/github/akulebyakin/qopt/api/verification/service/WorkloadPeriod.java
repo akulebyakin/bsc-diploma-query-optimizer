@@ -1,24 +1,27 @@
 package io.github.akulebyakin.qopt.api.verification.service;
 
+import java.time.Duration;
 import java.util.Optional;
 
 /**
- * Periods of recorded requests that a verification can replay (SCR-07). The workload ID of the contract is
+ * Periods of recorded executions that a verification can replay (SCR-07). The workload ID of the contract is
  * {@code <endpoint>|<code>}, e.g. {@code GET /owners|24h}; the worker replays the suggestion's statement with the
- * parameter shapes recorded for it, so the period only decides whether there is a workload at all (ERR-07).
+ * parameter shapes recorded for it in this period before the start (ADR 0084).
  */
 public enum WorkloadPeriod {
 
-    LAST_24_HOURS("24h", "last 24 hours"),
-    LAST_7_DAYS("7d", "last 7 days"),
-    LAST_30_DAYS("30d", "last 30 days");
+    LAST_24_HOURS("24h", "last 24 hours", Duration.ofDays(1)),
+    LAST_7_DAYS("7d", "last 7 days", Duration.ofDays(7)),
+    LAST_30_DAYS("30d", "last 30 days", Duration.ofDays(30));
 
     private final String code;
     private final String label;
+    private final Duration length;
 
-    WorkloadPeriod(String code, String label) {
+    WorkloadPeriod(String code, String label, Duration length) {
         this.code = code;
         this.label = label;
+        this.length = length;
     }
 
     /** Suffix of the workload ID. */
@@ -31,7 +34,12 @@ public enum WorkloadPeriod {
         return label;
     }
 
-    /** Requests recorded in this period. */
+    /** Length of the period. */
+    public Duration length() {
+        return length;
+    }
+
+    /** Executions recorded in this period. */
     public long of(RecordedRequests requests) {
         return switch (this) {
             case LAST_24_HOURS -> requests.last24h();

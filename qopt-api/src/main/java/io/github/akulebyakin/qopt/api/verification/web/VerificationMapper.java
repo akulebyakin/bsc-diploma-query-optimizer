@@ -17,6 +17,7 @@ import io.github.akulebyakin.qopt.api.verification.web.dto.ConditionsInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.MeasurementInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.PlanPairInfo;
 import io.github.akulebyakin.qopt.api.PageInfo;
+import io.github.akulebyakin.qopt.api.verification.web.dto.RunSavingInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.SnapshotInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.StatusChangeInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.SuggestionInfo;
@@ -67,11 +68,13 @@ final class VerificationMapper {
     }
 
     static VerificationResultInfo toInfo(VerificationResultView r) {
-        return new VerificationResultInfo(toInfo(r.verification()), toInfo(r.suggestion()), null, r.snapshotName(),
+        return new VerificationResultInfo(toInfo(r.verification()), toInfo(r.suggestion()), r.workload(), r.snapshotName(),
                 r.verdict(), r.ratio(), r.ciLower(), r.ciUpper(), r.neutralLower(), r.neutralUpper(), r.baselineCv(),
                 r.cvLimit(), toInfo(r.before()), toInfo(r.after()),
                 r.measurements().stream().map(VerificationMapper::toInfo).toList(), r.planBefore(), r.planAfter(),
-                r.plans().stream().map(VerificationMapper::toInfo).toList(), toInfo(r.conditions()));
+                r.plans().stream().map(VerificationMapper::toInfo).toList(), toInfo(r.conditions()),
+                r.saving() == null ? null : new RunSavingInfo(r.saving().endpoint(), r.saving().unit(),
+                        r.saving().savedMs(), r.saving().databaseMs()));
     }
 
     static PlanPairInfo toInfo(PlanPair p) {

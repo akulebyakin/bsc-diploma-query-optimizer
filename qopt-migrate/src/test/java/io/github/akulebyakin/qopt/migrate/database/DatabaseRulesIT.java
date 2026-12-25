@@ -107,6 +107,22 @@ class DatabaseRulesIT extends AbstractMigratedDatabaseIT {
         return adminJdbc.queryForObject(sql, Timestamp.class, id);
     }
 
+    /** The same names as {@code EndpointKindTest} in qopt-service-commons (ADR 0084). */
+    @Test
+    void endpointKindIsComputedFromTheName() {
+        long project = setUpProject("endpoint-kind").project();
+        ingestJdbc.batchUpdate("INSERT INTO endpoint (project_id, name) VALUES (?, ?)", Stream.of("GET /pets",
+                "[unmatched]", "ACTIVITY OrderWorkflow/Ship", "JOB InvoiceJob.send", "KAFKA A.b", "RABBIT A.b",
+                "JMS A.b", "ASYNC A.b", "OTHER ReportThread.run", "OTHER /owners", "OTHER [unmatched]")
+                .map(name -> new Object[] {project, name}).toList());
+
+        assertThat(apiJdbc.queryForList("SELECT name || '=' || kind FROM endpoint WHERE project_id = ?", String.class,
+                project)).containsExactlyInAnyOrder("GET /owners=HTTP", "GET /pets=HTTP", "[unmatched]=HTTP",
+                "ACTIVITY OrderWorkflow/Ship=ACTIVITY", "JOB InvoiceJob.send=JOB", "KAFKA A.b=LISTENER",
+                "RABBIT A.b=LISTENER", "JMS A.b=LISTENER", "ASYNC A.b=ASYNC", "OTHER ReportThread.run=OTHER",
+                "OTHER /owners=HTTP", "OTHER [unmatched]=HTTP");
+    }
+
     @Test
     void everyMigrationFileIsAppliedFromAnEmptyDatabase() throws Exception {
         // versions named by the files on the class path: SQL scripts and Java migrations (V7_1 -> "7.1")

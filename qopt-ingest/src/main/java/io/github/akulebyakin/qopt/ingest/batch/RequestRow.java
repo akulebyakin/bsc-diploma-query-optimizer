@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
@@ -18,8 +19,9 @@ record RequestRow(String requestId, String endpoint, long startedAtEpochMillis, 
         long databaseNanos, int statements) {
 
     /**
-     * The requests of a batch, one per request id: as reported, or, for a collector before ADR 0076, summed up from
-     * the statements (without a total time).
+     * The requests and background runs of a batch, one per request id: as reported, or summed up from the statements
+     * (without a total time) for a collector before ADR 0076 and for work of an unknown kind, whose end the collector
+     * does not see (ADR 0084).
      */
     static Collection<RequestRow> of(EventBatch batch) {
         Map<String, RequestRow> rows = new LinkedHashMap<>();
@@ -29,10 +31,10 @@ record RequestRow(String requestId, String endpoint, long startedAtEpochMillis, 
                 rows.putIfAbsent(r.requestId(), new RequestRow(r.requestId(), r.endpoint(), r.startedAtEpochMillis(),
                         r.durationNanos(), r.databaseNanos(), r.statements()));
             }
-            return rows.values();
         }
         for (StatementEvent s : batch.statements()) {
-            if (s.requestId() != null && s.endpoint() != null) {
+            if (s.requestId() != null && s.endpoint() != null
+                    && (requests == null || EndpointKind.of(s.endpoint()) == EndpointKind.OTHER)) {
                 rows.merge(s.requestId(), new RequestRow(s.requestId(), s.endpoint(), s.startedAtEpochMillis(), null,
                         s.durationNanos(), 1), RequestRow::plus);
             }

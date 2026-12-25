@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.verification.persistence;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -102,22 +103,44 @@ class VerificationQueriesImpl implements VerificationQueries {
     }
 
     @Override
-    public WorkloadCounts countWorkload(long projectId, Long endpointId, long fingerprintId) {
+    public WorkloadCounts countWorkload(long projectId, String sql) {
         Object[] row = (Object[]) entityManager.createNativeQuery("""
-                SELECT count(DISTINCT e.request_id) FILTER (WHERE e.started_at >= now() - interval '1 day'),
-                       count(DISTINCT e.request_id) FILTER (WHERE e.started_at >= now() - interval '7 days'),
-                       count(DISTINCT e.request_id)
+                SELECT count(*) FILTER (WHERE e.started_at >= now() - interval '1 day'),
+                       count(*) FILTER (WHERE e.started_at >= now() - interval '7 days'),
+                       count(*)
                 FROM statement_event e
                 JOIN statement_text t ON t.id = e.statement_text_id
-                WHERE e.project_id = :projectId AND t.fingerprint_id = :fingerprintId
-                  AND e.request_id IS NOT NULL
-                  AND e.endpoint_id IS NOT DISTINCT FROM CAST(:endpointId AS bigint)
+                WHERE e.project_id = :projectId AND t.normalized_sql = :sql
                   AND e.started_at >= now() - interval '30 days'""")
                 .setParameter("projectId", projectId)
-                .setParameter("fingerprintId", fingerprintId)
-                .setParameter("endpointId", endpointId)
+                .setParameter("sql", sql)
                 .getSingleResult();
         return new WorkloadCounts(number(row[0]), number(row[1]), number(row[2]));
+    }
+
+    @Override
+    public Optional<RunCost> findRunCost(long projectId, String sql, Instant from, Instant to) {
+        List<?> rows = entityManager.createNativeQuery("""
+                SELECT p.name, count(*), avg(s.statement_ns)::float8, avg(r.database_ns)::float8
+                FROM (SELECT e.request_id, sum(e.duration_ns) AS statement_ns
+                      FROM statement_event e
+                      JOIN statement_text t ON t.id = e.statement_text_id
+                      WHERE e.project_id = :projectId AND t.normalized_sql = :sql AND e.request_id IS NOT NULL
+                        AND e.started_at >= :from AND e.started_at <= :to
+                      GROUP BY e.request_id) s
+                JOIN request_event r ON r.project_id = :projectId AND r.request_id = s.request_id
+                JOIN endpoint p ON p.id = r.endpoint_id
+                GROUP BY p.id, p.name
+                ORDER BY sum(s.statement_ns) DESC, p.id
+                LIMIT 1""")
+                .setParameter("projectId", projectId)
+                .setParameter("sql", sql)
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .getResultList();
+        return rows.stream().findFirst().map(Object[].class::cast)
+                .map(r -> new RunCost((String) r[0], number(r[1]), ((Number) r[2]).doubleValue(),
+                        ((Number) r[3]).doubleValue()));
     }
 
     private static long number(Object value) {

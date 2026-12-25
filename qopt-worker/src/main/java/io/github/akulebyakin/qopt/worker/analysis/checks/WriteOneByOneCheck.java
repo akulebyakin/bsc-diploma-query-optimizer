@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.replay.params.InsertShape;
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
@@ -48,6 +49,7 @@ public final class WriteOneByOneCheck implements RequestCheck {
     public List<CheckFinding> findings(Map<String, Long> endpointTotals) {
         List<CheckFinding> findings = new ArrayList<>();
         accumulators.forEach((key, acc) -> {
+            String unit = EndpointKind.unitOf(key.endpoint());
             String kind = SqlShapes.writeKind(acc.sql).orElseThrow();
             String table = SqlShapes.writtenTable(acc.sql).orElse("?");
             String advice = "INSERT".equals(kind)
@@ -59,10 +61,10 @@ public final class WriteOneByOneCheck implements RequestCheck {
             findings.add(finding(key, acc, endpointTotals, List.of(
                             Fact.of("statement_kind", "Statement", kind),
                             Fact.of("table", "Table", table),
-                            Fact.of("repeats_max", "Executions in one request (max)", Stats.max(acc.repeats)),
-                            Fact.of("repeats_median", "Executions in one request (median)",
+                            Fact.of("repeats_max", "Executions in one " + unit + " (max)", Stats.max(acc.repeats)),
+                            Fact.of("repeats_median", "Executions in one " + unit + " (median)",
                                     Stats.number(Stats.median(acc.repeats))),
-                            Fact.of("affected_requests", "Requests", acc.repeats.size()),
+                            Fact.of("affected_requests", Stats.units(unit), acc.repeats.size()),
                             Fact.of("jdbc_batch_size", "JDBC batch size", 1),
                             Fact.of("advice", "Fix", advice)), acc.sql, Stats.max(acc.repeats)));
         });
@@ -84,6 +86,7 @@ public final class WriteOneByOneCheck implements RequestCheck {
         }
         return new CheckFinding(TYPE, key.endpoint(), key.fingerprint(), sql, acc.executions, acc.durationNanos,
                 Stats.share(acc.durationNanos, endpointTotals.get(key.endpoint())), acc.location(), null, all,
-                replayable ? Recommendation.batchWrite(sql, rowsPerRequest) : null);
+                replayable ? Recommendation.batchWrite(sql, rowsPerRequest,
+                        EndpointKind.unitOf(key.endpoint())) : null);
     }
 }

@@ -91,21 +91,21 @@ public class AnalysisService {
         }
         Instant started = clock.instant();
         // ADR 0036: only the statements of the window before the newest one, so a fixed problem can disappear
-        Instant since = repository.windowStart(projectId, properties.window());
-        long[] counts = repository.counts(projectId, since);
-        Map<String, Long> endpointTotals = repository.endpointTotals(projectId, since);
+        AnalysisWindow window = repository.window(projectId, properties.window());
+        long[] counts = repository.counts(projectId, window);
+        Map<String, Long> endpointTotals = repository.endpointTotals(projectId, window);
         NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());
         List<RequestCheck> requestChecks = new ArrayList<>(Checks.requestChecks(checks, properties.nPlusOneThreshold()));
         // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks
         MappingReport mapping = checks.enabled() ? repository.latestMapping(projectId).orElse(null) : null;
         List<MappingCheck> mappingChecks = new ArrayList<>(mapping == null ? List.of() : Checks.mappingChecks(checks));
-        repository.forEachRequest(projectId, since, request -> {
+        repository.forEachRequest(projectId, window, request -> {
             detector.acceptRequest(request);
             mappingChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(mapping, request)));
             requestChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(request)));
         });
         List<NPlusOneFinding> nPlusOne = detector.findings(endpointTotals);
-        List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, since);
+        List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, window);
         List<ProblemDraft> traceDrafts = new ArrayList<>();
         for (RequestCheck check : requestChecks) {
             safely(projectId, check, () -> check.findings(endpointTotals)
@@ -132,7 +132,7 @@ public class AnalysisService {
                     fullScan = FullScanResult.skipped("analysis database is PostgreSQL " + version
                             + "; EXPLAIN (GENERIC_PLAN) needs " + MIN_GENERIC_PLAN_VERSION + " or later");
                 } else {
-                    fullScan = detectFullScans(projectId, since, session, groups, endpointTotals, started);
+                    fullScan = detectFullScans(projectId, window, session, groups, endpointTotals, started);
                 }
                 for (NPlusOneFinding f : nPlusOne) {
                     drafts.add(nPlusOneDraft(f, session));
@@ -158,13 +158,13 @@ public class AnalysisService {
         if (run.id() != null) {
             // before/after of a fix by the trace (ADR 0065): auxiliary, so a failure leaves the run as stored
             try {
-                repository.measureTrace(projectId, run.id(), since);
+                repository.measureTrace(projectId, run.id(), window);
             } catch (DataAccessException e) {
                 log.warn("Trace measures not stored: project={} run={}", projectId, run.id(), e);
             }
         }
         log.info("Analysis done: project={} since={} statements={} requests={} nPlusOne={} fullScan={}"
-                        + " fullScanStatus={} plansExplained={} plansFailed={}", projectId, since, run.statements(),
+                        + " fullScanStatus={} plansExplained={} plansFailed={}", projectId, window, run.statements(),
                 run.requests(),
                 run.nPlusOneProblems(), run.fullScanProblems(), run.fullScanStatus(), run.plansExplained(),
                 run.plansFailed());
@@ -183,7 +183,7 @@ public class AnalysisService {
      * table and endpoint. A parameter with a prefix-shaped value is planned with {@link Fingerprints#PREFIX_LITERAL}
      * (a planning aid: a pattern index needs a constant), all other parameters stay generic.
      */
-    private FullScanResult detectFullScans(long projectId, Instant since, Session session,
+    private FullScanResult detectFullScans(long projectId, AnalysisWindow window, Session session,
                                            List<FingerprintGroup> groups, Map<String, Long> endpointTotals,
                                            Instant started) {
         Map<String, List<FingerprintGroup>> byFingerprint = new LinkedHashMap<>();
@@ -219,7 +219,7 @@ public class AnalysisService {
             }
             Map.Entry<String, List<FingerprintGroup>> entry = ordered.get(i);
             String sql = entry.getValue().get(0).sql();
-            IndexAdvisor.LikeShapes shapes = repository.likeShapes(projectId, since, entry.getKey());
+            IndexAdvisor.LikeShapes shapes = repository.likeShapes(projectId, window, entry.getKey());
             String plan;
             try {
                 plan = session.explainGenericPlan(Fingerprints.toPlanningSql(sql, prefixLiterals(shapes)));

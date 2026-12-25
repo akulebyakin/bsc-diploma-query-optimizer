@@ -317,7 +317,7 @@ Indexes (besides primary key and unique constraints):
 
 ### endpoint
 
-**Purpose.** HTTP method and route of the application, e.g. GET /owners/{id}.
+**Purpose.** HTTP method and route of the application, e.g. GET /owners/{id}, or background work, e.g. JOB InvoiceJob.send (ADR 0084).
 
 **Data quality.** Unique per project; route templates, not concrete URLs (no ids or personal data in the name).
 
@@ -325,7 +325,8 @@ Indexes (besides primary key and unique constraints):
 |---|---|---|---|---|---|---|
 | `id` | bigint | yes | PK, UQ | `identity` |  | Surrogate primary key (identity) |
 | `project_id` | bigint | yes | FK → project(id), UQ |  |  | Owning project |
-| `name` | character varying(500) | yes | UQ |  | `((btrim((name)::text) <> ''::text))` | HTTP method and route template, e.g. GET /owners/{ownerId} |
+| `name` | character varying(500) | yes | UQ |  | `((btrim((name)::text) <> ''::text))` | HTTP method and route template, e.g. GET /owners/{ownerId}, or kind, class and method of background work |
+| `kind` | character varying(10) | yes |  | `CASE WHEN (split_part((name)::text, ' '::text, 1) = ANY (ARRAY['ACTIVITY'::text, 'JOB'::text, 'ASYNC'::text])) THEN split_part((name)::text, ' '::text, 1) WHEN (split_part((name)::text, ' '::text, 1) = ANY (ARRAY['KAFKA'::text, 'RABBIT'::text, 'JMS'::text])) THEN 'LISTENER'::text WHEN ((name)::text ~ '^OTHER [^/\[]'::text) THEN 'OTHER'::text ELSE 'HTTP'::text END` |  | HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER, computed from the first word of name (ADR 0084) |
 
 Table constraints:
 - `endpoint_id_project_uq`: `UNIQUE (id, project_id)`
@@ -426,7 +427,7 @@ Indexes (besides primary key and unique constraints):
 
 ### request_event
 
-**Purpose.** One HTTP request with its total time and its time in the database, reported by the collector (ADR 0076); also requests without SQL.
+**Purpose.** One HTTP request or run of background work (ADR 0084) with its total time and its time in the database, reported by the collector (ADR 0076); also requests without SQL.
 
 **Data quality.** One row per request id and project; duration NULL when the collector did not measure it (before ADR 0076); no URL, parameter or user.
 
@@ -445,6 +446,7 @@ Table constraints:
 - `request_event_endpoint_fk`: `FOREIGN KEY (endpoint_id, project_id) REFERENCES endpoint(id, project_id)`
 
 Indexes (besides primary key and unique constraints):
+- `INDEX request_event_endpoint_started_idx ON request_event USING btree (endpoint_id, started_at DESC)`
 - `INDEX request_event_project_started_idx ON request_event USING btree (project_id, started_at)`
 
 ### endpoint_hourly
@@ -924,6 +926,7 @@ Table constraints:
 | `failure_reason` | text |  |  |  |  | Error or precondition that stopped the job |
 | `evidence` | jsonb | yes |  | `'{}'::jsonb` | `((jsonb_typeof(evidence) = 'object'::text))` | JSON object with the rest of the replay evidence: serverSettings, statements (sql, bindings, notes, valuesDigest), workload statistics |
 | `scenario_version_id` | bigint |  | FK → scenario_version(id, recommendation_id) |  |  | Stored scenario the job ran (ADR 0042); NULL for a job with the defaults |
+| `workload_period` | character varying(3) |  |  |  | `(((workload_period)::text = ANY ((ARRAY['24h'::character varying, '7d'::character varying, '30d'::character varying])::text[])))` | Period before the start whose recorded executions are replayed (ADR 0084); NULL = all, for older jobs |
 
 Table constraints:
 - `verification_run_check`: `CHECK (((started_at IS NULL) OR (started_at >= requested_at)))`
