@@ -20,6 +20,7 @@ export const V = {
   V15: 'Use at least 7 characters with a Latin letter and a symbol.',
   V16: (name: string) =>
     `There is no file named ${name} in the folder for database copies. Copy the file there first.`,
+  V17: 'No active account has this e-mail address. The person must sign up first.',
 } as const;
 
 export const ERR = {
@@ -83,17 +84,19 @@ export const S = {
     `First queries received: ${queries} queries from ${endpoints} endpoints. Values inside queries are hidden.`,
   S04: 'Suggestion accepted. Apply the change in your code or a migration.',
   S05: 'Suggestion rejected. The reason is saved in the history.',
+  S06: 'Member added.',
+  S07: 'Member removed.',
 } as const;
 
 export const E = {
   E01: 'No projects yet. Register a project to connect your first application.',
-  E02: 'You are not in any project yet. Ask an administrator to add you.',
   E03: 'No queries collected yet. Connect your application to start.',
   E04: 'No problems match these filters.',
   E05: 'No problems found in the queries of the selected period.',
   E06: 'No suggestions yet. Suggestions appear when problems are found.',
   E07: 'No verifications yet. Start one from a suggestion.',
   E08: 'No database copies. Suggestions cannot be tested without one.',
+  E09: 'No members yet.',
 } as const;
 
 export const C = {
@@ -120,6 +123,11 @@ export const C = {
   C05: {
     text: 'Deactivate this user? They cannot sign in, and their history is kept.',
     confirm: 'Deactivate',
+    cancel: 'Cancel',
+  },
+  C06: {
+    text: (name: string) => `Remove ${name}? They no longer see this project.`,
+    confirm: 'Remove',
     cancel: 'Cancel',
   },
 } as const;

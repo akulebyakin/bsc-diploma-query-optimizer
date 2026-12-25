@@ -72,7 +72,7 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
     expect(screen.queryByText(I.I04)).not.toBeInTheDocument();
   });
 
-  it('hides "Create new key" from roles other than administrator', async () => {
+  it('hides "Create new key" from members who do not own the project', async () => {
     renderApp('/projects/1/settings/connection', { as: 'tech.lead@example.org' });
     await screen.findByRole('link', { name: 'Open problems' });
     expect(screen.queryByRole('button', { name: 'Create new key' })).not.toBeInTheDocument();

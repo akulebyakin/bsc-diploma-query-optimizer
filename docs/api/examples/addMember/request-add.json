@@ -1,0 +1,6 @@
+{
+  "summary" : "The e-mail of an existing account",
+  "value" : {
+    "email" : "dina.dba@example.org"
+  }
+}

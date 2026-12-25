@@ -182,9 +182,11 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | "Verify" and "Verify again" buttons | - | yes | yes | yes | hidden unless also Developer |
 | "Cancel verification" | - | own verifications | any | own | - |
 | Decision panel: "Accept", "Reject", "Reopen decision" | - | hidden; status shown | yes | hidden | hidden |
-| Project settings > Connection (setup steps) | - | view, key hidden | view, key hidden | view, key hidden | yes, "Create new key" |
+| Projects on SCR-02 and everything in them (ADR 0073) | - | own and member | own and member | own and member | all |
+| Project settings > Connection (setup steps) | - | view, key hidden; own project: "Create new key" | as Developer | as Developer | yes, "Create new key" |
+| Project settings > Members (ADR 0073) | - | view; own project: "Add member", "Remove" | as Developer | as Developer | yes |
 | Project settings > Database copies | - | view | view | yes, "Add database copy" | view |
-| "Register project" on SCR-02 | - | hidden | hidden | hidden | yes |
+| "Register project" on SCR-02 | - | yes | yes | yes | yes |
 | Administration (sidebar item and pages) | - | hidden | hidden | hidden | yes |
 | "Explain with AI assistant", the hint on SCR-05 and the chat panel (only if the assistant is turned on, ADR 0046, ADR 0051) | - | yes | yes | yes | yes |
 
@@ -202,7 +204,7 @@ request without the role gets SCR-14 "Access denied" (US7.2).
 |---|---|---|
 | Guest (not signed in) | Only SCR-01; any other address redirects to SCR-01 and returns to it after sign-in | All |
 | Signed in | Sidebar, project switcher, account menu (masked name, roles, "Sign out") | All except SCR-01 |
-| No project yet | SCR-02 with an empty state: Administrator sees "Register project", others see "Ask an administrator to add you to a project" (E-02) | SCR-02 |
+| No project yet | SCR-02 with the empty state E-01 and "Register project" | SCR-02 |
 | Loading | Skeleton rows that keep the layout, shown after 300 ms; buttons that started the action show a spinner and are disabled | Lists, details |
 | Empty | Short reason and one next action (section 7) | Lists |
 | Filled | Data | All |
@@ -331,7 +333,7 @@ all states; the others are drawn in their filled and empty states.
 | ID | Screen | Section | Roles | Scenario steps | Stories | Key |
 |---|---|---|---|---|---|---|
 | SCR-01 | Sign in | - | Guest | SC1.1 | US7.2, NFR5 | yes |
-| SCR-02 | Projects | Project switcher > All projects | All; register: Administrator | SC1.2 | US7.1 | - |
+| SCR-02 | Projects | Project switcher > All projects | All | SC1.2 | US7.1 | - |
 | SCR-03 | Register project (dialog, two states: form, access key) | SCR-02 | Administrator | SC1.3, SC1.4 | US7.1 | yes |
 | SCR-04 | Project settings > Connection | Project settings | All; new key: Administrator | SC1.5-SC1.7 | US1.1, US1.4 | yes |
 | SCR-05 | Problems | Problems | Signed in | SC2.1 | US5.1, US2.4 | yes |
@@ -346,6 +348,7 @@ all states; the others are drawn in their filled and empty states.
 | SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
 | SCR-15 | Live view (planned, US6.1 Should) | Problems (tab) | Signed in | - | US6.1 | - |
 | SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
+| SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
 
 Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
 tablets, bottom tab bar on phones, D23), the project switcher and the account menu; page header with breadcrumbs, title (one `h1`) and the main action on the right.
@@ -384,8 +387,8 @@ the page says "Forgot your password? Ask your administrator." (D12).
 *Figure 5.3. SCR-01 Sign in, error ERR-01. [Figma frame](https://www.figma.com/design/UJrrlZOtzOHSes5kJs2CeV/Query-Optimizer-UX?node-id=33-8290).*
 
 ### 5.3 SCR-03 Register project (dialog)
-**State "form":** title "Register project"; field "Project name" with hint "Shown to everyone in the team. Up to
-100 characters." and counter "12 / 100" (read with the field; announced only at the limit); buttons "Cancel" and "Register" (primary).
+**State "form":** title "Register project"; field "Project name" with hint "Shown to the members of the project. Up
+to 100 characters." and counter "12 / 100" (read with the field; announced only at the limit); buttons "Cancel" and "Register" (primary).
 - Validation: V-04 (empty or spaces only), V-05 (more than 100 characters: typing is not blocked, the counter turns red and the message appears, so pasted text is not cut silently), ERR-03 (name already used, checked by the server, without regard to letter case).
 - "Register": button shows a spinner and is disabled until the response, so a double click cannot create two projects.
 
@@ -640,13 +643,14 @@ Dialogs:
 ### 5.10 Other screens (short)
 | Screen | Content | Empty |
 |---|---|---|
-| SCR-02 Projects | Name, Queries in the last 24 hours, Open problems, Registered; row → SCR-05 | E-01 (Administrator), E-02 |
+| SCR-02 Projects | Name, Queries in the last 24 hours, Open problems, Registered; row → SCR-05 | E-01 |
 | SCR-10 Suggestions | filters Status, Kind, Verdict; columns Suggestion, Problem ("and N more" for a shared index, ADR 0034), Kind, Status, Verdict, Speedup, Last tested; row → SCR-09 (tested) or SCR-06 | E-06 |
 | SCR-11 Verifications | Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration; running → SCR-08, finished → SCR-09 | E-07 |
 | Project report (ADR 0045) | period 24 h / 7 d / 30 d; totals of problems, suggestions, verdicts; tables of the period; "Download CSV" (column `section`), "Print"; lists cut at 200 items and the page says so | - |
 | SCR-12 Database copies | File, PostgreSQL version, Size, Registered, Registered by; DBA "Add database copy" (file chosen from the folder, typed when the list is empty; version, size, SHA-256 filled by the platform; O3, ADR 0010); V-12, V-16, ERR-14, ERR-15; no folder → I-10 | E-08 |
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
+| SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
 **Figma frames**
@@ -679,6 +683,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-14 | SCR-13 Roles | At least one | "Select at least one role." |
 | V-15 | SCR-13 Temporary password | At least 7 characters, a Latin letter and a symbol | "Use at least 7 characters with a Latin letter and a symbol." |
 | V-16 | SCR-12 File name | File exists in the folder for database copies | "There is no file named {name} in the folder for database copies. Copy the file there first." |
+| V-17 | SCR-17 E-mail | An active account has it | "No active account has this e-mail address. The person must sign up first." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
 
@@ -732,19 +737,22 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | S-03 | SCR-04 | "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." |
 | S-04 | SCR-09 toast | "Suggestion accepted. Apply the change in your code or a migration." |
 | S-05 | SCR-09 toast | "Suggestion rejected. The reason is saved in the history." |
-| E-01 | SCR-02 (Administrator) | "No projects yet. Register a project to connect your first application." + "Register project" |
-| E-02 | SCR-02 (others) | "You are not in any project yet. Ask an administrator to add you." |
+| S-06 | SCR-17 toast | "Member added." |
+| S-07 | SCR-17 toast | "Member removed." |
+| E-01 | SCR-02 | "No projects yet. Register a project to connect your first application." + "Register project" |
 | E-03 | SCR-05 | "No queries collected yet. Connect your application to start." + "Open connection steps" |
 | E-04 | SCR-05 | "No problems match these filters." + "Clear filters" |
 | E-05 | SCR-05 | "No problems found in the queries of the selected period." |
 | E-06 | SCR-10 | "No suggestions yet. Suggestions appear when problems are found." |
 | E-07 | SCR-11 | "No verifications yet. Start one from a suggestion." + "Go to suggestions" |
 | E-08 | SCR-12 | "No database copies. Suggestions cannot be tested without one." + DBA: "Add database copy" |
+| E-09 | SCR-17 | "No members yet." |
 | C-01 | SCR-03 | "Close without copying the key? You will need to create a new key, and the application will need the new one." "Go back" / "Close anyway" |
 | C-02 | SCR-04 | "Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings." "Create new key" (danger) / "Cancel" |
 | C-03 | SCR-08 | "Cancel this verification? Measurements made so far are discarded." "Cancel verification" (danger) / "Keep running" |
 | C-04 | SCR-09 | "Reopen the decision? The suggestion returns to Tested (or Not tested) and can be decided again. The history keeps the old decision." "Reopen" / "Cancel" |
 | C-05 | SCR-13 | "Deactivate this user? They cannot sign in, and their history is kept." "Deactivate" (danger) / "Cancel" |
+| C-06 | SCR-17 | "Remove {name}? They no longer see this project." "Remove" (danger) / "Cancel" |
 
 ## 6. Visual style and component library
 
@@ -1163,7 +1171,7 @@ Problems found and changes made:
 | O3 | How does a `pg_dump` file reach the platform: browser upload or a path on the platform server? | Decided (owner, 23 Nov 2026, issue #62): path in a configured folder on the platform server (ADR 0010); upload later |
 | O4 | Sign-in page with a session instead of HTTP Basic (ADR 0007 MVP) | Form sign-in with users of `docs/database` (#44); decided: ADR 0009 (accepted 2026-11-23) |
 | O5 | Upper limit of runs per variant | 50 (keeps a verification within the NFR2 time budget on the reference machine; to be checked) |
-| O6 | DevOps engineer has no own role in the database | Use Administrator for project registration (as UC2); add a role only if the pilot needs it |
+| O6 | DevOps engineer has no own role in the database | Every role registers projects (ADR 0073); add a role only if the pilot needs it |
 
 ## 11. Traceability
 | Story | Scenario steps | Screens | Messages |

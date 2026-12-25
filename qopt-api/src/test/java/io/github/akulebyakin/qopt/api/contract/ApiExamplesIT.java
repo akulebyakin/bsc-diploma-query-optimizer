@@ -86,8 +86,11 @@ class ApiExamplesIT extends AbstractApiIT {
 
     @BeforeAll
     static void demoData() {
-        ApiDatabase.shiftTimesToAnchor(ANCHOR);
         JdbcTemplate db = ApiDatabase.adminJdbc();
+        // the members of the examples instead of everybody (ApiDatabase); orders-service has none but its owner
+        db.update("DELETE FROM project_member m USING user_account u WHERE u.id = m.user_id AND (u.email NOT IN "
+                + "('timur.lead@example.org', 'dina.dba@example.org', 'Denis.Dev@Example.org'))");
+        ApiDatabase.shiftTimesToAnchor(ANCHOR);
         admin = id(db, "SELECT id FROM user_account WHERE email = 'olga.admin@example.org'");
         lead = id(db, "SELECT id FROM user_account WHERE email = 'timur.lead@example.org'");
         dba = id(db, "SELECT id FROM user_account WHERE email = 'dina.dba@example.org'");
@@ -122,7 +125,7 @@ class ApiExamplesIT extends AbstractApiIT {
     @Test
     @Order(2)
     void projects() throws Exception {
-        capture("listProjects", "200", "200-projects", "Demo projects; every user with a role sees all of them",
+        capture("listProjects", "200", "200-projects", "The projects the caller is a member of; canManage only for the own ones",
                 get("/api/v1/projects").with(asDeveloper()));
         capture("getProject", "200", "200-project", "The PetClinic demo project",
                 get("/api/v1/projects/" + petclinic).with(asDeveloper()));
@@ -229,10 +232,33 @@ class ApiExamplesIT extends AbstractApiIT {
     void accessKeyAndAnalysis() throws Exception {
         capture("createAccessKey", "201", "201-new-key", "The old key stops working; the new one is shown once",
                 post("/api/v1/projects/" + empty + "/access-key").with(asAdmin()).with(SignedIn.csrfToken()));
-        capture("createAccessKey", "403", "403-role-missing", "Only an administrator may replace a key",
+        capture("createAccessKey", "403", "403-not-the-owner", "A member who is neither the owner nor an administrator",
                 post("/api/v1/projects/" + empty + "/access-key").with(asDeveloper()).with(SignedIn.csrfToken()));
+        members();
         capture("startAnalysis", "202", "202-requested", "Accepted; poll the latest analysis",
                 post("/api/v1/projects/" + petclinic + "/analyses").with(asAdmin()).with(SignedIn.csrfToken()));
+    }
+
+    /** Members of the project without data (ADR 0073). */
+    private void members() throws Exception {
+        db.update("DELETE FROM project_member WHERE project_id = ? AND user_id <> ?", empty, developer);
+        String body = request("addMember", "request-add", "The e-mail of an existing account",
+                Map.of("email", "dina.dba@example.org"));
+        capture("addMember", "201", "201-added", "Added; name and e-mail are masked",
+                post("/api/v1/projects/" + empty + "/members").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body));
+        capture("addMember", "422", "422-no-such-account", "No active account has this e-mail",
+                post("/api/v1/projects/" + empty + "/members").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"nobody@example.org\"}"));
+        capture("addMember", "403", "403-not-the-owner", "A member who is neither the owner nor an administrator",
+                post("/api/v1/projects/" + empty + "/members").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body));
+        capture("listMembers", "200", "200-members", "The owner first; the own row is not masked",
+                get("/api/v1/projects/" + empty + "/members").with(asDeveloper()));
+        capture("removeMember", "204", null, null,
+                delete("/api/v1/projects/" + empty + "/members/" + dba).with(asAdmin()).with(SignedIn.csrfToken()));
+        capture("removeMember", "404", "404-not-a-member", "The owner is not a member and cannot be removed",
+                delete("/api/v1/projects/" + empty + "/members/" + admin).with(asAdmin()).with(SignedIn.csrfToken()));
     }
 
     @Test

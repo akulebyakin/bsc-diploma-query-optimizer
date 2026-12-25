@@ -15,7 +15,7 @@ End-to-end test: `qopt-web/e2e/sc1-connect-application.spec.ts`.
 | Step | Route or element | What the application does |
 |---|---|---|
 | SC1.1 | `/sign-in` | Form sign-in; returns to the address asked for or to Problems |
-| SC1.2 | Project switcher > All projects -> `/projects` | Projects table; "Register project" only for Administrators |
+| SC1.2 | Project switcher > All projects -> `/projects` | Projects table; own projects and those the user is a member of; "Register project" |
 | SC1.3 | Dialog "Register project" | V-04, V-05 (live counter, typing not blocked), ERR-03 under the field; button spinner prevents double submit |
 | SC1.4 | Dialog state "Project registered" | Key shown once, "Copy" -> S-01 and "Copied" for 2 s, ERR-04 if the clipboard is blocked; closing without copying asks C-01 |
 | SC1.5-SC1.6 | `/projects/:id/settings/connection` | Steps 1-3 with Maven snippet for Boot 3 or 4, masked key; "Waiting for the first queries... 0:42", checked every 5 s; checklist I-04 after 60 s |

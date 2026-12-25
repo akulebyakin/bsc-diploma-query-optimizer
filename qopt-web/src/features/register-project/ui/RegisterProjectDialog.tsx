@@ -124,7 +124,7 @@ export function RegisterProjectDialog({ open, onClose }: Props) {
             {failure ? <Banner tone="error">{failure}</Banner> : null}
             <TextField
               label="Project name"
-              hint="Shown to everyone in the team. Up to 100 characters."
+              hint="Shown to the members of the project. Up to 100 characters."
               counterMax={PROJECT_NAME_MAX}
               counterValue={length}
               error={errors.name?.message}

@@ -6,6 +6,7 @@
  */
 import { delay, http, HttpResponse, type DefaultBodyType } from 'msw';
 import type {
+  AddMemberRequest,
   AddUserRequest,
   AgentKey,
   CreateAgentKeyRequest,
@@ -21,6 +22,7 @@ import type {
   LiveIngest,
   ProblemDetail,
   ProblemSummary,
+  ProjectMember,
   Role,
   StartVerificationRequest,
   CreateScenarioRequest,
@@ -105,7 +107,32 @@ function currentUser(): MockUser | undefined {
 }
 
 function toCurrentUser(u: MockUser): CurrentUser {
-  return { id: u.id, displayName: u.displayName, email: u.email, roles: u.roles, lastProjectId: 1 };
+  return {
+    id: u.id,
+    displayName: u.displayName,
+    email: u.email,
+    roles: u.roles,
+    lastProjectId: projectsOf(u)[0]?.id ?? null,
+  };
+}
+
+/** The projects a user may open: own ones, those they are a member of, and all for an administrator (ADR 0073). */
+function projectsOf(u: MockUser): MockProject[] {
+  return db.projects.filter((p) => canManage(p, u) || p.members.some((m) => m.userId === u.id));
+}
+
+function canManage(p: MockProject, u: MockUser): boolean {
+  return p.ownerId === u.id || u.roles.includes('ADMINISTRATOR');
+}
+
+/** The project with this id if the user may open it; unknown and foreign ids look the same (404). */
+function openProject(u: MockUser, id: unknown): MockProject | undefined {
+  return projectsOf(u).find((p) => p.id === Number(id));
+}
+
+/** A problem, suggestion or verification if the user may open its project. */
+function ofOpenProject<T extends { projectId: number }>(u: MockUser, part: T | undefined): T | undefined {
+  return part && openProject(u, part.projectId) ? part : undefined;
 }
 
 type Guard = { user: MockUser; error?: undefined } | { user?: undefined; error: Response };
@@ -402,10 +429,37 @@ function connectionOf(p: MockProject): {
   return { state, lastSeenAt, lastDataAt };
 }
 
-function summaryOf(p: MockProject) {
+function summaryOf(p: MockProject, viewer: MockUser) {
   const { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot } = p;
   const { state, lastDataAt } = connectionOf(p);
-  return { id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot, connection: state, lastDataAt };
+  return {
+    id,
+    name,
+    queriesLast24h,
+    openProblems,
+    registeredAt,
+    hasSnapshot,
+    connection: state,
+    lastDataAt,
+    canManage: canManage(p, viewer),
+  };
+}
+
+function membersOf(p: MockProject, viewer: MockUser): ProjectMember[] {
+  return [{ userId: p.ownerId, addedAt: p.registeredAt }, ...p.members].flatMap(({ userId, addedAt }) => {
+    const u = db.users.find((x) => x.id === userId);
+    if (!u) return [];
+    const own = u.id === viewer.id;
+    return [
+      {
+        userId,
+        displayName: own ? u.fullName : u.displayName,
+        email: own ? u.email : maskEmail(u.email),
+        owner: userId === p.ownerId,
+        addedAt,
+      },
+    ];
+  });
 }
 
 function toAgentKey(key: AgentKey & { userId: number }): AgentKey {
@@ -470,7 +524,7 @@ export const handlers = [
     if (g.error) return g.error;
     const body = (await readJson(request)) as Partial<CreateAgentKeyRequest> | undefined;
     const name = body?.name?.trim() ?? '';
-    const project = db.projects.find((p) => p.id === body?.projectId);
+    const project = openProject(g.user, body?.projectId);
     const fieldErrors = [
       ...(name && name.length <= 100 ? [] : [{ field: 'name', code: name ? 'FORMAT' : 'REQUIRED' } as const]),
       ...(project ? [] : [{ field: 'projectId', code: 'OUT_OF_RANGE' } as const]),
@@ -516,11 +570,11 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    return HttpResponse.json(db.projects.map(summaryOf));
+    return HttpResponse.json(projectsOf(g.user).map((p) => summaryOf(p, g.user)));
   }),
   http.post(api('/projects'), async ({ request }) => {
     await latency();
-    const g = requireUser('ADMINISTRATOR');
+    const g = requireUser();
     if (g.error) return g.error;
     const name = ((await request.json()) as { name?: string }).name?.trim() ?? '';
     if (!name)
@@ -538,6 +592,8 @@ export const handlers = [
     const created: MockProject = {
       id,
       name,
+      ownerId: g.user.id,
+      members: [],
       queriesLast24h: 0,
       openProblems: 0,
       registeredAt: new Date().toISOString(),
@@ -560,7 +616,7 @@ export const handlers = [
     db.connectionPolls[id] = 0;
     return HttpResponse.json(
       {
-        project: summaryOf(created),
+        project: summaryOf(created, g.user),
         accessKey: key,
         settings: [
           'qopt.enabled=true',
@@ -576,15 +632,15 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
-    return HttpResponse.json(summaryOf(p));
+    return HttpResponse.json(summaryOf(p, g.user));
   }),
   http.get(api('/projects/:projectId/connection'), async ({ params }) => {
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     if (p.id in db.connectionPolls) {
       const polls = (db.connectionPolls[p.id] ?? 0) + 1;
@@ -617,7 +673,7 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     return HttpResponse.json(liveIngestOf(p));
   }),
@@ -625,7 +681,7 @@ export const handlers = [
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {
     const g = requireUser();
     if (g.error) return g.error;
-    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     const snapshot = liveIngestOf(p);
     const body = new ReadableStream<Uint8Array>({
@@ -643,10 +699,11 @@ export const handlers = [
   }),
   http.post(api('/projects/:projectId/access-key'), async ({ params }) => {
     await latency();
-    const g = requireUser('ADMINISTRATOR');
+    const g = requireUser();
     if (g.error) return g.error;
-    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
     const key = `qopt_${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) =>
       b.toString(36).padStart(2, '0'),
     )
@@ -659,7 +716,7 @@ export const handlers = [
     });
     return HttpResponse.json(
       {
-        project: summaryOf(p),
+        project: summaryOf(p, g.user),
         accessKey: key,
         settings: [
           'qopt.enabled=true',
@@ -671,12 +728,52 @@ export const handlers = [
       { status: 201 },
     );
   }),
+  http.get(api('/projects/:projectId/members'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json(membersOf(p, g.user));
+  }),
+  http.post(api('/projects/:projectId/members'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
+    const email = ((await readJson(request)) as Partial<AddMemberRequest> | undefined)?.email?.trim() ?? '';
+    const user = db.users.find((u) => u.active && u.email.toLowerCase() === email.toLowerCase());
+    if (!user)
+      return problem(422, {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'email', code: email ? 'FORMAT' : 'REQUIRED' }],
+      });
+    if (user.id !== p.ownerId && !p.members.some((m) => m.userId === user.id))
+      p.members.push({ userId: user.id, addedAt: new Date().toISOString() });
+    return HttpResponse.json(
+      membersOf(p, g.user).find((m) => m.userId === user.id),
+      { status: 201 },
+    );
+  }),
+  http.delete(api('/projects/:projectId/members/:userId'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
+    const left = p.members.filter((m) => m.userId !== Number(params.userId));
+    if (left.length === p.members.length) return problem(404, { code: 'NOT_FOUND' });
+    p.members = left;
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get(api('/projects/:projectId/endpoints'), async ({ params }) => {
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    if (!db.projects.some((x) => x.id === Number(params.projectId)))
-      return problem(404, { code: 'NOT_FOUND' });
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     return HttpResponse.json(endpointsByProject[Number(params.projectId)] ?? []);
   }),
 
@@ -685,7 +782,7 @@ export const handlers = [
     await latency();
     const g = requireUser('ADMINISTRATOR');
     if (g.error) return g.error;
-    const p = db.projects.find((x) => x.id === Number(params.projectId));
+    const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     const requestedAt = new Date().toISOString();
     // The worker would run the detectors asynchronously; the mock records a finished run at once. Its counts are
@@ -709,7 +806,7 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const run = db.analyses[Number(params.projectId)];
+    const run = ofOpenProject(g.user, db.analyses[Number(params.projectId)]);
     return run ? HttpResponse.json(run) : problem(404, { code: 'NOT_FOUND' });
   }),
 
@@ -721,7 +818,7 @@ export const handlers = [
     if (sessionStorage.getItem(FAIL_KEY) === 'problems')
       return problem(500, { code: 'INTERNAL', reference: '7F3A-21C9' });
     const projectId = Number(params.projectId);
-    const p = db.projects.find((x) => x.id === projectId);
+    const p = openProject(g.user, projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     const url = new URL(request.url);
     const raw = url.searchParams.get('period') ?? '24h';
@@ -773,7 +870,10 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const p = db.problems.find((x) => x.id === Number(params.problemId));
+    const p = ofOpenProject(
+      g.user,
+      db.problems.find((x) => x.id === Number(params.problemId)),
+    );
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     const suggestions = db.suggestions
       .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
@@ -795,6 +895,7 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const list = db.suggestions
       .filter((s) => s.projectId === Number(params.projectId))
       .map((s) => toSuggestion(s.id))
@@ -808,14 +909,21 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const s = toSuggestion(Number(params.suggestionId));
+    const row = ofOpenProject(
+      g.user,
+      db.suggestions.find((x) => x.id === Number(params.suggestionId)),
+    );
+    const s = row && toSuggestion(row.id);
     return s ? HttpResponse.json(s) : problem(404, { code: 'NOT_FOUND' });
   }),
   http.post(api('/suggestions/:suggestionId/decision'), async ({ params, request }) => {
     await latency();
     const g = requireUser('TECH_LEAD');
     if (g.error) return g.error;
-    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    const s = ofOpenProject(
+      g.user,
+      db.suggestions.find((x) => x.id === Number(params.suggestionId)),
+    );
     if (!s) return problem(404, { code: 'NOT_FOUND' });
     const body = (await request.json()) as DecisionRequest;
     if (body.expectedStatus !== s.status) {
@@ -869,7 +977,10 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    const s = ofOpenProject(
+      g.user,
+      db.suggestions.find((x) => x.id === Number(params.suggestionId)),
+    );
     if (!s) return problem(404, { code: 'NOT_FOUND' });
     const pr = db.problems.find((p) => p.id === s.problemId);
     const endpoint = pr?.endpoint ?? 'the application';
@@ -890,7 +1001,10 @@ export const handlers = [
     await latency();
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
     if (g.error) return g.error;
-    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    const s = ofOpenProject(
+      g.user,
+      db.suggestions.find((x) => x.id === Number(params.suggestionId)),
+    );
     if (!s) return problem(404, { code: 'NOT_FOUND' });
     if (s.changesData) return problem(422, { code: 'STATEMENT_CHANGES_DATA' });
     const body = (await request.json()) as StartVerificationRequest;
@@ -944,7 +1058,10 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    const s = ofOpenProject(
+      g.user,
+      db.suggestions.find((x) => x.id === Number(params.suggestionId)),
+    );
     if (!s) return problem(404, { code: 'NOT_FOUND' });
     const done = lastFinished(s.id);
     return HttpResponse.json({
@@ -957,7 +1074,10 @@ export const handlers = [
     await latency();
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
     if (g.error) return g.error;
-    const s = db.suggestions.find((x) => x.id === Number(params.suggestionId));
+    const s = ofOpenProject(
+      g.user,
+      db.suggestions.find((x) => x.id === Number(params.suggestionId)),
+    );
     if (!s) return problem(404, { code: 'NOT_FOUND' });
     const body = (await request.json()) as CreateScenarioRequest;
     const change = body.document.change as { kind?: string } | undefined;
@@ -986,6 +1106,7 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const list: VerificationSummary[] = db.verifications
       .filter((v) => v.projectId === Number(params.projectId))
       .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
@@ -1011,7 +1132,10 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const v = db.verifications.find((x) => x.id === Number(params.verificationId));
+    const v = ofOpenProject(
+      g.user,
+      db.verifications.find((x) => x.id === Number(params.verificationId)),
+    );
     if (!v) return problem(404, { code: 'NOT_FOUND' });
     advance(v);
     return HttpResponse.json(toVerification(v));
@@ -1020,7 +1144,10 @@ export const handlers = [
     await latency();
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
     if (g.error) return g.error;
-    const v = db.verifications.find((x) => x.id === Number(params.verificationId));
+    const v = ofOpenProject(
+      g.user,
+      db.verifications.find((x) => x.id === Number(params.verificationId)),
+    );
     if (!v) return problem(404, { code: 'NOT_FOUND' });
     const own = v.requestedBy === g.user.displayName;
     if (!own && !g.user.roles.includes('TECH_LEAD')) return problem(403, { code: 'FORBIDDEN' });
@@ -1046,7 +1173,10 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    const v = db.verifications.find((x) => x.id === Number(params.verificationId));
+    const v = ofOpenProject(
+      g.user,
+      db.verifications.find((x) => x.id === Number(params.verificationId)),
+    );
     const n = v ? resultNumbers[v.id] : undefined;
     const suggestion = v ? toSuggestion(v.suggestionId) : undefined;
     if (!v || v.status !== 'DONE' || !n || !suggestion || !v.verdict)
@@ -1090,8 +1220,7 @@ export const handlers = [
     await latency();
     const g = requireUser();
     if (g.error) return g.error;
-    if (!db.projects.some((x) => x.id === Number(params.projectId)))
-      return problem(404, { code: 'NOT_FOUND' });
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const items = db.snapshots[Number(params.projectId)] ?? [];
     // Files not added yet; the API sends them only to a user who may add one.
     const folder = ['petclinic-copy.dump', 'visits-copy.dump'].filter(
@@ -1109,7 +1238,7 @@ export const handlers = [
     const g = requireUser('DBA');
     if (g.error) return g.error;
     const projectId = Number(params.projectId);
-    if (!db.projects.some((x) => x.id === projectId)) return problem(404, { code: 'NOT_FOUND' });
+    if (!openProject(g.user, projectId)) return problem(404, { code: 'NOT_FOUND' });
     const fileName = ((await request.json()) as { fileName?: string }).fileName?.trim() ?? '';
     const list = db.snapshots[projectId] ?? [];
     if (!fileName)
@@ -1129,7 +1258,7 @@ export const handlers = [
       registeredBy: g.user.displayName,
     };
     db.snapshots[projectId] = [...list, snapshot];
-    const p = db.projects.find((x) => x.id === projectId);
+    const p = openProject(g.user, projectId);
     if (p) p.hasSnapshot = true;
     return HttpResponse.json(snapshot, { status: 201 });
   }),

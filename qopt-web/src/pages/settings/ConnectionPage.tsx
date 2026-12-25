@@ -10,7 +10,6 @@ import {
   useProject,
   useProjectId,
 } from '@/entities/project';
-import { can, useCurrentUser } from '@/entities/session';
 import { AccessKeyPanel } from '@/features/register-project';
 import type { ConnectionStatus, RegisteredProject } from '@/shared/api';
 import { C, I, S } from '@/shared/config/messages';
@@ -43,7 +42,6 @@ const maven = (line: 3 | 4) => `<dependency>
 /** SCR-04 Project settings > Connection: setup steps and "first queries received" (SC1.5-SC1.7). */
 export function ConnectionPage() {
   const projectId = useProjectId();
-  const user = useCurrentUser();
   const project = useProject(projectId);
   const connection = useConnection(projectId);
   const createKey = useCreateAccessKey(projectId);
@@ -136,7 +134,7 @@ export function ConnectionPage() {
               Key ending in <code>{connection.data?.tokenHint ?? '????'}</code>
               {connection.data ? `, created ${formatDate(connection.data.tokenCreatedAt)}` : null}
             </p>
-            {can(user, 'createAccessKey') ? (
+            {project.data?.canManage ? (
               <Button
                 variant="secondary"
                 className={styles.dangerText}

@@ -24,8 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Projects (US7.1, SCR-02 to SCR-04), ported from {@code qopt-platform}'s {@code ProjectService}: list, registration
- * with a key shown once, connection status and key replacement. Every project is visible to every signed-in user (the
- * platform has no project membership). Log lines carry ids only, never keys.
+ * with a key shown once, connection status and key replacement. Who may open a project is {@link ProjectAccess}: the list
+ * holds only the caller's projects, and the other operations are checked before the controller (ADR 0073). Log lines
+ * carry ids only, never keys.
  */
 @Service
 @EnableConfigurationProperties(ProjectProperties.class)
@@ -37,24 +38,26 @@ public class ProjectService {
     private static final Logger log = LoggerFactory.getLogger(ProjectService.class);
 
     private final ProjectRepository projects;
+    private final ProjectAccess access;
     private final CurrentUser currentUser;
     private final EventPublisher events;
     private final ProjectProperties properties;
     private final Clock clock;
 
-    public ProjectService(ProjectRepository projects, CurrentUser currentUser, EventPublisher events,
-            ProjectProperties properties, Clock clock) {
+    public ProjectService(ProjectRepository projects, ProjectAccess access, CurrentUser currentUser,
+            EventPublisher events, ProjectProperties properties, Clock clock) {
         this.projects = projects;
+        this.access = access;
         this.currentUser = currentUser;
         this.events = events;
         this.properties = properties;
         this.clock = clock;
     }
 
-    /** All projects with their list figures (operation {@code listProjects}), one statement. */
+    /** The projects the caller may open with their list figures (operation {@code listProjects}), one statement. */
     @Transactional(readOnly = true)
     public List<ProjectView> listProjects() {
-        return projects.overview().stream().map(this::toView).toList();
+        return projects.overview(access.userId(), currentUser.opensEveryProject()).stream().map(this::toView).toList();
     }
 
     /**
@@ -64,7 +67,7 @@ public class ProjectService {
      */
     @Transactional(readOnly = true)
     public ProjectView getProject(long projectId) {
-        return projects.overview(projectId).map(this::toView).orElseThrow(() -> notFound(projectId));
+        return projects.overviewOf(projectId, access.userId()).map(this::toView).orElseThrow(() -> notFound(projectId));
     }
 
     /**
@@ -80,7 +83,7 @@ public class ProjectService {
     }
 
     /**
-     * Registers a project and returns its key once (operation {@code registerProject}).
+     * Registers a project of the caller, its owner, and returns the key once (operation {@code registerProject}).
      *
      * @param name 1 to 100 characters after stripping (validated by the request)
      * @throws ApiException {@code PROJECT_NAME_TAKEN} when the name is used in any letter case (ERR-03)
@@ -102,7 +105,7 @@ public class ProjectService {
         }
         log.info("Project {} registered", project.getId());
         ProjectView view = new ProjectView(project.getId(), project.getName(), project.getCreatedAt(), 0, 0, false,
-                ConnectionState.WAITING, null);
+                ConnectionState.WAITING, null, true);
         return new NewAccessKey(view, key, settings(key));
     }
 
@@ -126,10 +129,12 @@ public class ProjectService {
      * digest is replaced in this transaction and {@code ProjectKeyRotated} is published after the commit, so that
      * {@code qopt-ingest} evicts its cached digest.
      *
-     * @throws ApiException {@code NOT_FOUND} for an unknown id
+     * @throws ApiException {@code NOT_FOUND} for an unknown id, {@code FORBIDDEN} for a member who is neither the
+     *                      owner nor an administrator
      */
     @Transactional
     public NewAccessKey createAccessKey(long projectId) {
+        access.requireManager(projectId);
         ProjectEntity project = projects.findById(projectId).orElseThrow(() -> notFound(projectId));
         String key = ProjectKeys.generate();
         Instant now = clock.instant();
@@ -138,7 +143,7 @@ public class ProjectService {
         projects.flush();
         events.publishAfterCommit(ProjectKeyRotated.of(now, projectId));
         log.info("Access key of project {} replaced", projectId);
-        ProjectView view = projects.overview(projectId).map(this::toView)
+        ProjectView view = projects.overviewOf(projectId, access.userId()).map(this::toView)
                 .orElseThrow(() -> notFound(projectId));
         return new NewAccessKey(view, key, settings(key));
     }
@@ -152,7 +157,8 @@ public class ProjectService {
     private ProjectView toView(ProjectOverview overview) {
         return new ProjectView(overview.id(), overview.name(), overview.registeredAt(), overview.queriesLast24h(),
                 overview.openProblems(), overview.hasSnapshot(), ConnectionState.of(overview.lastSeenAt(),
-                        overview.lastDataAt(), overview.lastRejectedAt(), clock.instant()), overview.lastDataAt());
+                        overview.lastDataAt(), overview.lastRejectedAt(), clock.instant()), overview.lastDataAt(),
+                overview.owned() || currentUser.isAdministrator());
     }
 
     private static ApiException notFound(long projectId) {

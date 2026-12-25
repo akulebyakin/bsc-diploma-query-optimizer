@@ -1,5 +1,5 @@
 {
-  "summary" : "Demo projects; every user with a role sees all of them",
+  "summary" : "The projects the caller is a member of; canManage only for the own ones",
   "value" : [ {
     "id" : 3,
     "name" : "empty-project",
@@ -8,7 +8,8 @@
     "registeredAt" : "2026-11-27T18:25:23.461083Z",
     "hasSnapshot" : false,
     "connection" : "WAITING",
-    "lastDataAt" : null
+    "lastDataAt" : null,
+    "canManage" : false
   }, {
     "id" : 2,
     "name" : "orders-service",
@@ -17,7 +18,8 @@
     "registeredAt" : "2026-11-27T18:25:23.461083Z",
     "hasSnapshot" : true,
     "connection" : "SILENT",
-    "lastDataAt" : "2026-11-21T18:12:42.833252Z"
+    "lastDataAt" : "2026-11-21T18:12:42.833252Z",
+    "canManage" : false
   }, {
     "id" : 1,
     "name" : "petclinic-demo",
@@ -26,6 +28,7 @@
     "registeredAt" : "2026-11-27T18:25:23.461083Z",
     "hasSnapshot" : true,
     "connection" : "SILENT",
-    "lastDataAt" : "2026-11-20T19:17:42.833252Z"
+    "lastDataAt" : "2026-11-20T19:17:42.833252Z",
+    "canManage" : false
   } ]
 }

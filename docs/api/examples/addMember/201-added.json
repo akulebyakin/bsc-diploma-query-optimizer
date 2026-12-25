@@ -1,0 +1,10 @@
+{
+  "summary" : "Added; name and e-mail are masked",
+  "value" : {
+    "userId" : 3,
+    "displayName" : "D. B.",
+    "email" : "d***@example.org",
+    "owner" : false,
+    "addedAt" : "2026-12-24T15:58:36.359427Z"
+  }
+}

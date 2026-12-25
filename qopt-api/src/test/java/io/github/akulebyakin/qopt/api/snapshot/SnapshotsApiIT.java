@@ -174,10 +174,10 @@ class SnapshotsApiIT extends AbstractApiIT {
     void theListNeedsTheSameStatementsForOneAndForFiftyCopies() throws Exception {
         insertCopies(1);
         MockHttpServletRequestBuilder list = get(path(project)).with(SignedIn.as(developer, PlatformRole.DEVELOPER));
-        assertStatementCount(mvc, statements, list, 3).andExpect(jsonPath("$.items.length()").value(1));
+        assertStatementCount(mvc, statements, list, 4).andExpect(jsonPath("$.items.length()").value(1));
         long one = statements.count();
         insertCopies(49);
-        assertStatementCount(mvc, statements, list, 3).andExpect(jsonPath("$.items.length()").value(50));
+        assertStatementCount(mvc, statements, list, 4).andExpect(jsonPath("$.items.length()").value(50));
         assertThat(statements.count()).isEqualTo(one);
     }
 

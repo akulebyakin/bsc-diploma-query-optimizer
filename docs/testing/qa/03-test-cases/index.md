@@ -74,7 +74,7 @@ the `TC-<AREA>.md` files of this folder.
 | [TC-PRJ-02](TC-PRJ.md#tc-prj-02-a-blank-project-name-is-refused-v-04) | A blank project name is refused (V-04) | P2 | no | negative | EP | US7.1 | yes | - | PASS |
 | [TC-PRJ-03](TC-PRJ.md#tc-prj-03-project-name-length-at-the-boundary-100101) | Project name length at the boundary 100/101 | P2 | no | boundary | BVA | US7.1 | yes | - | PASS |
 | [TC-PRJ-04](TC-PRJ.md#tc-prj-04-a-name-that-differs-only-in-letter-case-is-taken-err-03) | A name that differs only in letter case is taken (ERR-03) | P3 | no | negative | EP | US7.1 | yes | - | PASS |
-| [TC-PRJ-05](TC-PRJ.md#tc-prj-05-only-an-administrator-may-register-a-project) | Only an administrator may register a project | P2 | no | negative | decision table | US7.2 | yes | - | PASS |
+| [TC-PRJ-05](TC-PRJ.md#tc-prj-05-a-project-is-open-to-its-members-only) | A project is open to its members only | P1 | no | negative | decision table | US7.2 | yes | - | PASS |
 | [TC-PRJ-06](TC-PRJ.md#tc-prj-06-a-rotated-access-key-is-refused-at-once-c-02) | A rotated access key is refused at once (C-02) | P1 | no | boundary | state transition | US7.1, NFR5 | yes | - | PASS |
 | [TC-SUG-01](TC-SUG.md#tc-sug-01-an-index-suggestion-is-a-create-index-statement-with-status-unverified) | An index suggestion is a CREATE INDEX statement with status UNVERIFIED | P2 | no | positive | EP | US3.1 | yes | PASS | PASS |
 | [TC-SUG-02](TC-SUG.md#tc-sug-02-prefix-search-gets-text_pattern_ops-a-leading-wildcard-gets-no-index-i-05) | Prefix search gets `text_pattern_ops`; a leading wildcard gets no index (I-05) | P2 | no | negative | EP | US3.1 | yes | PASS | PASS |

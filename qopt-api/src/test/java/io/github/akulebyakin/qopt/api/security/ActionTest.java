@@ -30,12 +30,13 @@ class ActionTest {
             Map.entry(Action.CANCEL_ANY_VERIFICATION, EnumSet.of(TECH_LEAD)),
             // Decision panel: hidden, yes, hidden, hidden
             Map.entry(Action.DECIDE, EnumSet.of(TECH_LEAD)),
-            // Connection: "Create new key" for the administrator only
-            Map.entry(Action.CREATE_ACCESS_KEY, EnumSet.of(ADMINISTRATOR)),
+            // Connection "Create new key" and Members: every role, of an own project (ADR 0073)
+            Map.entry(Action.MANAGE_PROJECT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // Database copies: "Add database copy" for the DBA only
             Map.entry(Action.ADD_SNAPSHOT, EnumSet.of(DBA)),
-            // "Register project" and Administration: administrator only
-            Map.entry(Action.REGISTER_PROJECT, EnumSet.of(ADMINISTRATOR)),
+            // "Register project": every role (ADR 0073)
+            Map.entry(Action.REGISTER_PROJECT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
+            // Administration: administrator only
             Map.entry(Action.MANAGE_USERS, EnumSet.of(ADMINISTRATOR)),
             // AI assistant (only if turned on): every role, like the views it explains (ADR 0046)
             Map.entry(Action.ASK_ASSISTANT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),

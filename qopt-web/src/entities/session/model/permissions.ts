@@ -9,7 +9,6 @@ export type Action =
   | 'cancelVerification'
   | 'decide'
   | 'registerProject'
-  | 'createAccessKey'
   | 'addSnapshot'
   | 'administer'
   | 'askAssistant';
@@ -17,8 +16,8 @@ export type Action =
 const rules: Record<Exclude<Action, 'cancelVerification'>, Role[]> = {
   verify: ['DEVELOPER', 'TECH_LEAD', 'DBA'],
   decide: ['TECH_LEAD'],
-  registerProject: ['ADMINISTRATOR'],
-  createAccessKey: ['ADMINISTRATOR'],
+  // Keys and members of a project belong to its owner: ProjectSummary.canManage (ADR 0073).
+  registerProject: ['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'],
   addSnapshot: ['DBA'],
   administer: ['ADMINISTRATOR'],
   // Only while the server has the assistant turned on (ADR 0046); every signed-in role may ask.

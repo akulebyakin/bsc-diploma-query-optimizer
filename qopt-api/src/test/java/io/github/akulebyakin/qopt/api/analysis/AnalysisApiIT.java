@@ -119,7 +119,7 @@ class AnalysisApiIT extends AbstractApiIT {
         long latest = fixtures.analysisRun(project, snapshot, Duration.ofHours(1), suggestion.problemId(), 1);
 
         assertStatementCount(mvc, statements, get("/api/v1/projects/{id}/analyses/latest", project)
-                .with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 2)
+                .with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 3)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(latest))
                 .andExpect(jsonPath("$.projectId").value(project))
@@ -134,7 +134,7 @@ class AnalysisApiIT extends AbstractApiIT {
         mvc.perform(get("/api/v1/projects/{id}/analyses/latest", project)
                         .with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
                 .andExpect(jsonPath("$.id").value(latest));
-        assertThat(statements.count()).as("served from the cache").isZero();
+        assertThat(statements.count()).as("cached; only the membership is read (ADR 0073)").isOne();
 
         KafkaRecords.send(Topics.ANALYSIS_COMPLETED, Long.toString(project),
                 json.writeValueAsString(AnalysisCompleted.of(Instant.now(), project, newer)));

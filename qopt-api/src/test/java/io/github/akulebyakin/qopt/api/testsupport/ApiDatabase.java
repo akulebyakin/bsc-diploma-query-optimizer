@@ -35,6 +35,9 @@ public final class ApiDatabase {
     /** Platform account of the experiment script client (role DEVELOPER), not linked to a Keycloak user yet. */
     public static final String SCRIPTS_ACCOUNT_EMAIL = "scripts@example.org";
 
+    /** Start of the e-mail of accounts that are members of no project unless a test adds them. */
+    static final String OUTSIDER = "outsider-";
+
     static final Path ROLES_SCRIPT = Path.of("..", "docs", "database", "sql", "01_roles.sql");
 
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.0")
@@ -54,11 +57,38 @@ public final class ApiDatabase {
         JdbcTemplate admin = adminJdbc();
         admin.update("INSERT INTO user_account (email, full_name) VALUES (?, 'Experiment Scripts')",
                 SCRIPTS_ACCOUNT_EMAIL);
+        everybodyIsAMemberExceptOutsiders(admin);
         admin.update("INSERT INTO user_role (user_id, role_code) SELECT id, 'DEVELOPER' FROM user_account "
                 + "WHERE email = ?", SCRIPTS_ACCOUNT_EMAIL);
     }
 
     private ApiDatabase() {
+    }
+
+    /**
+     * Membership (ADR 0073) is not the subject of most tests, so triggers of the test database make every account a
+     * member of every project, whichever is created first. Accounts whose e-mail starts with {@link #OUTSIDER} are left
+     * out: they see what a real account sees ({@code ProjectAccessIT}).
+     */
+    private static void everybodyIsAMemberExceptOutsiders(JdbcTemplate admin) {
+        admin.execute("""
+                CREATE FUNCTION test_everybody_is_a_member() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+                    SET search_path = public AS $$
+                BEGIN
+                    INSERT INTO project_member (project_id, user_id)
+                    SELECT p.id, u.id FROM project p CROSS JOIN user_account u
+                     WHERE u.email NOT LIKE '%1$s%%'
+                       AND CASE TG_TABLE_NAME WHEN 'project' THEN p.id ELSE u.id END = NEW.id
+                    ON CONFLICT DO NOTHING;
+                    RETURN NULL;
+                END $$;
+                CREATE TRIGGER test_everybody_is_a_member AFTER INSERT ON project
+                    FOR EACH ROW EXECUTE FUNCTION test_everybody_is_a_member();
+                CREATE TRIGGER test_everybody_is_a_member AFTER INSERT ON user_account
+                    FOR EACH ROW EXECUTE FUNCTION test_everybody_is_a_member();
+                INSERT INTO project_member (project_id, user_id)
+                SELECT p.id, u.id FROM project p CROSS JOIN user_account u ON CONFLICT DO NOTHING;
+                """.formatted(OUTSIDER));
     }
 
     /** JDBC URL of the platform database {@code qopt}. */

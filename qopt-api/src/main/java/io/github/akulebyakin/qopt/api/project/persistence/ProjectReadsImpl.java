@@ -32,6 +32,7 @@ class ProjectReadsImpl implements ProjectReads {
                      WHERE e.project_id = p.id AND e.started_at >= now() - interval '24 hours') AS queries,
                    (SELECT count(*) FROM problem pr WHERE pr.project_id = p.id AND pr.status = 'OPEN') AS open_problems,
                    EXISTS (SELECT 1 FROM database_snapshot s WHERE s.project_id = p.id) AS has_snapshot,
+                   coalesce(p.created_by_user_id = :user, false) AS owned,
             """ + CONTACT + """
               FROM project p
               LEFT JOIN collector_contact c ON c.project_id = p.id
@@ -53,14 +54,16 @@ class ProjectReadsImpl implements ProjectReads {
     private EntityManager entityManager;
 
     @Override
-    public List<ProjectOverview> overview() {
-        return overviewQuery(OVERVIEW + " ORDER BY lower(p.name), p.id").getResultList().stream()
+    public List<ProjectOverview> overview(long userId, boolean everyProject) {
+        return overviewQuery(OVERVIEW + " WHERE " + ProjectMembershipImpl.VISIBLE + " ORDER BY lower(p.name), p.id")
+                .setParameter("user", userId).setParameter("every", everyProject).getResultList().stream()
                 .map(ProjectReadsImpl::toOverview).toList();
     }
 
     @Override
-    public Optional<ProjectOverview> overview(long projectId) {
-        return overviewQuery(OVERVIEW + " WHERE p.id = :id").setParameter("id", projectId).getResultList().stream()
+    public Optional<ProjectOverview> overviewOf(long projectId, long userId) {
+        return overviewQuery(OVERVIEW + " WHERE p.id = :id")
+                .setParameter("id", projectId).setParameter("user", userId).getResultList().stream()
                 .map(ProjectReadsImpl::toOverview).findFirst();
     }
 
@@ -123,12 +126,13 @@ class ProjectReadsImpl implements ProjectReads {
                 .addScalar("has_snapshot", Boolean.class)
                 .addScalar("last_seen_at", Instant.class)
                 .addScalar("last_data_at", Instant.class)
-                .addScalar("last_rejected_at", Instant.class);
+                .addScalar("last_rejected_at", Instant.class)
+                .addScalar("owned", Boolean.class);
     }
 
     private static ProjectOverview toOverview(Object[] row) {
         return new ProjectOverview((Long) row[0], (String) row[1], (Instant) row[2], (Long) row[3], (Long) row[4],
-                (Boolean) row[5], (Instant) row[6], (Instant) row[7], (Instant) row[8]);
+                (Boolean) row[5], (Instant) row[6], (Instant) row[7], (Instant) row[8], (Boolean) row[9]);
     }
 
     /** {@code char(4)} is blank-padded by PostgreSQL only for shorter values; strip defensively. */

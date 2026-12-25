@@ -86,7 +86,7 @@ M = Must, S = Should, C = Could, W = Won't (this release). Source: Appendix A of
 
 ## E7 Administration
 **US7.1 (Must, NFR5).** As a DevOps engineer, I want to register a project and obtain an agent token, so that the agent sends data to the right project.
-- Given an authenticated administrator, when I register a project, then the platform issues a token; data sent with an invalid token are rejected with HTTP 401 and are not stored.
+- Given an authenticated user, when I register a project, then the platform issues a token; data sent with an invalid token are rejected with HTTP 401 and are not stored.
 
 **US7.2 (Should, NFR5).** As an administrator, I want roles (developer, tech lead, DBA, administrator), so that only permitted users can start verification or change settings.
 - A user without the required role receives HTTP 403 and the action is not executed.

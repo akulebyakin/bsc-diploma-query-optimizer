@@ -22,6 +22,7 @@ import io.github.akulebyakin.qopt.api.messaging.EventPublisher;
 import io.github.akulebyakin.qopt.api.project.persistence.ConnectionFacts;
 import io.github.akulebyakin.qopt.api.project.persistence.ProjectEntity;
 import io.github.akulebyakin.qopt.api.project.persistence.ProjectOverview;
+import io.github.akulebyakin.qopt.api.project.persistence.ProjectPart;
 import io.github.akulebyakin.qopt.api.project.persistence.ProjectRepository;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
@@ -39,7 +40,7 @@ class ProjectServiceTest {
     final ProjectRepository repository = mock(ProjectRepository.class);
     final CurrentUser currentUser = mock(CurrentUser.class);
     final EventPublisher events = mock(EventPublisher.class);
-    final ProjectService service = new ProjectService(repository, currentUser, events,
+    final ProjectService service = new ProjectService(repository, new ProjectAccess(repository, currentUser), currentUser, events,
             new ProjectProperties(" https://qopt.example.org "), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -55,7 +56,7 @@ class ProjectServiceTest {
         verify(repository).newProject(eq("Shop"), digest.capture(), hint.capture(), eq(NOW), eq(7L));
         assertThat(digest.getValue()).isEqualTo(ProjectKeys.sha256(key.accessKey()));
         assertThat(hint.getValue()).isEqualTo(ProjectKeys.hint(key.accessKey()));
-        assertThat(key.project()).isEqualTo(new ProjectView(3L, "Shop", NOW, 0, 0, false, ConnectionState.WAITING, null));
+        assertThat(key.project()).isEqualTo(new ProjectView(3L, "Shop", NOW, 0, 0, false, ConnectionState.WAITING, null, true));
         assertThat(key.settings()).containsExactly("qopt.enabled=true", "qopt.token=" + key.accessKey(),
                 "qopt.collector-url=https://qopt.example.org", "qopt.app-packages=<base package of your application>");
         assertThat(key.toString()).doesNotContain(key.accessKey());
@@ -89,7 +90,9 @@ class ProjectServiceTest {
         ProjectEntity project = entity(ProjectEntity.class, "id", 5L, "name", "Shop",
                 "tokenSha256", new byte[32], "tokenHint", "abcd", "tokenCreatedAt", NOW.minusSeconds(60));
         when(repository.findById(5L)).thenReturn(Optional.of(project));
-        when(repository.overview(5L)).thenReturn(Optional.of(new ProjectOverview(5L, "Shop", NOW, 12, 3, true, null, null, null)));
+        when(currentUser.id()).thenReturn(Optional.of(7L));
+        when(repository.access(ProjectPart.PROJECT, 5L, 7L, false)).thenReturn(Optional.of(true));
+        when(repository.overviewOf(5L, 7L)).thenReturn(Optional.of(new ProjectOverview(5L, "Shop", NOW, 12, 3, true, null, null, null, true)));
 
         NewAccessKey key = service.createAccessKey(5L);
 
@@ -104,13 +107,23 @@ class ProjectServiceTest {
             assertThat(rotated.projectId()).isEqualTo(5L);
             assertThat(rotated.occurredAt()).isEqualTo(NOW);
         });
-        assertThat(key.project()).isEqualTo(new ProjectView(5L, "Shop", NOW, 12, 3, true, ConnectionState.WAITING, null));
+        assertThat(key.project()).isEqualTo(new ProjectView(5L, "Shop", NOW, 12, 3, true, ConnectionState.WAITING, null, true));
+    }
+
+    @Test
+    void aMemberWhoIsNotTheOwnerGetsNoNewKey() {
+        when(currentUser.id()).thenReturn(Optional.of(8L));
+        when(repository.access(ProjectPart.PROJECT, 5L, 8L, false)).thenReturn(Optional.of(false));
+
+        assertThatThrownBy(() -> service.createAccessKey(5L)).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.FORBIDDEN));
+        verify(repository, never()).findById(any());
     }
 
     @Test
     void unknownProjectsAreNotFound() {
         when(repository.findById(9L)).thenReturn(Optional.empty());
-        when(repository.overview(9L)).thenReturn(Optional.empty());
+        when(repository.overviewOf(9L, -1L)).thenReturn(Optional.empty());
         when(repository.connection(9L)).thenReturn(Optional.empty());
         when(repository.existsById(9L)).thenReturn(false);
 
@@ -146,19 +159,20 @@ class ProjectServiceTest {
     @Test
     void listAndGetMapTheOverview() {
         Instant old = NOW.minusSeconds(3600);
-        ProjectOverview row = new ProjectOverview(1L, "A", NOW, 4, 1, false, old, old, null);
-        when(repository.overview()).thenReturn(List.of(row));
-        when(repository.overview(1L)).thenReturn(Optional.of(row));
+        ProjectOverview row = new ProjectOverview(1L, "A", NOW, 4, 1, false, old, old, null, false);
+        when(currentUser.id()).thenReturn(Optional.of(7L));
+        when(repository.overview(7L, false)).thenReturn(List.of(row));
+        when(repository.overviewOf(1L, 7L)).thenReturn(Optional.of(row));
         when(repository.existsById(1L)).thenReturn(true);
 
-        assertThat(service.listProjects()).containsExactly(new ProjectView(1L, "A", NOW, 4, 1, false, ConnectionState.SILENT, old));
+        assertThat(service.listProjects()).containsExactly(new ProjectView(1L, "A", NOW, 4, 1, false, ConnectionState.SILENT, old, false));
         assertThat(service.getProject(1L).name()).isEqualTo("A");
         service.requireExists(1L);
     }
 
     @Test
     void withoutACollectorUrlTheSettingsShowAPlaceholder() {
-        ProjectService unconfigured = new ProjectService(repository, currentUser, events, new ProjectProperties(""),
+        ProjectService unconfigured = new ProjectService(repository, new ProjectAccess(repository, currentUser), currentUser, events, new ProjectProperties(""),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(unconfigured.settings("k")).contains("qopt.collector-url=<platform address>");

@@ -50,9 +50,9 @@ a path or query parameter (`size`, `projectId`).
 |---|---|---|---|
 | `MALFORMED_REQUEST` | 400 | The body is not JSON at all | Fix the client's serialisation; do not retry unchanged ([example](../examples/registerProject/400-not-json.json)) |
 | `UNAUTHENTICATED` | 401 | Not signed in, session ended, or bearer token missing, expired or of another client | Browser: sign in again. Script: get a new token and retry once ([example](../examples/getProject/401-not-signed-in.json)) |
-| `FORBIDDEN` | 403 | Role missing, not the own verification, or CSRF token missing on POST/PATCH | Do not retry; request the role ([Authentication](../guides/authentication.md), section 5) ([example](../examples/createAccessKey/403-role-missing.json)) |
+| `FORBIDDEN` | 403 | Role missing, not the owner of the project, not the own verification, or CSRF token missing on POST/PATCH | Do not retry; request the role ([Authentication](../guides/authentication.md), section 5) ([example](../examples/createAccessKey/403-not-the-owner.json)) |
 | `ACCOUNT_DEACTIVATED` | 403 | The account was deactivated | Stop; contact an administrator |
-| `NOT_FOUND` | 404 | Unknown id, or no such resource yet (no analysis run, no result) | Check the id; for "not yet", poll later ([example](../examples/getProject/404-unknown-project.json)) |
+| `NOT_FOUND` | 404 | Unknown id, a project the caller may not open, or no such resource yet (no analysis run, no result) | Check the id; for "not yet", poll later ([example](../examples/getProject/404-unknown-project.json)) |
 | `METHOD_NOT_ALLOWED` | 405 | The resource does not support the method (e.g. `DELETE /projects/1` by a signed-in user with a CSRF token; without one the CSRF check answers 403 first) | Use a documented method |
 | `NOT_ACCEPTABLE` | 406 | `Accept` excludes `application/json` | Send `Accept: application/json` or none ([example](../examples/listRoles/406-not-acceptable.json)) |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The body is not `application/json` | Send `Content-Type: application/json` ([example](../examples/registerProject/415-not-json-media-type.json)) |

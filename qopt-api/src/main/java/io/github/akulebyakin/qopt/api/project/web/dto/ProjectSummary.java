@@ -19,5 +19,8 @@ public record ProjectSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hasSnapshot,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, ref = "#/components/schemas/ConnectionState")
         String connection,
-        @Schema(types = {"string", "null"}, format = "date-time") OffsetDateTime lastDataAt) {
+        @Schema(types = {"string", "null"}, format = "date-time") OffsetDateTime lastDataAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "The caller owns the project or is an administrator: may replace the key and choose the "
+                        + "members") boolean canManage) {
 }

@@ -10,11 +10,14 @@ import java.util.Optional;
  */
 public interface ProjectReads {
 
-    /** Every project with its list figures, ordered by name without regard to letter case, then id. */
-    List<ProjectOverview> overview();
+    /**
+     * The projects the user may open (every project if {@code everyProject}) with their list figures, ordered by name
+     * without regard to letter case, then id.
+     */
+    List<ProjectOverview> overview(long userId, boolean everyProject);
 
-    /** One project with its list figures. */
-    Optional<ProjectOverview> overview(long projectId);
+    /** One project with its list figures, as the user sees it; does not check the access. */
+    Optional<ProjectOverview> overviewOf(long projectId, long userId);
 
     /** Connection figures of one project. */
     Optional<ConnectionFacts> connection(long projectId);

@@ -1,0 +1,11 @@
+{
+  "summary" : "A member who is neither the owner nor an administrator",
+  "value" : {
+    "detail" : "only the owner of the project or an administrator",
+    "instance" : "/api/v1/projects/3/members",
+    "status" : 403,
+    "title" : "Forbidden",
+    "code" : "FORBIDDEN",
+    "reference" : "EDBF-1517"
+  }
+}

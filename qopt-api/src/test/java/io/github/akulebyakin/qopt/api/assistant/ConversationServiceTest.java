@@ -48,6 +48,7 @@ import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemItem;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemPage;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
+import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
@@ -79,6 +80,7 @@ class ConversationServiceTest {
     final Map<String, Long> counters = new HashMap<>();
     final ProblemService problems = mock(ProblemService.class);
     final SuggestionService suggestions = mock(SuggestionService.class);
+    final ProjectAccess access = mock(ProjectAccess.class);
     final CurrentUser currentUser = mock(CurrentUser.class);
     final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
@@ -94,6 +96,7 @@ class ConversationServiceTest {
     @BeforeEach
     void setUp() {
         when(currentUser.id()).thenReturn(Optional.of(USER));
+        when(access.mayOpen(PROJECT)).thenReturn(true);
         ProblemItem item = new ProblemItem(7, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Full scan of owners",
                 "s", "GET /owners", "OwnerController.find()", 40, 0.8, 1200, NOW, 7, List.of());
         when(problems.getProblem(7)).thenReturn(new ProblemDetails(item, PROJECT, SQL, true,
@@ -146,8 +149,8 @@ class ConversationServiceTest {
         ObjectProvider<Tracer> noTracer = new StaticListableBeanFactory().getBeanProvider(Tracer.class);
         return new ConversationService(properties, store, new UsageLimits(usage, properties,
                 Clock.fixed(NOW, ZoneOffset.UTC)), new InputGuard(properties.maxMessageLength(),
-                properties.injectionPatterns()), new PromptLibrary(), models, tools, metrics, problems, currentUser,
-                noTracer, json, Clock.fixed(NOW, ZoneOffset.UTC));
+                properties.injectionPatterns()), new PromptLibrary(), models, tools, metrics, problems, access,
+                currentUser, noTracer, json, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     /** Passes the value through, or fails like Redis when {@link #redisDown} is set. */

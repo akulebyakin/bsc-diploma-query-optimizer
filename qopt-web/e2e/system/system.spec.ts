@@ -109,6 +109,8 @@ test('the administrator registers PetClinic and adds an engineer', async () => {
     roles: engineer.roles,
     temporaryPassword: engineer.password,
   });
+  // the project is the administrator's own: the engineer opens it as a member (ADR 0073)
+  await SessionApi.of(page).post(`/projects/${project.id}/members`, { email: engineer.email });
   await new AppShell(page).signOut();
   await expect(page.getByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeVisible();
 });

@@ -46,7 +46,7 @@ public class ProjectController {
     static final String REGISTERED_EXAMPLE = """
             {"project": {"id": 3, "name": "Spring PetClinic", "queriesLast24h": 0, "openProblems": 0,
                          "registeredAt": "2026-11-24T09:12:00Z", "hasSnapshot": false, "connection": "WAITING",
-                         "lastDataAt": null},
+                         "lastDataAt": null, "canManage": true},
              "accessKey": "qopt_EXAMPLE-NOT-A-REAL-KEY-3f9a",
              "settings": ["qopt.enabled=true", "qopt.token=<access key>", "qopt.collector-url=https://qopt.example.org",
                           "qopt.app-packages=org.springframework.samples.petclinic"]}
@@ -64,7 +64,7 @@ public class ProjectController {
         this.projects = projects;
     }
 
-    @Operation(operationId = "listProjects", summary = "Projects the user belongs to (SCR-02)")
+    @Operation(operationId = "listProjects", summary = "Projects the user may open (SCR-02)")
     @ApiResponse(responseCode = "200", description = "Projects", content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE,
             array = @ArraySchema(schema = @Schema(implementation = ProjectSummary.class))))
@@ -77,7 +77,7 @@ public class ProjectController {
     }
 
     @Operation(operationId = "registerProject",
-            summary = "Register a project and get its access key once (SCR-03, ADMINISTRATOR)")
+            summary = "Register a project and get its access key once (SCR-03); the caller owns it")
     @ApiResponse(responseCode = "201",
             description = "Registered. The access key is in this response only; the platform keeps its SHA-256 digest.",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -136,7 +136,8 @@ public class ProjectController {
     }
 
     @Operation(operationId = "createAccessKey",
-            summary = "Replace the access key; the old one stops working at once (C-02, ADMINISTRATOR)")
+            summary = "Replace the access key; the old one stops working at once (C-02; owner of the project or "
+                    + "ADMINISTRATOR)")
     @ApiResponse(responseCode = "201", description = "New key, shown once", content = @Content(
             mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = RegisteredProject.class)))
     @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(
@@ -145,7 +146,7 @@ public class ProjectController {
             mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
     @ApiResponse(responseCode = "404", description = ApiResponseTexts.NOT_FOUND, content = @Content(
             mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
-    @Allowed(Action.CREATE_ACCESS_KEY)
+    @Allowed(Action.MANAGE_PROJECT)
     @PostMapping(path = "/projects/{projectId}/access-key", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RegisteredProject> createAccessKey(@Parameter(required = true) @PathVariable long projectId) {
         RegisteredProject registered = ProjectMapper.toRegistered(projects.createAccessKey(projectId));

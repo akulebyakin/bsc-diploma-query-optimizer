@@ -190,21 +190,19 @@ def ok(t, s=200):
 
 
 ITEMS = [
-    folder('Auth', 'Keycloak token, 401 and 403 (TC-AUTH-04, TC-AUTH-07, TC-PRJ-05, TC-DEC-06; ADR 0019, 0037)', [
+    folder('Auth', 'Keycloak token, 401 and 403 (TC-AUTH-04, TC-AUTH-07, TC-DEC-06; ADR 0019, 0037)', [
         token_request(),
         req('Projects without credentials', 'GET', '/projects', problem(401, 'UNAUTHENTICATED'), auth='none', tc='TC-AUTH-04'),
         req('Projects with a token that is not one', 'GET', '/projects', problem(401, 'UNAUTHENTICATED', '401 bad token'),
             auth='not-a-token', tc='TC-AUTH-04'),
         req('Users: script client is forbidden', 'GET', '/users', problem(403, 'FORBIDDEN'), tc='TC-AUTH-07'),
-        req('Register project: script client is forbidden', 'POST', '/projects', problem(403, 'FORBIDDEN', '403 register'),
-            body={'name': 'newman forbidden'}, tc='TC-PRJ-05'),
-        req('New access key: script client is forbidden', 'POST', P + '/access-key',
+        req('New access key: script client does not own the project', 'POST', P + '/access-key',
             problem(403, 'FORBIDDEN', '403 access key'), tc='TC-AUTH-05'),
     ]),
     folder('Projects', 'Project read operations (listProjects, getProject, getConnection, listEndpoints)', [
         req('List projects', 'GET', '/projects', ok('projects') + [
             "pm.test('projects: the seeded project is listed', () => pm.expect(pm.response.json().map(p => p.id)).to.include(Number(pm.environment.get('projectId'))));",
-            "pm.test('projects: required fields of ProjectSummary', () => pm.response.json().forEach(p => pm.expect(p).to.include.keys('id','name','queriesLast24h','openProblems','registeredAt','hasSnapshot')));",
+            "pm.test('projects: required fields of ProjectSummary', () => pm.response.json().forEach(p => pm.expect(p).to.include.keys('id','name','queriesLast24h','openProblems','registeredAt','hasSnapshot','canManage')));",
         ]),
         req('Project', 'GET', P, ok('project') + [
             "pm.test('project: id is the seeded one', () => pm.expect(pm.response.json().id).to.eql(Number(pm.environment.get('projectId'))));",

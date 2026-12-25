@@ -20,6 +20,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRow
 import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingsService;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.SecretCipher;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
+import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
 import io.github.akulebyakin.qopt.api.verification.service.VerificationService;
@@ -124,10 +125,10 @@ public class AssistantConfiguration {
     @SuppressWarnings("java:S107")
     ConversationService conversationService(AssistantProperties properties, ConversationStore store,
             UsageLimits limits, InputGuard guard, PromptLibrary prompts, AssistantModels models,
-            List<AssistantTool> tools, AssistantMetrics metrics, ProblemService problems, CurrentUser currentUser,
-            ObjectProvider<Tracer> tracer, JsonMapper json, Clock clock) {
+            List<AssistantTool> tools, AssistantMetrics metrics, ProblemService problems, ProjectAccess access,
+            CurrentUser currentUser, ObjectProvider<Tracer> tracer, JsonMapper json, Clock clock) {
         return new ConversationService(properties, store, limits, guard, prompts, models, tools, metrics, problems,
-                currentUser, tracer, json, clock);
+                access, currentUser, tracer, json, clock);
     }
 
     private static String model(AssistantProperties.Model model) {

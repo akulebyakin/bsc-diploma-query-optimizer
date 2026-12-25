@@ -37,11 +37,11 @@ class ProblemsApiIT extends AbstractApiIT {
     static final String VISITS_SQL = "select v.id, v.visit_date from visits v where v.pet_id = ?";
     static final String OWNERS_SQL = "select o.id from owners o where o.last_name like ?";
 
-    // plus one for the activity series of the page (ADR 0062)
-    static final int LIST_STATEMENTS = 5;
-    // plus one for the further problems of the suggestions (ADR 0034), the trace measures (ADR 0065) and the activity
-    // series (ADR 0062)
-    static final int DETAIL_STATEMENTS = 11;
+    // plus one for the activity series of the page (ADR 0062) and one for the membership (ADR 0073)
+    static final int LIST_STATEMENTS = 6;
+    // plus one for the further problems of the suggestions (ADR 0034), the trace measures (ADR 0065), the activity
+    // series (ADR 0062) and the membership (ADR 0073)
+    static final int DETAIL_STATEMENTS = 12;
 
     static long userId;
     static Project project;

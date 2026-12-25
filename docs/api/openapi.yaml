@@ -40,7 +40,8 @@ info:
 
     Authorization is in the platform database, not in the token: each operation lists in `x-qopt-roles` the roles
     that may call it (`GUEST` = no sign-in needed, `SCRIPT_CLIENT` = any token of `qopt-scripts`). Rights add up.
-    There is no project membership: every user with a role sees every project.
+    A project is open to its owner (who registered it), its members, administrators and the `qopt-scripts` client
+    (ADR 0073). For everybody else it, and every problem, suggestion and verification of it, is an unknown id: 404.
 
     ## Personal data
     Other users appear by masked name ("D. K.") and masked e-mail (`d***@example.org`); only the caller's own row is
@@ -245,7 +246,9 @@ paths:
       tags: [projects]
       operationId: listProjects
       summary: List projects
-      description: All registered projects with their list figures, ordered by name ignoring case, then id. Not paged.
+      description: |
+        The projects the caller may open with their list figures, ordered by name ignoring case, then id; empty for a
+        new account. An administrator gets every project. Not paged.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
@@ -266,10 +269,10 @@ paths:
       operationId: registerProject
       summary: Register a project
       description: |
-        Creates a project with a new access key and returns the plain key once, with the four collector settings to
+        Creates a project owned by the caller, with a new access key, and returns the plain key once, with the four collector settings to
         paste into the monitored application. Surrounding spaces of the name are removed; a name that is already used
         in any letter case is refused. The response carries `Location` and `Cache-Control: no-store`.
-      x-qopt-roles: [ADMINISTRATOR]
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       requestBody:
         required: true
         content:
@@ -424,7 +427,8 @@ paths:
       description: |
         Creates a new access key and returns it once (`Cache-Control: no-store`); the old key stops working (C-02).
         The event `ProjectKeyRotated` tells `qopt-ingest` to drop its cached digest of the old key. No request body.
-      x-qopt-roles: [ADMINISTRATOR]
+        Only the owner of the project and administrators; a member gets 403.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '201':
           description: New key, shown once
@@ -433,6 +437,89 @@ paths:
               schema: { $ref: '#/components/schemas/RegisteredProject' }
               examples:
                 201-new-key: { $ref: ./examples/createAccessKey/201-new-key.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/members:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: listMembers
+      summary: List members
+      description: The people who may open the project, the owner first. Administrators are not listed. Not paged.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Members
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProjectMember' }
+              examples:
+                200-members: { $ref: ./examples/listMembers/200-members.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [projects]
+      operationId: addMember
+      summary: Add a member
+      description: |
+        Gives the account with this e-mail access to the project (ADR 0073). Only the owner of the project and
+        administrators; a member gets 403. No active account with the e-mail: 422 on `email`. Adding a person of the
+        project again changes nothing.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddMemberRequest' }
+            examples:
+              add: { $ref: ./examples/addMember/request-add.json }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectMember' }
+              examples:
+                201-added: { $ref: ./examples/addMember/201-added.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/members/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - name: userId
+        in: path
+        required: true
+        description: Id of the member's account
+        schema: { type: integer, format: int64 }
+    delete:
+      tags: [projects]
+      operationId: removeMember
+      summary: Remove a member
+      description: |
+        The person loses the project at once; their agent keys for it stop working. Only the owner of the project and
+        administrators; a member gets 403. The owner is not a member and cannot be removed: 404.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '204':
+          description: Removed
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -620,8 +707,7 @@ paths:
       operationId: listSuggestions
       summary: List suggestions
       description: |
-        Suggestions of the project ordered by id (SCR-10). Every filter is optional and exact. An unknown project gives
-        an empty page, not 404.
+        Suggestions of the project ordered by id (SCR-10). Every filter is optional and exact.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       parameters:
         - name: status
@@ -649,6 +735,7 @@ paths:
                 200-suggestions: { $ref: ./examples/listSuggestions/200-suggestions.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -902,7 +989,7 @@ paths:
       tags: [verifications]
       operationId: listVerifications
       summary: List verifications
-      description: Verifications of the project, newest first (SCR-11). An unknown project gives an empty page, not 404.
+      description: Verifications of the project, newest first (SCR-11).
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       parameters:
         - { $ref: '#/components/parameters/Page' }
@@ -917,6 +1004,7 @@ paths:
                 200-verifications: { $ref: ./examples/listVerifications/200-verifications.json }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '406': { $ref: '#/components/responses/NotAcceptable' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -1721,21 +1809,23 @@ components:
             getProject-401-not-signed-in: { $ref: ./examples/getProject/401-not-signed-in.json }
     Forbidden:
       description: |
-        Role missing or CSRF token missing on a state-changing request (code `FORBIDDEN`, SCR-14 ERR-17), or a bearer
-        token of a deactivated account (code `ACCOUNT_DEACTIVATED`)
+        Role missing, not the owner of the project, or CSRF token missing on a state-changing request (code `FORBIDDEN`,
+        SCR-14 ERR-17), or a bearer token of a deactivated account (code `ACCOUNT_DEACTIVATED`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
-            createAccessKey-403-role-missing: { $ref: ./examples/createAccessKey/403-role-missing.json }
+            addMember-403-not-the-owner: { $ref: ./examples/addMember/403-not-the-owner.json }
+            createAccessKey-403-not-the-owner: { $ref: ./examples/createAccessKey/403-not-the-owner.json }
     NotFound:
-      description: Unknown id (code `NOT_FOUND`, SCR-14 ERR-18)
+      description: Unknown id, or a project the caller may not open (code `NOT_FOUND`, SCR-14 ERR-18)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
             getProject-404-unknown-project: { $ref: ./examples/getProject/404-unknown-project.json }
             getVerificationResult-404-no-verdict-yet: { $ref: ./examples/getVerificationResult/404-no-verdict-yet.json }
+            removeMember-404-not-a-member: { $ref: ./examples/removeMember/404-not-a-member.json }
             revokeAgentKey-404-other-users-key: { $ref: ./examples/revokeAgentKey/404-other-users-key.json }
     ValidationFailed:
       description: |
@@ -1745,6 +1835,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
+            addMember-422-no-such-account: { $ref: ./examples/addMember/422-no-such-account.json }
             createAgentKey-422-unknown-project: { $ref: ./examples/createAgentKey/422-unknown-project.json }
             decide-422-reason-too-short: { $ref: ./examples/decide/422-reason-too-short.json }
             registerProject-422-blank-name: { $ref: ./examples/registerProject/422-blank-name.json }
@@ -1804,8 +1895,8 @@ components:
             |---|---|---|
             | `UNAUTHENTICATED` | 401 | Not signed in, session ended, or bearer token refused |
             | `ACCOUNT_DEACTIVATED` | 403 | The account was deactivated |
-            | `FORBIDDEN` | 403 | Role missing, not the own verification, or CSRF token missing |
-            | `NOT_FOUND` | 404 | Unknown id, or no such resource yet |
+            | `FORBIDDEN` | 403 | Role missing, not the owner of the project, not the own verification, or CSRF token missing |
+            | `NOT_FOUND` | 404 | Unknown id, a project the caller may not open, or no such resource yet |
             | `METHOD_NOT_ALLOWED` | 405 | Method not supported by the resource |
             | `NOT_ACCEPTABLE` | 406 | `Accept` excludes JSON |
             | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not `application/json` |
@@ -2077,7 +2168,7 @@ components:
     ProjectSummary:
       type: object
       description: A connected application with its list figures
-      required: [id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot, connection]
+      required: [id, name, queriesLast24h, openProblems, registeredAt, hasSnapshot, connection, canManage]
       properties:
         id:
           type: integer
@@ -2106,6 +2197,41 @@ components:
           type: [string, 'null']
           format: date-time
           description: 'When the last batch with statements arrived; null before'
+        canManage:
+          type: boolean
+          description: 'The caller owns the project or is an administrator: may replace the key and choose the members'
+    ProjectMember:
+      type: object
+      description: A person who may open a project
+      required: [userId, displayName, email, owner, addedAt]
+      properties:
+        userId:
+          type: integer
+          format: int64
+          description: 'Id of the account'
+        displayName:
+          type: string
+          description: 'Masked name ("D. K."); the own name in clear'
+        email:
+          type: string
+          description: 'Masked e-mail (`d***@example.org`); the own one in clear'
+        owner:
+          type: boolean
+          description: 'Registered the project; cannot be removed'
+        addedAt:
+          type: string
+          format: date-time
+          description: 'When the person was added; for the owner, when the project was registered'
+    AddMemberRequest:
+      type: object
+      description: The person to add to a project
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: E-mail of an existing active account, in any letter case
     RegisterProjectRequest:
       type: object
       description: A new project

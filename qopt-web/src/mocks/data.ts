@@ -82,7 +82,10 @@ export function initialUsers(): MockUser[] {
   ];
 }
 
-export type MockProject = Omit<ProjectSummary, 'connection' | 'lastDataAt'> & {
+export type MockProject = Omit<ProjectSummary, 'connection' | 'lastDataAt' | 'canManage'> & {
+  /** Who registered it (ADR 0073). */
+  ownerId: number;
+  members: { userId: number; addedAt: string }[];
   tokenHint: string;
   tokenCreatedAt: string;
   firstQueryAt: string | null;
@@ -97,11 +100,16 @@ export type MockProject = Omit<ProjectSummary, 'connection' | 'lastDataAt'> & {
   replacedKeyHint: string | null;
 };
 
+/** The demo developer, tech lead and DBA work in every demo project of the administrator. */
+const team = () => [1, 2, 3].map((userId) => ({ userId, addedAt: ago(20) }));
+
 export function initialProjects(): MockProject[] {
   return [
     {
       id: 1,
       name: 'Spring PetClinic',
+      ownerId: 4,
+      members: team(),
       queriesLast24h: 1840,
       openProblems: 6,
       registeredAt: ago(60 * 24 * 26),
@@ -121,6 +129,8 @@ export function initialProjects(): MockProject[] {
     {
       id: 2,
       name: 'Visits Service',
+      ownerId: 4,
+      members: team(),
       queriesLast24h: 620,
       openProblems: 1,
       registeredAt: ago(60 * 24 * 9),
@@ -141,6 +151,8 @@ export function initialProjects(): MockProject[] {
     {
       id: 3,
       name: 'Billing API',
+      ownerId: 4,
+      members: team(),
       queriesLast24h: 0,
       openProblems: 0,
       registeredAt: ago(30),

@@ -139,7 +139,7 @@
   "item": [
     {
       "name": "Auth",
-      "description": "Keycloak token, 401 and 403 (TC-AUTH-04, TC-AUTH-07, TC-PRJ-05, TC-DEC-06; ADR 0019, 0037)",
+      "description": "Keycloak token, 401 and 403 (TC-AUTH-04, TC-AUTH-07, TC-DEC-06; ADR 0019, 0037)",
       "item": [
         {
           "name": "Token: client credentials of qopt-scripts",
@@ -284,42 +284,7 @@
           ]
         },
         {
-          "name": "Register project: script client is forbidden",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/v1/projects",
-            "description": "Test cases: TC-PRJ-05",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"name\": \"newman forbidden\"}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('403 register: status 403', () => pm.response.to.have.status(403));",
-                  "pm.test('403 register: application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
-                  "pm.test('403 register: code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "New access key: script client is forbidden",
+          "name": "New access key: script client does not own the project",
           "request": {
             "method": "POST",
             "header": [
@@ -371,7 +336,7 @@
                 "exec": [
                   "pm.test('projects: status 200', () => pm.response.to.have.status(200));",
                   "pm.test('projects: the seeded project is listed', () => pm.expect(pm.response.json().map(p => p.id)).to.include(Number(pm.environment.get('projectId'))));",
-                  "pm.test('projects: required fields of ProjectSummary', () => pm.response.json().forEach(p => pm.expect(p).to.include.keys('id','name','queriesLast24h','openProblems','registeredAt','hasSnapshot')));"
+                  "pm.test('projects: required fields of ProjectSummary', () => pm.response.json().forEach(p => pm.expect(p).to.include.keys('id','name','queriesLast24h','openProblems','registeredAt','hasSnapshot','canManage')));"
                 ]
               }
             }

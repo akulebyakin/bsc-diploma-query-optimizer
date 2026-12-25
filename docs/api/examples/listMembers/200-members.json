@@ -1,0 +1,22 @@
+{
+  "summary" : "The owner first; the own row is not masked",
+  "value" : [ {
+    "userId" : 1,
+    "displayName" : "O. A.",
+    "email" : "o***@example.org",
+    "owner" : true,
+    "addedAt" : "2026-11-27T18:25:52.518264Z"
+  }, {
+    "userId" : 3,
+    "displayName" : "D. B.",
+    "email" : "d***@example.org",
+    "owner" : false,
+    "addedAt" : "2026-12-24T15:58:36.359427Z"
+  }, {
+    "userId" : 4,
+    "displayName" : "Denis Developer",
+    "email" : "Denis.Dev@Example.org",
+    "owner" : false,
+    "addedAt" : "2026-11-27T18:25:55.729753Z"
+  } ]
+}

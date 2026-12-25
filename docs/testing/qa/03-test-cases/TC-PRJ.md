@@ -100,28 +100,32 @@ PetClinic run of 2026-11-27, only where its report shows it.
 
 **Expected result:** Both answer 409 `PROJECT_NAME_TAKEN` with `projectName`; the dialog shows ERR-03 under the field.
 
-## TC-PRJ-05 Only an administrator may register a project
+## TC-PRJ-05 A project is open to its members only
 
 | Field | Value |
 |---|---|
-| Priority | P2 |
+| Priority | P1 |
 | Smoke | no |
 | Type | negative |
 | Technique | decision table |
-| Requirements | US7.2 |
+| Requirements | US7.1, NFR5 |
 | Risks | R04 |
-| Expected result from | UX spec 3.3; OpenAPI `registerProject` 403 |
-| Automated by | `qopt-api/src/test/java/io/github/akulebyakin/qopt/api/project/ProjectsApiIT.java` (onlyAnAdministratorMayRegister) |
+| Expected result from | ADR 0073; UX spec 3.3 |
+| Automated by | `qopt-api/src/test/java/io/github/akulebyakin/qopt/api/project/ProjectAccessIT.java` |
 | Cycle 0 | - |
-| Last result | PASS |
-| Evidence | cycle 2: Java tests in `./mvnw verify` passed; Newman collection passed ([05](../05-execution-report.md)) |
+| Last result | not run in a cycle since the change |
+| Evidence | - |
 
-**Preconditions:** Signed in as Developer, Tech lead or DBA.
+**Preconditions:** A project with an owner and a member; a third account without administrator role.
 
 **Steps:**
-1. Send `POST /api/v1/projects` with a valid name and CSRF token.
+1. As the third account, list the projects and call every operation on the project and its problems, suggestions and
+   verifications.
+2. As the owner, add the third account by e-mail; repeat a read; remove it; repeat the read.
+3. As the member, try to add a member and to create a new key.
 
-**Expected result:** 403 with `code` = `FORBIDDEN`; no project is created; the SPA hides "Register project" for these roles.
+**Expected result:** Step 1: the project is not listed, every call answers 404 `NOT_FOUND`. Step 2: 200 after adding, 404
+after removing. Step 3: 403 `FORBIDDEN`.
 
 ## TC-PRJ-06 A rotated access key is refused at once (C-02)
 

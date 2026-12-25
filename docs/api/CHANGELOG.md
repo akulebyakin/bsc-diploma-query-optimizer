@@ -13,8 +13,15 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
     one request. Before, it was the time of a whole measured run.
 - `AddUserRequest.temporaryPassword`: `minLength` 7 instead of 12; it needs a Latin letter and a symbol, otherwise 422
   `FORMAT` (ADR 0072).
+- Projects are open to their owner, members and administrators only (ADR 0073): `listProjects` returns those, and every
+  operation on another project or its problems, suggestions and verifications answers 404. `listSuggestions` and
+  `listVerifications` answer 404 for an unknown project instead of an empty page.
+- `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
+  `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
+  `ProjectSummary.canManage`.
 - System test of 2026-12-25 (ADR 0074): `ProblemSummary.leadProblemId`, `ProblemDetail.sameQuery` (schema
   `RelatedProblem`), `SnapshotList.files`, and in the conditions of a result `requestsPerRun`, `copyVersion`,
   `serverVersion`, `emptyQueryMs` and `notes`. Additive.
