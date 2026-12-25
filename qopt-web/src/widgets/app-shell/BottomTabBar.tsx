@@ -1,4 +1,6 @@
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
+import { paths } from '@/shared/config/routes';
+import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui';
 import { tabName, useNavItems } from './nav-items';
 import styles from './BottomTabBar.module.css';
@@ -9,12 +11,21 @@ import styles from './BottomTabBar.module.css';
  */
 export function BottomTabBar() {
   const { items } = useNavItems();
+  // The catalogue of problem types is opened from Problems and has no tab, so that tab stays marked (ADR 0084).
+  const inTypes = useLocation().pathname.startsWith(paths.problemTypes);
   return (
     <nav className={styles.bar} aria-label="Sections" data-count={items.length}>
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.label}>
-            <NavLink to={item.to} className={styles.tab} aria-label={tabName(item)} data-tour={item.tour}>
+            <NavLink
+              to={item.to}
+              className={({ isActive }) =>
+                cx(styles.tab, (isActive || (inTypes && item.tour === 'problems')) && 'active')
+              }
+              aria-label={tabName(item)}
+              data-tour={item.tour}
+            >
               <Icon name={item.icon} />
               <span className={styles.label} aria-hidden="true">
                 {item.shortLabel}

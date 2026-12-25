@@ -163,6 +163,7 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `deactivateUser` | `PATCH /users/{userId}` | - | - | - | - | yes |
 | `setUserRoles` | `PUT /users/{userId}/roles` | - | - | - | - | yes |
 | `listRoles` | `GET /roles` | yes | yes | yes | yes | yes |
+| `listProblemTypes` | `GET /problem-types` | yes | yes | yes | yes | yes |
 | `getAssistant` | `GET /assistant` | - | yes | yes | yes | yes |
 | `createConversation` | `POST /projects/{projectId}/assistant/conversations` | - | yes | yes | yes | yes |
 | `getConversation` | `GET /assistant/conversations/{conversationId}` | - | yes | yes | yes | yes |

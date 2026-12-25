@@ -1420,8 +1420,8 @@ paths:
       operationId: createConversation
       summary: Start a conversation about a project
       description: |
-        Starts an empty conversation of the caller about the project, optionally pinned to one of its problems; the
-        pinned problem stays the conversation's subject for its whole life. Conversations live in Redis for 24 hours
+        Starts an empty conversation of the caller about the project, optionally pinned to one of its problems or to
+        a kind of problem (`problemType`); that stays the conversation's subject for its whole life. Conversations live in Redis for 24 hours
         after the last message and keep the last 20 messages (configurable). Only the caller can read or continue it.
         404 for an unknown project, for a problem of another project, and while the assistant is off.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
@@ -1921,6 +1921,31 @@ paths:
                 409-own-account: { $ref: ./examples/setUserRoles/409-own-account.json }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /problem-types:
+    get:
+      tags: [problems]
+      operationId: listProblemTypes
+      summary: List the kinds of problems the platform can find
+      description: |
+        The catalogue of everything the platform can find, grouped, whether or not a project has it (ADR 0084). A new
+        check appears here with the release that adds it. Open to guests.
+      security: []
+      x-qopt-roles: [GUEST]
+      responses:
+        '200':
+          description: Kinds of problems; the ones of a group stand together
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProblemTypeInfo' }
+              examples:
+                200-problem-types: { $ref: ./examples/listProblemTypes/200-problem-types.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /roles:
@@ -2642,6 +2667,53 @@ components:
       enum: [N_PLUS_ONE, FULL_SCAN, REPEATED_QUERY, CHATTY_REQUEST, WRITE_ONE_BY_ONE, SEQUENCE_PER_ROW,
              PAGE_COUNT_SCAN, UNBOUNDED_RESULT, DUPLICATE_INDEX, EAGER_FETCH, IN_MEMORY_PAGINATION,
              OPEN_SESSION_IN_VIEW]
+    ProblemTypeInfo:
+      type: object
+      description: One kind of problem the platform can find, described without a project
+      required: [type, name, group, description, now, afterFix, foundWhen, fix, fixCode, fixCheck]
+      properties:
+        type:
+          $ref: '#/components/schemas/ProblemType'
+          description: Code of the kind, as in `ProblemSummary.type`
+        name:
+          type: string
+          description: Name for people, e.g. "Full table scan"
+        group:
+          type: string
+          description: Heading the kind stands under, e.g. "Too many rows read"
+        description:
+          type: string
+          description: One sentence on what happens
+        now:
+          $ref: '#/components/schemas/ProblemTypeExample'
+          description: Example before the fix
+        afterFix:
+          $ref: '#/components/schemas/ProblemTypeExample'
+          description: The same example after the fix
+        foundWhen:
+          type: string
+          description: The rule of the check with its default threshold
+        fix:
+          type: string
+          description: The typical fix in one sentence
+        fixCode:
+          type: [string, 'null']
+          description: Short example of the fix; null when there is no typical one
+        fixCheck:
+          type: string
+          description: How the platform checks that the fix helped
+    ProblemTypeExample:
+      type: object
+      description: One side of the example of a kind of problem, drawn as bars
+      required: [label, bars]
+      properties:
+        label:
+          type: string
+          description: What the bars show, e.g. "11 queries"
+        bars:
+          type: array
+          description: Relative lengths, one bar per query, trip or read
+          items: { type: integer, format: int32 }
     ProblemStatus:
       type: string
       description: OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
@@ -3973,13 +4045,16 @@ components:
           description: Technical detail (HTTP status and error type of the provider), never the key
     CreateConversationRequest:
       type: object
-      description: A new conversation, optionally pinned to a problem of the project
+      description: A new conversation, optionally pinned to a problem of the project or to a kind of problem, not to both
       properties:
         problemId:
           type: [integer, 'null']
           format: int64
           minimum: 1
           description: Problem the conversation is about; it must belong to the project
+        problemType:
+          description: Kind of problem the conversation is about, without a found problem
+          oneOf: [{ $ref: '#/components/schemas/ProblemType' }, { type: 'null' }]
     SendMessageRequest:
       type: object
       description: Typed `text` or a `template`, not both
@@ -3989,11 +4064,13 @@ components:
           description: The question; 1 to 2000 characters after normalization
         template:
           type: string
-          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, EXPLAIN_SUGGESTION, INTERPRET_VERIFICATION]
+          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, EXPLAIN_SUGGESTION, EXPLAIN_PROBLEM_TYPE,
+                 PROBLEM_TYPE_EXAMPLE, PROBLEM_TYPE_FIX, INTERPRET_VERIFICATION]
           description: |
             A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE` and
             `EXPLAIN_CHECK` (the other problem types, ADR 0050) need a conversation pinned to a problem,
-            `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`,
+            `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`; `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
+            `PROBLEM_TYPE_FIX` (ADR 0084) need a conversation about a kind of problem,
             `INTERPRET_VERIFICATION` needs `verificationId`
         suggestionId:
           type: integer
@@ -4023,7 +4100,7 @@ components:
     AssistantConversation:
       type: object
       description: A conversation with its kept messages, oldest first
-      required: [id, projectId, problemId, createdAt, expiresAt, messages]
+      required: [id, projectId, problemId, problemType, createdAt, expiresAt, messages]
       properties:
         id:
           type: string
@@ -4037,6 +4114,9 @@ components:
           type: [integer, 'null']
           format: int64
           description: The pinned problem; null when none
+        problemType:
+          description: The kind of problem the conversation is about; null when none
+          oneOf: [{ $ref: '#/components/schemas/ProblemType' }, { type: 'null' }]
         createdAt:
           type: string
           format: date-time
@@ -4097,7 +4177,8 @@ components:
           description: The answer contains a statement that changes data or the schema (other than CREATE INDEX)
         template:
           type: string
-          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, EXPLAIN_SUGGESTION, INTERPRET_VERIFICATION]
+          enum: [EXPLAIN_FULL_SCAN, EXPLAIN_N_PLUS_ONE, EXPLAIN_CHECK, EXPLAIN_SUGGESTION, EXPLAIN_PROBLEM_TYPE,
+                 PROBLEM_TYPE_EXAMPLE, PROBLEM_TYPE_FIX, INTERPRET_VERIFICATION]
           description: Questions only; the template the text was built from
     AnswerSources:
       type: object

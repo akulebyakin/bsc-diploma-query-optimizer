@@ -7,6 +7,9 @@ export const paths = {
   problems: (projectId: number | string) => `/projects/${projectId}/problems`,
   problem: (projectId: number | string, problemId: number | string) =>
     `/projects/${projectId}/problems/${problemId}`,
+  /** Every kind of problem the platform finds (ADR 0084); open to guests, not bound to a project. */
+  problemTypes: '/problem-types',
+  problemType: (type: string) => `/problem-types/${type}`,
   suggestions: (projectId: number | string) => `/projects/${projectId}/suggestions`,
   verify: (projectId: number | string, suggestionId: number | string) =>
     `/projects/${projectId}/suggestions/${suggestionId}/verify`,

@@ -238,8 +238,11 @@ describe('App: global handling of failed API calls (UX spec section 7)', () => {
   });
 
   it('shows the connection banner (ERR-13) on a network failure and clears it after a successful call', async () => {
-    // Every project call fails; the banner is cleared by the next successful call, so none may succeed.
-    server.use(http.get('*/api/v1/projects*', () => HttpResponse.error()));
+    // Every call of the page fails; the banner is cleared by the next successful call, so none may succeed.
+    server.use(
+      http.get('*/api/v1/projects*', () => HttpResponse.error()),
+      http.get('*/api/v1/problem-types', () => HttpResponse.error()),
+    );
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     expect(await screen.findByText(ERR.ERR13)).toBeInTheDocument();
     expect(await screen.findByText(ERR.ERR11('problems'))).toBeInTheDocument();
