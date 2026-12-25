@@ -1,6 +1,7 @@
 import { memo, useCallback, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import {
+  MeasureValue,
   ProblemStatusChip,
   ProblemTypeChip,
   ShareBar,
@@ -10,13 +11,13 @@ import {
 import type { ProblemSummary } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
 import { formatCount } from '@/shared/lib/format';
-import { SortHeader, Sparkline, Table, tableStyles, toneColor } from '@/shared/ui';
+import { Icon, SortHeader, Sparkline, Table, tableStyles, toneColor } from '@/shared/ui';
 import styles from './ProblemsTable.module.css';
 
 interface Props {
   items: ProblemSummary[];
   selectedId: number | null;
-  /** Narrow layout while the detail pane is open: place in code under the title instead of its own column (5.5). */
+  /** The short list beside an open problem (ADR 0081): type icon, title, endpoint and one number, no sort headers. */
   compact: boolean;
   /** The status column is shown only when the list mixes statuses ("All"); otherwise the status tab names it. */
   showStatus: boolean;
@@ -29,26 +30,18 @@ interface Props {
   periodLabel?: string;
 }
 
-const Row = memo(function Row({
-  p,
-  follower,
-  selected,
-  compact,
-  showStatus,
-  href,
-  onOpen,
-  onKey,
-}: {
+interface RowProps {
   p: ProblemSummary;
   /** Another finding of the query in the row above (ADR 0074). */
   follower: boolean;
   selected: boolean;
-  compact: boolean;
   showStatus: boolean;
   href: string;
   onOpen: (id: number) => void;
   onKey: (e: KeyboardEvent<HTMLTableRowElement>, id: number) => void;
-}) {
+}
+
+const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen, onKey }: RowProps) {
   return (
     <tr
       data-problem-id={p.id}
@@ -76,44 +69,84 @@ const Row = memo(function Row({
             </span>
           ) : null}
           {p.placeInCode ? (
-            <span
-              className={cx(
-                tableStyles.code,
-                styles.placeSub,
-                compact && styles.placeSubShown,
-                styles.phoneHidden,
-              )}
-            >
-              {p.placeInCode}
-            </span>
+            <span className={cx(tableStyles.code, styles.placeSub, styles.phoneHidden)}>{p.placeInCode}</span>
           ) : null}
         </div>
       </td>
-      {compact ? null : (
-        <td className={cx(tableStyles.code, styles.placeCol, styles.phoneHidden)} data-label="Place in code">
-          {p.placeInCode ?? 'No application frame'}
-        </td>
-      )}
+      <td className={cx(tableStyles.code, styles.placeCol, styles.phoneHidden)} data-label="Place in code">
+        {p.placeInCode ?? 'No application frame'}
+      </td>
       <td className={cx(tableStyles.num, styles.phoneHidden)} data-label="Calls">
         <span className={styles.calls}>
-          {compact ? null : (
-            <Sparkline
-              values={p.activity}
-              color={toneColor(problemTypes[p.type].tone)}
-              className={styles.spark}
-            />
-          )}
+          <Sparkline
+            values={p.activity}
+            color={toneColor(problemTypes[p.type].tone)}
+            className={styles.spark}
+          />
           <span className={styles.callsValue}>{formatCount(p.calls)}</span>
         </span>
       </td>
       <td className={cx(tableStyles.num, styles.share)} data-label="Share of time">
-        <ShareBar share={p.shareOfTime} type={p.type} compact={compact} />
+        <ShareBar share={p.shareOfTime} type={p.type} />
       </td>
       {showStatus ? (
         <td data-label="Status">
           <ProblemStatusChip status={p.status} />
         </td>
       ) : null}
+    </tr>
+  );
+});
+
+/** Row of the short list beside an open problem (ADR 0081). */
+const ShortRow = memo(function ShortRow({
+  p,
+  follower,
+  selected,
+  showStatus,
+  href,
+  onOpen,
+  onKey,
+}: RowProps) {
+  const type = problemTypes[p.type];
+  // The strong warning colour is for bars; as text it is too light.
+  const color = type.tone === 'warning' ? 'var(--color-warning-text)' : toneColor(type.tone);
+  return (
+    <tr
+      data-problem-id={p.id}
+      className={cx(tableStyles.clickable, styles.short, selected && styles.shortSelected)}
+      aria-selected={selected}
+      onClick={() => onOpen(p.id)}
+      onKeyDown={(e) => onKey(e, p.id)}
+    >
+      <td className={cx(follower && styles.follower)}>
+        <span className={styles.shortBody}>
+          <span className={styles.shortIcon} style={{ color }} title={type.long}>
+            <Icon name={type.icon} />
+          </span>
+          <span className={styles.shortText}>
+            <Link
+              className={styles.shortTitle}
+              to={href}
+              onClick={(e) => e.stopPropagation()}
+              aria-current={selected ? 'true' : undefined}
+            >
+              {p.title}
+            </Link>
+            {follower || p.endpoint ? (
+              <span className={styles.shortEndpoint}>{follower ? 'Same query as above' : p.endpoint}</span>
+            ) : null}
+            {showStatus && p.status !== 'OPEN' ? (
+              <span className={styles.shortEndpoint}>No longer found</span>
+            ) : null}
+          </span>
+          {p.measure ? (
+            <span className={styles.shortValue} style={{ color }}>
+              <MeasureValue measure={p.measure} />
+            </span>
+          ) : null}
+        </span>
+      </td>
     </tr>
   );
 });
@@ -146,16 +179,42 @@ export function ProblemsTable({
     [items, onOpen],
   );
 
+  const rows = items.map((p) => ({
+    p,
+    follower: p.leadProblemId !== p.id && items.some((other) => other.id === p.leadProblemId),
+    selected: p.id === selectedId,
+    showStatus,
+    href: hrefFor(p.id),
+    onOpen,
+    onKey,
+  }));
+
+  if (compact)
+    return (
+      <Table caption="Problems">
+        <thead className={styles.shortHead}>
+          <tr>
+            <th scope="col">
+              <span className="visually-hidden">Problem</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <ShortRow key={row.p.id} {...row} />
+          ))}
+        </tbody>
+      </Table>
+    );
+
   return (
     <Table caption="Problems, sorted by the chosen column" stack>
       <thead>
         <tr>
           <th scope="col">Problem</th>
-          {compact ? null : (
-            <th scope="col" className={styles.placeCol}>
-              Place in code
-            </th>
-          )}
+          <th scope="col" className={styles.placeCol}>
+            Place in code
+          </th>
           <SortHeader
             label={periodLabel ? `Calls, ${periodLabel}` : 'Calls'}
             align="right"
@@ -174,18 +233,8 @@ export function ProblemsTable({
         </tr>
       </thead>
       <tbody>
-        {items.map((p) => (
-          <Row
-            key={p.id}
-            p={p}
-            follower={p.leadProblemId !== p.id && items.some((other) => other.id === p.leadProblemId)}
-            selected={p.id === selectedId}
-            compact={compact}
-            showStatus={showStatus}
-            href={hrefFor(p.id)}
-            onOpen={onOpen}
-            onKey={onKey}
-          />
+        {rows.map((row) => (
+          <Row key={row.p.id} {...row} />
         ))}
       </tbody>
     </Table>

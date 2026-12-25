@@ -17,18 +17,6 @@
   );
 }
 
-/* As text the gradient sits on the page itself, so Dark takes the brighter shades of the same hues. */
-.text {
-  --ai-gradient: linear-gradient(
-    100deg,
-    var(--color-ai-text-1),
-    var(--color-ai-text-2),
-    var(--color-ai-text-3),
-    var(--color-ai-text-2),
-    var(--color-ai-text-1)
-  );
-}
-
 /* Doubled class: wins over the primary button's own background whatever the order of the style sheets. */
 .fill.fill,
 .fill.fill:hover:not(:disabled) {
@@ -40,15 +28,6 @@
 
 .fill.fill:hover:not(:disabled) {
   animation-iteration-count: infinite;
-}
-
-.text {
-  background: var(--ai-gradient);
-  background-size: 300% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  animation: flow 4s linear 3;
 }
 
 .hint {
@@ -96,19 +75,6 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-4);
-}
-
-.cta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-8);
-  width: 100%;
-}
-
-/* The label wraps on very narrow screens (watch, 198 px) instead of overflowing. */
-.cta > button {
-  max-width: 100%;
-  white-space: normal;
 }
 
 .prompts {
@@ -163,7 +129,6 @@
 @media (prefers-reduced-motion: reduce) {
   .fill.fill,
   .fill.fill:hover:not(:disabled),
-  .text,
   .hint {
     animation: none;
   }

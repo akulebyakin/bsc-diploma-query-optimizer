@@ -34,15 +34,17 @@ test.describe('navigation of the device class (ADR 0014)', () => {
   test('opens a problem in a pane or as a full page, as the class allows', async ({ page }, info) => {
     const { panes } = deviceOf(info);
     await SignInPage.as(page, 'developer', '/projects/1/problems/101');
-    await expect(page.getByRole('heading', { name: 'Visits loaded one pet at a time' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'The same query runs 14 times in one request' }),
+    ).toBeVisible();
     const list = page.getByRole('table', { name: /Problems/ });
     if (panes === 1) await expect(list).toHaveCount(0);
     else await expect(list).toBeVisible();
     if (panes === 3) {
       const pane = page.getByRole('complementary', { name: /Details:/ });
-      const details = await pane.getByLabel('Repeated query', { exact: true }).boundingBox();
-      const suggestions = await pane.getByRole('heading', { name: 'Suggestions' }).boundingBox();
-      expect(suggestions!.x).toBeGreaterThan(details!.x + details!.width);
+      const where = await pane.getByRole('heading', { name: 'Where in the code' }).boundingBox();
+      const fix = await pane.getByRole('heading', { name: 'How to fix it' }).boundingBox();
+      expect(fix!.x).toBeGreaterThan(where!.x + where!.width);
     }
   });
 });
@@ -64,6 +66,8 @@ for (const screen of screens) {
       const main = document.querySelector('main');
       if (!bar || !main || document.querySelector('dialog[open]')) return false;
       const last = Array.from(main.querySelectorAll('*'))
+        // Content of a closed <details> has a box, but it is not shown.
+        .filter((el) => el.closest('summary') ?? !el.closest('details:not([open])'))
         .filter((el) => el.getBoundingClientRect().height > 0)
         .pop();
       return Boolean(last && last.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1);

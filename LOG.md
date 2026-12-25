@@ -2321,5 +2321,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   with its real path, delete; administrators may add a copy too. ADR 0078, migration V37, volume `snapshot-uploads`,
   five new API operations, mockup and comparison in `docs/ux/mockups/database-copies/`.
 - Decided: a deleted copy keeps its row, so results stay; a file of the server folder is never erased by the platform.
-- Known: uploads need the new compose file in production, not only new images.
+- Known: uploads need the new compose file in production, not only new images; until then the page says "Upload is not
+  available on this server yet." (I-20).
 - Next: common release with the other four works of 2026-12-25; check on the site.
+
+## 2026-12-25 - front-end and API role (readable problem details)
+- Done: a problem opens as a wide panel beside a short list, with a headline in words, one picture of how bad it is, the
+  fixes beside their queries and "Ask AI" (ADR 0081). API: `topQueries`, `measure`, plainer titles; no migration. The
+  old "Explain with AI assistant" button and the inline chat are removed. Approved mockups are in the repository.
+- Files: `qopt-web/src/{pages/problems,widgets/problem-details,widgets/problems-table}`, `qopt-api/.../problem/`,
+  `docs/api/`, `docs/ux/mockups/problem-card/`, `docs/decisions/0081-*.md`.
+- Next: Figma frames of SCR-05 and SCR-06, PDF of the specification.
+- Open questions: none.

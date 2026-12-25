@@ -47,7 +47,7 @@ except a user's role codes; lists read the views as immutable entities; every en
 | Lists | views + latest detection evidence; only set filters become predicates; sort keys from enums; search escaped. Statements (same for 1 and 50 rows): problem list 4, detail 7, suggestion list 4, detail 5 |
 | Suggestion fields | `verdict`, `speedup`, `lastTestedAt` from the latest finished verification; `lastVerificationId`, `runningVerificationId` from the latest in any status |
 | `decide` | `PESSIMISTIC_WRITE` on the root row via `RecommendationStatusEntity` (locking the JOINED entity would need an `UPDATE` grant on the kind table); compare `expectedStatus`, set `qopt.status_reason`, change, flush; trigger checks and writes history. Stale, no-op or refused (23514) → 409 `DECISION_CONFLICT` with `currentStatus`, `decidedBy`, `decidedAt`. REJECT without a 10-character reason, ACCEPT without IMPROVES → 422 |
-| Problem title | from evidence ("Repeated queries on visits"); search covers query text, endpoint, place in code; `callPath` has one frame (the collector records one) |
+| Problem title | from evidence ("Same query repeated: visits"); search covers query text, endpoint, place in code; `callPath` has one frame (the collector records one) |
 
 ## Errors
 | Case | Answer |

@@ -135,7 +135,7 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
         mvc.perform(get("/api/v1/problems/{id}", problemId).with(developer()).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("N_PLUS_ONE"))
-                .andExpect(jsonPath("$.title").value("Repeated queries on visits"))
+                .andExpect(jsonPath("$.title").value("Same query repeated: visits"))
                 .andExpect(jsonPath("$.suggestions[0].id").value(suggestionId))
                 .andExpect(jsonPath("$.suggestions[0].kind").value("N_PLUS_ONE_FIX"));
     }

@@ -43,10 +43,9 @@ interface Props {
   /** A question to send as typed text instead of the prepared one (the offered questions, ADR 0051). */
   question?: string;
   /**
-   * `dialog`; `inline`: in place of the problem details in the detail pane (ADR 0051), onClose goes back; `side`: a
-   * column in the normal flow of its container, opened with "Ask AI" (ADR 0083).
+   * `side`: a column in the normal flow of its container, opened with "Ask AI" (ADR 0083).
    */
-  layout?: 'dialog' | 'inline' | 'side';
+  layout?: 'dialog' | 'side';
   /** With `side`: shown as a sheet at the bottom of the window, for phones. */
   sheet?: boolean;
   /** A new conversation opens with the prepared question asked, or empty with the ready questions offered. */
@@ -93,7 +92,6 @@ export function AssistantPanel({
   sheet = false,
   begin = 'explain',
 }: Props) {
-  const inline = layout === 'inline';
   const side = layout === 'side';
   const create = useCreateConversation(projectId);
   const load = useOpenConversation();
@@ -209,8 +207,8 @@ export function AssistantPanel({
   }, [open]);
 
   useEffect(() => {
-    if (inline || side) heading.current?.focus({ preventScroll: true });
-  }, [inline, side]);
+    if (side) heading.current?.focus({ preventScroll: true });
+  }, [side]);
 
   useEffect(() => {
     if (side) {
@@ -256,12 +254,7 @@ export function AssistantPanel({
     onClose();
   };
   const historyButton = (
-    <Button
-      variant={inline ? 'ghost' : undefined}
-      aria-expanded={showHistory}
-      onClick={() => setShowHistory((s) => !s)}
-      disabled={busy}
-    >
+    <Button aria-expanded={showHistory} onClick={() => setShowHistory((s) => !s)} disabled={busy}>
       {showHistory ? 'Back to the conversation' : `History (${history.length})`}
     </Button>
   );
@@ -298,7 +291,7 @@ export function AssistantPanel({
     <>
       <div
         ref={log}
-        className={cx(styles.log, inline && styles.inlineLog, side && styles.sideLog)}
+        className={cx(styles.log, side && styles.sideLog)}
         role="log"
         aria-label="Conversation"
         aria-live="polite"
@@ -515,28 +508,6 @@ export function AssistantPanel({
       panel
     );
   }
-
-  if (inline)
-    return (
-      <section className={styles.inline} aria-labelledby="assistant-inline-title">
-        <div className={styles.inlineHead}>
-          <Button variant="ghost" onClick={close}>
-            {A.BACK}
-          </Button>
-          <span className={styles.inlineActions}>
-            {historyButton}
-            <Button variant="ghost" onClick={() => start(false)} disabled={busy}>
-              New conversation
-            </Button>
-          </span>
-        </div>
-        <h2 className={styles.inlineTitle} id="assistant-inline-title" tabIndex={-1} ref={heading}>
-          <Icon name="sparkles" size={20} className={styles.inlineIcon} />
-          <span className={ai.text}>{A.TITLE}</span>
-        </h2>
-        {content}
-      </section>
-    );
 
   return (
     <Dialog

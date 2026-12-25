@@ -31,6 +31,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - System test of 2026-12-25 (ADR 0074): `ProblemSummary.leadProblemId`, `ProblemDetail.sameQuery` (schema
   `RelatedProblem`), `SnapshotList.files`, and in the conditions of a result `requestsPerRun`, `copyVersion`,
   `serverVersion`, `emptyQueryMs` and `notes`. Additive.
+- Repeated queries of a chatty request (ADR 0081): `ProblemDetail.topQueries` (schema `TopQuery`) links each of them
+  to its own finding and best suggestion, and `ProblemSummary.measure` (schema `ProblemMeasure`) holds the one number
+  that says how large a problem is. Additive. The titles of three types are plainer: "Same query repeated: visits",
+  "Search without an index: owners by city", "Too many queries per request".
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
   project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent

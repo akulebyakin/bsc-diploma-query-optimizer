@@ -30,6 +30,7 @@ import type {
   Snapshot,
   SnapshotUpload,
   Suggestion,
+  TopQuery,
   SuggestionSummary,
   User,
   UserPatch,
@@ -858,6 +859,7 @@ export const handlers = [
           title,
           summary,
           endpoint,
+          measure,
           placeInCode,
           calls,
           shareOfTime,
@@ -870,6 +872,7 @@ export const handlers = [
           title,
           summary,
           endpoint,
+          measure,
           placeInCode,
           calls,
           shareOfTime,
@@ -903,8 +906,21 @@ export const handlers = [
       .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
       .map((s) => toSuggestion(s.id))
       .filter((s): s is Suggestion => Boolean(s));
+    const topQueries = (p.topQueries ?? []).map(
+      ({ perRequest, query, problemId, suggestionId }): TopQuery => {
+        const own = db.problems.find((x) => x.id === problemId);
+        const fix = suggestionId === undefined ? undefined : toSuggestion(suggestionId);
+        return {
+          perRequest,
+          query,
+          ...(own ? { problem: { id: own.id, type: own.type, title: own.title, likelyCause: false } } : {}),
+          ...(fix ? { suggestion: toSummary(fix) } : {}),
+        };
+      },
+    );
     const detail: ProblemDetail = {
       ...p,
+      topQueries,
       facts: p.facts ?? [],
       leadProblemId: p.id,
       sameQuery: [],

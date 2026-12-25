@@ -8,17 +8,15 @@ import styles from './ShareBar.module.css';
 export function ShareBar({
   share,
   type,
-  compact = false,
 }: {
   /** Null = not measured: the check knows no request of the query, so there is no share to show (ADR 0074). */
   share: number | null;
   type: ProblemType;
-  compact?: boolean;
 }) {
   if (share === null) return <span className={styles.unknown}>Not measured</span>;
   return (
     <span className={styles.wrap}>
-      <Meter value={share} color={toneColor(problemTypes[type].tone)} width={compact ? '3.75rem' : '6rem'} />
+      <Meter value={share} color={toneColor(problemTypes[type].tone)} />
       <span className={styles.value}>{formatShare(share)}</span>
     </span>
   );
