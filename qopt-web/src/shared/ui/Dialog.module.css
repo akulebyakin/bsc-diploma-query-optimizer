@@ -79,6 +79,18 @@
   }
 }
 
+/* After the phone rules: the sheet keeps its own height and corners on every width. */
+.dialog.sheet {
+  width: 100%;
+  max-width: 100%;
+  height: min(37.5rem, calc(100dvh - var(--keyboard-inset, 0px) - env(safe-area-inset-top) - 1rem));
+  max-height: none;
+  margin: auto 0 var(--keyboard-inset, 0px);
+  border: 0;
+  border-radius: 1rem 1rem 0 0;
+  overflow: hidden;
+}
+
 @keyframes grow {
   from {
     opacity: 0;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   isApiError,
   type AssistantConversation,
@@ -7,11 +7,12 @@ import {
   type ProblemType,
   type SendMessageRequest,
 } from '@/shared/api';
+import { ProblemTypeChip } from '@/entities/problem';
 import { useCurrentUser } from '@/entities/session';
 import { env } from '@/shared/config/env';
 import { cx } from '@/shared/lib/cx';
 import { formatDateTime } from '@/shared/lib/format';
-import { Banner, Button, Dialog, Icon, InfoTip, TextArea } from '@/shared/ui';
+import { Banner, Button, Dialog, Icon, IconButton, InfoTip, TextArea } from '@/shared/ui';
 import { useCreateConversation, useFeedback, useOpenConversation, useSendMessage } from '../api/assistant';
 import {
   forgetConversation,
@@ -28,7 +29,8 @@ import { DictationButton } from './DictationButton';
 import ai from './ai.module.css';
 
 interface Props {
-  open: boolean;
+  /** Of the dialog; the other layouts are shown while they are mounted. */
+  open?: boolean;
   onClose: () => void;
   projectId: number;
   problemId: number;
@@ -40,8 +42,15 @@ interface Props {
   maxLength: number;
   /** A question to send as typed text instead of the prepared one (the offered questions, ADR 0051). */
   question?: string;
-  /** In place of the problem details in the detail pane (ADR 0051) instead of a dialog; onClose goes back. */
-  inline?: boolean;
+  /**
+   * `dialog`; `inline`: in place of the problem details in the detail pane (ADR 0051), onClose goes back; `side`: a
+   * column in the normal flow of its container, opened with "Ask AI" (ADR 0083).
+   */
+  layout?: 'dialog' | 'inline' | 'side';
+  /** With `side`: shown as a sheet at the bottom of the window, for phones. */
+  sheet?: boolean;
+  /** A new conversation opens with the prepared question asked, or empty with the ready questions offered. */
+  begin?: 'explain' | 'empty';
 }
 
 /** The step that failed, so "Try again" repeats exactly it. */
@@ -72,7 +81,7 @@ const question = (type: ProblemType | undefined) => {
  * static demo has no model: its mock answers 503 and the panel says the assistant is unavailable there.
  */
 export function AssistantPanel({
-  open,
+  open = true,
   onClose,
   projectId,
   problemId,
@@ -80,8 +89,12 @@ export function AssistantPanel({
   suggestionId,
   maxLength,
   question: firstQuestion,
-  inline = false,
+  layout = 'dialog',
+  sheet = false,
+  begin = 'explain',
 }: Props) {
+  const inline = layout === 'inline';
+  const side = layout === 'side';
   const create = useCreateConversation(projectId);
   const load = useOpenConversation();
   const send = useSendMessage();
@@ -99,6 +112,9 @@ export function AssistantPanel({
   const [inputError, setInputError] = useState<string | undefined>();
   const dictation = useDictation(text, setText);
   const started = useRef(false);
+  const log = useRef<HTMLDivElement>(null);
+  const headingId = useId();
+  const inputErrorId = useId();
   const end = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const busy = create.isPending || send.isPending || load.isPending;
@@ -174,7 +190,7 @@ export function AssistantPanel({
       onError: (error) => {
         if (isApiError(error) && error.code === 'NOT_FOUND') {
           if (userId !== undefined) setHistory(forgetConversation(userId, projectId, id));
-          if (opening) return start(true);
+          if (opening) return start(begin === 'explain');
         }
         setFailed({ error, retry: isRetryable(error) ? () => resume(id, opening) : null });
       },
@@ -186,20 +202,26 @@ export function AssistantPanel({
       started.current = true;
       const previous = userId === undefined ? undefined : latestAbout(userId, projectId, problemId);
       if (previous) resume(previous.id, true);
-      else start(true);
+      else start(begin === 'explain' || firstQuestion !== undefined || suggestionId !== undefined);
     }
     // Starts once per opening of the panel; start() is stable enough for that.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
-    if (inline) heading.current?.focus({ preventScroll: true });
-  }, [inline]);
+    if (inline || side) heading.current?.focus({ preventScroll: true });
+  }, [inline, side]);
 
   useEffect(() => {
+    if (side) {
+      // Only the conversation scrolls, never the page, and a long answer is read from its beginning.
+      const last = [...(log.current?.querySelectorAll<HTMLElement>('[data-question]') ?? [])].at(-1);
+      if (log.current && last) log.current.scrollTop = last.offsetTop - log.current.offsetTop;
+      return;
+    }
     const node = end.current;
     if (node && 'scrollIntoView' in node) node.scrollIntoView({ block: 'end' });
-  }, [messages.length, pendingQuestion]);
+  }, [side, messages.length, pendingQuestion]);
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -272,24 +294,28 @@ export function AssistantPanel({
       )}
     </nav>
   );
-  const chat = (
+  const conversationLog = (
     <>
-      <p className={styles.intro}>
-        <span className={styles.label}>{A.LABEL}</span> <InfoTip label="About the answers">{A.INTRO}</InfoTip>
-      </p>
       <div
-        className={cx(styles.log, inline && styles.inlineLog)}
+        ref={log}
+        className={cx(styles.log, inline && styles.inlineLog, side && styles.sideLog)}
         role="log"
         aria-label="Conversation"
         aria-live="polite"
       >
         {messages.map((m) => (
-          <Message key={m.id} message={m} onRate={(r) => rate(m, r)} rating={feedback.isPending} />
+          <Message
+            key={m.id}
+            message={m}
+            compact={side}
+            onRate={(r) => rate(m, r)}
+            rating={feedback.isPending}
+          />
         ))}
         {pendingQuestion ? (
           <>
-            <div className={styles.question}>
-              <p className={styles.who}>You</p>
+            <div className={cx(styles.question, side && styles.sideQuestion)} data-question="">
+              <p className={side ? 'visually-hidden' : styles.who}>You</p>
               <p className={styles.text}>{pendingQuestion}</p>
             </div>
             <p className={styles.working} role="status">
@@ -326,6 +352,14 @@ export function AssistantPanel({
           {assistantErrorText(failed.error, env.useMockApi)}
         </Banner>
       ) : null}
+    </>
+  );
+  const chat = (
+    <>
+      <p className={styles.intro}>
+        <span className={styles.label}>{A.LABEL}</span> <InfoTip label="About the answers">{A.INTRO}</InfoTip>
+      </p>
+      {conversationLog}
       {conversation && messages.length === 0 && !busy && !failed ? (
         <Button onClick={() => explain(conversation)}>
           {suggestionId === undefined ? 'Explain this problem' : 'Explain this suggestion'}
@@ -364,6 +398,123 @@ export function AssistantPanel({
     </>
   );
   const content = showHistory ? historyList : chat;
+
+  if (side) {
+    const asked = new Set([...messages.filter((m) => m.role === 'USER').map((m) => m.text), pendingQuestion]);
+    const explained =
+      messages.some((m) => m.template) ||
+      asked.has(question(problemType)) ||
+      asked.has('Explain this suggestion.');
+    const prompts = [
+      ...(explained
+        ? []
+        : [
+            {
+              label: suggestionId === undefined ? 'Explain this problem' : 'Explain this suggestion',
+              run: explain,
+            },
+          ]),
+      ...A.PROMPTS.filter((label) => !asked.has(label)).map((label) => ({
+        label,
+        run: (c: AssistantConversation) => ask(c, { text: label }, label),
+      })),
+    ];
+    const error = inputError ?? dictation.error ?? undefined;
+    const panel = (
+      <section className={cx(styles.side, sheet && styles.sideSheet)} aria-labelledby={headingId}>
+        <div className={styles.sideHead}>
+          <h2 id={headingId} className={styles.sideTitle} tabIndex={-1} ref={heading}>
+            <Icon name="sparkles" size={20} />
+            {A.TITLE}
+          </h2>
+          <InfoTip label="About the answers">{A.INTRO_SIDE}</InfoTip>
+          <span className={styles.sideActions}>
+            <IconButton
+              icon="history"
+              label={showHistory ? 'Back to the conversation' : `History (${history.length})`}
+              aria-expanded={showHistory}
+              onClick={() => setShowHistory((s) => !s)}
+              disabled={busy}
+            />
+            <IconButton
+              icon="square-pen"
+              label="New conversation"
+              onClick={() => start(false)}
+              disabled={busy}
+            />
+            <IconButton icon="x" label="Close" onClick={close} />
+          </span>
+        </div>
+        {problemType ? (
+          <div>
+            <ProblemTypeChip type={problemType} />
+          </div>
+        ) : null}
+        {showHistory ? (
+          historyList
+        ) : (
+          <>
+            {conversationLog}
+            {conversation && !busy && prompts.length ? (
+              <div className={ai.prompts} role="group" aria-label={A.PROMPTS_LABEL}>
+                {prompts.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    className={ai.prompt}
+                    onClick={() => p.run(conversation)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <form className={styles.sideForm} onSubmit={submit} noValidate>
+              <input
+                className={styles.sideInput}
+                aria-label="Your question"
+                placeholder={A.PLACEHOLDER}
+                autoComplete="off"
+                value={text}
+                disabled={!conversation}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? inputErrorId : undefined}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  if (inputError) setInputError(undefined);
+                }}
+              />
+              {dictation.supported ? (
+                <DictationButton
+                  compact
+                  listening={dictation.listening}
+                  disabled={!conversation}
+                  onStart={dictation.start}
+                  onStop={dictation.stop}
+                />
+              ) : null}
+              <Button type="submit" variant="primary" loading={send.isPending} disabled={!conversation}>
+                Send
+              </Button>
+              {error ? (
+                <p id={inputErrorId} className={styles.sideError}>
+                  <Icon name="circle-alert" />
+                  {error}
+                </p>
+              ) : null}
+            </form>
+          </>
+        )}
+      </section>
+    );
+    return sheet ? (
+      <Dialog open={open} sheet title={A.TITLE} onClose={close}>
+        {panel}
+      </Dialog>
+    ) : (
+      panel
+    );
+  }
 
   if (inline)
     return (
@@ -412,15 +563,22 @@ function Message({
   message: m,
   onRate,
   rating,
+  compact,
 }: {
+  /** Side layout: no names and icon buttons, so a narrow column keeps its room for the text. */
+  compact: boolean;
   message: AssistantMessage;
   onRate: (rating: FeedbackRequest['rating']) => void;
   rating: boolean;
 }) {
   if (m.role === 'USER') {
     return (
-      <div className={styles.question} lang={m.language.toLowerCase()}>
-        <p className={styles.who}>You</p>
+      <div
+        className={cx(styles.question, compact && styles.sideQuestion)}
+        lang={m.language.toLowerCase()}
+        data-question=""
+      >
+        <p className={compact ? 'visually-hidden' : styles.who}>You</p>
         <p className={styles.text}>{m.text}</p>
       </div>
     );
@@ -428,31 +586,55 @@ function Message({
   const s = m.sources;
   return (
     <article className={styles.answer} lang={m.language.toLowerCase()} aria-label="Answer of the assistant">
-      <p className={styles.who}>
-        Assistant <span className={styles.label}>{m.label ?? A.LABEL}</span>
-      </p>
+      {compact ? null : (
+        <p className={styles.who}>
+          Assistant <span className={styles.label}>{m.label ?? A.LABEL}</span>
+        </p>
+      )}
       <AnswerText text={m.text} />
       {m.changesData ? (
         <Banner tone="warning">{A.CHANGES_DATA}</Banner>
       ) : m.containsSql ? (
         <p className={styles.note}>{A.SQL_ADVICE}</p>
       ) : null}
-      {s ? (
+      {s && (!compact || s.refs.length) ? (
         <p className={styles.sources}>
           {s.refs.length ? `Read: ${s.refs.join(', ')}. ` : 'Read no platform data. '}
-          {s.tools.length ? `Tools: ${s.tools.join(', ')}. ` : ''}
-          Model: {s.model}
-          {s.fallbackUsed ? ' (fallback)' : ''}.
+          {compact ? null : (
+            <>
+              {s.tools.length ? `Tools: ${s.tools.join(', ')}. ` : ''}
+              Model: {s.model}
+              {s.fallbackUsed ? ' (fallback)' : ''}.
+            </>
+          )}
         </p>
       ) : null}
-      <div className={styles.rate} role="group" aria-label="Rate this answer">
-        <Button aria-pressed={m.feedback === 'UP'} disabled={rating} onClick={() => onRate('UP')}>
-          Helpful
-        </Button>
-        <Button aria-pressed={m.feedback === 'DOWN'} disabled={rating} onClick={() => onRate('DOWN')}>
-          Not helpful
-        </Button>
-      </div>
+      {compact ? (
+        <div className={styles.sideRate}>
+          <span className={styles.note}>{m.label ?? A.LABEL}</span>
+          <span className={styles.sideThumbs} role="group" aria-label="Rate this answer">
+            {(['UP', 'DOWN'] as const).map((r) => (
+              <IconButton
+                key={r}
+                icon={r === 'UP' ? 'thumbs-up' : 'thumbs-down'}
+                label={r === 'UP' ? 'Helpful' : 'Not helpful'}
+                aria-pressed={m.feedback === r}
+                disabled={rating}
+                onClick={() => onRate(r)}
+              />
+            ))}
+          </span>
+        </div>
+      ) : (
+        <div className={styles.rate} role="group" aria-label="Rate this answer">
+          <Button aria-pressed={m.feedback === 'UP'} disabled={rating} onClick={() => onRate('UP')}>
+            Helpful
+          </Button>
+          <Button aria-pressed={m.feedback === 'DOWN'} disabled={rating} onClick={() => onRate('DOWN')}>
+            Not helpful
+          </Button>
+        </div>
+      )}
     </article>
   );
 }
