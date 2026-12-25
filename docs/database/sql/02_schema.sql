@@ -747,6 +747,7 @@ CREATE TABLE request_event (
     duration_ns     bigint       CHECK (duration_ns >= 0),  -- NULL = not measured (collector before ADR 0076)
     database_ns     bigint       NOT NULL CHECK (database_ns >= 0),
     statement_count integer      NOT NULL CHECK (statement_count >= 0),
+    app_version     varchar(100) CHECK (btrim(app_version) <> ''),  -- NULL = not sent (V40, ADR 0090)
     PRIMARY KEY (project_id, request_id),
     CONSTRAINT request_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
         REFERENCES endpoint (id, project_id)
@@ -754,9 +755,14 @@ CREATE TABLE request_event (
 CREATE INDEX request_event_project_started_idx ON request_event (project_id, started_at);
 -- the last runs of one endpoint (V38, ADR 0084)
 CREATE INDEX request_event_endpoint_started_idx ON request_event (endpoint_id, started_at DESC);
+-- the runs of one version, per endpoint (V40, ADR 0090)
+CREATE INDEX request_event_version_idx ON request_event (project_id, app_version, endpoint_id)
+    WHERE app_version IS NOT NULL;
 COMMENT ON TABLE request_event IS 'One HTTP request of the application with its time in the database (ADR 0076)';
 COMMENT ON COLUMN request_event.duration_ns IS
     'Time of the whole request; NULL when the collector did not measure it (before ADR 0076)';
+COMMENT ON COLUMN request_event.app_version IS
+    'Version of the application that served the request; NULL when the collector did not send one (ADR 0090)';
 
 CREATE TABLE endpoint_hourly (
     project_id      bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,

@@ -24,6 +24,7 @@ import java.util.Objects;
  * @param source         what the application runs for (ADR 0076); null to find out from the call stack: a collector
  *                       started by a test framework reports {@link TrafficSource#TESTS}
  * @param backgroundSampleRate share of the runs of background work that are collected, from 0 to 1 (ADR 0084)
+ * @param appVersion     version of the application, by which two versions are compared (ADR 0090); null if unknown
  */
 public record CollectorConfig(
         URI collectorUrl,
@@ -37,10 +38,14 @@ public record CollectorConfig(
         Duration requestTimeout,
         Duration heartbeatInterval,
         TrafficSource source,
-        double backgroundSampleRate) {
+        double backgroundSampleRate,
+        String appVersion) {
 
     private static final List<String> TEST_FRAMEWORKS =
             List.of("org.junit.", "org.testng.", "org.springframework.test.context.");
+
+    /** Longest version the platform stores; a longer one is cut, so that it cannot get a batch rejected. */
+    static final int MAX_APP_VERSION = 100;
 
     public static final int DEFAULT_QUEUE_CAPACITY = 10_000;
     public static final int DEFAULT_BATCH_SIZE = 500;
@@ -79,6 +84,10 @@ public record CollectorConfig(
             throw new IllegalArgumentException("backgroundSampleRate must be between 0 and 1");
         }
         source = source == null ? detectSource(Thread.currentThread().getStackTrace()) : source;
+        appVersion = appVersion == null || appVersion.isBlank() ? null : appVersion.strip();
+        if (appVersion != null && appVersion.length() > MAX_APP_VERSION) {
+            appVersion = appVersion.substring(0, MAX_APP_VERSION);
+        }
     }
 
     /** Settings with default queue, batch and timeout values. */
@@ -86,6 +95,20 @@ public record CollectorConfig(
         return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
                 DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT,
                 DEFAULT_HEARTBEAT_INTERVAL, null, 1);
+    }
+
+    /** Settings of an application whose version is unknown. */
+    public CollectorConfig(URI collectorUrl, String token, String appName, List<String> appPackages, int queueCapacity,
+            int batchSize, Duration flushInterval, Duration connectTimeout, Duration requestTimeout,
+            Duration heartbeatInterval, TrafficSource source, double backgroundSampleRate) {
+        this(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval, connectTimeout,
+                requestTimeout, heartbeatInterval, source, backgroundSampleRate, null);
+    }
+
+    /** The same settings with the version of the application. */
+    public CollectorConfig withAppVersion(String version) {
+        return new CollectorConfig(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval,
+                connectTimeout, requestTimeout, heartbeatInterval, source, backgroundSampleRate, version);
     }
 
     /** {@link TrafficSource#TESTS} if a test framework is on the call stack. */
@@ -117,7 +140,7 @@ public record CollectorConfig(
                 + appPackages + ", queueCapacity=" + queueCapacity + ", batchSize=" + batchSize + ", flushInterval="
                 + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
                 + ", heartbeatInterval=" + heartbeatInterval + ", source=" + source + ", backgroundSampleRate="
-                + backgroundSampleRate + "]";
+                + backgroundSampleRate + ", appVersion=" + appVersion + "]";
     }
 
     private static void requirePositive(Duration d, String name) {

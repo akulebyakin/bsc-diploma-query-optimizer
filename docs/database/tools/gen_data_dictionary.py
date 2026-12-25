@@ -213,6 +213,7 @@ COLS_T = {
  ("request_event", "duration_ns"): "Time of the whole request in nanoseconds; NULL if not measured",
  ("request_event", "database_ns"): "Time in JDBC calls on the request thread, part of duration_ns",
  ("request_event", "statement_count"): "SQL statements of the request",
+ ("request_event", "app_version"): "Version of the application, sent by the collector (ADR 0090); NULL if not sent",
  ("endpoint_hourly", "hour"): "Start of the UTC hour in which the requests started",
  ("endpoint_hourly", "source"): "APPLICATION (normal run) or TESTS (made by a test framework)",
  ("endpoint_hourly", "duration_bucket"): "duration_bucket(duration_ns): 8 buckets per doubling from 1 microsecond on; -1 = not measured",

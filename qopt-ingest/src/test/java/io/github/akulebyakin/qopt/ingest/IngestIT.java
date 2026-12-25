@@ -209,6 +209,27 @@ class IngestIT extends AbstractIngestIT {
         hourlyTotalsEqualTheRows(projectId);
     }
 
+    @Test
+    void requestsKeepTheVersionOfTheApplication() {
+        String key = newKey();
+        createProject("petclinic-versions", key);
+        RequestEvent before = new RequestEvent("r1", "GET /owners", 1793567999120L, 40_000_000, 20_000_000, 11);
+        RequestEvent after = new RequestEvent("r2", "GET /owners", 1793567999120L, 30_000_000, 10_000_000, 2);
+        RequestEvent unknown = new RequestEvent("r3", "GET /owners", 1793567999120L, 30_000_000, 10_000_000, 2);
+
+        assertThat(ingest(key, body(version("1.4.0", before))).statusCode()).isEqualTo(202);
+        assertThat(ingest(key, body(version("1.5.0", after))).statusCode()).isEqualTo(202);
+        assertThat(ingest(key, body(version(null, unknown))).statusCode()).isEqualTo(202);
+
+        assertThat(adminJdbc.queryForList("SELECT app_version FROM request_event ORDER BY request_id", String.class))
+                .containsExactly("1.4.0", "1.5.0", null);
+    }
+
+    private static EventBatch version(String version, RequestEvent request) {
+        return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(),
+                TrafficSource.TESTS, List.of(request), version);
+    }
+
     private static EventBatch batch(TrafficSource source, RequestEvent... requests) {
         return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(), source,
                 List.of(requests));

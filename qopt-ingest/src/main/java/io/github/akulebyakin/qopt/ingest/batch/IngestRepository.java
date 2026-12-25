@@ -19,7 +19,6 @@ import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
-import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -69,7 +68,7 @@ public class IngestRepository {
         List<StatementEvent> statements = batch.statements();
         Collection<RequestRow> requests = RequestRow.of(batch);
         Map<String, Long> endpoints = endpointIds(projectId, statements, requests);
-        storeRequests(projectId, batch.source(), requests, endpoints);
+        storeRequests(projectId, batch, requests, endpoints);
         if (statements.isEmpty()) {
             return batchId;
         }
@@ -113,7 +112,7 @@ public class IngestRepository {
      * measure requests, can split one over two batches, and then its database time is added. The totals are updated in
      * key order, so two parallel batches take their row locks in the same order.
      */
-    private void storeRequests(long projectId, TrafficSource source, Collection<RequestRow> requests,
+    private void storeRequests(long projectId, EventBatch batch, Collection<RequestRow> requests,
                                Map<String, Long> endpoints) {
         if (requests.isEmpty()) {
             return;
@@ -122,8 +121,8 @@ public class IngestRepository {
         jdbc.update("""
                 WITH stored AS (
                     INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
-                                               database_ns, statement_count)
-                    SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n
+                                               database_ns, statement_count, app_version)
+                    SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n, ?
                       FROM unnest(?::varchar[], ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::int[])
                            WITH ORDINALITY AS k (r, e, s, d, b, n, o)
                      ORDER BY k.o
@@ -152,7 +151,7 @@ public class IngestRepository {
                        statement_count = h.statement_count + EXCLUDED.statement_count,
                        min_duration_ns = least(h.min_duration_ns, EXCLUDED.min_duration_ns),
                        max_duration_ns = greatest(h.max_duration_ns, EXCLUDED.max_duration_ns)""",
-                projectId, source.name(),
+                projectId, batch.source().name(), batch.appVersion(),
                 array("varchar", rows.stream().map(RequestRow::requestId).toArray()),
                 array("int8", rows.stream().map(r -> endpoints.get(r.endpoint())).toArray()),
                 array("int8", rows.stream().map(RequestRow::startedAtEpochMillis).toArray()),

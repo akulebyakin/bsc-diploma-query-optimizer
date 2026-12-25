@@ -21,6 +21,7 @@ final class BatchSender implements Runnable {
     private final String appName;
     private final String collectorVersion;
     private final TrafficSource source;
+    private final String appVersion;
     private final int batchSize;
     private final long flushNanos;
     private final long heartbeatNanos;
@@ -41,6 +42,7 @@ final class BatchSender implements Runnable {
         this.appName = config.appName();
         this.collectorVersion = collectorVersion;
         this.source = config.source();
+        this.appVersion = config.appVersion();
         this.batchSize = config.batchSize();
         this.flushNanos = config.flushInterval().toNanos();
         this.heartbeatNanos = config.heartbeatInterval().toNanos();
@@ -177,7 +179,8 @@ final class BatchSender implements Runnable {
     private EventBatch batch(long dropped, List<EventQueue.Queued> events) {
         return new EventBatch(Protocol.VERSION, appName, collectorVersion, System.currentTimeMillis(), dropped,
                 events.stream().map(EventQueue.Queued::statement).filter(Objects::nonNull).toList(), source,
-                events.stream().map(EventQueue.Queued::request).filter(Objects::nonNull).toList());
+                events.stream().map(EventQueue.Queued::request).filter(Objects::nonNull).toList(),
+                appVersion);
     }
 
     private void failed(int events) {

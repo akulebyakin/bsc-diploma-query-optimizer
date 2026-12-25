@@ -16,6 +16,7 @@ import java.util.Objects;
  * @param source          what the application was running for; {@link TrafficSource#APPLICATION} if the sender does
  *                        not say (collector before ADR 0076)
  * @param requests        finished requests; null if the sender does not measure them (collector before ADR 0076)
+ * @param appVersion      version of the target application, by which two versions are compared (ADR 0090); null if unknown
  */
 public record EventBatch(
         int protocolVersion,
@@ -25,7 +26,8 @@ public record EventBatch(
         long droppedEvents,
         List<StatementEvent> statements,
         TrafficSource source,
-        List<RequestEvent> requests) {
+        List<RequestEvent> requests,
+        String appVersion) {
 
     public EventBatch {
         Objects.requireNonNull(appName, "appName");
@@ -43,9 +45,17 @@ public record EventBatch(
         return !statements.isEmpty() || (requests != null && !requests.isEmpty());
     }
 
+    /** A batch of an application whose version is unknown. */
+    public EventBatch(int protocolVersion, String appName, String collectorVersion, long sentAtEpochMillis,
+                      long droppedEvents, List<StatementEvent> statements, TrafficSource source,
+                      List<RequestEvent> requests) {
+        this(protocolVersion, appName, collectorVersion, sentAtEpochMillis, droppedEvents, statements, source, requests,
+                null);
+    }
+
     /** A batch of a collector that does not measure requests. */
     public EventBatch(int protocolVersion, String appName, String collectorVersion, long sentAtEpochMillis,
                       long droppedEvents, List<StatementEvent> statements) {
-        this(protocolVersion, appName, collectorVersion, sentAtEpochMillis, droppedEvents, statements, null, null);
+        this(protocolVersion, appName, collectorVersion, sentAtEpochMillis, droppedEvents, statements, null, null, null);
     }
 }

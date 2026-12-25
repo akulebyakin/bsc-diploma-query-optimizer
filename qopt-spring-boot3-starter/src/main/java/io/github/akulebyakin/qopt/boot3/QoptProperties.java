@@ -59,6 +59,12 @@ public class QoptProperties {
     /** Share of the runs of background work that are collected, from 0 to 1. */
     private double backgroundSampleRate = 1;
 
+    /**
+     * Version of the application, by which two versions are compared, e.g. the commit; defaults to
+     * {@code spring.application.version} (ADR 0090).
+     */
+    private String appVersion;
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -105,6 +111,14 @@ public class QoptProperties {
 
     public void setAppName(String appName) {
         this.appName = appName;
+    }
+
+    public String getAppVersion() {
+        return appVersion;
+    }
+
+    public void setAppVersion(String appVersion) {
+        this.appVersion = appVersion;
     }
 
     public int getQueueCapacity() {

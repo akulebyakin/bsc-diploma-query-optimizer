@@ -19,6 +19,7 @@ public class BatchValidator {
 
     static final int MAX_APP_NAME = 200;
     static final int MAX_COLLECTOR_VERSION = 50;
+    static final int MAX_APP_VERSION = 100;
     static final int MAX_REQUEST_ID = 100;
     static final int MAX_ENDPOINT = 500;
     static final int MAX_LOCATION_CLASS = 500;
@@ -47,6 +48,7 @@ public class BatchValidator {
         }
         requireText("appName", batch.appName(), MAX_APP_NAME);
         requireText("collectorVersion", batch.collectorVersion(), MAX_COLLECTOR_VERSION);
+        optionalText("appVersion", batch.appVersion(), MAX_APP_VERSION);
         epochMillis("sentAtEpochMillis", batch.sentAtEpochMillis());
         List<StatementEvent> statements = batch.statements();
         if (statements.size() > maxStatements) {

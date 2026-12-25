@@ -8,12 +8,15 @@ import java.lang.reflect.Proxy;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
@@ -96,6 +99,15 @@ class QoptAutoConfigurationTest {
                 assertThat(Collector.isWrapped(context.getBean(DataSource.class))).as(bad).isFalse();
             });
         }
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void theVersionComesFromQoptOrFromTheApplication(CapturedOutput output) {
+        runner.withPropertyValues(VALID).withPropertyValues("spring.application.version=1.4.0")
+                .run(context -> assertThat(output).contains("appVersion=1.4.0]"));
+        runner.withPropertyValues(VALID).withPropertyValues("spring.application.version=1.4.0",
+                "qopt.app-version=9f1c2ab").run(context -> assertThat(output).contains("appVersion=9f1c2ab]"));
     }
 
     @Test

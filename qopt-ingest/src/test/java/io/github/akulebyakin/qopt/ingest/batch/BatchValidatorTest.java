@@ -86,6 +86,19 @@ class BatchValidatorTest {
                 .hasMessageContaining("location.className");
     }
 
+    @Test
+    void checksTheApplicationVersion() {
+        assertThatCode(() -> validator.validate(version("1.5.0"))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> validator.validate(version(" "))).hasMessage("appVersion is blank");
+        assertThatThrownBy(() -> validator.validate(version("x".repeat(101))))
+                .hasMessage("appVersion is longer than 100 characters");
+    }
+
+    private static EventBatch version(String version) {
+        return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(),
+                TrafficSource.TESTS, List.of(), version);
+    }
+
     private static EventBatch requests(RequestEvent... requests) {
         return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(),
                 TrafficSource.TESTS, List.of(requests));

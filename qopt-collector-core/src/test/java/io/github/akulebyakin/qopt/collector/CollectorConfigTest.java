@@ -47,6 +47,14 @@ class CollectorConfigTest {
     }
 
     @Test
+    void aBlankVersionIsUnknownAndALongOneIsCut() {
+        assertThat(config("https://platform.example", "t").appVersion()).isNull();
+        assertThat(config("https://platform.example", "t").withAppVersion("  ").appVersion()).isNull();
+        assertThat(config("https://platform.example", "t").withAppVersion(" 1.5.0 ").appVersion()).isEqualTo("1.5.0");
+        assertThat(config("https://platform.example", "t").withAppVersion("x".repeat(101)).appVersion()).hasSize(100);
+    }
+
+    @Test
     void toStringLeavesOutTheToken() {
         assertThat(config("https://platform.example", "s3cr3t-token").toString()).doesNotContain("s3cr3t-token");
     }
