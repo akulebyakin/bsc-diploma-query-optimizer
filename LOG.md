@@ -2309,3 +2309,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   0.825 with the right label).
 - Files: `docs/experiments/evaluation/` (protocol, report, results, `analyse.py`), `PLAN.md`, ADR 0074.
 - Next: Experiments 2 and 3 stay those of the second run.
+
+## 2026-12-25 - front-end role ("Ask AI" and the assistant beside a page)
+- Done: shared parts for the problem types and problem details pages: `AskAiButton` and `AssistantPanel layout="side"`, also as a sheet on phones (ADR 0083). No page uses them yet; existing entry points did not change.
+- Files: `qopt-web/src/features/ask-assistant/`, `qopt-web/src/shared/ui/Dialog.*`, `docs/decisions/0083-ask-ai-beside-a-description.md`.
+- Next: the problem types page and the problem details panel use them.
+- Open questions: none.

@@ -1,6 +1,6 @@
 # ADR 0010: Database copies come from a folder on the platform server
 
-- Status: accepted
+- Status: accepted, amended by ADR 0078 (upload through the site; an administrator may add a copy too)
 - Date: 2026-11-23
 - Deciders: owner (open decision O3 of the UX specification, answered in issue #62)
 

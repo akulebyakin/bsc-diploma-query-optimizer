@@ -175,3 +175,53 @@
   border-radius: 999px;
   padding-inline: var(--spacing-12) 0.875rem;
 }
+
+/*
+ * "Ask AI" (ADR 0083): the button that opens the assistant beside a description. It shines without end, on the owner's
+ * request, so it is seen although the assistant is closed; hover makes it faster, Reduce Motion stops it.
+ */
+.ask {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-8);
+  height: max(2.5rem, var(--size-target-min));
+  padding: 0 1.125rem 0 0.875rem;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    100deg,
+    var(--color-ai-1),
+    var(--color-ai-2),
+    var(--color-ai-4),
+    var(--color-ai-2),
+    var(--color-ai-1)
+  );
+  background-size: 300% 100%;
+  box-shadow: 0 0.25rem 1.125rem rgb(101 38 184 / 35%);
+  color: var(--color-text-on-ai);
+  font: 500 0.875rem/1.25rem var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  animation: flow 6s linear infinite;
+}
+
+.ask:hover {
+  box-shadow: 0 0.25rem 1.5rem rgb(101 38 184 / 55%);
+  animation-duration: 2.5s;
+}
+
+.askBlock {
+  display: flex;
+  width: 100%;
+  height: 2.75rem;
+  font-size: 0.9375rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask,
+  .ask:hover {
+    animation: none;
+  }
+}

@@ -211,7 +211,7 @@ ITEMS = [
         req('Project id that is not a number', 'GET', '/projects/abc', problem(422, 'VALIDATION_FAILED', '422 path id'),
             tc='TC-API-02'),
     ]),
-    folder('Snapshots', 'Database copy registration (addSnapshot as DBA; V-16, ERR-14)', [
+    folder('Snapshots', 'Database copies: server folder (addSnapshot as DBA; V-16, ERR-14) and upload (ADR 0078)', [
         req('Register the database copy', 'POST', P + '/snapshots', ok('snapshot', 201) + [
             "pm.test('snapshot: file name echoed', () => pm.expect(pm.response.json().fileName).to.eql(pm.environment.get('snapshotFile')));",
             "pm.test('snapshot: PostgreSQL 18 dump', () => pm.expect(String(pm.response.json().serverVersion)).to.match(/^18/));",
@@ -224,6 +224,17 @@ ITEMS = [
         req('Copy with a wrong media type', 'POST', P + '/snapshots',
             problem(415, 'UNSUPPORTED_MEDIA_TYPE', '415 media type'), body='fileName=x',
             headers={'Content-Type': 'text/plain'}, tc='TC-API-02'),
+        req('Upload over the limit', 'POST', P + '/snapshot-uploads', problem(422, 'SNAPSHOT_TOO_LARGE', '422 too large'),
+            body={'fileName': 'large.dump', 'sizeBytes': 1 << 40, 'lastModified': 0}),
+        req('Start an upload', 'POST', P + '/snapshot-uploads', ok('upload') + [
+            "pm.test('upload: starts at byte 0', () => pm.expect(pm.response.json().offset).to.eql(0));",
+            "pm.collectionVariables.set('uploadId', pm.response.json().id);",
+        ], body={'fileName': 'small.dump', 'sizeBytes': 100, 'lastModified': 0}),
+        req('Finish an upload without its bytes', 'POST', P + '/snapshot-uploads/{{uploadId}}/complete',
+            problem(409, 'SNAPSHOT_UPLOAD_OFFSET', '409 bytes missing')),
+        req('Cancel the upload', 'DELETE', P + '/snapshot-uploads/{{uploadId}}',
+            ["pm.test('cancel: status 204', () => pm.response.to.have.status(204));"]),
+        req('Delete an unknown copy', 'DELETE', P + '/snapshots/999999999', problem(404, 'NOT_FOUND', '404 copy')),
         req('List copies', 'GET', P + '/snapshots', ok('copies') + [
             "pm.test('copies: the registered copy is listed', () => pm.expect(pm.response.json().items.map(s => s.id)).to.include(Number(pm.collectionVariables.get('snapshotId'))));",
         ]),

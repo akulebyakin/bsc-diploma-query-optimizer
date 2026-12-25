@@ -12,7 +12,7 @@ By feature, layered inside (architecture.md section 4; `ArchitectureTest` enforc
 | `role/` | `GET /roles` end to end, the template of every feature: `web/` (`RoleController`, `dto/RoleInfo`, `RoleMapper`), `service/` (`RoleService`, `RoleDescription`), `persistence/` (`RoleEntity`, `RoleRepository`) |
 | `project/` | `listProjects`, `registerProject`, `getProject`, `getConnection`, `createAccessKey` (SCR-02 to SCR-04): `ProjectService`, `ProjectKeys` (32 random bytes, base64url, SHA-256 digest and 4-character hint stored, key shown once), `ProjectKeyRotated` after commit through `EventPublisher`; list figures and connection status in one native statement each (`ProjectReads`) |
 | `endpoint/` | `listEndpoints`: names from table `endpoint` (written by `qopt-ingest`) |
-| `snapshot/` | `listSnapshots`, `addSnapshot` (SCR-12, ADR 0010): `DumpFile` (plain name in the folder, custom-format header, versions 9.2 to 18, SHA-256 and size, read outside the transaction), `SnapshotService` |
+| `snapshot/` | `listSnapshots`, `addSnapshot`, `deleteSnapshot` and the upload in parts (SCR-12, ADR 0010, 0078): `UploadStore` (parts, free space, hourly clean-up), `DumpFile` (plain name in the folder, custom-format header, versions 9.2 to 18, SHA-256 and size, read outside the transaction), `SnapshotService` |
 | `user/` | `listUsers`, `addUser`, `PATCH /users/{id}` (SCR-13): `UserAdministration` (list from `v_user_account_masked`, own row in clear; Keycloak user then platform account, Keycloak user deleted again if the insert fails; deactivation disables account and Keycloak user and ends the sessions), and the sign-in services of B7 |
 | `problem/` | `listProblems`, `getProblem` (B9): `web/` (`ProblemController`, `dto/`, `ProblemMapper`), `service/` (`ProblemService`, `ProblemTexts` for title, summary and place in code), `persistence/` (`ProblemRepository` with the JPQL fragment `ProblemSearch`, evidence entities) |
 | `suggestion/` | `listSuggestions`, `getSuggestion`, `decide` (B9): `web/` (`SuggestionController`, `dto/`, `SuggestionMapper`), `service/` (`SuggestionService`, `DecisionService`, `SuggestionChanges`), `persistence/` (`SuggestionRepository` with the fragments `SuggestionSearch` and `StatusWriter`, `RecommendationStatusEntity`) |
@@ -104,7 +104,10 @@ flowchart LR
 | `QOPT_CACHE_VERIFICATION_OPTIONS_TTL`, `QOPT_CACHE_LATEST_ANALYSIS_TTL` | `5m`, `5m` | fallback lifetimes of the Redis caches; the completion events evict earlier (proposal) |
 | `QOPT_CACHE_ROLES_TTL` | `1h` | lifetime of the cached roles (only a migration changes them) |
 | `QOPT_COLLECTOR_URL` | none | public base URL shown as `qopt.collector-url` with a new key (a placeholder when empty) |
-| `QOPT_SNAPSHOT_DIR` | none | folder with `pg_dump -Fc` files, mounted read-only; empty = no database copies can be added (I-10) |
+| `QOPT_SNAPSHOT_DIR` | none | folder with `pg_dump -Fc` files, mounted read-only; empty = no server folder |
+| `QOPT_SNAPSHOT_HOST_DIR` | the value above | the same folder on the host, shown on SCR-12 |
+| `QOPT_SNAPSHOT_UPLOAD_DIR` | none | writable folder for uploaded copies (ADR 0078); empty = no uploads; both empty = I-10 |
+| `QOPT_SNAPSHOT_MAX_UPLOAD_SIZE`, `QOPT_SNAPSHOT_MIN_FREE_SPACE` | `2GB`, `5GB` | largest upload; disk space that must stay free |
 
 Logging and tracing: `qopt-service-commons` (ECS JSON, Micrometer Tracing, 100 % sampling, `X-Trace-Id`). Migrations:
 `qopt-migrate` job only (`spring.flyway.enabled=false`). Assistant variables: [`docs/ai-assistant/deployment.md`](../docs/ai-assistant/deployment.md).

@@ -10,13 +10,18 @@ interface DialogProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'default' | 'wide';
+  /**
+   * A sheet of a fixed height at the bottom of the window. The children draw the whole sheet, with the visible title
+   * and the close button; `title` only names the dialog.
+   */
+  sheet?: boolean;
 }
 
 /**
  * Modal dialog on the native <dialog> element: the browser keeps focus inside and makes the page inert.
  * Focus returns to the element that opened it (6.5). Danger actions are never focused by default.
  */
-export function Dialog({ open, title, onClose, children, footer, size = 'default' }: DialogProps) {
+export function Dialog({ open, title, onClose, children, footer, size = 'default', sheet }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const returnTo = useRef<Element | null>(null);
@@ -38,8 +43,9 @@ export function Dialog({ open, title, onClose, children, footer, size = 'default
   return (
     <dialog
       ref={ref}
-      className={cx(styles.dialog, size === 'wide' && styles.wide)}
-      aria-labelledby={titleId}
+      className={cx(styles.dialog, size === 'wide' && styles.wide, sheet && styles.sheet)}
+      aria-labelledby={sheet ? undefined : titleId}
+      aria-label={sheet ? title : undefined}
       onKeyDown={(event) => {
         // Handled here (not only by the native cancel event) so every browser and jsdom behave the same.
         if (event.key === 'Escape') {
@@ -53,7 +59,8 @@ export function Dialog({ open, title, onClose, children, footer, size = 'default
         onClose();
       }}
     >
-      {open ? (
+      {open && sheet ? children : null}
+      {open && !sheet ? (
         <div className={styles.inner}>
           <h2 id={titleId} className={styles.title}>
             {title}

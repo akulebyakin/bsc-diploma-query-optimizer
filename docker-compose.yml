@@ -282,9 +282,16 @@ services:
       # ADR 0020; false only for the comparison of the load test (docs/testing/load/README.md)
       QOPT_VIRTUAL_THREADS: ${QOPT_API_VIRTUAL_THREADS:-true}
       QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+      # the same folder on the host, shown in Project settings > Database copies
+      QOPT_SNAPSHOT_HOST_DIR: ${QOPT_SNAPSHOT_HOST_DIR:-${PWD:-.}/docker/snapshots}
+      QOPT_SNAPSHOT_UPLOAD_DIR: /srv/qopt/snapshot-uploads
+      QOPT_SNAPSHOT_MAX_UPLOAD_SIZE: ${QOPT_SNAPSHOT_MAX_UPLOAD_SIZE:-2GB}
+      QOPT_SNAPSHOT_MIN_FREE_SPACE: ${QOPT_SNAPSHOT_MIN_FREE_SPACE:-5GB}
     volumes:
       # registered database copies (ADR 0010); read-only
       - ${QOPT_SNAPSHOT_HOST_DIR:-./docker/snapshots}:/srv/qopt/snapshots:ro
+      # copies uploaded through the site (ADR 0078)
+      - snapshot-uploads:/srv/qopt/snapshot-uploads
     labels:
       traefik.enable: "true"
       traefik.http.routers.qopt-api.rule: PathPrefix(`/api/`) || PathPrefix(`/oauth2/`) || PathPrefix(`/login/`) || Path(`/logout`) || PathPrefix(`/swagger-ui`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/api-docs/`)
@@ -365,12 +372,14 @@ services:
       QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD in .env}
       QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+      QOPT_SNAPSHOT_UPLOAD_DIR: /srv/qopt/snapshot-uploads
       QOPT_REPLAY_MEMORY: ${QOPT_REPLAY_MEMORY:-1GB}
       QOPT_REPLAY_CPUS: ${QOPT_REPLAY_CPUS:-2.0}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # registered database copies (ADR 0010); read-only
       - ${QOPT_SNAPSHOT_HOST_DIR:-./docker/snapshots}:/srv/qopt/snapshots:ro
+      - snapshot-uploads:/srv/qopt/snapshot-uploads:ro
     deploy:
       resources:
         limits:
@@ -463,3 +472,4 @@ networks:
 volumes:
   qopt-metadata:
   kafka-data:
+  snapshot-uploads:
