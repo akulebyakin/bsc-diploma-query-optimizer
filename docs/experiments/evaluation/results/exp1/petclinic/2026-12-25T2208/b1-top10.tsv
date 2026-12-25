@@ -1,0 +1,11 @@
+rank	fingerprint_id	total_ms	calls	endpoints	sql
+1	21	251.1	9	GET /reports/owners-by-name	select o.id, o.last_name from owners o where lower(o.last_name) = lower(?)
+2	4	250.6	33	GET /owners	select o1_0.id,o1_0.address,o1_0.city,o1_0.first_name,o1_0.last_name,o1_0.telephone from owners o1_0 where o1_0.last_name like ? escape ? fetch first ? rows only
+3	12	245.6	9	GET /reports/visits-after	select rv1_0.id,rv1_0.visit_date,rv1_0.description,rv1_0.pet_id from visits rv1_0 where rv1_0.visit_date>? order by rv1_0.visit_date
+4	20	217.9	9	GET /reports/visits	select count(rv1_0.id) from visits rv1_0
+5	3	213.9	27	GET /owners	select count(o1_0.id) from owners o1_0 where o1_0.last_name like ? escape ?
+6	11	202.7	6	GET /reports/visits-since-count	select count(*) from visits v where v.visit_date >= ?
+7	17	88.3	9	GET /reports/owners-containing	select o.id, o.last_name from owners o where o.last_name like ? || ? || ?
+8	14	84.4	180	GET /reports/owner-pet-counts	select count(*) from pets p where p.owner_id = ?
+9	8	76.7	9	GET /reports/owners-by-phone	select o.id, o.first_name, o.last_name from owners o where o.telephone = ?
+10	22	63.2	150	GET /reports/recent-visits	select p.name from pets p where p.id = ?

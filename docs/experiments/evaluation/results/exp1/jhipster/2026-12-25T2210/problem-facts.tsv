@@ -1,0 +1,81 @@
+problem_id	name	value
+84	repeats_max	3
+84	repeats_median	3
+84	affected_requests	3
+84	redundant_executions	6
+84	advice	Read the result once per request and reuse it (a local variable, a request-scoped bean or the second-level cache).
+84	no_suggestion_reason	The fix removes executions in application code; the replay measures SQL statements, so the effect is the count of removed executions.
+85	statements_median	21
+85	statements_max	21
+85	requests	3
+85	distinct_statements	2
+85	threshold	20
+85	top_1	20.0 per request: select b.name from bank_account b where b.id = ?
+85	top_2	1.0 per request: select o.id, o.bank_account_id from operation o order by o.id desc limit 20
+85	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+85	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+86	statements_median	21
+86	statements_max	21
+86	requests	3
+86	distinct_statements	2
+86	threshold	20
+86	top_1	20.0 per request: select nextval(?)
+86	top_2	1.0 per request: insert into transfer_log (bank_account_id,note,id) values (?,?,?)
+86	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+86	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+87	statements_median	21
+87	statements_max	21
+87	requests	3
+87	distinct_statements	2
+87	threshold	20
+87	top_1	20.0 per request: insert into operation (amount,bank_account_id,date,description,id) values (?,?,?,?,?)
+87	top_2	0.7 per request: select nextval(?)
+87	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+87	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+88	statement_kind	INSERT
+88	table	operation
+88	repeats_max	20
+88	repeats_median	20
+88	affected_requests	3
+88	jdbc_batch_size	1
+88	advice	Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true. With GenerationType.IDENTITY Hibernate cannot batch inserts; use a SEQUENCE key with a pooled optimizer.
+89	calls_max	20
+89	calls_median	20
+89	affected_requests	3
+89	cause	Sequence ids without pooling: TransferLog (transfer_log_seq, allocationSize 1)
+89	advice	Set @SequenceGenerator(allocationSize = 50) on TransferLog and ALTER SEQUENCE ... INCREMENT BY 50, so one call reserves 50 ids.
+89	no_suggestion_reason	The fix is a mapping and sequence change; the replay runs the recorded SELECT statements, so it cannot measure fewer sequence calls.
+90	table	public.bank_account
+90	duplicate_index	public.idx_bank_account_name
+90	kept_index	public.bank_account_name_idx
+90	definition	CREATE INDEX idx_bank_account_name ON public.bank_account USING btree (name)
+90	copies	2
+90	advice	DROP INDEX public.idx_bank_account_name; then find what creates it (for example a schema script without index names that runs on every start, spring.sql.init.mode=always) so it does not come back.
+90	no_suggestion_reason	A duplicate index costs time on every write and disk space; the replay measures reads only, so it can show that reads do not get slower, not the gain.
+91	estimated_rows	2,500
+91	threshold	1,000
+91	first_table	operation
+91	advice	Page the result (Pageable, LIMIT) or read fewer columns (a DTO projection). If Hibernate logs HHH000104 or HHH90003004, a collection is fetched with pagination and paged in memory: page the ids first, then fetch the collection for those ids.
+91	no_suggestion_reason	A paged or projected variant changes what the application reads; its SQL is not built by the platform yet (batch 2, query rewrite).
+94	table	public.operation
+94	table_rows	500,060
+94	scan_filter	none
+94	paged_statement	select o1_0.id,o1_0.amount,ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id,o1_0.date,o1_0.description from operation o1_0 left join bank_account ba1_0 on ba1_0…
+94	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+94	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
+96	estimated_rows	166,687
+96	threshold	1,000
+96	first_table	operation
+96	advice	Page the result (Pageable, LIMIT) or read fewer columns (a DTO projection). If Hibernate logs HHH000104 or HHH90003004, a collection is fetched with pagination and paged in memory: page the ids first, then fetch the collection for those ids.
+96	no_suggestion_reason	A paged or projected variant changes what the application reads; its SQL is not built by the platform yet (batch 2, query rewrite).
+101	estimated_rows	20,000
+101	threshold	1,000
+101	first_table	bank_account
+101	advice	Page the result (Pageable, LIMIT) or read fewer columns (a DTO projection). If Hibernate logs HHH000104 or HHH90003004, a collection is fetched with pagination and paged in memory: page the ids first, then fetch the collection for those ids.
+101	no_suggestion_reason	A paged or projected variant changes what the application reads; its SQL is not built by the platform yet (batch 2, query rewrite).
+104	table	public.bank_account
+104	table_rows	20,000
+104	scan_filter	none
+104	paged_statement	select ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id from bank_account ba1_0 order by ba1_0.id fetch first ? rows only
+104	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+104	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.

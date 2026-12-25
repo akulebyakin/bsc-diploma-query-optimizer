@@ -2293,3 +2293,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Known: cause of one failed first sign-in not found; lazy loads outside a transaction not listed.
 - Files: `qopt-{worker,verdict,replay,api,migrate,web}`, `docs/decisions/0074-*.md`, `docs/testing/qa/06-defect-log.md`.
 - Next: repeat the test on the private service; rerun Experiment 1.
+
+## 2026-12-25 - analysis role (third run of Experiment 1)
+- Done: Experiment 1 repeated on commit `0bf2607` after ADR 0074; protocol committed before the run. Precision 0.833
+  (65/78), recall 44/44, F1 0.909; B1 unchanged (F1 0.730). Two false positives gone, the same 21 suggestions.
+- Correction: RealWorld `Comment.author` is a false positive; the second run had counted it as true (0.813 instead of
+  0.825 with the right label).
+- Files: `docs/experiments/evaluation/` (protocol, report, results, `analyse.py`), `PLAN.md`, ADR 0074.
+- Next: Experiments 2 and 3 stay those of the second run.

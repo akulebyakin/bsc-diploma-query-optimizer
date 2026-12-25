@@ -93,3 +93,18 @@ Reason: the verdicts of the first run were hard to repeat, and 8 of 20 suggestio
   ADR 0006.
 - All results are reported, also if they are worse than those of the first run. The first run stays in
   `results/exp1/<app>/2026-12-21*` and in the comparison table of the report.
+
+## Third run, Experiment 1 only, written before it started (2026-12-25)
+Reason: ADR 0074 made the mapping checks (C15, A01) and the index rule stricter, so precision and recall of the second
+run describe an older platform.
+
+- Platform: commit `0bf2607` (main). Applications, data, load, ground truth, thresholds, analysis window (60 minutes) and
+  machine limits stay as in the second run.
+- Labels: a problem with the same type, endpoint, table and statement as in the second run keeps its label; a new one is
+  labelled by the rules above. Problems that are no longer reported are listed in the report with their old label.
+- Hypothesis KPI1 is unchanged: recall >= 0.90, precision >= 0.80, F1 above B1. B1 is computed again from the new load.
+- Experiments 2 and 3 are not repeated. The suggestions of this run are compared with the 21 of the second run; a
+  suggestion that appears or disappears is reported, because their population depends on Experiment 1.
+- One run per application. The result is reported as it comes out, also if it is worse. A run is discarded only if the
+  setup failed (application not started, no statements recorded, analysis not finished), before any labelling, and the
+  reason is written here.

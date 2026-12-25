@@ -36,7 +36,7 @@ least 5 working days before the pre-defense.
 
 ## Open tasks
 ### Research (thesis)
-- [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22)
+- [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22, third run of Exp. 1 2026-12-25)
 - [ ] Usability study with participants (UX spec section 9)
 - [ ] Verify every source in `docs/literature.md`
 - [ ] Interviews and survey for the business analysis, if the supervisor still requires them
@@ -44,7 +44,7 @@ least 5 working days before the pre-defense.
 
 ### Engineering
 - [ ] Repeat the system test on the private service with the fixes of ADR 0074
-- [ ] Rerun Experiment 1: mapping checks and the index rule are stricter (ADR 0074)
+- [x] Rerun Experiment 1 with the stricter mapping checks and index rule (ADR 0074): precision 0.833, recall 44/44 (2026-12-25)
 - [ ] T2 stage 3 (Could): parameter rules per column, scenario generated from the captured workload
 - [ ] T3: result-equivalence check for rewrites in `qopt-replay`
 - [ ] Assistant: decide `ASSISTANT_INPUT_REFUSED` vs `VALIDATION_FAILED` for empty and too long messages
