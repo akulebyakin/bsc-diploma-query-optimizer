@@ -120,6 +120,7 @@ flowchart LR
 | 4. Run the tests | as usual |
 | 5. Analyse now | `scripts/local/qopt-local.sh analyse` (else automatic, 30 s after the previous analysis) |
 | 6. Results | http://localhost:8088 or `scripts/local/qopt-local.sh report [--csv]` |
+| 7. Fix with an AI agent | `scripts/local/qopt-local.sh mcp`: prints `claude mcp add ...` with a local agent key ([agents](agents/README.md)) |
 | Check the chain | `scripts/local/qopt-local.sh selftest`: example test compose ([`scripts/local/example`](../scripts/local/example/compose.yml)) → N+1 and full scan in the report |
 | Stop | `scripts/local/qopt-local.sh down` (`-v` deletes the data) |
 
@@ -145,6 +146,7 @@ networks:
 |---|---|---|
 | `QOPT_LOCAL_PROJECT_NAME` | `local` | project the key belongs to |
 | `QOPT_LOCAL_PROJECT_KEY` | random, written by `up` | key in `QOPT_TOKEN` |
+| `QOPT_LOCAL_AGENT_KEY` | random, written by `mcp` | MCP key of the user "Local agent" (Developer), read and verify, 90 days |
 | `QOPT_COLLECT_NETWORK` | `qopt-collect` | network name |
 | `QOPT_ANALYSIS_JDBC_URL`, `_USERNAME`, `_PASSWORD` | empty | e.g. `jdbc:postgresql://test-db:5432/app`: plans on the test DB (keep it up until `analyse` ends); empty = a registered database copy; with neither, only N+1 and other checks without plans run |
 | `QOPT_ANALYSIS_MIN_INTERVAL` | `30s` | pause between automatic analyses |

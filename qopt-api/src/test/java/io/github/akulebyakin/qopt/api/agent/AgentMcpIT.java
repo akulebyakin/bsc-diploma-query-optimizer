@@ -89,7 +89,7 @@ class AgentMcpIT extends AbstractApiIT {
                 .andExpect(status().isAccepted());
 
         assertThat(toolNames(rpc(read, "tools/list", "{}"))).containsExactly("get_connection_status",
-                "list_problems", "get_problem", "list_suggestions", "get_suggestion", "get_verification",
+                "get_report", "list_problems", "get_problem", "list_suggestions", "get_suggestion", "get_verification",
                 "get_verification_result", "summarize_plan_change");
         String verify = createKey(developer, petclinic, "VERIFY", PlatformRole.DEVELOPER).get("agentKey").asText();
         assertThat(toolNames(rpc(verify, "tools/list", "{}"))).contains("request_verification",
@@ -137,6 +137,30 @@ class AgentMcpIT extends AbstractApiIT {
                 + "WHERE p.project_id = ? ORDER BY r.id LIMIT 1", Long.class, petclinic);
         JsonNode suggestion = call(key, "get_suggestion", "{\"suggestionId\":" + own + "}");
         assertThat(suggestion.at("/result/structuredContent/data/change").asText()).isNotBlank();
+    }
+
+    @Test
+    void theReportHasEveryOpenProblemWithItsFix() throws Exception {
+        String key = createKey(developer, petclinic, "READ", PlatformRole.DEVELOPER).get("agentKey").asText();
+        JsonNode report = call(key, "get_report", "{}").at("/result/structuredContent/data");
+        long open = db.queryForObject("SELECT count(*) FROM problem WHERE project_id = ? AND status = 'OPEN'",
+                Long.class, petclinic);
+        // problems of any date, unlike the 30-day list_problems
+        assertThat(report.at("/totals/openProblems").asLong()).isEqualTo(open);
+        assertThat(report.get("problems")).hasSize((int) Math.min(open, 50));
+        assertThat(report.at("/project/projectId").asLong()).isEqualTo(petclinic);
+        long grouped = 0;
+        for (JsonNode place : report.get("places")) {
+            grouped += place.get("problems").asLong();
+        }
+        assertThat(grouped).isEqualTo(report.get("problems").size());
+        for (JsonNode problem : report.get("problems")) {
+            String kind = problem.at("/fix/kind").asText();
+            assertThat(kind).isIn("SUGGESTION", "ADVICE", "NONE");
+            if (kind.equals("SUGGESTION")) {
+                assertThat(problem.at("/fix/suggestions/0/change").asText()).isNotBlank();
+            }
+        }
     }
 
     @Test

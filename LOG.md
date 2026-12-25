@@ -2276,3 +2276,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   "0.8× faster" for a slower, rejected fix in Verified fixes; Inconclusive when the whole range is below 1x.
 - Files: `docs/ux/usability/{petclinic-demo-answers.md,session-kit.md}`, `LOG.md`.
 - Next: owner runs the 5 sessions; then section 9.7.
+
+## 2026-12-25 - coding role (MCP report for the work account)
+- Done: MCP tool `get_report` (statistics and every open problem with place in code and fix, in one call) and
+  `scripts/local/qopt-local.sh mcp` (local agent key + `claude mcp add` command). ADR 0080. Fixes #388.
+- Files: `qopt-api/.../agent/service/{AgentConfiguration,McpServer,tool/GetReportTool}.java`, `AgentMcpIT`,
+  `scripts/local/qopt-local.sh`, `docs/agents/README.md`, `docs/run-locally.md`, `docs/decisions/0080-*.md`.
+- Next: owner tries it on the work project; report fixes of #366-#387 flow into the tool.
