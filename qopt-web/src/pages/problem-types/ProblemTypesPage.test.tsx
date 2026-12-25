@@ -72,6 +72,19 @@ describe('Problem types (ADR 0084)', () => {
     await waitFor(() => expect(localStorage.getItem('qopt.problem-types.known')).toContain('TOP_N_SORT'));
   });
 
+  it('keeps the other pages when the list cannot be read, and offers another try on its own page', async () => {
+    server.use(
+      http.get('*/api/v1/problem-types', () =>
+        HttpResponse.json({ status: 404, code: 'NOT_FOUND' }, { status: 404 }),
+      ),
+    );
+    const { unmount } = renderApp('/projects/1/problems', developer);
+    expect(await screen.findByRole('link', { name: 'Visits loaded one pet at a time' })).toBeInTheDocument();
+    unmount();
+    renderApp('/problem-types', developer);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
   it('marks nothing as new on the first visit', async () => {
     renderApp('/problem-types', developer);
     expect(within(await list()).queryByText('New')).toBeNull();

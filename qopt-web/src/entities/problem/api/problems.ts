@@ -31,7 +31,8 @@ export function useProblemTypes(enabled = true) {
     queryKey: problemKeys.types,
     queryFn: ({ signal }) => api.get<ProblemTypeInfo[]>('/problem-types', { signal }),
     staleTime: 60 * 60_000,
-    meta: { inlineErrors: true },
+    // Every page asks for the count in the menu: a failure here must not replace the page.
+    meta: { handlesErrors: true },
   });
 }
 
