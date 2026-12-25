@@ -160,7 +160,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("user_role", new Rights("SELECT INSERT DELETE", NONE, NONE)),
             Map.entry("project", new Rights("SELECT INSERT UPDATE", "SELECT(id,token_sha256)",
                     "SELECT(created_at,created_by_user_id,id,name,updated_at)")),
-            Map.entry("database_snapshot", new Rights("SELECT INSERT", NONE, READ)),
+            Map.entry("database_snapshot", new Rights("SELECT INSERT UPDATE(file_deleted_at)", NONE, READ)),
             Map.entry("ingest_batch", new Rights(READ, "SELECT INSERT", READ)),
             Map.entry("mapping_report", new Rights(NONE, "SELECT INSERT", READ)),
             Map.entry("endpoint", new Rights(READ, "SELECT INSERT", READ)),

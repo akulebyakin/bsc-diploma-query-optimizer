@@ -46,7 +46,7 @@ final class VerificationMapper {
 
     static SnapshotInfo toInfo(SnapshotOption s) {
         return new SnapshotInfo(s.id(), s.fileName(), s.serverVersion(), s.sizeBytes(), s.registeredAt(),
-                s.registeredBy());
+                s.registeredBy(), s.uploaded());
     }
 
     static VerificationInfo toInfo(VerificationView v) {

@@ -32,9 +32,11 @@ public class ProjectAccessInterceptor implements HandlerInterceptor {
 
     /**
      * Path variables that do not name a part of a project. Conversations and keys belong to a user, and their services
-     * check the project; {@code userId} is for administrators or follows a {@code projectId}.
+     * check the project; {@code userId} is for administrators or follows a {@code projectId}, as {@code snapshotId} and
+     * {@code uploadId} do.
      */
-    static final Set<String> OTHER_VARIABLES = Set.of("conversationId", "messageId", "keyId", "userId", "slotId");
+    static final Set<String> OTHER_VARIABLES = Set.of("conversationId", "messageId", "keyId", "userId", "slotId",
+            "snapshotId", "uploadId");
 
     private final ProjectAccess access;
 

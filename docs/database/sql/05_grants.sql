@@ -135,3 +135,6 @@ GRANT UPDATE (revoked_at, last_used_at) ON agent_key TO svc_api;
 
 -- members of a project, added and removed by the API (V33, ADR 0073)
 GRANT SELECT, INSERT, DELETE ON project_member TO svc_api;
+
+-- a deleted database copy keeps its row for the results (V37, ADR 0078)
+GRANT UPDATE (file_deleted_at) ON database_snapshot TO svc_api;

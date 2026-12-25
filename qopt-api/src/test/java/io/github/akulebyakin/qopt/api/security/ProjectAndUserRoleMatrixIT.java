@@ -71,6 +71,21 @@ class ProjectAndUserRoleMatrixIT extends AbstractApiIT {
                 new Operation("listSnapshots", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/snapshots")),
                 new Operation("addSnapshot", Action.ADD_SNAPSHOT, () -> json(
                         post("/api/v1/projects/" + UNKNOWN + "/snapshots"), "{\"fileName\":\"x.dump\"}")),
+                new Operation("deleteSnapshot", Action.ADD_SNAPSHOT,
+                        () -> delete("/api/v1/projects/" + UNKNOWN + "/snapshots/1").with(SignedIn.csrfToken())),
+                new Operation("createSnapshotUpload", Action.ADD_SNAPSHOT, () -> json(
+                        post("/api/v1/projects/" + UNKNOWN + "/snapshot-uploads"),
+                        "{\"fileName\":\"x.dump\",\"sizeBytes\":9,\"lastModified\":1}")),
+                new Operation("uploadSnapshotPart", Action.ADD_SNAPSHOT,
+                        () -> put("/api/v1/projects/" + UNKNOWN + "/snapshot-uploads/" + UUID.randomUUID())
+                                .param("offset", "0").with(SignedIn.csrfToken())
+                                .contentType(MediaType.APPLICATION_OCTET_STREAM).content("x")),
+                new Operation("completeSnapshotUpload", Action.ADD_SNAPSHOT,
+                        () -> post("/api/v1/projects/" + UNKNOWN + "/snapshot-uploads/" + UUID.randomUUID()
+                                + "/complete").with(SignedIn.csrfToken())),
+                new Operation("cancelSnapshotUpload", Action.ADD_SNAPSHOT,
+                        () -> delete("/api/v1/projects/" + UNKNOWN + "/snapshot-uploads/" + UUID.randomUUID())
+                                .with(SignedIn.csrfToken())),
                 new Operation("listUsers", Action.MANAGE_USERS, () -> get("/api/v1/users")),
                 new Operation("addUser", Action.MANAGE_USERS, () -> json(post("/api/v1/users"),
                         "{\"email\":\"matrix-" + UUID.randomUUID() + "@example.org\",\"fullName\":\"Matrix Added\","

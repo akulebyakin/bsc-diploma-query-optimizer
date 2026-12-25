@@ -1,0 +1,11 @@
+{
+  "summary" : "A queued verification uses the copy",
+  "value" : {
+    "detail" : "a verification uses the database copy",
+    "instance" : "/api/v1/projects/1/snapshots/1",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "SNAPSHOT_IN_USE",
+    "reference" : "2482-5772"
+  }
+}

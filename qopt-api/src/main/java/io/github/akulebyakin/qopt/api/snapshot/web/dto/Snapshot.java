@@ -12,5 +12,6 @@ public record Snapshot(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String serverVersion,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "int64") long sizeBytes,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime registeredAt,
-        @Schema(types = {"string", "null"}) String registeredBy) {
+        @Schema(types = {"string", "null"}) String registeredBy,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean uploaded) {
 }

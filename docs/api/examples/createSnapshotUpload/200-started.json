@@ -1,0 +1,10 @@
+{
+  "summary" : "A new upload; send the first part",
+  "value" : {
+    "id" : "79e8e534-d390-48c7-8c3d-375ee911acbc",
+    "fileName" : "petclinic-2026-12-25.dump",
+    "sizeBytes" : 115,
+    "offset" : 0,
+    "partBytes" : 8388608
+  }
+}

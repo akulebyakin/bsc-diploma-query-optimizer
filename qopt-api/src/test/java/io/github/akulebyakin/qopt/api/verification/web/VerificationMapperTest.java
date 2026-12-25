@@ -39,9 +39,10 @@ class VerificationMapperTest {
     void optionsAndListsKeepEveryField() {
         var options = VerificationMapper.toInfo(new VerificationOptions(
                 List.of(new WorkloadOption("GET /a|24h", "label", 5)),
-                List.of(new SnapshotOption(1, "a.dump", "18.0", 10, T, "T. L.")), 10, 10, 50));
+                List.of(new SnapshotOption(1, "a.dump", "18.0", 10, T, "T. L.", true)), 10, 10, 50));
         assertThat(options.workloads().getFirst().requests()).isEqualTo(5);
         assertThat(options.snapshots().getFirst().registeredBy()).isEqualTo("T. L.");
+        assertThat(options.snapshots().getFirst().uploaded()).isTrue();
         assertThat(options.maxRepetitions()).isEqualTo(50);
 
         var list = VerificationMapper.toInfo(new VerificationPage(List.of(new VerificationListItem(7, 3, "Index",

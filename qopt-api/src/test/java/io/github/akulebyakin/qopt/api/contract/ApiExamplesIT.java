@@ -150,8 +150,8 @@ class ApiExamplesIT extends AbstractApiIT {
                 get("/api/v1/projects/" + petclinic + "/analyses/latest").with(asDeveloper()));
         capture("getLatestAnalysis", "404", "404-no-run-yet", "No analysis has run for this project",
                 get("/api/v1/projects/" + empty + "/analyses/latest").with(asDeveloper()));
-        capture("listSnapshots", "200", "200-snapshots", "One registered database copy",
-                get("/api/v1/projects/" + petclinic + "/snapshots").with(asDeveloper()));
+        capture("listSnapshots", "200", "200-snapshots", "One registered database copy, as a DBA sees it",
+                get("/api/v1/projects/" + petclinic + "/snapshots").with(asDba()));
     }
 
     // ---------------------------------------------------------------- problems and suggestions (read)
@@ -332,6 +332,31 @@ class ApiExamplesIT extends AbstractApiIT {
     }
 
     @Test
+    @Order(14)
+    void uploadSnapshot() throws Exception {
+        String uploads = "/api/v1/projects/" + petclinic + "/snapshot-uploads";
+        byte[] dump = SnapshotFolder.header("18.0");
+        String start = request("createSnapshotUpload", "request-start", "A file on the user's computer",
+                Map.of("fileName", "petclinic-2026-12-25.dump", "sizeBytes", dump.length,
+                        "lastModified", 1798193520000L));
+        MvcResult started = capture("createSnapshotUpload", "200", "200-started", "A new upload; send the first part",
+                post(uploads).with(asDba()).with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                        .content(start));
+        capture("createSnapshotUpload", "422", "422-too-large", "Larger than an upload may be",
+                post(uploads).with(asDba()).with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fileName\":\"visits-full.dump\",\"sizeBytes\":6871947674,\"lastModified\":1}"));
+        String upload = uploads + "/" + JSON.readTree(started.getResponse().getContentAsString()).get("id").asText();
+        capture("uploadSnapshotPart", "200", "200-stored", "The only part of a small file is stored",
+                put(upload).param("offset", "0").with(asDba()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(dump));
+        capture("uploadSnapshotPart", "409", "409-offset", "The part was sent twice; continue from offset",
+                put(upload).param("offset", "0").with(asDba()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(dump));
+        capture("completeSnapshotUpload", "201", "201-registered", "Checked and registered",
+                post(upload + "/complete").with(asDba()).with(SignedIn.csrfToken()));
+    }
+
+    @Test
     @Order(15)
     void users() throws Exception {
         capture("listUsers", "200", "200-users", "Active users first; others are masked, the caller is not",
@@ -413,6 +438,9 @@ class ApiExamplesIT extends AbstractApiIT {
                 + "FROM verification_run WHERE id = " + verification))
                 .containsEntry("repetitions", 20).containsEntry("order_seed", 20261130L)
                 .containsEntry("synthesis_seed", 7L).containsEntry("scenario_version_id", version);
+        capture("deleteSnapshot", "409", "409-in-use", "A queued verification uses the copy",
+                delete("/api/v1/projects/" + petclinic + "/snapshots/" + snapshot).with(asDba())
+                        .with(SignedIn.csrfToken()));
         mvc.perform(patch("/api/v1/verifications/" + verification).with(asDeveloper()).with(SignedIn.csrfToken())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CANCELLED\"}"));
     }

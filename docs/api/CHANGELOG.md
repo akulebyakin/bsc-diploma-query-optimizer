@@ -16,9 +16,15 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Projects are open to their owner, members and administrators only (ADR 0073): `listProjects` returns those, and every
   operation on another project or its problems, suggestions and verifications answers 404. `listSuggestions` and
   `listVerifications` answer 404 for an unknown project instead of an empty page.
+- `addSnapshot` is open to ADMINISTRATOR too (ADR 0078).
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- Database copies uploaded in parts and deleted (ADR 0078), DBA or ADMINISTRATOR: `createSnapshotUpload`,
+  `uploadSnapshotPart`, `completeSnapshotUpload`, `cancelSnapshotUpload` (`/projects/{projectId}/snapshot-uploads`) and
+  `deleteSnapshot`; `SnapshotList.folder` and `SnapshotList.upload`; `Snapshot.uploaded`; codes `SNAPSHOT_TOO_LARGE`,
+  `SNAPSHOT_NO_SPACE`, `SNAPSHOT_UPLOAD_OFFSET`, `SNAPSHOT_IN_USE`. Additive. `SnapshotList.files` is deprecated: use
+  `folder.files`.
 - Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
   `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
   `ProjectSummary.canManage`.

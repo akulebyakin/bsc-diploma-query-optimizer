@@ -60,13 +60,14 @@ class SnapshotAnalysisCopies implements AnalysisCopies {
         if (latest.isEmpty()) {
             return new UnavailableAnalysisDatabase(NONE + "no database copy is registered for the project" + NEEDED);
         }
-        Optional<Path> dir = folder.folder();
+        boolean uploaded = latest.get().storedName() != null;
+        Optional<Path> dir = uploaded ? folder.uploads() : folder.folder();
         if (dir.isEmpty()) {
             return new UnavailableAnalysisDatabase(NONE + "no folder for database copies is set on the server"
-                    + " (QOPT_SNAPSHOT_DIR)" + NEEDED);
+                    + (uploaded ? " (QOPT_SNAPSHOT_UPLOAD_DIR)" : " (QOPT_SNAPSHOT_DIR)") + NEEDED);
         }
         Path base = dir.get().toAbsolutePath().normalize();
-        Path file = base.resolve(latest.get().fileName()).normalize();
+        Path file = base.resolve(uploaded ? latest.get().storedName() : latest.get().fileName()).normalize();
         if (!base.equals(file.getParent()) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             return new UnavailableAnalysisDatabase(NONE + "database copy file not found: "
                     + latest.get().fileName() + NEEDED);
@@ -75,14 +76,15 @@ class SnapshotAnalysisCopies implements AnalysisCopies {
                 properties.statementTimeout());
     }
 
-    private record Snapshot(long id, String fileName) {
+    private record Snapshot(long id, String fileName, String storedName) {
     }
 
     private Optional<Snapshot> latestSnapshot(long projectId) {
         List<Snapshot> rows = jdbc.query("""
-                SELECT id, file_name FROM database_snapshot WHERE project_id = ?
+                SELECT id, file_name, stored_name FROM database_snapshot
+                WHERE project_id = ? AND file_deleted_at IS NULL
                 ORDER BY registered_at DESC, id DESC LIMIT 1""",
-                (rs, n) -> new Snapshot(rs.getLong(1), rs.getString(2)), projectId);
+                (rs, n) -> new Snapshot(rs.getLong(1), rs.getString(2), rs.getString(3)), projectId);
         return rows.stream().findFirst();
     }
 }
