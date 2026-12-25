@@ -7,14 +7,14 @@
       "email" : "olga.admin@example.org",
       "roles" : [ "ADMINISTRATOR" ],
       "active" : true,
-      "lastSignInAt" : "2026-11-27T17:25:23.461083Z"
+      "lastSignInAt" : "2027-01-23T21:46:07.883686Z"
     }, {
       "id" : 2,
       "displayName" : "T. L.",
       "email" : "t***@example.org",
       "roles" : [ "DEVELOPER", "TECH_LEAD" ],
       "active" : true,
-      "lastSignInAt" : "2026-11-25T18:25:23.461083Z"
+      "lastSignInAt" : "2027-01-21T22:46:07.883686Z"
     }, {
       "id" : 3,
       "displayName" : "D. B.",
@@ -28,7 +28,7 @@
       "email" : "D***@Example.org",
       "roles" : [ "DEVELOPER" ],
       "active" : true,
-      "lastSignInAt" : "2026-11-27T15:25:23.461083Z"
+      "lastSignInAt" : "2027-01-23T19:46:07.883686Z"
     }, {
       "id" : 6,
       "displayName" : "N. V. D. B.",
@@ -49,7 +49,7 @@
       "email" : "i***@example.org",
       "roles" : [ "DEVELOPER" ],
       "active" : false,
-      "lastSignInAt" : "2026-08-29T18:25:23.461083Z"
+      "lastSignInAt" : "2026-10-25T22:46:07.883686Z"
     } ],
     "page" : {
       "number" : 0,

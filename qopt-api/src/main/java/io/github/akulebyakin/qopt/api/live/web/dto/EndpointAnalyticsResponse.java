@@ -63,8 +63,10 @@ public record EndpointAnalyticsResponse(
     @Schema(name = "EndpointSuggestion")
     public record Suggestion(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long problemId,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
             @Schema(ref = "#/components/schemas/NullableVerdict") VerdictCode verdict,
-            @Schema(types = {"number", "null"}) Double speedup) {
+            @Schema(types = {"number", "null"}) Double speedup,
+            @Schema(types = {"integer", "null"}) Long lastVerificationId) {
     }
 }

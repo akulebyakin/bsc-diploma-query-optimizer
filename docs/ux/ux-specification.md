@@ -346,7 +346,7 @@ all states; the others are drawn in their filled and empty states.
 | SCR-12 | Project settings > Database copies | Project settings | All; add: DBA | SC2-E1 | ADR 0005 | - |
 | SCR-13 | Administration > Users | Administration | Administrator | - | US7.2 | - |
 | SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
-| SCR-15 | Live view (planned, US6.1 Should) | Problems (tab) | Signed in | - | US6.1 | - |
+| SCR-15 | Live: response times per endpoint | Connection state in the project switcher; pill on Problems | Signed in | - | US6.1, ADR 0076 | - |
 | SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
 | SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
 
@@ -423,7 +423,6 @@ qopt.app-packages=org.springframework.samples.petclinic
 |---|---|---|
 | Steps 1-3 (numbered) | 1 Add the dependency (Maven and Gradle tabs, `qopt-spring-boot3-starter` or `-boot4-starter`); 2 Set the 4 settings (as above, key masked `qopt_••••3f9a`); 3 Restart the application | "Copy" on each code block (S-02) |
 | Status card | Waiting: spinner + "Waiting for the first queries from Spring PetClinic... 0:42"; after 60 s: I-04 with checklist; success: S-03 "First queries received: 1,840 queries from 6 endpoints. Values inside queries are hidden." | Checked every 5 seconds (polling the connection state); "Open problems" appears on success |
-| Live ingest card | Chip "Live" / "Connecting" / "Not live"; statements received, batches, endpoints, time of the last batch (with seconds), statements and batches in the last minute and the last 5 minutes with statements per second; table "Slowest endpoints, last 5 minutes" (endpoint, statements, requests, mean and p95 of the statement time; at most five rows, or "No statements from an endpoint in the last 5 minutes."); note I-15. Stream down: warning I-16 (with the time of the figures) or I-17 (no figures yet) | Updated by Server-Sent Events without a reload (`streamLiveIngest`, `docs/realtime/README.md`); reconnects with backoff; while down, the figures come from `getLiveIngest` every 5 seconds. A batch event while the status card waits rechecks the connection at once |
 | Access key (Administrator) | Last 4 characters, created date, "Create new key" (secondary, danger text) | Confirmation C-02, then SCR-03 key state |
 | Privacy note | "Values inside queries (for example e-mail addresses) are replaced by ? before they leave your application." | - |
 
@@ -650,6 +649,7 @@ Dialogs:
 | SCR-12 Database copies | File, PostgreSQL version, Size, Registered, Registered by; DBA "Add database copy" (file chosen from the folder, typed when the list is empty; version, size, SHA-256 filled by the platform; O3, ADR 0010); V-12, V-16, ERR-14, ERR-15; no folder → I-10 | E-08 |
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
+| SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); tiles Average response with its database share over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place. Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](live-page/README.md) |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
@@ -728,9 +728,9 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-11 | Any screen under 320 px (watch) | "Status only. Open on a larger screen to act." |
 | I-13 | SCR-13 "Change roles", own account | "Your own account keeps the role Administrator." |
 | I-14 | SCR-13 "Change roles" | "The user is signed out and signs in again with the new roles." |
-| I-15 | SCR-04 live ingest card | "Counts and statement times of received statements, updated as batches arrive. Problems and suggestions come from the analysis, which runs at most every 5 minutes." |
-| I-16 | SCR-04 live ingest card, stream down | Title "Live data is unavailable." Text: "Reconnecting automatically. The figures below are from {time}." |
-| I-17 | SCR-04 live ingest card, stream down before any figures | Title "Live data is unavailable." Text: "Reconnecting automatically." |
+| I-15 | SCR-15, "i" of the average | "Mean time of a request, from its arrival to the response. Includes all endpoints of the period." Older collector: "Mean time a request spends in the database. A newer collector also measures the whole response." |
+| I-16 | SCR-15, stream down | Title "Live data is unavailable." Text: "Reconnecting automatically. The figures below are from {time}." |
+| I-17 | SCR-15, stream down before any figures | Title "Live data is unavailable." Text: "Reconnecting automatically." |
 | I-12 | SCR-09 | "This suggestion was merged into another suggestion with the same index. Verify and decide that one." with the link "Open the current suggestion", in place of the decision panel (duplicates merged by migration V20, ADR 0034) |
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |
