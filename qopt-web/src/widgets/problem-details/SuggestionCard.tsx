@@ -1,128 +1,128 @@
 import { Link } from 'react-router';
 import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
-import { SuggestionStatusChip, VerdictChip, verdicts } from '@/entities/suggestion';
-import { ExplainSuggestionButton } from '@/features/ask-assistant';
+import { SuggestionStatusChip } from '@/entities/suggestion';
 import type { Suggestion } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatDuration, formatMs } from '@/shared/lib/format';
-import { ButtonLink, Dumbbell, toneColor } from '@/shared/ui';
+import { formatMs } from '@/shared/lib/format';
+import { ButtonLink } from '@/shared/ui';
+import { Bar } from './Bar';
+import { FixResult } from './FixResult';
 import styles from './ProblemDetails.module.css';
 
-/** One suggestion: kind, change, status or verdict, and the next action (SCR-06 suggestions panel). */
+const AFTER = {
+  IMPROVES: { bar: 'var(--color-success-strong)', text: 'var(--color-success-text)' },
+  NEUTRAL: { bar: 'var(--color-border-control)', text: 'inherit' },
+  INCONCLUSIVE: { bar: 'var(--color-border-control)', text: 'inherit' },
+  DEGRADES: { bar: 'var(--color-danger-strong)', text: 'var(--color-danger-text)' },
+} as const;
+
+/** One fix (ADR 0081): name and test result, the change, time now and after, and the next step. */
 export function SuggestionCard({
   suggestion: s,
   projectId,
   problemId,
-  onExplain,
-  primary,
   headingLevel,
 }: {
   suggestion: Suggestion;
   projectId: number;
   /** The problem the card is shown for; the other problems of the suggestion are linked (ADR 0034). */
   problemId: number;
-  /** The pane explains the suggestion in place; without it the chat is a dialog. */
-  onExplain?: () => void;
-  primary: boolean;
   headingLevel: 3 | 4;
 }) {
   const user = useCurrentUser();
   const mayVerify = can(user, 'verify');
   const noCopy = useProject(projectId).data?.hasSnapshot === false;
-  const tested = s.lastVerificationId != null && s.verdict != null;
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
   const others = s.problemIds.filter((id) => id !== problemId);
   const resultHref =
-    tested && s.lastVerificationId ? paths.verification(projectId, s.lastVerificationId) : null;
+    s.lastVerificationId != null && s.verdict != null
+      ? paths.verification(projectId, s.lastVerificationId)
+      : null;
   const decided = s.status === 'ACCEPTED' || s.status === 'REJECTED';
-  const open = !decided && !s.runningVerificationId;
   // One reason at a time: the statement first, it holds for every role and project.
-  const blocked = !open
-    ? null
-    : s.changesData
-      ? { text: I.I06 }
-      : !mayVerify
-        ? {
-            text: I.I18,
-            link: can(user, 'administer') ? { to: paths.adminUsers, label: 'Change roles' } : undefined,
-          }
-        : noCopy
+  const blocked =
+    resultHref || decided || s.runningVerificationId
+      ? null
+      : s.changesData
+        ? { text: I.I06 }
+        : !mayVerify
           ? {
-              text: I.I19,
-              link: can(user, 'addSnapshot')
-                ? { to: paths.snapshots(projectId), label: 'Add database copy' }
-                : undefined,
+              text: I.I18,
+              link: can(user, 'administer') ? { to: paths.adminUsers, label: 'Change roles' } : undefined,
             }
-          : null;
+          : noCopy
+            ? {
+                text: I.I19,
+                link: can(user, 'addSnapshot')
+                  ? { to: paths.snapshots(projectId), label: 'Add database copy' }
+                  : undefined,
+              }
+            : null;
+  const { beforeMedianMs: before, afterMedianMs: after } = s;
+  const compared = s.verdict && before != null && after != null ? AFTER[s.verdict] : null;
   return (
     <article className={styles.suggestion} aria-labelledby={`s-${s.id}`}>
-      <div className={styles.suggestionMain}>
-        <Heading id={`s-${s.id}`}>{resultHref ? <Link to={resultHref}>{s.title}</Link> : s.title}</Heading>
-        <code className={styles.change}>{s.change}</code>
-        <ExplainSuggestionButton
-          projectId={projectId}
-          problemId={problemId}
-          suggestionId={s.id}
-          title={s.title}
-          onOpen={onExplain}
-        />
-      </div>
-      <span className={styles.suggestionSide}>
-        {s.verdict === 'IMPROVES' && s.speedup ? (
-          <span className={styles.faster}>{`${s.speedup.toFixed(1)}× faster`}</span>
-        ) : s.verdict ? (
-          <VerdictChip verdict={s.verdict} />
-        ) : null}
+      <div className={styles.suggestionHead}>
+        <Heading id={`s-${s.id}`}>{s.title}</Heading>
+        <FixResult fix={s} />
         {decided ? <SuggestionStatusChip status={s.status} /> : null}
+      </div>
+      <div className={styles.suggestionBody}>
+        <code className={styles.change}>{s.change}</code>
+        {compared && before != null && after != null ? (
+          <dl className={styles.nowAfter} aria-label="Typical database time per request">
+            <div>
+              <dt>Now</dt>
+              <dd>
+                <Bar value={before / Math.max(before, after)} color="var(--color-chart-before)" />
+                <b>{formatMs(before)}</b>
+              </dd>
+            </div>
+            <div>
+              <dt>After</dt>
+              <dd>
+                <Bar value={after / Math.max(before, after)} color={compared.bar} />
+                <b style={{ color: compared.text }}>{formatMs(after)}</b>
+              </dd>
+            </div>
+          </dl>
+        ) : null}
         {s.runningVerificationId ? (
           <Link to={paths.verification(projectId, s.runningVerificationId)}>{ERR.ERR06}</Link>
-        ) : open && !blocked ? (
+        ) : resultHref ? (
+          <ButtonLink
+            to={resultHref}
+            variant={s.verdict === 'IMPROVES' && !decided ? 'primary' : 'secondary'}
+            className={styles.action}
+            aria-label={`Open fix: ${s.title}`}
+          >
+            Open fix
+          </ButtonLink>
+        ) : blocked ? (
+          <button
+            type="button"
+            disabled
+            className={styles.disabledButton}
+            aria-label={`Test fix: ${s.title}`}
+            aria-describedby={`why-${s.id}`}
+          >
+            Test fix
+          </button>
+        ) : decided ? null : (
           <ButtonLink
             to={paths.verify(projectId, s.id)}
-            variant={tested ? 'ghost' : primary ? 'primary' : 'secondary'}
+            variant="secondary"
+            className={styles.action}
+            aria-label={`Test fix: ${s.title}`}
           >
-            {tested ? 'Verify again' : 'Verify'}
+            Test fix
           </ButtonLink>
-        ) : null}
-      </span>
-      {s.verdict && s.beforeMedianMs != null && s.afterMedianMs != null ? (
-        <div className={styles.compare}>
-          <span
-            className={styles.compareAfter}
-            style={{ color: `var(--color-${verdicts[s.verdict].tone}-text)` }}
-          >
-            {formatDuration(s.afterMedianMs)}
-          </span>
-          <Dumbbell
-            className={styles.compareBar}
-            before={s.beforeMedianMs}
-            after={s.afterMedianMs}
-            max={Math.max(s.beforeMedianMs, s.afterMedianMs) / 0.92}
-            color={toneColor(verdicts[s.verdict].tone)}
-            label={`Typical time per request ${formatMs(s.beforeMedianMs)} before, ${formatMs(s.afterMedianMs)} after`}
-          />
-          <span className={styles.compareBefore}>{formatDuration(s.beforeMedianMs)}</span>
-        </div>
-      ) : null}
-      {others.length > 0 ? (
-        <p className={styles.note}>
-          {`Also addresses ${others.length} other ${others.length === 1 ? 'problem' : 'problems'}: `}
-          {others.map((id, i) => (
-            <span key={id}>
-              {i > 0 ? ', ' : null}
-              <Link to={paths.problem(projectId, id)}>Problem {id}</Link>
-            </span>
-          ))}
-          . One verification and one decision cover all of them.
-        </p>
-      ) : null}
+        )}
+      </div>
       {blocked ? (
         <p className={styles.note}>
-          <button type="button" disabled className={styles.disabledButton} aria-describedby={`why-${s.id}`}>
-            Verify
-          </button>
           <span id={`why-${s.id}`}>
             {blocked.text}
             {blocked.link ? (
@@ -131,6 +131,20 @@ export function SuggestionCard({
                 <Link to={blocked.link.to}>{blocked.link.label}</Link>
               </>
             ) : null}
+          </span>
+        </p>
+      ) : null}
+      {others.length > 0 ? (
+        <p className={styles.note}>
+          <span>
+            {`Also addresses ${others.length} other ${others.length === 1 ? 'problem' : 'problems'}: `}
+            {others.map((id, i) => (
+              <span key={id}>
+                {i > 0 ? ', ' : null}
+                <Link to={paths.problem(projectId, id)}>Problem {id}</Link>
+              </span>
+            ))}
+            . One verification and one decision cover all of them.
           </span>
         </p>
       ) : null}

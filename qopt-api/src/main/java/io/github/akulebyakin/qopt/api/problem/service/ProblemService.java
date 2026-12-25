@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Problems of a project (operations {@code listProblems} and {@code getProblem}), ported from the platform's
  * {@code ProblemBrowser}. Read-only transactions with a fixed number of statements: the list sends the project facts,
- * the page, the count and, when the page has problems of the check catalog, their numbers; the detail sends the row, the trace measures (ADR 0065) and, for N+1, the sample request;
+ * the page, the count and, when the page has problems of the check catalog, their numbers; the detail sends the
+ * row, the trace measures (ADR 0065) and, for N+1, the sample request;
  * for a chatty request, the findings of its most repeated queries (ADR 0081).
  */
 @Service

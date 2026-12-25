@@ -1,83 +1,378 @@
+/* Sizes follow the approved mockup (docs/ux/mockups/problem-card, ADR 0081): the panel is read, not scanned. */
 .details {
+  container: details / inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-16);
+  gap: 1.625rem;
+  min-width: 0;
+  font: 400 0.875rem/1.25rem var(--font-sans);
+}
+
+.details b {
+  font-weight: 600;
+}
+
+/* Default: the inner groups take no box, so the blocks are direct items of .details. */
+.contents {
+  display: contents;
+}
+
+/* Ultrawide: details and fixes as two columns of the pane (three panes with the list). */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-32);
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.625rem;
   min-width: 0;
 }
 
 .head {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
+  align-items: flex-start;
+  gap: 0.625rem;
 }
 
-.chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-8);
-}
-
-.title {
-  font: 600 1.25rem/1.6rem var(--font-sans);
-  letter-spacing: -0.02em;
-}
-
-h1.title {
-  font: var(--type-display);
-}
-
-.assistant {
+.headRow {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8) var(--spacing-12);
+  width: 100%;
 }
 
-.assistant:empty {
-  display: none;
+.headRow > :first-child {
+  min-height: 1.75rem;
+  padding: 0 0.5625rem;
+  font-size: 0.8125rem;
 }
 
 .endpoint {
-  font: var(--type-code);
-  color: var(--color-text-secondary);
-}
-
-/* Key numbers as three small tiles (ADR 0061). */
-.numbers {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
-  gap: var(--spacing-8);
-  margin: 0;
-}
-
-.numbers div {
-  display: flex;
-  flex-direction: column-reverse;
-  padding: 0.625rem var(--spacing-12);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-subtle);
   min-width: 0;
+  overflow-wrap: anywhere;
+  font: 400 0.8125rem/1.25rem var(--font-mono);
+  color: var(--color-text-secondary);
 }
 
-.numbers dt {
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  margin-left: auto;
+}
+
+.title {
+  font: 600 1.75rem/1.25 var(--font-sans);
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
-.numbers dd {
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  min-width: 0;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.sectionHead h2,
+.sectionHead h3 {
+  font: 600 1rem/1.5rem var(--font-sans);
+}
+
+/* The 44 px target of the "i" on touch screens does not push the block down. */
+.info {
+  margin: calc((1.5rem - var(--size-target-min)) / 2);
+}
+
+/* Queries per request: normal, usual, largest. */
+.scale {
+  position: relative;
+  height: 4.5rem;
+  margin-top: -0.125rem;
+}
+
+.scale > * {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.scaleTrack {
+  top: 1.625rem;
+  left: 0;
+  right: 0;
+  display: flex;
+  height: 1.125rem;
+  overflow: hidden;
+  border-radius: 0.5625rem;
+  background: var(--color-chart-track);
+}
+
+.scaleNormal {
+  background: color-mix(in srgb, var(--color-success-strong) 28%, var(--color-bg-surface));
+}
+
+.scaleOver {
+  background: var(--color-warning-strong);
+}
+
+.scaleUsual {
+  top: 1.25rem;
+  width: 0.1875rem;
+  height: 1.875rem;
+  background: var(--color-text-primary);
+}
+
+.scaleMax {
+  top: 1.625rem;
+  width: 0.125rem;
+  height: 1.125rem;
+  background: var(--color-border-control);
+}
+
+.scaleUsualLabel {
+  top: 0;
+  font-weight: 600;
+}
+
+.scaleNormalLabel {
+  top: 3.25rem;
+  left: 0;
+  color: var(--color-success-text);
+}
+
+.scaleMaxLabel {
+  top: 3.25rem;
+  right: 0;
+  color: var(--color-text-secondary);
+}
+
+.barTrack {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: var(--bar-height, 0.75rem);
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: var(--bar-track, var(--color-chart-track));
+}
+
+.barTrack > span {
+  display: block;
+  min-width: 0.1875rem;
+  height: 100%;
+  border-radius: 0.25rem;
+}
+
+/* One bar per query; 200 at most, so the bars shrink to fit instead of wrapping. */
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.1875rem;
+  height: 2.75rem;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.bar {
+  flex: 1 1 0;
+  min-width: 1px;
+  height: 38%;
+  border-radius: 0.125rem 0.125rem 0 0;
+  background: var(--color-chart-other);
+}
+
+.bar.repeated {
+  height: 100%;
+  background: var(--color-chart-repeated);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.125rem;
+  color: var(--color-text-secondary);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legend b {
+  color: var(--color-text-primary);
+}
+
+.swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.125rem;
+  background: var(--color-chart-other);
+}
+
+.swatch.repeated {
+  background: var(--color-chart-repeated);
+}
+
+.shareLine {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem var(--spacing-12);
+}
+
+/* Label, bar, number: "Rows read ▇▇▇▇ 100,000". */
+.compareRows,
+.nowAfter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
   margin: 0;
-  font: 600 1.375rem/1.75rem var(--font-sans);
-  letter-spacing: -0.02em;
+}
+
+.compareRows > div,
+.nowAfter > div {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.compareRows dt {
+  flex: 0 0 6.25rem;
+  color: var(--color-text-secondary);
+}
+
+.nowAfter dt {
+  flex: 0 0 2.75rem;
+  color: var(--color-text-secondary);
+}
+
+.compareRows dd,
+.nowAfter dd {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.compareRows b,
+.nowAfter b {
+  flex: 0 0 auto;
+  min-width: 4.25rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* "Where the 44 come from": name, count with a bar, the fix and its button. */
+.top {
+  margin: -0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.top > li {
+  display: grid;
+  grid-template-columns: 9.375rem minmax(7.5rem, 2fr) minmax(0, 3.5fr);
+  align-items: center;
+  gap: var(--spacing-8) 1.25rem;
+  padding: 0.625rem 0;
+}
+
+.top > li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.top > li[data-fix] {
+  padding: 0.875rem 0;
+}
+
+.topName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 400 0.8125rem/1.25rem var(--font-mono);
+  color: var(--color-text-secondary);
+}
+
+.topName b {
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.topCount {
+  --bar-height: 0.875rem;
+
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.topCount b {
+  min-width: 2.625rem;
+  font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
 }
 
-.of {
-  font: var(--type-subtitle);
-  font-weight: 400;
-  color: var(--color-text-muted);
+.topFix {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+  min-width: 0;
 }
 
-.numbers .unknown {
-  font: var(--type-body);
-  color: var(--color-text-secondary);
+.topFix:empty {
+  display: none;
+}
+
+.fixTitle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-4);
+  min-width: 0;
+  font-weight: 500;
+}
+
+.action {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 var(--spacing-16);
+  font-size: 0.875rem;
+}
+
+.faster,
+.untested {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0.1875rem 0.5625rem;
+  border-radius: var(--radius-chip);
+  font: 400 0.8125rem/1.25rem var(--font-sans);
+  white-space: nowrap;
+}
+
+.faster {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font-weight: 600;
+}
+
+.untested {
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
 }
 
 /* The other findings of the same query (ADR 0074). */
@@ -85,7 +380,6 @@ h1.title {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--spacing-8);
-  font: var(--type-caption);
   color: var(--color-text-secondary);
 }
 
@@ -101,266 +395,275 @@ h1.title {
   font-weight: 600;
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: var(--spacing-12);
-  margin: 0;
-}
-
-.facts div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 0.125rem;
-  min-width: 0;
-}
-
-.facts dt {
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
-}
-
-.facts dd {
-  margin: 0;
-  font: var(--type-body-strong);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.strip {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-8);
-}
-
-.stripHead {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--spacing-8);
-  font: var(--type-caption);
-  color: var(--color-text-secondary);
-}
-
-.legend {
-  display: flex;
-  gap: var(--spacing-12);
-}
-
-.legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.swatch {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 0.125rem;
-  background: var(--color-chart-other);
-}
-
-.swatch.repeated {
-  background: var(--color-chart-repeated);
-}
-
-/* One bar per query; 200 at most, so the bars shrink to fit instead of wrapping. */
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.1875rem;
-  height: 3.5rem;
-  padding-bottom: 0.375rem;
-  border-bottom: 1px solid var(--color-border-default);
-}
-
-.bar {
-  flex: 1 1 0;
-  min-width: 1px;
-  height: 40%;
-  border-radius: 0.125rem 0.125rem 0 0;
-  background: var(--color-chart-other);
-}
-
-.bar.repeated {
-  height: 100%;
-  background: var(--color-chart-repeated);
-  box-shadow: var(--glow-bar, none);
-}
-
-.code {
+/* One fix. */
+.suggestion {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-12);
-  padding: var(--spacing-12) 0.875rem;
+  padding: var(--spacing-16);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-card);
-  background: var(--color-bg-code);
 }
 
-.callPath {
-  padding-top: var(--spacing-12);
-  border-top: 1px dashed var(--color-border-default);
-  color: var(--color-text-secondary);
-}
-
-.plan summary {
-  cursor: pointer;
-  font: var(--type-body-strong);
-  padding: var(--spacing-4) 0;
-}
-
-.plan[open] summary {
-  margin-bottom: var(--spacing-8);
-}
-
-.suggestions {
+.suggestionHead {
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-12);
-}
-
-.suggestions h2,
-.suggestions h3 {
-  font: var(--type-title);
-}
-
-/* One suggestion (ADR 0061): name and change on the left, result or the next action on the right. */
-.suggestion {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-8) var(--spacing-12);
-  padding: var(--spacing-12);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-surface);
 }
 
-.suggestion > .note {
-  grid-column: 1 / -1;
-}
-
-.suggestionMain {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.suggestionMain > button {
-  margin-top: var(--spacing-4);
-}
-
-.suggestionMain h3,
-.suggestionMain h4 {
+.suggestionHead h3,
+.suggestionHead h4 {
   margin: 0;
-  font: var(--type-body-strong);
+  font: 600 0.9375rem/1.25rem var(--font-sans);
 }
 
-.suggestionMain a {
-  color: inherit;
-}
-
-@media (--touch) {
-  .suggestionMain a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--size-target-min);
-  }
+.suggestionBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem var(--spacing-24);
 }
 
 .change {
-  font: var(--type-code);
-  color: var(--color-text-muted);
+  flex: 1 1 13.75rem;
+  min-width: 0;
+  font: 400 0.8125rem/1.25rem var(--font-mono);
+  color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
 
-.suggestionSide {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--spacing-8);
-}
+.nowAfter {
+  --bar-track: transparent;
 
-/* Typical duration after and before the change (ADR 0062): after on the left, before on the right. */
-.compare {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-8);
-  font: 400 0.6875rem/1rem var(--font-mono);
-}
-
-.compareBar {
-  flex: 1;
-}
-
-.compareBefore {
-  color: var(--color-text-secondary);
-}
-
-.faster {
-  padding: 0.1875rem var(--spacing-8);
-  border-radius: var(--radius-chip);
-  background: var(--color-success-bg);
-  color: var(--color-success-text);
-  font: 600 0.75rem/1rem var(--font-sans);
-  white-space: nowrap;
+  flex: 1 1 15rem;
 }
 
 .note {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-8);
   color: var(--color-text-secondary);
-  font: var(--type-caption);
+  font: 400 0.8125rem/1.25rem var(--font-sans);
 }
 
 .disabledButton {
-  height: var(--size-button-default);
-  padding: 0 var(--spacing-12);
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 var(--spacing-16);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control);
   background: var(--color-bg-subtle);
   color: var(--color-text-muted);
-  font: var(--type-body-strong);
+  font: 500 0.875rem/1.25rem var(--font-sans);
   cursor: not-allowed;
 }
 
-/* Stacked (default): the inner group takes no box, so the blocks are direct items of .details. */
-.contents {
-  display: contents;
-}
-
-/* Ultrawide: details and suggestions as two columns of the pane (three panes with the list). */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--spacing-24);
-  align-items: start;
-}
-
-.trace {
+/* Place in code: a tree, steps on a phone. */
+.path {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   gap: var(--spacing-8);
+  padding: 0.375rem var(--spacing-8) 0.375rem 0.875rem;
+  border-radius: var(--radius-card);
+  background: var(--color-bg-code);
 }
 
-.traceHead {
+.path > button {
+  width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.frames {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.375rem 0;
+  overflow-x: auto;
+  list-style: none;
+  font: 400 0.8125rem/1.375rem var(--font-mono);
+  white-space: nowrap;
+}
+
+.frames li + li::before {
+  content: '└ ' / '';
+  padding-left: calc(var(--depth) * 2ch);
+  white-space: pre;
+}
+
+.mapping {
+  color: var(--color-type-nplusone-text);
+}
+
+.mapping::before {
+  color: var(--color-text-primary);
+}
+
+.raw {
+  padding-top: var(--spacing-4);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.raw summary {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-8);
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  list-style: none;
 }
 
-.traceTitle {
-  font: var(--type-subtitle);
+.raw summary::-webkit-details-marker {
+  display: none;
+}
+
+.raw[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.rawBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: var(--spacing-4) 0 var(--spacing-8);
+}
+
+.sql {
+  padding: var(--spacing-4) var(--spacing-8) var(--spacing-12) 0.875rem;
+  background: var(--color-bg-code);
+}
+
+.rawRows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem var(--spacing-32);
+  margin: 0;
+}
+
+.rawRows > div {
+  display: flex;
+  gap: var(--spacing-8);
+  min-width: 0;
+}
+
+.rawRows dt {
+  color: var(--color-text-secondary);
+}
+
+.rawRows dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .when {
   display: block;
   font: var(--type-caption);
   color: var(--color-text-secondary);
+}
+
+/* A medium panel (a laptop, the assistant open): the count shares the first line with the name. */
+@container details (width < 40rem) {
+  .top > li {
+    grid-template-columns: minmax(7rem, 9.375rem) minmax(0, 1fr);
+  }
+
+  .topFix {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A phone. */
+@container details (width < 28rem) {
+  .title {
+    font-size: 1.5rem;
+  }
+
+  .top > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shareLine {
+    flex-wrap: wrap;
+  }
+
+  .shareLine > :first-child {
+    flex: 1 0 100%;
+  }
+
+  .rawRows dt {
+    flex: 1;
+  }
+
+  .suggestionBody > .change,
+  .suggestionBody > .nowAfter {
+    flex-basis: 100%;
+  }
+
+  .path {
+    padding: 0;
+    background: none;
+  }
+
+  .path > button {
+    display: none;
+  }
+
+  .frames {
+    white-space: normal;
+    font: inherit;
+  }
+
+  .frames li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 0.875rem 1.375rem;
+    color: inherit;
+  }
+
+  .frames li:last-child {
+    padding-bottom: 0;
+  }
+
+  /* The dot of a step and the line to the next one. */
+  .frames li::before,
+  .frames li + li::before {
+    content: '';
+    position: absolute;
+    top: 0.3125rem;
+    left: 0;
+    width: 0.625rem;
+    height: 0.625rem;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--color-border-control);
+  }
+
+  .frames li.mapping::before {
+    background: var(--color-chart-repeated);
+  }
+
+  .frames li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 0.9375rem;
+    bottom: -0.3125rem;
+    left: 0.25rem;
+    width: 0.125rem;
+    background: var(--color-border-default);
+  }
+
+  .frameClass {
+    font-weight: 500;
+  }
+
+  .frameDot {
+    display: none;
+  }
+
+  .frameMethod {
+    overflow-wrap: anywhere;
+    font: 400 0.8125rem/1.25rem var(--font-mono);
+    color: var(--color-text-secondary);
+  }
 }

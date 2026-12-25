@@ -25,7 +25,7 @@ class ProblemTextsTest {
                 .isEqualTo("Search without an index: public_owners");
         assertThat(title(ProblemType.FULL_SCAN, "SELECT * FROM app.owners o", null, null, null))
                 .isEqualTo("Search without an index: app.owners");
-        assertThat(title(ProblemType.N_PLUS_ONE, "select 1", null, null, null)).isEqualTo("Repeated queries");
+        assertThat(title(ProblemType.N_PLUS_ONE, "select 1", null, null, null)).isEqualTo("Same query repeated");
         assertThat(title(ProblemType.FULL_SCAN, null, null, null, null)).isEqualTo("Search without an index");
     }
 

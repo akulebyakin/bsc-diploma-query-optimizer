@@ -204,7 +204,7 @@ test('the N+1 suggestion written by the worker opens and can be verified', async
 
   // the same in the SPA: the problem shows the suggestion, and its Verify form opens
   await page.goto(`/projects/${project.id}/problems/${problem.id}?view=full`);
-  const details = ProblemDetails.fullPage(page, problem.title);
+  const details = ProblemDetails.fullPage(page);
   await expect(details.title).toBeVisible();
   await expect(details.root).toContainText('@BatchSize(size = 32) on pets -> visits.pet_id');
   await details.verify.click();
@@ -223,7 +223,7 @@ test('a verification of the index suggestion reaches a final status', async () =
   expect(count, 'full scan of the owner count statement').toBeDefined();
 
   await page.goto(`/projects/${project.id}/problems/${count!.id}?view=full`);
-  const problem = ProblemDetails.fullPage(page, count!.title);
+  const problem = ProblemDetails.fullPage(page);
   await expect(problem.title).toBeVisible();
   await problem.verify.click();
 

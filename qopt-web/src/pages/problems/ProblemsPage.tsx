@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   applyProblemFilters,
@@ -36,6 +36,13 @@ const PERIOD_SHORT: Record<ProblemFilters['period'], string> = {
   '24h': '24 h',
   '7d': '7 days',
   '30d': '30 days',
+};
+
+/** "6 open, 24 h": what the list beside an open problem holds. */
+const LISTED: Record<ProblemFilters['status'], string> = {
+  OPEN: 'open',
+  NOT_DETECTED: 'no longer found',
+  ALL: 'in total',
 };
 
 /** SCR-05 Problems: "what is slow and where in the code" in one view; details in a pane when there is room (D19). */
@@ -84,6 +91,8 @@ export function ProblemsPage() {
       applyProblemFilters(items, { ...filters, status }).length;
     return { OPEN: count('OPEN'), NOT_DETECTED: count('NOT_DETECTED'), ALL: count('ALL') };
   }, [problems.data, filters]);
+  // With a problem open the filters wait behind their button, unless they are what made this list (ADR 0081).
+  const [filtersOpen, setFiltersOpen] = useState(() => hasActiveFilters(filters));
   const query = search ? `?${search}` : '';
   const hrefFor = useCallback((id: number) => `${paths.problem(projectId, id)}${query}`, [projectId, query]);
   const open = useCallback((id: number) => void navigate(hrefFor(id)), [navigate, hrefFor]);
@@ -99,6 +108,8 @@ export function ProblemsPage() {
         problemId={selectedId}
         projectId={projectId}
         backTo={`${paths.problems(projectId)}${query}`}
+        siblings={visible}
+        hrefFor={hrefFor}
       />
     );
 
@@ -174,22 +185,46 @@ export function ProblemsPage() {
       </Banner>
     ) : null;
 
+  const paneOpen = selectedId !== null;
+  const showFilters = !paneOpen || filtersOpen;
+  const statusTabs = (
+    <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
+  );
   return (
     <>
       <PageHeader
         title="Problems"
-        meta={state ? <ConnectionBadge state={state} to={paths.connection(projectId)} /> : undefined}
-        subtitle={[project.data?.name, PERIOD_SHORT[filters.period]].filter(Boolean).join(' · ')}
+        meta={
+          state && !paneOpen ? <ConnectionBadge state={state} to={paths.connection(projectId)} /> : undefined
+        }
+        subtitle={
+          paneOpen
+            ? data
+              ? `${visible.length} ${LISTED[filters.status]}, ${PERIOD_SHORT[filters.period]}`
+              : undefined
+            : [project.data?.name, PERIOD_SHORT[filters.period]].filter(Boolean).join(' · ')
+        }
         actions={
-          <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
+          paneOpen ? (
+            <Button
+              className={styles.filters}
+              aria-expanded={filtersOpen}
+              aria-controls="problem-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              Filters
+            </Button>
+          ) : (
+            statusTabs
+          )
         }
       />
       {connectionBanner}
-      {data && selectedId === null ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
-      {data?.hasQueries && selectedId === null ? (
+      {data && !paneOpen ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
+      {data?.hasQueries && !paneOpen ? (
         <ProblemsOverview projectId={projectId} items={data.items} period={filters.period} />
       ) : null}
-      {data?.fullScanSkipped ? (
+      {data?.fullScanSkipped && !paneOpen ? (
         <Banner tone="info">
           {I.I03} <Link to={paths.snapshots(projectId)}>Open Database copies</Link>
         </Banner>
@@ -197,17 +232,22 @@ export function ProblemsPage() {
       {problems.isError && data ? (
         <InlineError noun="problems" onRetry={() => void problems.refetch()} retrying={problems.isFetching} />
       ) : null}
-      <FilterBar
-        filters={filters}
-        endpoints={endpoints.data ?? []}
-        onChange={update}
-        onClear={clear}
-        end={data?.hasQueries ? <ExplainTopButton onExplainTop={explainTop} /> : null}
-      />
+      {showFilters ? (
+        <div id="problem-filters" className={styles.filterArea}>
+          {paneOpen ? statusTabs : null}
+          <FilterBar
+            filters={filters}
+            endpoints={endpoints.data ?? []}
+            onChange={update}
+            onClear={clear}
+            end={data?.hasQueries && !paneOpen ? <ExplainTopButton onExplainTop={explainTop} /> : null}
+          />
+        </div>
+      ) : null}
       <div
-        className={selectedId !== null ? styles.withPane : undefined}
-        data-panes={selectedId !== null ? device.panes : undefined}
-        data-fold={selectedId !== null && device.foldable ? '' : undefined}
+        className={paneOpen ? styles.withPane : undefined}
+        data-panes={paneOpen ? device.panes : undefined}
+        data-fold={paneOpen && device.foldable ? '' : undefined}
         aria-busy={problems.isFetching || undefined}
       >
         <div className={styles.list}>{body}</div>

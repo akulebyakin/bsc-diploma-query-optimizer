@@ -29,7 +29,7 @@ async function tabRegions(page: Page, presses: number): Promise<string[]> {
 
 test('focus order on Problems: sidebar, header, filters, table, then the detail pane', async ({ page }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/problems');
-  await expect(page.getByRole('link', { name: 'Visits loaded one pet at a time' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Same query repeated: visits' })).toBeVisible();
   await page.keyboard.press('Tab'); // skip link is the first stop of the page (checked in accessibility.spec)
   const order = await tabRegions(page, 40);
   expect(order.indexOf('aside: Main menu')).toBe(0);
@@ -37,12 +37,14 @@ test('focus order on Problems: sidebar, header, filters, table, then the detail 
   expect(order.indexOf('main')).toBeGreaterThan(order.indexOf('header'));
   expect(order.indexOf('table')).toBeGreaterThan(order.indexOf('main'));
 
-  // The detail pane comes after the list; Enter moves focus to its title, Esc returns it to the row.
-  const row = page.getByRole('link', { name: 'Visits loaded one pet at a time' });
+  // The detail pane comes after the list; Enter moves focus to its headline, Esc returns it to the row.
+  const row = page.getByRole('link', { name: 'Same query repeated: visits' });
   await row.focus();
   await page.keyboard.press('Enter');
   const pane = page.getByRole('complementary', { name: /^Details:/ });
-  await expect(pane.getByRole('heading', { name: 'Visits loaded one pet at a time' })).toBeFocused();
+  await expect(
+    pane.getByRole('heading', { name: 'The same query runs 14 times in one request' }),
+  ).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(pane.locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -115,7 +117,7 @@ test('decision dialogs: focus starts inside, stays inside, Esc returns it, and a
 
 test('a filter change keeps focus on the filter and announces the number of problems', async ({ page }) => {
   await SignInPage.as(page, 'techLead', '/projects/1/problems');
-  await expect(page.getByRole('link', { name: 'Visits loaded one pet at a time' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Same query repeated: visits' })).toBeVisible();
   const type = page.getByLabel('Type', { exact: true });
   await type.focus();
   await type.selectOption({ label: 'Full table scan' });

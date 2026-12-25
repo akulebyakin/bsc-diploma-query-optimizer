@@ -9,13 +9,13 @@ test('SC2: open a problem and see the verification result', async ({ page }) => 
   // SC2.1: filter by endpoint; most expensive problem first
   await problems.filter('Endpoint', 'GET /owners');
   await expect(page).toHaveURL(/endpoint=GET\+%2Fowners/);
-  await expect(problems.rows.first()).toContainText('Visits loaded one pet at a time');
+  await expect(problems.rows.first()).toContainText('Same query repeated: visits');
   await expect(problems.rows.first()).toContainText('62%');
 
   // SC2.2: the detail pane with the repeat strip, the query and the place in code
-  await problems.openProblem('Visits loaded one pet at a time');
-  const details = ProblemDetails.pane(page, 'Visits loaded one pet at a time');
-  await expect(details.root).toBeVisible();
+  await problems.openProblem('Same query repeated: visits');
+  const details = ProblemDetails.pane(page, 'Same query repeated: visits');
+  await expect(details.title).toHaveText('The same query runs 14 times in one request');
   await expect(details.repeatStrip).toHaveAccessibleName(
     '21 queries; queries 4-6, 8-10, 12-13, 15-17, 19-21 are the same repeated query',
   );
@@ -37,8 +37,8 @@ test('SC2: open a problem and see the verification result', async ({ page }) => 
 
 test('SC2: start a verification and follow its progress', async ({ page }) => {
   await SignInPage.as(page, 'developer');
-  const details = await ProblemDetails.gotoFullPage(page, 1, 105, 'Visits filtered without an index');
-  await expect(details.title).toBeVisible();
+  const details = await ProblemDetails.gotoFullPage(page, 1, 105);
+  await expect(details.title).toHaveText('The database reads all 400,000 rows of visits');
   await details.verify.click();
 
   const verify = new VerifyPage(page);
