@@ -73,8 +73,7 @@ All modules above the 80 % gate (starters lowest, 80.6 %). The added tests check
 | Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 0.85 (45.8 KLOC) |
 | Leakage past the pre-merge suite | 58.8 % (10 of 17) | 82.0 % (32 of 39) |
 
-The 22 new defects come from the first run on a service that is not a demo application: enum columns, shared base
-classes and queries by lists of ids do not occur in PetClinic.
+The 22 new defects come from this one manual test.
 
 | Metric | Value |
 |---|---|
