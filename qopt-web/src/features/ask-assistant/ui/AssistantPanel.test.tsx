@@ -11,7 +11,10 @@ import type {
   SendMessageRequest,
 } from '@/shared/api/types';
 import { renderWithProviders, signInAs } from '@/test/render';
+import { useState } from 'react';
+import { AskAiButton } from './AskAiButton';
 import { AskAssistantButton } from './AskAssistantButton';
+import { AssistantPanel } from './AssistantPanel';
 import { ExplainSuggestionButton } from './ExplainSuggestionButton';
 
 // Test data only: the answers below are written by this test, not by a language model.
@@ -437,5 +440,78 @@ describe('AskAssistantButton and AssistantPanel (ADR 0046)', () => {
     expect(
       await screen.findByText('Test answer: the visits are loaded one pet at a time.'),
     ).toBeInTheDocument();
+  });
+});
+
+/** What a page does with the shared parts: "Ask AI" while the panel is closed, the panel beside the text after it. */
+function Beside(props: Partial<Parameters<typeof AssistantPanel>[0]>) {
+  const [open, setOpen] = useState(false);
+  return open ? (
+    <AssistantPanel
+      layout="side"
+      projectId={1}
+      problemId={101}
+      problemType="N_PLUS_ONE"
+      maxLength={2000}
+      onClose={() => setOpen(false)}
+      {...props}
+    />
+  ) : (
+    <AskAiButton onClick={() => setOpen(true)} />
+  );
+}
+
+describe('AskAiButton and the side layout (ADR 0083)', () => {
+  it('opens beside the page with the prepared question, offers the ready ones and closes', async () => {
+    signInAs('developer@example.org');
+    const sent = assistantOn((body) =>
+      body.text ? exchange(body.text, 'Test answer two.', 'EN') : explained(),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<Beside />);
+    await user.click(screen.getByRole('button', { name: 'Ask AI' }));
+    const panel = screen.getByRole('region', { name: 'AI assistant' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(panel).getByRole('heading', { name: 'AI assistant' })).toHaveFocus();
+    expect(within(panel).getByText('N+1')).toBeInTheDocument();
+    const answer = await within(panel).findByRole('article', { name: 'Answer of the assistant' });
+    expect(within(answer).getByText('Generated, not tested')).toBeInTheDocument();
+    await user.click(await within(panel).findByRole('button', { name: 'How do I fix it?' }));
+    await within(panel).findByText('Test answer two.');
+    expect(within(panel).queryByRole('button', { name: 'How do I fix it?' })).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Why is it slow?' })).toBeInTheDocument();
+    await user.type(within(panel).getByLabelText('Your question'), 'And with Hibernate?{Enter}');
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent).toEqual([
+      { template: 'EXPLAIN_N_PLUS_ONE', language: 'EN' },
+      { text: 'How do I fix it?' },
+      { text: 'And with Hibernate?' },
+    ]);
+    await user.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
+  });
+
+  it('can open empty, with the prepared question offered first', async () => {
+    signInAs('developer@example.org');
+    const sent = assistantOn(() => explained());
+    const user = userEvent.setup();
+    renderWithProviders(<Beside begin="empty" />);
+    await user.click(screen.getByRole('button', { name: 'Ask AI' }));
+    await user.click(await screen.findByRole('button', { name: 'Explain this problem' }));
+    await screen.findByRole('article', { name: 'Answer of the assistant' });
+    expect(sent).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Explain this problem' })).toBeNull();
+  });
+
+  it('is a sheet on a phone and tells why an empty question is not sent', async () => {
+    signInAs('developer@example.org');
+    assistantOn(() => explained());
+    const user = userEvent.setup();
+    renderWithProviders(<Beside sheet />);
+    await user.click(screen.getByRole('button', { name: 'Ask AI' }));
+    const sheet = screen.getByRole('dialog', { name: 'AI assistant' });
+    await within(sheet).findByRole('article', { name: 'Answer of the assistant' });
+    await user.click(within(sheet).getByRole('button', { name: 'Send' }));
+    expect(within(sheet).getByLabelText('Your question')).toHaveAccessibleDescription('Enter a question.');
   });
 });
