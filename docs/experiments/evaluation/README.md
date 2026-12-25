@@ -1,7 +1,8 @@
 # Experiments 1-3: detection, speedup and harmful share on three applications
 
-Protocol (fixed before the runs: first run in commit `62a34d6`, second run in `e6704e9`): [PROTOCOL.md](PROTOCOL.md).
-The results are those of the **second run** (2026-12-22); the section "First and second run" compares them. Generated tables:
+Protocol (fixed before the runs: first run in commit `62a34d6`, second in `e6704e9`, third in `7adabfa`): [PROTOCOL.md](PROTOCOL.md).
+Experiment 1 shows the **third run** (2026-12-25), Experiments 2 and 3 the **second run** (2026-12-22); the section
+"Runs compared" has all of them. Generated tables:
 [results/summary.md](results/summary.md). Figures: `results/figures/`. Level: **Thesis** (research question,
 CONTEXT.md).
 
@@ -17,7 +18,8 @@ CONTEXT.md).
 - **Defects.** 31 injected (a "reports" feature per app, `apps/<app>/inject/`, one defect per endpoint) and 13
   natural defects found by reading the unchanged code before the run; 3 control endpoints where a sequential scan
   is correct. Ground truth: `ground-truth/<app>.csv`.
-- **Platform.** Commit `e6704e9` (verdict rule of ADR 0070, replay of ADR 0071, mapping checks of ADR 0064), services as jars on the host against the
+- **Platform.** Experiment 1: commit `0bf2607` (stricter mapping checks and index rule of ADR 0074). Experiments 2-3:
+  commit `e6704e9` (verdict rule of ADR 0070, replay of ADR 0071). Services as jars on the host against the
   `docker-compose.yml` infrastructure, default thresholds, analysis window 60 minutes (each project is new).
 - **Machine.** Cloud container, 4 CPUs, 15 GiB, Docker 29.9.3, JDK 25.0.5.1; replay container 2 CPUs / 1 GB.
 - **Run.** `scripts/app.sh <app> prepare|db`, `scripts/exp1.sh <app>`, `scripts/verify.sh <results dir>`,
@@ -32,13 +34,13 @@ CONTEXT.md).
 | App | Defects (injected + natural) | Platform found | B1 found | Reported problems (without C04) | FP | B1 top 10 that are defects |
 |---|---|---|---|---|---|---|
 | PetClinic | 13 (11 + 2) | 13 | 9 | 22 | 4 | 9/10 |
-| RealWorld | 19 (10 + 9) | 19 | 10 | 35 | 3 | 10/10 |
-| JHipster | 12 (10 + 2) | 12 | 8 | 23 | 7 | 8/10 |
-| **All** | **44 (31 + 13)** | **44** | **27** | **80** | **14** | **27/30** |
+| RealWorld | 19 (10 + 9) | 19 | 10 | 34 | 3 | 10/10 |
+| JHipster | 12 (10 + 2) | 12 | 8 | 22 | 6 | 8/10 |
+| **All** | **44 (31 + 13)** | **44** | **27** | **78** | **13** | **27/30** |
 
 | Approach | Recall | Precision | F1 |
 |---|---|---|---|
-| Platform | 1.000 (44/44) | 0.825 (66/80) | 0.904 |
+| Platform | 1.000 (44/44) | 0.833 (65/78) | 0.909 |
 | Platform without the mapping checks (ADR 0064) | 1.000 (44/44) | 0.873 (62/71) | 0.932 |
 | B1, manual top 10 by total time | 0.614 (27/44) | 0.900 (27/30) | 0.730 |
 
@@ -48,16 +50,15 @@ CONTEXT.md).
 - B1 finds the expensive reads (C08 unbounded results 4/4, C07 page counts 5/6) and none of the
   repeated queries (C03, 0/3) and duplicate indexes (C09, 0/3, no statement at all); of sequence per row (C06) it
   finds 1/3.
-- Of the 66 true findings, 14 are real inefficiencies that were not in the ground truth: the same root cause in a
+- Of the 65 true findings, 13 are real inefficiencies that were not in the ground truth: the same root cause in a
   second endpoint (slug lookup, user name lookup), the count query of the tag listing, a full scan of
   `article_favorites` by user in the feed, inserts without JDBC batching next to the sequence defects,
-  and 4 EAGER associations that load data nobody reads or cause a known N+1.
-- The 14 false positives: 5 of the 9 findings of the mapping checks (4 EAGER associations whose data the pages show or
-  that no measured statement loads; 1 "in-memory pagination" of a query that already pages in two steps); the 3 controls (a sequential scan that is the right plan is still reported as a full
+  and 3 EAGER associations that load data nobody reads or cause a known N+1.
+- The 13 false positives: 4 of the 7 findings of the mapping checks (EAGER associations whose data the pages show); the 3 controls (a sequential scan that is the right plan is still reported as a full
   scan); 5 full scans of the paged list queries of RealWorld and JHipster, where the generic plan scans the table
   but the page is read up to its limit (4 of them in JHipster's generated `GET /api/operations`); 1 unbounded
   result where the generic plan of `lower(description) = ?` estimates 2,500 rows and the real filter returns one.
-- Per application, precision is 0.818 (PetClinic), 0.914 (RealWorld) and 0.696 (JHipster): the well-written
+- Per application, precision is 0.818 (PetClinic), 0.912 (RealWorld) and 0.727 (JHipster): the well-written
   generated application produces most false positives, mainly from plan-based checks on paged queries.
 - C12 and C13 have no own check; the full-scan check reported all 6 such defects and correctly proposed no index for
   them ("no equality, range or prefix LIKE predicate in the filter").
@@ -65,8 +66,8 @@ CONTEXT.md).
   finding it is not counted.
 
 ### Interpretation
-KPI1 is met on this set: recall 1.0 >= 0.90, precision 0.825 >= 0.80, F1 0.904 above B1's 0.730. Precision
-is below B1's 0.900, and the mapping checks lower it: they are right in 4 of 9 findings. The advantage over
+KPI1 is met on this set: recall 1.0 >= 0.90, precision 0.833 >= 0.80, F1 0.909 above B1's 0.730. Precision
+is below B1's 0.900, and the mapping checks lower it: they are right in 3 of 7 findings. The advantage over
 B1 comes from defects whose cost is spread over many cheap statements or lies in the schema. The result must be
 read with the limitations below; the strongest is that the defects were written by the author of the checks.
 
@@ -81,8 +82,9 @@ read with the limitations below; the strongest is that the defects were written 
   not occur in this run.
 - **B1 is generous.** A defect counts as found when one of its statements is in the top 10; a developer still has
   to recognise the defect. The load hits every defect endpoint, which also helps B1.
-- **Two runs.** The second run reported all 71 problems of the first one again; the 9 new ones all come from checks
-  added between the runs.
+- **Three runs, same applications.** The second run reported all 71 problems of the first one again, the third run all
+  71 as well; every difference between the runs comes from the mapping checks. The rules of ADR 0074 were changed after
+  the second run, so the third run is not a test on unseen applications.
 - **Hand labels.** Each reported problem was labelled by one person (the author's agent); the reasons are in
   `results/exp1/<app>/<run>/labels.tsv`.
 
@@ -150,17 +152,25 @@ same intervals.
 | JHipster #23 | INCONCLUSIVE twice | DEGRADES twice |
 | JHipster #26 | DEGRADES, then INCONCLUSIVE | DEGRADES twice |
 
-Accepted suggestions, the median speedup and the harmful share do not change. The mapping checks (C15, A01) and the
-index rule are also stricter now, so precision and recall of Experiment 1 need a new run.
+Accepted suggestions, the median speedup and the harmful share do not change. The third run of Experiment 1
+proposed the same 21 changes, so the population of Experiments 2 and 3 did not change.
 
-## First and second run
-| | First run, 2026-12-21 | Second run, 2026-12-22 |
-|---|---|---|
-| Precision / recall / F1 | 0.873 / 1.000 / 0.932 | 0.825 / 1.000 / 0.904 |
-| Suggestions measured | 12/20 | 20/21 |
-| Accepted (IMPROVES) | 9 | 15 |
-| Median speedup of accepted | 56.15x | 12.56x |
-| Harmful: P / B2 | 0/9 / 2/20 | 0/15 / 3/21 |
+## Runs compared
+| | First run, 2026-12-21 | Second run, 2026-12-22 | Third run, 2026-12-25 |
+|---|---|---|---|
+| Precision | 0.873 (62/71) | 0.825 (66/80) | 0.833 (65/78) |
+| Recall / F1 | 1.000 / 0.932 | 1.000 / 0.904 | 1.000 / 0.909 |
+| Mapping checks: right / reported | - | 4/9 | 3/7 |
+| Suggestions measured | 12/20 | 20/21 | not repeated |
+| Accepted (IMPROVES) | 9 | 15 | |
+| Median speedup of accepted | 56.15x | 12.56x | |
+| Harmful: P / B2 | 0/9 / 2/20 | 0/15 / 3/21 | |
+
+- **Third run:** two false positives are gone (RealWorld `Comment.article`; JHipster "in-memory pagination"). Nothing new
+  is reported.
+- **Correction to the second run:** RealWorld `Comment.author` was labelled a true finding because it "loads each author
+  with a statement of its own". The third run shows the statement: a join, and the page displays the author. It is a
+  false positive. With this label the second run has precision 0.813 (65/80) and F1 0.897.
 
 - **The median is lower** because N+1 fixes (4x-9x) are now measured; the first run accepted almost only indexes.
 - **Causes of the 8 missing results:** 5 masked `LIMIT`/`FETCH` literals, 2 wrong parent statements, 1 `@BatchSize`

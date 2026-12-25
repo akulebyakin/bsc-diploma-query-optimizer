@@ -1,11 +1,11 @@
 app,id,origin,check,implemented,platform,b1
 petclinic,P-N1,natural,C07,True,True,True
 petclinic,P-N2,natural,C02,True,True,True
-petclinic,P-I1,injected,C01,True,True,False
+petclinic,P-I1,injected,C01,True,True,True
 petclinic,P-I2,injected,C01,True,True,True
 petclinic,P-I3,injected,C02,True,True,True
 petclinic,P-I5,injected,C03,True,True,False
-petclinic,P-I6,injected,C05,True,True,True
+petclinic,P-I6,injected,C05,True,True,False
 petclinic,P-I7,injected,C06,True,True,False
 petclinic,P-I8,injected,C07,True,True,True
 petclinic,P-I9,injected,C08,True,True,True
@@ -16,10 +16,10 @@ realworld,R-N1,natural,C01,True,True,True
 realworld,R-N2,natural,C01,True,True,True
 realworld,R-N3,natural,C01,True,True,True
 realworld,R-N4,natural,C07,True,True,True
-realworld,R-N5,natural,C02,True,True,False
+realworld,R-N5,natural,C02,True,True,True
 realworld,R-N6,natural,C02,True,True,True
 realworld,R-N7,natural,C02,True,True,False
-realworld,R-N8,natural,C02,True,True,True
+realworld,R-N8,natural,C02,True,True,False
 realworld,R-N9,natural,C02,True,True,False
 realworld,R-I1,injected,C01,True,True,False
 realworld,R-I2,injected,C03,True,True,False

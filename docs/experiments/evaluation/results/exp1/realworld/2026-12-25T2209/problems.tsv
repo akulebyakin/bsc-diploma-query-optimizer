@@ -1,0 +1,39 @@
+id	type	status	endpoint	tbl	calls	total_ms	no_suggestion	suggestions	sql
+35	CHATTY_REQUEST	OPEN	GET /articles		897	708.1		0	select uf1_0.article_id,uf1_1.id,uf1_1.email,uf1_1.password,uf1_1.bio,uf1_1.image,uf1_1.name from article_favorites uf1_0 join users uf1_1 on uf1_1.id=uf1_0.user_id where uf1_0.article_id=?
+36	CHATTY_REQUEST	OPEN	GET /reports/favorite-counts		63	30.9		0	select count(*) from article_favorites f where f.article_id = ?
+38	CHATTY_REQUEST	OPEN	POST /reports/comments/import		60	40.8		0	insert into comments (article_id,author_id,body,created_at,updated_at) values (?,?,?,?,?)
+37	CHATTY_REQUEST	OPEN	POST /reports/views/import		120	57.1		0	select nextval(?)
+60	DUPLICATE_INDEX	OPEN		public.articles	9	175.3		0	select a.id, a.title from articles a where a.title like ? || ? || ?
+42	EAGER_FETCH	OPEN		users	9	103.4		0	select c1_0.article_id,c1_0.id,c1_0.author_id,a2_0.id,a2_0.email,a2_0.password,a2_0.bio,a2_0.image,a2_0.name,c1_0.body,c1_0.created_at,c1_0.updated_at from comments c1_0 left join users a2_0 on a2_0.id=c1_0.author_id where c1_0.article_id=?
+43	EAGER_FETCH	OPEN		users	162	84.3		0	select u1_0.id,u1_0.email,u1_0.password,u1_0.bio,u1_0.image,u1_0.name from users u1_0 where u1_0.id=?
+44	EAGER_FETCH	OPEN		article_favorites	345	189.8		0	select uf1_0.article_id,uf1_1.id,uf1_1.email,uf1_1.password,uf1_1.bio,uf1_1.image,uf1_1.name from article_favorites uf1_0 join users uf1_1 on uf1_1.id=uf1_0.user_id where uf1_0.article_id=?
+68	FULL_SCAN	OPEN	GET /articles	articles	9	88.9	the query reads the whole table: it has no condition on it, so no index can help	0	select count(a1_0.id) from articles a1_0
+73	FULL_SCAN	OPEN	GET /articles	articles	6	70.8	the query reads the whole table: it has no condition on it, so no index can help	0	select count(*) from articles a1_0 where exists(select ? from articles_tags t1_0 where a1_0.id=t1_0.article_id and t1_0.tag_id=?)
+74	FULL_SCAN	OPEN	GET /articles	articles_tags	6	70.8		1	select count(*) from articles a1_0 where exists(select ? from articles_tags t1_0 where a1_0.id=t1_0.article_id and t1_0.tag_id=?)
+78	FULL_SCAN	OPEN	GET /articles	articles	9	36.4	the query reads the whole table: it has no condition on it, so no index can help	0	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 offset ? rows fetch first ? rows only
+79	FULL_SCAN	OPEN	GET /articles	users	9	22.0		1	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 left join users a2_0 on a2_0.id=a1_0.author_id where a2_0.name=? fetch first ? rows only
+82	FULL_SCAN	OPEN	GET /articles	articles_tags	6	7.4		0	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where exists(select ? from articles_tags t1_0 where a1_0.id=t1_0.article_id and t1_0.tag_id=?) fetch first ? rows only
+77	FULL_SCAN	OPEN	GET /articles/feed	article_favorites	3	36.7		1	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where exists(select ? from article_favorites uf1_0 where a1_0.id=uf1_0.article_id and uf1_0.user_id=?) fetch first ? rows only
+70	FULL_SCAN	OPEN	GET /articles/{slug}	articles	9	38.6		1	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where a1_0.slug=? fetch first ? rows only
+66	FULL_SCAN	OPEN	GET /articles/{slug}/comments	comments	9	103.4		1	select c1_0.article_id,c1_0.id,c1_0.author_id,a2_0.id,a2_0.email,a2_0.password,a2_0.bio,a2_0.image,a2_0.name,c1_0.body,c1_0.created_at,c1_0.updated_at from comments c1_0 left join users a2_0 on a2_0.id=c1_0.author_id where c1_0.article_id=?
+71	FULL_SCAN	OPEN	GET /articles/{slug}/comments	articles	9	34.6		0	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where a1_0.slug=? fetch first ? rows only
+80	FULL_SCAN	OPEN	GET /profiles/{username}	users	9	13.1		0	select u1_0.id,u1_0.email,u1_0.password,u1_0.bio,u1_0.image,u1_0.name from users u1_0 where u1_0.name=? fetch first ? rows only
+61	FULL_SCAN	OPEN	GET /reports/articles-containing	articles	9	175.3	no equality, range or prefix LIKE predicate in the filter	0	select a.id, a.title from articles a where a.title like ? || ? || ?
+69	FULL_SCAN	OPEN	GET /reports/articles-on	articles	9	78.9		1	select a.id, a.title from articles a where a.created_at >= ? and a.created_at < ?
+76	FULL_SCAN	OPEN	GET /reports/articles-since-count	articles	6	62.1		0	select count(*) from articles a where a.created_at >= ?
+65	FULL_SCAN	OPEN	GET /reports/comments	comments	9	104.3	the query reads the whole table: it has no condition on it, so no index can help	0	select count(rc1_0.id) from comments rc1_0
+63	FULL_SCAN	OPEN	GET /reports/comments-since	comments	9	109.2		1	select c.id, c.body from comments c where c.created_at > ? order by c.created_at
+75	FULL_SCAN	OPEN	GET /reports/users-by-email	users	9	67.9	no equality, range or prefix LIKE predicate in the filter	0	select u.id, u.name from users u where lower(u.email) = lower(?)
+81	FULL_SCAN	OPEN	POST /users/login	users	4	12.7		1	select u1_0.id,u1_0.email,u1_0.password,u1_0.bio,u1_0.image,u1_0.name from users u1_0 where u1_0.email=? fetch first ? rows only
+31	N_PLUS_ONE	OPEN	GET /articles		300	178.6		1	select t1_0.article_id,t1_1.id,t1_1.tag_value from articles_tags t1_0 join tags t1_1 on t1_1.id=t1_0.tag_id where t1_0.article_id=?
+32	N_PLUS_ONE	OPEN	GET /articles		300	163.3		1	select uf1_0.article_id,uf1_1.id,uf1_1.email,uf1_1.password,uf1_1.bio,uf1_1.image,uf1_1.name from article_favorites uf1_0 join users uf1_1 on uf1_1.id=uf1_0.user_id where uf1_0.article_id=?
+33	N_PLUS_ONE	OPEN	GET /articles		117	57.0		1	select u1_0.id,u1_0.email,u1_0.password,u1_0.bio,u1_0.image,u1_0.name from users u1_0 where u1_0.id=?
+30	N_PLUS_ONE	OPEN	GET /reports/favorite-counts		60	28.3		1	select count(*) from article_favorites f where f.article_id = ?
+67	PAGE_COUNT_SCAN	OPEN	GET /articles	public.articles	9	88.9		0	select count(a1_0.id) from articles a1_0
+72	PAGE_COUNT_SCAN	OPEN	GET /articles	public.articles	6	70.8		0	select count(*) from articles a1_0 where exists(select ? from articles_tags t1_0 where a1_0.id=t1_0.article_id and t1_0.tag_id=?)
+64	PAGE_COUNT_SCAN	OPEN	GET /reports/comments	public.comments	9	104.3		0	select count(rc1_0.id) from comments rc1_0
+34	REPEATED_QUERY	OPEN	GET /reports/tag-cloud		9	9.7		0	select t.tag_value from tags t order by t.tag_value
+41	SEQUENCE_PER_ROW	OPEN	POST /reports/views/import		60	26.0		0	select nextval(?)
+62	UNBOUNDED_RESULT	OPEN	GET /reports/comments-since		9	109.2		0	select c.id, c.body from comments c where c.created_at > ? order by c.created_at
+40	WRITE_ONE_BY_ONE	OPEN	POST /reports/comments/import	comments	60	40.8		0	insert into comments (article_id,author_id,body,created_at,updated_at) values (?,?,?,?,?)
+39	WRITE_ONE_BY_ONE	OPEN	POST /reports/views/import	article_views	60	31.1		0	insert into article_views (article_id,source,id) values (?,?,?)

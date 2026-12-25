@@ -1,0 +1,6 @@
+id	kind	status	problem_id	index_ddl	batch	after_note	summary
+1	N_PLUS_ONE_FIX	UNVERIFIED	4		64		N+1 on visits -> pets.id: up to 50 statements per request at ReportController.recentVisits():36; batch the loads with @BatchSize(size = 64) on the pets collection of the visits entity, or with hibernate.default_batch_fetch_size, or read them by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign key)
+2	N_PLUS_ONE_FIX	UNVERIFIED	5		32		N+1 on owners -> pets.owner_id: up to 20 aggregate queries per request at ReportController.ownerPetCounts():45; read all values with one query and GROUP BY p.owner_id
+3	CREATE_INDEX	UNVERIFIED	20	CREATE INDEX "qopt_owners_last_name_pattern_idx" ON "public"."owners" ("last_name" text_pattern_ops)			Add an index on owners (last_name text_pattern_ops)
+4	CREATE_INDEX	UNVERIFIED	22	CREATE INDEX "qopt_visits_visit_date_idx" ON "public"."visits" ("visit_date")			Add an index on visits.visit_date
+5	CREATE_INDEX	UNVERIFIED	29	CREATE INDEX "qopt_owners_telephone_idx" ON "public"."owners" ("telephone")			Add an index on owners.telephone

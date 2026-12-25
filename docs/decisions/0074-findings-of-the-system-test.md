@@ -52,6 +52,6 @@ The baseline CV is still reported, with its limit of 10%, as a remark on the mac
   2026-12-22 is in the [evaluation](../experiments/evaluation/README.md#verdicts-under-the-rule-of-adr-0074).
 - An improvement of less than 5% is never `improves`.
 - KPI3 "harmful" (interval entirely above 1.05) is now the same condition as `degrades`.
-- Precision and recall of Experiment 1 were measured with the earlier mapping checks and need a new run to compare.
+- Precision of Experiment 1 with the stricter mapping checks: 0.833 (0.825 before), recall 44/44 as before (third run).
 - Migration V32 changes two views and makes `share_of_endpoint_time` nullable.
 - Lazy loads outside a transaction are not listed per endpoint: the collector does not send transaction data.

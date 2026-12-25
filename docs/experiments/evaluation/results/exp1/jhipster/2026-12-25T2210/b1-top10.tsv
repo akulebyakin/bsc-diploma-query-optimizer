@@ -1,0 +1,11 @@
+rank	fingerprint_id	total_ms	calls	endpoints	sql
+1	180	489.4	9	GET /api/reports/operations-by-description-ci	select o.id, o.amount from operation o where lower(o.description) = lower(?)
+2	174	162.7	9	GET /api/reports/operations-by-description	select o.id, o.amount from operation o where o.description = ?
+3	178	146.5	9	GET /api/operations	select count(o1_0.id) from operation o1_0
+4	197	142.8	9	GET /api/reports/operations-since	select o.id, o.amount from operation o where o.date > ? order by o.date
+5	181	120.4	6	GET /api/reports/operations-since-count	select count(*) from operation o where o.date >= ?
+6	188	96.0	6	GET /api/operations	select o1_0.id,o1_0.amount,ba1_0.id,ba1_0.balance,ba1_0.name,ba1_0.user_id,o1_0.date,o1_0.description from operation o1_0 left join bank_account ba1_0 on ba1_0.id=o1_0.bank_account_id offset ? rows fetch first ? rows only
+7	193	74.7	3	GET /api/bank-accounts	select ba1_0.id,ba1_0.balance,ba1_0.name,u1_0.id,u1_0.activated,u1_0.activation_key,u1_0.created_by,u1_0.created_date,u1_0.email,u1_0.first_name,u1_0.image_url,u1_0.lang_key,u1_0.last_modified_by,u1_0.last_modified_date,u1_0.last_name,u1_0.login,u1_0.password_hash,u1_0.reset_date,u1_0.reset_key from bank_account ba1_0 left join jhi_user u1_0 on u1_0.id=ba1_0.user_id
+8	175	28.2	60	GET /api/reports/recent-operations	select b.name from bank_account b where b.id = ?
+9	196	27.7	60	POST /api/reports/operations/import	insert into operation (amount,bank_account_id,date,description,id) values (?,?,?,?,?)
+10	184	26.5	62	POST /api/reports/operations/import | POST /api/reports/transfer-log/import	select nextval(?)

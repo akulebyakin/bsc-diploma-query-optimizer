@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Computes the tables and figures of Experiments 1-3 from the saved results (PROTOCOL.md).
 
-Inputs (per app, latest run folder under results/exp1/<app>/):
+Inputs (per app, latest run folder under results/exp1/<app>/; for Experiments 2-3 the latest one with verifications.tsv):
   ground-truth/<app>.csv, labels.tsv (hand labels of every problem), b1-labels.tsv (hand labels of the B1 top 10),
   suggestions.tsv, verifications.tsv and verifications/*.json (written by verify.sh).
 Outputs: results/summary.md, results/exp1-defects.csv, results/exp2-3-suggestions.csv, results/figures/*.png.
@@ -28,6 +28,11 @@ def tsv(path):
 
 def latest(app):
     return sorted(glob.glob(os.path.join(ROOT, "results", "exp1", app, "*")))[-1]
+
+
+def latest_verified(app):
+    """Latest run with verifications: the third run repeated Experiment 1 only."""
+    return os.path.dirname(sorted(glob.glob(os.path.join(ROOT, "results", "exp1", app, "*", "verifications.tsv")))[-1])
 
 
 def f1(p, r):
@@ -78,10 +83,8 @@ def load_json(path):
 def exp23():
     out = []
     for app in APPS:
-        d = latest(app)
+        d = latest_verified(app)
         vpath = os.path.join(d, "verifications.tsv")
-        if not os.path.exists(vpath):
-            continue
         sugg = {s["id"]: s for s in tsv(os.path.join(d, "suggestions.tsv"))}
         for v in tsv(vpath):
             sid = v["suggestion"]
@@ -144,7 +147,7 @@ def repeatability():
     """First verdict of Experiment 2 against Experiment 3 (20 runs each), for every rule on the same runs."""
     pairs = []
     for app in APPS:
-        d = latest(app)
+        d = latest_verified(app)
         for s in tsv(os.path.join(d, "suggestions.tsv")):
             first, again = (load_json(os.path.join(d, "verifications", f"{s['id']}-{x}.json"))
                             for x in ("exp2-a1", "exp3"))
