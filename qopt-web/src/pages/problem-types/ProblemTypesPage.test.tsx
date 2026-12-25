@@ -54,9 +54,9 @@ describe('Problem types (ADR 0084)', () => {
     const user = userEvent.setup();
     renderApp('/problem-types', developer);
     const nav = await list();
-    const found = await screen.findByRole('radio', { name: 'Found in this project 2' });
+    const found = await screen.findByRole('radio', { name: 'Found in this project 3' });
     await user.click(found);
-    expect(within(nav).getAllByRole('link')).toHaveLength(2);
+    expect(within(nav).getAllByRole('link')).toHaveLength(3);
     await user.type(within(nav).getByRole('searchbox'), 'no such problem');
     expect(within(nav).getByText('Nothing found.')).toBeInTheDocument();
   });
@@ -79,7 +79,7 @@ describe('Problem types (ADR 0084)', () => {
       ),
     );
     const { unmount } = renderApp('/projects/1/problems', developer);
-    expect(await screen.findByRole('link', { name: 'Visits loaded one pet at a time' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Too many queries per request' })).toBeInTheDocument();
     unmount();
     renderApp('/problem-types', developer);
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();

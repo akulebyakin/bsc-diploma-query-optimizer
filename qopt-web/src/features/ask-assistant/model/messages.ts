@@ -6,13 +6,11 @@ import { ERR } from '@/shared/config/messages';
  * label is the one the server puts on every answer.
  */
 export const A = {
-  BUTTON: 'Explain with AI assistant',
   ASK: 'Ask AI',
   TITLE: 'AI assistant',
-  /** Follow-up questions offered under the button; each opens the chat and sends itself as typed text. */
+  /** Follow-up questions offered in the chat; each sends itself as typed text. */
   PROMPTS: ['Why is it slow?', 'How do I fix it?', 'Where is it in the code?'],
   PROMPTS_LABEL: 'Ask the AI assistant',
-  BACK: 'Back to the problem',
   HINT: 'Ask why a problem is slow, where it is in the code and how to fix it. Answers are generated and not tested: check them before you act.',
   EXPLAIN_TOP: 'Explain the top problem',
   EXPLAIN_SUGGESTION: 'Explain',

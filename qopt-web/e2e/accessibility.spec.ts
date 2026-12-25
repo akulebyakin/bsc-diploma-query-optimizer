@@ -6,7 +6,7 @@ const pages = [
   {
     name: 'Problems with the detail pane',
     path: '/projects/1/problems/101',
-    ready: 'Visits loaded one pet at a time',
+    ready: 'The same query runs 14 times in one request',
   },
   { name: 'Verification result', path: '/projects/1/verifications/301', ready: 'Load visits in batches' },
   { name: 'Connection', path: '/projects/1/settings/connection', ready: 'Project settings' },
@@ -55,7 +55,7 @@ test('keyboard: open a problem with Enter, step with arrows, close with Esc back
 }) => {
   await SignInPage.as(page, 'developer', '/projects/1/problems');
   const problems = new ProblemsPage(page);
-  const first = problems.problemLink('Visits loaded one pet at a time');
+  const first = problems.problemLink('Same query repeated: visits');
   await first.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/problems\/101/);
@@ -63,11 +63,11 @@ test('keyboard: open a problem with Enter, step with arrows, close with Esc back
   await page.keyboard.press('ArrowDown');
   await expect(page).toHaveURL(/problems\/102/);
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Owners searched without an index' }),
+    page.getByRole('heading', { level: 2, name: /^The database reads all .* rows of owners$/ }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/problems$/);
-  await expect(problems.problemLink('Owners searched without an index')).toBeFocused();
+  await expect(problems.problemLink('Search without an index: owners')).toBeFocused();
 });
 
 test('motion stops when the system asks for reduced motion', async ({ page }) => {

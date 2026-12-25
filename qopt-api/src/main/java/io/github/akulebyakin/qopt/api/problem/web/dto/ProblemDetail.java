@@ -33,6 +33,7 @@ public record ProblemDetail(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long leadProblemId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) ProblemMeasure measure,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
                 schema = @Schema(minimum = "0")) List<Integer> activity,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long projectId,
@@ -49,6 +50,7 @@ public record ProblemDetail(
         @Schema(types = {"string", "null"}) String noSuggestionReason,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED))
         List<RelatedProblem> sameQuery,
+        @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<TopQuery> topQueries,
         @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace) {
 
     public ProblemDetail {
@@ -57,5 +59,6 @@ public record ProblemDetail(
         facts = List.copyOf(facts);
         suggestions = List.copyOf(suggestions);
         sameQuery = List.copyOf(sameQuery);
+        topQueries = List.copyOf(topQueries);
     }
 }

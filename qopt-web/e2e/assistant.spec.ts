@@ -21,8 +21,8 @@ test.describe('static demo', () => {
     }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await SignInPage.as(page, 'developer', '/projects/1/problems/101');
-      await page.getByRole('button', { name: 'Explain with AI assistant' }).click();
-      // The chat opens in place of the problem details in the detail pane (ADR 0051).
+      await page.getByRole('button', { name: 'Ask AI' }).click();
+      // The chat opens beside the problem details, in place of the list (ADR 0081).
       const chat = page.getByRole('region', { name: 'AI assistant' });
       await expect(chat.getByText('The AI assistant is unavailable in the static demo.')).toBeVisible();
       await expect(chat.getByRole('article')).toHaveCount(0);
@@ -102,8 +102,10 @@ test.describe('chat with a stubbed API', () => {
       ];
     });
     await page.goto('/projects/1/problems/3');
-    await page.getByRole('button', { name: 'Explain with AI assistant' }).click();
+    await page.getByRole('button', { name: 'Ask AI' }).click();
     const chat = page.getByRole('region', { name: 'AI assistant' });
+    // It opens with the ready questions and asks nothing by itself.
+    await chat.getByRole('button', { name: 'Explain this problem' }).click();
     const answers = chat.getByRole('article', { name: 'Answer of the assistant' });
     await expect(answers).toHaveCount(1);
     await expect(answers.first().getByText('Generated, not tested')).toBeVisible();
@@ -120,7 +122,7 @@ test.describe('chat with a stubbed API', () => {
     expect(api.sent.slice(1)).toEqual([{ text: question }, { text: question }]);
 
     const result = await new AxeBuilder({ page })
-      .include('section[aria-labelledby="assistant-inline-title"]')
+      .include('[data-assistant-open]')
       .withTags(AXE_TAGS)
       .analyze();
     expect(result.violations.map((v) => v.id)).toEqual([]);

@@ -24,7 +24,7 @@ same order and pages do not overlap while the data does not change.
 
 ```json
 {
-  "items": [ { "id": 3, "title": "Repeated queries on visits", "...": "..." } ],
+  "items": [ { "id": 3, "title": "Same query repeated: visits", "...": "..." } ],
   "page": { "number": 0, "size": 50, "totalElements": 2, "totalPages": 1 }
 }
 ```

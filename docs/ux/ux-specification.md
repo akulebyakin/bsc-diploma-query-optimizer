@@ -160,7 +160,7 @@ role, as UC2 requires an administrator account), DBA (adds database copies; chec
 |---|---|---|
 | **Left sidebar** (main menu) with 5 items: Problems, Suggestions, Verifications, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
 | **Project switcher** at the top of the sidebar | Every signed-in page | All data belong to one project; switching keeps the same section, so a user comparing projects does not lose their place |
-| **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work; "Open full page" shows SCR-06 alone | Problems on desktop and wider (from 1024 px, D23) and on an unfolded foldable; three panes (list, details, suggestions) on ultrawide screens | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
+| **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work | Problems on desktop and wider (from 1024 px, D23) and on an unfolded foldable; three panes (list, details, suggestions) on ultrawide screens | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
 | **List -> detail** by clicking a table row (the whole row is a link) | Suggestions, Verifications; Problems on phones and tablets (narrower than 1024 px) and at 200% zoom and more | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
 | **Breadcrumbs** above the page title | Detail pages | Shows where the user is and gives one-click return (e.g. Problems / Visits loaded one pet at a time / Verify) |
 | **Tabs** | Project settings (Connection, Database copies); Administration (Users, Projects) | Related settings without extra sidebar items |
@@ -188,7 +188,7 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | Project settings > Database copies | - | view | view | yes, "Add database copy" | view |
 | "Register project" on SCR-02 | - | yes | yes | yes | yes |
 | Administration (sidebar item and pages) | - | hidden | hidden | hidden | yes |
-| "Explain with AI assistant", the hint on SCR-05 and the chat panel (only if the assistant is turned on, ADR 0046, ADR 0051) | - | yes | yes | yes | yes |
+| "Ask AI", "Explain the top problem" and the chat panel (only if the assistant is turned on, ADR 0046, ADR 0083) | - | yes | yes | yes | yes |
 
 Why hide instead of disable: an action a role can never do is hidden, so the screen stays short; an action that the
 role can do but that is blocked right now (e.g. "Accept" when the verdict is not "Improves") is shown disabled
@@ -450,7 +450,7 @@ qopt.app-packages=org.springframework.samples.petclinic
 | Rows of one query | the finding closest to the cause first, the others below it with "Same query as above" (ADR 0074) | - |
 | Setup steps (until all are done) | Connect the application, Add a database copy, Test a suggestion | SCR-04, SCR-12, SCR-10 |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
-| Detail pane (when a problem is selected) | SCR-06 content in a 368 px pane right of the table; the selected row is highlighted; the table then shows Type, Problem (title with the place in code below it), Calls and Share of time, and the status moves into the pane header | "Close details" or Esc closes the pane and returns focus to the row; "Open full page" opens SCR-06; arrow keys Up and Down on a focused row select the previous or next problem |
+| Detail pane (when a problem is selected) | The table narrows to a short list (type icon, title, endpoint, one number), SCR-06 fills the rest; filters fold behind "Filters", the banners hide (D26, ADR 0081) | "Close details" or Esc closes the panel and returns focus to the row; arrow keys Up and Down on a focused row select the previous or next problem |
 
 Example rows: N+1 "Visits loaded one pet at a time", `OwnerController.processFindForm()`, 1,840 calls, 62%; Full table
 scan "Owners searched without an index", `OwnerRepository.findByLastNameStartingWith()`, 1,840 calls, 31%.
@@ -487,22 +487,23 @@ the exact value and does not rely on colour (D6).
 ### 5.6 SCR-06 Problem details
 **Purpose:** show the cause, the code and the possible fixes together (SC2.2).
 
-Shown as the detail pane of SCR-05 (default from 1280 px wide) or as a full page (direct link, narrower window,
-zoom 200% and more). Content and order are the same in both; the full page adds the breadcrumb and the `h1`.
+Shown as the wide panel of SCR-05 (from 1024 px) or as a full page (narrower window, zoom 200% and more, link with
+`view=full`). Content and order are the same; the full page adds "‹ Problems", "1 of 6" and the next problem (ADR 0081).
 
 | Block | Content (example) | Result of interaction |
 |---|---|---|
-| Header | Chip "N+1", title "Visits loaded one pet at a time", endpoint `GET /owners?lastName=?` | Breadcrumb "Problems" returns with filters kept |
-| Key numbers | 14 repeated queries; 21 queries in the request; detection threshold 10 | - |
-| Queries of one request | Strip of 21 squares in order, 14 marked as repeated (filled + pattern), legend "Repeated query (14)", "Other (7)" | Squares have a text alternative: "21 queries; queries 4-6, 8-10, 12-13, 15-17, 19-21 are the same repeated query" |
-| Repeated query | `select v.id, v.visit_date, v.description from visits v where v.pet_id = ?` | "Copy" |
-| Place in code | Call path: `OwnerController.processFindForm()` > `OwnerRepository.findByLastNameStartingWith()` > `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
-| Full table scan problems only | Table, approximate rows ("about 100,000 rows"), execution plan (collapsed) | "Show execution plan" expands the plan |
-| Same query | "Same query:" with links to the other findings of the query; the lead has "likely cause" (ADR 0074) | Opens that problem |
-| Suggestions panel | Cards: "Load visits in batches" (kind chip "Fix repeated queries", `@BatchSize(size = 20)` on `Pet.visits`, chip "Not tested", button "Verify"); "Fetch visits with a join" (kind chip "Rewrite query", button "Verify", secondary) | "Verify" opens SCR-07; on a tested card the chip shows the verdict and "Open result" opens SCR-09 |
-| AI assistant (only if turned on) | "Explain with AI assistant", text labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
+| Header | Chip "Repeated query", endpoint, headline in words: "The same query runs 14 times in one request" | "Ask AI" and "Close details" |
+| How bad is it | One picture per type: strip of the queries of one request, scale "up to 20 is normal", rows read against rows used; share of the database time where it says something | "i" explains the numbers |
+| Where the 21 come from (too many queries only) | One line per repeated query: name, count, bar, its fix and result | "Open fix" (SCR-09), "Test fix" (SCR-07) |
+| How to fix it | Card per suggestion: title, change, "4.6× faster" with bars Now and After, or "Not tested yet" | "Open fix" (SCR-09), "Test fix" (SCR-07) |
+| Where in the code | Call path from the endpoint to the mapping: `OwnerController.processFindForm()` └ `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
+| Same query | Links to the other findings of the query; the lead has "likely cause" (ADR 0074) | Opens that problem |
+| SQL and raw numbers (closed) | SQL, requests measured, runs in total, average database time per request, execution plan | "Copy" |
+| AI assistant (only if turned on) | "Ask AI" opens it beside the details in place of the list, on a phone in place of the content; answers labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
 
-Prevention: "Verify" is disabled with I-06 for a change of data, I-18 without the role, I-19 without a database copy; no suggestion: I-05.
+Mockups: [mockups/problem-card](mockups/problem-card/README.md). The Figma frames below show the design before D26.
+
+Prevention: "Test fix" is disabled with I-06 for a change of data, I-18 without the role, I-19 without a database copy; no suggestion: I-05.
 
 One index can address several problems (ADR 0034): its card appears under each of them and adds the line "Also addresses N other problems: Problem 8, Problem 11. One verification and one decision cover all of them." with links to those problems.
 
@@ -945,7 +946,7 @@ never removed.
 | Chip | problem type (N+1, Full table scan), suggestion status (Not tested, Tested, Accepted, Rejected), verdict (Improves, No meaningful effect, Makes it worse, Inconclusive), verification status (Queued, Running, Finished, Failed, Not started, Cancelled) | Text + icon/colour; never colour only | Lists, details |
 | Code block | plain, diff (+ / - lines with sign and colour) | "Copy" button; horizontal scroll, no wrapping of code | SCR-03, 04, 06, 07 |
 | Metric row | before -> after; single value | Label left, "after" value right in `type.metric`, "before" muted after it ("from 14.2 ms"); units always written | SCR-09 |
-| Detail pane | with header actions "Open full page" and "Close details" | Opens next to the list; focus moves to the pane title; Esc closes it and returns focus to the row; `aria-label` names the problem | SCR-05 |
+| Detail pane | with header actions "Ask AI" and "Close details" | Opens next to the list; focus moves to the pane title; Esc closes it and returns focus to the row; `aria-label` names the problem | SCR-05 |
 | Charts | bars to the median with run dots | Text alternative or table; marks 3:1 contrast; no information by colour only (rows named Before and After) | SCR-09 |
 | Progress | step list; progress bar | Current step has icon + "In progress" text; `aria-live="polite"` on step change | SCR-08 |
 | Banner | info, success, warning, error | Icon + title + text + optional action; errors use `role="alert"` | All |
@@ -1164,6 +1165,7 @@ Problems found and changes made:
 | D23 | Adaptive layout for every device class (owner's brief for the Adaptive UI criterion, 24 Nov 2026; ADR 0014): shared breakpoints, bottom tab bar on phones, side rail on tablets, sidebar on desktop; 1, 2 or 3 panes; 44 px touch targets; SCR-16 Display settings. Supersedes D13 | The platform is also checked away from the desk (a running verification, a decision); one interface for every screen keeps the specification and the build in line | Desktop only with reflow (D13); a separate mobile application (two interfaces) |
 | D24 | First-visit tour over the real interface (owner's request, 21 Dec 2026; ADR 0057): highlights each section and ends with how to connect a project; once per user and browser, reopened from the account menu | New users did not know what the five sections hold and did not find the connection steps under "Project settings"; pointing at the real element works on every navigation pattern | A welcome page with text (does not show where things are); a third-party tour library (one more dependency, its own focus handling and styles) |
 | D25 | Verification result in one column: the fix, one large answer, the decision, evidence in tabs (owner's choice of three mockups, 22 Dec 2026; ADR 0069) | The verdict was told three times (tiles and two charts) while the fix and the next step were hard to find | Same two columns with one chart; before and after side by side with the plan |
+| D26 | A selected problem fills the window beside a short list; the headline says in words what happens; one number per problem; SQL and totals closed; the assistant opens with "Ask AI" (owner's choice of two mockups, 25 Dec 2026; ADR 0081) | The owner could not read the 368 px pane: "446 calls", "100% of time" and "48 max" had no meaning on their own | Separate page per problem: no list beside it |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |

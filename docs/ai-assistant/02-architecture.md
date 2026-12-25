@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   subgraph SPA[qopt-web]
-    B[Explain with AI assistant] --> P[AssistantPanel]
+    B[Ask AI] --> P[AssistantPanel]
   end
   P -- "REST /api/v1/assistant/*" --> C
   subgraph API[qopt-api, package assistant]

@@ -10,3 +10,4 @@ export {
 export { problemStatuses, problemTypes, problemTypeValues } from './model/labels';
 export { ProblemStatusChip, ProblemTypeChip } from './ui/chips';
 export { ShareBar } from './ui/ShareBar';
+export { MeasureValue } from './ui/MeasureValue';

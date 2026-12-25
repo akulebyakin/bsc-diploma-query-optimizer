@@ -98,13 +98,13 @@ class ConversationServiceTest {
     void setUp() {
         when(currentUser.id()).thenReturn(Optional.of(USER));
         when(access.mayOpen(PROJECT)).thenReturn(true);
-        ProblemItem item = new ProblemItem(7, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Full scan of owners",
-                "s", "GET /owners", "OwnerController.find()", 40, 0.8, 1200, NOW, 7, List.of());
+        ProblemItem item = new ProblemItem(7, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Search without an index: owners",
+                "s", "GET /owners", "OwnerController.find()", 40, 0.8, 1200, NOW, 7, null, List.of());
         when(problems.getProblem(7)).thenReturn(new ProblemDetails(item, PROJECT, SQL, true,
                 List.of("OwnerController.find()"), null,
                 new ProblemDetails.FullScanFacts("owners", 10000, 120, "(last_name ~~ ?)", null)));
-        ProblemItem foreign = new ProblemItem(9, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Full scan of orders",
-                "s", null, null, 1, null, 1, NOW, 9, List.of());
+        ProblemItem foreign = new ProblemItem(9, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Search without an index: orders",
+                "s", null, null, 1, null, 1, NOW, 9, null, List.of());
         when(problems.getProblem(9)).thenReturn(new ProblemDetails(foreign, OTHER_PROJECT, "select 1", true,
                 List.of(), null, null));
         when(problems.listProblems(anyLong(), any())).thenReturn(new ProblemPage(List.of(item), true, false, 0, 5, 1,

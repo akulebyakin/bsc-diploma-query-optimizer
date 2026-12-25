@@ -1533,7 +1533,7 @@ export interface components {
             type: components["schemas"]["ProblemType"];
             /** @description Detection status */
             status: components["schemas"]["ProblemStatus"];
-            /** @description Built by the server, e.g. "Repeated queries on pets" or "Full scan of owners by city" */
+            /** @description Built by the server, e.g. "Same query repeated: pets" or "Search without an index: owners by city" */
             title: string;
             /** @description Built by the server, e.g. "11 repeated queries per request" */
             summary: string;
@@ -1557,8 +1557,20 @@ export interface components {
              * @description Findings of one query at one endpoint with the same status share this id: that of the finding closest to the cause (ADR 0074). The own id for a finding that stands alone or leads
              */
             leadProblemId: number;
+            /** @description How large the problem is; absent when its type has no such number */
+            measure?: components["schemas"]["ProblemMeasure"];
             /** @description Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30 days for 7d and 30d; the last 24 hours in getProblem (ADR 0062) */
             activity: number[];
+        };
+        /** @description The one number that says how large a problem is in its latest detection (ADR 0081) */
+        ProblemMeasure: {
+            /** @description The number */
+            value: number;
+            /**
+             * @description QUERIES = median queries of one request (CHATTY_REQUEST); TIMES = largest number of executions of the statement in one request; ROWS = estimated rows read
+             * @enum {string}
+             */
+            unit: "QUERIES" | "TIMES" | "ROWS";
         };
         /** @description One page of problems with the state of the project's data */
         ProblemList: {
@@ -1596,6 +1608,8 @@ export interface components {
             noSuggestionReason?: string | null;
             /** @description The other findings of the same query, the likely cause first (ADR 0074) */
             sameQuery: components["schemas"]["RelatedProblem"][];
+            /** @description The most repeated queries of a CHATTY_REQUEST problem, most executions first, at most 5 (ADR 0081); empty for other types */
+            topQueries: components["schemas"]["TopQuery"][];
             /** @description Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint */
             trace?: components["schemas"]["TraceComparison"];
         };
@@ -1612,6 +1626,17 @@ export interface components {
             title: string;
             /** @description True for the finding closest to the cause */
             likelyCause: boolean;
+        };
+        /** @description One of the most repeated queries of a chatty request with its own finding and fix (ADR 0081) */
+        TopQuery: {
+            /** @description Average executions per request of the endpoint */
+            perRequest: number;
+            /** @description Normalized SQL; cut to 120 characters when the cut text fits several queries of the endpoint */
+            query: string;
+            /** @description Finding of this query in the same analysis; absent when it has none or the cut text fits several queries */
+            problem?: components["schemas"]["RelatedProblem"];
+            /** @description Best suggestion for this query that is not rejected: proven faster first, then not tested; absent when there is none */
+            suggestion?: components["schemas"]["SuggestionSummary"];
         };
         /** @description The problem's endpoint in the first analysis that found the problem and in the newest later analysis that saw the endpoint (ADR 0065) */
         TraceComparison: {

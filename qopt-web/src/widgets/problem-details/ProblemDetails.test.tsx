@@ -21,6 +21,7 @@ const chatty: ProblemDetail = {
   activity: [],
   leadProblemId: 501,
   sameQuery: [],
+  topQueries: [],
   query: 'select o.id from owners o where o.last_name like ?',
   isReadQuery: true,
   callPath: ['OwnerController.processFindForm()'],
@@ -85,6 +86,7 @@ describe('ProblemDetails', () => {
       <ProblemDetails
         problem={{
           ...chatty,
+          type: 'EAGER_FETCH',
           shareOfTime: null,
           sameQuery: [
             {

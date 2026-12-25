@@ -13,6 +13,7 @@ UX Design Specification of the platform and its sources. Start with `ux-specific
 | `figma.md` | Link to the Figma file "Query Optimizer UX", pages, foundations, components, exports (`figma/*.png`) |
 | `mockups/` | Approved mockups of later pages: [problem types](mockups/problem-types/README.md) |
 | `accessibility-report.md` | Accessibility checks of `qopt-web` (axe, keyboard, zoom, layout) and the earlier pass |
+| `mockups/problem-card/` | Approved mockups of the problem details (ADR 0081): images and sources |
 | `usability/session-kit.md` | Usability session kit and results workbook |
 | `usability/petclinic-demo-answers.md` | Defects of the demo application of the usability test; not for testers |
 | `tools/contrast.py` | Computes the WCAG contrast ratios of the palette (`python3 docs/ux/tools/contrast.py`; exit code 1 if a pair fails) |

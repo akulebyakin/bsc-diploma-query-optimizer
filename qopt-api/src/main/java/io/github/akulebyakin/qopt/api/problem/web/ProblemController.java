@@ -7,6 +7,7 @@ import java.util.Map;
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
 import io.github.akulebyakin.qopt.api.PageInfo;
+import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemFilter;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemDetail;
@@ -109,7 +110,12 @@ public class ProblemController {
     @Allowed(Action.VIEW)
     @GetMapping(path = "/problems/{problemId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ProblemDetail getProblem(@PathVariable long problemId) {
-        return ProblemMapper.toDetail(problems.getProblem(problemId),
-                SuggestionMapper.toSuggestions(suggestions.suggestionsOfProblem(problemId)));
+        ProblemDetails details = problems.getProblem(problemId);
+        List<Long> topFindings = details.topQueries().stream().flatMap(q -> q.findings().stream())
+                .map(ProblemDetails.RelatedProblem::id).distinct().toList();
+        return ProblemMapper.toDetail(details,
+                SuggestionMapper.toSuggestions(suggestions.suggestionsOfProblem(problemId)),
+                // a transaction sets the user of the session first, so none is opened for nothing
+                topFindings.isEmpty() ? List.of() : suggestions.suggestionsOfProblems(topFindings));
     }
 }

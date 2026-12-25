@@ -2324,3 +2324,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/ux/mockups/problem-types/`, `docs/decisions/0084-problem-types-catalogue.md`.
 - Next: common release with the other pages of this day.
 - Open questions: none.
+
+## 2026-12-25 - front-end and API role (readable problem details)
+- Done: a problem opens as a wide panel beside a short list, with a headline in words, one picture of how bad it is, the
+  fixes beside their queries and "Ask AI" (ADR 0081). API: `topQueries`, `measure`, plainer titles; no migration. The
+  old "Explain with AI assistant" button and the inline chat are removed. Approved mockups are in the repository.
+- Files: `qopt-web/src/{pages/problems,widgets/problem-details,widgets/problems-table}`, `qopt-api/.../problem/`,
+  `docs/api/`, `docs/ux/mockups/problem-card/`, `docs/decisions/0081-*.md`.
+- Next: Figma frames of SCR-05 and SCR-06, PDF of the specification.
+- Open questions: none.
