@@ -64,7 +64,7 @@ Computed by `scripts/testing/qa-metrics.py report` into [`metrics/summary.json`]
 All modules above the 80 % gate (starters lowest, 80.6 %). The added tests check boundaries of code that already ran, so coverage does not move: it measures what ran, not what was checked (section 6).
 
 ## 5. Defects and leakage
-| | Cycles 0-2 (2026-12-03) | With the system test on a private service (2026-12-25) |
+| | Cycles 0-2 (2026-12-03) | With the system test (2026-12-25) |
 |---|---|---|
 | Defects | 26 | 48 |
 | Product / test / environment / documentation | 17 / 4 / 4 / 1 | 39 / 4 / 4 / 1 |

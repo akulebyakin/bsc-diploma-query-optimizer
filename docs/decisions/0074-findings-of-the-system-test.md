@@ -1,4 +1,4 @@
-# ADR 0074: Evidence, verdict rule and replay after the system test on a private service
+# ADR 0074: Evidence, verdict rule and replay after the system test
 
 - Status: accepted (owner's request to fix all findings, 2026-12-25)
 - Date: 2026-12-25
@@ -6,10 +6,10 @@
   administrator)
 
 ## Context
-The owner ran qopt (commit `9503a02`) on a private Spring Boot service and reported 22 defects (issues #366-#387,
+The owner tested qopt (commit `9503a02`) and reported 22 defects (issues #366-#387,
 [defect log](../testing/qa/06-defect-log.md)). Most are wrong texts or missing checks. The decisions below change a rule.
 
-Six verifications of one index with almost no effect gave three different verdicts. Two rules caused it:
+Repeated verifications of one index with almost no effect gave different verdicts. Two rules caused it:
 - an interval just beside 1 (such as 1.01 to 1.04) was `degrades`, although the change is within the neutral zone;
 - the CV gate came first, so more runs, which narrow the interval, could not end an `inconclusive` result.
 
