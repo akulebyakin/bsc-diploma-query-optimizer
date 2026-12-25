@@ -100,8 +100,8 @@ public class LiveIngestReads {
 
     /** HTTP requests of the project that started at or after {@code since}. */
     public long requestsSince(long projectId, Instant since) {
-        return jdbc.queryForObject(REQUESTS, Map.of("projectId", projectId, "since", Timestamp.from(since)),
-                Long.class);
+        return jdbc.query(REQUESTS, Map.of("projectId", projectId, "since", Timestamp.from(since)),
+                (rs, row) -> rs.getLong(1)).getFirst();
     }
 
     private static BatchRow toBatch(java.sql.ResultSet rs) throws java.sql.SQLException {

@@ -54,7 +54,8 @@ public record EndpointAnalyticsResponse(
     @Schema(name = "EndpointProblem")
     public record Problem(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long id,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ProblemType type,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, ref = "#/components/schemas/ProblemType")
+            ProblemType type,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title) {
     }
 
@@ -63,7 +64,7 @@ public record EndpointAnalyticsResponse(
     public record Suggestion(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long id,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
-            VerdictCode verdict,
+            @Schema(ref = "#/components/schemas/NullableVerdict") VerdictCode verdict,
             @Schema(types = {"number", "null"}) Double speedup) {
     }
 }

@@ -418,6 +418,48 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /projects/{projectId}/live/analytics:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getEndpointAnalytics
+      summary: Get request times per endpoint
+      description: |
+        How long the requests of each endpoint took in a period, how much of it was the database, and the open problems
+        and suggestions of the endpoint (Live page, ADR 0076). Endpoints are sorted by mean time, the longest first.
+        Only measured requests have a response time: a collector older than ADR 0076 reports the database time alone.
+        When a group has measured requests, all its means are over these; otherwise the response times are null and
+        `meanDatabaseMs` is over all requests. Periods up to 24 hours read single requests, longer ones hourly totals.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      parameters:
+        - name: period
+          in: query
+          description: Requests that started within this time before the request; `all` = since the first one
+          schema: { type: string, enum: [5m, 1h, 24h, 7d, all], default: all }
+        - name: source
+          in: query
+          description: What the application ran for; ALL turns the filter off
+          schema: { type: string, enum: [ALL, APPLICATION, TESTS], default: ALL }
+        - name: endpoint
+          in: query
+          description: Only this endpoint, compared exactly ("GET /owners"); blank means all
+          schema: { type: string }
+      responses:
+        '200':
+          description: Request times
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EndpointAnalytics' }
+              examples:
+                200-all-time: { $ref: ./examples/getEndpointAnalytics/200-all-time.json }
+                200-no-requests: { $ref: ./examples/getEndpointAnalytics/200-no-requests.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /projects/{projectId}/access-key:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
@@ -2275,6 +2317,7 @@ components:
         - lastMinute
         - lastFiveMinutes
         - slowestEndpoints
+        - requestsPerSecond
       properties:
         projectId:
           type: integer
@@ -2310,6 +2353,137 @@ components:
             Statement time per endpoint over the batches of the last five minutes, at most five endpoints, highest
             `p95DurationMs` first; empty when no statement of an endpoint arrived in that time
           items: { $ref: '#/components/schemas/LiveIngestEndpoint' }
+        requestsPerSecond:
+          type: number
+          description: 'HTTP requests that started in the last minute / 60, rounded to two decimals'
+    EndpointAnalytics:
+      type: object
+      description: Request times of a project over a period, in total, over time and per endpoint
+      required: [from, to, requests, measuredRequests, stepSeconds, series, endpoints]
+      properties:
+        from:
+          type: string
+          format: date-time
+          description: 'Start of the period; whole hour when hourly totals are read'
+        to:
+          type: string
+          format: date-time
+          description: 'End of the period, the server time of the answer'
+        firstRequestAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Start of the earliest request of the project, whatever the filters; null before the first'
+        requests:
+          type: integer
+          description: 'Requests of the period'
+        measuredRequests:
+          type: integer
+          description: 'Those with a known response time'
+        meanResponseMs:
+          type: [number, 'null']
+          description: 'Mean time from the arrival of a request to its response; null when none was measured'
+        meanDatabaseMs:
+          type: [number, 'null']
+          description: 'Mean time of a request in the database; null without requests'
+        stepSeconds:
+          type: integer
+          description: 'Length of one step of the series'
+        series:
+          type: array
+          description: 'Steps with requests, oldest first; steps without requests are left out'
+          items: { $ref: '#/components/schemas/EndpointAnalyticsPoint' }
+        endpoints:
+          type: array
+          description: 'Endpoints with requests, the longest mean time first'
+          items: { $ref: '#/components/schemas/EndpointTimes' }
+    EndpointAnalyticsPoint:
+      type: object
+      description: Requests that started in one step of the series
+      required: [at, requests, meanDatabaseMs]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: 'Start of the step'
+        requests:
+          type: integer
+          description: 'Requests of the step'
+        meanResponseMs:
+          type: [number, 'null']
+          description: 'Mean response time; null when none was measured'
+        meanDatabaseMs:
+          type: number
+          description: 'Mean time of a request in the database'
+    EndpointTimes:
+      type: object
+      description: Request times and findings of one endpoint
+      required: [name, requests, measuredRequests, meanDatabaseMs, queriesPerRequest, problems, suggestions]
+      properties:
+        name:
+          type: string
+          description: 'HTTP method and route template, e.g. `GET /owners/{ownerId}`'
+        requests:
+          type: integer
+          description: 'Requests of the endpoint in the period'
+        measuredRequests:
+          type: integer
+          description: 'Those with a known response time'
+        meanResponseMs:
+          type: [number, 'null']
+          description: 'Mean response time; null when none was measured'
+        p95ResponseMs:
+          type: [number, 'null']
+          description: '95 percent of the measured requests were faster; interpolated in a histogram'
+        minResponseMs:
+          type: [number, 'null']
+          description: 'Fastest measured request'
+        maxResponseMs:
+          type: [number, 'null']
+          description: 'Slowest measured request'
+        meanDatabaseMs:
+          type: number
+          description: 'Mean time of a request in the database'
+        queriesPerRequest:
+          type: number
+          description: 'Mean number of statements of a request, one decimal'
+        problems:
+          type: array
+          description: 'Open problems of the endpoint, the largest share of time first'
+          items: { $ref: '#/components/schemas/EndpointProblem' }
+        suggestions:
+          type: array
+          description: 'Suggestions for these problems, without rejected ones'
+          items: { $ref: '#/components/schemas/EndpointSuggestion' }
+    EndpointProblem:
+      type: object
+      description: An open problem of an endpoint
+      required: [id, type, title]
+      properties:
+        id:
+          type: integer
+          description: 'Problem id'
+        type:
+          $ref: '#/components/schemas/ProblemType'
+        title:
+          type: string
+          description: 'Title as in the problem list'
+    EndpointSuggestion:
+      type: object
+      description: A suggestion for a problem of an endpoint
+      required: [id, title]
+      properties:
+        id:
+          type: integer
+          description: 'Suggestion id'
+        title:
+          type: string
+          description: 'Title as in the suggestion list'
+        verdict:
+          description: Verdict of the latest finished verification; null when never tested
+          oneOf: [{ $ref: '#/components/schemas/Verdict' }, { type: 'null' }]
+        speedup:
+          type: [number, 'null']
+          description: 'Before / after of that verification; null when never tested'
     LiveIngestEndpoint:
       type: object
       description: >-

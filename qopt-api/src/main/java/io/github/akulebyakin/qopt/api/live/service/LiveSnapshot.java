@@ -26,7 +26,7 @@ public record LiveSnapshot(long projectId, Instant generatedAt, long totalStatem
     public LiveSnapshot {
         // null: a snapshot published by a replica of the previous version during a rolling update
         slowestEndpoints = slowestEndpoints == null ? List.of() : List.copyOf(slowestEndpoints);
-        lastMinuteRequests = lastMinuteRequests == null ? 0 : lastMinuteRequests;
+        lastMinuteRequests = lastMinuteRequests == null ? Long.valueOf(0) : lastMinuteRequests;
     }
 
     /**

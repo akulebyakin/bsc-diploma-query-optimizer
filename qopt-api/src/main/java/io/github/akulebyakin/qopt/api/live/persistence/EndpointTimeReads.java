@@ -43,7 +43,7 @@ public class EndpointTimeReads {
             """;
 
     private static final String BY_ENDPOINT = "SELECT en.name, t.bucket, " + SUMS + """
-              FROM (%s) t
+              FROM (:rows) t
               JOIN endpoint en ON en.id = t.endpoint_id
              WHERE CAST(:endpoint AS varchar) IS NULL OR en.name = :endpoint
              GROUP BY en.name, t.bucket
@@ -51,7 +51,7 @@ public class EndpointTimeReads {
             """;
 
     private static final String BY_TIME = "SELECT x.step, t.bucket = -1 AS unmeasured, " + SUMS + """
-              FROM (%s) t
+              FROM (:rows) t
               JOIN endpoint en ON en.id = t.endpoint_id
              CROSS JOIN LATERAL (SELECT least(CAST(floor(extract(epoch FROM t.at - :from) / :stepSeconds) AS integer),
                                               :steps - 1) AS step) x
@@ -77,15 +77,20 @@ public class EndpointTimeReads {
 
     /** Totals per endpoint and duration bucket, by endpoint name, then bucket. */
     public List<EndpointBucket> byEndpoint(Range range) {
-        return jdbc.query(BY_ENDPOINT.formatted(range.hourly() ? HOURLY : REQUESTS), parameters(range),
+        return jdbc.query(sql(BY_ENDPOINT, range), parameters(range),
                 (rs, row) -> new EndpointBucket(rs.getString("name"), rs.getInt("bucket"), sums(rs)));
     }
 
     /** Totals per step of {@code stepSeconds} from the start of the range on; steps without requests are left out. */
     public List<StepSums> byTime(Range range, long stepSeconds, int steps) {
-        return jdbc.query(BY_TIME.formatted(range.hourly() ? HOURLY : REQUESTS),
+        return jdbc.query(sql(BY_TIME, range),
                 parameters(range).addValue("stepSeconds", stepSeconds).addValue("steps", steps),
                 (rs, row) -> new StepSums(rs.getInt("step"), !rs.getBoolean("unmeasured"), sums(rs)));
+    }
+
+    /** The statement over the table that the range reads; both texts are constants of this class. */
+    private static String sql(String statement, Range range) {
+        return statement.replace(":rows", range.hourly() ? HOURLY : REQUESTS);
     }
 
     private static MapSqlParameterSource parameters(Range range) {

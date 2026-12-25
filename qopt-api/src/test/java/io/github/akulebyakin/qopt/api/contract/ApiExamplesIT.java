@@ -144,6 +144,11 @@ class ApiExamplesIT extends AbstractApiIT {
                 "The data of the first event (snapshot) of a new stream; every event carries the same object",
                 get("/api/v1/projects/" + petclinic + "/live/stream").with(asDeveloper())
                         .accept(MediaType.TEXT_EVENT_STREAM));
+        capture("getEndpointAnalytics", "200", "200-all-time",
+                "Request times of the demo project since its first request, with the findings of each endpoint",
+                get("/api/v1/projects/" + petclinic + "/live/analytics").with(asDeveloper()));
+        capture("getEndpointAnalytics", "200", "200-no-requests", "Nothing received yet",
+                get("/api/v1/projects/" + empty + "/live/analytics").with(asDeveloper()));
         capture("listEndpoints", "200", "200-endpoints", "Endpoints with recorded statements",
                 get("/api/v1/projects/" + petclinic + "/endpoints").with(asDeveloper()));
         capture("getLatestAnalysis", "200", "200-partial", "The latest run stopped planning at its time limit",
