@@ -3711,11 +3711,8 @@ components:
           minimum: 1
           description: Problem the conversation is about; it must belong to the project
         problemType:
-          type: [string, 'null']
-          description: Kind of problem the conversation is about (a code of `ProblemType`), without a found problem
-          enum: [N_PLUS_ONE, FULL_SCAN, REPEATED_QUERY, CHATTY_REQUEST, WRITE_ONE_BY_ONE, SEQUENCE_PER_ROW,
-                 PAGE_COUNT_SCAN, UNBOUNDED_RESULT, DUPLICATE_INDEX, EAGER_FETCH, IN_MEMORY_PAGINATION,
-                 OPEN_SESSION_IN_VIEW, null]
+          description: Kind of problem the conversation is about, without a found problem
+          oneOf: [{ $ref: '#/components/schemas/ProblemType' }, { type: 'null' }]
     SendMessageRequest:
       type: object
       description: Typed `text` or a `template`, not both
@@ -3776,11 +3773,8 @@ components:
           format: int64
           description: The pinned problem; null when none
         problemType:
-          type: [string, 'null']
-          description: The kind of problem the conversation is about (a code of `ProblemType`); null when none
-          enum: [N_PLUS_ONE, FULL_SCAN, REPEATED_QUERY, CHATTY_REQUEST, WRITE_ONE_BY_ONE, SEQUENCE_PER_ROW,
-                 PAGE_COUNT_SCAN, UNBOUNDED_RESULT, DUPLICATE_INDEX, EAGER_FETCH, IN_MEMORY_PAGINATION,
-                 OPEN_SESSION_IN_VIEW, null]
+          description: The kind of problem the conversation is about; null when none
+          oneOf: [{ $ref: '#/components/schemas/ProblemType' }, { type: 'null' }]
         createdAt:
           type: string
           format: date-time

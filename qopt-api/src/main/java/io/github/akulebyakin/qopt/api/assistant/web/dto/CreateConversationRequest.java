@@ -8,5 +8,5 @@ import jakarta.validation.constraints.Min;
 @Schema(name = "CreateConversationRequest")
 public record CreateConversationRequest(
         @Schema(types = {"integer", "null"}, format = "int64", minimum = "1") @Min(1) Long problemId,
-        @Schema(types = {"string", "null"}) ProblemType problemType) {
+        @Schema(ref = "#/components/schemas/NullableProblemType") ProblemType problemType) {
 }

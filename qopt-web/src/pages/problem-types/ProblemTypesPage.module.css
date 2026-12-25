@@ -88,8 +88,11 @@
   outline-offset: 0.125rem;
 }
 
+/* As high as the frame with its border, so the whole field is the touch target. */
 .search input {
+  align-self: stretch;
   flex: 1;
+  margin-block: -1px;
   min-width: 0;
   border: 0;
   background: transparent;

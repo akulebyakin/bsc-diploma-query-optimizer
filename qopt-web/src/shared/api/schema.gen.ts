@@ -2420,11 +2420,8 @@ export interface components {
              * @description Problem the conversation is about; it must belong to the project
              */
             problemId?: number | null;
-            /**
-             * @description Kind of problem the conversation is about (a code of `ProblemType`), without a found problem
-             * @enum {string|null}
-             */
-            problemType?: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW" | null;
+            /** @description Kind of problem the conversation is about, without a found problem */
+            problemType?: components["schemas"]["ProblemType"] | null;
         };
         /** @description Typed `text` or a `template`, not both */
         SendMessageRequest: {
@@ -2480,11 +2477,8 @@ export interface components {
              * @description The pinned problem; null when none
              */
             problemId: number | null;
-            /**
-             * @description The kind of problem the conversation is about (a code of `ProblemType`); null when none
-             * @enum {string|null}
-             */
-            problemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW" | null;
+            /** @description The kind of problem the conversation is about; null when none */
+            problemType: components["schemas"]["ProblemType"] | null;
             /**
              * Format: date-time
              * @description When the conversation was started
