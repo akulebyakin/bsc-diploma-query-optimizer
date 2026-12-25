@@ -2285,7 +2285,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: owner tries it on the work project; report fixes of #366-#387 flow into the tool.
 
 ## 2026-12-25 - coding role (findings of the system test on a private service)
-- Done: 22 defects of the owner's system test recorded (#366-#387, DEF-27 to DEF-48) and fixed. ADR 0074: verdict from
+- Done: 22 defects of the owner's system test recorded (#366-#387, DEF-27 to DEF-48) and fixed (#390). ADR 0074: verdict from
   the interval against the neutral zone, unknown share, evidence of mapping checks, replay on the version of the copy,
   time of one request, first administrator with all roles. Migration V32.
 - Evaluation: the new rule on the saved runs keeps accepted suggestions, median speedup and harmful share; same verdict
