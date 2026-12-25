@@ -69,10 +69,7 @@ export function ConnectionPage() {
 
   return (
     <>
-      <PageHeader
-        title="Project settings"
-        breadcrumbs={[{ label: project.data?.name ?? 'Project' }, { label: 'Project settings' }]}
-      />
+      <PageHeader title="Project settings" />
       <SettingsTabs projectId={projectId} />
       <div className={styles.columns}>
         <div className={styles.steps}>

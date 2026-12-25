@@ -1,47 +1,25 @@
-import { useState } from 'react';
-import { useProject, useProjectId } from '@/entities/project';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useProjectId } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { useSnapshots } from '@/entities/snapshot';
-import { AddSnapshotDialog } from '@/features/add-snapshot';
-import { E, I } from '@/shared/config/messages';
-import { formatBytes, formatDate } from '@/shared/lib/format';
+import { ChooseFile, DropZone, MakeFile, ServerFolder, UploadCard, useUpload } from '@/features/add-snapshot';
+import type { SnapshotList } from '@/shared/api';
+import { E, I, S } from '@/shared/config/messages';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import {
-  Banner,
-  Button,
-  EmptyState,
-  InlineError,
-  PageHeader,
-  SkeletonRows,
-  Table,
-  tableStyles,
-} from '@/shared/ui';
+import { announce, Banner, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { SettingsTabs } from './SettingsTabs';
+import styles from './SnapshotsPage.module.css';
+import { SnapshotsTable } from './SnapshotsTable';
 
-/** SCR-12 Project settings > Database copies. */
+/** SCR-12 Project settings > Database copies: upload a pg_dump file, or add one from the server folder (ADR 0078). */
 export function SnapshotsPage() {
   const projectId = useProjectId();
-  const user = useCurrentUser();
-  const project = useProject(projectId);
   const snapshots = useSnapshots(projectId);
-  const [adding, setAdding] = useState(false);
   const skeleton = useDelayedFlag(snapshots.isPending);
-  const mayAdd = can(user, 'addSnapshot') && snapshots.data?.folderConfigured !== false;
-  const addButton = mayAdd ? (
-    <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
-      Add database copy
-    </Button>
-  ) : null;
-
   return (
     <>
-      <PageHeader
-        title="Project settings"
-        breadcrumbs={[{ label: project.data?.name ?? 'Project' }, { label: 'Project settings' }]}
-        actions={addButton}
-      />
+      <PageHeader title="Project settings" />
       <SettingsTabs projectId={projectId} />
-      {snapshots.data?.folderConfigured === false ? <Banner tone="info">{I.I10}</Banner> : null}
       {snapshots.isError ? (
         <InlineError
           noun="database copies"
@@ -52,35 +30,93 @@ export function SnapshotsPage() {
         skeleton ? (
           <SkeletonRows rows={2} label="Loading database copies" />
         ) : null
-      ) : snapshots.data.items.length === 0 ? (
-        <EmptyState message={E.E08} action={addButton} />
       ) : (
-        <Table caption="Database copies">
-          <thead>
-            <tr>
-              <th scope="col">File</th>
-              <th scope="col">PostgreSQL version</th>
-              <th scope="col" className={tableStyles.num}>
-                Size
-              </th>
-              <th scope="col">Registered</th>
-              <th scope="col">Registered by</th>
-            </tr>
-          </thead>
-          <tbody>
-            {snapshots.data.items.map((s) => (
-              <tr key={s.id}>
-                <td className={tableStyles.code}>{s.fileName}</td>
-                <td>{s.serverVersion}</td>
-                <td className={tableStyles.num}>{formatBytes(s.sizeBytes)}</td>
-                <td>{formatDate(s.registeredAt)}</td>
-                <td>{s.registeredBy ?? 'System'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <Copies key={projectId} projectId={projectId} list={snapshots.data} />
       )}
-      <AddSnapshotDialog projectId={projectId} open={adding} onClose={() => setAdding(false)} />
     </>
+  );
+}
+
+function Copies({ projectId, list }: { projectId: number; list: SnapshotList }) {
+  const mayAdd = can(useCurrentUser(), 'addSnapshot');
+  const { items, folder, upload } = list;
+  const [added, setAdded] = useState(false);
+  const onAdded = useCallback(() => {
+    setAdded(true);
+    announce(S.S08);
+  }, []);
+  const { state, start, cancel } = useUpload(projectId, upload?.maxBytes, onAdded);
+  const onFile = (file: File) => {
+    setAdded(false);
+    void start(file);
+  };
+
+  // The control that had the focus is gone after each of these steps, so the focus goes to the new content.
+  const page = useRef<HTMLDivElement>(null);
+  const step = `${state.phase} ${items.length}`;
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    page.current?.focus();
+  }, [step]);
+
+  const busy = state.phase === 'uploading' || state.phase === 'interrupted';
+  const table =
+    items.length > 0 ? (
+      <SnapshotsTable
+        projectId={projectId}
+        items={items}
+        mayDelete={mayAdd}
+        onDeleted={() => setAdded(false)}
+      />
+    ) : null;
+  const serverFolder = folder ? (
+    <ServerFolder projectId={projectId} folder={folder} second={upload !== undefined} onAdded={onAdded} />
+  ) : null;
+
+  let content;
+  if (state.phase !== 'idle') {
+    content = (
+      <>
+        <UploadCard state={state} folder={folder} onFile={onFile} onCancel={cancel} />
+        {busy ? null : table}
+      </>
+    );
+  } else if (table) {
+    content = (
+      <>
+        {mayAdd && upload ? (
+          <div className={styles.upload}>
+            <ChooseFile icon="upload" onFile={onFile}>
+              Upload copy
+            </ChooseFile>
+          </div>
+        ) : null}
+        {table}
+        {serverFolder}
+        {added ? <p className={styles.added}>{S.S08}</p> : null}
+      </>
+    );
+  } else if (mayAdd) {
+    content = (
+      <>
+        {upload ? <DropZone maxBytes={upload.maxBytes} onFile={onFile} /> : null}
+        {serverFolder}
+        {upload || folder ? <MakeFile /> : <Banner tone="info">{I.I10}</Banner>}
+      </>
+    );
+  } else {
+    content = (
+      <div className={styles.noCopy}>
+        <h2>{E.E08}</h2>
+        <p>Ask an administrator or a DBA to upload one.</p>
+      </div>
+    );
+  }
+  return (
+    <div ref={page} tabIndex={-1} className={styles.page}>
+      {content}
+    </div>
   );
 }

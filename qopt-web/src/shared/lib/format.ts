@@ -47,6 +47,13 @@ export function formatBytes(bytes: number): string {
   }
   return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit] ?? 'B'}`;
 }
+/** Size of a file as people name it: 1288490189 -> "1.2 GB", 2147483648 -> "2 GB", 671088640 -> "640 MB" */
+export function formatFileSize(bytes: number): string {
+  const mb = bytes / 1024 ** 2;
+  if (bytes < 1024 ** 2) return formatBytes(bytes).replace('.0 ', ' ');
+  if (Math.round(mb) < 1024) return `${Math.round(mb)} MB`;
+  return `${(mb / 1024).toFixed(1).replace(/\.0$/, '')} GB`;
+}
 /** 42 -> "0:42", 135 -> "2:15" */
 export function formatElapsed(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

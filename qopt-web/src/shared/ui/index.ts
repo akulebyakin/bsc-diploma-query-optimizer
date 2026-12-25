@@ -1,5 +1,5 @@
 export { Banner, type Tone } from './Banner';
-export { Button, ButtonLink, IconButton, type ButtonVariant } from './Button';
+export { Button, ButtonLink, IconButton, type ButtonProps, type ButtonVariant } from './Button';
 export { Chip, type ChipTone } from './Chip';
 export { CodeBlock } from './CodeBlock';
 export { CodeLine } from './CodeLine';

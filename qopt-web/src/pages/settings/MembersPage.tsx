@@ -39,7 +39,6 @@ export function MembersPage() {
       <PageHeader
         title="Project settings"
         info="Only members and administrators see this project."
-        breadcrumbs={[{ label: project.data?.name ?? 'Project' }, { label: 'Project settings' }]}
         actions={addButton}
       />
       <SettingsTabs projectId={projectId} />

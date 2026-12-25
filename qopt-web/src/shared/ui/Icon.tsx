@@ -45,11 +45,12 @@ export type IconName =
   | 'panel-left-open'
   | 'panel-left-close'
   | 'mic'
-  | 'file-chart-column';
+  | 'file-chart-column'
+  | 'upload';
 
 interface IconProps {
   name: IconName;
-  size?: 16 | 20;
+  size?: 16 | 20 | 28;
   className?: string;
   /** Icons are decorative by default; pass a label only when the icon is the only content. */
   label?: string;
@@ -62,6 +63,7 @@ export function Icon({ name, size = 16, className, label }: IconProps) {
       className={cx(
         styles.icon,
         size === 20 && styles.large,
+        size === 28 && styles.extraLarge,
         name === 'loader-circle' && styles.spin,
         className,
       )}
