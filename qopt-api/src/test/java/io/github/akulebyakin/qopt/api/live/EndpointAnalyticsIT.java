@@ -13,6 +13,8 @@ import io.github.akulebyakin.qopt.api.testsupport.PlatformFixtures.Suggestion;
 import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
 
+import java.net.URI;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
@@ -33,6 +35,7 @@ class EndpointAnalyticsIT extends AbstractApiIT {
         project = fixtures.project();
         suggestion = fixtures.suggestion(project);
         owners = suggestion.endpointId();
+        detected(suggestion.problemId());
         oups = fixtures.admin().queryForObject(
                 "INSERT INTO endpoint (project_id, name) VALUES (?, 'GET /oups') RETURNING id", Long.class, project);
         // GET /owners: 10, 20, ..., 200 ms two hours ago, a quarter of it the database, 4 queries each
@@ -55,9 +58,10 @@ class EndpointAnalyticsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.endpoints[0].meanDatabaseMs").value(26.25))
                 .andExpect(jsonPath("$.endpoints[0].minResponseMs").value(10.0))
                 .andExpect(jsonPath("$.endpoints[0].maxResponseMs").value(200.0))
-                // exact percentile: 190.5 ms; the histogram keeps the ends of each bucket
-                .andExpect(jsonPath("$.endpoints[0].p95ResponseMs").value(closeTo(190.5, 5)))
+                // the 19th of 20 requests: 190 ms; the histogram keeps the ends of each bucket
+                .andExpect(jsonPath("$.endpoints[0].p95ResponseMs").value(closeTo(190, 5)))
                 .andExpect(jsonPath("$.endpoints[0].queriesPerRequest").value(4.0))
+                .andExpect(jsonPath("$.endpoints[1].p95ResponseMs").value(3.0))
                 .andExpect(jsonPath("$.endpoints[1].meanDatabaseMs").value(0.0))
                 .andExpect(jsonPath("$.endpoints[1].problems").value(hasSize(0)));
     }
@@ -95,7 +99,7 @@ class EndpointAnalyticsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.requests").value(22))
                 .andExpect(jsonPath("$.endpoints[0].meanResponseMs").value(105.0))
                 .andExpect(jsonPath("$.endpoints[0].maxResponseMs").value(200.0))
-                .andExpect(jsonPath("$.endpoints[0].p95ResponseMs").value(closeTo(190.5, 5)));
+                .andExpect(jsonPath("$.endpoints[0].p95ResponseMs").value(closeTo(190, 5)));
         // older than a day: "all time" reads the hourly totals too, in steps of whole hours
         requests(owners, "APPLICATION", "72 hours", 1, "10000000", "5000000", 1);
         fixtures.admin().query("SELECT rebuild_endpoint_hourly(?)", rs -> { }, project);
@@ -139,8 +143,20 @@ class EndpointAnalyticsIT extends AbstractApiIT {
     }
 
     private ResultActions analytics(String query) throws Exception {
-        return mvc.perform(get("/api/v1/projects/" + project + "/live/analytics" + query.replace(" ", "%20"))
+        return mvc.perform(get(URI.create("/api/v1/projects/" + project + "/live/analytics" + query.replace(" ", "%20")))
                 .with(SignedIn.as(developer, PlatformRole.DEVELOPER)));
+    }
+
+    /** A problem is listed with the figures of the analysis run that found it. */
+    private void detected(long problemId) {
+        fixtures.admin().update("""
+                WITH run AS (
+                    INSERT INTO analysis_run (project_id, started_at, finished_at, statements, requests,
+                                              n_plus_one_threshold, full_scan_row_threshold, full_scan_status)
+                    VALUES (?, now() - interval '1 minute', now(), 100, 10, 10, 10000, 'SKIPPED') RETURNING id)
+                INSERT INTO problem_detection (problem_id, analysis_run_id, project_id, calls, total_duration_ns,
+                                               share_of_endpoint_time)
+                SELECT ?, id, ?, 20, 50000000, 0.5 FROM run""", project, problemId, project);
     }
 
     /** {@code count} requests as the ingest service stores them; times are fixed SQL expressions of this class. */

@@ -55,6 +55,13 @@ describe('ProjectSwitcher (3.2)', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('opens the Live page from the connection state under the name (ADR 0076)', async () => {
+    const { user, trigger } = await openSwitcher();
+    await user.click(trigger);
+    await user.click(screen.getByRole('link', { name: 'Live, open the Live page' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Live' })).toBeInTheDocument();
+  });
+
   it('opens the projects list from "All projects"', async () => {
     const { user, menu } = await openSwitcher();
     await user.click(within(menu).getByRole('link', { name: 'All projects' }));

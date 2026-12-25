@@ -34,8 +34,8 @@ final class EndpointAnalyticsMapper {
                 Math.round(times.queriesPerRequest() * 10) / 10.0,
                 e.problems().stream().map(p -> new EndpointAnalyticsResponse.Problem(p.id(), p.type(), p.title()))
                         .toList(),
-                e.suggestions().stream().map(s -> new EndpointAnalyticsResponse.Suggestion(s.id(), s.title(),
-                        s.verdict(), s.speedup())).toList());
+                e.suggestions().stream().map(s -> new EndpointAnalyticsResponse.Suggestion(s.id(), s.problemId(),
+                        s.title(), s.verdict(), s.speedup(), s.lastVerificationId())).toList());
     }
 
     /** Nanoseconds to milliseconds with three decimals (one microsecond); null stays null. */

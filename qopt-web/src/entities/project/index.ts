@@ -19,7 +19,16 @@ export {
   type LiveIngestState,
   type LiveStatus,
 } from './api/live';
+export {
+  ANALYTICS_REFRESH_MS,
+  analyticsPeriods,
+  useEndpointAnalytics,
+  type AnalyticsFilter,
+  type AnalyticsPeriod,
+  type AnalyticsSource,
+} from './api/analytics';
 export { useProjectId } from './model/current';
 export { forgetProject, homePath, homeProject, lastProject, rememberProject } from './model/last-project';
 export { CONNECTION, needsAttention, type ConnectionTone } from './model/connection';
 export { ConnectionBadge } from './ui/ConnectionBadge';
+export { ConnectionBanner } from './ui/ConnectionBanner';

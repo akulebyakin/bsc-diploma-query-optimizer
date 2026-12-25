@@ -13,6 +13,8 @@ export const paths = {
   verifications: (projectId: number | string) => `/projects/${projectId}/verifications`,
   verification: (projectId: number | string, verificationId: number | string) =>
     `/projects/${projectId}/verifications/${verificationId}`,
+  /** Request times per endpoint (ADR 0076), opened by the connection badge. */
+  live: (projectId: number | string) => `/projects/${projectId}/live`,
   report: (projectId: number | string) => `/projects/${projectId}/report`,
   connection: (projectId: number | string) => `/projects/${projectId}/settings/connection`,
   snapshots: (projectId: number | string) => `/projects/${projectId}/settings/database-copies`,

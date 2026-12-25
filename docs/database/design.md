@@ -19,7 +19,7 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 
 ## 2. Structure and normalization (third normal form)
 
-44 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
+46 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
 
 | Block | Tables | Purpose |
 |---|---|---|
@@ -51,7 +51,8 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 | 2NF | composite keys (`user_role`, `problem_detection`, evidence tables, transitions) have no partial dependency: call count depends on problem AND run (`problem_detection`); problem type on the problem only (`problem`) |
 | 3NF | SQL text stored once (`statement_text`), fingerprint once (`query_fingerprint`); endpoints and code locations are own tables; type-specific details in subtype tables, not nullable columns; every code references a reference table; derived values (median, p95, speedup, latest problem metrics) computed by views |
 
-**Deliberate redundancy.** Child tables repeat `project_id` (e.g. `statement_event`): every query filters by project,
+**Deliberate redundancy.** `endpoint_hourly` holds sums of `request_event`, written in the same transaction, so that
+"all time" reads a few rows per hour (ADR 0076). Child tables repeat `project_id` (e.g. `statement_event`): every query filters by project,
 and composite foreign keys use it so all referenced rows belong to the SAME project. Being part of the foreign keys,
 it cannot disagree with the parent. `problem_key` and `recommendation_key` are hashes written once: the stable identity
 to find the same problem again in the next run (US2.1, US2.2).
@@ -157,6 +158,7 @@ follow the queries of the user stories.
 | `user_account_email_lower_uq` | unique, on expression `lower(email)` | Sign-in by e-mail regardless of letter case; prevents two accounts that differ only in case |
 | `statement_event_project_request_idx` | B-tree, partial (`request_id IS NOT NULL`) | N+1 detection groups statements by request (US2.1); statements outside requests are never needed there |
 | `statement_event_endpoint_started_idx` | B-tree with `INCLUDE (duration_ns)` | Load per endpoint and time window (problem list, live metrics); the included column allows index-only scans |
+| `request_event_project_started_idx` | B-tree | Requests of a project in a time window (Live page, ADR 0076); longer periods read `endpoint_hourly` |
 | `statement_event_started_brin` | BRIN | Time-range scans and retention on an append-only table whose rows arrive in time order; a few pages instead of a large B-tree |
 | `problem_open_endpoint_idx` | B-tree, partial (`status = 'OPEN'`) | Default filter of the problem list (US5.1) |
 | `verification_run_one_active_uq` | unique, partial | Business rule: one active job per recommendation |

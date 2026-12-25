@@ -58,6 +58,13 @@ export const screens: Screen[] = [
     ready: 'Project settings',
   },
   {
+    id: 'scr-15',
+    name: 'SCR-15 Live',
+    account: 'developer',
+    path: '/projects/1/live',
+    ready: 'Live',
+  },
+  {
     id: 'scr-16',
     name: 'SCR-16 Display settings',
     account: 'developer',

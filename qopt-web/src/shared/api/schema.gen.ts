@@ -243,6 +243,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/live/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get request times per endpoint
+         * @description How long the requests of each endpoint took in a period, how much of it was the database, and the open problems
+         *     and suggestions of the endpoint (Live page, ADR 0076). Endpoints are sorted by mean time, the longest first.
+         *     Only measured requests have a response time: a collector older than ADR 0076 reports the database time alone.
+         *     When a group has measured requests, all its means are over these; otherwise the response times are null and
+         *     `meanDatabaseMs` is over all requests. Periods up to 24 hours read single requests, longer ones hourly totals.
+         */
+        get: operations["getEndpointAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/access-key": {
         parameters: {
             query?: never;
@@ -1386,6 +1413,105 @@ export interface components {
             lastFiveMinutes: components["schemas"]["LiveIngestWindow"];
             /** @description Statement time per endpoint over the batches of the last five minutes, at most five endpoints, highest `p95DurationMs` first; empty when no statement of an endpoint arrived in that time */
             slowestEndpoints: components["schemas"]["LiveIngestEndpoint"][];
+            /** @description HTTP requests that started in the last minute / 60, rounded to two decimals */
+            requestsPerSecond: number;
+        };
+        /** @description Request times of a project over a period, in total, over time and per endpoint */
+        EndpointAnalytics: {
+            /**
+             * Format: date-time
+             * @description Start of the period; whole hour when hourly totals are read
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description End of the period, the server time of the answer
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description Start of the earliest request of the project, whatever the filters; null before the first
+             */
+            firstRequestAt?: string | null;
+            /** @description Requests of the period */
+            requests: number;
+            /** @description Those with a known response time */
+            measuredRequests: number;
+            /** @description Mean time from the arrival of a request to its response; null when none was measured */
+            meanResponseMs?: number | null;
+            /** @description Mean time of a request in the database; null without requests */
+            meanDatabaseMs?: number | null;
+            /** @description Length of one step of the series */
+            stepSeconds: number;
+            /** @description Steps with requests, oldest first; steps without requests are left out */
+            series: components["schemas"]["EndpointAnalyticsPoint"][];
+            /** @description Endpoints with requests, the longest mean time first */
+            endpoints: components["schemas"]["EndpointTimes"][];
+        };
+        /** @description Requests that started in one step of the series */
+        EndpointAnalyticsPoint: {
+            /**
+             * Format: date-time
+             * @description Start of the step
+             */
+            at: string;
+            /** @description Requests of the step */
+            requests: number;
+            /** @description Mean response time; null when none was measured */
+            meanResponseMs?: number | null;
+            /** @description Mean time of a request in the database */
+            meanDatabaseMs: number;
+        };
+        /** @description Request times and findings of one endpoint */
+        EndpointTimes: {
+            /** @description HTTP method and route template, e.g. `GET /owners/{ownerId}` */
+            name: string;
+            /** @description Requests of the endpoint in the period */
+            requests: number;
+            /** @description Those with a known response time */
+            measuredRequests: number;
+            /** @description Mean response time; null when none was measured */
+            meanResponseMs?: number | null;
+            /** @description 95 percent of the measured requests were faster; interpolated in a histogram */
+            p95ResponseMs?: number | null;
+            /** @description Fastest measured request */
+            minResponseMs?: number | null;
+            /** @description Slowest measured request */
+            maxResponseMs?: number | null;
+            /** @description Mean time of a request in the database */
+            meanDatabaseMs: number;
+            /** @description Mean number of statements of a request, one decimal */
+            queriesPerRequest: number;
+            /** @description Open problems of the endpoint, the largest share of time first */
+            problems: components["schemas"]["EndpointProblem"][];
+            /** @description Suggestions for these problems, without rejected ones */
+            suggestions: components["schemas"]["EndpointSuggestion"][];
+        };
+        /** @description An open problem of an endpoint */
+        EndpointProblem: {
+            /** @description Problem id */
+            id: number;
+            type: components["schemas"]["ProblemType"];
+            /** @description Title as in the problem list */
+            title: string;
+        };
+        /** @description A suggestion for a problem of an endpoint */
+        EndpointSuggestion: {
+            /** @description Suggestion id */
+            id: number;
+            /** @description Its first problem */
+            problemId: number;
+            /** @description Title as in the suggestion list */
+            title: string;
+            /** @description Verdict of the latest finished verification; null when never tested */
+            verdict?: components["schemas"]["Verdict"] | null;
+            /** @description Before / after of that verification; null when never tested */
+            speedup?: number | null;
+            /**
+             * Format: int64
+             * @description Latest verification in any status; null when none
+             */
+            lastVerificationId?: number | null;
         };
         /** @description Statement time of one endpoint in the five-minute window; the same definitions as the daily endpoint statistics */
         LiveIngestEndpoint: {
@@ -2957,6 +3083,42 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["LiveIngest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getEndpointAnalytics: {
+        parameters: {
+            query?: {
+                /** @description Requests that started within this time before the request; `all` = since the first one */
+                period?: "5m" | "1h" | "24h" | "7d" | "all";
+                /** @description What the application ran for; ALL turns the filter off */
+                source?: "ALL" | "APPLICATION" | "TESTS";
+                /** @description Only this endpoint, compared exactly ("GET /owners"); blank means all */
+                endpoint?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request times */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointAnalytics"];
                 };
             };
             401: components["responses"]["Unauthorized"];

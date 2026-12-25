@@ -137,7 +137,8 @@ public class EndpointAnalyticsService {
         if (measured.isEmpty()) {
             return null;
         }
-        double rank = PERCENTILE * (measured.stream().mapToLong(Sums::requests).sum() - 1);
+        // nearest rank, counted from 0: with a few requests it is the slowest one, never a value below the mean
+        double rank = Math.ceil(PERCENTILE * measured.stream().mapToLong(Sums::requests).sum()) - 1;
         double p95 = measured.getLast().maxNs();
         long before = 0;
         for (Sums bucket : measured) {

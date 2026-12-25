@@ -2315,3 +2315,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/features/ask-assistant/`, `qopt-web/src/shared/ui/Dialog.*`, `docs/decisions/0083-ask-ai-beside-a-description.md`.
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
+
+## 2026-12-25 - coding role (Live page: response times per endpoint)
+- Done: page Live (SCR-15) as in the approved mockup: average response and its database share, slowest and fastest
+  endpoint, all endpoints for 5 minutes to all time, application or tests, links to problems and suggestions. The
+  collector measures each request; hourly totals keep "all time" fast. ADR 0076, migration V34, `getEndpointAnalytics`.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/live-page/`.
+- Next: deploy the platform first, then the applications with the new collector.

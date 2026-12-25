@@ -6,6 +6,6 @@
     "status" : 409,
     "title" : "Conflict",
     "code" : "SUGGESTION_MERGED",
-    "reference" : "DEDD-A303"
+    "reference" : "EDBA-8496"
   }
 }

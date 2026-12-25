@@ -1,0 +1,590 @@
+/* Live page (ADR 0076), sizes of the approved mockup in docs/ux/live-page. */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-12);
+}
+
+.tile,
+.averageTile {
+  min-width: 0;
+  display: flex;
+  padding: 0.875rem var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+}
+
+.averageTile {
+  flex: 2 1 26.25rem;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-24);
+}
+
+.averageText {
+  flex: 1 1 8.125rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.averageChart {
+  flex: 3 1 14.375rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.tile {
+  flex: 1 1 9.375rem;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.tile:hover {
+  border-color: var(--color-border-control);
+}
+
+.tileLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  min-height: 1.5rem;
+  color: var(--color-text-secondary);
+}
+
+.value {
+  font: 600 1.75rem/2.25rem var(--font-sans);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.unit {
+  font: 400 0.75rem/1.125rem var(--font-sans);
+}
+
+.secondary {
+  color: var(--color-text-secondary);
+}
+
+.name {
+  font: var(--type-code);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Database and application parts keep one colour each in bars, areas and the legend. */
+.legend {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-12);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.legend > span,
+.shareText > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.swatch {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+}
+
+[data-part='database'] {
+  background: var(--color-action-primary);
+}
+
+[data-part='application'] {
+  background: var(--color-chart-before);
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+}
+
+.chartSpace {
+  height: 5.75rem;
+}
+
+.databaseArea {
+  fill: var(--color-action-primary);
+  fill-opacity: 0.12;
+}
+
+.applicationArea {
+  fill: var(--color-chart-before);
+  fill-opacity: 0.22;
+}
+
+.databaseLine,
+.applicationLine {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.databaseLine {
+  stroke: var(--color-action-primary);
+}
+
+.applicationLine {
+  stroke: var(--color-chart-before);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font: 400 0.6875rem/1rem var(--font-mono);
+  color: var(--color-text-secondary);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.search {
+  flex: 0 1 18.75rem;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: max(var(--size-button-default), var(--size-target-min));
+  padding: 0 0.625rem;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+}
+
+.search:focus-within {
+  outline: 0.125rem solid var(--color-action-primary);
+  outline-offset: 0.125rem;
+}
+
+.search input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--color-text-primary);
+}
+
+.withPane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--size-detail-pane);
+  align-items: start;
+  gap: var(--spacing-16);
+}
+
+.table {
+  container: endpoints / inline-size;
+  border-radius: var(--radius-card);
+}
+
+.table table {
+  min-width: 47.5rem;
+  table-layout: fixed;
+}
+
+.nameCol {
+  width: 32%;
+}
+
+.requestsCol {
+  width: 10%;
+}
+
+.averageCol {
+  width: 23%;
+}
+
+.p95Col {
+  width: 11%;
+}
+
+/* Beside the open pane or on a tablet p95 gives way; the endpoint's details show it. */
+@container endpoints (width < 47.5rem) {
+  .table table {
+    min-width: 0;
+  }
+
+  .p95Col,
+  .table tr > :nth-child(4) {
+    display: none;
+  }
+
+  .nameCol {
+    width: 33%;
+  }
+
+  .requestsCol {
+    width: 14%;
+  }
+
+  .averageCol {
+    width: 26%;
+  }
+}
+
+.table tbody th,
+.table tbody td {
+  padding: 0.875rem var(--spacing-16);
+  white-space: normal;
+}
+
+.table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover th {
+  background: var(--color-bg-subtle);
+}
+
+.table tbody tr.selected th,
+.table tbody tr.selected td {
+  background: color-mix(in srgb, var(--color-action-primary) 9%, var(--color-bg-surface));
+}
+
+/* Only the sorted column shows an arrow. */
+.table th[aria-sort='none'] svg {
+  display: none;
+}
+
+.table .name {
+  display: inline-block;
+  padding: var(--spacing-4) 0;
+  text-decoration: none;
+}
+
+.table .name:hover {
+  text-decoration: underline;
+}
+
+.averageCell {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.average {
+  min-width: 3.25rem;
+  text-align: right;
+  font: var(--type-body-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.split {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 0.125rem;
+  height: 0.375rem;
+}
+
+.split > [data-part='database'] {
+  border-radius: 0.125rem;
+}
+
+.split > [data-part='application'] {
+  border-radius: 0 0.1875rem 0.1875rem 0;
+}
+
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.problemsLink,
+.suggestionsLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
+  text-decoration: none;
+}
+
+.problemsLink:hover,
+.suggestionsLink:hover {
+  text-decoration: underline;
+}
+
+.problemsLink > span,
+.suggestionsLink > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  min-height: 1.5rem;
+  padding: 0 var(--spacing-8);
+  border-radius: var(--radius-chip);
+  font: var(--type-caption-strong);
+  white-space: nowrap;
+}
+
+.problemsLink svg,
+.suggestionsLink svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.problemsLink > span {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.suggestionsLink > span {
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.pane,
+.fullPage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+}
+
+.paneHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+}
+
+.paneTitle {
+  font: 500 0.875rem/1.5rem var(--font-mono);
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-8);
+  margin: 0;
+}
+
+.figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.figures dt {
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.figures dd {
+  margin: 0;
+  font: 600 0.9375rem/1.25rem var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.shares {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.shareBar {
+  display: flex;
+  gap: 0.125rem;
+  height: 0.5rem;
+}
+
+.shareBar > [data-part='database'] {
+  border-radius: 0.25rem 0.125rem 0.125rem 0.25rem;
+}
+
+.shareBar > [data-part='application'] {
+  border-radius: 0.125rem 0.25rem 0.25rem 0.125rem;
+}
+
+.shareText {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--spacing-4) var(--spacing-12);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.findings {
+  display: flex;
+  flex-direction: column;
+}
+
+.findings h3 {
+  font: 600 0.8125rem/1.25rem var(--font-sans);
+}
+
+.findings a {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--color-border-default);
+  text-decoration: none;
+}
+
+.findings a:hover .findingTitle {
+  text-decoration: underline;
+}
+
+.findings a > svg {
+  color: var(--color-text-muted);
+}
+
+.findingTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+.gain {
+  font: var(--type-caption-strong);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.gain[data-verdict='IMPROVES'] {
+  color: var(--color-success-text);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-12);
+  padding: 3.5rem var(--spacing-24);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  text-align: center;
+}
+
+.empty h2 {
+  font: 600 1rem/1.5rem var(--font-sans);
+}
+
+.empty p {
+  color: var(--color-text-secondary);
+}
+
+.back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: var(--size-target-min);
+  text-decoration: none;
+}
+
+.rate {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  color: var(--color-text-secondary);
+}
+
+.selects {
+  display: flex;
+  gap: var(--spacing-8);
+}
+
+.selects > * {
+  flex: 1;
+  justify-content: space-between;
+}
+
+/* Phone: name and time, bar, findings in one block per endpoint. */
+.list {
+  margin: 0;
+  padding: 0 var(--spacing-16);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: var(--spacing-12) 0;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.list li:last-child {
+  border-bottom: 0;
+}
+
+.list .split {
+  flex: none;
+}
+
+.listHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+  text-decoration: none;
+}
+
+/* Touch: the chip is 32 px high in its 44 px target; the "i" keeps its target without moving the figure below. */
+@media (--touch) {
+  .listHead {
+    min-height: var(--size-target-min);
+  }
+
+  .list li {
+    gap: 0;
+    padding: var(--spacing-4) 0;
+  }
+
+  .list li > .secondary {
+    padding: 0.375rem 0;
+  }
+
+  .found {
+    row-gap: 0;
+  }
+
+  .problemsLink > span,
+  .suggestionsLink > span {
+    min-height: 2rem;
+  }
+
+  .tileLabel button {
+    margin: calc((1.5rem - var(--size-target-min)) / 2);
+  }
+}

@@ -2,11 +2,11 @@
   "summary" : "Totals of the demo project; no batch in the last five minutes, so both windows are empty",
   "value" : {
     "projectId" : 1,
-    "generatedAt" : "2026-12-07T19:06:47.006307Z",
+    "generatedAt" : "2026-12-25T23:23:38.600898072Z",
     "totalStatements" : 1026,
     "totalBatches" : 3,
     "endpoints" : 4,
-    "lastReceivedAt" : "2026-12-01T05:15:55.349025Z",
+    "lastReceivedAt" : "2026-12-19T09:33:34.656948Z",
     "lastBatchId" : null,
     "lastMinute" : {
       "seconds" : 60,
@@ -20,6 +20,7 @@
       "statements" : 0,
       "statementsPerSecond" : 0.0
     },
-    "slowestEndpoints" : [ ]
+    "slowestEndpoints" : [ ],
+    "requestsPerSecond" : 0.0
   }
 }

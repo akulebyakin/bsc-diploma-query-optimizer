@@ -148,7 +148,7 @@ describe('ProblemsPage (SCR-05, SC2.1)', () => {
     renderApp('/projects/1/problems', { as: 'developer@example.org' });
     expect(await screen.findByRole('link', { name: 'Connection: Live' })).toHaveAttribute(
       'href',
-      '/projects/1/settings/connection',
+      '/projects/1/live',
     );
     expect(screen.queryByRole('link', { name: 'Check' })).not.toBeInTheDocument();
   });

@@ -132,13 +132,19 @@ export const C = {
   },
 } as const;
 
-/** Live ingest card on SCR-04 (I-15 to I-17 of the UX specification; docs/realtime/README.md). */
+/** Live page (I-15 to I-17 of the UX specification; ADR 0076). */
 export const L = {
-  NOTE: 'Counts and statement times of received statements, updated as batches arrive. Problems and suggestions come from the analysis, which runs at most every 5 minutes.',
-  ENDPOINTS_TITLE: 'Slowest endpoints, last 5 minutes',
-  ENDPOINTS_HINT:
-    'Execution time of one SQL statement, as measured in the application. At most five endpoints, highest p95 first.',
-  ENDPOINTS_EMPTY: 'No statements from an endpoint in the last 5 minutes.',
+  AVERAGE: (measured: boolean) => (measured ? 'Average response' : 'Average DB time'),
+  AVERAGE_HINT: (measured: boolean) =>
+    measured
+      ? 'Mean time of a request, from its arrival to the response. Includes all endpoints of the period.'
+      : 'Mean time a request spends in the database. A newer collector also measures the whole response.',
+  PARTLY_MEASURED: (measured: string, all: string) =>
+    `Measured for ${measured} of ${all} requests; for the others only the database time is known.`,
+  EMPTY_TITLE: 'No requests yet',
+  EMPTY_TEXT: 'Start the application or its tests with the collector.',
+  NO_REQUESTS: 'No requests in this period.',
+  NO_MATCH: 'No endpoint matches.',
   UNAVAILABLE_TITLE: 'Live data is unavailable.',
   UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,
   UNAVAILABLE_NO_DATA: 'Reconnecting automatically.',

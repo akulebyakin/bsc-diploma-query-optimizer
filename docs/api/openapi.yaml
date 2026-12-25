@@ -2470,11 +2470,14 @@ components:
     EndpointSuggestion:
       type: object
       description: A suggestion for a problem of an endpoint
-      required: [id, title]
+      required: [id, problemId, title]
       properties:
         id:
           type: integer
           description: 'Suggestion id'
+        problemId:
+          type: integer
+          description: 'Its first problem'
         title:
           type: string
           description: 'Title as in the suggestion list'
@@ -2484,6 +2487,10 @@ components:
         speedup:
           type: [number, 'null']
           description: 'Before / after of that verification; null when never tested'
+        lastVerificationId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Latest verification in any status; null when none'
     LiveIngestEndpoint:
       type: object
       description: >-
