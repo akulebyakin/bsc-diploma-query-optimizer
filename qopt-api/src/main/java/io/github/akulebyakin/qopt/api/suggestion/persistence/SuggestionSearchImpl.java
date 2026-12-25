@@ -86,6 +86,19 @@ class SuggestionSearchImpl implements SuggestionSearch {
     }
 
     @Override
+    public List<SuggestionRow> findRowsOfProblems(Collection<Long> problemIds) {
+        if (problemIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(SELECT_LIST + " where o.mergedIntoId is null and (o.problemId in :problemIds"
+                        + " or exists (select 1 from RecommendationProblemEntity l"
+                        + " where l.id.recommendationId = o.recommendationId and l.id.problemId in :problemIds))"
+                        + " order by o.recommendationId", SuggestionRow.class)
+                .setParameter("problemIds", problemIds)
+                .getResultList();
+    }
+
+    @Override
     public List<FinishedVerification> finishedVerifications(Collection<Long> recommendationIds) {
         if (recommendationIds.isEmpty()) {
             return List.of();

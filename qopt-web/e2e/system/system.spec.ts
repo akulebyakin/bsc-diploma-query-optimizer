@@ -160,7 +160,7 @@ test('projects and problems show the analysed data', async () => {
   await expect(problems.heading).toBeVisible();
   await expect(problems.rows).toHaveCount(systemEnv.snapshotFile ? 4 : 2);
   // the N+1 on visits of PetClinicAnalysisIT: 17 repeats at most, found in OwnerController.processFindForm()
-  const nPlusOne = problems.rows.filter({ hasText: 'Repeated queries on visits' });
+  const nPlusOne = problems.rows.filter({ hasText: 'Same query repeated: visits' });
   await expect(nPlusOne).toContainText('OwnerController.processFindForm()');
   // the table shows calls and share of time (ADR 0061); the summary is in the API
   const list = await SessionApi.of(page).get<{ items: { summary: string }[] }>(
@@ -173,7 +173,7 @@ test('projects and problems show the analysed data', async () => {
     await problems.filter('Type', 'All');
   }
   // the rows show the place in code, not the summary (ADR 0061): the repeat count is in the detail pane
-  await problems.openProblem('Repeated queries on visits');
+  await problems.openProblem('Same query repeated: visits');
   const repeat = page
     .getByRole('term')
     .filter({ hasText: /^repeat$/ })
@@ -204,7 +204,7 @@ test('the N+1 suggestion written by the worker opens and can be verified', async
 
   // the same in the SPA: the problem shows the suggestion, and its Verify form opens
   await page.goto(`/projects/${project.id}/problems/${problem.id}?view=full`);
-  const details = ProblemDetails.fullPage(page, problem.title);
+  const details = ProblemDetails.fullPage(page);
   await expect(details.title).toBeVisible();
   await expect(details.root).toContainText('@BatchSize(size = 32) on pets -> visits.pet_id');
   await details.verify.click();
@@ -223,7 +223,7 @@ test('a verification of the index suggestion reaches a final status', async () =
   expect(count, 'full scan of the owner count statement').toBeDefined();
 
   await page.goto(`/projects/${project.id}/problems/${count!.id}?view=full`);
-  const problem = ProblemDetails.fullPage(page, count!.title);
+  const problem = ProblemDetails.fullPage(page);
   await expect(problem.title).toBeVisible();
   await problem.verify.click();
 

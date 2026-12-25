@@ -33,7 +33,7 @@ test('ERR-11: a server error on the problem list is shown in place with "Try aga
   await expect(page.getByRole('group', { name: 'Filters' })).toBeVisible();
   await page.evaluate(() => sessionStorage.removeItem('qopt.mock.fail'));
   await problems.tryAgain.click();
-  await expect(problems.problemLink('Visits loaded one pet at a time')).toBeVisible();
+  await expect(problems.problemLink('Same query repeated: visits')).toBeVisible();
   await expect(problems.loadError).toBeHidden();
 });
 

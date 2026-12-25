@@ -247,7 +247,7 @@ describe('App: global handling of failed API calls (UX spec section 7)', () => {
     server.resetHandlers();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('link', { name: 'Visits loaded one pet at a time' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Same query repeated: visits' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(ERR.ERR13)).not.toBeInTheDocument());
   });
 

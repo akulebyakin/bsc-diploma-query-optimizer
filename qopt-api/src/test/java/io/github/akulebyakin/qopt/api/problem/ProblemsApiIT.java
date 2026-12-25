@@ -42,6 +42,9 @@ class ProblemsApiIT extends AbstractApiIT {
     // plus one for the further problems of the suggestions (ADR 0034), the trace measures (ADR 0065), the activity
     // series (ADR 0062) and the membership (ADR 0073)
     static final int DETAIL_STATEMENTS = 12;
+    // the detail of a problem without own suggestions: the facts, the repeated queries, their findings, and the
+    // suggestions of those with their tests and links in an own transaction (ADR 0081)
+    static final int CHATTY_STATEMENTS = 15;
 
     static long userId;
     static Project project;
@@ -80,14 +83,18 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.items[*].id").value(contains((int) visitsProblem, (int) ownersProblem)))
                 .andExpect(jsonPath("$.items[0].type").value("N_PLUS_ONE"))
                 .andExpect(jsonPath("$.items[0].status").value("OPEN"))
-                .andExpect(jsonPath("$.items[0].title").value("Repeated queries on visits"))
+                .andExpect(jsonPath("$.items[0].title").value("Same query repeated: visits"))
+                .andExpect(jsonPath("$.items[0].measure.value").value(14.0))
+                .andExpect(jsonPath("$.items[0].measure.unit").value("TIMES"))
                 .andExpect(jsonPath("$.items[0].summary").value("14 repeated queries per request"))
                 .andExpect(jsonPath("$.items[0].endpoint").value(project.endpoint()))
                 .andExpect(jsonPath("$.items[0].placeInCode").value("OwnerController.showOwner()"))
                 .andExpect(jsonPath("$.items[0].calls").value(1840))
                 .andExpect(jsonPath("$.items[0].shareOfTime").value(0.62))
                 .andExpect(jsonPath("$.items[0].totalDurationMs").value(1840 * 2.5))
-                .andExpect(jsonPath("$.items[1].title").value("Full scan of owners by last_name"))
+                .andExpect(jsonPath("$.items[1].title").value("Search without an index: owners by last_name"))
+                .andExpect(jsonPath("$.items[1].measure.value").value(100010.0))
+                .andExpect(jsonPath("$.items[1].measure.unit").value("ROWS"))
                 .andExpect(jsonPath("$.items[1].summary").value("about 100,010 rows read"))
                 .andExpect(jsonPath("$.hasQueries").value(true))
                 .andExpect(jsonPath("$.fullScanSkipped").value(false))
@@ -215,7 +222,7 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(visitsProblem))
                 .andExpect(jsonPath("$.projectId").value(project.id()))
-                .andExpect(jsonPath("$.title").value("Repeated queries on visits"))
+                .andExpect(jsonPath("$.title").value("Same query repeated: visits"))
                 .andExpect(jsonPath("$.query").value(VISITS_SQL))
                 .andExpect(jsonPath("$.isReadQuery").value(true))
                 .andExpect(jsonPath("$.callPath").value(contains("OwnerController.showOwner()")))
@@ -228,7 +235,7 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.noSuggestionReason").value(nullValue()))
                 .andExpect(jsonPath("$.suggestions[*].id").value(contains((int) suggestion)))
                 .andExpect(jsonPath("$.suggestions[0].kind").value("N_PLUS_ONE_FIX"))
-                .andExpect(jsonPath("$.suggestions[0].problemTitle").value("Repeated queries on visits"))
+                .andExpect(jsonPath("$.suggestions[0].problemTitle").value("Same query repeated: visits"))
                 .andExpect(jsonPath("$.suggestions[0].change").value("@BatchSize(size = 20) on Pet.visits"))
                 .andExpect(jsonPath("$.suggestions[0].history[0].newStatus").value("UNVERIFIED"));
     }
@@ -262,6 +269,57 @@ class ProblemsApiIT extends AbstractApiIT {
             ApiDatabase.adminJdbc().update(
                     "UPDATE full_scan_evidence SET no_suggestion_reason = NULL WHERE problem_id = ?", ownersProblem);
         }
+    }
+
+    @Test
+    void aChattyRequestLinksItsRepeatedQueriesToTheirFindingsAndBestFix() throws Exception {
+        // ADR 0081: the worker stores the text on one line and cut to 120 characters
+        Project p = FIXTURES.project("DONE");
+        String columns = "select v.id, v.pet_id, v.visit_date, v.description, v.vet_id, v.room, v.price, v.notes_one,"
+                + "\n v.notes_two, v.created_at from visits v where ";
+        String repeated = columns + "v.pet_id = ?";
+        String ambiguous = "select o.first_name, o.last_name, o.address, o.city, o.telephone, o.created_at, o.changed_at,"
+                + " o.note, o.id, o.region from owners o where ";
+        long chatty = FIXTURES.problem(p, "CHATTY_REQUEST", "select 1", 440, 1.0);
+        long nPlusOne = FIXTURES.nPlusOneProblem(p, repeated, 210, 0.5, 21);
+        long scan = FIXTURES.fullScanProblem(p, ambiguous + "o.city = ?", "owners", 20000, 10, 0.1);
+        long other = FIXTURES.fullScanProblem(p, ambiguous + "o.telephone = ?", "owners", 20000, 10, 0.1);
+        for (long problem : new long[] {nPlusOne, scan, other}) {
+            FIXTURES.request(p, problem, true);
+        }
+        long suggestion = FIXTURES.ormSuggestion(p, nPlusOne, "Load visits in batches");
+        FIXTURES.finishedVerification(p, suggestion, "IMPROVES", 0.25);
+        FIXTURES.fact(p, chatty, 1, "statements_median", "44");
+        FIXTURES.fact(p, chatty, 2, "top_1", "21.0 per request: " + cut(repeated));
+        FIXTURES.fact(p, chatty, 3, "top_2", "2.0 per request: " + cut(ambiguous + "o.city = ?"));
+
+        assertStatementCount(mvc, statements, get("/api/v1/problems/{problemId}", chatty).with(viewer()),
+                CHATTY_STATEMENTS)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topQueries", hasSize(2)))
+                .andExpect(jsonPath("$.topQueries[0].perRequest").value(21.0))
+                .andExpect(jsonPath("$.topQueries[0].query").value(repeated))
+                .andExpect(jsonPath("$.topQueries[0].problem.id").value(nPlusOne))
+                .andExpect(jsonPath("$.topQueries[0].problem.type").value("N_PLUS_ONE"))
+                .andExpect(jsonPath("$.topQueries[0].suggestion.id").value(suggestion))
+                .andExpect(jsonPath("$.topQueries[0].suggestion.speedup").value(4.0))
+                // the cut text fits two queries of the endpoint, so none is named
+                .andExpect(jsonPath("$.topQueries[1].query").value(cut(ambiguous + "o.city = ?")))
+                .andExpect(jsonPath("$.topQueries[1].problem").doesNotExist())
+                .andExpect(jsonPath("$.topQueries[1].suggestion").doesNotExist());
+        mvc.perform(get("/api/v1/problems/{problemId}", nPlusOne).with(viewer()))
+                .andExpect(jsonPath("$.topQueries", hasSize(0)));
+        // the list reads the numbers of the catalog checks with one more statement, whatever the number of rows
+        assertStatementCount(mvc, statements, list(p.id()), LIST_STATEMENTS + 1)
+                .andExpect(jsonPath("$.items[0].id").value(chatty))
+                .andExpect(jsonPath("$.items[0].measure.value").value(44.0))
+                .andExpect(jsonPath("$.items[0].measure.unit").value("QUERIES"));
+    }
+
+    /** As SqlShapes.shorten of the worker. */
+    private static String cut(String sql) {
+        String flat = sql.replaceAll("\\s+", " ").trim();
+        return flat.length() <= 120 ? flat : flat.substring(0, 119) + "…";
     }
 
     @Test

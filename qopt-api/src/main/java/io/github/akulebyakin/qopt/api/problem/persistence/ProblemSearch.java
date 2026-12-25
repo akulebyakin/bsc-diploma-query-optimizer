@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.api.problem.persistence;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -25,6 +26,21 @@ public interface ProblemSearch {
 
     /** Every finding of the query that {@code leadProblemId} leads, the lead included, by id (ADR 0074). */
     List<ProblemRow> findSameQuery(long leadProblemId);
+
+    /** The given problems with their evidence, by id; one statement (none for an empty list). */
+    List<ProblemRow> findRows(Collection<Long> problemIds);
+
+    /**
+     * Statements behind the shortened texts of a CHATTY_REQUEST finding (ADR 0081): every query of the problem's
+     * endpoint whose text shortens to one of them, with its other findings of the same analysis.
+     */
+    List<TopStatementRow> topStatements(long problemId, long analysisRunId, Collection<String> texts);
+
+    /**
+     * The facts with one of {@code names} of the latest detection of each problem; one statement (none for an empty
+     * list).
+     */
+    Map<Long, Map<String, String>> latestFacts(Collection<Long> problemIds, Collection<String> names);
 
     /** Facts of one detection by a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan. */
     List<ProblemFactRow> facts(long problemId, long analysisRunId);

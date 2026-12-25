@@ -7,11 +7,10 @@ AI assistant" on a problem, it is off. Nothing about it is shown then.
 1. Open **Problems**. While the assistant is on, a hint "AI assistant is on for this project" is shown above the
    list; **Explain the top problem** opens the first problem with the chat started, and the cross hides the hint in
    this browser (ADR 0051).
-2. Select a problem (pane or full page) and click **Explain with AI assistant** under its title, or one of the offered
-   questions under it ("Why is it slow?", "How do I fix it?", "Where is it in the code?"), which is sent as your
-   question. In the detail pane the chat replaces the problem details (**Back to the problem** returns); on the full
-   page and on phones it opens as a dialog.
-3. The assistant receives the prepared question for the problem's type ("Explain this full table scan" or "Explain
+2. Select a problem and click **Ask AI**. The chat opens beside the details, on a phone in their place, with ready
+   questions: "Explain this problem", "Why is it slow?", "How do I fix it?", "Where is it in the code?". The cross or
+   Esc closes it.
+3. With "Explain this problem" the assistant receives the prepared question for the problem's type ("Explain this full table scan" or "Explain
    this N+1 problem") in your browser's language (English or Russian). While it reads the platform data and writes,
    the panel shows "The assistant is reading the platform data and writing an answer…".
 4. Read the answer. Each answer shows:

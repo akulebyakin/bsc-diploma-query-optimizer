@@ -80,6 +80,12 @@ public final class ProblemFixtures {
         return problemId;
     }
 
+    /** One fact of the problem's detection by the project's run. */
+    public void fact(Project project, long problemId, int position, String name, String value) {
+        db.update("INSERT INTO problem_fact (problem_id, analysis_run_id, position, name, label, value) "
+                + "VALUES (?, ?, ?, ?, ?, ?)", problemId, project.runId(), position, name, name, value);
+    }
+
     /** Moves the last detection of a problem into the past (for the period filter). */
     public void detectedDaysAgo(long problemId, int days) {
         db.update("UPDATE problem SET first_detected_at = now() - make_interval(days => ?) - interval '1 hour', "

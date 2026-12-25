@@ -71,6 +71,19 @@ public class SuggestionService {
         return details(suggestions.findRowsOfProblem(problemId));
     }
 
+    /** The current suggestions of several problems without changes and histories, by ID. */
+    @Transactional(readOnly = true)
+    public List<SuggestionItem> suggestionsOfProblems(Collection<Long> problemIds) {
+        List<SuggestionRow> rows = suggestions.findRowsOfProblems(problemIds);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, FinishedVerification> finished = latestFinished(ids(rows));
+        Map<Long, List<Long>> linked = linkedProblems(ids(rows));
+        return rows.stream().map(row -> summary(row, finished.get(row.overview().getRecommendationId()), linked))
+                .toList();
+    }
+
     /** Details of one suggestion inside the caller's transaction (also the answer of a decision). */
     SuggestionDetails details(long suggestionId) {
         SuggestionRow row = suggestions.findRow(suggestionId).orElseThrow(() -> notFound(suggestionId));

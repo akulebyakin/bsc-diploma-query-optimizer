@@ -5,6 +5,8 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -27,6 +29,7 @@ public record ProblemSummary(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long leadProblemId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) ProblemMeasure measure,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
                 schema = @Schema(minimum = "0")) List<Integer> activity) {
 
