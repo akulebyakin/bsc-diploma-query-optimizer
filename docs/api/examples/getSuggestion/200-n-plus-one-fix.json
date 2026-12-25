@@ -12,7 +12,7 @@
     "beforeMedianMs" : 89.75,
     "afterMedianMs" : 71.5,
     "lastVerificationId" : 1,
-    "lastTestedAt" : "2027-01-23T22:46:07.883686Z",
+    "lastTestedAt" : "2027-01-14T14:26:21.466339Z",
     "change" : "@BatchSize(size = 20) on Pet.visits",
     "diff" : "+@BatchSize(size = 20)\n-select v.pet_id,v.id,v.visit_date,v.description from visits v where v.pet_id=? order by v.visit_date\n+select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id = any (?) order by v1_0.visit_date\n+CREATE INDEX qopt_visits_pet_id_idx ON public.visits (pet_id);",
     "expectedEffect" : null,
@@ -21,13 +21,13 @@
     "history" : [ {
       "oldStatus" : null,
       "newStatus" : "UNVERIFIED",
-      "changedAt" : "2027-01-23T22:46:07.883686Z",
+      "changedAt" : "2027-01-14T14:26:21.466339Z",
       "changedBy" : "O. A.",
       "reason" : "test data"
     }, {
       "oldStatus" : "UNVERIFIED",
       "newStatus" : "VERIFIED",
-      "changedAt" : "2027-01-23T22:46:07.883686Z",
+      "changedAt" : "2027-01-14T14:26:21.466339Z",
       "changedBy" : "D. D.",
       "reason" : "test data"
     } ],

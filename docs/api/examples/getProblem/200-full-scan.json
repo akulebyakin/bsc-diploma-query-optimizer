@@ -11,7 +11,7 @@
     "calls" : 40,
     "shareOfTime" : 0.4802,
     "totalDurationMs" : 385.0,
-    "lastDetectedAt" : "2026-12-20T09:44:34.656948Z",
+    "lastDetectedAt" : "2026-12-20T07:08:02.191631Z",
     "leadProblemId" : 1,
     "activity" : [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
     "projectId" : 1,
@@ -37,7 +37,7 @@
       "beforeMedianMs" : 97.4,
       "afterMedianMs" : 11.75,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2027-01-23T22:46:07.883686Z",
+      "lastTestedAt" : "2027-01-23T17:34:01.326404Z",
       "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
       "diff" : "+CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops);",
       "expectedEffect" : null,
@@ -46,19 +46,19 @@
       "history" : [ {
         "oldStatus" : null,
         "newStatus" : "UNVERIFIED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-23T17:34:01.326404Z",
         "changedBy" : "O. A.",
         "reason" : "test data"
       }, {
         "oldStatus" : "UNVERIFIED",
         "newStatus" : "VERIFIED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-23T17:34:01.326404Z",
         "changedBy" : "D. D.",
         "reason" : "test data"
       }, {
         "oldStatus" : "VERIFIED",
         "newStatus" : "ACCEPTED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-23T17:34:01.326404Z",
         "changedBy" : "T. L.",
         "reason" : "verdict improves, CI below 1"
       } ],

@@ -2,20 +2,20 @@
   "summary" : "Verification read with two tools, answer asked in Russian (scripted test model of src/test, not a language model)",
   "value" : {
     "question" : {
-      "id" : "e95d8c65-cb30-437d-b718-519359992d77",
+      "id" : "89b5544b-232c-441d-b4ca-bb7e01dfad8c",
       "role" : "USER",
       "text" : "Interpret verification 2. Read it with get_verification_result and summarize_plan_change. Say what the verdict means, how large the change is (speedup and its confidence interval against the neutral zone), whether the variation of the runs was acceptable, and what changed in the execution plan. Say what the user can decide next.",
-      "createdAt" : "2026-12-25T23:23:43.028907130Z",
+      "createdAt" : "2026-12-03T15:11:06.943476205Z",
       "language" : "RU",
       "containsSql" : false,
       "changesData" : false,
       "template" : "INTERPRET_VERIFICATION"
     },
     "answer" : {
-      "id" : "7cee6725-ca6c-43c9-bb32-8f44270e4edc",
+      "id" : "a0acd477-541f-4f7c-ad39-32e1edd6f047",
       "role" : "ASSISTANT",
       "text" : "Scripted test answer (no language model): [RU] read get_verification_result, summarize_plan_change; first result has 406 characters.",
-      "createdAt" : "2026-12-25T23:23:43.118395609Z",
+      "createdAt" : "2026-12-03T15:11:07.018224721Z",
       "language" : "RU",
       "label" : "Generated, not tested",
       "sources" : {
@@ -25,8 +25,8 @@
         "fallbackUsed" : false,
         "inputTokens" : 440,
         "outputTokens" : 70,
-        "latencyMs" : 119,
-        "traceId" : "2c5b0d73a8c37d6c7bec1b71e6a0d38d"
+        "latencyMs" : 85,
+        "traceId" : "a632478840357be50f331b933c59bc79"
       },
       "containsSql" : false,
       "changesData" : false

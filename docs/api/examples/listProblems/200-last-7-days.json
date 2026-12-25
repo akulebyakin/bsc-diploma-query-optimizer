@@ -12,7 +12,7 @@
       "calls" : 360,
       "shareOfTime" : 0.8913,
       "totalDurationMs" : 79.2,
-      "lastDetectedAt" : "2026-12-20T09:44:34.656948Z",
+      "lastDetectedAt" : "2026-12-20T07:08:02.191631Z",
       "leadProblemId" : 3,
       "activity" : [ 360, 0, 0, 0, 0, 0, 0 ]
     }, {
@@ -26,7 +26,7 @@
       "calls" : 40,
       "shareOfTime" : 0.4802,
       "totalDurationMs" : 385.0,
-      "lastDetectedAt" : "2026-12-20T09:44:34.656948Z",
+      "lastDetectedAt" : "2026-12-20T07:08:02.191631Z",
       "leadProblemId" : 1,
       "activity" : [ 40, 0, 0, 0, 0, 0, 0 ]
     } ],
