@@ -49,7 +49,7 @@ Backend for frontend and roles in the platform database (A and A).
   required action "update password") and the platform row with roles; deactivating disables both.
 - First administrator: at start-up, if no active administrator exists, `qopt-api` creates one from
   `QOPT_ADMIN_USER` and `QOPT_ADMIN_PASSWORD` (Keycloak user with a temporary password, platform row with
-  `ADMINISTRATOR`).
+  `ADMINISTRATOR`; since ADR 0074 with all four roles).
 - Roles: enum `Role` and authority constants `Roles`; method security with the rules of UX specification 3.3.
 - Ingest keeps project keys (ADR 0007): the collector runs inside users' applications, where a Keycloak client per
   project would be a burden.

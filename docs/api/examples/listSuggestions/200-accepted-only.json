@@ -4,7 +4,7 @@
     "items" : [ {
       "id" : 2,
       "problemId" : 1,
-      "problemTitle" : "Full scan of owners",
+      "problemTitle" : "Full scan of owners by last_name",
       "kind" : "CREATE_INDEX",
       "status" : "ACCEPTED",
       "title" : "Index on owners(last_name) for prefix search",
@@ -13,7 +13,7 @@
       "beforeMedianMs" : 97.4,
       "afterMedianMs" : 11.75,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2027-01-14T14:26:21.466339Z",
+      "lastTestedAt" : "2027-01-23T17:34:01.326404Z",
       "problemIds" : [ 1 ]
     } ],
     "page" : {

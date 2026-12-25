@@ -63,7 +63,7 @@ class AdminBootstrapIT extends AbstractApiIT {
         assertThat(admin.queryForObject("SELECT idp_subject FROM user_account WHERE id = ?", UUID.class,
                 created.get())).isEqualTo(UUID.fromString(user.getId()));
         assertThat(admin.queryForList("SELECT role_code FROM user_role WHERE user_id = ?", String.class,
-                created.get())).containsExactly("ADMINISTRATOR");
+                created.get())).containsExactlyInAnyOrder("ADMINISTRATOR", "DBA", "DEVELOPER", "TECH_LEAD");
         assertThat(admin.queryForObject("SELECT is_active FROM user_account WHERE id = ?", Boolean.class,
                 created.get())).isTrue();
         // a second run finds the administrator and does nothing

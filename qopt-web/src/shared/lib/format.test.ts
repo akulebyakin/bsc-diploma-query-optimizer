@@ -17,7 +17,8 @@ describe('format helpers (spec examples)', () => {
     expect(formatCount(1840)).toBe('1,840');
     expect(formatShare(0.62)).toBe('62%');
     expect(formatMs(14.234)).toBe('14.2 ms');
-    expect(formatMs(0.456)).toBe('0.46 ms');
+    expect(formatMs(1.7)).toBe('1.70 ms');
+    expect(formatMs(0.113)).toBe('0.113 ms');
   });
 
   it('shows queries per request with at most one decimal', () => {
@@ -28,7 +29,8 @@ describe('format helpers (spec examples)', () => {
 
   it('names a speedup as faster and a slowdown as slower', () => {
     expect(formatSpeedup(4.58)).toBe('4.6x faster');
-    expect(formatSpeedup(1)).toBe('1.0x faster');
+    expect(formatSpeedup(1)).toBe('1.00x faster');
+    expect(formatSpeedup(0.96)).toBe('1.04x slower');
     expect(formatSpeedup(0.75)).toBe('1.3x slower');
   });
 

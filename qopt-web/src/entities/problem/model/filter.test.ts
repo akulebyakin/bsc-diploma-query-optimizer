@@ -20,6 +20,7 @@ const row = (p: Partial<ProblemSummary> & { id: number }): ProblemSummary => ({
   totalDurationMs: 10,
   lastDetectedAt: '2026-11-24T08:00:00Z',
   activity: [],
+  leadProblemId: p.id,
   ...p,
 });
 
@@ -90,6 +91,28 @@ describe('applyProblemFilters', () => {
     expect(ids(applyProblemFilters(rows, { ...defaultProblemFilters, sort: 'calls', order: 'asc' }))).toEqual(
       [3, 2, 1],
     );
+  });
+
+  it('puts a share that was not measured last in both directions (ADR 0074)', () => {
+    const some = [
+      row({ id: 1, shareOfTime: null }),
+      row({ id: 2, shareOfTime: 0.1 }),
+      row({ id: 3, shareOfTime: 0.5 }),
+    ];
+    expect(ids(applyProblemFilters(some, defaultProblemFilters))).toEqual([3, 2, 1]);
+    expect(ids(applyProblemFilters(some, { ...defaultProblemFilters, order: 'asc' }))).toEqual([2, 3, 1]);
+  });
+
+  it('keeps the other findings of a query under its lead finding (ADR 0074)', () => {
+    const some = [
+      row({ id: 1, shareOfTime: 0.7, leadProblemId: 3, type: 'FULL_SCAN' }),
+      row({ id: 2, shareOfTime: 0.75 }),
+      row({ id: 3, shareOfTime: 0.7, type: 'IN_MEMORY_PAGINATION' }),
+      row({ id: 4, shareOfTime: 0.72 }),
+    ];
+    expect(ids(applyProblemFilters(some, defaultProblemFilters))).toEqual([2, 4, 3, 1]);
+    // the lead is filtered out: the finding stands on its own
+    expect(ids(applyProblemFilters(some, { ...defaultProblemFilters, type: 'FULL_SCAN' }))).toEqual([1]);
   });
 
   it('does not change the input list', () => {

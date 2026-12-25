@@ -75,6 +75,32 @@ h1.title {
   color: var(--color-text-muted);
 }
 
+.numbers .unknown {
+  font: var(--type-body);
+  color: var(--color-text-secondary);
+}
+
+/* The other findings of the same query (ADR 0074). */
+.sameQuery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-8);
+  font: var(--type-caption);
+  color: var(--color-text-secondary);
+}
+
+.sameQuery ul {
+  flex: 1 1 12rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.cause {
+  font-weight: 600;
+}
+
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));

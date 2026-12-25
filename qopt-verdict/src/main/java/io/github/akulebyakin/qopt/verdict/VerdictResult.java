@@ -12,7 +12,7 @@ package io.github.akulebyakin.qopt.verdict;
  * @param speedup       {@code 1 / R} (KPI2)
  * @param baselineCv    sample standard deviation of the raw before times divided by their arithmetic mean
  * @param verdict       outcome of the rule
- * @param harmful       {@code ciLower > harmfulThreshold} (KPI3), independent of the CV gate
+ * @param harmful       {@code ciLower > harmfulThreshold} (KPI3); true for every {@code DEGRADES} with the default settings
  * @param bootstrap     BCa sensitivity interval of the ratio of arithmetic means
  * @param config        parameters used
  */

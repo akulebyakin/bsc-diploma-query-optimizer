@@ -2239,14 +2239,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   own texts for the password errors of the sign-up form. `check-realm.sh` had failed since ADR 0067 (the e-mail
   became the user name); fixed, 86/86 passed.
 - Files: `deploy/keycloak/`, `scripts/`, `qopt-api` (`AddUserRequest`), `qopt-web` (add user), `docs/`.
-- Production: the realm policy was changed in the admin console. The new texts did not appear after the deployment,
-  because Compose kept the old Keycloak container; label `qopt.theme-version` in `deploy/compose.prod.yml` recreates it.
+- Production: the realm policy was changed in the admin console. The new texts are not shown there: the Coolify
+  resource is still pinned to `b49f7d8` (entry of 2026-12-07), so no later change in `deploy/` reaches the server. The
+  label `qopt.theme-version` of pull request 356 rested on a wrong guess (an old container) and has no effect.
+- Open question: set the resource back to `HEAD`? The owner decides.
 
 ## 2026-12-24 - coding role (project members)
 - Done: a project is visible only to its owner, members and administrators, in the list, every API path, agent keys and
   the assistant (ADR 0073). Every role registers projects; the owner manages members and the key. The demo account stays
   a member of the demo projects.
-- Files: `V32__project_members.sql`, `qopt-api/.../project/`, `qopt-web/src/pages/settings/MembersPage.tsx`,
+- Files: `V33__project_members.sql`, `qopt-api/.../project/`, `qopt-web/src/pages/settings/MembersPage.tsx`,
   `docs/api/`, `docs/database/`, `docs/ux/ux-specification.md`.
 - Next: after the deployment add members to projects of other accounts; decide on e-mail verification at sign-up.
 
@@ -2271,3 +2273,31 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   answers per task added to the answers page, kit points to the demo. Participant report is a Google Doc (six tasks).
 - Files: `docs/ux/usability/{tester-guide.md,img/first-sign-in.png,petclinic-demo-answers.md,session-kit.md}`, `LOG.md`.
 - Next: owner runs the sessions; then section 9.7.
+
+## 2026-12-24 — Trial run of the usability test (Claude, not a participant)
+
+- Done: participant report moved to a Google Form (PR 362). Claude ran the whole test once on a fresh
+  petclinic-qopt-demo: start to `Ready` 2 min 46 s (images already built), sign-up of a new account works,
+  tasks 1–6 completed. Answer for task 2 now names the frame the UI shows. Trial answer is in the form's sheet,
+  marked as not a participant; it is not used in section 9.7.
+- Found: sign-up password needs 12 characters with no hint before typing; share of time is 100 % on 9 rows;
+  "0.8× faster" for a slower, rejected fix in Verified fixes; Inconclusive when the whole range is below 1x.
+- Files: `docs/ux/usability/{petclinic-demo-answers.md,session-kit.md}`, `LOG.md`.
+- Next: owner runs the 5 sessions; then section 9.7.
+
+## 2026-12-25 - coding role (MCP report for the work account)
+- Done: MCP tool `get_report` (statistics and every open problem with place in code and fix, in one call) and
+  `scripts/local/qopt-local.sh mcp` (local agent key + `claude mcp add` command). ADR 0080. Fixes #388.
+- Files: `qopt-api/.../agent/service/{AgentConfiguration,McpServer,tool/GetReportTool}.java`, `AgentMcpIT`,
+  `scripts/local/qopt-local.sh`, `docs/agents/README.md`, `docs/run-locally.md`, `docs/decisions/0080-*.md`.
+- Next: owner tries it on the work project; report fixes of #366-#387 flow into the tool.
+
+## 2026-12-25 - coding role (findings of the system test on a private service)
+- Done: 22 defects of the owner's system test recorded (#366-#387, DEF-27 to DEF-48) and fixed (#390). ADR 0074: verdict from
+  the interval against the neutral zone, unknown share, evidence of mapping checks, replay on the version of the copy,
+  time of one request, first administrator with all roles. Migration V32.
+- Evaluation: the new rule on the saved runs keeps accepted suggestions, median speedup and harmful share; same verdict
+  on repeat 20/20 (19/20 before).
+- Known: cause of one failed first sign-in not found; lazy loads outside a transaction not listed.
+- Files: `qopt-{worker,verdict,replay,api,migrate,web}`, `docs/decisions/0074-*.md`, `docs/testing/qa/06-defect-log.md`.
+- Next: repeat the test on the private service; rerun Experiment 1.

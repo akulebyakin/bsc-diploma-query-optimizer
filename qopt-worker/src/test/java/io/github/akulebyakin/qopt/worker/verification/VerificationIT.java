@@ -128,10 +128,11 @@ class VerificationIT extends AbstractVerificationIT {
                 synthesis.at("/arrayElements").asInt())).containsExactly(result.evidence().synthesis().rowLimit(),
                 result.evidence().synthesis().rowOffset(), result.evidence().synthesis().arrayElements());
 
-        // medians from v_verification_summary (V11): measured runs only, percentile_cont(0.5)
+        // medians from v_verification_summary (V11): measured runs only, percentile_cont(0.5), per request (V32)
+        int requestsPerRun = result.evidence().repetitions();
         VerificationRepository.Summary summary = requests().summary(id).orElseThrow();
-        assertThat(summary.beforeMedianNanos()).isEqualTo(median(result.wallNanos(Variant.BEFORE)));
-        assertThat(summary.afterMedianNanos()).isEqualTo(median(result.wallNanos(Variant.AFTER)));
+        assertThat(summary.beforeMedianNanos()).isEqualTo(median(result.wallNanos(Variant.BEFORE)) / requestsPerRun);
+        assertThat(summary.afterMedianNanos()).isEqualTo(median(result.wallNanos(Variant.AFTER)) / requestsPerRun);
     }
 
     @Test

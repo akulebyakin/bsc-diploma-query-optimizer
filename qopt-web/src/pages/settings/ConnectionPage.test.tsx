@@ -32,10 +32,10 @@ describe('ConnectionPage (SCR-04, SC1.5-SC1.7)', () => {
     expect(maven).toHaveTextContent('qopt-spring-boot4-starter');
   });
 
-  it('says "No data" with the time of the last contact when the application went quiet', async () => {
+  it('says "Not connected" with the time of the last contact when the application went quiet', async () => {
     renderApp('/projects/2/settings/connection', { as: 'developer@example.org' });
     const status = await screen.findByRole('region', { name: 'Status' });
-    expect(await within(status).findByText('No data')).toBeInTheDocument();
+    expect(await within(status).findByText('Not connected')).toBeInTheDocument();
     expect(status).toHaveTextContent('Last contact3 h ago');
     await userEvent.setup().click(within(status).getByRole('button', { name: 'About this state' }));
     expect(within(status).getByText(CONNECTION.SILENT.hint)).toBeInTheDocument();

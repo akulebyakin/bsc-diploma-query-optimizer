@@ -53,6 +53,8 @@ public final class ScenarioResults {
         evidence.put("snapshotSha256", e.snapshot().snapshotSha256());
         evidence.put("image", e.snapshot().imageReference());
         evidence.put("serverVersion", e.snapshot().serverVersion());
+        evidence.put("dumpedFrom", e.snapshot().dumpedFrom());
+        evidence.put("emptyQueryNanos", e.emptyQueryNanos());
         evidence.put("measurement", e.measurement());
         evidence.put("synthesis", e.synthesis());
         evidence.put("repetitionsPerRun", e.repetitions());

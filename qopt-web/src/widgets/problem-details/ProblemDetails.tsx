@@ -1,7 +1,9 @@
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
 import { AskAssistantButton, type AssistantRequest } from '@/features/ask-assistant';
+import { Link } from 'react-router';
 import type { ProblemDetail } from '@/shared/api';
 import { I } from '@/shared/config/messages';
+import { paths } from '@/shared/config/routes';
 import { formatCount, formatShare } from '@/shared/lib/format';
 import { Banner, CodeBlock } from '@/shared/ui';
 import { RequestStrip } from './RequestStrip';
@@ -29,6 +31,9 @@ interface Props {
 /** The check's advice (ADR 0050): what to change, shown above the query. */
 const advice = (p: ProblemDetail) => p.facts.find((f) => f.name === 'advice')?.value;
 
+/** Checks of a setting or of the schema: no query causes them, so none is shown (issue 18 of the system test). */
+const WITHOUT_QUERY: ProblemDetail['type'][] = ['OPEN_SESSION_IN_VIEW', 'DUPLICATE_INDEX'];
+
 /** SCR-06 content: the same blocks and order in the pane and on the full page. */
 export function ProblemDetails({
   problem: p,
@@ -43,6 +48,7 @@ export function ProblemDetails({
   const Title = headingLevel === 1 ? 'h1' : 'h2';
   // Sections are one level below the title, cards two (no skipped levels, WCAG 1.3.1).
   const Section = headingLevel === 1 ? 'h2' : 'h3';
+  const hasQuery = !WITHOUT_QUERY.includes(p.type);
   return (
     <div className={split ? styles.split : styles.details}>
       <div className={split ? styles.details : styles.contents}>
@@ -83,14 +89,20 @@ export function ProblemDetails({
                 <dd>{formatCount(p.fullScan.tableRows)}</dd>
               </div>
               <div>
-                <dt>rows returned</dt>
+                <dt>estimated rows</dt>
                 <dd>{formatCount(p.fullScan.planRows)}</dd>
               </div>
             </>
           ) : null}
           <div>
             <dt>of time</dt>
-            <dd>{formatShare(p.shareOfTime)}</dd>
+            <dd>
+              {p.shareOfTime === null ? (
+                <span className={styles.unknown}>Not measured</span>
+              ) : (
+                formatShare(p.shareOfTime)
+              )}
+            </dd>
           </div>
           {p.fullScan ? null : (
             <div>
@@ -99,6 +111,20 @@ export function ProblemDetails({
             </div>
           )}
         </dl>
+
+        {p.sameQuery.length > 0 ? (
+          <div className={styles.sameQuery}>
+            <span>Same query:</span>
+            <ul>
+              {p.sameQuery.map((other) => (
+                <li key={other.id}>
+                  <Link to={paths.problem(projectId, other.id)}>{other.title}</Link>
+                  {other.likelyCause ? <span className={styles.cause}> likely cause</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {p.nPlusOne && p.nPlusOne.sequence.length > 0 ? (
           <RequestStrip sequence={p.nPlusOne.sequence} />
@@ -131,20 +157,24 @@ export function ProblemDetails({
         {advice(p) ? <Banner tone="info">{advice(p)}</Banner> : null}
         {p.trace ? <TraceCompare trace={p.trace} headingLevel={headingLevel === 1 ? 2 : 3} /> : null}
 
-        <div className={styles.code}>
-          <CodeBlock label={p.nPlusOne ? 'Repeated query' : 'Query'} code={p.query} highlight hideLabel />
-          {p.callPath.length > 0 ? (
-            <CodeBlock
-              label="Place in code"
-              className={styles.callPath}
-              code={p.callPath
-                .map((frame, i) => `${i === 0 ? '' : `${'  '.repeat(i - 1)}└ `}${frame}`)
-                .join('\n')}
-              highlight
-              hideLabel
-            />
-          ) : null}
-        </div>
+        {hasQuery || p.callPath.length > 0 ? (
+          <div className={styles.code}>
+            {hasQuery ? (
+              <CodeBlock label={p.nPlusOne ? 'Repeated query' : 'Query'} code={p.query} highlight hideLabel />
+            ) : null}
+            {p.callPath.length > 0 ? (
+              <CodeBlock
+                label="Place in code"
+                className={styles.callPath}
+                code={p.callPath
+                  .map((frame, i) => `${i === 0 ? '' : `${'  '.repeat(i - 1)}└ `}${frame}`)
+                  .join('\n')}
+                highlight
+                hideLabel
+              />
+            ) : null}
+          </div>
+        ) : null}
 
         {p.fullScan?.plan ? (
           <details className={styles.plan}>

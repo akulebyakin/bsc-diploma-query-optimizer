@@ -28,7 +28,9 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -40,6 +42,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class Verifier {
 
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
+    /** Share of an empty query in a measured statement from which the result carries a note (ADR 0074). */
+    private static final double LARGE_ROUND_TRIP = 0.25;
 
     private final SnapshotDatabase snapshot;
     private final MeasurementConfig measurement;
@@ -298,6 +302,7 @@ public final class Verifier {
             throw new ReplayRefusedException("workload failed on the snapshot: " + e.getMessage(), e);
         }
         check.check(beforeStats, afterStats);
+        long emptyQuery = before.emptyQueryNanos();
         Measurement m;
         try {
             m = MeasurementRunner.run(before, after, measurement);
@@ -324,12 +329,32 @@ public final class Verifier {
         VerdictResult result = VerdictCalculator.evaluate(m.millis(Variant.BEFORE), m.millis(Variant.AFTER), verdict);
         List<String> allNotes = new ArrayList<>(snapshot.evidence().notes());
         allNotes.addAll(m.notes());
+        roundTripNote(m, emptyQuery).ifPresent(allNotes::add);
         allNotes.addAll(notes);
         allNotes.addAll(planNotes);
         Evidence evidence = new Evidence(snapshot.evidence(), measurement, synthesis, m.repetitions(),
-                m.calibrationNanos(), m.order(), names[0], names[1], change, statements, beforeStats, afterStats,
+                m.calibrationNanos(), emptyQuery, m.order(), names[0], names[1], change, statements, beforeStats, afterStats,
                 beforePlans, afterPlans, allNotes, started, Instant.now());
         return new VerificationResult(kind, m.runs(), result, evidence);
+    }
+
+    /** Warns when the way to the database, which no change can shorten, is a large part of the faster variant. */
+    static Optional<String> roundTripNote(Measurement m, long emptyQueryNanos) {
+        double statement = Double.POSITIVE_INFINITY;
+        for (Variant v : Variant.values()) {
+            double[] perStatement = m.runs().stream().filter(r -> !r.warmup() && r.variant() == v)
+                    .filter(r -> r.sample().statements() > 0)
+                    .mapToDouble(r -> (double) (r.sample().wallNanos() - r.sample().waitedLatencyNanos())
+                            / r.sample().statements()).sorted().toArray();
+            if (perStatement.length > 0) {
+                statement = Math.min(statement, perStatement[perStatement.length / 2]);
+            }
+        }
+        if (Double.isInfinite(statement) || emptyQueryNanos < LARGE_ROUND_TRIP * statement) {
+            return Optional.empty();
+        }
+        return Optional.of(String.format(Locale.ROOT, "an empty query takes %.2f ms, a measured one %.2f ms: the way to"
+                + " the database hides a part of the difference", emptyQueryNanos / 1e6, statement / 1e6));
     }
 
     private static StatementEvidence evidenceOf(SynthesizedStatement s, FocusedStatement source) {

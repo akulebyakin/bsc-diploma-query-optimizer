@@ -26,9 +26,10 @@ class SuggestionSearchImpl implements SuggestionSearch {
              left join FullScanEvidenceEntity s
                     on s.id.problemId = o.problemId and s.id.analysisRunId = v.lastRunId
             """;
-    private static final String SELECT_LIST = "select new " + SuggestionRow.class.getName() + "(o, v.statementSql, s.tableName)"
+    private static final String PROBLEM_FACTS = "(%s, v.statementSql, s.tableName, s.scanFilter, v.subject)";
+    private static final String SELECT_LIST = "select new " + SuggestionRow.class.getName() + PROBLEM_FACTS.formatted("o")
             + " from RecommendationOverviewView o" + PROBLEM_JOINS;
-    private static final String SELECT_DETAIL = "select new " + SuggestionRow.class.getName() + "(o, r, v.statementSql, s.tableName)"
+    private static final String SELECT_DETAIL = "select new " + SuggestionRow.class.getName() + PROBLEM_FACTS.formatted("o, r")
             + " from RecommendationOverviewView o join RecommendationEntity r on r.id = o.recommendationId"
             + PROBLEM_JOINS;
 

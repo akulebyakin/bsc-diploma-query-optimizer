@@ -314,7 +314,7 @@ CREATE TABLE problem_detection (
     project_id             bigint           NOT NULL,
     calls                  bigint           NOT NULL CHECK (calls >= 1),
     total_duration_ns      bigint           NOT NULL CHECK (total_duration_ns >= 0),
-    share_of_endpoint_time double precision NOT NULL CHECK (share_of_endpoint_time BETWEEN 0 AND 1),
+    share_of_endpoint_time double precision CHECK (share_of_endpoint_time BETWEEN 0 AND 1),
     PRIMARY KEY (problem_id, analysis_run_id),
     CONSTRAINT problem_detection_problem_fk FOREIGN KEY (problem_id, project_id)
         REFERENCES problem (id, project_id) ON DELETE CASCADE,
@@ -323,6 +323,8 @@ CREATE TABLE problem_detection (
 );
 CREATE INDEX problem_detection_run_idx ON problem_detection (analysis_run_id);
 COMMENT ON TABLE problem_detection IS 'Many-to-many link between problems and the analysis runs that found them, with measured load';
+COMMENT ON COLUMN problem_detection.share_of_endpoint_time IS
+    'Share of the endpoint''s database time, 0..1 (US2.4); NULL = not measured';
 
 CREATE TABLE n_plus_one_evidence (
     problem_id            bigint           NOT NULL,
@@ -712,7 +714,7 @@ CREATE INDEX agent_key_project_idx ON agent_key (project_id);
 COMMENT ON TABLE agent_key IS
     'Personal key of an AI agent for the MCP endpoint (ADR 0063): one user, one project, READ or VERIFY';
 COMMENT ON COLUMN agent_key.key_sha256 IS 'SHA-256 digest of the key; the key itself is shown once and never stored';
--- Members of a project besides its owner (V32, ADR 0073)
+-- Members of a project besides its owner (V33, ADR 0073)
 CREATE TABLE project_member (
     project_id       bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
     user_id          bigint      NOT NULL REFERENCES user_account (id) ON DELETE CASCADE,

@@ -15,6 +15,7 @@ import java.util.Optional;
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.testsupport.SnapshotFolder;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+import io.github.akulebyakin.qopt.replay.snapshot.DumpHeader;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,6 +39,20 @@ class DumpFileTest {
         assertThat(file.sizeBytes()).isEqualTo(content.length);
         assertThat(file.sha256()).isEqualTo(HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(content)));
+    }
+
+    /** DEF-48 (#387): the folder's dumps are listed, so nobody has to type an exact file name. */
+    @Test
+    void dumpsOfTheFolderAreListedNewestFirst() throws Exception {
+        Path old = Files.write(folder.resolve("old.dump"), SnapshotFolder.header("17.6"));
+        Files.setLastModifiedTime(old, java.nio.file.attribute.FileTime.fromMillis(1_000));
+        Files.write(folder.resolve("new.dump"), SnapshotFolder.header("18.0"));
+        Files.writeString(folder.resolve("notes.txt"), "not a dump");
+        Files.createSymbolicLink(folder.resolve("link.dump"), old);
+
+        assertThat(DumpFile.names(Optional.of(folder))).containsExactly("new.dump", "old.dump");
+        assertThat(DumpFile.names(Optional.empty())).isEmpty();
+        assertThat(DumpFile.names(Optional.of(folder.resolve("missing")))).isEmpty();
     }
 
     @Test

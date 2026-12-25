@@ -7,7 +7,7 @@ Packages below are under `org.springframework.samples.petclinic`.
 
 | Problem type | Page | Place in code | Cause |
 |---|---|---|---|
-| `N_PLUS_ONE` | `GET /owners` | `owner/OwnerController.processFindForm`, `owner/Pet.visits` | `EAGER`, one query per pet |
+| `N_PLUS_ONE` | `GET /owners` | `owner/OwnerController.processFindForm` (UI frame: `findPaginatedForOwnersLastName`), `owner/Pet.visits` | `EAGER`, one query per pet |
 | `N_PLUS_ONE` | `GET /reports/pets-per-owner` | `reports/ReportController.petsPerOwner` | a count per owner in a loop |
 | `CHATTY_REQUEST` | `GET /reports/pets-per-owner`, both imports | `reports/ReportController` | 20 or more queries per request |
 | `FULL_SCAN` | `GET /reports/owners-by-phone` | `reports/ReportRepository.ownersByTelephone` | no index on `owners.telephone` |
@@ -30,7 +30,7 @@ Tasks: the participant's report (Google Doc) and [`tester-guide.md`](tester-guid
 | Task | Success when |
 |---|---|
 | 1 Connection | Opens Project settings, Connection; names the dependency and the settings of SCR-04 |
-| 2 Slow code | Names `OwnerController.processFindForm` and `Pet.visits` (N+1 on `GET /owners`) |
+| 2 Slow code | Names the N+1 on `GET /owners`: the UI shows `OwnerController.findPaginatedForOwnersLastName():146` (called from `processFindForm`) and `pets -> visits.pet_id` (`Pet.visits`). Sorted by share of time, Page count and Full scan (36 %) rank above the N+1 (28 %): naming either of those is a partial answer |
 | 3 Verification | Verification of "Load `Pet.visits` in batches" started with 20 runs |
 | 4 Result | Own verification: Improves and how certain; `visits.visit_date`: Inconclusive, no conclusion (verdicts can differ per computer: read the screen) |
 | 5 Decision | Accepts the `owners.telephone` index; does not accept `visits.visit_date` and explains why |

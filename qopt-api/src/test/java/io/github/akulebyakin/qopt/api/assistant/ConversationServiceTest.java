@@ -98,12 +98,12 @@ class ConversationServiceTest {
         when(currentUser.id()).thenReturn(Optional.of(USER));
         when(access.mayOpen(PROJECT)).thenReturn(true);
         ProblemItem item = new ProblemItem(7, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Full scan of owners",
-                "s", "GET /owners", "OwnerController.find()", 40, 0.8, 1200, NOW, List.of());
+                "s", "GET /owners", "OwnerController.find()", 40, 0.8, 1200, NOW, 7, List.of());
         when(problems.getProblem(7)).thenReturn(new ProblemDetails(item, PROJECT, SQL, true,
                 List.of("OwnerController.find()"), null,
                 new ProblemDetails.FullScanFacts("owners", 10000, 120, "(last_name ~~ ?)", null)));
         ProblemItem foreign = new ProblemItem(9, ProblemType.FULL_SCAN, ProblemStatus.OPEN, "Full scan of orders",
-                "s", null, null, 1, 0.1, 1, NOW, List.of());
+                "s", null, null, 1, null, 1, NOW, 9, List.of());
         when(problems.getProblem(9)).thenReturn(new ProblemDetails(foreign, OTHER_PROJECT, "select 1", true,
                 List.of(), null, null));
         when(problems.listProblems(anyLong(), any())).thenReturn(new ProblemPage(List.of(item), true, false, 0, 5, 1,
@@ -423,6 +423,26 @@ class ConversationServiceTest {
         assertThat(primary.offeredTools().get(0)).hasSize(2);
         assertThat(primary.offeredTools().get(1)).isEmpty();
         assertThat(answer.text()).contains("tool rounds are used up");
+    }
+
+    @Test
+    void theLastRoundAsksForTheAnswerAndTheRequestIsNotStored() {
+        properties = properties(true, 2, 10);
+        // like Gemini in production: calls a tool until it is told that there are no more
+        primary = new ScriptedLlmClient("primary-model", messages ->
+                ConversationService.LAST_ROUND.equals(messages.getLast().content())
+                        ? new Completion("primary-model", "from the data read", List.of(), 1, 1)
+                        : new Completion("primary-model", null, List.of(new ToolCall("c", "list_problems", "{}")), 1,
+                                1));
+        ConversationService service = service();
+        String id = service.create(PROJECT, null).id();
+        AssistantViews.Message answer = service.send(id, text("explain")).answer();
+        assertThat(answer.text()).isEqualTo("from the data read");
+        assertThat(answer.sources().fallbackUsed()).isFalse();
+        assertThat(fallback.requests()).isEmpty();
+        assertThat(primary.requests().get(0)).noneMatch(m -> ConversationService.LAST_ROUND.equals(m.content()));
+        assertThat(service.get(id).messages()).extracting(AssistantViews.Message::text)
+                .containsExactly("explain", "from the data read");
     }
 
     @Test

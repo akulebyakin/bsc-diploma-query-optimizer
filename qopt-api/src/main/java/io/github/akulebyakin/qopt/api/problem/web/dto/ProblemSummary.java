@@ -22,10 +22,11 @@ public record ProblemSummary(
         @Schema(types = {"string", "null"}, description = "e.g. OwnerController.processFindForm()")
         String placeInCode,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long calls,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0", maximum = "1")
-        double shareOfTime,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, types = {"number", "null"}, minimum = "0", maximum = "1")
+        Double shareOfTime,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDurationMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastDetectedAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long leadProblemId,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED),
                 schema = @Schema(minimum = "0")) List<Integer> activity) {
 

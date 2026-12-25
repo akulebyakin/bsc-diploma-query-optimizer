@@ -51,7 +51,7 @@ describe('App routing and guards (UX spec 3.3, 3.4)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Query Optimizer' })).toBeInTheDocument();
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(ERR.ERR02);
-    // The page focuses it in an effect, which may run just after the alert appears.
+    // the focus moves in an effect after the page is shown, so a busy machine can be a moment late
     await waitFor(() => expect(alert).toHaveFocus());
     const params = new URLSearchParams(window.location.search);
     expect(params.get('error')).toBe('ACCOUNT_DEACTIVATED');

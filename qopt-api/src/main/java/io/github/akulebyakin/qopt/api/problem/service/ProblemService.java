@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.api.problem.service;
 
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -103,7 +104,30 @@ public class ProblemService {
                         m.endpointStatements(), m.maxBatchSize()))
                 .toList());
         return new ProblemDetails(summary, view.getProjectId(), view.getStatementSql(),
-                ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts, trace);
+                ProblemTexts.isReadQuery(view.getStatementSql()), callPath, nPlusOne, fullScan, facts, trace,
+                sameQuery(view));
+    }
+
+    /** The other findings of the problem's query, the likely cause first. */
+    private List<ProblemDetails.RelatedProblem> sameQuery(ProblemListView view) {
+        if (view.getEndpoint() == null) {
+            return List.of();
+        }
+        long lead = view.getLeadProblemId();
+        return problems.findSameQuery(lead).stream()
+                .filter(r -> !r.problem().getProblemId().equals(view.getProblemId()))
+                .map(r -> new ProblemDetails.RelatedProblem(r.problem().getProblemId(), r.problem().getType(),
+                        title(r), r.problem().getProblemId() == lead))
+                .sorted(Comparator.comparing(r -> !r.likelyCause()))
+                .toList();
+    }
+
+    private static String title(ProblemRow row) {
+        ProblemListView view = row.problem();
+        FullScanEvidenceEntity fullScan = row.fullScan();
+        return ProblemTexts.title(view.getType(), view.getStatementSql(), new ProblemTexts.Evidence(
+                fullScan == null ? null : fullScan.getTableName(), fullScan == null ? null : fullScan.getScanFilter(),
+                view.getSubject()));
     }
 
     private static ProblemDetails.NPlusOneFacts nPlusOne(NPlusOneEvidenceEntity evidence, RequestSample sample) {
@@ -118,15 +142,14 @@ public class ProblemService {
         ProblemListView view = row.problem();
         NPlusOneEvidenceEntity nPlusOne = row.nPlusOne();
         FullScanEvidenceEntity fullScan = row.fullScan();
-        String scannedTable = fullScan == null ? null : fullScan.getTableName();
         return new ProblemItem(view.getProblemId(), view.getType(), view.getStatus(),
-                ProblemTexts.title(view.getType(), view.getStatementSql(), scannedTable),
+                title(row),
                 ProblemTexts.summary(view.getType(), nPlusOne == null ? null : nPlusOne.getRepeatMax(),
                         fullScan == null ? null : fullScan.getTableRows()),
                 view.getEndpoint(), ProblemTexts.placeInCode(view.getClassName(), view.getMethodName()),
                 view.getCalls() == null ? 0 : view.getCalls(),
-                view.getShareOfEndpointTime() == null ? 0 : view.getShareOfEndpointTime(),
+                view.getShareOfEndpointTime(),
                 view.getTotalDurationNs() == null ? 0 : view.getTotalDurationNs() / NANOS_PER_MILLI,
-                view.getLastDetectedAt(), activity);
+                view.getLastDetectedAt(), view.getLeadProblemId(), activity);
     }
 }

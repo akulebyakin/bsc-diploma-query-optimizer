@@ -90,6 +90,32 @@ class OpenAiCompatibleClientTest {
     }
 
     @Test
+    void doesNotSendTheExtraContentOfAnotherProvider() {
+        responseBody = """
+                {"choices":[{"message":{"role":"assistant","content":"ok"}}]}""";
+        client(Duration.ofSeconds(5), null).complete(List.of(ChatMessage.user("hi"), ChatMessage.toolCalls(null,
+                List.of(new ToolCall("c1", "get_problem", "{}", "{\"google\":{\"thought_signature\":\"sig-1\"}}",
+                        "https://other.example/v1/chat/completions"))), ChatMessage.toolResult("c1", "{}")), List.of());
+
+        JsonNode sent = JSON.readTree(requestBody.get()).path("messages").path(1).path("tool_calls").path(0);
+        assertThat(sent.has("extra_content")).isFalse();
+        assertThat(sent.path("id").asString()).isEqualTo("c1");
+    }
+
+    @Test
+    void sendsAnInvalidToolNameOfAnotherProviderInAFormEveryProviderAccepts() {
+        responseBody = """
+                {"choices":[{"message":{"role":"assistant","content":"ok"}}]}""";
+        // the name Gemini called in production; OpenAI answered the history with HTTP 400
+        client(Duration.ofSeconds(5), null).complete(List.of(ChatMessage.user("hi"), ChatMessage.toolCalls(null,
+                List.of(new ToolCall("c1", "get_verification_ret:", "{}", "{\"google\":{}}",
+                        "https://other.example/v1/chat/completions"))), ChatMessage.toolResult("c1", "{}")), List.of());
+
+        assertThat(JSON.readTree(requestBody.get()).path("messages").path(1).path("tool_calls").path(0)
+                .path("function").path("name").asString()).isEqualTo("get_verification_ret_");
+    }
+
+    @Test
     void sendsNoExtraContentForAToolCallWithoutOne() {
         responseBody = """
                 {"choices":[{"message":{"role":"assistant","content":"ok"}}]}""";
@@ -158,6 +184,9 @@ class OpenAiCompatibleClientTest {
         status = 200;
         responseBody = "{\"choices\":[]}";
         assertKind(LlmException.Kind.INVALID_RESPONSE);
+        responseBody = "{\"choices\":[{\"finish_reason\":\"malformed_function_call\",\"message\":{}}]}";
+        assertThatThrownBy(() -> client(Duration.ofSeconds(5), null).complete(List.of(ChatMessage.user("q")),
+                List.of())).hasMessageContaining("finish_reason=malformed_function_call");
         responseBody = "<html>";
         assertKind(LlmException.Kind.INVALID_RESPONSE);
     }

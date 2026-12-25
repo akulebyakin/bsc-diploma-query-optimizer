@@ -12,6 +12,7 @@ import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemDetail;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemFact;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemList;
 import io.github.akulebyakin.qopt.api.problem.web.dto.ProblemSummary;
+import io.github.akulebyakin.qopt.api.problem.web.dto.RelatedProblem;
 import io.github.akulebyakin.qopt.api.problem.web.dto.TraceComparison;
 import io.github.akulebyakin.qopt.api.problem.web.dto.TraceMeasure;
 import io.github.akulebyakin.qopt.api.suggestion.web.dto.Suggestion;
@@ -31,7 +32,7 @@ final class ProblemMapper {
     static ProblemSummary toSummary(ProblemItem item) {
         return new ProblemSummary(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
                 item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
-                item.activity());
+                item.leadProblemId(), item.activity());
     }
 
     /** The problem with the suggestions the suggestion feature mapped. */
@@ -39,11 +40,12 @@ final class ProblemMapper {
         ProblemItem item = details.summary();
         return new ProblemDetail(item.id(), item.type(), item.status(), item.title(), item.summary(), item.endpoint(),
                 item.placeInCode(), item.calls(), item.shareOfTime(), item.totalDurationMs(), item.lastDetectedAt(),
-                item.activity(), details.projectId(), details.query(), details.readQuery(), details.callPath(),
+                item.leadProblemId(), item.activity(), details.projectId(), details.query(), details.readQuery(), details.callPath(),
                 toEvidence(details.nPlusOne()), toEvidence(details.fullScan()),
                 details.facts().stream().map(f -> new ProblemFact(f.name(), f.label(), f.value(), f.unit())).toList(),
                 suggestions,
-                noSuggestionReason(details, suggestions), toTrace(details.trace()));
+                noSuggestionReason(details, suggestions), details.sameQuery().stream()
+                        .map(r -> new RelatedProblem(r.id(), r.type(), r.title(), r.likelyCause())).toList(), toTrace(details.trace()));
     }
 
     static TraceComparison toTrace(ProblemDetails.Trace trace) {

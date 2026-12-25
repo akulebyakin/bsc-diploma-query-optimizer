@@ -851,6 +851,8 @@ export const handlers = [
           shareOfTime,
           totalDurationMs,
           lastDetectedAt,
+          // The demo has one finding per query.
+          leadProblemId: id,
           activity: activityOf(id, calls * (BUCKETS[period] === 24 ? 1 : BUCKETS[period]), BUCKETS[period]),
         }),
       );
@@ -880,6 +882,8 @@ export const handlers = [
     const detail: ProblemDetail = {
       ...p,
       facts: p.facts ?? [],
+      leadProblemId: p.id,
+      sameQuery: [],
       suggestions,
       activity: activityOf(p.id, p.calls, 24),
     };
@@ -1217,7 +1221,17 @@ export const handlers = [
     const g = requireUser();
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
-    return HttpResponse.json({ items: db.snapshots[Number(params.projectId)] ?? [], folderConfigured: true });
+    const items = db.snapshots[Number(params.projectId)] ?? [];
+    // Files not added yet; the API sends them only to a user who may add one.
+    const folder = ['petclinic-copy.dump', 'visits-copy.dump'].filter(
+      (name) => !items.some((s) => s.fileName === name),
+    );
+    const files = g.user.roles.includes('DBA') ? folder : [];
+    return HttpResponse.json({
+      items,
+      folderConfigured: true,
+      files,
+    });
   }),
   http.post(api('/projects/:projectId/snapshots'), async ({ params, request }) => {
     await latency();

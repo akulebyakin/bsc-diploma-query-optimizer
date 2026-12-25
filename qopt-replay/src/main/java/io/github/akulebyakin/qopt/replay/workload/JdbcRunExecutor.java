@@ -5,7 +5,9 @@ import io.github.akulebyakin.qopt.replay.measure.RunExecutor;
 import io.github.akulebyakin.qopt.replay.measure.RunSample;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -16,6 +18,8 @@ import java.util.List;
  * time covers the workload repetitions only, not the rollback.
  */
 public final class JdbcRunExecutor implements RunExecutor {
+
+    private static final int EMPTY_QUERIES = 201;
 
     private final Connection connection;
     private final Workload workload;
@@ -51,6 +55,22 @@ public final class JdbcRunExecutor implements RunExecutor {
     /** {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} of the workload's statements, rolled back (ADR 0044). */
     public List<Workload.Plan> explain() throws SQLException {
         return inRolledBackTransaction(() -> workload.explain(connection));
+    }
+
+    /** Median time of a query that does nothing: the part of every statement that no change can remove (ADR 0074). */
+    public long emptyQueryNanos() throws SQLException {
+        return inRolledBackTransaction(() -> {
+            long[] nanos = new long[EMPTY_QUERIES];
+            try (PreparedStatement ps = connection.prepareStatement("select 1")) {
+                for (int i = 0; i < nanos.length; i++) {
+                    long start = System.nanoTime();
+                    ps.execute();
+                    nanos[i] = System.nanoTime() - start;
+                }
+            }
+            Arrays.sort(nanos);
+            return nanos[nanos.length / 2];
+        });
     }
 
     private interface SqlWork<T> {

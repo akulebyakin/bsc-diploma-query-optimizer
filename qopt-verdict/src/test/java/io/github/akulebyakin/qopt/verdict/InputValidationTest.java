@@ -71,11 +71,9 @@ class InputValidationTest {
     @Test
     void ruleRejectsNonFiniteValues() {
         VerdictConfig c = VerdictConfig.defaults();
-        assertThatThrownBy(() -> VerdictCalculator.decide(Double.NaN, 0.4, 0.5, c))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("baselineCv");
-        assertThatThrownBy(() -> VerdictCalculator.decide(0.02, Double.NaN, 0.5, c))
+        assertThatThrownBy(() -> VerdictCalculator.decide(Double.NaN, 0.5, c))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ciLower");
-        assertThatThrownBy(() -> VerdictCalculator.decide(0.02, 0.4, Double.POSITIVE_INFINITY, c))
+        assertThatThrownBy(() -> VerdictCalculator.decide(0.4, Double.POSITIVE_INFINITY, c))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ciUpper");
         assertThatThrownBy(() -> VerdictCalculator.isHarmful(Double.NaN, c))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ciLower");

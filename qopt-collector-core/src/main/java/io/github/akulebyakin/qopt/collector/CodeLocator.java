@@ -1,8 +1,10 @@
 package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import java.lang.reflect.Modifier;
+import java.util.Iterator;
 import java.util.List;
-import java.util.Optional;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -12,12 +14,17 @@ import java.util.stream.Stream;
  * <p>Generated classes are skipped: Spring CGLIB proxies ({@code Foo$$SpringCGLIB$$0}), other {@code $$} classes
  * (Hibernate and ByteBuddy proxies, lambdas) and JDK dynamic proxies. The real method frame of a proxied bean follows
  * the proxy frame, so skipping the proxy yields the application method.
+ *
+ * <p>A repository base class shared by many repositories says nothing about the query, so the next application frame
+ * above it is taken when there is one (ADR 0074).
  */
 public final class CodeLocator {
 
     private static final String COLLECTOR_PACKAGE = CodeLocator.class.getPackageName() + ".";
 
-    private static final StackWalker WALKER = StackWalker.getInstance();
+    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    private static final String SPRING_DATA_BASE = "org.springframework.data.jpa.repository.support.SimpleJpaRepository";
 
     /** JDK dynamic proxy classes are named {@code $Proxy<n>}; user classes such as {@code Foo$ProxyHelper} are not. */
     private static final Pattern JDK_PROXY = Pattern.compile("(^|[.$])\\$Proxy\\d+$");
@@ -39,14 +46,43 @@ public final class CodeLocator {
             return null;
         }
         return WALKER.walk(frames -> locate(frames.map(
-                f -> new Frame(f.getClassName(), f.getMethodName(), f.getLineNumber()))));
+                f -> new Frame(f.getClassName(), f.getMethodName(), f.getLineNumber(),
+                        f.getDeclaringClass()))));
     }
 
-    /** Location of the first matching frame in {@code frames} (innermost first), or null. */
+    /**
+     * Location of the first matching frame in {@code frames} (innermost first) that is no shared repository base class;
+     * the shared one when no other frame matches; null without a matching frame.
+     */
     CodeLocation locate(Stream<Frame> frames) {
-        Optional<Frame> first = frames.filter(this::isApplicationFrame).findFirst();
-        return first.map(f -> new CodeLocation(f.className(), f.methodName(), f.lineNumber() > 0 ? f.lineNumber() : -1))
-                .orElse(null);
+        Frame shared = null;
+        for (Iterator<Frame> it = frames.filter(this::isApplicationFrame).iterator(); it.hasNext();) {
+            Frame frame = it.next();
+            if (!isSharedRepository(frame.type())) {
+                return location(frame);
+            }
+            shared = shared == null ? frame : shared;
+        }
+        return shared == null ? null : location(shared);
+    }
+
+    private static CodeLocation location(Frame f) {
+        return new CodeLocation(f.className(), f.methodName(), f.lineNumber() > 0 ? f.lineNumber() : -1);
+    }
+
+    /** A Spring Data base class of the application ({@code repositoryBaseClass}) or an abstract repository or DAO. */
+    static boolean isSharedRepository(Class<?> type) {
+        if (type == null) {
+            return false;
+        }
+        for (Class<?> c = type.getSuperclass(); c != null; c = c.getSuperclass()) {
+            if (SPRING_DATA_BASE.equals(c.getName())) {
+                return true;
+            }
+        }
+        String name = type.getSimpleName();
+        return Modifier.isAbstract(type.getModifiers()) && !type.isInterface()
+                && (name.contains("Repository") || name.toLowerCase(Locale.ROOT).contains("dao"));
     }
 
     boolean isApplicationFrame(Frame frame) {
@@ -68,6 +104,10 @@ public final class CodeLocator {
     }
 
     /** One stack frame; separated from {@link StackWalker.StackFrame} so that tests can build stacks. */
-    record Frame(String className, String methodName, int lineNumber) {
+    record Frame(String className, String methodName, int lineNumber, Class<?> type) {
+
+        Frame(String className, String methodName, int lineNumber) {
+            this(className, methodName, lineNumber, null);
+        }
     }
 }

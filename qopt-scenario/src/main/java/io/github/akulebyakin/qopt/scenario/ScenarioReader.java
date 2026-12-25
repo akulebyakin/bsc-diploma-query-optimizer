@@ -111,7 +111,7 @@ public final class ScenarioReader {
 
         ContainerSettings c0 = ContainerSettings.defaults();
         JsonNode c = root.path("container");
-        ContainerSettings container = new ContainerSettings(c.path("image").asText(c0.image()),
+        ContainerSettings container = new ContainerSettings(c.has("image") ? c.path("image").asText() : c0.image(),
                 c.path("cpus").asDouble(c0.cpus()),
                 c.has("memoryMb") ? c.path("memoryMb").asLong() * MIB : c0.memoryBytes(), c0.shmBytes(),
                 c0.sharedBuffers(), c0.restoreTimeout());

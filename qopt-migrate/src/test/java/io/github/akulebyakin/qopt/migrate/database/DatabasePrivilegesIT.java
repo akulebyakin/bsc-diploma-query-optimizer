@@ -106,7 +106,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("collector_contact", Access.PERSONAL),
             // V31, ADR 0063: personal keys of AI agents; the key digest is hidden from app_read
             Map.entry("agent_key", Access.PERSONAL),
-            // V32, ADR 0073: members of a project; account ids only, no personal data
+            // V33, ADR 0073: members of a project; account ids only, no personal data
             Map.entry("project_member", Access.READ_WRITE),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),

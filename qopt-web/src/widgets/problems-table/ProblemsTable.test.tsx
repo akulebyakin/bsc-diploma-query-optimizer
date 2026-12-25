@@ -10,15 +10,17 @@ import { ProblemsTable } from './ProblemsTable';
 
 const items: ProblemSummary[] = initialProblems()
   .filter((p) => p.projectId === 1)
-  .map((p) => ({ ...p, activity: [1, 2, 3] }));
+  .map((p) => ({ ...p, leadProblemId: p.id, activity: [1, 2, 3] }));
 
 function setup({
+  rows = items,
   compact = false,
   showStatus = false,
   selectedId = null,
   sort = 'share',
   order = 'desc',
 }: {
+  rows?: ProblemSummary[];
   compact?: boolean;
   showStatus?: boolean;
   selectedId?: number | null;
@@ -27,7 +29,7 @@ function setup({
 } = {}) {
   const onOpen = vi.fn();
   const onSort = vi.fn();
-  const sorted = applyProblemFilters(items, { ...defaultProblemFilters, status: 'ALL', sort, order });
+  const sorted = applyProblemFilters(rows, { ...defaultProblemFilters, status: 'ALL', sort, order });
   render(
     <MemoryRouter>
       <ProblemsTable
@@ -114,6 +116,21 @@ describe('ProblemsTable (SCR-05)', () => {
     const selected = bodyRows().find((r) => r.getAttribute('aria-selected') === 'true');
     expect(selected).toHaveAttribute('data-problem-id', String(sorted[0]!.id));
     expect(within(selected!).getByRole('link')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('puts the other findings of a query under the first one and shows no share that was not measured', () => {
+    const [lead, other] = items as [ProblemSummary, ProblemSummary];
+    setup({
+      rows: [
+        { ...lead, shareOfTime: null },
+        { ...other, shareOfTime: null, leadProblemId: lead.id },
+      ],
+    });
+    const [first, second] = bodyRows();
+    expect(first).toHaveTextContent(lead.endpoint!);
+    expect(second).toHaveTextContent('Same query as above');
+    expect(screen.getAllByText('Not measured')).toHaveLength(2);
+    expect(screen.queryByText('0%')).toBeNull();
   });
 });
 

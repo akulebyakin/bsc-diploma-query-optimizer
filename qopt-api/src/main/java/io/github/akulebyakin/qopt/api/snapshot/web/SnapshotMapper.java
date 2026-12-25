@@ -20,6 +20,6 @@ final class SnapshotMapper {
 
     static SnapshotList toList(SnapshotCatalog catalog) {
         return new SnapshotList(catalog.items().stream().map(SnapshotMapper::toSnapshot).toList(),
-                catalog.folderConfigured());
+                catalog.folderConfigured(), catalog.files());
     }
 }

@@ -5,8 +5,12 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 
 ## 0.10.0 - unreleased
 ### Changed
-- `VerificationResult.cvLimit`: above it a verdict needs a clear effect, the interval below 0.8 or above 1.25 (ADR 0070).
-  Only the meaning; no field changes.
+- Findings of the system test of 2026-12-25 (ADR 0074, #367-#387):
+  - `ProblemSummary.shareOfTime` may be null: the share was not measured. Before, it was 0.
+  - The verdict is `IMPROVES` or `DEGRADES` only when the whole interval lies outside the neutral zone.
+    `VerificationResult.cvLimit` no longer changes it.
+  - Every time of a verification (`medianMs`, `p95Ms`, `durationMs`, `beforeMedianMs`, `afterMedianMs`) is the time of
+    one request. Before, it was the time of a whole measured run.
 - `AddUserRequest.temporaryPassword`: `minLength` 7 instead of 12; it needs a Latin letter and a symbol, otherwise 422
   `FORMAT` (ADR 0072).
 - Projects are open to their owner, members and administrators only (ADR 0073): `listProjects` returns those, and every
@@ -18,6 +22,9 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
   `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
   `ProjectSummary.canManage`.
+- System test of 2026-12-25 (ADR 0074): `ProblemSummary.leadProblemId`, `ProblemDetail.sameQuery` (schema
+  `RelatedProblem`), `SnapshotList.files`, and in the conditions of a result `requestsPerRun`, `copyVersion`,
+  `serverVersion`, `emptyQueryMs` and `notes`. Additive.
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
   project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent

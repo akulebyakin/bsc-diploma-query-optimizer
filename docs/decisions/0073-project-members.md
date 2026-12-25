@@ -18,7 +18,7 @@ people's projects.
 | Change | table, every project request, members page | A plus a read-only mode | one setting |
 
 ## Decision
-A. Table `project_member` (V32); the owner is `project.created_by_user_id`.
+A. Table `project_member` (V33); the owner is `project.created_by_user_id`.
 
 | Who | Sees the project | New key, members | Registers a project |
 |---|---|---|---|
@@ -33,7 +33,7 @@ A. Table `project_member` (V32); the owner is `project.created_by_user_id`.
   id. A new path with an unknown id variable is refused until it is added there. Agent keys and assistant
   conversations check the same rule on each use.
 - 404, not 403: an answer must not tell a stranger that the id exists.
-- The demo account becomes a member of the demo projects in V32, so experts see what they saw.
+- The demo account becomes a member of the demo projects in V33, so experts see what they saw.
 
 ## Consequences
 - After the deployment, accounts that are neither owner, member nor administrator lose the projects until they are

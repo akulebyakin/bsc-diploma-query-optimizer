@@ -14,7 +14,7 @@ import org.springframework.util.unit.DataSize;
  * lowers the memory for the production VM (architecture section 12). The values used are recorded with every
  * verification result ({@code verification_run.cpu_limit}, {@code memory_limit_mb}, evidence).
  *
- * @param image          image pinned by digest
+ * @param image          image pinned by digest; unset = by the PostgreSQL version of the copy (ADR 0074)
  * @param cpus           CPU limit
  * @param memory         memory limit (also the swap limit)
  * @param shm            size of {@code /dev/shm}
@@ -23,7 +23,7 @@ import org.springframework.util.unit.DataSize;
  */
 @ConfigurationProperties("qopt.replay.container")
 public record CopyContainerProperties(
-        @DefaultValue(ContainerSettings.DEFAULT_IMAGE) String image,
+        String image,
         @DefaultValue("2.0") double cpus,
         @DefaultValue("2GB") DataSize memory,
         @DefaultValue("256MB") DataSize shm,
@@ -45,6 +45,6 @@ public record CopyContainerProperties(
         if (memory == null || shm == null) {
             throw new IllegalArgumentException("qopt.replay.container.memory and shm must be set");
         }
-        return new ContainerSettings(image, cpus, memory.toBytes(), shm.toBytes(), sharedBuffers, restoreTimeout);
+        return new ContainerSettings(image == null || image.isBlank() ? null : image, cpus, memory.toBytes(), shm.toBytes(), sharedBuffers, restoreTimeout);
     }
 }

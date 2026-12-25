@@ -37,8 +37,9 @@ public class ProblemDetectionEntity {
     @Column(name = "total_duration_ns", nullable = false)
     private long totalDurationNs;
 
-    @Column(name = "share_of_endpoint_time", nullable = false)
-    private double shareOfEndpointTime;
+    /** Null when nothing measured the share (ADR 0074). */
+    @Column(name = "share_of_endpoint_time")
+    private Double shareOfEndpointTime;
 
     protected ProblemDetectionEntity() {
         // for JPA
@@ -64,7 +65,7 @@ public class ProblemDetectionEntity {
         return totalDurationNs;
     }
 
-    public double getShareOfEndpointTime() {
+    public Double getShareOfEndpointTime() {
         return shareOfEndpointTime;
     }
 }

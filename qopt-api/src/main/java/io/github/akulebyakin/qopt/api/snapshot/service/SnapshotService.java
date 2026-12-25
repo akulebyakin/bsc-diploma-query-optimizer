@@ -1,5 +1,9 @@
 package io.github.akulebyakin.qopt.api.snapshot.service;
 
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.project.service.ProjectService;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
@@ -46,13 +50,17 @@ public class SnapshotService {
     /**
      * Database copies of a project, newest first (operation {@code listSnapshots}).
      *
+     * @param withFiles list the dump files of the folder too, for a user who may add one
      * @throws ApiException {@code NOT_FOUND} for an unknown project
      */
     @Transactional(readOnly = true)
-    public SnapshotCatalog list(long projectId) {
+    public SnapshotCatalog list(long projectId, boolean withFiles) {
         projects.requireExists(projectId);
-        return new SnapshotCatalog(snapshots.findRows(projectId).stream().map(SnapshotService::toView).toList(),
-                properties.folder().isPresent());
+        List<SnapshotView> items = snapshots.findRows(projectId).stream().map(SnapshotService::toView).toList();
+        Set<String> registered = items.stream().map(SnapshotView::fileName).collect(Collectors.toSet());
+        List<String> files = withFiles ? DumpFile.names(properties.folder()).stream()
+                .filter(name -> !registered.contains(name)).toList() : List.of();
+        return new SnapshotCatalog(items, properties.folder().isPresent(), files);
     }
 
     /**

@@ -133,5 +133,5 @@ GRANT SELECT (id, user_id, project_id, name, scope, key_hint, created_at, expire
 GRANT SELECT, INSERT ON agent_key TO svc_api;
 GRANT UPDATE (revoked_at, last_used_at) ON agent_key TO svc_api;
 
--- members of a project, added and removed by the API (V32, ADR 0073)
+-- members of a project, added and removed by the API (V33, ADR 0073)
 GRANT SELECT, INSERT, DELETE ON project_member TO svc_api;

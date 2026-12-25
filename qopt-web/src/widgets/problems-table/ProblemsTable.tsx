@@ -31,6 +31,7 @@ interface Props {
 
 const Row = memo(function Row({
   p,
+  follower,
   selected,
   compact,
   showStatus,
@@ -39,6 +40,8 @@ const Row = memo(function Row({
   onKey,
 }: {
   p: ProblemSummary;
+  /** Another finding of the query in the row above (ADR 0074). */
+  follower: boolean;
   selected: boolean;
   compact: boolean;
   showStatus: boolean;
@@ -54,30 +57,37 @@ const Row = memo(function Row({
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
     >
-      <td className={styles.problem}>
-        <span className={styles.titleLine}>
-          <ProblemTypeChip type={p.type} />
-          <Link
-            className={tableStyles.rowLink}
-            to={href}
-            onClick={(e) => e.stopPropagation()}
-            aria-current={selected ? 'true' : undefined}
-          >
-            {p.title}
-          </Link>
-        </span>
-        {p.placeInCode ? (
-          <span
-            className={cx(
-              tableStyles.code,
-              styles.placeSub,
-              compact && styles.placeSubShown,
-              styles.phoneHidden,
-            )}
-          >
-            {p.placeInCode}
+      <td className={cx(styles.problem, follower && styles.follower)}>
+        <div className={styles.problemBody}>
+          <span className={styles.titleLine}>
+            <ProblemTypeChip type={p.type} />
+            <Link
+              className={tableStyles.rowLink}
+              to={href}
+              onClick={(e) => e.stopPropagation()}
+              aria-current={selected ? 'true' : undefined}
+            >
+              {p.title}
+            </Link>
           </span>
-        ) : null}
+          {follower || p.endpoint ? (
+            <span className={cx(tableStyles.code, styles.endpoint)}>
+              {follower ? 'Same query as above' : p.endpoint}
+            </span>
+          ) : null}
+          {p.placeInCode ? (
+            <span
+              className={cx(
+                tableStyles.code,
+                styles.placeSub,
+                compact && styles.placeSubShown,
+                styles.phoneHidden,
+              )}
+            >
+              {p.placeInCode}
+            </span>
+          ) : null}
+        </div>
       </td>
       {compact ? null : (
         <td className={cx(tableStyles.code, styles.placeCol, styles.phoneHidden)} data-label="Place in code">
@@ -168,6 +178,7 @@ export function ProblemsTable({
           <Row
             key={p.id}
             p={p}
+            follower={p.leadProblemId !== p.id && items.some((other) => other.id === p.leadProblemId)}
             selected={p.id === selectedId}
             compact={compact}
             showStatus={showStatus}

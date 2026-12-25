@@ -57,7 +57,7 @@ public final class VerificationResults {
                 Map.of("jit", "off", "autovacuum", "off", "shared_buffers", "512MB"), "42.7.8", 5, "21.0.9",
                 List.of());
         MeasurementConfig measurement = MeasurementConfig.defaults().withLatencyPerStatement(Duration.ofNanos(500_000));
-        Evidence evidence = new Evidence(snapshot, measurement, SynthesisConfig.defaults(), 4, 25_000_000L,
+        Evidence evidence = new Evidence(snapshot, measurement, SynthesisConfig.defaults(), 4, 25_000_000L, 50_000L,
                 List.of(Variant.BEFORE, Variant.AFTER), "variant_before", "variant_after",
                 "CREATE INDEX qopt_owners_last_name_pattern_idx ON owners (last_name text_pattern_ops)", List.of(),
                 new WorkloadStats(4, 0, 40, "d".repeat(64)), new WorkloadStats(4, 0, 40, "d".repeat(64)), List.of(),

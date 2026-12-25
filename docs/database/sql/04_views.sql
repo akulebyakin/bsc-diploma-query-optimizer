@@ -18,7 +18,11 @@ SELECT u.id,
 COMMENT ON VIEW v_user_account_masked IS 'Users with masked e-mail and name; the only user view granted to app_read';
 
 -- Problem list (US5.1) with the metrics of the latest run that found each problem and its rank inside the
--- endpoint by share of time (US2.4).
+-- endpoint by share of time (US2.4). A share of NULL was not measured and ranks last (ADR 0074).
+-- lead_problem_id: findings of one query at one endpoint with the same status belong together; the lead is the one
+-- closest to the cause (rows read for a page, repeated or unbounded reads, then the count, then the scan). A problem
+-- without an endpoint leads itself. subject: what the finding is about, for its title (association, collection,
+-- index or table of the evidence).
 CREATE VIEW v_problem_list AS
 WITH latest AS (
     SELECT DISTINCT ON (d.problem_id)
@@ -39,9 +43,20 @@ SELECT p.id                     AS problem_id,
        latest.total_duration_ns,
        latest.share_of_endpoint_time,
        rank() OVER (PARTITION BY p.project_id, p.endpoint_id
-                    ORDER BY latest.share_of_endpoint_time DESC) AS rank_in_endpoint,
+                    ORDER BY latest.share_of_endpoint_time DESC NULLS LAST) AS rank_in_endpoint,
        p.first_detected_at,
-       p.last_detected_at
+       p.last_detected_at,
+       CASE WHEN p.endpoint_id IS NULL THEN p.id
+            ELSE first_value(p.id) OVER (PARTITION BY p.project_id, p.endpoint_id, p.fingerprint_id, p.status
+                 ORDER BY CASE p.type WHEN 'IN_MEMORY_PAGINATION' THEN 1 WHEN 'N_PLUS_ONE' THEN 2
+                                      WHEN 'REPEATED_QUERY' THEN 3 WHEN 'UNBOUNDED_RESULT' THEN 4
+                                      WHEN 'PAGE_COUNT_SCAN' THEN 5 WHEN 'FULL_SCAN' THEN 6 ELSE 7 END, p.id)
+       END                      AS lead_problem_id,
+       (SELECT t.value FROM problem_fact t
+         WHERE t.problem_id = p.id AND t.analysis_run_id = latest.analysis_run_id
+           AND t.name = CASE p.type WHEN 'EAGER_FETCH' THEN 'association' WHEN 'IN_MEMORY_PAGINATION' THEN 'collection'
+                                    WHEN 'DUPLICATE_INDEX' THEN 'duplicate_index' ELSE 'table' END
+         ORDER BY t.position LIMIT 1) AS subject
   FROM problem p
   JOIN latest ON latest.problem_id = p.id
   JOIN query_fingerprint f ON f.id = p.fingerprint_id
@@ -49,7 +64,9 @@ SELECT p.id                     AS problem_id,
   LEFT JOIN code_location l ON l.id = p.code_location_id;
 
 -- Before / after comparison of every finished verification (US5.2). Median and p95 are computed from the raw
--- measured runs (warm-up runs excluded), so they are never stored twice.
+-- measured runs (warm-up runs excluded), so they are never stored twice. A measured run repeats the workload to reach
+-- the minimum run time, so the times are divided by the requests of one run (repetitions x parameter sets, from the
+-- evidence) and stand for one request; the ratio and its interval do not change (ADR 0074).
 CREATE VIEW v_verification_summary AS
 WITH stats AS (
     SELECT m.verification_run_id,
@@ -68,11 +85,11 @@ SELECT v.id                  AS verification_run_id,
        v.status,
        v.finished_at,
        b.runs                AS before_runs,
-       b.median_ns           AS before_median_ns,
-       b.p95_ns              AS before_p95_ns,
+       b.median_ns / n.requests AS before_median_ns,
+       b.p95_ns / n.requests AS before_p95_ns,
        a.runs                AS after_runs,
-       a.median_ns           AS after_median_ns,
-       a.p95_ns              AS after_p95_ns,
+       a.median_ns / n.requests AS after_median_ns,
+       a.p95_ns / n.requests AS after_p95_ns,
        b.avg_statements      AS before_avg_statements,
        a.avg_statements      AS after_avg_statements,
        d.verdict,
@@ -81,8 +98,12 @@ SELECT v.id                  AS verification_run_id,
        1 / d.ci_upper        AS speedup_ci_lower,
        1 / d.ci_lower        AS speedup_ci_upper,
        d.baseline_cv,
-       v.latency_ms
+       v.latency_ms,
+       n.requests            AS requests_per_run
   FROM verification_run v
+ CROSS JOIN LATERAL (
+        SELECT greatest(1, coalesce((v.evidence ->> 'repetitionsPerRun')::integer, 1)
+                           * coalesce((v.evidence #>> '{statements,0,parameterSets}')::integer, 1)) AS requests) n
   LEFT JOIN stats b ON b.verification_run_id = v.id AND b.variant = 'BEFORE'
   LEFT JOIN stats a ON a.verification_run_id = v.id AND a.variant = 'AFTER'
   LEFT JOIN verification_verdict d ON d.verification_run_id = v.id;

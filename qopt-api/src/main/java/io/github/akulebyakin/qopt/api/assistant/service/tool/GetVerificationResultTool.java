@@ -39,7 +39,7 @@ public class GetVerificationResultTool implements AssistantTool {
         return new ToolSpec("get_verification_result",
                 "Get the result of one verification (replay of the recorded load on a database copy before and "
                         + "after a suggested change): verdict, ratio after/before with its confidence interval, the "
-                        + "neutral zone, variation, median and p95 times, and the execution plans as outlines.",
+                        + "neutral zone, variation, median and p95 time of one request, and the execution plans as outlines.",
                 """
                 {"type":"object","properties":{
                   "verificationId":{"type":"integer","minimum":1}
@@ -71,7 +71,9 @@ public class GetVerificationResultTool implements AssistantTool {
         data.put("confidenceInterval95", List.of(round(r.ciLower()), round(r.ciUpper())));
         data.put("neutralZone", List.of(r.neutralLower(), r.neutralUpper()));
         data.put("baselineCoefficientOfVariation", round(r.baselineCv()));
-        data.put("cvLimit", r.cvLimit());
+        if (!r.conditions().notes().isEmpty()) {
+            data.put("notes", r.conditions().notes());
+        }
         data.put("measuredRuns", r.measurements().size());
         data.put("before", stats(r.before()));
         data.put("after", stats(r.after()));
@@ -97,8 +99,8 @@ public class GetVerificationResultTool implements AssistantTool {
             return null;
         }
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("medianMs", round(s.medianMs()));
-        m.put("p95Ms", round(s.p95Ms()));
+        m.put("medianMsPerRequest", round(s.medianMs()));
+        m.put("p95MsPerRequest", round(s.p95Ms()));
         m.put("queriesPerRequest", round(s.queriesPerRequest()));
         return m;
     }

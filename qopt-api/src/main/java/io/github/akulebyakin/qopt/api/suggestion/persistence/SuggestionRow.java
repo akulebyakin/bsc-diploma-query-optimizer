@@ -7,12 +7,14 @@ package io.github.akulebyakin.qopt.api.suggestion.persistence;
  *
  * @param problemSql   normalized query of the problem ({@code v_problem_list.statement_sql})
  * @param scannedTable table of the latest full-scan evidence of the problem, null for other problem types
+ * @param scanFilter   filter of the same evidence
+ * @param subject      what a finding of a catalog check is about ({@code v_problem_list.subject})
  */
 public record SuggestionRow(RecommendationOverviewView overview, RecommendationEntity recommendation,
-        String problemSql, String scannedTable) {
+        String problemSql, String scannedTable, String scanFilter, String subject) {
 
     /** List row without the kind-specific columns. */
-    public SuggestionRow(RecommendationOverviewView overview, String problemSql, String scannedTable) {
-        this(overview, null, problemSql, scannedTable);
+    public SuggestionRow(RecommendationOverviewView overview, String problemSql, String scannedTable, String scanFilter, String subject) {
+        this(overview, null, problemSql, scannedTable, scanFilter, subject);
     }
 }

@@ -18,6 +18,7 @@ import java.util.List;
  * @param synthesis        parameter synthesis settings including its seed
  * @param repetitions      workload repetitions per measured run
  * @param calibrationNanos single-execution time used for the repetition calibration
+ * @param emptyQueryNanos  median time of an empty query on the before-variant, before the runs (ADR 0074)
  * @param order            order of the measured runs
  * @param beforeDatabase   name of the before-variant database in the snapshot container
  * @param afterDatabase    name of the after-variant database
@@ -31,7 +32,7 @@ import java.util.List;
  * @param notes            caveats found during the run (container, calibration, row counts)
  */
 public record Evidence(SnapshotEvidence snapshot, MeasurementConfig measurement, SynthesisConfig synthesis,
-                       int repetitions, long calibrationNanos, List<Variant> order, String beforeDatabase,
+                       int repetitions, long calibrationNanos, long emptyQueryNanos, List<Variant> order, String beforeDatabase,
                        String afterDatabase, String change,
                        List<StatementEvidence> statements, WorkloadStats beforeWorkload, WorkloadStats afterWorkload,
                        List<Workload.Plan> beforePlans, List<Workload.Plan> afterPlans, List<String> notes, Instant startedAt, Instant finishedAt) {

@@ -444,8 +444,10 @@ qopt.app-packages=org.springframework.samples.petclinic
 |---|---|---|
 | Title and subtitle | "Problems", "Found in queries collected in the last 24 hours" | - |
 | Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status: Open / Not found in the latest analysis / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
-| Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
-| Row | "Visits loaded one pet at a time - 14 repeated queries per request" | Whole row opens SCR-06; the title is the link for keyboard users |
+| Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%", or "Not measured"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
+| Row | "Visits loaded one pet at a time - 14 repeated queries per request"; the endpoint under the title | Whole row opens SCR-06; the title is the link for keyboard users |
+| Rows of one query | the finding closest to the cause first, the others below it with "Same query as above" (ADR 0074) | - |
+| Setup steps (until all are done) | Connect the application, Add a database copy, Test a suggestion | SCR-04, SCR-12, SCR-10 |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
 | Detail pane (when a problem is selected) | SCR-06 content in a 368 px pane right of the table; the selected row is highlighted; the table then shows Type, Problem (title with the place in code below it), Calls and Share of time, and the status moves into the pane header | "Close details" or Esc closes the pane and returns focus to the row; "Open full page" opens SCR-06; arrow keys Up and Down on a focused row select the previous or next problem |
 
@@ -495,10 +497,11 @@ zoom 200% and more). Content and order are the same in both; the full page adds 
 | Repeated query | `select v.id, v.visit_date, v.description from visits v where v.pet_id = ?` | "Copy" |
 | Place in code | Call path: `OwnerController.processFindForm()` > `OwnerRepository.findByLastNameStartingWith()` > `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
 | Full table scan problems only | Table, approximate rows ("about 100,000 rows"), execution plan (collapsed) | "Show execution plan" expands the plan |
+| Same query | "Same query:" with links to the other findings of the query; the lead has "likely cause" (ADR 0074) | Opens that problem |
 | Suggestions panel | Cards: "Load visits in batches" (kind chip "Fix repeated queries", `@BatchSize(size = 20)` on `Pet.visits`, chip "Not tested", button "Verify"); "Fetch visits with a join" (kind chip "Rewrite query", button "Verify", secondary) | "Verify" opens SCR-07; on a tested card the chip shows the verdict and "Open result" opens SCR-09 |
 | AI assistant (only if turned on) | "Explain with AI assistant", text labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
 
-Prevention: a suggestion that changes data shows "Verify" disabled with I-06; no suggestion: I-05.
+Prevention: "Verify" is disabled with I-06 for a change of data, I-18 without the role, I-19 without a database copy; no suggestion: I-05.
 
 One index can address several problems (ADR 0034): its card appears under each of them and adds the line "Also addresses N other problems: Problem 8, Problem 11. One verification and one decision cover all of them." with links to those problems.
 
@@ -581,9 +584,9 @@ evidence is one click below them.
 | Fix | `@BatchSize(size = 20) on Pet.visits` in monospace | "Copy the fix" copies it (S-02) |
 | Answer | Verdict chip "Improves" (icon + text); "4.5x faster", the inverse of the ratio of geometric means; "95% range 4.3x to 4.8x"; two bars to the medians, 14.2 ms and 3.1 ms, with one dot per run | "i" opens the verdict sentence and how the speedup is measured |
 | Decision | One line, see below; Tech lead: "Reject", "Accept" (primary) | Dialogs below |
-| Numbers | Typical (median), Worst case (95th percentile), Queries per request, Baseline variation, each with "was" or its limit; Measured runs (table, collapsed) | Expands in place |
+| Numbers | Time of one request: Typical request (median), Slow request (95th percentile); Queries per request, Baseline variation, each with "was" or its limit; Measured runs (table, collapsed) | Expands in place |
 | Plans | Execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers; nodes that differ marked "Changed", "Only before" or "Only after" in text (US5.3, ADR 0043) | "Show JSON" |
-| Conditions | Copy, workload ("Recorded requests of the query" while the API sends null), runs, seeds, CPU, memory, image | - |
+| Conditions | Copy, workload ("Recorded requests of the query" while the API sends null), runs, requests per run, seeds, CPU, memory, PostgreSQL version of the copy and of the test, time of an empty query | - |
 | History | "Tested by D. K., 23 Nov 2026, 10:12", newest first | - |
 | Safety note | "Tested on a copy. The production database was not touched." | - |
 
@@ -600,7 +603,7 @@ the URL (`?show=plans`).
 | State | Decision line | Buttons (Tech lead) |
 |---|---|---|
 | Improves, not decided | "Accept this fix?"; other roles: "A tech lead can accept it." | Reject, Accept |
-| Inconclusive | verdict sentence; "14%, limit 10%" when the runs varied too much | Reject; "Verify again with more runs" (every role) |
+| Inconclusive | verdict sentence; when 50 runs are not enough: "More runs will hardly change this. Use a less busy machine or longer runs." | Reject; "Verify again with 40 runs" (the runs the verdict needs) or "Verify again" (every role) |
 | No effect or worse | verdict sentence, "Try another suggestion." | Reject |
 | Decided | status chip, who, date, reason | Reopen |
 
@@ -611,7 +614,7 @@ Verdict texts (chip + sentence + next step):
 | Improves | green, check | "The change makes the query faster, and the measurements are consistent enough to be sure." | Tech lead: Accept |
 | No meaningful effect | grey, equals sign | "The change does not make a noticeable difference: less than 5% faster or slower." | "Try another suggestion" |
 | Makes it worse | red, arrow up | "The change makes the query slower. Do not apply it." | "Try another suggestion"; Tech lead: Reject |
-| Inconclusive | amber, question mark | "The measurements varied too much to decide." or "The result is not certain enough to decide." | "Verify again with more runs" |
+| Inconclusive | amber, question mark | "The 95% range is too wide to decide." | "Verify again" |
 
 Dialogs:
 - **Accept:** "Accept this suggestion?"; field "Note (optional)", up to 500 characters (V-11); buttons "Accept" / "Cancel"; success S-04. When the verdict is not "Improves", there is no "Accept"; I-08 is behind the "i" of the decision line.
@@ -644,7 +647,7 @@ Dialogs:
 | SCR-10 Suggestions | filters Status, Kind, Verdict; columns Suggestion, Problem ("and N more" for a shared index, ADR 0034), Kind, Status, Verdict, Speedup, Last tested; row → SCR-09 (tested) or SCR-06 | E-06 |
 | SCR-11 Verifications | Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration; running → SCR-08, finished → SCR-09 | E-07 |
 | Project report (ADR 0045) | period 24 h / 7 d / 30 d; totals of problems, suggestions, verdicts; tables of the period; "Download CSV" (column `section`), "Print"; lists cut at 200 items and the page says so | - |
-| SCR-12 Database copies | File, PostgreSQL version, Size, Registered, Registered by; DBA "Add database copy" (file name; version, size, SHA-256 filled by the platform; O3, ADR 0010); V-12, V-16, ERR-14, ERR-15; no folder → I-10 | E-08 |
+| SCR-12 Database copies | File, PostgreSQL version, Size, Registered, Registered by; DBA "Add database copy" (file chosen from the folder, typed when the list is empty; version, size, SHA-256 filled by the platform; O3, ADR 0010); V-12, V-16, ERR-14, ERR-15; no folder → I-10 | E-08 |
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
@@ -714,8 +717,10 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-02 | SCR-01 | "Session expired" |
 | I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies." |
 | I-04 | SCR-04 after 60 s | "No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector." |
-| I-05 | SCR-06 | "No suggestion could be generated for this problem: {reason}. The query is shown above." |
+| I-05 | SCR-06 | "This fix cannot be tested automatically: {reason}." |
 | I-06 | SCR-06 | "Verification covers read queries in this release." (next to a disabled "Verify") |
+| I-18 | SCR-06, next to a disabled "Verify" | "Needs the Developer, Tech lead or DBA role." + "Change roles" (Administrator) |
+| I-19 | SCR-06, next to a disabled "Verify" | "Needs a database copy." + "Add database copy" |
 | I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
 | I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
@@ -740,7 +745,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | E-05 | SCR-05 | "No problems found in the queries of the selected period." |
 | E-06 | SCR-10 | "No suggestions yet. Suggestions appear when problems are found." |
 | E-07 | SCR-11 | "No verifications yet. Start one from a suggestion." + "Go to suggestions" |
-| E-08 | SCR-12 | "No database copies. Without a copy, full table scans are not checked and suggestions cannot be tested." + DBA: "Add database copy" |
+| E-08 | SCR-12 | "No database copies. Suggestions cannot be tested without one." + DBA: "Add database copy" |
 | E-09 | SCR-17 | "No members yet." |
 | C-01 | SCR-03 | "Close without copying the key? You will need to create a new key, and the application will need the new one." "Go back" / "Close anyway" |
 | C-02 | SCR-04 | "Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings." "Create new key" (danger) / "Cancel" |

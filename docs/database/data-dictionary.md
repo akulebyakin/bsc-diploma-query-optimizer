@@ -531,7 +531,7 @@ Triggers: `problem_type_fixed`, `problem_updated_at`
 | `project_id` | bigint | yes | FK → problem(id, project_id), FK → analysis_run(id, project_id) |  |  | Owning project |
 | `calls` | bigint | yes |  |  | `((calls >= 1))` | Executions in the analyzed window |
 | `total_duration_ns` | bigint | yes |  |  | `((total_duration_ns >= 0))` | Sum of execution times in nanoseconds |
-| `share_of_endpoint_time` | double precision | yes |  |  | `(((share_of_endpoint_time >= (0)::double precision) AND (share_of_endpoint_time <= (1)::double precision)))` | Share of the endpoint's database time, 0..1 (US2.4) |
+| `share_of_endpoint_time` | double precision |  |  |  | `(((share_of_endpoint_time >= (0)::double precision) AND (share_of_endpoint_time <= (1)::double precision)))` | Share of the endpoint's database time, 0..1 (US2.4); NULL = not measured |
 
 Table constraints:
 - `problem_detection_problem_fk`: `FOREIGN KEY (problem_id, project_id) REFERENCES problem(id, project_id) ON DELETE CASCADE`

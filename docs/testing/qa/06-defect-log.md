@@ -1,7 +1,8 @@
 # 06. Defect log
 
 Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-27/README.md#6-defects-and-observations)),
-[`strategy.md` §9](../strategy.md#9-real-defects-found-by-the-tests), cycle 1 (2026-12-03). Every row has evidence.
+[`strategy.md` §9](../strategy.md#9-real-defects-found-by-the-tests), cycle 1 (2026-12-03), the owner's system test on a
+private Spring Boot service (2026-12-25, commit `9503a02`, DEF-27 to DEF-48). Every row has evidence.
 `scripts/testing/qa-metrics.py` reads the log table: keep its columns.
 
 ## Fields
@@ -43,8 +44,30 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-24 | UX specification shows "Cancel verification" for a RUNNING job (SCR-08 table, status diagram), but the contract, API and SPA allow cancelling a QUEUED job only | Minor | documentation | R09 | 2026-12-03, cycle 2 | state-transition design ([04](04-test-design.md) 4.2) | system | Open | writing role: align `docs/ux` with ADR 0021 | NOT EXECUTED |
 | DEF-25 | `scripts/system/system-test.sh` cannot run on macOS with colima: the copy folder is made by `mktemp -d` under `/var/folders` (not shared with the VM), and a folder under `$HOME` (mode 750) is not readable by the services (uid 10001) | Minor | environment | R15 | 2026-12-03, cycle 1 | system test of cycle 1 (3 passed, 1 failed `SNAPSHOT_NOT_IN_FOLDER`, 3 not run; same on rerun and with `TMPDIR` under `$HOME`) | system | Open | run on Linux (CI job `system`); `run-newman.sh` writes its copy on the Docker host instead | NOT EXECUTED |
 | DEF-26 | Verification progress says "1 verification ahead" for the next job in the queue: the SPA prints `queuePosition` (1 = next, contract) as the number of jobs ahead | Minor | product | R12 | 2026-12-03, cycle 2 | SC2 walkthrough ([09](09-exploratory-and-heuristic.md), screenshot `h05-progress.png`) | system | Closed | d945579 (this branch) | PASS (`VerificationPage.test.tsx`; the stack not rerun after the fix) |
+| DEF-27 | Full scan reason says an existing index covers the column although the filter casts the column ([#366](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/366)) | Major | product | R08 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `IndexAdvisorTest`); not repeated on the private service |
+| DEF-28 | Mapping checks always show 0% of endpoint time ([#367](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/367)) | Major | product | R08 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `DatabaseRulesIT`, `ProblemsTable.test.tsx`); not repeated on the private service |
+| DEF-29 | False "pagination in memory" findings for queries by a list of ids ([#368](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/368)) | Major | product | R08 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `MappingChecksTest`); not repeated on the private service |
+| DEF-30 | Eager-load findings cite unrelated queries ([#369](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/369)) | Major | product | R08 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `MappingChecksTest`); not repeated on the private service |
+| DEF-31 | No clear verdict for a change with no real effect ([#370](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/370)) | Major | product | R03 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `VerdictRuleTest`, `SimulationTest`); not repeated on the private service |
+| DEF-32 | The first administrator cannot verify anything and is not told why ([#371](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/371)) | Major | product | R04 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `AdminBootstrapIT`); not repeated on the private service |
+| DEF-33 | Index suggested for a column with two values ([#372](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/372)) | Minor | product | R08 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `IndexAdvisorTest`); not repeated on the private service |
+| DEF-34 | Titles of findings name the wrong table ([#373](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/373)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `ProblemTextsTest`); not repeated on the private service |
+| DEF-35 | One cause is reported as several findings ([#374](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/374)) | Minor | product | R08 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `DatabaseRulesIT`, `filter.test.ts`); not repeated on the private service |
+| DEF-36 | Checks run on another PostgreSQL version than the database copy, without a warning ([#375](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/375)) | Minor | product | R02 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `ContainerSettingsTest`, `ReplayIT`); not repeated on the private service |
+| DEF-37 | A fix and "No suggestion could be generated" are shown together ([#376](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/376)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `ProblemDetails.test.tsx`); not repeated on the private service |
+| DEF-38 | Internal text and a double full stop in a message to the user ([#377](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/377)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `ProblemDetails.test.tsx`); not repeated on the private service |
+| DEF-39 | "Before / after" suggests that a fix was made ([#378](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/378)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `npm test`); not repeated on the private service |
+| DEF-40 | Findings look the same in the list ([#379](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/379)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `ProblemTextsTest`, `ProblemsTable.test.tsx`); not repeated on the private service |
+| DEF-41 | One check has several names in the UI ([#380](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/380)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `npm test`); not repeated on the private service |
+| DEF-42 | "Verify" is active without a database copy and leads to a dead end ([#381](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/381)) | Minor | product | R11 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `npm test`); not repeated on the private service |
+| DEF-43 | Misleading labels: "No data", "Rows returned", "Without a copy, full table scans are not checked" ([#382](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/382)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `ConnectionPage.test.tsx`); not repeated on the private service |
+| DEF-44 | Smaller UI points: query of a setting, cut property names, technical titles, first password ([#383](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/383)) | Trivial | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `ProblemDetails.test.tsx`); not repeated on the private service |
+| DEF-45 | The time of a whole batch is shown as the time of one query ([#384](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/384)) | Major | product | R03 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `VerificationIT`, `VerificationMapperTest`); not repeated on the private service |
+| DEF-46 | The headless runner and the UI give different speedups for the same index ([#385](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/385)) | Minor | product | R03 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `RoundTripNoteTest`, `ReplayIT`); not repeated on the private service |
+| DEF-47 | A check cannot be repeated from the UI because the seed is rounded ([#386](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/386)) | Minor | product | R03 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `npm test`, `VerificationIT`); not repeated on the private service |
+| DEF-48 | Smaller points of a check: name of the copy file, rounded range, hidden note ([#387](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/387)) | Minor | product | R12 | 2026-12-25, private service | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `DumpFileTest`, `SnapshotsPage.test.tsx`); not repeated on the private service |
 
-## Details of the defects found in this session
+## Details of the defects DEF-18 to DEF-48
 | Id | Cause | Fix / state |
 |---|---|---|
 | DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
@@ -56,8 +79,30 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-24 | spec 5.8 and `status-lifecycle.mmd` offer cancel for RUNNING; API answers 409 `VERIFICATION_NOT_CANCELLABLE` | system consistent; spec belongs to the writing role |
 | DEF-25 | `mktemp -d` under `/var/folders` not shared with colima; `$HOME` is mode 750, unreadable by uid 10001 → 422 `SNAPSHOT_NOT_IN_FOLDER` | runs on Linux in CI job `system` |
 | DEF-26 | SPA printed `queuePosition` (1 = next) as "jobs ahead"; tests encoded the same reading | shows position − 1; tests for positions 1, 2, 3 |
+| DEF-27 | the reason was chosen by column name; the cast in the plan filter was dropped | the reason names the cast and the advice says how to bind the parameter |
+| DEF-28 | mapping checks stored a fixed 0 | share of the attached query, or "Not measured" (V32) |
+| DEF-29 | any count on the table was accepted as the count of the page | the count needs the same table and filter; a query for a list of ids is not a page |
+| DEF-30 | any read of the associated table counted as evidence | only a join from the owner or a read right after the owner |
+| DEF-31 | the interval was compared with 1, after a gate on the baseline variation | the interval is compared with the neutral zone; no gate |
+| DEF-32 | the first account had only `ADMINISTRATOR`; the UI hid the reason | the first account gets all roles; the disabled button says which role is missing |
+| DEF-33 | selectivity was not checked | no index when about a quarter of the table or more matches |
+| DEF-34 | the title was built from the first table of the statement | the title names the subject of the finding |
+| DEF-35 | findings of one query were not linked | the finding closest to the cause leads, the others are grouped under it |
+| DEF-36 | one fixed image, PostgreSQL 18.0 | image of the major version of the copy (16-18); both versions are shown |
+| DEF-37 | one text for two situations | the text says that the fix cannot be tested automatically, and the advice stays |
+| DEF-38 | internal wording stored as the reason; the UI added a full stop | reworded; one full stop |
+| DEF-39 | label chosen for the case with a fix | "First / latest analysis" |
+| DEF-40 | the endpoint was missing in the row; titles were alike | endpoint under the title; the title names the filter |
+| DEF-41 | labels were written per screen | one name per check |
+| DEF-42 | the button did not look at the copies | disabled with the reason and a link; setup steps on Problems |
+| DEF-43 | labels | "Not connected" with the last contact, "estimated rows", corrected text about copies |
+| DEF-44 | several small ones | no query for a setting, names wrap, plain titles, hint about the temporary password. **The cause of the one failed sign-in was not found** |
+| DEF-45 | a run repeats the request, and the time of the run was shown | time of one request; requests per run are shown |
+| DEF-46 | two PostgreSQL versions and a round trip that was not shown | same image rule in both; time of an empty query and a note |
+| DEF-47 | a 64-bit seed does not fit into a JavaScript number | seeds below 2^53 |
+| DEF-48 | several small ones | file list, two decimals near 1x, visible note |
 
-The table above keeps the state of cycle 2; later updates are in the last column here.
+For DEF-18 to DEF-26 the log keeps the state of cycle 2; later updates are in the last column here.
 
 ## Observations that are not defects
 - The first state-changing call of a new script client without the `XSRF-TOKEN` cookie answers 403 `FORBIDDEN` without
@@ -71,6 +116,6 @@ Defined per stage as the share of defects of a type that the stage was meant to 
 
 `leakage(pre-merge) = product defects found post-merge or in the system test / all product defects`
 
-With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (17 product
-defects over about two weeks of one developer), so a single defect moves the figure by about 6 percentage points; the
+With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (39 product
+defects, 22 of them from one system test), so a single test moves the figure a lot; the
 value describes this project, not a rate to compare with other projects.

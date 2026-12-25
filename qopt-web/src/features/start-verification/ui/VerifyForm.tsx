@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { can, useCurrentUser } from '@/entities/session';
 import { useScenarios, useStartVerification, verificationSteps } from '@/entities/verification';
 import { isApiError, type ScenarioVersion, type VerificationOptions } from '@/shared/api';
@@ -24,6 +24,13 @@ interface Props {
 export function VerifyForm({ suggestionId, projectId, problemHref, options }: Props) {
   const navigate = useNavigate();
   const user = useCurrentUser();
+  const [params] = useSearchParams();
+  // An inconclusive result links here with the runs it needs.
+  const wantedRuns = Number(params.get('runs'));
+  const defaultRuns =
+    wantedRuns >= options.minRepetitions && wantedRuns <= options.maxRepetitions
+      ? Math.floor(wantedRuns)
+      : options.defaultRepetitions;
   const start = useStartVerification(suggestionId);
   const scenarios = useScenarios(suggestionId);
   const [editing, setEditing] = useState(false);
@@ -45,7 +52,7 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
     defaultValues: {
       workloadId: options.workloads[0]?.id ?? '',
       snapshotId: options.snapshots.length === 1 ? String(options.snapshots[0]?.id) : '',
-      repetitions: String(options.defaultRepetitions),
+      repetitions: String(defaultRuns),
       scenarioVersionId: '',
     },
   });

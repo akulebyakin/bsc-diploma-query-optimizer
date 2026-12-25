@@ -41,7 +41,7 @@ class ProblemsApiIT extends AbstractApiIT {
     static final int LIST_STATEMENTS = 6;
     // plus one for the further problems of the suggestions (ADR 0034), the trace measures (ADR 0065), the activity
     // series (ADR 0062) and the membership (ADR 0073)
-    static final int DETAIL_STATEMENTS = 11;
+    static final int DETAIL_STATEMENTS = 12;
 
     static long userId;
     static Project project;
@@ -87,7 +87,7 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.items[0].calls").value(1840))
                 .andExpect(jsonPath("$.items[0].shareOfTime").value(0.62))
                 .andExpect(jsonPath("$.items[0].totalDurationMs").value(1840 * 2.5))
-                .andExpect(jsonPath("$.items[1].title").value("Full scan of owners"))
+                .andExpect(jsonPath("$.items[1].title").value("Full scan of owners by last_name"))
                 .andExpect(jsonPath("$.items[1].summary").value("about 100,010 rows read"))
                 .andExpect(jsonPath("$.hasQueries").value(true))
                 .andExpect(jsonPath("$.fullScanSkipped").value(false))

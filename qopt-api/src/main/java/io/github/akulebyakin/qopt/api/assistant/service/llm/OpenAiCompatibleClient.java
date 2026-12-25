@@ -28,6 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class OpenAiCompatibleClient implements LlmClient {
 
     private static final int MAX_ERROR_BODY = 300;
+    private static final int MAX_TOOL_NAME = 64;
 
     private final AssistantProperties.Model settings;
     private final HttpClient http;
@@ -112,9 +113,10 @@ public class OpenAiCompatibleClient implements LlmClient {
                     call.put("id", c.id());
                     call.put("type", "function");
                     ObjectNode function = call.putObject("function");
-                    function.put("name", c.name());
+                    boolean own = endpoint.toString().equals(c.extraOrigin());
+                    function.put("name", own ? c.name() : safeName(c.name()));
                     function.put("arguments", c.arguments());
-                    if (c.extraContent() != null) {
+                    if (c.extraContent() != null && own) {
                         call.set("extra_content", json.readTree(c.extraContent()));
                     }
                 }
@@ -162,16 +164,34 @@ public class OpenAiCompatibleClient implements LlmClient {
             String arguments = function.path("arguments").isString() ? function.path("arguments").asString() : "{}";
             JsonNode extra = call.path("extra_content");
             calls.add(new ToolCall(call.path("id").asString("call-" + calls.size()), function.path("name").asString(),
-                    arguments, extra.isObject() ? extra.toString() : null));
+                    arguments, extra.isObject() ? extra.toString() : null,
+                    extra.isObject() ? endpoint.toString() : null));
         }
         String content = message.path("content").isString() ? message.path("content").asString() : null;
         if (calls.isEmpty() && (content == null || content.isBlank())) {
-            throw new LlmException(LlmException.Kind.INVALID_RESPONSE, "the response has neither text nor tool calls");
+            throw new LlmException(LlmException.Kind.INVALID_RESPONSE, "the response has neither text nor "
+                    + "tool calls, finish_reason=" + finishReason(root));
         }
         JsonNode usage = root.path("usage");
         String model = root.path("model").isString() ? root.path("model").asString() : settings.model();
         return new Completion(model, content, calls, usage.path("prompt_tokens").asLong(0),
                 usage.path("completion_tokens").asLong(0));
+    }
+
+    /**
+     * A tool name in the form OpenAI accepts. Gemini sometimes calls a tool that does not exist, with a name like
+     * {@code get_verification_ret:}; OpenAI refuses a history with such a name (HTTP 400), so the fallback could not
+     * answer.
+     */
+    private static String safeName(String name) {
+        String safe = name.replaceAll("[^a-zA-Z0-9_-]", "_");
+        return safe.isEmpty() ? "unknown" : safe.substring(0, Math.min(safe.length(), MAX_TOOL_NAME));
+    }
+
+    /** Why the model stopped, for the log; a short word of the provider (for example "length"), never the answer. */
+    private static String finishReason(JsonNode root) {
+        String reason = root.path("choices").path(0).path("finish_reason").asString("none");
+        return reason.substring(0, Math.min(reason.length(), 60));
     }
 
     /** The provider's error type or code only; the message could echo the request. */

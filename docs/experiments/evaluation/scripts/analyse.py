@@ -122,10 +122,16 @@ def classify(lo, hi):
     return "no clear effect"
 
 
-def verdict(res, clear_effect=True):
-    """Verdict from the saved numbers: ADR 0006, with (clear_effect) or without the amendment of ADR 0070."""
+def verdict(res, rule="0070"):
+    """Verdict from the saved numbers by the rule of ADR 0006, of ADR 0070 (the runs were made with it) or ADR 0074."""
     lo, hi = res["ciLower"], res["ciUpper"]
-    if res["baselineCv"] > res["cvLimit"] and not (clear_effect and (hi < 0.80 or lo > 1.25)):
+    if rule == "0074":
+        if hi < 0.95:
+            return "IMPROVES"
+        if lo > 1.05:
+            return "DEGRADES"
+        return "NEUTRAL" if lo >= 0.95 and hi <= 1.05 else "INCONCLUSIVE"
+    if res["baselineCv"] > res["cvLimit"] and not (rule == "0070" and (hi < 0.80 or lo > 1.25)):
         return "INCONCLUSIVE"
     if hi < 1:
         return "IMPROVES"
@@ -135,7 +141,7 @@ def verdict(res, clear_effect=True):
 
 
 def repeatability():
-    """First verdict of Experiment 2 against Experiment 3 (20 runs each), for both rules on the same runs."""
+    """First verdict of Experiment 2 against Experiment 3 (20 runs each), for every rule on the same runs."""
     pairs = []
     for app in APPS:
         d = latest(app)
@@ -361,8 +367,9 @@ def main():
         L.append("| Rule, applied to the same runs | Same verdict | IMPROVES in Exp. 2, again IMPROVES in Exp. 3 | "
                  "Differs |")
         L.append("|---|---|---|---|")
-        for name, clear in [("ADR 0070 (clear effect decided on a noisy baseline)", True), ("ADR 0006", False)]:
-            v = [(a, i, verdict(x, clear), verdict(y, clear)) for a, i, x, y in pairs]
+        for name, rule in [("ADR 0070 (clear effect decided on a noisy baseline)", "0070"), ("ADR 0006", "0006"),
+                           ("ADR 0074 (interval against the neutral zone, no CV gate)", "0074")]:
+            v = [(a, i, verdict(x, rule), verdict(y, rule)) for a, i, x, y in pairs]
             imp = [t for t in v if t[2] == "IMPROVES"]
             differs = ", ".join(f"{NAMES[a]} #{i}: {x} / {y}" for a, i, x, y in v if x != y) or "-"
             L.append(f"| {name} | {sum(x == y for _, _, x, y in v)}/{len(v)} | "

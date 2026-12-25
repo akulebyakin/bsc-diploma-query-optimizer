@@ -160,7 +160,8 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
                                     CASE WHEN d.datlocprovider = 'c' THEN d.datcollate
                                          ELSE coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') END
                                 WHEN co.collprovider = 'c' THEN co.collcollate
-                                ELSE coalesce(to_jsonb(co) ->> 'colllocale', to_jsonb(co) ->> 'colliculocale') END
+                                ELSE coalesce(to_jsonb(co) ->> 'colllocale', to_jsonb(co) ->> 'colliculocale') END,
+                           coalesce(bt.typtype, t.typtype) = 'e'
                     FROM pg_attribute a
                     JOIN pg_type t ON t.oid = a.atttypid
                     LEFT JOIN pg_type bt ON bt.oid = t.typbasetype AND t.typtype = 'd'
@@ -174,7 +175,8 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         columns.put(rs.getString(1),
-                                new Column(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+                                new Column(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                                        rs.getBoolean(5)));
                     }
                 }
                 return columns;

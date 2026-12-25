@@ -106,12 +106,14 @@ class AnalysisServiceTest {
 
     @Test
     void mappingChecksRunWithTheNewestReportAndWithoutTheCopy() {
-        // ADR 0064: the owner page reads owners; an EAGER association to owners is reported on that statement
+        // ADR 0064: the owner page reads owners, then their pets: the EAGER association Owner.pets caused that load
+        when(repository.fingerprintGroups(eq(1L), any())).thenReturn(List.of(new AnalysisRepository.FingerprintGroup(
+                StatementFingerprint.of(Rows.PETS_SQL), "GET /owners", Rows.PETS_SQL, 5, 500_000, Rows.CONTROLLER)));
         MappingReport report = new MappingReport(1, "petclinic", "0.1.0", 0, null, true, Map.of(),
-                List.of(new MappingReport.EntityMapping("Pet", "o.Pet", "pets", MappingReport.IdGeneration.IDENTITY,
+                List.of(new MappingReport.EntityMapping("Owner", "o.Owner", "owners", MappingReport.IdGeneration.IDENTITY,
                         null, 0, 0)),
-                List.of(new MappingReport.AssociationMapping("Pet", "owner", MappingReport.AssociationKind.MANY_TO_ONE,
-                        MappingReport.Fetch.EAGER, "owners", null, 0)));
+                List.of(new MappingReport.AssociationMapping("Owner", "pets", MappingReport.AssociationKind.ONE_TO_MANY,
+                        MappingReport.Fetch.EAGER, "pets", null, 0)));
         when(repository.latestMapping(1)).thenReturn(Optional.of(report));
         AnalysisDatabase down = new StubDatabase(null) {
             @Override

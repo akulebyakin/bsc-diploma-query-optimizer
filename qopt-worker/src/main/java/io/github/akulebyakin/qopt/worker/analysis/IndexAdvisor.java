@@ -24,7 +24,10 @@ import io.github.akulebyakin.qopt.worker.analysis.FilterPredicates.Predicate;
  * code points (not libc {@code C}/{@code POSIX}, not builtin) a default btree cannot serve it, so the column gets the
  * pattern operator class of its type ({@code text_pattern_ops}, {@code varchar_pattern_ops},
  * {@code bpchar_pattern_ops}); other types, e.g. {@code citext}, get no index and a reason. Other {@code LIKE}
- * patterns are not indexable by a btree and are left out. A recommendation that an existing valid, non-partial btree index already covers is skipped.
+ * patterns are not indexable by a btree and are left out. A column that the filter converts to another type
+ * ({@code (status)::text = $1}) is left out too, with a reason: an index on the plain column cannot serve it. No index
+ * is proposed when equality predicates alone keep a large part of the table ({@link #MAX_MATCHING_PART}), nor when an
+ * existing valid, non-partial btree index already covers the columns.
  */
 public final class IndexAdvisor {
 
@@ -32,6 +35,13 @@ public final class IndexAdvisor {
             "text", "text_pattern_ops", "varchar", "varchar_pattern_ops", "bpchar", "bpchar_pattern_ops");
     private static final Set<String> PATTERN_OPCLASSES = Set.copyOf(PATTERN_OPCLASS_BY_TYPE.values());
     private static final int MAX_IDENTIFIER = 63;
+
+    /**
+     * Part of the table from which an index on equality columns is not proposed. With a quarter of the rows matching,
+     * practically every page holds one of them, so an index scan reads the whole table and the index on top. Only
+     * equality predicates are judged: for a range with a parameter the planner has no estimate but a fixed 1/3.
+     */
+    static final double MAX_MATCHING_PART = 0.25;
 
     /** One index column; {@code opclass} null for the default operator class. */
     public record IndexColumn(String name, String opclass) {
@@ -74,12 +84,22 @@ public final class IndexAdvisor {
 
     public static Advice advise(Table table, List<Predicate> predicates, Map<String, Column> columns,
                                 LikeShapes shapes, List<Index> existing) {
+        return advise(table, predicates, columns, shapes, existing, 0);
+    }
+
+    /** @param matchingRows rows the planner expects to pass the whole filter; 0 when unknown */
+    public static Advice advise(Table table, List<Predicate> predicates, Map<String, Column> columns,
+                                LikeShapes shapes, List<Index> existing, double matchingRows) {
         Set<String> equality = new LinkedHashSet<>();
         IndexColumn range = null;
         String skipped = null;
         for (Predicate p : predicates) {
             Column column = columns.get(p.column());
             if (column == null) {
+                continue;
+            }
+            if (!column.indexableAs(p.castType())) {
+                skipped = castReason(p, column, existing);
                 continue;
             }
             if (p.kind() == Kind.EQUALITY) {
@@ -118,13 +138,43 @@ public final class IndexAdvisor {
         if (indexColumns.isEmpty()) {
             return Advice.none(skipped != null ? skipped : "no equality, range or prefix LIKE predicate in the filter");
         }
+        double part = table.estimatedRows() > 0 ? matchingRows / table.estimatedRows() : 0;
+        if (range == null && part >= MAX_MATCHING_PART) {
+            return Advice.none(largePartReason(indexColumns, columns, part));
+        }
         for (Index index : existing) {
             if (covers(index, indexColumns, equality.size())) {
-                return Advice.none("existing index " + index.name() + " already covers the columns");
+                return Advice.none("existing index " + index.name() + " already covers the columns"
+                        + (skipped == null ? "" : "; " + skipped));
             }
         }
         return new Advice(Optional.of(new IndexCandidate(List.copyOf(indexColumns), equality.size(),
                 ddl(table, indexColumns))), skipped);
+    }
+
+    /** Why a converted column gets no index, and what makes the condition usable for one. */
+    private static String castReason(Predicate p, Column column, List<Index> existing) {
+        String name = p.column();
+        String index = existing.stream().filter(i -> i.valid() && !i.columns().isEmpty()
+                        && name.equals(i.columns().get(0))).map(Index::name).findFirst()
+                .map(i -> "index " + i).orElse("an index on " + name);
+        String reason = "the filter converts " + name + " from " + column.baseType() + " to " + p.castType()
+                + ", so " + index + " cannot be used. Compare " + name + " without the conversion: bind the parameter"
+                + " as " + column.baseType();
+        // enum_out is not IMMUTABLE, so PostgreSQL refuses an index on enum::text
+        return column.enumType()
+                ? reason + " (Hibernate: @JdbcTypeCode(SqlTypes.NAMED_ENUM) on the attribute)"
+                : reason + ", or, if the conversion is immutable, create an index on ((" + name + ")::"
+                        + p.castType() + ")";
+    }
+
+    private static String largePartReason(List<IndexColumn> indexColumns, Map<String, Column> columns, double part) {
+        String names = String.join(", ", indexColumns.stream().map(IndexColumn::name).toList());
+        String reason = "about " + Math.round(Math.min(1, part) * 100) + "% of the table matches the condition on "
+                + names + ", so an index would not be faster than reading the table";
+        return indexColumns.size() == 1 && "bool".equals(columns.get(names).baseType())
+                ? reason + ". If one of the two values is rare, a partial index for that value can help"
+                : reason;
     }
 
     /** A prefix pattern: a parameter with a prefix-shaped execution, or a constant such as the planning literal. */

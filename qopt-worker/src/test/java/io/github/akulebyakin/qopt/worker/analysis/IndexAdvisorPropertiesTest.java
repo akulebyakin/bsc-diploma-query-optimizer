@@ -106,7 +106,7 @@ class IndexAdvisorPropertiesTest {
 
         Advice again = IndexAdvisor.advise(OWNERS, filter, columns, PREFIX_EVERYWHERE, List.of(existing));
         assertThat(again.candidate()).isEmpty();
-        assertThat(again.reason()).isEqualTo("existing index existing already covers the columns");
+        assertThat(again.reason()).startsWith("existing index existing already covers the columns");
         // a partial or invalid copy of it does not count
         assertThat(IndexAdvisor.advise(OWNERS, filter, columns, PREFIX_EVERYWHERE, List.of(
                 new Index("p", "btree", true, true, names, opclasses),
