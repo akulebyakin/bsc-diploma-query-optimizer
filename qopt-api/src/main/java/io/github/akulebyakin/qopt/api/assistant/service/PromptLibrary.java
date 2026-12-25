@@ -76,17 +76,16 @@ public class PromptLibrary {
     }
 
     private static String about(ProblemTypeCard type) {
-        return """
-                - This conversation is about one kind of problem in general, %s (%s), as the page "Problem types" \
-                describes it, not about a problem found in the project. "This problem" means this kind. Answer from \
-                this description and your knowledge of it; call a tool only when the user asks about their project.
-                  - What it is: %s
-                  - Found when: %s
-                  - Typical fix: %s%s
-                  - How the platform checks the fix: %s""".formatted(type.name(), type.type(), type.description(),
-                type.foundWhen(), type.fix(),
-                type.fixCode() == null ? "" : " For example: " + type.fixCode().replaceAll("\\s+", " "),
-                type.fixCheck());
+        String example = type.fixCode() == null ? "" : " For example: " + type.fixCode().replaceAll("\\s+", " ");
+        return String.join("\n",
+                "- This conversation is about one kind of problem in general, " + type.name() + " (" + type.type()
+                        + "), as the page \"Problem types\" describes it, not about a problem found in the project. "
+                        + "\"This problem\" means this kind. Answer from this description and your knowledge of it; "
+                        + "call a tool only when the user asks about their project.",
+                "  - What it is: " + type.description(),
+                "  - Found when: " + type.foundWhen(),
+                "  - Typical fix: " + type.fix() + example,
+                "  - How the platform checks the fix: " + type.fixCheck());
     }
 
     /** @param problemType name of the kind of problem of the conversation, or null */
