@@ -21,6 +21,7 @@ import {
   Button,
   ButtonLink,
   EmptyState,
+  Icon,
   InlineError,
   PageHeader,
   SkeletonRows,
@@ -48,6 +49,8 @@ export function ProblemsPage() {
   // (desktop, unfolded foldable); 3 = list, details and suggestions side by side (ultrawide).
   const device = useDevice();
   const wide = device.panes >= 2;
+  // No sixth tab for the catalogue of problem types on a phone (ADR 0084): it opens from here.
+  const phone = device.navigation === 'tab-bar' || device.navigation === 'icon-row';
   const { filters, update, clear, search } = useProblemFilters();
   const project = useProject(projectId);
   const connection = useConnection(projectId);
@@ -184,6 +187,13 @@ export function ProblemsPage() {
           <StatusTabs value={filters.status} counts={counts} onChange={(status) => update({ status })} />
         }
       />
+      {phone ? (
+        <Link to={paths.problemTypes} className={styles.types}>
+          <Icon name="list" />
+          Problem types
+          <Icon name="chevron-right" />
+        </Link>
+      ) : null}
       {connectionBanner}
       {data && selectedId === null ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
       {data?.hasQueries && selectedId === null ? (

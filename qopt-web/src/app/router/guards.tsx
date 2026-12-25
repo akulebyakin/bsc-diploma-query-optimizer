@@ -7,6 +7,7 @@ import { forgetNextPage, rememberedNextPage } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
 import { safeNextPath } from '@/shared/lib/safe-next';
 import { SkeletonBlock } from '@/shared/ui';
+import { AppShell, GuestShell } from '@/widgets/app-shell';
 
 /**
  * Route guard (UX spec 3.3 and 3.4): guests go to sign-in and come back to the same address afterwards; a
@@ -24,6 +25,22 @@ export function RequireAccess({ rule = {}, children }: { rule?: RouteRule; child
   }
   if (decision === 'deny') return <AccessDeniedPage />;
   return <>{children}</>;
+}
+
+/** Whether a page can be read without a sign-in: only the catalogue of problem types (ADR 0084). */
+const openToGuests = (pathname: string) =>
+  pathname === paths.problemTypes || pathname.startsWith(`${paths.problemTypes}/`);
+
+/** Frame of every page: the application for a signed-in user, a plain header for a guest on an open page. */
+export function AppFrame() {
+  const status = useSessionStore((s) => s.status);
+  const { pathname } = useLocation();
+  if (status === 'guest' && openToGuests(pathname)) return <GuestShell />;
+  return (
+    <RequireAccess>
+      <AppShell />
+    </RequireAccess>
+  );
 }
 
 /**

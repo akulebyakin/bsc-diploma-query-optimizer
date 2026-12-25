@@ -2315,3 +2315,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/features/ask-assistant/`, `qopt-web/src/shared/ui/Dialog.*`, `docs/decisions/0083-ask-ai-beside-a-description.md`.
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
+
+## 2026-12-25 - coding role (catalogue of problem types)
+- Done: page "Problem types" (SCR-18, ADR 0084) with everything the platform can find, open to guests; `GET /problem-types`
+  from one file next to the checks, so a check without its card does not build; "New" mark, counts of the project, link to its
+  problems. The assistant explains a type (3 templates, conversation about a `problemType`).
+- Files: `qopt-service-commons/.../problem-types.json`, `qopt-api/.../problemtype/`, `qopt-web/src/pages/problem-types/`,
+  `docs/ux/mockups/problem-types/`, `docs/decisions/0084-problem-types-catalogue.md`.
+- Next: common release with the other pages of this day.
+- Open questions: none.

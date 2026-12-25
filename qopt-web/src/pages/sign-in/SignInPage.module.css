@@ -224,6 +224,11 @@
   align-items: center;
 }
 
+.helpLinks {
+  display: flex;
+  gap: 1.5rem;
+}
+
 .helpButton {
   display: flex;
   align-items: center;
@@ -232,6 +237,7 @@
   border: 0;
   background: none;
   color: var(--signin-muted);
+  text-decoration: none;
   font: inherit;
   font-size: 0.8125rem;
   line-height: normal;

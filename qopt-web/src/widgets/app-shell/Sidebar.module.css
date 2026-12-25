@@ -150,6 +150,13 @@
   font: var(--type-caption);
 }
 
+/* The catalogue of problem types belongs to no project (ADR 0084). */
+.apart {
+  margin-top: var(--spacing-8);
+  padding-top: var(--spacing-8);
+  border-top: 1px solid var(--color-border-default);
+}
+
 /* Rail: icons only, centred; labels stay in the accessibility tree. */
 .collapsed {
   --sidebar-pad: var(--spacing-8);

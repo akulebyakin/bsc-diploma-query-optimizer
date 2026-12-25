@@ -19,7 +19,8 @@ function useFocusOnNavigate() {
   const location = useLocation();
   const previous = useRef<string | null>(null);
   useEffect(() => {
-    const base = (path: string) => path.replace(/\/problems\/\d+$/, '/problems');
+    const base = (path: string) =>
+      path.replace(/\/problems\/\d+$/, '/problems').replace(/^\/problem-types\/.+$/, '/problem-types');
     const before = previous.current;
     previous.current = location.pathname;
     // First load, or the detail pane opened or closed on the same list: the pane manages focus itself.

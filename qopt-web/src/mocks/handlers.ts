@@ -48,6 +48,7 @@ import {
   type MockUser,
   type MockVerification,
 } from './data';
+import problemTypes from './problem-types.json';
 import { db, nextId, SESSION_KEY } from './db';
 
 /** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
@@ -811,6 +812,8 @@ export const handlers = [
   }),
 
   // ---- problems ----
+  // The catalogue of problem types is open to guests (ADR 0084); problem-types.json is the file of the server.
+  http.get(api('/problem-types'), () => HttpResponse.json(problemTypes)),
   http.get(api('/projects/:projectId/problems'), async ({ params, request }) => {
     await latency();
     const g = requireUser();

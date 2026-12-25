@@ -19,7 +19,7 @@ final class AssistantMapper {
     }
 
     static AssistantConversation conversation(AssistantViews.Conversation c) {
-        return new AssistantConversation(c.id(), c.projectId(), c.problemId(), c.createdAt(), c.expiresAt(),
+        return new AssistantConversation(c.id(), c.projectId(), c.problemId(), c.problemType(), c.createdAt(), c.expiresAt(),
                 c.messages().stream().map(AssistantMapper::message).toList());
     }
 

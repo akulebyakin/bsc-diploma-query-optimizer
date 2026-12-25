@@ -32,10 +32,12 @@ import io.github.akulebyakin.qopt.api.error.ProblemFactory;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemFilter;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
+import io.github.akulebyakin.qopt.api.problemtype.service.ProblemTypeCatalog;
 import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.observability.TraceReferences;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.micrometer.tracing.Tracer;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -76,6 +78,7 @@ public class ConversationService {
     private final Map<String, AssistantTool> tools = new LinkedHashMap<>();
     private final AssistantMetrics metrics;
     private final ProblemService problems;
+    private final ProblemTypeCatalog problemTypes;
     private final ProjectAccess access;
     private final CurrentUser currentUser;
     private final ObjectProvider<Tracer> tracer;
@@ -85,8 +88,8 @@ public class ConversationService {
     @SuppressWarnings("java:S107") // the collaborators of one use case; a parameter object would only hide them
     public ConversationService(AssistantProperties properties, ConversationStore store, UsageLimits limits,
             InputGuard guard, PromptLibrary prompts, AssistantModels models, List<AssistantTool> tools,
-            AssistantMetrics metrics, ProblemService problems, ProjectAccess access, CurrentUser currentUser,
-            ObjectProvider<Tracer> tracer, JsonMapper json, Clock clock) {
+            AssistantMetrics metrics, ProblemService problems, ProblemTypeCatalog problemTypes, ProjectAccess access,
+            CurrentUser currentUser, ObjectProvider<Tracer> tracer, JsonMapper json, Clock clock) {
         this.properties = properties;
         this.store = store;
         this.limits = limits;
@@ -96,6 +99,7 @@ public class ConversationService {
         tools.forEach(t -> this.tools.put(t.name(), t));
         this.metrics = metrics;
         this.problems = problems;
+        this.problemTypes = problemTypes;
         this.access = access;
         this.currentUser = currentUser;
         this.tracer = tracer;
@@ -112,13 +116,17 @@ public class ConversationService {
     }
 
     /**
-     * A new, empty conversation about a project, optionally pinned to one of its problems.
+     * A new, empty conversation about a project, optionally pinned to one of its problems or to a kind of
+     * problem (ADR 0084), not to both.
      *
      * @throws ApiException {@code NOT_FOUND} when the assistant is off, the project does not exist or the problem is
-     *                      not in the project
+     *                      not in the project; {@code VALIDATION_FAILED} for a problem and a kind together
      */
-    public AssistantViews.Conversation create(long projectId, Long problemId) {
+    public AssistantViews.Conversation create(long projectId, Long problemId, ProblemType problemType) {
         requireEnabled();
+        if (problemId != null && problemType != null) {
+            throw fieldError("problemType", FieldErrorCode.FORMAT);
+        }
         long user = user();
         // throws NOT_FOUND for an unknown project
         problems.listProblems(projectId, new ProblemFilter(null, null, null, null, null, false, false, 0, 1));
@@ -126,10 +134,10 @@ public class ConversationService {
             pinnedProblem(projectId, problemId);
         }
         StoredConversation conversation = new StoredConversation(UUID.randomUUID().toString(), projectId, user,
-                problemId, clock.instant(), List.of());
+                problemId, problemType, clock.instant(), List.of());
         storeSafely(conversation);
-        log.info("Assistant conversation {} created: project={} problem={} user={}", conversation.id(), projectId,
-                problemId, user);
+        log.info("Assistant conversation {} created: project={} problem={} type={} user={}", conversation.id(),
+                projectId, problemId, problemType, user);
         return view(conversation);
     }
 
@@ -238,7 +246,8 @@ public class ConversationService {
         ToolContext context = new ToolContext(conversation.projectId(), conversation.problemId());
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(prompts.system(conversation.projectId(), question.language(),
-                conversation.problemId())));
+                conversation.problemId(),
+                conversation.problemType() == null ? null : problemTypes.get(conversation.problemType()))));
         for (StoredMessage m : conversation.messages()) {
             messages.add(USER.equals(m.role()) ? ChatMessage.user(m.text()) : ChatMessage.assistant(m.text()));
         }
@@ -350,6 +359,13 @@ public class ConversationService {
                 yield new InputGuard.Accepted(prompts.template(command.template(), null, command.suggestionId(),
                         null), language);
             }
+            case EXPLAIN_PROBLEM_TYPE, PROBLEM_TYPE_EXAMPLE, PROBLEM_TYPE_FIX -> {
+                if (conversation.problemType() == null) {
+                    throw fieldError("template", FieldErrorCode.FORMAT);
+                }
+                yield new InputGuard.Accepted(prompts.template(command.template(),
+                        problemTypes.get(conversation.problemType()).name()), language);
+            }
             case INTERPRET_VERIFICATION -> {
                 if (command.verificationId() == null) {
                     throw fieldError("verificationId", FieldErrorCode.REQUIRED);
@@ -416,7 +432,7 @@ public class ConversationService {
 
     private AssistantViews.Conversation view(StoredConversation c) {
         Instant expires = clock.instant().plus(properties.historyTtl());
-        return new AssistantViews.Conversation(c.id(), c.projectId(), c.problemId(), c.createdAt(), expires,
+        return new AssistantViews.Conversation(c.id(), c.projectId(), c.problemId(), c.problemType(), c.createdAt(), expires,
                 c.messages().stream().map(ConversationService::message).toList());
     }
 

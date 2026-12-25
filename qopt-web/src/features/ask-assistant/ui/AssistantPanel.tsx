@@ -7,7 +7,7 @@ import {
   type ProblemType,
   type SendMessageRequest,
 } from '@/shared/api';
-import { ProblemTypeChip } from '@/entities/problem';
+import { problemTypes, ProblemTypeChip } from '@/entities/problem';
 import { useCurrentUser } from '@/entities/session';
 import { env } from '@/shared/config/env';
 import { cx } from '@/shared/lib/cx';
@@ -16,12 +16,21 @@ import { Banner, Button, Dialog, Icon, IconButton, InfoTip, TextArea } from '@/s
 import { useCreateConversation, useFeedback, useOpenConversation, useSendMessage } from '../api/assistant';
 import {
   forgetConversation,
+  isAbout,
   latestAbout,
   readHistory,
   rememberConversation,
   type HistoryEntry,
+  type Subject,
 } from '../model/history';
-import { A, assistantErrorText, isRetryable, preferredLanguage, textLength } from '../model/messages';
+import {
+  A,
+  assistantErrorText,
+  isRetryable,
+  preferredLanguage,
+  textLength,
+  TYPE_PROMPTS,
+} from '../model/messages';
 import { useDictation } from '../model/useDictation';
 import { AnswerText } from './AnswerText';
 import styles from './AssistantPanel.module.css';
@@ -33,7 +42,8 @@ interface Props {
   open?: boolean;
   onClose: () => void;
   projectId: number;
-  problemId: number;
+  /** The problem to talk about; without it the conversation is about `problemType` itself (ADR 0084). */
+  problemId?: number;
   /** Chooses the prepared question about the problem; not needed with a suggestion. */
   problemType?: ProblemType;
   /** Explain this suggestion of the problem instead of the problem (ADR 0068). */
@@ -51,6 +61,8 @@ interface Props {
   sheet?: boolean;
   /** A new conversation opens with the prepared question asked, or empty with the ready questions offered. */
   begin?: 'explain' | 'empty';
+  /** With `side`: false when the panel follows another choice on the page, which keeps the focus. */
+  takeFocus?: boolean;
 }
 
 /** The step that failed, so "Try again" repeats exactly it. */
@@ -70,6 +82,15 @@ const question = (type: ProblemType | undefined) => {
   if (type === 'N_PLUS_ONE') return 'Explain this N+1 problem.';
   if (type === 'FULL_SCAN') return 'Explain this full table scan.';
   return 'Explain this problem.';
+};
+
+type Template = NonNullable<SendMessageRequest['template']>;
+
+/** A prepared question as the button says it: the server stores the long text of its template instead. */
+const shownQuestion = (m: AssistantMessage): string => {
+  if (!m.template) return m.text;
+  if (m.template === 'EXPLAIN_SUGGESTION') return 'Explain this suggestion';
+  return TYPE_PROMPTS.find((p) => p.template === m.template)?.label ?? 'Explain this problem';
 };
 
 /**
@@ -92,9 +113,12 @@ export function AssistantPanel({
   layout = 'dialog',
   sheet = false,
   begin = 'explain',
+  takeFocus = true,
 }: Props) {
   const inline = layout === 'inline';
   const side = layout === 'side';
+  const aboutType = problemId === undefined;
+  const subject: Subject = aboutType ? { problemType: problemType ?? '' } : { problemId };
   const create = useCreateConversation(projectId);
   const load = useOpenConversation();
   const send = useSendMessage();
@@ -134,6 +158,7 @@ export function AssistantPanel({
               rememberConversation(userId, projectId, {
                 id: c.id,
                 problemId: c.problemId,
+                problemType: c.problemType,
                 title: shown,
                 updatedAt: exchange.answer.createdAt,
               }),
@@ -147,9 +172,14 @@ export function AssistantPanel({
     );
   }
 
+  function askPrepared(c: AssistantConversation, prompt: { label: string; template: Template }) {
+    ask(c, { template: prompt.template, language: preferredLanguage() }, prompt.label);
+  }
+
   function explain(c: AssistantConversation) {
     const language = preferredLanguage();
-    if (suggestionId === undefined)
+    if (aboutType) askPrepared(c, TYPE_PROMPTS[0]);
+    else if (suggestionId === undefined)
       ask(c, { template: template(problemType), language }, question(problemType));
     else ask(c, { template: 'EXPLAIN_SUGGESTION', suggestionId, language }, 'Explain this suggestion.');
   }
@@ -165,7 +195,7 @@ export function AssistantPanel({
     setShowHistory(false);
     setMessages([]);
     setConversation(null);
-    create.mutate(problemId, {
+    create.mutate(aboutType ? { problemType } : { problemId }, {
       onSuccess: (c) => {
         setConversation(c);
         if (explainNow) askFirst(c);
@@ -200,7 +230,7 @@ export function AssistantPanel({
   useEffect(() => {
     if (open && !started.current) {
       started.current = true;
-      const previous = userId === undefined ? undefined : latestAbout(userId, projectId, problemId);
+      const previous = userId === undefined ? undefined : latestAbout(userId, projectId, subject);
       if (previous) resume(previous.id, true);
       else start(begin === 'explain' || firstQuestion !== undefined || suggestionId !== undefined);
     }
@@ -209,8 +239,8 @@ export function AssistantPanel({
   }, [open]);
 
   useEffect(() => {
-    if (inline || side) heading.current?.focus({ preventScroll: true });
-  }, [inline, side]);
+    if ((inline || side) && takeFocus) heading.current?.focus({ preventScroll: true });
+  }, [inline, side, takeFocus]);
 
   useEffect(() => {
     if (side) {
@@ -284,8 +314,8 @@ export function AssistantPanel({
               >
                 <span className={styles.historyTitle}>{e.title}</span>
                 <span className={styles.note}>
-                  {e.problemId === null ? 'Project' : `Problem #${e.problemId}`}
-                  {e.problemId === problemId ? ' (this problem)' : ''} · {formatDateTime(e.updatedAt)}
+                  {historySubject(e)}
+                  {isAbout(e, subject) ? ' (this problem)' : ''} · {formatDateTime(e.updatedAt)}
                 </span>
               </button>
             </li>
@@ -405,7 +435,12 @@ export function AssistantPanel({
       messages.some((m) => m.template) ||
       asked.has(question(problemType)) ||
       asked.has('Explain this suggestion.');
-    const prompts = [
+    const about = aboutType
+      ? TYPE_PROMPTS.filter(
+          (p) => pendingQuestion !== p.label && !messages.some((m) => m.template === p.template),
+        ).map((p) => ({ label: p.label, run: (c: AssistantConversation) => askPrepared(c, p) }))
+      : null;
+    const prompts = about ?? [
       ...(explained
         ? []
         : [
@@ -427,7 +462,7 @@ export function AssistantPanel({
             <Icon name="sparkles" size={20} />
             {A.TITLE}
           </h2>
-          <InfoTip label="About the answers">{A.INTRO_SIDE}</InfoTip>
+          <InfoTip label="About the answers">{aboutType ? A.INTRO_TYPE : A.INTRO_SIDE}</InfoTip>
           <span className={styles.sideActions}>
             <IconButton
               icon="history"
@@ -447,7 +482,7 @@ export function AssistantPanel({
         </div>
         {problemType ? (
           <div>
-            <ProblemTypeChip type={problemType} />
+            <ProblemTypeChip type={problemType} long={aboutType} />
           </div>
         ) : null}
         {showHistory ? (
@@ -559,6 +594,12 @@ export function AssistantPanel({
   );
 }
 
+function historySubject(e: HistoryEntry): string {
+  if (e.problemType)
+    return Object.entries(problemTypes).find(([type]) => type === e.problemType)?.[1].long ?? 'Problem type';
+  return e.problemId === null ? 'Project' : `Problem #${e.problemId}`;
+}
+
 function Message({
   message: m,
   onRate,
@@ -579,7 +620,7 @@ function Message({
         data-question=""
       >
         <p className={compact ? 'visually-hidden' : styles.who}>You</p>
-        <p className={styles.text}>{m.text}</p>
+        <p className={styles.text}>{compact ? shownQuestion(m) : m.text}</p>
       </div>
     );
   }
