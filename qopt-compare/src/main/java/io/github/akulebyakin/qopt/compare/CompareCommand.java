@@ -113,7 +113,7 @@ public final class CompareCommand {
         List<Integer> codes = new ArrayList<>();
         for (Map.Entry<Path, Comparison> entry : comparisons.entrySet()) {
             Path file = output == null ? null
-                    : comparisons.size() == 1 ? Path.of(output) : Path.of(output).resolve(entry.getKey().getFileName());
+                    : comparisons.size() == 1 ? Path.of(output) : Path.of(output, entry.getKey().toFile().getName());
             int code = run(entry.getValue(), snapshots, file, upload, runner, out, err);
             if (code == INVALID || Thread.currentThread().isInterrupted()) {
                 return code;
@@ -139,8 +139,9 @@ public final class CompareCommand {
             ComparisonReport report = runner.run(comparison, snapshots);
             out.println(report.toText());
             if (file != null) {
-                if (file.getParent() != null) {
-                    Files.createDirectories(file.getParent());
+                Path folder = file.getParent();
+                if (folder != null) {
+                    Files.createDirectories(folder);
                 }
                 Files.writeString(file, report.toJson() + System.lineSeparator(), StandardCharsets.UTF_8);
             }
