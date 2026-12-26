@@ -25,6 +25,7 @@ test.describe('navigation of the device class (ADR 0014)', () => {
     const catalogue = navigation === 'sidebar' || navigation === 'rail' ? ['Problem types'] : [];
     expect(names).toEqual([
       'Problems',
+      'Fix plan',
       'Suggestions',
       'Verifications',
       'Versions',

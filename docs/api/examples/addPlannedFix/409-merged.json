@@ -1,0 +1,11 @@
+{
+  "summary" : "A duplicate index suggestion merged into another one (ADR 0034)",
+  "value" : {
+    "detail" : "suggestion 1 was merged into suggestion 2",
+    "instance" : "/api/v1/projects/1/fix-plan/fixes",
+    "status" : 409,
+    "title" : "Conflict",
+    "code" : "SUGGESTION_MERGED",
+    "reference" : "AE08-4AF5"
+  }
+}

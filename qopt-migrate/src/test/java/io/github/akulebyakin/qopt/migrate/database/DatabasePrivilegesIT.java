@@ -113,6 +113,12 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             // V34, ADR 0076: request times and their hourly totals; route patterns and times, no personal data
             Map.entry("request_event", Access.READ_WRITE),
             Map.entry("endpoint_hourly", Access.READ_WRITE),
+            // V41, ADR 0091: fix plan of a project; account ids and counts only, no personal data
+            Map.entry("fix_plan_item", Access.READ_WRITE),
+            // V42, ADR 0092: app_read reads the connection without the token
+            Map.entry("repository_connection", Access.PERSONAL),
+            Map.entry("fix_pull_request", Access.READ_WRITE),
+            Map.entry("fix_pull_request_item", Access.READ_WRITE),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
             Map.entry("verification_run", Access.READ_WRITE),
             Map.entry("verification_measurement", Access.EVIDENCE),
@@ -167,7 +173,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                     "SELECT(created_at,created_by_user_id,id,name,updated_at)")),
             Map.entry("database_snapshot", new Rights("SELECT INSERT UPDATE(file_deleted_at)", NONE, READ)),
             Map.entry("ingest_batch", new Rights(READ, "SELECT INSERT", READ)),
-            Map.entry("mapping_report", new Rights(NONE, "SELECT INSERT", READ)),
+            Map.entry("mapping_report", new Rights("SELECT(project_id,received_at)", "SELECT INSERT", READ)),
             Map.entry("version_test", new Rights(READ, "SELECT INSERT", NONE)),
             Map.entry("endpoint", new Rights(READ, "SELECT INSERT", READ)),
             Map.entry("code_location", new Rights(READ, "SELECT INSERT", READ)),
@@ -191,6 +197,12 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                     "SELECT INSERT UPDATE(last_rejected_at,previous_token_hint,previous_token_sha256,rejected_count)",
                     "SELECT INSERT UPDATE(last_data_at,last_rejected_at,last_seen_at,rejected_count)", NONE)),
             Map.entry("agent_key", new Rights("SELECT INSERT UPDATE(last_used_at,revoked_at)", NONE, NONE)),
+            Map.entry("fix_plan_item", new Rights(
+                    "SELECT INSERT DELETE UPDATE(code_changed_at,code_changed_by_user_id)", NONE, NONE)),
+            Map.entry("repository_connection", new Rights("SELECT INSERT UPDATE DELETE", NONE, NONE)),
+            Map.entry("fix_pull_request", new Rights("SELECT INSERT UPDATE(branch,checks,failure,finished_at,"
+                    + "looked_at,number,run_id,status,url)", NONE, NONE)),
+            Map.entry("fix_pull_request_item", new Rights("SELECT INSERT", NONE, NONE)),
             Map.entry("project_member", new Rights("SELECT INSERT DELETE", NONE, NONE)),
             Map.entry("request_event", new Rights(READ, "SELECT INSERT UPDATE(database_ns,statement_count)", READ)),
             Map.entry("endpoint_hourly", new Rights(READ, "SELECT INSERT UPDATE(database_ns,duration_ns,"
@@ -308,6 +320,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                 "SELECT password_hash FROM user_account",
                 "SELECT token_sha256 FROM project",
                 "SELECT api_key_encrypted FROM assistant_model_setting",
+                "SELECT token_encrypted FROM repository_connection",
                 "SELECT previous_token_sha256 FROM collector_contact",
                 "SELECT key_sha256 FROM agent_key",
                 "INSERT INTO project (name, token_sha256) VALUES ('x', sha256('x'))",

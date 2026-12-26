@@ -69,6 +69,10 @@ export const routes: RouteObject[] = [
             lazy: () => import('@/pages/suggestions').then((m) => ({ Component: m.SuggestionsPage })),
           },
           {
+            path: 'fix-plan',
+            lazy: () => import('@/pages/fix-plan').then((m) => ({ Component: m.FixPlanPage })),
+          },
+          {
             path: 'suggestions/:suggestionId/verify',
             lazy: () =>
               import('@/pages/verify').then((m) => ({
@@ -107,6 +111,10 @@ export const routes: RouteObject[] = [
           {
             path: 'settings/members',
             lazy: () => import('@/pages/settings').then((m) => ({ Component: m.MembersPage })),
+          },
+          {
+            path: 'settings/repository',
+            lazy: () => import('@/pages/settings').then((m) => ({ Component: m.RepositoryPage })),
           },
         ],
       },

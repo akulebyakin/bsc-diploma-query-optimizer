@@ -71,7 +71,7 @@
   background: var(--color-indicator);
 }
 
-/* Five tabs on a 320-359 px phone, or six (administrator) under 448 px: only the current tab shows its label. */
+/* Five tabs on a 320-359 px phone, or six under 448 px: only the current tab shows its label. */
 @container tabbar (width < 28rem) {
   .bar[data-count='6'] .tab:not([aria-current='page']) .label {
     display: none;

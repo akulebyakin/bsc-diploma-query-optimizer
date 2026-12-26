@@ -19,6 +19,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.AssistantProperties;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmException;
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
+import io.github.akulebyakin.qopt.api.security.SecretCipher;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 
 import org.junit.jupiter.api.Test;
@@ -134,7 +135,7 @@ class ModelSettingsServiceTest {
 
     @Test
     void withoutASecretAKeyIsRefused() {
-        assertThatThrownBy(() -> service(new SecretCipher(null)).save(ModelSlot.PRIMARY,
+        assertThatThrownBy(() -> service(new SecretCipher(null, SecretCipher.ASSISTANT_KEYS)).save(ModelSlot.PRIMARY,
                 command(ModelProvider.OPENAI, null, "gpt-4.1-mini", "sk-new-key-4321")))
                 .isInstanceOfSatisfying(ApiException.class,
                         e -> assertThat(e.code()).isEqualTo(ErrorCode.ASSISTANT_UNAVAILABLE));

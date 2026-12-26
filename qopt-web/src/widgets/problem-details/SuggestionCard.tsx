@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { useProject } from '@/entities/project';
 import { can, useCurrentUser } from '@/entities/session';
 import { SuggestionStatusChip } from '@/entities/suggestion';
+import { AddToPlanButton } from '@/features/plan-fix';
 import type { Suggestion } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -89,12 +90,19 @@ export function SuggestionCard({
             </div>
           </dl>
         ) : null}
+        <AddToPlanButton
+          projectId={projectId}
+          suggestionId={s.id}
+          problemId={s.problemId}
+          title={s.title}
+          className={styles.action}
+        />
         {s.runningVerificationId ? (
           <Link to={paths.verification(projectId, s.runningVerificationId)}>{ERR.ERR06}</Link>
         ) : resultHref ? (
           <ButtonLink
             to={resultHref}
-            variant={s.verdict === 'IMPROVES' && !decided ? 'primary' : 'secondary'}
+            variant="secondary"
             className={styles.action}
             aria-label={`Open fix: ${s.title}`}
           >

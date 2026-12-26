@@ -87,7 +87,21 @@ export const screens: Screen[] = [
   },
   {
     id: 'scr-19',
-    name: 'SCR-19 Versions',
+    name: 'SCR-19 Fix plan, empty',
+    account: 'developer',
+    path: '/projects/1/fix-plan',
+    ready: 'Fix plan',
+  },
+  {
+    id: 'scr-20',
+    name: 'SCR-20 GitHub',
+    account: 'admin',
+    path: '/projects/1/settings/repository',
+    ready: 'GitHub repository (beta)',
+  },
+  {
+    id: 'scr-21',
+    name: 'SCR-21 Versions',
     account: 'developer',
     path: '/projects/1/versions',
     ready: 'Versions',

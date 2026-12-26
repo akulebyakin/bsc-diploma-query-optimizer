@@ -14,6 +14,7 @@ import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
 import io.github.akulebyakin.qopt.api.error.ProblemFactory;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
+import io.github.akulebyakin.qopt.api.security.SecretCipher;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 
 import org.slf4j.Logger;

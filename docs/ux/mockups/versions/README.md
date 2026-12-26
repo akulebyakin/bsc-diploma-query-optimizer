@@ -1,4 +1,4 @@
-# Versions page (SCR-19): mockup and result
+# Versions page (SCR-21): mockup and result
 
 Mockup approved by the owner on 2026-12-26 (ADR 0090). Numbers are examples for Spring PetClinic.
 
@@ -15,7 +15,7 @@ canvas, not by a browser alone.
 | Differs on purpose | Reason |
 |---|---|
 | "Runs" (Tests, In use) on the phone too | without it a phone could not switch the source |
-| Six tabs of an administrator show only the active label under 448 px | the labels do not fit |
+| On a phone only the active tab shows its label | six tabs since the page Fix plan; the labels do not fit |
 | No button "Run a test" | the platform starts no containers (ADR 0093); a test runs on a developer's machine or in CI |
 | Name of the scenario and "Changed queries" on demand | one request can have several scenarios; the queries explain the verdict |
 | Day of the test in "Runs" | an old test is easy to take for a new one |

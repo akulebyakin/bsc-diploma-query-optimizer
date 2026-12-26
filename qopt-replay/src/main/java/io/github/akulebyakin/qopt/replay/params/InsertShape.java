@@ -70,11 +70,17 @@ public record InsertShape(String schema, String table, List<String> columns) {
         for (int c = 0; c < columns.size(); c++) {
             sb.append(c == 0 ? "" : ", ").append(quote(columns.get(c)));
         }
-        sb.append(" from ");
-        if (schema != null) {
-            sb.append(quote(schema)).append('.');
-        }
-        return sb.append(quote(table)).append(" limit ?").toString();
+        return sb.append(" from ").append(quotedTable()).append(" limit ?").toString();
+    }
+
+    /** The target table, quoted and with its schema when the statement names one. */
+    public String quotedTable() {
+        return (schema == null ? "" : quote(schema) + '.') + quote(table);
+    }
+
+    /** The largest value of {@code column}; a new key continues after it. */
+    public String largestValueSql(String column) {
+        return "select max(" + quote(column) + ") from " + quotedTable();
     }
 
     static String quote(String name) {

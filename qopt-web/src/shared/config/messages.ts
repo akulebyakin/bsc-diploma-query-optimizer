@@ -20,6 +20,10 @@ export const V = {
   V15: 'Use at least 7 characters with a Latin letter and a symbol.',
   V16: (name: string) => `${name} is no longer in the server folder.`,
   V17: 'No active account has this e-mail address. The person must sign up first.',
+  V18: 'Enter the repository in the format owner/name.',
+  V19: 'GitHub does not find this repository, or the token is not for it.',
+  V20: 'Enter the token.',
+  V21: 'GitHub refuses this token. It needs write access to Actions, Contents and Pull requests.',
 } as const;
 
 export const ERR = {
@@ -92,6 +96,7 @@ export const S = {
   S07: 'Member removed.',
   S08: 'Copy added. Suggestions can be verified now.',
   S09: 'Copy deleted.',
+  S10: 'Repository connected.',
 } as const;
 
 export const E = {
@@ -103,6 +108,7 @@ export const E = {
   E07: 'No verifications yet. Start one from a suggestion.',
   E08: 'No database copy',
   E09: 'No members yet.',
+  E10: 'The plan is empty. Add fixes from a problem.',
 } as const;
 
 export const C = {
@@ -134,6 +140,11 @@ export const C = {
   C06: {
     text: (name: string) => `Remove ${name}? They no longer see this project.`,
     confirm: 'Remove',
+    cancel: 'Cancel',
+  },
+  C07: {
+    text: 'Disconnect the repository? Its token is deleted here. Open pull requests stay in GitHub.',
+    confirm: 'Disconnect',
     cancel: 'Cancel',
   },
 } as const;
@@ -173,4 +184,27 @@ export const L = {
   UNAVAILABLE_TITLE: 'Live data is unavailable.',
   UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,
   UNAVAILABLE_NO_DATA: 'Reconnecting automatically.',
+} as const;
+
+/** Pull request of the fix plan (ADR 0092). */
+export const PR = {
+  ABOUT:
+    'For "Create pull request" in Fix plan: Claude Code changes the code in GitHub Actions on a new branch. Query Optimizer never merges.',
+  TOKEN_HINT:
+    'A fine-grained token for this repository only, with write access to Actions, Contents and Pull requests. It is stored encrypted and never shown again.',
+  WORKFLOW_HINT: 'Claude Code runs in your GitHub Actions and is paid with your key, which stays in GitHub.',
+  NO_SECRET: 'Not available on this platform: set QOPT_ASSISTANT_SETTINGS_SECRET.',
+  NOT_CONNECTED: 'Claude Code changes the code on a new branch in GitHub.',
+  ASK_OWNER: 'Not connected. The owner of the project can connect a repository.',
+  ONE_AT_A_TIME: 'One pull request at a time.',
+  RUNNING_HINT: 'It runs in GitHub Actions of your repository. You can close this page.',
+  OPEN_HINT: 'Query Optimizer reads its state from GitHub and never merges.',
+  CLOSED: (number: number | null | undefined) => `Pull request #${number ?? ''} was closed without merging.`,
+  FAILURE: {
+    NO_ACCESS: 'GitHub refuses the token. Connect the repository again.',
+    WORKFLOW_MISSING: 'GitHub did not start the workflow qopt-fix.yml. Add it to the default branch.',
+    RUN_FAILED: 'Claude Code did not finish. The run in GitHub shows why.',
+    NOT_OPENED: 'The code is on a new branch, but GitHub did not open the pull request.',
+    GITHUB_UNAVAILABLE: 'GitHub did not answer. Try again in a minute.',
+  },
 } as const;

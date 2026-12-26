@@ -126,6 +126,9 @@ qopt:
     verification-options-ttl: ${QOPT_CACHE_VERIFICATION_OPTIONS_TTL:5m}
     latest-analysis-ttl: ${QOPT_CACHE_LATEST_ANALYSIS_TTL:5m}
     roles-ttl: ${QOPT_CACHE_ROLES_TTL:1h}     # reference table role, changed only by migrations
+  # "Create pull request" of the fix plan (ADR 0092); another address only for GitHub Enterprise or a test
+  github:
+    api-url: ${QOPT_GITHUB_API_URL:https://api.github.com}
   # Query tuning assistant (ADR 0046, docs/ai-assistant/). Off by default: while off, every assistant operation
   # answers 404 and the web interface shows nothing. Model ids, addresses and prices are configuration, the key comes
   # from the environment or a secret only. Prices are US dollars per million tokens (docs/ai-assistant/02-architecture.md).

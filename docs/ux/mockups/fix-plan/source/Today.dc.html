@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Что работает</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#3554f0}a:hover{color:#2742cc}
+@keyframes aiflow{to{background-position:-300% 0}}
+.aib{border:0;border-radius:999px;background:linear-gradient(100deg,#3554f0,#6526b8,#a23be0,#6526b8,#3554f0);background-size:300% 100%;color:#fff;box-shadow:0 4px 18px rgb(101 38 184 / 35%);animation:aiflow 6s linear infinite;cursor:pointer}
+.aib:hover{animation-duration:2.5s;box-shadow:0 4px 24px rgb(101 38 184 / 55%)}
+.pr{border:1px solid transparent;border-radius:999px;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(100deg,#3554f0,#6526b8,#0b5a80) border-box;color:#3554f0;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.aib{animation:none}}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #3554f0;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family:Geist,system-ui,sans-serif;color:#14171c;background:#fff;box-sizing:border-box;min-height:760px;padding:40px 48px"><h1 style="margin:0 0 20px;font-size:32px;line-height:40px;font-weight:600">Что уже работает, а что нужно сделать</h1><ol style="list-style:none;margin:0;padding:0"><li style="display:flex;flex-wrap:wrap;gap:16px 24px;padding:20px 0;border-top:1px solid #e4e7ec"><div style="flex:1 1 200px"><div style="font-weight:600;font-size:18px;line-height:26px">Собрать</div><div style="font-size:15px;line-height:22px;color:#4a5260">Вы</div></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#edf8f2;color:#0e6e3d">Уже работает</span><span style="font-size:16px;line-height:24px">Решение по каждой проблеме</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#eef4ff;color:#1849a9">Сделать для плана</span><span style="font-size:16px;line-height:24px">План исправлений</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"></div></li><li style="display:flex;flex-wrap:wrap;gap:16px 24px;padding:20px 0;border-top:1px solid #e4e7ec"><div style="flex:1 1 200px"><div style="font-weight:600;font-size:18px;line-height:26px">Проверить</div><div style="font-size:15px;line-height:22px;color:#4a5260">Query Optimizer</div></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#edf8f2;color:#0e6e3d">Уже работает</span><span style="font-size:16px;line-height:24px">По одному исправлению на копии базы</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#eef4ff;color:#1849a9">Сделать для плана</span><span style="font-size:16px;line-height:24px">Одна кнопка на все</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#fff5e3;color:#844600">Позже</span><span style="font-size:16px;line-height:24px">Проверка всех вместе</span></div></li><li style="display:flex;flex-wrap:wrap;gap:16px 24px;padding:20px 0;border-top:1px solid #e4e7ec"><div style="flex:1 1 200px"><div style="font-weight:600;font-size:18px;line-height:26px">Принять</div><div style="font-size:15px;line-height:22px;color:#4a5260">Техлид</div></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#edf8f2;color:#0e6e3d">Уже работает</span><span style="font-size:16px;line-height:24px">Только то, что ускорило</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#eef4ff;color:#1849a9">Сделать для плана</span><span style="font-size:16px;line-height:24px">Одна кнопка на все</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"></div></li><li style="display:flex;flex-wrap:wrap;gap:16px 24px;padding:20px 0;border-top:1px solid #e4e7ec"><div style="flex:1 1 200px"><div style="font-weight:600;font-size:18px;line-height:26px">Изменить код</div><div style="font-size:15px;line-height:22px;color:#4a5260">Вы или Claude Code</div></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#edf8f2;color:#0e6e3d">Уже работает</span><span style="font-size:16px;line-height:24px">Claude Code получает исправление</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#eef4ff;color:#1849a9">Сделать для плана</span><span style="font-size:16px;line-height:24px">Готовый текст</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#fff5e3;color:#844600">Позже</span><span style="font-size:16px;line-height:24px">Pull request с сайта</span></div></li><li style="display:flex;flex-wrap:wrap;gap:16px 24px;padding:20px 0;border-top:1px solid #e4e7ec"><div style="flex:1 1 200px"><div style="font-weight:600;font-size:18px;line-height:26px">Проверить вживую</div><div style="font-size:15px;line-height:22px;color:#4a5260">Query Optimizer</div></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#edf8f2;color:#0e6e3d">Уже работает</span><span style="font-size:16px;line-height:24px">Число запросов до и после</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#eef4ff;color:#1849a9">Сделать для плана</span><span style="font-size:16px;line-height:24px">Показать в плане</span></div><div style="flex:1 1 250px;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;font-weight:500;font-size:13px;white-space:nowrap;background:#fff5e3;color:#844600">Позже</span><span style="font-size:16px;line-height:24px">Две версии под одной нагрузкой</span></div></li></ol></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+const START={};
+const ALL={
+index:{title:'Add an index on owners.last_name',place:'OwnerRepository.findByLastNameStartingWith()',solves:[['Search without an index: owners','100k rows','#0b5a80']],result:'No meaningful effect',good:false},
+visits:{title:'Load visits in batches',place:'Pet.visits',solves:[['Same query repeated: visits','22 → 1','#6526b8'],['Too many queries per request','44 → 23','#c38a2c']],result:'4.6× faster',good:true,saves:21,id:118,file:'Pet.java',add:'@BatchSize(size = 32)',ctx:'private Set<Visit> visits;'},
+pets:{title:'Load pets in batches',place:'Owner.pets',solves:[['Same query repeated: pets','14 → 1','#6526b8'],['Too many queries per request','44 → 31','#c38a2c']],result:'3.1× faster',good:true,saves:13,id:121,file:'Owner.java',add:'@BatchSize(size = 16)',ctx:'private List<Pet> pets;'},
+count:{title:'Count pets with one query',place:'ReportController.petsPerOwner()',solves:[['Same query repeated: pets per owner','20 → 1','#6526b8']],result:'5.2× faster',good:true,saves:0,id:124,manual:true,file:'ReportController.java',add:'select owner_id, count(*) from pets where owner_id in (:ids) group by owner_id',ctx:''}};
+class Component extends DCLogic {
+constructor(p){super(p);this.state={screen:'basket',stage:0,no:1,ids:['index','visits','pets'],rej:[],role:'lead',tab:'ai',copied:'',v:'A',b:'none',...START};}
+componentWillUnmount(){clearTimeout(this.t);}
+tick(){this.t=setTimeout(()=>{const s=this.state;if(s.stage!==1)return;if(s.no<s.ids.length){this.setState({no:s.no+1});this.tick();}else this.setState({stage:2});},1300);}
+renderVals(){
+const s=this.state,set=x=>()=>this.setState(x),n=s.ids.length,st=s.stage;
+const good=s.ids.filter(i=>ALL[i].good&&!s.rej.includes(i));
+const counted=st<2?s.ids:good,after=44-counted.reduce((a,i)=>a+(ALL[i].saves||0),0);
+const word=(k,w,p)=>k+' '+(k===1?w:(p||w+'es')),fixes=k=>word(k,'fix');
+const add=k=>()=>this.setState({ids:[...s.ids,k],stage:0,rej:[]});
+const B=s.v==='B',auto=good.filter(i=>!ALL[i].manual),man=good.filter(i=>ALL[i].manual),todo=B&&s.b==='merged'?man:good;
+const G=['#edf8f2','#0e6e3d'],N=['#f1f3f6','#3f4652'],I=['#eef4ff','#1849a9'],W=['#fff5e3','#844600'];
+const rows=s.ids.map((id,k)=>{const f=ALL[id],r=s.rej.includes(id);
+let c=['Not tested yet',N];
+if(st===1)c=k+1<s.no?[f.result,f.good?G:W]:k+1===s.no?['Testing',I]:['Waiting',N];
+if(st===2)c=r?['Rejected',N]:[f.result,f.good?G:W];
+if(st>2)c=!f.good?[f.result,W]:r?['Rejected',N]:st===3?['Accepted',G]:st===4?['In the code',I]:['Works live',G];
+if(B&&st===3&&f.good&&!r&&s.tab==='pr'){const inPr=!f.manual;
+if(s.b==='none'||s.b==='ready')c=inPr?['Pull request',I]:['For Claude Code',W];
+if(s.b==='open'||s.b==='passed')c=inPr?['Pull request',I]:['For Claude Code',W];
+if(s.b==='merged')c=inPr?['Merged',G]:['For Claude Code',W];}
+return {title:f.title,copyable:B&&st===3&&s.tab==='pr'&&!!f.manual&&(s.b==='open'||s.b==='passed'),copyLabel:s.copied===id?'Copied':'Copy',copy:()=>this.setState({copied:id}),cls:f.place.split('.')[0],method:'.'+f.place.split('.')[1],line:k?'1px solid #e4e7ec':'0',solvesLabel:st<2?'Should solve':!f.good?'Does not solve':st===5&&!r?'Solved':'Solves',
+solves:f.solves.map(p=>({name:p[0],num:p[1],dot:p[2]})),chip:c[0],bg:c[1][0],ink:c[1][1],
+removable:st===0||(st===2&&!f.good),remove:()=>this.setState({ids:s.ids.filter(x=>x!==id)}),
+rejectable:st===2&&f.good&&s.role==='lead',rejectLabel:r?'Undo':'Reject',reject:()=>this.setState({rej:r?s.rej.filter(x=>x!==id):[...s.rej,id]})};});
+const v={rows,n,some:n>0,empty:n===0,isBasket:s.screen==='basket',isProblem:s.screen==='problem',
+goBasket:set({screen:'basket'}),goProblems:set({screen:'problem'}),noop:()=>{},
+navP:s.screen==='problem'?'#e9ecf1':'transparent',navB:s.screen==='basket'?'#e9ecf1':'transparent',
+tabP:s.screen==='problem'?'#14171c':'#4a5260',tabB:s.screen==='basket'?'#14171c':'#4a5260',navPon:s.screen==='problem',navBon:s.screen==='basket',
+summary:n?fixes(n)+' for '+word(new Set(s.ids.flatMap(i=>ALL[i].solves.map(p=>p[0]))).size,'problem','problems'):'',
+testLabel:'Test '+fixes(n),test:()=>{this.setState({stage:1,no:1});clearTimeout(this.t);this.tick();},testNo:s.no,testPct:Math.round((s.no-.5)/Math.max(n,1)*100)+'%',
+acceptTitle:good.length?good.length+' of '+fixes(n)+(good.length===1?' helps':' help'):'Nothing to accept',acceptLabel:'Accept '+fixes(good.length),accept:()=>good.length&&this.setState({stage:3}),
+devText:good.length+' of '+fixes(n)+' help. A tech lead accepts them next.',linkLabel:s.copied==='link'?'Copied':'Copy link',copyLink:set({copied:'link'}),
+prompt:'Apply qopt fix'+(todo.length===1?' ':'es ')+todo.map(i=>ALL[i].id).join(', ')+' and run the tests.',
+copyLabel:s.copied==='prompt'?'Copied':'Copy for Claude Code',copy:()=>{try{navigator.clipboard.writeText('Apply qopt fix'+(todo.length===1?' ':'es ')+todo.map(i=>ALL[i].id).join(', ')+' and run the tests.').catch(()=>{});}catch(e){}this.setState({copied:'prompt'});},
+diffs:todo.map(i=>({file:ALL[i].file,add:ALL[i].add,ctx:ALL[i].ctx})),
+tab_ai:set({tab:'ai'}),tab_hand:set({tab:'hand'}),is_ai:s.tab==='ai'||(B&&s.b==='merged'&&s.tab==='pr'),is_hand:s.tab==='hand',bg_ai:s.tab==='ai'?'#fff':'transparent',bg_hand:s.tab==='hand'?'#fff':'transparent',
+who3:B?'Query Optimizer, you merge':'You or Claude Code',tab_pr:set({tab:'pr'}),bg_pr:s.tab==='pr'?'#fff':'transparent',is_pr:s.tab==='pr',
+connect:set({b:'ready'}),createPr:()=>{this.setState({b:'open'});this.t=setTimeout(()=>{if(this.state.b==='open')this.setState({b:'passed'});},2500);},merge:set({b:'merged',tab:'pr',copied:''}),
+prSplit:man.length?fixes(auto.length)+' in it. '+man.length+' is left for Claude Code.':fixes(auto.length)+' in it.',
+prTitle:s.b==='passed'?'Review and merge':'Waiting for the checks',prState:s.b==='passed'?'Open, checks passed':'Open, checks running',prBg:(s.b==='passed'?G:I)[0],prInk:(s.b==='passed'?G:I)[1],leftTitle:man.length+' fix left for Claude Code',
+changed:set({stage:4}),finish:set({stage:5}),live:false,doneTitle:'44 queries became '+after,doneText:'One request of GET /owners, before and after the change.',
+reset:set({screen:'problem',stage:0,no:1,ids:['index'],rej:[],copied:'',b:'none'}),
+after,afterPct:Math.round(after/44*100)+'%',beforeLabel:st===5?'Before':'Now',afterLabel:st===5?'After':'Estimate',norm:after>20?'Up to 20 is normal':'Normal: up to 20',normInk:after>20?'#844600':'#0e6e3d'};
+const T=['tTest','tTesting','','tCode','tWait','tDone'];T.forEach((k,i)=>{if(k)v[k]=st===i;});const c3=B&&st===3;v.tCode=st===3&&!B;v.bNone=c3&&s.tab==='pr'&&s.b==='none';v.bReady=c3&&s.tab==='pr'&&s.b==='ready';v.bOpen=c3&&s.tab==='pr'&&(s.b==='open'||s.b==='passed');v.bLeft=c3&&s.b==='merged';v.bAlt=c3&&s.tab!=='pr'&&s.b!=='merged';
+v.tLead=st===2&&s.role==='lead';v.tDev=st===2&&s.role==='dev';
+const cur=[1,1,2,3,4,5][st];[1,2,3,4].forEach(i=>{v['s'+i+'bar']=i<cur?'#15803d':i===cur?'#3554f0':'#d5d9e0';v['s'+i+'ink']=i<=cur?'#14171c':'#4a5260';v['s'+i+'done']=i<cur;});
+['visits','pets'].forEach(k=>{v['in_'+k]=s.ids.includes(k);v['can_'+k]=!s.ids.includes(k);v['add_'+k]=add(k);});
+return v;}
+}
+</script>
+</body>
+</html>

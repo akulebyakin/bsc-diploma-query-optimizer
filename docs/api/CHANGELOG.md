@@ -3,8 +3,14 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
-## 0.11.0 - unreleased
+## 0.11.0 - 2026-12-26
 ### Added
+- The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix` (`/projects/{projectId}/fix-plan/fixes`),
+  `removePlannedFix` (`.../{fixId}`) and `markCodeChanged` (`/projects/{projectId}/fix-plan/code-changed`); schemas
+  `FixPlan`, `PlannedFix`, `FixStep`, `LiveResult`, `EndpointLoad`, `AddPlannedFixRequest`, `CodeChangedRequest`. Additive.
+- Pull requests from the fix plan (ADR 0092): `createPullRequest` (`/projects/{projectId}/fix-plan/pull-request`),
+  `getRepository`, `connectRepository` and `disconnectRepository` (`/projects/{projectId}/repository`);
+  `FixPlan.repository`, `FixPlan.pullRequest`; code `GITHUB_UNAVAILABLE`. Additive.
 - `listVersionTests` (`GET /projects/{projectId}/version-tests`) and `getVersionTests`
   (`GET /projects/{projectId}/version-tests/result`); schemas `VersionTestList`, `TestedVersions`, `VersionTests`,
   `VersionTest`, `VersionTestFigures`, `VersionTestRange`, `ChangedStatement`: versions tested under equal conditions

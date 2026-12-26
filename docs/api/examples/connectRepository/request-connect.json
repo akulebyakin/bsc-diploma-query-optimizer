@@ -1,0 +1,7 @@
+{
+  "summary" : "A repository and a token limited to it",
+  "value" : {
+    "repository" : "example/petclinic",
+    "token" : "github_pat_example"
+  }
+}

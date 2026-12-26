@@ -21,8 +21,18 @@ public final class BatchWriteWorkload implements Workload {
     private final String sql;
     private final List<Object[]> rows;
     private final Mode mode;
+    private final List<Integer> keys;
+    private long written;
 
     public BatchWriteWorkload(String sql, List<Object[]> rows, Mode mode) {
+        this(sql, rows, mode, List.of());
+    }
+
+    /**
+     * @param keys positions of whole-number values that have to be unique; they continue with every execution, as a
+     *             sequence would, because one run executes the workload several times before it is rolled back
+     */
+    public BatchWriteWorkload(String sql, List<Object[]> rows, Mode mode, List<Integer> keys) {
         if (rows.isEmpty()) {
             throw new IllegalArgumentException("no rows to write");
         }
@@ -33,6 +43,7 @@ public final class BatchWriteWorkload implements Workload {
         this.sql = sql;
         this.rows = List.copyOf(rows);
         this.mode = mode;
+        this.keys = List.copyOf(keys);
     }
 
     @Override
@@ -42,7 +53,7 @@ public final class BatchWriteWorkload implements Workload {
 
     @Override
     public WorkloadStats execute(Connection connection, RoundTripMeter meter) throws SQLException {
-        long written = 0;
+        long inserted = 0;
         int statements = 0;
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             if (mode == Mode.ONE_BY_ONE) {
@@ -50,7 +61,7 @@ public final class BatchWriteWorkload implements Workload {
                     bind(ps, row);
                     meter.beforeStatement();
                     statements++;
-                    written += ps.executeUpdate();
+                    inserted += ps.executeUpdate();
                 }
             } else {
                 for (Object[] row : rows) {
@@ -60,16 +71,17 @@ public final class BatchWriteWorkload implements Workload {
                 meter.beforeStatement();
                 statements++;
                 for (int n : ps.executeBatch()) {
-                    written += n == java.sql.Statement.SUCCESS_NO_INFO ? 1 : n;
+                    inserted += n == java.sql.Statement.SUCCESS_NO_INFO ? 1 : n;
                 }
             }
         }
-        return new WorkloadStats(statements, 0, written, null);
+        written += rows.size();
+        return new WorkloadStats(statements, 0, inserted, null);
     }
 
-    private static void bind(PreparedStatement ps, Object[] row) throws SQLException {
+    private void bind(PreparedStatement ps, Object[] row) throws SQLException {
         for (int i = 0; i < row.length; i++) {
-            ParameterSynthesizer.bind(ps, i + 1, row[i]);
+            ParameterSynthesizer.bind(ps, i + 1, keys.contains(i) ? (Long) row[i] + written : row[i]);
         }
     }
 }

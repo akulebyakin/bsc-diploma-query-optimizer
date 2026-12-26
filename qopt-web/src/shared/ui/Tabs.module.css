@@ -27,6 +27,8 @@
   .tab {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: var(--size-target-min);
     min-height: var(--size-target-min);
   }
 }

@@ -30,6 +30,8 @@ class ActionTest {
             Map.entry(Action.CANCEL_ANY_VERIFICATION, EnumSet.of(TECH_LEAD)),
             // Decision panel: hidden, yes, hidden, hidden
             Map.entry(Action.DECIDE, EnumSet.of(TECH_LEAD)),
+            // Fix plan "Add to plan", "Remove", "Code is changed": who may test a fix (ADR 0091)
+            Map.entry(Action.EDIT_FIX_PLAN, EnumSet.of(DEVELOPER, TECH_LEAD, DBA)),
             // Connection "Create new key" and Members: every role, of an own project (ADR 0073)
             Map.entry(Action.MANAGE_PROJECT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // Database copies: "Add database copy" for the DBA only

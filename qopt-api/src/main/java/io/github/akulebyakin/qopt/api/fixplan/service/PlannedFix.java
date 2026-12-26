@@ -1,0 +1,23 @@
+package io.github.akulebyakin.qopt.api.fixplan.service;
+
+import java.time.Instant;
+
+import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
+
+/**
+ * One fix of the plan: a suggestion, or the advice of a problem that has none.
+ *
+ * @param title         what to do: the title of the suggestion, or of the problem
+ * @param suggestion    null when the problem has only advice
+ * @param change        the change in one line
+ * @param placeInCode   class and method of its primary problem, null when unknown
+ * @param line          line in that class, null when unknown
+ * @param statement     normalized SQL of its primary problem
+ * @param advice        how to fix it, from the check that found the problem; null for N+1 and full scan
+ * @param codeChangedAt when the code was changed, null before
+ * @param live          the endpoint before and after the change
+ */
+public record PlannedFix(long id, long problemId, String problemTitle, String title, SuggestionDetails suggestion,
+        String change, FixStep step, String endpoint, String placeInCode,
+        Integer line, String statement, String advice, Instant addedAt, Instant codeChangedAt, LiveCheck live) {
+}

@@ -29,6 +29,11 @@ public enum Action {
     /** "Accept", "Reject", "Reopen decision" ({@code decide}). */
     DECIDE(roles(PlatformRole.TECH_LEAD)),
     /**
+     * Change the fix plan ({@code addPlannedFix}, {@code removePlannedFix}, {@code markCodeChanged}, ADR 0091): who
+     * may test a fix may also plan it.
+     */
+    EDIT_FIX_PLAN(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)),
+    /**
      * "Create new key" and the members of a project ({@code createAccessKey}, {@code addMember},
      * {@code removeMember}): every role, of the project's owner; an administrator for every project (ADR 0073).
      */

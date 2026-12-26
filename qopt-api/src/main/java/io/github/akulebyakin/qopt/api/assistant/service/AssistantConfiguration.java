@@ -18,11 +18,11 @@ import io.github.akulebyakin.qopt.api.assistant.service.tool.SummarizePlanChange
 import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRows;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingsService;
-import io.github.akulebyakin.qopt.api.assistant.service.settings.SecretCipher;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.problemtype.service.ProblemTypeCatalog;
 import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
+import io.github.akulebyakin.qopt.api.security.SecretCipher;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
 import io.github.akulebyakin.qopt.api.verification.service.VerificationService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -107,7 +107,7 @@ public class AssistantConfiguration {
     @Bean
     SecretCipher assistantSecretCipher(@Value("${qopt.assistant.settings-secret:}") String secret,
             @Value("${qopt.security.oidc.client-secret:}") String clientSecret) {
-        return new SecretCipher(secret == null || secret.isBlank() ? clientSecret : secret);
+        return new SecretCipher(secret == null || secret.isBlank() ? clientSecret : secret, SecretCipher.ASSISTANT_KEYS);
     }
 
     @Bean

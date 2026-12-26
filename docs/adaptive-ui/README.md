@@ -26,8 +26,7 @@ variable collections "Breakpoint" and "Layout" (modes Mobile, Tablet, Desktop) a
 | Ultrawide | ≥ 1920 and aspect ≥ 2:1 | 12 col, 1760 px | sidebar | 3: list, details, suggestions |
 | Foldable | two viewport segments, or tablet width with aspect 4:5-5:4 | 8 col | side rail | 2, split at the fold |
 
-On touch screens (`pointer: coarse`) every target is at least 44 x 44 px; with a mouse buttons stay 32 px. Exception:
-the Administrator's five icons on the watch are 44 px high but only 36-39 px wide (see Limitations).
+On touch screens (`pointer: coarse`) every target is at least 44 x 44 px; with a mouse buttons stay 32 px.
 
 ## Screens
 | | Mobile (393 px) | Tablet (834 px) | Desktop (1440 px) |
@@ -50,11 +49,11 @@ How blocks reflow:
 - **Units:** rem everywhere, `clamp()` for titles and page padding, px only for 1 px borders.
 
 ## Navigation
-- **Phone:** top bar + bottom tab bar (Problems, Suggestions, Verifications, Versions, Settings, Admin for the Administrator).
-  Under 360 px with five tabs, and under 448 px with six, only the active one shows its label.
+- **Phone:** top bar + bottom tab bar (Problems, Fix plan, Suggestions, Verifications, Versions, Settings; the
+  Administrator has Admin instead of Fix plan). Under 448 px only the active tab shows its label.
 - **Tablet:** side rail with icons; "Expand menu" shows labels, the choice is remembered.
 - **Desktop and larger:** full sidebar (spec 3.2).
-- **Watch:** icon row, read-only: "Status only. Open on a larger screen to act." (I-11).
+- **Watch:** six icons in two rows of three, read-only: "Status only. Open on a larger screen to act." (I-11).
 
 Destinations and names are the same everywhere; Administration appears only for the Administrator (tested on all
 11 devices). On phones the main form actions sit in a **sticky action bar** above the tab bar; when the on-screen
@@ -124,5 +123,4 @@ Figma node ids refer to file `UJrrlZOtzOHSes5kJs2CeV`.
   gets two panes.
 - Stacked table rows use `display: block`; some screen readers stop announcing them as a table.
 - On the phone, SCR-05 in Figma hides filters behind a "Filters" button; the application shows the filter bar.
-- Watch icons for the Administrator are 36-39 px wide: below the 44 px rule, above the WCAG 2.5.8 minimum of 24 px.
 - Visual snapshots run on Linux only (elsewhere with `VISUAL=1`).

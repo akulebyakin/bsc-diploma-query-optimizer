@@ -23,7 +23,7 @@ const run = (version: string, source: 'TESTS' | 'APPLICATION') => ({
   lastRunAt: '2026-11-26T09:10:00Z',
 });
 
-describe('VersionsPage (SCR-19, ADR 0090)', () => {
+describe('VersionsPage (SCR-21, ADR 0090)', () => {
   const width = window.innerWidth;
   beforeEach(() => resize(1440));
   afterEach(() => resize(width));

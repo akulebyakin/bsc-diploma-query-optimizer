@@ -46,6 +46,7 @@ export type IconName =
   | 'panel-left-close'
   | 'mic'
   | 'file-chart-column'
+  | 'list-checks'
   | 'chevron-left'
   | 'history'
   | 'list'

@@ -61,7 +61,7 @@ In scope:
 | Build quality (static analysis, dependencies, images, secrets) | NFR5, ADR 0013, 0024 | CI gates |
 
 Out of scope: the thesis effect sizes (Exp.1-Exp.3), the deployment on Hetzner (`deploy.yml` has not run), the LLM
-assistant beyond its refusal rules (US3.4 is Should and off by default), US5.5 (Won't), US6.1 live view (not built).
+assistant beyond its refusal rules (US3.4 is Should and off by default), US5.5 (added after this plan), US6.1 live view (not built).
 
 ## 4. Goals
 1. Every Must story and automatable NFR has passing tests; the gaps are named.

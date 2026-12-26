@@ -1,4 +1,11 @@
-import type { AgentKey, AnalysisSummary, ScenarioVersion, SnapshotUpload } from '@/shared/api/types';
+import type {
+  AgentKey,
+  AnalysisSummary,
+  ProjectRepository,
+  PullRequest,
+  ScenarioVersion,
+  SnapshotUpload,
+} from '@/shared/api/types';
 import {
   initialProblems,
   initialProjects,
@@ -28,6 +35,20 @@ function fresh() {
     agentKeys: [] as (AgentKey & { userId: number })[],
     /** unfinished uploads of database copies; only the bytes are counted, the file is not kept. */
     uploads: [] as (SnapshotUpload & { projectId: number })[],
+    /** Fix plan (ADR 0091), oldest first. */
+    fixPlan: [] as {
+      id: number;
+      projectId: number;
+      problemId: number;
+      /** null: the advice of the problem, without a suggestion. */
+      suggestionId: number | null;
+      addedAt: string;
+      codeChangedAt: string | null;
+    }[],
+    /** GitHub repository per project (ADR 0092); the token is never kept. */
+    repositories: {} as Record<number, ProjectRepository>,
+    /** Newest pull request per project, and how often the plan was read since its last step. */
+    pullRequests: {} as Record<number, { pullRequest: PullRequest; looks: number }>,
     nextId: 1000,
   };
 }

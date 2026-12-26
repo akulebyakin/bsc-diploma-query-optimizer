@@ -1,0 +1,287 @@
+/* Sizes follow the approved mockup (docs/ux/mockups/fix-plan, ADR 0091). */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  padding-top: 0.625rem;
+  border-top: 0.25rem solid var(--color-border-default);
+  color: var(--color-text-secondary);
+  font: 400 0.8125rem/1.25rem var(--font-sans);
+}
+
+.step b {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font: 600 0.875rem/1.25rem var(--font-sans);
+}
+
+.step b svg {
+  color: var(--color-success-text);
+}
+
+.stepDone {
+  border-top-color: var(--color-success-strong);
+}
+
+.stepNow {
+  border-top-color: var(--color-action-primary);
+}
+
+.stepDone b,
+.stepNow b {
+  color: var(--color-text-primary);
+}
+
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: 1.25rem var(--spacing-24);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  font: 400 0.875rem/1.25rem var(--font-sans);
+}
+
+.nextHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12) var(--spacing-24);
+  min-height: 2.75rem;
+}
+
+.nextHead h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: 600 1.25rem/1.75rem var(--font-sans);
+}
+
+.note,
+.live {
+  color: var(--color-text-secondary);
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  overflow-wrap: anywhere;
+}
+
+.failures {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-12);
+}
+
+.agent pre {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 14rem;
+  margin: 0;
+  padding: var(--spacing-12) var(--spacing-16);
+  overflow: auto;
+  border-radius: var(--radius-card);
+  background: var(--color-bg-code);
+  font: 400 0.8125rem/1.3125rem var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spacing-16);
+}
+
+.fixes {
+  flex: 999 1 32rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--spacing-24);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  list-style: none;
+}
+
+.fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-8) var(--spacing-24);
+  padding: var(--spacing-16) 0;
+  font: 400 0.875rem/1.25rem var(--font-sans);
+}
+
+.fix + .fix {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.fixText {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.fixTitle {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.fixText code,
+.endpoint code,
+.live code {
+  color: var(--color-text-secondary);
+  font: 400 0.8125rem/1.25rem var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.problem,
+.numbers {
+  color: var(--color-text-secondary);
+}
+
+.numbers b {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.fixState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8) var(--spacing-12);
+}
+
+.card {
+  display: flex;
+  flex: 1 1 17rem;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  min-width: 0;
+  padding: var(--spacing-16) var(--spacing-24);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  font: 400 0.875rem/1.25rem var(--font-sans);
+}
+
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font: 600 1rem/1.5rem var(--font-sans);
+}
+
+.endpoint dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0.375rem 0 0;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+}
+
+.bar dt {
+  color: var(--color-text-secondary);
+}
+
+.bar dd {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  margin: 0;
+}
+
+.bar b {
+  min-width: 2rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.track {
+  flex: 1;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: var(--color-chart-track);
+}
+
+.track > span {
+  display: block;
+  min-width: 0.1875rem;
+  height: 100%;
+  border-radius: 0.25rem;
+  background: var(--color-chart-before);
+}
+
+.track > .after {
+  background: var(--color-success-strong);
+}
+
+@media (--mobile-only) {
+  .steps {
+    gap: var(--spacing-8);
+  }
+
+  .step span {
+    display: none;
+  }
+
+  .step b {
+    font-size: 0.8125rem;
+  }
+
+  .next,
+  .card {
+    padding: var(--spacing-16);
+  }
+
+  .fixes {
+    padding: 0 var(--spacing-16);
+  }
+
+  .nextHead > button,
+  .agent > button {
+    width: 100%;
+  }
+
+  .fixState {
+    width: 100%;
+  }
+
+  .fixState > button {
+    margin-left: auto;
+  }
+}

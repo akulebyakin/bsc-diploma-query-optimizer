@@ -90,10 +90,10 @@ class AgentMcpIT extends AbstractApiIT {
 
         assertThat(toolNames(rpc(read, "tools/list", "{}"))).containsExactly("get_connection_status",
                 "get_report", "list_problems", "get_problem", "list_suggestions", "get_suggestion", "get_verification",
-                "get_verification_result", "summarize_plan_change");
+                "get_verification_result", "summarize_plan_change", "get_fix_plan");
         String verify = createKey(developer, petclinic, "VERIFY", PlatformRole.DEVELOPER).get("agentKey").asText();
         assertThat(toolNames(rpc(verify, "tools/list", "{}"))).contains("request_verification",
-                "cancel_verification");
+                "cancel_verification", "mark_code_changed");
     }
 
     @Test

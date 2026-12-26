@@ -52,7 +52,7 @@ class ProjectAccessIT extends AbstractApiIT {
 
     /** Path variables that do not name a part of a project; a new one needs a decision here and in the interceptor. */
     static final Set<String> NOT_A_PROJECT_PART = Set.of("conversationId", "messageId", "keyId", "userId", "slotId",
-            "snapshotId", "uploadId");
+            "snapshotId", "uploadId", "fixId");
     static final Pattern VARIABLE = Pattern.compile("\\{(\\w+)}");
     static final PlatformRole[] ENGINEER = {PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA};
 

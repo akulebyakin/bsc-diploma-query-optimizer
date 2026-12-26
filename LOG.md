@@ -2390,6 +2390,17 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: deploy the platform first, then the applications.
 - Open questions: none.
 
+## 2026-12-26 - coding role (fix plan)
+- Done: page Fix plan (SCR-19): chosen fixes go through test, decision, change of the code and a check on new requests;
+  MCP tools `get_fix_plan` and `mark_code_changed` (ADR 0091, migration V41). "Create pull request" through Claude Code
+  in GitHub Actions and Project settings > GitHub (SCR-20, ADR 0092, V42), marked beta. US5.5 changed by the owner.
+- Fixed on the way: test of a batch write with ids from a sequence.
+- Checked: full run by hand on a test application (`docs/testing/fix-plan-2026-12-26.md`). The workflow in GitHub
+  Actions has not run yet.
+- Files: `qopt-api/.../fixplan/`, `qopt-replay`, `qopt-web/src/pages/{fix-plan,settings}`, `docs/ux/mockups/fix-plan/`.
+- Next: first real run of `qopt-fix.yml` with a token and a Claude key.
+- Open questions: none.
+
 ## 2026-12-26 - coding role (compare two versions of the application, step 1)
 - Done: the collector sends the version of the application, each run keeps it, and the API compares two versions per
   endpoint, job, activity and listener: statements, database time, whole time, verdict. ADR 0090, migration V43,
@@ -2397,7 +2408,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-{protocol,collector-core,ingest,migrate,verdict,api,web}`, both starters, `docs/api/`.
 - Next: a screen; then both versions started under equal conditions.
 
-## 2026-12-26 - coding role (Versions page, SCR-19)
+## 2026-12-26 - coding role (Versions page, SCR-21)
 - Done: the page "Versions" shows what became slower or faster between two versions, for test runs and for normal use,
   on desktop and phone, as in the approved mockup.
 - Files: `qopt-web/src/pages/versions`, navigation, `docs/ux/mockups/versions/`, `docs/ux/ux-specification.md`.

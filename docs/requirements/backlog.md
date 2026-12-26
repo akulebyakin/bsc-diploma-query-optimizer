@@ -8,7 +8,7 @@ M = Must, S = Should, C = Could, W = Won't (this release). Source: Appendix A of
 | E2 | Detect inefficient queries | PR2; BG2; KPI1 | US2.1 M, US2.2 M, US2.3 S, US2.4 S |
 | E3 | Recommend optimizations | PR3; BG3; KPI2, KPI3 | US3.1 M, US3.2 M, US3.3 S, US3.4 S |
 | E4 | Verify by replay | PR3, PR4; BG3, BG4; KPI2, KPI3 | US4.1 M, US4.2 M, US4.3 S, US4.4 S |
-| E5 | Explore and report | PR1, PR4; BG1, BG4; KPI4 | US5.1 M, US5.2 M, US5.3 S, US5.4 C, US5.5 W |
+| E5 | Explore and report | PR1, PR4; BG1, BG4; KPI4 | US5.1 M, US5.2 M, US5.3 S, US5.4 C, US5.5 C |
 | E6 | Live metrics | PR1; BG1; KPI4 | US6.1 S |
 | E7 | Administration | NFR4, NFR5 | US7.1 M, US7.2 S |
 
@@ -77,8 +77,10 @@ M = Must, S = Should, C = Could, W = Won't (this release). Source: Appendix A of
 **US5.4 (Could).** As a tech lead, I want to export a report of problems, recommendations and evidence, so that I can share it with the team.
 - The report contains the problems, the recommendations and the verification evidence of the selected project and period.
 
-**US5.5 (Won't).** As a tech lead, I want recommendations to be applied automatically to the target database or code, so that the team saves manual work.
-- Not planned for this release: the risk of changing a production system is not needed for the research question.
+**US5.5 (Could, changed 2026-12-26: ADR 0091, ADR 0092).** As a developer, I want accepted fixes prepared as a change of the code, so that the team saves manual work.
+- Given accepted fixes, when I open the fix plan, then I get them as one text for a coding agent or as a pull request.
+- Given new requests after the change, then the plan shows the queries per request before and after.
+- Nothing is merged or applied to a database without a person.
 
 ## E6 Live metrics
 **US6.1 (Should, KPI4).** As a DevOps engineer, I want live metrics per endpoint (statement count, execution time, p95), so that I notice regressions soon after a release.

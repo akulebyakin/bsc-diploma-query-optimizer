@@ -44,7 +44,7 @@ the share of harmful recommendations compared with the baselines?
 | Platform | `qopt-api`, `qopt-ingest`, `qopt-worker` (Spring Boot 4, Java 25), Flyway job, one PostgreSQL with a role per service, Kafka, Redis, Keycloak BFF, Prometheus/Grafana/Loki (ADR 0016-0025) |
 | UI | React SPA `qopt-web` against `docs/api/openapi.yaml` (ADR 0011, 0021) |
 | Deployment | CI → Hetzner VM with Coolify, https://qopt.kulebiakin.com |
-| Out of scope | other languages and databases, cross-service tracing, locking, automatic application of changes |
+| Out of scope | other languages and databases, cross-service tracing, locking, applying a change without a person (pull requests: ADR 0092) |
 
 ## Current stage
 Platform built and deployed; criterion materials delivered. Now: experiments 1-3, usability sessions and the final

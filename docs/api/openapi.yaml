@@ -917,6 +917,254 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /projects/{projectId}/fix-plan:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [suggestions]
+      operationId: getFixPlan
+      summary: Get the fix plan
+      description: |
+        The fixes the team chose for the next change of the code, oldest first (SCR-19, ADR 0091). `step` tells what
+        is left to do for each: test it (`startVerification`), accept it (`decide`), change the code
+        (`markCodeChanged`) or wait for new requests.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-one-accepted: { $ref: ./examples/getFixPlan/200-one-accepted.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/fixes:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [suggestions]
+      operationId: addPlannedFix
+      summary: Add a fix to the plan
+      description: |
+        A suggestion, or a problem that has only advice; exactly one of the two, otherwise 422 `VALIDATION_FAILED`.
+        Stores the load of its endpoint at this moment for the comparison after the change of the code. Adding it again
+        changes nothing.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        description: The fix
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddPlannedFixRequest' }
+            examples:
+              suggestion: { $ref: ./examples/addPlannedFix/request-suggestion.json }
+      responses:
+        '200':
+          description: The plan with the fix
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-added: { $ref: ./examples/addPlannedFix/200-added.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '409':
+          description: Merged into another suggestion (`SUGGESTION_MERGED`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-merged: { $ref: ./examples/addPlannedFix/409-merged.json }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/fixes/{fixId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - { $ref: '#/components/parameters/FixId' }
+    delete:
+      tags: [suggestions]
+      operationId: removePlannedFix
+      summary: Remove a fix from the plan
+      description: The tests and the decision of its suggestion stay. Removing one that is not in the plan changes nothing.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      responses:
+        '200':
+          description: The plan without the fix
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-removed: { $ref: ./examples/removePlannedFix/200-removed.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/code-changed:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [suggestions]
+      operationId: markCodeChanged
+      summary: Record that fixes are in the code
+      description: |
+        The platform then compares the requests that come after it, or after the next start of the application, with the
+        earlier ones. A fix must be in the plan and accepted, or impossible to test: its query changes data, or it is
+        advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        description: The fixes that are in the code
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeChangedRequest' }
+            examples:
+              changed: { $ref: ./examples/markCodeChanged/request-changed.json }
+      responses:
+        '200':
+          description: The plan; the fixes wait for new requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-changed: { $ref: ./examples/markCodeChanged/200-changed.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/pull-request:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [suggestions]
+      operationId: createPullRequest
+      summary: Let Claude Code change the code and open a pull request
+      description: |
+        Starts the workflow `qopt-fix.yml` in the connected GitHub repository (ADR 0092). When its run has succeeded,
+        the platform opens the pull request; `getFixPlan` shows its state. A merged one counts as `markCodeChanged` for
+        its fixes. Starts nothing while another change runs or its pull request is open. When GitHub refuses the
+        start, `pullRequest.status` is `FAILED`. 422 `VALIDATION_FAILED` without a connected repository or for a fix
+        that may not go into the code yet.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        description: The fixes for the pull request
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePullRequestRequest' }
+            examples:
+              fixes: { $ref: ./examples/createPullRequest/request-fixes.json }
+      responses:
+        '200':
+          description: The plan with the started change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-started: { $ref: ./examples/createPullRequest/200-started.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/repository:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getRepository
+      summary: Get the GitHub repository of the project
+      description: The repository in which the platform opens pull requests (ADR 0092), never its token.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The repository
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectRepository' }
+              examples:
+                200-connected: { $ref: ./examples/getRepository/200-connected.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [projects]
+      operationId: connectRepository
+      summary: Connect a GitHub repository
+      description: |
+        Owner of the project or ADMINISTRATOR. GitHub is asked first: 422 `OUT_OF_RANGE` on `token` when it refuses the
+        token or the token may not write, on `repository` when the token does not see the repository. The token is stored
+        encrypted and never returned. Replaces an earlier repository.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        description: The repository and a token for it
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectRepositoryRequest' }
+            examples:
+              connect: { $ref: ./examples/connectRepository/request-connect.json }
+      responses:
+        '200':
+          description: Connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectRepository' }
+              examples:
+                200-connected: { $ref: ./examples/connectRepository/200-connected.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: GitHub did not answer, or no secret to encrypt the token is configured (code `GITHUB_UNAVAILABLE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                503-no-answer: { $ref: ./examples/connectRepository/503-no-answer.json }
+    delete:
+      tags: [projects]
+      operationId: disconnectRepository
+      summary: Disconnect the GitHub repository
+      description: |
+        Owner of the project or ADMINISTRATOR. Deletes the token. An open pull request stays in GitHub, but the platform
+        does not follow it any more.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '204':
+          description: Not connected any more
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /suggestions/{suggestionId}:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     get:
@@ -2197,6 +2445,12 @@ components:
       required: true
       description: Id of the suggestion
       schema: { type: integer, format: int64 }
+    FixId:
+      name: fixId
+      in: path
+      required: true
+      description: Id of the planned fix
+      schema: { type: integer, format: int64 }
     VerificationId:
       name: verificationId
       in: path
@@ -2342,6 +2596,7 @@ components:
             | `ASSISTANT_RATE_LIMITED` | 429 | Too many assistant messages this minute; see the `Retry-After` header |
             | `ASSISTANT_BUDGET_EXCEEDED` | 429 | The user's daily token budget of the assistant is spent; see `Retry-After` |
             | `ASSISTANT_UNAVAILABLE` | 503 | No model answered (primary after one retry, then the fallback) |
+            | `GITHUB_UNAVAILABLE` | 503 | GitHub did not answer, or no secret to encrypt a token is configured |
             | `INTERNAL` | 500 | Unexpected error; see `reference` |
           enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
                 METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN, DECISION_CONFLICT,
@@ -2349,7 +2604,7 @@ components:
                 INVALID_SCENARIO, SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, SNAPSHOT_TOO_LARGE,
                 SNAPSHOT_NO_SPACE, SNAPSHOT_UPLOAD_OFFSET, SNAPSHOT_IN_USE, EMAIL_TAKEN, OWN_ACCOUNT,
                 ASSISTANT_INPUT_REFUSED, ASSISTANT_RATE_LIMITED, ASSISTANT_BUDGET_EXCEEDED, ASSISTANT_UNAVAILABLE,
-                INTERNAL]
+                GITHUB_UNAVAILABLE, INTERNAL]
         detail:
           type: string
           description: Optional short technical text for developers; never interface text or personal data
@@ -3788,6 +4043,226 @@ components:
         expectedStatus:
           $ref: '#/components/schemas/SuggestionStatus'
           description: 'The status the client showed'
+    FixPlan:
+      type: object
+      description: The fix plan of a project (ADR 0091)
+      required: [fixes]
+      properties:
+        fixes:
+          type: array
+          description: 'Planned fixes, oldest first'
+          items: { $ref: '#/components/schemas/PlannedFix' }
+        instructions:
+          type: [string, 'null']
+          description: >-
+            Text for an AI agent or a person that changes the code: every fix that is ready for it, with the place, the
+            query and the change. Null when none is
+        repository:
+          type: [string, 'null']
+          description: 'Connected GitHub repository, owner/name; null when not connected'
+        pullRequest:
+          description: 'The newest change started with `createPullRequest`; null before the first'
+          oneOf: [{ $ref: '#/components/schemas/PullRequest' }, { type: 'null' }]
+    PullRequest:
+      type: object
+      description: A change of the code by Claude Code in GitHub Actions and its pull request (ADR 0092)
+      required: [status, checks, startedAt, fixIds]
+      properties:
+        status:
+          $ref: '#/components/schemas/PullRequestStatus'
+          description: 'Where it stands'
+        failure:
+          description: 'Why there is no pull request; only for FAILED'
+          oneOf: [{ $ref: '#/components/schemas/PullRequestFailure' }, { type: 'null' }]
+        checks:
+          $ref: '#/components/schemas/PullRequestChecks'
+          description: 'Workflow runs of its newest commit'
+        number:
+          type: [integer, 'null']
+          format: int32
+          description: 'Number in GitHub; null before it is open'
+        url:
+          type: [string, 'null']
+          format: uri
+          description: 'The pull request, or the workflow run before there is one'
+        startedAt:
+          type: string
+          format: date-time
+          description: 'When it was started'
+        fixIds:
+          type: array
+          description: 'Fixes of the plan in it'
+          items: { type: integer, format: int64 }
+    PullRequestStatus:
+      type: string
+      description: |
+        RUNNING = Claude Code changes the code; OPEN, MERGED, CLOSED = state of the pull request; FAILED = there is
+        none, or the platform cannot follow it any more
+      enum: [RUNNING, OPEN, MERGED, CLOSED, FAILED]
+    PullRequestFailure:
+      type: string
+      description: |
+        NO_ACCESS = GitHub refused the token, or the repository was disconnected; WORKFLOW_MISSING; RUN_FAILED = the
+        workflow run failed; NOT_OPENED = GitHub refused to open the pull request; GITHUB_UNAVAILABLE
+      enum: [NO_ACCESS, WORKFLOW_MISSING, RUN_FAILED, NOT_OPENED, GITHUB_UNAVAILABLE]
+    PullRequestChecks:
+      type: string
+      description: NONE = no workflow runs for the commit
+      enum: [NONE, RUNNING, PASSED, FAILED]
+    CreatePullRequestRequest:
+      type: object
+      description: Fixes that Claude Code puts into the code
+      required: [fixIds]
+      properties:
+        fixIds:
+          type: array
+          description: 'Ids in the plan'
+          minItems: 1
+          maxItems: 100
+          items: { type: integer, format: int64 }
+    ProjectRepository:
+      type: object
+      description: The GitHub repository of a project (ADR 0092)
+      required: [workflowFound, canBeConnected]
+      properties:
+        repository:
+          type: [string, 'null']
+          description: 'owner/name; null when not connected'
+        baseBranch:
+          type: [string, 'null']
+          description: 'Default branch; pull requests go into it'
+        workflowFound:
+          type: boolean
+          description: 'The default branch has `.github/workflows/qopt-fix.yml`'
+        canBeConnected:
+          type: boolean
+          description: 'False when the deployment has no secret to encrypt a token'
+    ConnectRepositoryRequest:
+      type: object
+      description: A repository and a GitHub token that is limited to it
+      required: [repository, token]
+      properties:
+        repository:
+          type: string
+          maxLength: 140
+          pattern: '^[A-Za-z0-9-]+/(?!\.{1,2}$)[A-Za-z0-9._-]+$'
+          description: 'owner/name'
+        token:
+          type: string
+          format: password
+          writeOnly: true
+          maxLength: 255
+          pattern: '^[A-Za-z0-9_]+$'
+          description: 'Fine-grained personal access token: Actions and Pull requests read and write, Contents read and write'
+    PlannedFix:
+      type: object
+      description: One fix of the plan and what is left to do for it
+      required: [id, problemId, problemTitle, title, step, change, addedAt, live]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 'Id in the plan'
+        problemId:
+          type: integer
+          format: int64
+          description: 'The problem; the primary one of a suggestion'
+        problemTitle:
+          type: string
+          description: 'Title of the problem'
+        title:
+          type: string
+          description: 'Title of the suggestion, or of the problem when it has only advice'
+        suggestion:
+          description: 'The suggestion; null when the problem has only advice'
+          oneOf: [{ $ref: '#/components/schemas/SuggestionSummary' }, { type: 'null' }]
+        step:
+          $ref: '#/components/schemas/FixStep'
+          description: 'What is left to do'
+        change:
+          type: string
+          description: 'The change in one line'
+        endpoint:
+          type: [string, 'null']
+          description: 'Endpoint of its primary problem; null when unknown'
+        placeInCode:
+          type: [string, 'null']
+          description: 'Class and method that send the query; null when unknown'
+        runningVerificationId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Id of a queued or running verification; null when none'
+        addedAt:
+          type: string
+          format: date-time
+          description: 'When it was added to the plan'
+        codeChangedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When the change of the code was recorded; null before'
+        before:
+          description: The endpoint in the 24 hours of traffic before it was added; null without requests
+          oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
+        after:
+          description: The endpoint since the change of the code; null without requests
+          oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
+        live:
+          $ref: '#/components/schemas/LiveResult'
+          description: 'Result of the comparison'
+    FixStep:
+      type: string
+      description: |
+        TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data or
+        there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
+        REJECTED; CHANGE_CODE = accepted; CHECK_LIVE = waits for new requests, or they show no effect; DONE
+      enum: [TEST, TESTING, CANNOT_TEST, NO_EFFECT, ACCEPT, REJECTED, CHANGE_CODE, CHECK_LIVE, DONE]
+    LiveResult:
+      type: string
+      description: |
+        WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
+        least 20% less time per execution over 5 or more; NO_CHANGE = neither
+      enum: [WAITING, WORKS, NO_CHANGE]
+    EndpointLoad:
+      type: object
+      description: Recorded requests of an endpoint
+      required: [requests, queriesPerRequest, problemQueriesPerRequest]
+      properties:
+        requests:
+          type: integer
+          format: int64
+          description: 'Recorded requests'
+        queriesPerRequest:
+          type: number
+          description: 'All queries of one request'
+        problemQueriesPerRequest:
+          type: number
+          description: 'Executions of the query of the problem in one request'
+        problemQueryMs:
+          type: [number, 'null']
+          description: 'Database time of one execution of that query, ms; null when it did not run'
+    AddPlannedFixRequest:
+      type: object
+      description: A suggestion, or a problem that has only advice; exactly one of the two
+      properties:
+        suggestionId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Id of the suggestion'
+        problemId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Id of the problem'
+    CodeChangedRequest:
+      type: object
+      description: Fixes that are in the code now
+      required: [fixIds]
+      properties:
+        fixIds:
+          type: array
+          description: 'Ids of the planned fixes; duplicates are ignored'
+          minItems: 1
+          maxItems: 100
+          items: { type: integer, format: int64 }
 
     Workload:
       type: object

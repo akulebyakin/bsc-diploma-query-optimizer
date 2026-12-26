@@ -21,6 +21,7 @@ import io.github.akulebyakin.qopt.api.error.ProblemFactory;
 import io.github.akulebyakin.qopt.api.error.ProblemFactory.FieldErrorItem;
 import io.github.akulebyakin.qopt.api.messaging.EventPublisher;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemTexts;
+import io.github.akulebyakin.qopt.api.problem.service.SuggestionTitles;
 import io.github.akulebyakin.qopt.api.verification.persistence.ScenarioVersionRepository;
 import io.github.akulebyakin.qopt.api.verification.persistence.ScenarioVersionRow;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
@@ -318,7 +319,7 @@ public class VerificationService {
 
     static VerificationView view(VerificationRow r) {
         boolean queued = r.status() == VerificationStatus.QUEUED;
-        return new VerificationView(r.id(), r.recommendationId(), r.suggestionTitle(), r.problemId(), r.status(),
+        return new VerificationView(r.id(), r.recommendationId(), SuggestionTitles.of(r.suggestionTitle()), r.problemId(), r.status(),
                 r.requestedAt(), r.startedAt(), r.finishedAt(), r.requestedBy(), r.repetitions(),
                 queued ? Math.toIntExact(r.queuedAhead() + 1) : null,
                 r.status() == VerificationStatus.DONE ? VerificationRules.LAST_STEP : null, null, null,
@@ -327,7 +328,7 @@ public class VerificationService {
 
     static VerificationListItem listItem(VerificationListRow r) {
         boolean judged = r.verdict() != null;
-        return new VerificationListItem(r.id(), r.recommendationId(), r.suggestionTitle(), r.status(), r.verdict(),
+        return new VerificationListItem(r.id(), r.recommendationId(), SuggestionTitles.of(r.suggestionTitle()), r.status(), r.verdict(),
                 r.requestedBy(), r.requestedAt(), durationSeconds(r.startedAt(), r.finishedAt()),
                 judged ? millis(r.beforeMedianNs()) : null, judged ? millis(r.afterMedianNs()) : null,
                 judged ? r.speedup() : null);
