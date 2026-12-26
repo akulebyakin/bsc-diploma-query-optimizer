@@ -186,8 +186,9 @@ jobs:
             # a build file changed: unit tests, Checkstyle and SpotBugs of the whole reactor
             ./mvnw $FAST_ARGS verify
           else
-            # 1. modules the changed ones depend on: compiled and installed into ~/.m2, no tests and no analysis
-            ./mvnw -B -ntp -T 1C -q -pl "$MODULES" -am -Dmaven.test.skip=true -Dcheckstyle.skip=true \
+            # 1. every module: compiled and installed into ~/.m2, no tests and no analysis. Step 2 also builds modules
+            # that need more than the changed ones do (qopt-compare: qopt-replay); an old copy in ~/.m2 broke them
+            ./mvnw -B -ntp -T 1C -q -Dmaven.test.skip=true -Dcheckstyle.skip=true \
               -Dspotbugs.skip=true -Djacoco.skip=true -Dspring-boot.repackage.skip=true install
             # 2. the changed modules and every module that depends on them: unit tests, Checkstyle, SpotBugs
             ./mvnw $FAST_ARGS -pl "$MODULES" -amd verify
