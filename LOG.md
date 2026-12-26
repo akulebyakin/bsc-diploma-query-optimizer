@@ -2335,3 +2335,19 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   on desktop and phone, as in the approved mockup.
 - Files: `qopt-web/src/pages/versions`, navigation, `docs/ux/mockups/versions/`, `docs/ux/ux-specification.md`.
 - Next: both versions started under equal conditions; the second view of the page.
+
+## 2026-12-26 - coding role (both versions under equal conditions, steps 2 and 3)
+- Done: module `qopt-compare` runs the images of two versions on copies of one database, in rounds of random order,
+  without a way to real systems, and compares time, queries and result. HTTP request, scheduled job, Kafka listener and
+  Temporal activity covered by `ComparisonIT`. ADR 0091.
+- Measured: one version compared with itself gives "No difference" 10 of 10 times (goal 9).
+- Files: `qopt-compare/`, `docs/comparisons/`, `docs/decisions/0091-*.md`.
+
+## 2026-12-26 - coding role (page Versions: verified in a test, not tested; steps 4 and 5)
+- Done: `--upload` sends a result to the platform (`POST /api/v1/ingest/version-tests`, table `version_test`, V41); the
+  page Versions shows it as "Verified in a test" with the changed queries, and lists recorded work that sends a changed
+  query but was not tested. Several scenarios in one call, images from the command line, examples for GitHub Actions
+  and GitLab CI.
+- Files: `qopt-{protocol,migrate,ingest,api,compare,web}`, `docs/{api,comparisons,database,ux}`.
+- Next: deploy the platform before the new command line is used with `--upload`; try it on a real application.
+- Open questions: whether the platform itself may ever start comparisons (today it cannot).

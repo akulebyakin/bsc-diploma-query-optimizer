@@ -14,7 +14,7 @@ same result.
 | What runs | the container images of both versions, unchanged | replaying the SQL (ADR 0005): sees no change in Java code |
 | Where | a command line for a developer's machine or a CI job | the platform server: it would run foreign code next to the data of all projects |
 | Noise between two processes of the same code | the old version runs twice; the new one must differ from both | one process each: a JVM that compiled differently looks like a change |
-| Short scenarios | one that only reads is started several times per run, until a run lasts 200 ms | one start: a request of 2 ms is mostly noise |
+| Short scenarios | one that only reads is started several times per run, until a run lasts 500 ms; the fastest and the slowest tenth of the starts do not count | one start: a request of 2 ms is mostly noise |
 | Order | rounds, random order in each | first all runs of one version: a machine that slows down decides |
 | Database before each run of a scenario that writes | dropped and cloned from a template after the migrations of each version | undo by SQL: misses sequences, statistics and dead rows |
 | Version that waits | its container is paused | running: its scheduled jobs take time from the other |
@@ -45,6 +45,23 @@ flowchart LR
 - **Network:** no way out except the relay, which leads only to the comparison itself. Fake services always have a delay,
   because without one a needless call costs nothing.
 - **Report:** evidence `VERIFIED_IN_A_TEST`; names of differing fields and SQL without values, no response and no row.
+- **Several scenarios, CI:** one call runs several documents against two images; the exit code fails a pipeline when
+  one is worse. Scenarios are never averaged.
+- **Platform:** `--upload` sends the report without responses and rows to `POST /api/v1/ingest/version-tests` (project
+  key, table `version_test`, V41). The page Versions shows the newest test per scenario as "Verified in a test".
+- **Not tested:** recorded work of the project that sends a changed statement (same fingerprint) and has no test.
+
+## Measured
+One version compared with itself ten times (HTTP request of about 0.9 ms, 30 rounds of 427-500 starts, 4 cores,
+2026-12-26). Goal: "No difference" at least 9 times.
+
+| | Result |
+|---|---|
+| Verdict | "No difference" 10 of 10 |
+| Ratio new / old | 0.990-1.014 |
+| Widest range of the ten | 0.973-1.045, inside 0.95-1.05 |
+
+Runs of 200 ms without dropping starts gave "No difference" in only 2 of 3.
 
 ## Consequences
 - The platform starts no containers. Running comparisons on the qopt server would need a decision of its own.
