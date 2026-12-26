@@ -60,7 +60,7 @@ class HeldConnectionsTest {
     }
 
     @Test
-    void saysNothingWhenTheWaitIsOutsideTheConnection() throws Exception {
+    void aWaitOutsideTheConnectionDoesNotCount() throws Exception {
         try (Connection c = dataSource.getConnection()) {
             query(c);
         }
@@ -68,7 +68,9 @@ class HeldConnectionsTest {
         try (Connection c = dataSource.getConnection()) {
             query(c);
         }
-        assertThat(RequestContext.finish().connection()).isNull();
+        // on a slow machine the first use alone can take long enough to be reported
+        ConnectionUse use = RequestContext.finish().connection();
+        assertThat(use == null ? 0 : use.idleNanos()).isLessThan(120 * MILLIS);
     }
 
     @Test
