@@ -1,0 +1,121 @@
+problem_id	name	value
+32	repeats_max	3
+32	repeats_median	3
+32	affected_requests	3
+32	redundant_executions	6
+32	advice	Read the result once per request and reuse it (a local variable, a request-scoped bean or the second-level cache).
+32	no_suggestion_reason	The fix removes executions in application code; the replay measures SQL statements, so the effect is the count of removed executions.
+33	statements_median	46
+33	statements_max	63
+33	requests	24
+33	distinct_statements	9
+33	threshold	20
+33	top_1	14.4 per request: select uf1_0.article_id,uf1_1.id,uf1_1.email,uf1_1.password,uf1_1.bio,uf1_1.image,uf1_1.name from article_favorites uf1…
+33	top_2	14.4 per request: select t1_0.article_id,t1_1.id,t1_1.tag_value from articles_tags t1_0 join tags t1_1 on t1_1.id=t1_0.tag_id where t1_0.…
+33	top_3	6.8 per request: select u1_0.id,u1_0.email,u1_0.password,u1_0.bio,u1_0.image,u1_0.name from users u1_0 where u1_0.id=?
+33	top_4	0.4 per request: select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from arti…
+33	top_5	0.4 per request: select count(a1_0.id) from articles a1_0
+33	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+33	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+34	statements_median	21
+34	statements_max	21
+34	requests	3
+34	distinct_statements	2
+34	threshold	20
+34	top_1	20.0 per request: select count(*) from article_favorites f where f.article_id = ?
+34	top_2	1.0 per request: select a.id from articles a order by a.id desc limit 20
+34	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+34	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+35	statements_median	40
+35	statements_max	40
+35	requests	3
+35	distinct_statements	2
+35	threshold	20
+35	top_1	20.0 per request: select nextval(?)
+35	top_2	20.0 per request: insert into article_views (article_id,source,id) values (?,?,?)
+35	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+35	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+36	statements_median	20
+36	statements_max	20
+36	requests	3
+36	distinct_statements	1
+36	threshold	20
+36	top_1	20.0 per request: insert into comments (article_id,author_id,body,created_at,updated_at) values (?,?,?,?,?)
+36	advice	Start with the most repeated statements: a statement repeated per row of an earlier result is an N+1 load (batch fetching or a fetch join), an identical repeat can be read once, and a write per row can be batched.
+36	no_suggestion_reason	This is a triage finding for the whole endpoint; the fixes belong to the problems of its statements.
+37	statement_kind	INSERT
+37	table	article_views
+37	repeats_max	20
+37	repeats_median	20
+37	affected_requests	3
+37	hibernate_batch_size	not set
+37	hibernate_order_inserts	not set
+37	cause	hibernate.jdbc.batch_size is not set above 1
+37	jdbc_batch_size	Set spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true.
+37	advice	Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true. With GenerationType.IDENTITY Hibernate cannot batch inserts; use a SEQUENCE key with a pooled optimizer.
+38	statement_kind	INSERT
+38	table	comments
+38	repeats_max	20
+38	repeats_median	20
+38	affected_requests	3
+38	hibernate_batch_size	not set
+38	hibernate_order_inserts	not set
+38	cause	IDENTITY_BLOCKS_BATCHING: Comment has an IDENTITY id, so Hibernate inserts each row alone to learn its id; batching settings cannot help
+38	jdbc_batch_size	Map the id of Comment with GenerationType.SEQUENCE and a pooled optimizer (@SequenceGenerator allocationSize 50, sequence INCREMENT BY 50), then enable spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true.
+38	advice	Enable JDBC batching: spring.jpa.properties.hibernate.jdbc.batch_size (10 to 50) and hibernate.order_inserts=true. With GenerationType.IDENTITY Hibernate cannot batch inserts; use a SEQUENCE key with a pooled optimizer.
+39	calls_max	20
+39	calls_median	20
+39	affected_requests	3
+39	cause	Sequence ids without pooling: ArticleView (article_view_seq, allocationSize 1)
+39	advice	Set @SequenceGenerator(allocationSize = 50) on ArticleView and ALTER SEQUENCE ... INCREMENT BY 50, so one call reserves 50 ids.
+39	no_suggestion_reason	The fix is a mapping and sequence change; the replay runs the recorded SELECT statements, so it cannot measure fewer sequence calls.
+40	association	Article.author
+40	kind	MANY_TO_ONE
+40	fetch	EAGER (JPA default for to-one)
+40	table	users
+40	evidence	a separate query right after its owner
+40	statements	3
+40	executions	189
+40	used_in	GET /articles, GET /articles/{slug}, GET /articles/{slug}/comments
+40	advice	Declare @ManyToOne(fetch = FetchType.LAZY) on Article.author and fetch it where a use case needs it: JOIN FETCH or @EntityGraph.
+40	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+41	association	Article.userFavorited
+41	kind	MANY_TO_MANY
+41	fetch	EAGER
+41	table	article_favorites
+41	evidence	a separate query right after its owner
+41	statements	3
+41	executions	363
+41	used_in	GET /articles, GET /articles/{slug}, GET /articles/{slug}/comments
+41	advice	Remove fetch = FetchType.EAGER from Article.userFavorited (collections are LAZY by default) and load the collection where a use case needs it: JOIN FETCH, @EntityGraph, or @BatchSize to load it for many owners at once.
+41	no_suggestion_reason	The fix changes the mapping or a setting; the replay runs the recorded SQL, so it cannot measure it. Restart the application with the fix: the next analysis reads the new mapping and shows whether the statements went down.
+56	table	public.articles
+56	duplicate_index	public.articles_updated_idx
+56	kept_index	public.articles_updated_at_idx
+56	definition	CREATE INDEX articles_updated_idx ON public.articles USING btree (updated_at)
+56	copies	2
+56	advice	DROP INDEX public.articles_updated_idx; then find what creates it (for example a schema script without index names that runs on every start, spring.sql.init.mode=always) so it does not come back.
+56	no_suggestion_reason	A duplicate index costs time on every write and disk space; the replay measures reads only, so it can show that reads do not get slower, not the gain.
+58	rows_read	4,338
+58	threshold	1,000
+58	first_table	comments
+58	advice	Page the result (Pageable, LIMIT) or read fewer columns (a DTO projection). If Hibernate logs HHH000104 or HHH90003004, a collection is fetched with pagination and paged in memory: page the ids first, then fetch the collection for those ids.
+58	no_suggestion_reason	A paged or projected variant changes what the application reads; its SQL is not built by the platform yet (batch 2, query rewrite).
+61	table	public.comments
+61	table_rows	298,982
+61	scan_filter	none
+61	paged_statement	select rc1_0.id,rc1_0.article_id,rc1_0.author_id,rc1_0.body,rc1_0.created_at,rc1_0.updated_at from comments rc1_0 order by rc1_0.id fetch first ? rows only
+61	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+61	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
+64	table	public.articles
+64	table_rows	100,000
+64	scan_filter	none
+64	paged_statement	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where exists(select 1 from art…
+64	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+64	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
+68	table	public.articles
+68	table_rows	100,000
+68	scan_filter	none
+68	paged_statement	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where exists(select 1 from art…
+68	advice	Every page view counts all matching rows to show the number of pages. Return a Slice instead of a Page (no count query) and show "next" instead of the page count, or use keyset pagination; if the filter is selective, an index helps the count too.
+68	no_suggestion_reason	Removing the count is a change of the interface (no total number of pages); the platform reports it and does not decide it.
