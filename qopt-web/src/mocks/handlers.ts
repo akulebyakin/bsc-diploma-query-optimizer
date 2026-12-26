@@ -49,6 +49,7 @@ import {
   type MockUser,
   type MockVerification,
 } from './data';
+import { analyticsOf, isPeriod, isSource } from './analytics';
 import problemTypes from './problem-types.json';
 import { db, nextId, SESSION_KEY } from './db';
 
@@ -678,6 +679,18 @@ export const handlers = [
     const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     return HttpResponse.json(liveIngestOf(p));
+  }),
+  http.get(api('/projects/:projectId/live/analytics'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const period = query.get('period') ?? 'all';
+    const source = query.get('source') ?? 'ALL';
+    if (!isPeriod(period) || !isSource(source)) return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(analyticsOf(p, period, source, query.get('endpoint')));
   }),
   // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {
@@ -1430,7 +1443,7 @@ export const handlers = [
 
 /**
  * Live telemetry of a mock project. The demo receives no batches, so the windows are empty; the totals are the
- * project's figures, one batch per 100 statements (the collector's default batch size is larger; any split will do).
+ * project's figures, one batch per 63 statements (any split will do).
  */
 function liveIngestOf(p: (typeof db.projects)[number]): LiveIngest {
   const window = (seconds: number) => ({ seconds, batches: 0, statements: 0, statementsPerSecond: 0 });
@@ -1438,12 +1451,13 @@ function liveIngestOf(p: (typeof db.projects)[number]): LiveIngest {
     projectId: p.id,
     generatedAt: new Date().toISOString(),
     totalStatements: p.queries,
-    totalBatches: Math.ceil(p.queries / 100),
+    totalBatches: Math.ceil(p.queries / 63),
     endpoints: p.endpoints,
-    lastReceivedAt: p.firstQueryAt,
+    lastReceivedAt: connectionOf(p).lastDataAt ?? null,
     lastBatchId: null,
     lastMinute: window(60),
     lastFiveMinutes: window(300),
     slowestEndpoints: [],
+    requestsPerSecond: p.streaming ? 3.2 : 0,
   };
 }

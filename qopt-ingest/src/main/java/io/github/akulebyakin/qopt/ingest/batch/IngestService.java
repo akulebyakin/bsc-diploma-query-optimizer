@@ -50,7 +50,7 @@ public class IngestService {
     public long store(long projectId, EventBatch batch) {
         Instant receivedAt = clock.instant();
         long batchId = repository.store(projectId, batch, receivedAt);
-        contacts.seen(projectId, receivedAt, !batch.statements().isEmpty());
+        contacts.seen(projectId, receivedAt, batch.hasData());
         events.publishEvent(new BatchStored(projectId, batchId, receivedAt));
         return batchId;
     }

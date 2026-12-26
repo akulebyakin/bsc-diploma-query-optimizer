@@ -262,3 +262,27 @@ COMMENT ON FUNCTION refresh_endpoint_daily_stats() IS 'Refreshes mv_endpoint_dai
 -- Detail type of the batch writes proposal (V30, ADR 0066)
 CREATE TRIGGER batch_write_recommendation_kind BEFORE INSERT OR UPDATE ON batch_write_recommendation
     FOR EACH ROW EXECUTE FUNCTION trg_check_detail_type('BATCH_WRITE');
+
+-- Request times per endpoint (V34, ADR 0076)
+CREATE FUNCTION duration_bucket(p_duration_ns bigint) RETURNS smallint
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+AS $$ SELECT CASE WHEN p_duration_ns IS NULL THEN -1
+                  ELSE floor(8 * ln(greatest(p_duration_ns, 1000) / 1000.0::float8) / ln(2.0::float8)) END::smallint $$;
+COMMENT ON FUNCTION duration_bucket(bigint) IS
+    'Bucket of a request time: 8 per doubling from 1 microsecond on, -1 for NULL (ADR 0076)';
+
+CREATE FUNCTION rebuild_endpoint_hourly(p_project_id bigint) RETURNS void
+    LANGUAGE sql SET search_path = public, pg_temp
+AS $$
+    DELETE FROM endpoint_hourly WHERE project_id = p_project_id;
+    INSERT INTO endpoint_hourly (project_id, hour, endpoint_id, source, duration_bucket, requests, duration_ns,
+                                 database_ns, statement_count, min_duration_ns, max_duration_ns)
+    SELECT project_id, date_trunc('hour', started_at, 'UTC'), endpoint_id, source, duration_bucket(duration_ns),
+           count(*), coalesce(sum(duration_ns), 0), sum(database_ns), sum(statement_count), min(duration_ns),
+           max(duration_ns)
+      FROM request_event
+     WHERE project_id = p_project_id
+     GROUP BY project_id, date_trunc('hour', started_at, 'UTC'), endpoint_id, source, duration_bucket(duration_ns);
+$$;
+COMMENT ON FUNCTION rebuild_endpoint_hourly(bigint) IS
+    'Computes endpoint_hourly of a project again from request_event; for migrations and scripts of the owner only';

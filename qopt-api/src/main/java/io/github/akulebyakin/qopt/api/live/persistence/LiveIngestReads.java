@@ -58,6 +58,10 @@ public class LiveIngestReads {
              LIMIT :limit
             """;
 
+    private static final String REQUESTS = """
+            SELECT count(*) FROM request_event WHERE project_id = :projectId AND started_at >= :since
+            """;
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public LiveIngestReads(NamedParameterJdbcTemplate jdbc) {
@@ -92,6 +96,12 @@ public class LiveIngestReads {
                 Map.of("projectId", projectId, "since", Timestamp.from(since), "limit", limit),
                 (rs, row) -> new EndpointLatency(rs.getString("name"), rs.getLong("statements"),
                         rs.getLong("requests"), rs.getDouble("mean_duration_ns"), rs.getDouble("p95_duration_ns")));
+    }
+
+    /** HTTP requests of the project that started at or after {@code since}. */
+    public long requestsSince(long projectId, Instant since) {
+        return jdbc.query(REQUESTS, Map.of("projectId", projectId, "since", Timestamp.from(since)),
+                (rs, row) -> rs.getLong(1)).getFirst();
     }
 
     private static BatchRow toBatch(java.sql.ResultSet rs) throws java.sql.SQLException {

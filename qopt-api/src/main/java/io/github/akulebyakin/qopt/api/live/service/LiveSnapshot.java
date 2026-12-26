@@ -14,10 +14,11 @@ import java.util.List;
  * @param lastFiveMinutes the same for five minutes
  * @param slowestEndpoints statement time per endpoint over the five-minute window, highest 95th percentile first, at
  *                        most {@link #ENDPOINT_LIMIT}
+ * @param lastMinuteRequests HTTP requests that started in the minute before {@code generatedAt}
  */
 public record LiveSnapshot(long projectId, Instant generatedAt, long totalStatements, long totalBatches,
         long endpoints, Instant lastReceivedAt, Long lastBatchId, WindowCounts lastMinute,
-        WindowCounts lastFiveMinutes, List<EndpointTime> slowestEndpoints) {
+        WindowCounts lastFiveMinutes, List<EndpointTime> slowestEndpoints, Long lastMinuteRequests) {
 
     /** Endpoints listed in a snapshot: the card shows a short list, and the event stays small. */
     public static final int ENDPOINT_LIMIT = 5;
@@ -25,6 +26,7 @@ public record LiveSnapshot(long projectId, Instant generatedAt, long totalStatem
     public LiveSnapshot {
         // null: a snapshot published by a replica of the previous version during a rolling update
         slowestEndpoints = slowestEndpoints == null ? List.of() : List.copyOf(slowestEndpoints);
+        lastMinuteRequests = lastMinuteRequests == null ? Long.valueOf(0) : lastMinuteRequests;
     }
 
     /**

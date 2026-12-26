@@ -7,12 +7,17 @@ import {
   useProblems,
   type ProblemFilters,
 } from '@/entities/problem';
-import { ConnectionBadge, useConnection, useProject, useProjectId } from '@/entities/project';
+import {
+  ConnectionBadge,
+  ConnectionBanner,
+  useConnection,
+  useProject,
+  useProjectId,
+} from '@/entities/project';
 import { ExplainTopButton } from '@/features/ask-assistant';
 import { FilterBar, StatusTabs, useProblemFilters } from '@/features/filter-problems';
 import { E, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatAgo } from '@/shared/lib/format';
 import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import {
@@ -180,22 +185,6 @@ export function ProblemsPage() {
   }
 
   const state = connection.data?.state;
-  const lastContact = connection.data?.lastDataAt ?? connection.data?.lastSeenAt;
-  const connectionBanner =
-    state === 'SILENT' || state === 'REJECTED' ? (
-      <Banner
-        tone={state === 'REJECTED' ? 'error' : 'warning'}
-        action={
-          <ButtonLink to={paths.connection(projectId)} variant="secondary">
-            Check
-          </ButtonLink>
-        }
-      >
-        {state === 'REJECTED'
-          ? 'Wrong key: the application sends the old access key.'
-          : `The application is not connected${lastContact ? `, last contact ${formatAgo(lastContact)}` : ''}.`}
-      </Banner>
-    ) : null;
 
   const paneOpen = selectedId !== null;
   const showFilters = !paneOpen || filtersOpen;
@@ -206,9 +195,7 @@ export function ProblemsPage() {
     <>
       <PageHeader
         title="Problems"
-        meta={
-          state && !paneOpen ? <ConnectionBadge state={state} to={paths.connection(projectId)} /> : undefined
-        }
+        meta={state && !paneOpen ? <ConnectionBadge state={state} to={paths.live(projectId)} /> : undefined}
         subtitle={
           paneOpen
             ? data
@@ -238,7 +225,7 @@ export function ProblemsPage() {
           <Icon name="chevron-right" />
         </Link>
       ) : null}
-      {connectionBanner}
+      <ConnectionBanner projectId={projectId} connection={connection.data} />
       {data && !paneOpen ? <SetupSteps projectId={projectId} connected={data.hasQueries} /> : null}
       {data?.hasQueries && !paneOpen ? (
         <ProblemsOverview projectId={projectId} items={data.items} period={filters.period} />

@@ -23,7 +23,7 @@ The account is shared. A decision on a suggestion made by one expert is seen by 
 | `petclinic-demo` | Six problems: two N+1 (one no longer detected), a full table scan, a page count that scans `owners` and two duplicate indexes; problem details with the evidence, suggestions, two finished verifications with a verdict |
 | `orders-service` | Seven open problems: N+1, full table scan, repeated identical query, too many statements per request, writes without batching, a sequence call per row, an unbounded result; verifications in the states queued, failed and refused |
 | `empty-project` | The state "no queries yet" with the connection steps |
-| `live-demo` | The "Live ingest" card fed every 10 s by synthetic traffic ([`realtime/README.md`](realtime/README.md), section 7), while it runs |
+| `live-demo` | The Live page fed every 10 s by synthetic traffic ([`realtime/README.md`](realtime/README.md), section 7), while it runs |
 
 The problem list shows the last 24 hours by default. When that period is empty it offers "Show the last 30 days".
 

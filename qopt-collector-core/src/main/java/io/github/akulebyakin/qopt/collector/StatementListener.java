@@ -62,6 +62,9 @@ final class StatementListener implements QueryExecutionListener {
                     : Math.max(0, execInfo.getElapsedTime()) * 1_000_000L;
             long startedAt = startMillis != null ? startMillis : System.currentTimeMillis() - duration / 1_000_000L;
             long share = duration / queryInfoList.size();
+            if (request != null) {
+                request.addDatabaseTime(duration, queryInfoList.size());
+            }
             CodeLocation location = locator.locate();
             String requestId = request == null ? null : request.requestId;
             String endpoint = request == null ? null : request.endpoint;

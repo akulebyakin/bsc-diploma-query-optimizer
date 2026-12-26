@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f7f8fa}
+a{color:#14171c;text-decoration:none}a:hover{color:#3554f0}
+button,select,input{font:inherit}button{cursor:pointer}
+.ep{border-collapse:separate;border-spacing:0;overflow:clip}
+.ep tbody tr:last-child td,.ep tbody tr:last-child th{border-bottom:0}
+.ep tbody tr:hover{background:#f7f8fa}
+:focus-visible{outline:2px solid #3554f0;outline-offset:2px}
+</style>
+</helmet>
+<div id="live" style="font-family: 'Geist', system-ui, sans-serif; font-size: 13px; line-height: 20px; color: #14171c; width: 390px; height: 1090px; box-sizing: border-box; display: flex; flex-direction: column; background: radial-gradient(400px 272px at calc(100% - 64px) 32px, rgba(53,84,240,0.09), transparent), radial-gradient(272px 208px at calc(100% - 448px) 16px, rgba(47,143,104,0.07), transparent), #f7f8fa">
+<main style="flex: 1; min-height: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<header style="display: flex; align-items: center; gap: 10px"><h1 style="margin: 0; font-size: 24px; line-height: 31px; font-weight: 600; letter-spacing: -0.01em">Live</h1><span style="display: inline-flex; align-items: center; gap: 8px; color: #4a5260"><span style="width: 8px; height: 8px; border-radius: 50%; background: #15803d; flex: none; box-shadow: 0 0 0 3px #d5eddf"></span>3.2 requests / s</span></header>
+<div style="display: flex; gap: 8px"><label style="flex: 1; display: flex; align-items: center; gap: 4px; min-height: 44px; box-sizing: border-box; padding: 0 8px; border: 1px solid #7d8592; border-radius: 6px; background: #ffffff"><span style="color: #4a5260">Period:</span><select value="{{ period }}" onChange="{{ setPeriod }}" style="flex: 1; min-width: 0; min-height: 42px; border: 0; background: none; font-weight: 500; color: #14171c"><sc-for list="{{ periods }}" as="p" hint-placeholder-count="5"><option value="{{ p.k }}">{{ p.k }}</option></sc-for></select></label><label style="display: inline-flex; align-items: center; gap: 4px; min-height: 44px; box-sizing: border-box; padding: 0 8px; border: 1px solid #7d8592; border-radius: 6px; background: #ffffff"><span style="color: #4a5260">Source:</span><select value="{{ source }}" onChange="{{ setSource }}" style="border: 0; background: none; font-weight: 500; color: #14171c; min-height: 42px"><option value="All">All</option><option value="Application">Application</option><option value="Tests">Tests</option></select></label></div>
+<section style="box-sizing: border-box; background: #ffffff; border: 1px solid #e4e7ec; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; align-items: flex-end"><div style="display: flex; flex-direction: column"><span style="color: #4a5260">Average response</span><span style="font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.01em">{{ avgT }} ms</span></div><div style="display: flex; gap: 12px; font-size: 12px; line-height: 16px; color: #4a5260"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #3554f0"></span>Database</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #9aa1ad"></span>Application</span></div></div><svg role="img" aria-label="Average response over the period, split into database and application time" viewBox="0 0 480 84" preserveAspectRatio="none" style="display: block; width: 100%; height: 84px"><path d="{{ chart.appArea }}" fill="#9aa1ad" fill-opacity="0.22"></path><path d="{{ chart.dbArea }}" fill="#3554f0" fill-opacity="0.12"></path><path d="{{ chart.appLine }}" fill="none" stroke="#9aa1ad" stroke-width="2" vector-effect="non-scaling-stroke"></path><path d="{{ chart.dbLine }}" fill="none" stroke="#3554f0" stroke-width="2" vector-effect="non-scaling-stroke"></path><sc-for list="{{ chart.hits }}" as="p" hint-placeholder-count="12"><rect x="{{ p.x }}" y="0" width="{{ p.w }}" height="84" fill="transparent"><title>{{ p.tip }}</title></rect></sc-for></svg>
+<div style="display: flex; justify-content: space-between; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; line-height: 16px; color: #4a5260"><span>{{ x0 }}</span><span>{{ x1 }}</span></div></section>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><div style="box-sizing: border-box; background: #ffffff; border: 1px solid #e4e7ec; border-radius: 8px; flex: 1 1 150px; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; color: #14171c"><span style="color: #4a5260">Slowest</span><span style="font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.01em">{{ slow.avgT }}</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 18px; overflow-wrap: anywhere">{{ slow.name }}</span><span style="font-size: 12px; line-height: 16px; color: #4a5260">{{ slow.share }} in the database</span></div><div style="box-sizing: border-box; background: #ffffff; border: 1px solid #e4e7ec; border-radius: 8px; flex: 1 1 150px; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; color: #14171c"><span style="color: #4a5260">Fastest</span><span style="font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.01em">{{ fast.avgT }}</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 18px; overflow-wrap: anywhere">{{ fast.name }}</span><span style="font-size: 12px; line-height: 16px; color: #4a5260">{{ fast.share }} in the database</span></div></div>
+<ul style="box-sizing: border-box; background: #ffffff; border: 1px solid #e4e7ec; border-radius: 8px; list-style: none; margin: 0; padding: 0 16px"><sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><li style="padding: 12px 0; border-bottom: 1px solid #e4e7ec; display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; gap: 12px"><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere">{{ r.name }}</span><span style="font-weight: 600; white-space: nowrap">{{ r.avgT }}</span></div><div style="display: flex"><span title="{{ r.tip }}" style="flex: 1; min-width: 0; display: flex; gap: 2px; height: 6px"><span style="width: {{ r.dbW }}; background: #3554f0; border-radius: 2px"></span><span style="width: {{ r.appW }}; background: #9aa1ad; border-radius: 0 3px 3px 0"></span></span></div><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-if value="{{ r.hasP }}" hint-placeholder-val="{{ true }}"><a href="#live" style="display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border-radius: 6px; background: #fef1f0; color: #a8231a; font-size: 12px; font-weight: 500; white-space: nowrap"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>{{ r.pT }}</a></sc-if><sc-if value="{{ r.hasF }}" hint-placeholder-val="{{ true }}"><a href="#live" style="display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border-radius: 6px; background: #eef4ff; color: #1849a9; font-size: 12px; font-weight: 500; white-space: nowrap"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>{{ r.fT }}</a></sc-if><sc-if value="{{ r.none }}" hint-placeholder-val="{{ false }}"><span style="color: #4a5260">None</span></sc-if></div></li></sc-for></ul>
+</main>
+<nav aria-label="Sections" style="flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 56px; background: #ffffff; border-top: 1px solid #e4e7ec"><a href="#live" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 14px; color: #4a5260"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>Problems</a><a href="#live" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 14px; color: #4a5260"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>Suggestions</a><a href="#live" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 14px; color: #4a5260"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"></path><path d="M8.5 2h7"></path><path d="M7 16h10"></path></svg>Verifications</a><a href="#live" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 14px; color: #4a5260"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></svg>Settings</a></nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1090}}'>
+const DATA = [
+  { id: 'owners', name: 'GET /owners', req: 48210, app: 56, db: 356, p95: 690, min: 38, max: 2140, q: 21,
+    problems: [
+      { type: 'N+1', bg: '#f5efff', fg: '#6526b8', title: 'Visits loaded one pet at a time' },
+      { type: 'Full scan', bg: '#eaf5fb', fg: '#0b5a80', title: 'Owners searched without an index' } ],
+    fixes: [
+      { title: 'Load visits in batches', gain: '4.6×', verified: true },
+      { title: 'Add an index on owners.last_name', gain: '1.1×', verified: true },
+      { title: 'Fetch visits with a join', gain: 'Not verified', verified: false } ] },
+  { id: 'owner', name: 'GET /owners/{ownerId}', req: 20140, app: 42, db: 96, p95: 240, min: 21, max: 610, q: 14,
+    problems: [
+      { type: 'N+1', bg: '#f5efff', fg: '#6526b8', title: 'Pets loaded one owner at a time' },
+      { type: 'Full scan', bg: '#eaf5fb', fg: '#0b5a80', title: 'Visits filtered without an index' } ],
+    fixes: [ { title: 'Add an index on visits.pet_id', gain: 'Not verified', verified: false } ] },
+  { id: 'vets', name: 'GET /vets.html', req: 11060, app: 25, db: 71, p95: 160, min: 18, max: 420, q: 13,
+    problems: [ { type: 'N+1', bg: '#f5efff', fg: '#6526b8', title: 'Specialties loaded one vet at a time' } ],
+    fixes: [ { title: 'Load specialties with the vets', gain: '2.1×', verified: true } ] },
+  { id: 'edit', name: 'POST /owners/{ownerId}/edit', req: 940, app: 32, db: 52, p95: 150, min: 24, max: 380, q: 12,
+    problems: [ { type: 'N+1', bg: '#f5efff', fg: '#6526b8', title: 'Owner updates repeated for each pet' } ],
+    fixes: [ { title: 'Update pets in one batch', gain: 'Not verified', verified: false } ] },
+  { id: 'pet', name: 'GET /owners/{ownerId}/pets/new', req: 1310, app: 22, db: 9, p95: 58, min: 11, max: 120, q: 2, problems: [], fixes: [] },
+  { id: 'oups', name: 'GET /oups', req: 620, app: 4, db: 0, p95: 9, min: 2, max: 31, q: 0, problems: [], fixes: [] },
+];
+const PERIODS = {
+  '5 min': { f: 0.0004, t: 0.94, x: ['22:23', 'now'] },
+  '1 h': { f: 0.0045, t: 0.97, x: ['21:28', 'now'] },
+  '24 h': { f: 0.0382, t: 1.03, x: ['25 Dec', 'now'] },
+  '7 d': { f: 0.21, t: 1.06, x: ['19 Dec', 'now'] },
+  'All time': { f: 1, t: 1, x: ['29 Nov', 'now'] },
+};
+const SOURCES = { All: [1, 1], Application: [0.86, 0.97], Tests: [0.14, 1.18] };
+const SHAPE = [0.82, 0.86, 0.84, 0.95, 1.02, 0.98, 1.1, 1.22, 1.12, 1.06, 1.08, 0.95];
+const n = (v) => Math.round(v).toLocaleString('en-US');
+const WORDS = (c, w) => c + ' ' + w + (c === 1 ? '' : 's');
+class Component extends DCLogic {
+  state = { period: 'All time', source: 'All', sort: 'avg', find: '', sel: null };
+  chart(db, app, w, h) {
+    const top = (db + app) * 1.3, X = (i) => (i * w) / 11, Y = (v) => h - (v / top) * h;
+    const a = SHAPE.map((s, i) => [X(i), Y(db * s)]), b = SHAPE.map((s, i) => [X(i), Y(db * s + app)]);
+    const L = (p) => p.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L ');
+    const rev = (p) => p.slice().reverse();
+    return {
+      dbArea: 'M 0 ' + h + ' L ' + L(a) + ' L ' + w + ' ' + h + ' Z', dbLine: 'M ' + L(a),
+      appArea: 'M ' + L(b) + ' L ' + L(rev(a)) + ' Z', appLine: 'M ' + L(b),
+      hits: SHAPE.map((s, i) => ({ x: Math.max(0, X(i) - w / 22), w: w / 11, tip: n(db * s + app) + ' ms, database ' + n(db * s) + ' ms' })),
+    };
+  }
+  renderVals() {
+    const s = this.state, P = PERIODS[s.period], S = SOURCES[s.source];
+    const all = DATA.map((d) => {
+      const t = P.t * S[1], db = d.db * t, app = d.app * t;
+      return { ...d, req: Math.max(1, d.req * P.f * S[0]), db, app, avg: db + app, p95: d.p95 * t, min: d.min, max: d.max * Math.min(1, 0.6 + P.f) };
+    });
+    const total = all.reduce((x, d) => x + d.req, 0);
+    const mean = (k) => all.reduce((x, d) => x + d[k] * d.req, 0) / total;
+    const byAvg = all.slice().sort((a, b) => b.avg - a.avg), slow = byAvg[0], fast = byAvg[byAvg.length - 1];
+    const maxAvg = slow.avg;
+    const view = (d) => ({
+      ...d, reqT: n(d.req), avgT: n(d.avg) + ' ms', p95T: n(d.p95) + ' ms', minT: n(d.min) + ' ms', maxT: n(d.max) + ' ms',
+      dbT: n(d.db) + ' ms', appT: n(d.app) + ' ms', share: Math.round((d.db / d.avg) * 100) + '%',
+      dbW: ((d.db / maxAvg) * 100).toFixed(1) + '%', appW: ((d.app / maxAvg) * 100).toFixed(1) + '%',
+      dbF: ((d.db / d.avg) * 100).toFixed(1) + '%', appF: ((d.app / d.avg) * 100).toFixed(1) + '%',
+      tip: 'Database ' + n(d.db) + ' ms, application ' + n(d.app) + ' ms',
+      hasP: d.problems.length > 0, hasF: d.fixes.length > 0, none: !d.problems.length && !d.fixes.length,
+      pT: WORDS(d.problems.length, 'problem'), fT: WORDS(d.fixes.length, 'suggestion'),
+      open: () => this.setState({ sel: s.sel === d.id ? null : d.id }), bg: s.sel === d.id ? '#eef1fe' : 'transparent', expanded: s.sel === d.id,
+      fixes: d.fixes.map((f) => ({ ...f, fg: f.verified ? '#0e6e3d' : '#4a5260' })),
+    });
+    const rows = all.filter((d) => d.name.toLowerCase().includes(s.find.toLowerCase())).sort((a, b) => b[s.sort] - a[s.sort]).map(view);
+    const cur = all.find((d) => d.id === s.sel);
+    const col = (k) => ({ go: () => this.setState({ sort: k }), on: s.sort === k, aria: s.sort === k ? 'descending' : 'none' });
+    return {
+      rows, empty: !rows.length, slow: view(slow), fast: view(fast), avgT: n(mean('avg')), dbShare: Math.round((mean('db') / mean('avg')) * 100) + '%', totalT: n(total),
+      chart: this.chart(mean('db'), mean('app'), 480, 84), x0: P.x[0], x1: P.x[1], period: s.period,
+      periods: Object.keys(PERIODS).map((k) => ({ k, on: k === s.period, bg: k === s.period ? '#14171c' : 'transparent', fg: k === s.period ? '#ffffff' : '#4a5260', go: () => this.setState({ period: k }) })),
+      setPeriod: (e) => this.setState({ period: e.target.value }), source: s.source, setSource: (e) => this.setState({ source: e.target.value }),
+      find: s.find, setFind: (e) => this.setState({ find: e.target.value }),
+      sReq: col('req'), sAvg: col('avg'), sP95: col('p95'),
+      pane: !!cur, cur: view(cur || slow), curChart: this.chart((cur || slow).db, (cur || slow).app, 320, 72), close: () => this.setState({ sel: null }),
+    };
+  }
+}
+</script>
+</body>
+</html>

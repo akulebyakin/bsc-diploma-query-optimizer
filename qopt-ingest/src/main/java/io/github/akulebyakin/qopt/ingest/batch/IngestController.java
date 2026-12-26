@@ -101,7 +101,7 @@ class IngestController {
         }
 
         // a heartbeat (ADR 0060); an empty batch that reports dropped events is stored, so the count is kept
-        if (batch.statements().isEmpty() && batch.droppedEvents() == 0) {
+        if (!batch.hasData() && batch.droppedEvents() == 0) {
             ingest.heartbeat(project.projectId());
             metrics.accepted(0);
             log.debug("Ingest heartbeat: project={}", project.projectId());
@@ -109,8 +109,9 @@ class IngestController {
         }
         long batchId = ingest.store(project.projectId(), batch);
         metrics.accepted(batch.statements().size());
-        log.info("Ingest batch stored: project={} batch={} statements={} droppedEvents={}",
-                project.projectId(), batchId, batch.statements().size(), batch.droppedEvents());
+        log.info("Ingest batch stored: project={} batch={} statements={} requests={} droppedEvents={}",
+                project.projectId(), batchId, batch.statements().size(),
+                batch.requests() == null ? 0 : batch.requests().size(), batch.droppedEvents());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Map.of("batchId", batchId, "statements", batch.statements().size()));
     }

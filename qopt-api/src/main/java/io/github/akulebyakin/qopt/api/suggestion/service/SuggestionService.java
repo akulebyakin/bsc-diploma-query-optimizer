@@ -47,12 +47,21 @@ public class SuggestionService {
             VerdictCode verdict, int page, int size) {
         Page<SuggestionRow> rows = suggestions.search(new SuggestionCriteria(projectId, status, kind, verdict, page,
                 size));
-        Map<Long, FinishedVerification> finished = latestFinished(ids(rows.getContent()));
-        Map<Long, List<Long>> linked = linkedProblems(ids(rows.getContent()));
-        List<SuggestionItem> items = rows.getContent().stream()
+        return new SuggestionPage(items(rows.getContent()), page, size, rows.getTotalElements(), rows.getTotalPages());
+    }
+
+    /** Every suggestion of a project that was not rejected, by ID (Live page). */
+    @Transactional(readOnly = true)
+    public List<SuggestionItem> currentSuggestions(long projectId) {
+        return items(suggestions.findCurrentRows(projectId));
+    }
+
+    private List<SuggestionItem> items(List<SuggestionRow> rows) {
+        Map<Long, FinishedVerification> finished = latestFinished(ids(rows));
+        Map<Long, List<Long>> linked = linkedProblems(ids(rows));
+        return rows.stream()
                 .map(row -> summary(row, finished.get(row.overview().getRecommendationId()), linked))
                 .toList();
-        return new SuggestionPage(items, page, size, rows.getTotalElements(), rows.getTotalPages());
     }
 
     /**
