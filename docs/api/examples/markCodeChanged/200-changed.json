@@ -1,0 +1,44 @@
+{
+  "summary" : "The fix waits for new requests",
+  "value" : {
+    "fixes" : [ {
+      "id" : 2,
+      "problemId" : 1,
+      "problemTitle" : "Search without an index: owners by last_name",
+      "title" : "Index on owners(last_name) for prefix search",
+      "suggestion" : {
+        "id" : 2,
+        "problemId" : 1,
+        "problemTitle" : "Search without an index: owners by last_name",
+        "kind" : "CREATE_INDEX",
+        "status" : "ACCEPTED",
+        "title" : "Index on owners(last_name) for prefix search",
+        "verdict" : "IMPROVES",
+        "speedup" : 8.123476848090982,
+        "beforeMedianMs" : 97.4,
+        "afterMedianMs" : 11.75,
+        "lastVerificationId" : 2,
+        "lastTestedAt" : "2027-01-24T03:42:17.836259Z",
+        "problemIds" : [ 1 ]
+      },
+      "step" : "CHECK_LIVE",
+      "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
+      "endpoint" : "GET /owners",
+      "placeInCode" : "OwnerController.processFindForm()",
+      "runningVerificationId" : null,
+      "addedAt" : "2026-12-26T01:51:42.199440Z",
+      "codeChangedAt" : "2026-12-26T01:51:42.545083Z",
+      "before" : {
+        "requests" : 40,
+        "queriesPerRequest" : 16.0,
+        "problemQueriesPerRequest" : 1.0,
+        "problemQueryMs" : 9.75
+      },
+      "after" : null,
+      "live" : "WAITING"
+    } ],
+    "instructions" : null,
+    "repository" : null,
+    "pullRequest" : null
+  }
+}

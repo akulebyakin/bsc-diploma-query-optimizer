@@ -198,6 +198,8 @@ Add qopt to Claude Code (run in the folder of your project):
   claude mcp add --transport http qopt $url --header "Authorization: Bearer $key"
 
 Then ask Claude Code: "Use qopt get_report and fix the problems in this code."
+Or choose the fixes on the site (Fix plan) and ask: "Use qopt get_fix_plan, make the changes, run the tests and call
+mark_code_changed."
 INFO
 }
 

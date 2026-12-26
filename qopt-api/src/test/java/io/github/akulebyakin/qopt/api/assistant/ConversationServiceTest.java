@@ -42,7 +42,6 @@ import io.github.akulebyakin.qopt.api.assistant.service.tool.GetProblemTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRows;
-import io.github.akulebyakin.qopt.api.assistant.service.settings.SecretCipher;
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemDetails;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemItem;
@@ -51,6 +50,7 @@ import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.problemtype.service.ProblemTypeCatalog;
 import io.github.akulebyakin.qopt.api.project.service.ProjectAccess;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
+import io.github.akulebyakin.qopt.api.security.SecretCipher;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
@@ -145,7 +145,7 @@ class ConversationServiceTest {
                 tools.stream().map(AssistantTool::name).toList());
         ModelSettingRows saved = mock(ModelSettingRows.class);
         when(saved.all()).thenReturn(List.of());
-        AssistantModels models = new AssistantModels(properties, saved, new SecretCipher(null),
+        AssistantModels models = new AssistantModels(properties, saved, new SecretCipher(null, SecretCipher.ASSISTANT_KEYS),
                 settings -> settings.model().equals("primary-model") ? primary : fallback, metrics);
         ObjectProvider<Tracer> noTracer = new StaticListableBeanFactory().getBeanProvider(Tracer.class);
         return new ConversationService(properties, store, new UsageLimits(usage, properties,

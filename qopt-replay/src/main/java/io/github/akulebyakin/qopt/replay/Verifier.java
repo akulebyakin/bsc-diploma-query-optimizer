@@ -127,7 +127,8 @@ public final class Verifier {
 
     /**
      * Method W (ADR 0066): the same rows written one statement each and as one JDBC batch, each run rolled back. The
-     * rows are copies of existing rows of the table (the first {@code change.rows()}), so foreign keys hold; a unique
+     * rows are copies of existing rows of the table (the first {@code change.rows()}), so foreign keys hold. A whole
+     * number that has to be unique, such as an id from a sequence, gets the next free values; any other unique
      * constraint on a written column fails the probe and refuses the verification.
      */
     public VerificationResult verifyBatchWrite(BatchWriteChange change) throws SQLException {
@@ -140,10 +141,12 @@ public final class Verifier {
         try (Connection before = snapshot.connect(names[0]); Connection after = snapshot.connect(names[1])) {
             List<Object[]> rows = sampleRows(before, shape, change.rows());
             List<String> notes = new ArrayList<>();
+            List<Integer> keys = giveFreeKeys(before, shape, rows);
+            keys.forEach(k -> notes.add("new values for the unique column " + shape.columns().get(k)));
             notes.add(change.rows() + " rows copied from the first rows of " + shape.table()
                     + "; every run is rolled back");
-            Workload w0 = new BatchWriteWorkload(change.sql(), rows, BatchWriteWorkload.Mode.ONE_BY_ONE);
-            Workload w1 = new BatchWriteWorkload(change.sql(), rows, BatchWriteWorkload.Mode.BATCH);
+            Workload w0 = new BatchWriteWorkload(change.sql(), rows, BatchWriteWorkload.Mode.ONE_BY_ONE, keys);
+            Workload w1 = new BatchWriteWorkload(change.sql(), rows, BatchWriteWorkload.Mode.BATCH, keys);
             String description = "before: " + rows.size() + " single INSERTs | after: one JDBC batch of "
                     + rows.size() + " rows: " + change.sql();
             return measure(VerificationResult.Kind.BATCH_WRITE, names, before, w0, after, w1, description, List.of(),
@@ -182,9 +185,50 @@ public final class Verifier {
         }
         List<Object[]> result = new ArrayList<>(rows);
         for (int i = 0; i < rows; i++) {
-            result.add(sample.get(i % sample.size()));
+            result.add(sample.get(i % sample.size()).clone());
         }
         return result;
+    }
+
+    /**
+     * Continues every whole-number column that is unique on its own after its largest value, as a sequence would, so
+     * that the copied rows do not collide with the rows they come from. A foreign key keeps its value.
+     *
+     * @return the positions of the columns that got new values
+     */
+    static List<Integer> giveFreeKeys(Connection c, InsertShape shape, List<Object[]> rows) throws SQLException {
+        List<Integer> changed = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                select a.attname
+                from pg_index i
+                join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+                where i.indrelid = ?::regclass and i.indisunique and i.indnkeyatts = 1
+                  and a.atttypid in ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
+                  and not exists (select 1 from pg_constraint k
+                                  where k.conrelid = i.indrelid and k.contype = 'f' and a.attnum = any (k.conkey))
+                group by a.attname
+                order by a.attname""")) {
+            ps.setString(1, shape.quotedTable());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int at = shape.columns().indexOf(rs.getString(1));
+                    if (at >= 0) {
+                        changed.add(at);
+                    }
+                }
+            }
+        }
+        for (int at : changed) {
+            try (Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery(shape.largestValueSql(shape.columns().get(at)))) {
+                rs.next();
+                long next = rs.getLong(1);
+                for (Object[] row : rows) {
+                    row[at] = ++next;
+                }
+            }
+        }
+        return changed;
     }
 
     /**

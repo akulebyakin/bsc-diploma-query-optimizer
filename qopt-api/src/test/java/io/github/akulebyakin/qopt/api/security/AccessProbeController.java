@@ -26,6 +26,12 @@ public class AccessProbeController {
         return "START_VERIFICATION";
     }
 
+    @Allowed(Action.EDIT_FIX_PLAN)
+    @GetMapping("/EDIT_FIX_PLAN")
+    String editFixPlan() {
+        return "EDIT_FIX_PLAN";
+    }
+
     @Allowed(Action.CANCEL_OWN_VERIFICATION)
     @GetMapping("/CANCEL_OWN_VERIFICATION")
     public String cancelOwnVerification() {

@@ -1,0 +1,9 @@
+{
+  "summary" : "The default branch has the workflow",
+  "value" : {
+    "repository" : "example/petclinic",
+    "baseBranch" : "main",
+    "workflowFound" : true,
+    "canBeConnected" : true
+  }
+}

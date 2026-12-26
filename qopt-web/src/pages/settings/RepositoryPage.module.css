@@ -1,0 +1,38 @@
+.page,
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+
+.page {
+  max-width: 53.75rem;
+}
+
+.form {
+  max-width: 28rem;
+}
+
+.connected,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-12) var(--spacing-16);
+}
+
+.connected {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.25rem;
+}

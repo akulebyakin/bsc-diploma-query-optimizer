@@ -63,6 +63,6 @@ least 5 working days before the pre-defense.
 | MVP | 12 Must: collection with code link, N+1 and full-scan detection, index and ORM suggestions, replay verification with verdict, problem list, comparison view, project token |
 | Extended | 10 Should: sampling, missing-index ranking, rewrite, LLM assistant, write-overhead report, plans view, live metrics, roles |
 | Could | US5.4 report export |
-| Won't | US5.5 automatic application of changes |
+| Added 2026-12-26 | US5.5 changed: fix plan and pull requests (ADR 0091, 0092); nothing is merged or applied without a person |
 
 Never cut: isolated replay, ≥ 10 runs, confidence interval, verdict rule, NFR3 test, masking, fail-open.

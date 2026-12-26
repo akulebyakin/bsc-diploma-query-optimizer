@@ -39,6 +39,8 @@ prints the ready command; skip step 1.
 | `get_verification` | Read | status and queue position |
 | `get_verification_result` | Read | verdict and timings |
 | `summarize_plan_change` | Read | plan before and after |
+| `get_fix_plan` | Read | the fixes the team chose, their step, and the text for the ones ready for the code ([ADR 0091](../decisions/0091-fix-plan.md)) |
+| `mark_code_changed` | Read and verify | reports that the code of these fixes is changed; qopt then checks new requests |
 | `cancel_verification` | Read and verify | cancel the own queued verification |
 
 ## Rules
@@ -60,3 +62,20 @@ Prompt in the project's folder: `Use qopt get_report and fix the problems in thi
 | `SUGGESTION` | applies `change`; proven only with verdict `IMPROVES` (`request_verification`) |
 | `ADVICE` | follows `advice`; not tested, measure after the change |
 | `NONE` | reads `noSuggestionReason`; often caused by another problem at the same place |
+
+## Fix plan
+Choose the fixes on the site ("Add to plan"), test and accept them there, then prompt in the project's folder:
+`Use qopt get_fix_plan, make the changes, run the tests and call mark_code_changed.`
+
+Restart the application afterwards and open the endpoints: "Works live" needs new requests, for an index at least 5.
+
+### Pull request from the site (beta)
+Claude Code runs in GitHub Actions of your repository ([ADR 0092](../decisions/0092-pull-requests-from-the-fix-plan.md)).
+
+| Step | Where |
+|---|---|
+| 1. Fine-grained token for this repository: Actions, Contents, Pull requests = read and write | GitHub → Settings → Developer settings |
+| 2. Connect repository and token | Project settings → GitHub |
+| 3. Add `.github/workflows/qopt-fix.yml` to the default branch; set its Java version | the page shows the file |
+| 4. Secret `ANTHROPIC_API_KEY`, or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` | repository → Settings → Secrets → Actions |
+| 5. "Create pull request", review, merge, deploy | Fix plan, GitHub |

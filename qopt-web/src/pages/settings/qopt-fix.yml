@@ -1,0 +1,45 @@
+# Started by "Create pull request" in the Fix plan of Query Optimizer: Claude Code changes the code on a new branch,
+# Query Optimizer then opens the pull request. Needs the repository secret ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.
+name: qopt fix
+run-name: qopt fix (${{ inputs.branch }})
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: New branch for the change
+        required: true
+      instructions:
+        description: What to change
+        required: true
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ inputs.instructions }}
+          claude_args: >-
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(./mvnw:*),Bash(mvn:*),Bash(./gradlew:*),Bash(gradle:*)"
+      - name: Push the change to the new branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "::error::Claude Code changed nothing"; exit 1; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Apply fixes of the qopt fix plan"
+          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$BRANCH"

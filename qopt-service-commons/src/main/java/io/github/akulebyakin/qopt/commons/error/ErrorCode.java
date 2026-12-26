@@ -69,6 +69,8 @@ public enum ErrorCode {
     ASSISTANT_BUDGET_EXCEEDED(429),
     /** No model answered: the primary failed after one retry and the fallback failed or is not configured. */
     ASSISTANT_UNAVAILABLE(503),
+    /** GitHub did not answer, or no secret to encrypt a token is configured (ADR 0092). */
+    GITHUB_UNAVAILABLE(503),
     /** Unexpected server error; the response carries a reference for the logs. */
     INTERNAL(500);
 

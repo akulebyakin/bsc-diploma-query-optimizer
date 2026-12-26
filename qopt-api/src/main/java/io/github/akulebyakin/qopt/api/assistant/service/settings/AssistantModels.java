@@ -9,6 +9,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.AssistantProperties;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmClient;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmClientFactory;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ModelRouter;
+import io.github.akulebyakin.qopt.api.security.SecretCipher;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

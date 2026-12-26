@@ -13,13 +13,14 @@ import java.util.List;
 import io.github.akulebyakin.qopt.api.assistant.ScriptedLlmClient;
 import io.github.akulebyakin.qopt.api.assistant.service.AssistantProperties;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ModelRouter;
+import io.github.akulebyakin.qopt.api.security.SecretCipher;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 
 class AssistantModelsTest {
 
-    static final SecretCipher CIPHER = new SecretCipher("a-client-secret-of-32-characters");
+    static final SecretCipher CIPHER = new SecretCipher("a-client-secret-of-32-characters", SecretCipher.ASSISTANT_KEYS);
     static final ModelRouter.Listener QUIET = new ModelRouter.Listener() {
         @Override
         public void attempt(String model, String outcome) {
@@ -110,7 +111,7 @@ class AssistantModelsTest {
     @Test
     void aKeyOfAnotherSecretIsMarkedUnreadable() {
         ModelSettingRows.Row foreign = new ModelSettingRows.Row(ModelSlot.PRIMARY, ModelProvider.OPENAI,
-                "https://api.openai.com/v1", "m", new SecretCipher("another-secret-of-enough-length").encrypt("k"),
+                "https://api.openai.com/v1", "m", new SecretCipher("another-secret-of-enough-length", SecretCipher.ASSISTANT_KEYS).encrypt("k"),
                 "k", null, BigDecimal.ZERO, BigDecimal.ZERO, null, Instant.EPOCH);
         AssistantModels.Resolved resolved = models(true, "env-model").resolve(ModelSlot.PRIMARY, List.of(foreign));
         assertThat(resolved.keyUnreadable()).isTrue();

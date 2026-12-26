@@ -85,15 +85,15 @@ public final class MappingCauses {
         return finding.facts().stream().filter(f -> f.name().equals(name)).map(Fact::value).findFirst();
     }
 
-    /** Inserts the causes before the last two facts (advice, no_suggestion_reason) and replaces the advice. */
+    /** Replaces the advice and puts the causes before it; a suggestion of the finding stays (ADR 0066). */
     private static CheckFinding withCauses(CheckFinding finding, List<Fact> causes, String advice) {
         List<Fact> facts = new ArrayList<>(finding.facts());
-        int tail = facts.size() - 2;
-        Fact old = facts.get(tail);
-        facts.set(tail, new Fact(old.name(), old.label(), advice, old.unit()));
-        facts.addAll(tail, causes);
+        int at = facts.stream().map(Fact::name).toList().indexOf("advice");
+        Fact old = facts.get(at);
+        facts.set(at, new Fact(old.name(), old.label(), advice, old.unit()));
+        facts.addAll(at, causes);
         return new CheckFinding(finding.type(), finding.endpoint(), finding.fingerprint(), finding.sql(),
                 finding.calls(), finding.durationNanos(), finding.shareOfEndpointTime(), finding.location(),
-                finding.subject(), facts);
+                finding.subject(), facts, finding.suggestion());
     }
 }

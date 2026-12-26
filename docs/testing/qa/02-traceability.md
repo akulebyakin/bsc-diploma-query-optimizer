@@ -32,7 +32,7 @@ automated tests are one to three representative classes (paths exist; the full l
 | US5.2 | Must | Before and after comparison of a verified suggestion | DEC-01, SUG-05, VER-11, VER-12 | `VerificationPage.test.tsx`<br>`VerificationApiIT.java` | PASS (4/4) | DEF-05, DEF-07 |
 | US5.3 | Should | Execution plans before and after as trees | VER-13 | `PlansTest.java`<br>`PlanComparison.test.tsx`<br>`plans.spec.ts` | PASS (1/1) | - |
 | US5.4 | Could | Report of a project and period | - | `ReportPage.test.tsx` | - | - |
-| US5.5 | Won't | Automatic application of changes | - | - | - | - |
+| US5.5 | Could | Fix plan and pull requests | - | `FixPlanApiIT.java`<br>`PullRequestApiIT.java`<br>`FixPlanPage.test.tsx` | - | - |
 | US6.1 | Should | Live metrics per endpoint | - | - | - | - |
 | US7.1 | Must | Register a project and obtain a key | ING-01, ING-02, ING-03, PRJ-01, PRJ-02, PRJ-03, PRJ-04, PRJ-06 | `ProjectsApiIT.java`<br>`IngestIT.java` | PASS (8/8) | - |
 | US7.2 | Should | Roles; 403 without the role | AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, AUTH-07, DEC-06, PRJ-05 | `ActionTest.java`<br>`MethodSecurityIT.java`<br>`ProjectAndUserRoleMatrixIT.java` | PARTIAL (8/9 passed, 1 not executed) | DEF-09, DEF-16 |
@@ -70,7 +70,7 @@ Test cases ids are shown without the prefix `TC-`.
 | US4.3 (Should) | not implemented (PLAN.md T3 stage 2) |
 | US4.4 (Should) | not implemented |
 | US5.4 (Could) | Could story (ADR 0045); automated tests only |
-| US5.5 (Won't) | Won't (out of scope) |
+| US5.5 (Could) | added 2026-12-26 (ADR 0091, 0092); automated tests and one [run by hand](../fix-plan-2026-12-26.md) |
 | US6.1 (Should) | not built (cut order in PLAN.md) |
 | NFR1 (NFR) | not measured: needs a load test of an application with and without the collector; not part of this work |
 

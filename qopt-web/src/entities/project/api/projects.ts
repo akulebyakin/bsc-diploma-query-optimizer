@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
   type ConnectionStatus,
+  type ConnectRepositoryRequest,
   type ProjectMember,
+  type ProjectRepository,
   type ProjectSummary,
   type RegisteredProject,
 } from '@/shared/api';
@@ -14,6 +16,7 @@ export const projectKeys = {
   live: (id: number) => ['projects', id, 'live'] as const,
   analytics: (id: number) => ['projects', id, 'analytics'] as const,
   members: (id: number) => ['projects', id, 'members'] as const,
+  repository: (id: number) => ['projects', id, 'repository'] as const,
 };
 
 export function useProjects() {
@@ -82,5 +85,42 @@ export function useRemoveMember(id: number) {
   return useMutation({
     mutationFn: (userId: number) => api.delete(`/projects/${id}/members/${userId}`),
     onSettled: () => client.invalidateQueries({ queryKey: projectKeys.members(id) }),
+  });
+}
+
+/** The GitHub repository for "Create pull request" (ADR 0092); the token never comes back. */
+export function useRepository(id: number) {
+  return useQuery({
+    queryKey: projectKeys.repository(id),
+    queryFn: ({ signal }) => api.get<ProjectRepository>(`/projects/${id}/repository`, { signal }),
+    meta: { inlineErrors: true },
+  });
+}
+
+/** The plan shows the repository too, so it is read again. */
+const planKey = (id: number) => ['fix-plan', id];
+
+export function useConnectRepository(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ConnectRepositoryRequest) =>
+      api.put<ProjectRepository>(`/projects/${id}/repository`, body),
+    meta: { handlesErrors: true },
+    onSuccess: (repository) => {
+      client.setQueryData(projectKeys.repository(id), repository);
+      void client.invalidateQueries({ queryKey: planKey(id) });
+    },
+  });
+}
+
+export function useDisconnectRepository(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete(`/projects/${id}/repository`),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: projectKeys.repository(id) }),
+        client.invalidateQueries({ queryKey: planKey(id) }),
+      ]),
   });
 }

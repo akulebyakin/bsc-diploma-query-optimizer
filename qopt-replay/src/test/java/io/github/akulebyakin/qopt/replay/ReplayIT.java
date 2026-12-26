@@ -393,6 +393,13 @@ class ReplayIT {
                 assertThat(rs.getLong(1)).as("every run was rolled back").isEqualTo(visits);
             }
 
+            // an id that the application takes from a sequence is one of the written columns
+            VerificationResult withIds = new Verifier(snapshot, config, SynthesisConfig.defaults(),
+                    VerdictConfig.defaults()).verifyBatchWrite(new BatchWriteChange(
+                            "insert into visits (description,pet_id,visit_date,id) values (?,?,?,?)", 20));
+            assertThat(withIds.evidence().afterWorkload().rows()).isEqualTo(20);
+            assertThat(withIds.evidence().notes()).contains("new values for the unique column id");
+
             assertThatThrownBy(() -> new Verifier(snapshot, config, SynthesisConfig.defaults(), VerdictConfig.defaults())
                     .verifyBatchWrite(new BatchWriteChange("update visits set description = ? where id = ?", 5)))
                     .isInstanceOf(ReplayRefusedException.class).hasMessageContaining("not a single-row INSERT");

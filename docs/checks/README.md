@@ -50,8 +50,8 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 | C19 | `HELD_CONNECTION` | a request or run keeps a connection >= 1 s (setting) with less than 20 % of it in SQL, in >= 3 requests | H, T | move the call out of the transaction | no | **implemented** (ADR 0087) | [20] |
 | C20 | `ROWS_READ_AGAIN` | a job or activity reads >= 100 rows (setting), >= 90 % of them read by its previous run, and writes nothing, in >= 3 runs and at least half of them | H, T | exclude or postpone rows that keep failing; cache reference data | no | **implemented** (ADR 0087) | [21] |
 
-Out of scope (CONTEXT.md): locking and deadlocks, other databases, cross-service traces, automatic application of a
-fix. Schema-design anti-patterns of SQLCheck ([7], e.g. "God table", "Multi-valued attribute") are not runtime checks
+Out of scope (CONTEXT.md): locking and deadlocks, other databases, cross-service traces, applying a fix without a
+person. Schema-design anti-patterns of SQLCheck ([7], e.g. "God table", "Multi-valued attribute") are not runtime checks
 and are left to code review.
 
 ### Why these and not others

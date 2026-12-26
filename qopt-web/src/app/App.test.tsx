@@ -332,7 +332,7 @@ describe('App shell', () => {
         within(tabs)
           .getAllByRole('link')
           .map((a) => a.getAttribute('aria-label')),
-      ).toEqual(['Problems', 'Suggestions', 'Verifications', 'Project settings']);
+      ).toEqual(['Problems', 'Fix plan', 'Suggestions', 'Verifications', 'Project settings']);
       expect(within(tabs).getByRole('link', { name: 'Problems' })).toHaveAttribute('aria-current', 'page');
       expect(screen.queryByRole('complementary', { name: 'Main menu' })).not.toBeInTheDocument();
     });

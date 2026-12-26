@@ -4,7 +4,7 @@ import { paths } from '@/shared/config/routes';
 import type { TourTarget } from '@/features/product-tour';
 import type { IconName } from '@/shared/ui';
 
-export type NavCount = 'problems' | 'suggestions' | 'verifications' | 'problemTypes';
+export type NavCount = 'problems' | 'fixPlan' | 'suggestions' | 'verifications' | 'problemTypes';
 
 export interface NavItem {
   to: string;
@@ -32,8 +32,8 @@ export const problemTypesItem: NavItem = {
 };
 
 /**
- * The five destinations of the main navigation (3.2), the same on every device class (ADR 0014). Administration
- * is in the list only for the Administrator (3.3), so it is hidden on every navigation pattern.
+ * The destinations of the main navigation (3.2), the same on every device class (ADR 0014). Administration is in the
+ * list only for the Administrator (3.3); a phone then has no room for the fix plan (tabItems, ADR 0091).
  */
 export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   const user = useCurrentUser();
@@ -49,6 +49,13 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       icon: 'circle-alert',
       tour: 'problems',
       count: 'problems',
+    },
+    {
+      to: inProject(paths.fixPlan),
+      label: 'Fix plan',
+      shortLabel: 'Fix plan',
+      icon: 'list-checks',
+      count: 'fixPlan',
     },
     {
       to: inProject(paths.suggestions),
@@ -79,11 +86,18 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   return { items, projectId };
 }
 
+/** At most five tabs fit on a phone or a watch: an administrator opens the fix plan from a problem there. */
+export function tabItems(items: NavItem[]): NavItem[] {
+  return items.length > 5 ? items.filter((item) => item.count !== 'fixPlan') : items;
+}
+
 /**
- * Accessible name of a tab: the section name, starting with the visible word when the visible label is not a
- * whole word of it ("Admin, Administration"), so voice control users can say what they see (WCAG 2.5.3).
+ * Accessible name of a tab: the section name, starting with the visible word when the visible label is not made
+ * of whole words of it ("Admin, Administration"), so voice control users can say what they see (WCAG 2.5.3).
  */
 export function tabName(item: NavItem): string {
-  const words = item.label.toLowerCase().split(' ');
-  return words.includes(item.shortLabel.toLowerCase()) ? item.label : `${item.shortLabel}, ${item.label}`;
+  const label = ` ${item.label.toLowerCase()} `;
+  return label.includes(` ${item.shortLabel.toLowerCase()} `)
+    ? item.label
+    : `${item.shortLabel}, ${item.label}`;
 }

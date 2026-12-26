@@ -1,0 +1,11 @@
+{
+  "summary" : "GitHub does not answer",
+  "value" : {
+    "detail" : "GitHub did not answer",
+    "instance" : "/api/v1/projects/1/repository",
+    "status" : 503,
+    "title" : "Service Unavailable",
+    "code" : "GITHUB_UNAVAILABLE",
+    "reference" : "335E-A689"
+  }
+}

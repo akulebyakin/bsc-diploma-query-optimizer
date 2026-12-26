@@ -155,7 +155,7 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
                 +spring.jpa.properties.hibernate.default_batch_fetch_size=32
                 +left join fetch pets.visits
                 -""" + VISITS_SQL + "\n+").contains("where v1_0.pet_id in ({ids})");
-        assertThat(body.get("title").asText()).contains("OwnerController.showOwner():42");
+        assertThat(body.get("title").asText()).isEqualTo("Load visits in batches");
     }
 
     @Test

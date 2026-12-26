@@ -21,6 +21,7 @@ import io.github.akulebyakin.qopt.api.assistant.ScriptedModels;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmException;
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
+import io.github.akulebyakin.qopt.api.testsupport.GitHubStub;
 import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
 import io.github.akulebyakin.qopt.api.testsupport.SnapshotFolder;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
@@ -215,6 +216,71 @@ class ApiExamplesIT extends AbstractApiIT {
     }
 
     // ---------------------------------------------------------------- changes
+
+    @Test
+    @Order(9)
+    void fixPlan() throws Exception {
+        String plan = "/api/v1/projects/" + petclinic + "/fix-plan";
+        long accepted = id(db, "SELECT min(id) FROM recommendation WHERE status = 'ACCEPTED' AND project_id = "
+                + petclinic);
+        long tested = suggestion("Batch fetching for Pet.visits");
+        capture("addPlannedFix", "200", "200-added", "One fix is planned; the load of its endpoint is stored",
+                post(plan + "/fixes").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(request("addPlannedFix", "request-suggestion",
+                                "A suggestion", Map.of("suggestionId", tested))));
+        capture("removePlannedFix", "200", "200-removed", "The plan is empty",
+                delete(plan + "/fixes/" + plannedFix(tested)).with(asDeveloper()).with(SignedIn.csrfToken()));
+        mvc.perform(post(plan + "/fixes").with(asDeveloper()).with(SignedIn.csrfToken())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"suggestionId\":" + accepted + "}"));
+        capture("getFixPlan", "200", "200-one-accepted", "An accepted fix waits for the change of the code",
+                get(plan).with(asDeveloper()));
+        db.update("UPDATE recommendation SET merged_into_id = ? WHERE id = ?", accepted, tested);
+        capture("addPlannedFix", "409", "409-merged", "A duplicate index suggestion merged into another one (ADR 0034)",
+                post(plan + "/fixes").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"suggestionId\":" + tested + "}"));
+        db.update("UPDATE recommendation SET merged_into_id = NULL WHERE id = ?", tested);
+        pullRequest(plan, plannedFix(accepted));
+        String changed = request("markCodeChanged", "request-changed", "The fix is in the code",
+                Map.of("fixIds", List.of(plannedFix(accepted))));
+        capture("markCodeChanged", "200", "200-changed", "The fix waits for new requests",
+                post(plan + "/code-changed").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(changed));
+        mvc.perform(delete(plan + "/fixes/" + plannedFix(accepted)).with(asDeveloper()).with(SignedIn.csrfToken()));
+    }
+
+    /** Create pull request (ADR 0092) with a stub instead of GitHub. */
+    private void pullRequest(String plan, long planned) throws Exception {
+        String repository = plan.replace("/fix-plan", "/repository");
+        String body = request("connectRepository", "request-connect", "A repository and a token limited to it",
+                Map.of("repository", "example/petclinic", "token", "github_pat_example"));
+        GitHubStub.reset();
+        GitHubStub.answer("GET /repos/example/petclinic", 503, "");
+        capture("connectRepository", "503", "503-no-answer", "GitHub does not answer",
+                put(repository).with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body));
+        GitHubStub.answer("GET /repos/example/petclinic", 200, "{\"full_name\":\"example/petclinic\","
+                + "\"default_branch\":\"main\",\"permissions\":{\"push\":true}}");
+        GitHubStub.answer("GET /repos/example/petclinic/actions/workflows/qopt-fix.yml", 200, "{}");
+        GitHubStub.answer("POST /repos/example/petclinic/actions/workflows/qopt-fix.yml/dispatches", 200,
+                "{\"workflow_run_id\":1,\"html_url\":\"https://github.com/example/petclinic/actions/runs/1\"}");
+        capture("connectRepository", "200", "200-connected", "The default branch has the workflow",
+                put(repository).with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body));
+        capture("getRepository", "200", "200-connected", "The repository, without the token",
+                get(repository).with(asDeveloper()));
+        String fixes = request("createPullRequest", "request-fixes", "One accepted fix",
+                Map.of("fixIds", List.of(planned)));
+        capture("createPullRequest", "200", "200-started", "Claude Code changes the code",
+                post(plan + "/pull-request").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(fixes));
+        capture("disconnectRepository", "204", null, null,
+                delete(repository).with(asAdmin()).with(SignedIn.csrfToken()));
+        db.update("DELETE FROM fix_pull_request");
+    }
+
+    private long plannedFix(long suggestionId) {
+        return id(db, "SELECT id FROM fix_plan_item WHERE recommendation_id = " + suggestionId);
+    }
 
     @Test
     @Order(10)

@@ -1,0 +1,255 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T23:58:00Z"
+ },
+ "title": "План исправлений: макет",
+ "launch": {
+  "view": "canvas",
+  "page": "code"
+ },
+ "pages": [
+  {
+   "id": "path",
+   "name": "Весь путь"
+  },
+  {
+   "id": "code",
+   "name": "Change code: 2 варианта"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "1. Весь путь: нажмите Play",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Phone.dc.html": {
+   "x": 0,
+   "y": 4060,
+   "w": 390,
+   "h": 1620,
+   "title": "Весь путь на телефоне",
+   "is_interactive": true
+  },
+  "Step-1-test.dc.html": {
+   "x": 0,
+   "y": 1480,
+   "w": 1440,
+   "h": 820,
+   "title": "Шаг 1. Проверить",
+   "expand": "fill"
+  },
+  "Step-2-accept.dc.html": {
+   "x": 1520,
+   "y": 1480,
+   "w": 1440,
+   "h": 820,
+   "title": "Шаг 2. Принять, видит техлид",
+   "expand": "fill"
+  },
+  "Step-2-developer.dc.html": {
+   "x": 3040,
+   "y": 1480,
+   "w": 1440,
+   "h": 820,
+   "title": "Шаг 2. То же видит разработчик",
+   "expand": "fill"
+  },
+  "Step-3-code.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 1440,
+   "h": 980,
+   "title": "Шаг 3. Изменить код, вариант A",
+   "expand": "fill"
+  },
+  "Step-4-live.dc.html": {
+   "x": 1520,
+   "y": 2600,
+   "w": 1440,
+   "h": 820,
+   "title": "Шаг 4. Результат в приложении",
+   "expand": "fill"
+  },
+  "Phone-test.dc.html": {
+   "x": 470,
+   "y": 4060,
+   "w": 390,
+   "h": 1620,
+   "title": "Шаг 1"
+  },
+  "Phone-accept.dc.html": {
+   "x": 940,
+   "y": 4060,
+   "w": 390,
+   "h": 1620,
+   "title": "Шаг 2"
+  },
+  "Phone-code.dc.html": {
+   "x": 1410,
+   "y": 4060,
+   "w": 390,
+   "h": 1620,
+   "title": "Шаг 3"
+  },
+  "Phone-live.dc.html": {
+   "x": 1880,
+   "y": 4060,
+   "w": 390,
+   "h": 1620,
+   "title": "Шаг 4"
+  },
+  "Today.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 760,
+   "title": "Что работает сегодня",
+   "expand": "fill"
+  },
+  "Code-A.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Вариант A. Claude Code или вручную",
+   "expand": "fill",
+   "page": "code"
+  },
+  "Code-B.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Вариант B. Pull request: нажмите Play",
+   "is_interactive": true,
+   "expand": "fill",
+   "page": "code"
+  },
+  "Compare.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Сравнение",
+   "expand": "fill",
+   "page": "code"
+  },
+  "Code-B-connect.dc.html": {
+   "x": 0,
+   "y": 1460,
+   "w": 1440,
+   "h": 860,
+   "title": "B. Репозиторий не подключён",
+   "expand": "fill",
+   "page": "code"
+  },
+  "Code-B-open.dc.html": {
+   "x": 1520,
+   "y": 1460,
+   "w": 1440,
+   "h": 860,
+   "title": "B. Pull request открыт",
+   "expand": "fill",
+   "page": "code"
+  },
+  "Code-B-left.dc.html": {
+   "x": 3040,
+   "y": 1460,
+   "w": 1440,
+   "h": 860,
+   "title": "B. Влит, одна правка осталась для Claude Code",
+   "expand": "fill",
+   "page": "code"
+  },
+  "Code-A-phone.dc.html": {
+   "x": 1520,
+   "y": 2440,
+   "w": 390,
+   "h": 1620,
+   "title": "A на телефоне",
+   "page": "code"
+  },
+  "Code-B-phone.dc.html": {
+   "x": 1990,
+   "y": 2440,
+   "w": 390,
+   "h": 1620,
+   "title": "B на телефоне: нажмите Play",
+   "is_interactive": true,
+   "page": "code"
+  },
+  "Code-B-phone-open.dc.html": {
+   "x": 2460,
+   "y": 2440,
+   "w": 390,
+   "h": 1620,
+   "title": "B на телефоне: открыт",
+   "page": "code"
+  },
+  "States.dc.html": {
+   "x": 0,
+   "y": 2440,
+   "w": 1440,
+   "h": 860,
+   "title": "B. Как состояние видно в плане",
+   "expand": "fill",
+   "page": "code"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Phone.dc.html",
+  "Step-1-test.dc.html",
+  "Step-2-accept.dc.html",
+  "Step-2-developer.dc.html",
+  "Step-3-code.dc.html",
+  "Step-4-live.dc.html",
+  "Phone-test.dc.html",
+  "Phone-accept.dc.html",
+  "Phone-code.dc.html",
+  "Phone-live.dc.html",
+  "Today.dc.html",
+  "Code-A.dc.html",
+  "Code-B.dc.html",
+  "Compare.dc.html",
+  "Code-B-connect.dc.html",
+  "Code-B-open.dc.html",
+  "Code-B-left.dc.html",
+  "Code-A-phone.dc.html",
+  "Code-B-phone.dc.html",
+  "Code-B-phone-open.dc.html",
+  "States.dc.html"
+ ],
+ "notes": {
+  "c1": {
+   "x": 0,
+   "y": 1190,
+   "text": "Вариант B: что видно на каждом шаге",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "code"
+  },
+  "t1": {
+   "x": 0,
+   "y": 1200,
+   "text": "Кто и что делает на каждом шаге",
+   "kind": "title1",
+   "maxW": 4480
+  },
+  "t2": {
+   "x": 0,
+   "y": 3780,
+   "text": "Телефон",
+   "kind": "title1",
+   "maxW": 2270
+  }
+ },
+ "designSystems": []
+}
