@@ -2335,7 +2335,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Open questions: none.
 
 ## 2026-12-25 - coding role (join indexes, one cause, stricter evidence)
-- Done: DEF-50 to DEF-54 of the system test (#399-#403), ADR 0085. Index from join conditions and correlated subqueries;
+- Done: DEF-50 to DEF-54 of the system test (#399-#403) fixed (#405), ADR 0085. Index from join conditions and correlated subqueries;
   findings of one missing index have one lead (V39); an index on the wrong table shares the suggestion of the missing one;
   eager associations only with extra queries; no unbounded result for a constant condition.
 - Files: `qopt-worker/.../analysis/`, `qopt-migrate/.../V39__one_missing_index_one_cause.sql`, `qopt-api`, `qopt-web`,
