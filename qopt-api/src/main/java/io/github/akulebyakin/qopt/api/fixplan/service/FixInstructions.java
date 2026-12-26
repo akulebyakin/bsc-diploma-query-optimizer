@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
+import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
 /**
  * The text with which an AI agent or a person changes the code (ADR 0091). It holds everything the change needs, so it
@@ -41,9 +42,9 @@ final class FixInstructions {
                     ? "no, the query changes data; check the behaviour with extra care"
                     : "yes, on a copy of the database, and accepted");
             line(text, "Effect", suggestion.expectedEffect());
-            String diff = suggestion.diff() == null ? "" : suggestion.diff().strip();
-            if (!diff.isEmpty() && !diff.equals("+" + fix.change() + ";")) {
-                text.append("\n```diff\n").append(diff).append("\n```\n");
+            // of an N+1 fix the diff lists alternatives, and of an index or a setting it repeats the change
+            if (suggestion.summary().kind() == RecommendationKind.QUERY_REWRITE && suggestion.diff() != null) {
+                text.append("\n```diff\n").append(suggestion.diff().strip()).append("\n```\n");
             }
         }
         return text.append("\n## Rules\n")

@@ -74,7 +74,6 @@ public class GetFixPlanTool implements AgentTool {
         m.put("line", fix.line());
         m.put("change", fix.change());
         if (suggestion != null) {
-            m.put("diff", suggestion.diff());
             m.put("verdict", suggestion.summary().verdict() == null ? "NOT_TESTED"
                     : suggestion.summary().verdict().name());
             m.put("speedup", suggestion.summary().speedup());
