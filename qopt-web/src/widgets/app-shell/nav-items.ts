@@ -86,7 +86,7 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   return { items, projectId };
 }
 
-/** At most five tabs fit on a phone: an administrator opens the fix plan from a problem there. */
+/** At most five tabs fit on a phone or a watch: an administrator opens the fix plan from a problem there. */
 export function tabItems(items: NavItem[]): NavItem[] {
   return items.length > 5 ? items.filter((item) => item.count !== 'fixPlan') : items;
 }

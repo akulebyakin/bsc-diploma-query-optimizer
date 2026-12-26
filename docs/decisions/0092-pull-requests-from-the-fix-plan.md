@@ -22,7 +22,7 @@ tests; templates cover only an index or a setting. The platform has no source co
 | Claude key | a secret of the repository; qopt never sees it |
 | Limit | one unfinished pull request per project |
 | Tools of the agent | read, edit and the build tool; the push is a separate step, so the agent has no token to push |
-| Storage | `repository_connection`, `fix_pull_request`, `fix_pull_request_item` (V43) |
+| Storage | `repository_connection`, `fix_pull_request`, `fix_pull_request_item` (V42) |
 
 ```mermaid
 sequenceDiagram

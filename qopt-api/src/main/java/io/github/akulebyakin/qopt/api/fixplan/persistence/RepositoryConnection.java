@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Objects;
 
-/** A row of {@code repository_connection} (V43, ADR 0092). */
+/** A row of {@code repository_connection} (V42, ADR 0092). */
 public record RepositoryConnection(long projectId, String repository, String baseBranch, byte[] tokenEncrypted,
         boolean workflowFound, Instant connectedAt) {
 

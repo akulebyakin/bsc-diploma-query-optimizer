@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Statements on {@code fix_plan_item} (V42, ADR 0091). The load before and after a change is counted in
+ * Statements on {@code fix_plan_item} (V41, ADR 0091). The load before and after a change is counted in
  * {@code statement_event}, from its index on the endpoint and the start time, over at most 24 hours of traffic.
  */
 @Repository

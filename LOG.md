@@ -2377,8 +2377,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 
 ## 2026-12-26 - coding role (fix plan)
 - Done: page Fix plan (SCR-19): chosen fixes go through test, decision, change of the code and a check on new requests;
-  MCP tools `get_fix_plan` and `mark_code_changed` (ADR 0091, migration V42). "Create pull request" through Claude Code
-  in GitHub Actions and Project settings > GitHub (SCR-20, ADR 0092, V43), marked beta. US5.5 changed by the owner.
+  MCP tools `get_fix_plan` and `mark_code_changed` (ADR 0091, migration V41). "Create pull request" through Claude Code
+  in GitHub Actions and Project settings > GitHub (SCR-20, ADR 0092, V42), marked beta. US5.5 changed by the owner.
 - Fixed on the way: test of a batch write with ids from a sequence.
 - Checked: full run by hand on a test application (`docs/testing/fix-plan-2026-12-26.md`). The workflow in GitHub
   Actions has not run yet.

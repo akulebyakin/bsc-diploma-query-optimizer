@@ -111,9 +111,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             // V34, ADR 0076: request times and their hourly totals; route patterns and times, no personal data
             Map.entry("request_event", Access.READ_WRITE),
             Map.entry("endpoint_hourly", Access.READ_WRITE),
-            // V42, ADR 0091: fix plan of a project; account ids and counts only, no personal data
+            // V41, ADR 0091: fix plan of a project; account ids and counts only, no personal data
             Map.entry("fix_plan_item", Access.READ_WRITE),
-            // V43, ADR 0092: app_read reads the connection without the token
+            // V42, ADR 0092: app_read reads the connection without the token
             Map.entry("repository_connection", Access.PERSONAL),
             Map.entry("fix_pull_request", Access.READ_WRITE),
             Map.entry("fix_pull_request_item", Access.READ_WRITE),

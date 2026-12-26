@@ -144,8 +144,8 @@ class LogicScriptsTest {
                 parts("V34__request_times.sql").grants(),
                 parts("V37__uploaded_database_copies.sql").grants(),
                 parts("V38__background_runs.sql").grants(),
-                parts("V42__fix_plan.sql").grants(),
-                parts("V43__pull_requests.sql").grants());
+                parts("V41__fix_plan.sql").grants(),
+                parts("V42__pull_requests.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

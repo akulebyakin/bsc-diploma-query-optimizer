@@ -792,7 +792,7 @@ COMMENT ON TABLE endpoint_hourly IS
     'Totals of request_event per hour, endpoint, source and duration bucket (ADR 0076), so that long periods read fast';
 COMMENT ON COLUMN endpoint_hourly.duration_bucket IS 'duration_bucket(duration_ns) of the requests; -1 = not measured';
 
--- Fix plan of a project (V42, ADR 0091)
+-- Fix plan of a project (V41, ADR 0091)
 CREATE TABLE fix_plan_item (
     id                      bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id              bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
@@ -821,7 +821,7 @@ COMMENT ON COLUMN fix_plan_item.before_statements IS 'All statements of these re
 COMMENT ON COLUMN fix_plan_item.before_executions IS 'Executions of the problem''s statement in these requests';
 COMMENT ON COLUMN fix_plan_item.before_duration_ns IS 'Database time of the problem''s statement in these requests';
 COMMENT ON COLUMN fix_plan_item.code_changed_at IS 'When a person or an agent said that the code was changed';
--- "Create pull request" of the fix plan (V43, ADR 0092)
+-- "Create pull request" of the fix plan (V42, ADR 0092)
 CREATE TABLE repository_connection (
     project_id           bigint       PRIMARY KEY REFERENCES project (id) ON DELETE CASCADE,
     repository           varchar(140) NOT NULL CHECK (repository ~ '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$'),

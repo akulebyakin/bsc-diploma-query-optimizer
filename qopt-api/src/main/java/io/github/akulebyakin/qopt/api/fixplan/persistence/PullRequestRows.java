@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Statements on {@code repository_connection}, {@code fix_pull_request} and its fixes (V43, ADR 0092). */
+/** Statements on {@code repository_connection}, {@code fix_pull_request} and its fixes (V42, ADR 0092). */
 @Repository
 public class PullRequestRows {
 

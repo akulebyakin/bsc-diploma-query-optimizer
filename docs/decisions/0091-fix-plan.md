@@ -20,7 +20,7 @@ One plan per project, shared by the team: chosen fixes and one next step for eac
 | Change code | a text for Claude Code, by hand, or a pull request (ADR 0092); an agent reads `get_fix_plan` and reports `mark_code_changed` |
 | Check live | queries per request, for an index the time of the query, of requests after the change against those before |
 | "Works live" | more than 10 % fewer executions of the query per request; for an index at least 20 % less time, from 5 executions |
-| Storage | `fix_plan_item` (V42) |
+| Storage | `fix_plan_item` (V41) |
 
 ## Alternatives
 | Alternative | Why not |
