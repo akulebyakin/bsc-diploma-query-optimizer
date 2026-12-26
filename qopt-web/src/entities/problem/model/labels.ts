@@ -47,6 +47,18 @@ export const problemTypes: Record<
     tone: 'info',
     icon: 'database',
   },
+  HELD_CONNECTION: {
+    label: 'Held connection',
+    long: 'Connection held without SQL',
+    tone: 'warning',
+    icon: 'database',
+  },
+  ROWS_READ_AGAIN: {
+    label: 'Same rows again',
+    long: 'Same rows read again',
+    tone: 'fullscan',
+    icon: 'repeat',
+  },
 };
 
 /** Every problem type, in the order the filter lists them. */

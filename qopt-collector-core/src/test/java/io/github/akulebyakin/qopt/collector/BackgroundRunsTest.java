@@ -46,7 +46,7 @@ class BackgroundRunsTest {
                 .containsOnly("ACTIVITY OrderWorkflow/ShipOrder");
         assertThat(events.get(0).requestId()).isEqualTo(events.get(1).requestId())
                 .isNotEqualTo(events.get(2).requestId());
-        assertThat(String.join("", sent).split("\"databaseNanos\"", -1)).hasSize(3);
+        assertThat(String.join("", sent).split("\"requestId\"", -1)).hasSize(3);
     }
 
     @Test

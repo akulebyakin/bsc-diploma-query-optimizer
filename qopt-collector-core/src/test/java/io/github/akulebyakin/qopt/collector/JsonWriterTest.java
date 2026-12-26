@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
@@ -60,7 +61,8 @@ class JsonWriterTest {
     @Test
     void writesRequestsAndSource() throws Exception {
         EventBatch batch = new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 5, 0, List.of(), TrafficSource.TESTS,
-                List.of(new RequestEvent("6f1c2a", "GET /owners", 1793567999120L, 1_000_000, 412_000, 3),
+                List.of(new RequestEvent("6f1c2a", "GET /owners", 1793567999120L, 1_000_000, 412_000, 3,
+                                new ConnectionUse(900_000, 412_000, 300_000, 1793567999121L)),
                         new RequestEvent("6f1c2b", "GET /a\"b", 1793567999121L, 5, 0, 0)));
 
         assertThat(MAPPER.readValue(JsonWriter.write(batch), EventBatch.class)).isEqualTo(batch);

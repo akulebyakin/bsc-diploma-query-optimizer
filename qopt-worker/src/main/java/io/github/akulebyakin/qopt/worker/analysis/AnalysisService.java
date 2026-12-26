@@ -24,6 +24,7 @@ import io.github.akulebyakin.qopt.worker.analysis.checks.CatalogCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.CheckFinding;
 import io.github.akulebyakin.qopt.worker.analysis.checks.CheckProperties;
 import io.github.akulebyakin.qopt.worker.analysis.checks.DuplicateIndexCheck;
+import io.github.akulebyakin.qopt.worker.analysis.checks.HeldConnectionCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCauses;
 import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.Checks;
@@ -97,6 +98,10 @@ public class AnalysisService {
         Map<String, Long> endpointTotals = repository.endpointTotals(projectId, window);
         NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());
         List<RequestCheck> requestChecks = new ArrayList<>(Checks.requestChecks(checks, properties.nPlusOneThreshold()));
+        if (checks.enabled()) {
+            requestChecks.add(new HeldConnectionCheck(
+                    repository.longConnectionUses(projectId, window, checks.heldConnection())));
+        }
         // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks
         MappingReport mapping = checks.enabled() ? repository.latestMapping(projectId).orElse(null) : null;
         List<MappingCheck> mappingChecks = new ArrayList<>(mapping == null ? List.of() : Checks.mappingChecks(checks));

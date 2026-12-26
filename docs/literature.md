@@ -36,6 +36,8 @@ Status: `opened` = primary page opened on 2026-10-26 and facts taken from it; `n
 | 30 | V. Mihalcea, Hibernate pooled and pooled-lo identifier generators | blog | opened | - | Pooled optimizer when allocationSize > 1; check C06 |
 | 31 | T. Janssen, Offset and keyset pagination with Spring Data JPA | blog | opened | primary Spring Data reference page | `Page` adds a count query, `Slice` does not; check C07 |
 | 32 | Spring Boot issue 47547 (default of spring.jpa.open-in-view) | issue | opened | reference-manual page | Open session in view; check C17 |
+| 33 | Baeldung, Programmatic Transaction Management in Spring | blog | opened | primary Spring or HikariCP page | A slow external call inside a transaction keeps the connection; check C19 |
+| 34 | S. Maheshwary, Transactional Outbox with RabbitMQ, part 2 | blog | opened | - | Next attempt time keeps failing rows out of the next polls; check C20 |
 
 ## Search backlog (before any novelty claim)
 - Replay-based verification of index/ORM recommendations in Java/PostgreSQL (Google Scholar, arXiv, ACM DL, IEEE Xplore).

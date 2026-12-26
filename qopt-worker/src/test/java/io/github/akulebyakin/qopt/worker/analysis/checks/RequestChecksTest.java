@@ -162,7 +162,7 @@ class RequestChecksTest {
 
     @Test
     void disabledChecksRunNothing() {
-        CheckProperties off = new CheckProperties(false, 20, 1000);
+        CheckProperties off = CheckProperties.disabled();
         assertThat(Checks.requestChecks(off, 10)).isEmpty();
         assertThat(Checks.planChecks(off, 10_000)).isEmpty();
         assertThat(Checks.catalogChecks(off)).isEmpty();

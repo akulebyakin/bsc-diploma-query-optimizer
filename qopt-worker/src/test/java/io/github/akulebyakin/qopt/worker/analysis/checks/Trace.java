@@ -37,6 +37,13 @@ final class Trace {
         return this;
     }
 
+    /** One execution at a given time, with the rows it read and those that the previous run read too. */
+    Trace add(String requestId, String endpoint, String sql, long startedAtMillis, Long rows, Long repeated) {
+        requests.computeIfAbsent(requestId, k -> new ArrayList<>()).add(new StatementRow(nextId++, requestId, endpoint,
+                100_000, sql, StatementFingerprint.of(sql), LOCATION, 1, startedAtMillis, rows, repeated));
+        return this;
+    }
+
     Collection<List<StatementRow>> requests() {
         return requests.values();
     }

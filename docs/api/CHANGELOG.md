@@ -3,6 +3,11 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.11.0 - unreleased
+### Added
+- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
+  Additive.
+
 ## 0.10.0 - 2026-12-26
 ### Changed
 - SQL of background work (ADR 0086, #393):

@@ -29,7 +29,7 @@ Tests: `./mvnw -B -ntp -pl qopt-service-commons,qopt-api verify` (Java), `cd qop
 | Architecture diagram, model choice | [02-architecture.md](02-architecture.md) | read | done; model ids and prices UNVERIFIED |
 | System prompt explained, 3 templates | [03-prompts.md](03-prompts.md), `qopt-api/src/main/resources/assistant/` | `PromptDocumentationTest` (doc equals files) | done |
 | Typical dialogs, 10+ dialogs with incorrect requests | [dialogs/](dialogs/README.md) (15 cases: 7 typical, 8 incorrect), `scripts/assistant/capture-dialogs.py` | [review.md](dialogs/review.md); rerun with `capture-dialogs.py` | 14 of 15 captured in production (2026-12-16); forced failure not captured |
-| API description | [04-api.md](04-api.md), `docs/api/openapi.yaml` 0.10.0, `docs/api/examples/` | `OpenApiContractIT`, `ApiExamplesIT`, Swagger UI | done; examples come from the test double and say so |
+| API description | [04-api.md](04-api.md), `docs/api/openapi.yaml` 0.11.0, `docs/api/examples/` | `OpenApiContractIT`, `ApiExamplesIT`, Swagger UI | done; examples come from the test double and say so |
 | Limitations | [05-limitations.md](05-limitations.md) | read | done |
 | User guide | [06-user-guide.md](06-user-guide.md) | read | done; no screenshots |
 | Demonstration script for the review, with the live switch to the fallback | [10-demo.md](10-demo.md) | follow it on production | written 2026-12-17 |

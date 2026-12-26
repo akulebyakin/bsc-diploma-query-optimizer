@@ -137,6 +137,23 @@
     "fixCode" : "var ids = owners.findPageIds(page);\nvar rows = owners.findWithPets(ids);",
     "fixCheck" : "Next analysis no longer finds it"
   }, {
+    "type" : "ROWS_READ_AGAIN",
+    "name" : "Same rows read again",
+    "group" : "Too many rows read",
+    "description" : "Every run of a job reads the rows of the run before and does nothing with them.",
+    "now" : {
+      "label" : "4 runs, same rows",
+      "bars" : [ 24, 24, 24, 24 ]
+    },
+    "afterFix" : {
+      "label" : "4 runs, new rows",
+      "bars" : [ 24, 6, 6, 6 ]
+    },
+    "foundWhen" : "In 3 or more runs a job reads 100 or more rows, 90% of them again, and writes nothing.",
+    "fix" : "Exclude or postpone rows that keep failing.",
+    "fixCode" : "select * from orders\nwhere status = 'NEW'\n  and next_attempt_at <= now()",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
     "type" : "WRITE_ONE_BY_ONE",
     "name" : "Rows written one by one",
     "group" : "Writes",
@@ -203,6 +220,23 @@
     "foundWhen" : "The Spring setting is on, which is its default, and the application reads data.",
     "fix" : "Turn it off and load the data in the service.",
     "fixCode" : "spring.jpa.open-in-view=false",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "HELD_CONNECTION",
+    "name" : "Connection held without SQL",
+    "group" : "Database and settings",
+    "description" : "A connection stays taken while the application waits for something else, often another service.",
+    "now" : {
+      "label" : "Held during the call",
+      "bars" : [ 6, 60, 6 ]
+    },
+    "afterFix" : {
+      "label" : "Free during the call",
+      "bars" : [ 6, 6 ]
+    },
+    "foundWhen" : "A connection is held for 1 second or more, with less than 20% of it in SQL, in 3 or more requests.",
+    "fix" : "Move the call out of the transaction.",
+    "fixCode" : "var order = orders.load(id);\nvar rate = rates.fetch(order);\norders.saveRate(id, rate);",
     "fixCheck" : "Next analysis no longer finds it"
   } ]
 }
