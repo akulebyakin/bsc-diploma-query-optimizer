@@ -2429,3 +2429,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-{protocol,migrate,ingest,api,compare,web}`, `docs/{api,comparisons,database,ux}`.
 - Next: deploy the platform before the new command line is used with `--upload`; try it on a real application.
 - Open questions: whether the platform itself may ever start comparisons (today it cannot).
+
+## 2026-12-26 - coding role (effect of the collector on the application, NFR1)
+- Done: measured PetClinic and background work with and without the collector, before and after the speed-up of PR 407,
+  and with a failing platform.
+- Result: p95 +15% (limit 5%), CPU +18% (limit 3%): **NFR1 not met**; before the speed-up +35% and +31%. No request
+  failed; with a working platform no event was lost.
+- Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
+- Next: sampling of HTTP requests as a property (US1.3), then measure again.
