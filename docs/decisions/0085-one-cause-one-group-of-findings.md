@@ -30,4 +30,4 @@ true but do not lead to the fix, and findings without a problem.
 - An eager join that loads data nobody reads is no longer found: the trace cannot show it.
 - `? = ?` can also stand for `1 = 1`: such an unbounded query is found only when the collector counted the rows.
 - An index named after another table is found only when it duplicates an index of its own table.
-- Experiment 1 has to be repeated: the mapping checks and the index rule changed.
+- Experiment 1 repeated (fourth run): precision 0.867 (0.833 before), recall 44/44, the same 21 suggestions.
