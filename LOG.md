@@ -2362,7 +2362,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 ## 2026-12-26 - coding role (held connections, rows read again)
 - Done: two checks. C19 finds requests and runs that keep a database connection without SQL, C20 finds jobs that read the
   rows of their previous run again and write nothing. The collector measures both; no value or hash leaves the
-  application. ADR 0087, migration V42.
+  application. ADR 0087, migration V41.
 - Files: `qopt-{protocol,collector-core,ingest,migrate,worker,api,web}`, `docs/`.
 - Next: deploy the platform first, then the applications.
 - Open questions: none.

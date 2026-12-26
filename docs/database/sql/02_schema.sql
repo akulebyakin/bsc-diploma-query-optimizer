@@ -251,7 +251,7 @@ CREATE TABLE statement_event (
     rows_read         bigint       CHECK (rows_read >= 0),
     rows_repeated     bigint,
     CONSTRAINT statement_event_rows_repeated_ck CHECK (
-        rows_repeated IS NULL OR (rows_read IS NOT NULL AND rows_repeated BETWEEN 0 AND rows_read)),  -- V42, ADR 0087
+        rows_repeated IS NULL OR (rows_read IS NOT NULL AND rows_repeated BETWEEN 0 AND rows_read)),  -- V41, ADR 0087
     CONSTRAINT statement_event_batch_fk FOREIGN KEY (batch_id, project_id)
         REFERENCES ingest_batch (id, project_id) ON DELETE CASCADE,
     CONSTRAINT statement_event_text_fk FOREIGN KEY (statement_text_id, project_id)
@@ -764,7 +764,7 @@ CREATE TABLE request_event (
     duration_ns     bigint       CHECK (duration_ns >= 0),  -- NULL = not measured (collector before ADR 0076)
     database_ns     bigint       NOT NULL CHECK (database_ns >= 0),
     statement_count integer      NOT NULL CHECK (statement_count >= 0),
-    -- use of a connection (V42, ADR 0087)
+    -- use of a connection (V41, ADR 0087)
     connection_ns          bigint,
     connection_database_ns bigint,
     idle_ns                bigint,
