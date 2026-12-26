@@ -752,7 +752,7 @@ export function initialVerifications(): MockVerification[] {
       requestedBy: 'D. K.',
       repetitions: 10,
       verdict: 'IMPROVES',
-      workload: 'Recorded requests of GET /owners, last 24 hours',
+      workload: 'Recorded executions of the query, last 24 hours',
     },
     {
       ...base,
@@ -767,7 +767,7 @@ export function initialVerifications(): MockVerification[] {
       requestedBy: 'D. B.',
       repetitions: 10,
       verdict: 'INCONCLUSIVE',
-      workload: 'Recorded requests of GET /owners, last 24 hours',
+      workload: 'Recorded executions of the query, last 24 hours',
     },
     {
       ...base,
@@ -782,7 +782,7 @@ export function initialVerifications(): MockVerification[] {
       requestedBy: 'D. K.',
       repetitions: 20,
       verdict: 'IMPROVES',
-      workload: 'Recorded requests of GET /vets.html, last 7 days',
+      workload: 'Recorded executions of the query, last 7 days',
     },
     {
       ...base,
@@ -797,7 +797,7 @@ export function initialVerifications(): MockVerification[] {
       requestedBy: 'D. K.',
       repetitions: 10,
       verdict: 'NEUTRAL',
-      workload: 'Recorded requests of GET /owners/{ownerId}, last 24 hours',
+      workload: 'Recorded executions of the query, last 24 hours',
     },
     {
       ...base,
@@ -812,7 +812,7 @@ export function initialVerifications(): MockVerification[] {
       requestedBy: 'D. K.',
       repetitions: 10,
       verdict: null,
-      workload: 'Recorded requests of GET /owners, last 24 hours',
+      workload: 'Recorded executions of the query, last 24 hours',
       failureReason:
         'the database copy could not be started because the platform has less than 2,048 MB of free memory',
     },

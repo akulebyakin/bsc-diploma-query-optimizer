@@ -18,7 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Reads the {@link ReplaySpec} of a claimed verification: recommendation, index DDL, copy file and the parameter
  * shapes of the recommendation's statement (bind values are never recorded, NFR4). The shapes are the combination
  * that the most recorded executions had, the newest on a tie: one atypical last request (an empty search, a NULL, a
- * leading wildcard) no longer decides what is measured or refused (defect E2E-3). For an N+1 fix it also reads the
+ * leading wildcard) no longer decides what is measured or refused (defect E2E-3). Only executions of the chosen
+ * period before the start count (ADR 0086). For an N+1 fix it also reads the
  * parent statement and the fix (ADR 0035), and the stored scenario version the job runs, if any (ADR 0042).
  */
 @Repository
@@ -52,6 +53,8 @@ class ReplaySpecs {
                     FROM statement_event e
                     JOIN statement_text t ON t.id = e.statement_text_id
                     WHERE e.project_id = v.project_id AND t.normalized_sql = r.before_sql
+                      AND (v.workload_period IS NULL
+                           OR e.started_at >= v.requested_at - v.workload_period::interval)
                     GROUP BY e.params
                     ORDER BY count(*) DESC, max(e.id) DESC
                     LIMIT 1) sh ON true

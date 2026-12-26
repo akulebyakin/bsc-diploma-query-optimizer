@@ -64,22 +64,22 @@ Computed by `scripts/testing/qa-metrics.py report` into [`metrics/summary.json`]
 All modules above the 80 % gate (starters lowest, 80.6 %). The added tests check boundaries of code that already ran, so coverage does not move: it measures what ran, not what was checked (section 6).
 
 ## 5. Defects and leakage
-| | Cycles 0-2 (2026-12-03) | With the system test (2026-12-25) |
+| | Cycles 0-2 (2026-12-03) | With the system test (2026-12-26) |
 |---|---|---|
-| Defects | 26 | 53 |
-| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 44 / 4 / 4 / 1 |
-| Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 17 / 33 / 2 |
-| Closed / open | 22 / 4 | 49 / 4 (DEF-21, DEF-22 environment; DEF-24 documentation; DEF-25 test host) |
-| Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 0.92 (47.9 KLOC) |
-| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 84.1 % (37 of 44) |
+| Defects | 26 | 54 |
+| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 45 / 4 / 4 / 1 |
+| Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 18 / 33 / 2 |
+| Closed / open | 22 / 4 | 50 / 4 (DEF-21, DEF-22 environment; DEF-24 documentation; DEF-25 test host) |
+| Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 0.85 (53.1 KLOC) |
+| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 84.4 % (38 of 45) |
 
-The 27 new defects come from this one manual test.
+The 28 new defects come from this one manual test.
 
 | Metric | Value |
 |---|---|
-| Found after the pre-merge suite | DEF-01-07 and DEF-27-48 by system tests, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough |
+| Found after the pre-merge suite | DEF-01-07 and DEF-27-54 by system tests, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough |
 | Retest of E2E-1..7 | 7 of 7 passed (Newman, UI retest, automated tests) |
-| Closed | 91.7 % |
+| Closed | 92.6 % |
 
 ![Defects](metrics/defects.svg)
 

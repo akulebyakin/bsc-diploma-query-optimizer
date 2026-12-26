@@ -130,7 +130,7 @@ Content-Type: application/json
 { "snapshotId": 1, "workloadId": "GET /owners|24h", "repetitions": 10 }
 ```
 `201` with the queued verification; already running: `409 { "code": "VERIFICATION_RUNNING", "runningVerificationId": 305 }`
--> ERR-06 with a link; no database copy: `422 NO_SNAPSHOT` -> ERR-05; no recorded requests: `422 NO_WORKLOAD` -> ERR-07.
+-> ERR-06 with a link; no database copy: `422 NO_SNAPSHOT` -> ERR-05; no recorded executions: `422 NO_WORKLOAD` -> ERR-07.
 
 Verification result (SCR-09), shortened:
 ```json

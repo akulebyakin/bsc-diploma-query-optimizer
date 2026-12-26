@@ -276,6 +276,25 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
     }
 
     @Test
+    void theLastRunsOfARareJobAreAnalysedAlthoughTheyAreOlderThanTheWindow() {
+        // ADR 0086: a weekly job never runs within the 24 h of the window
+        long projectId = fixtures.project("rare-job");
+        long now = 1793567999000L;
+        long lastWeek = now - Duration.ofDays(6).toMillis();
+        fixtures.batch(projectId, SpikeBatches.sentBy("JOB OwnerReport.weekly",
+                SpikeBatches.ownerList(SpikeBatches.startingAt(lastWeek), "run-1", 9, 9)));
+        fixtures.batch(projectId, SpikeBatches.ownerList(SpikeBatches.startingAt(now), "req-1", 1, 1));
+
+        AnalysisRun run = analyze(projectId);
+
+        assertThat(run.requests()).isEqualTo(2);
+        Problem nPlusOne = readModelAsOwner().problems(projectId, null, Problem.N_PLUS_ONE, Problem.OPEN).getFirst();
+        assertThat(nPlusOne.endpoint()).isEqualTo("JOB OwnerReport.weekly");
+        assertThat(readModelAsOwner().recommendations(projectId, nPlusOne.id(), null, null).getFirst().summary())
+                .contains(" statements per run at ");
+    }
+
+    @Test
     void afterApplyingTheRecommendedIndexTheFullScanIsNoLongerReported() throws Exception {
         long projectId = storeSpike();
         assertThat(analyze(projectId).fullScanProblems()).isEqualTo(2);

@@ -66,6 +66,16 @@ public final class WorkloadFixtures {
                     location(projectId, s.location()), s.requestId(), new Timestamp(s.startedAtEpochMillis()),
                     s.durationNanos(), JSON.writeValueAsString(s.params()), s.batchSize(), s.success());
         }
+        // the requests and runs of the batch as the ingest service sums them up (ADR 0076)
+        admin.update("""
+                INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, database_ns,
+                                           statement_count)
+                SELECT project_id, request_id, max(endpoint_id), 'APPLICATION', min(started_at), sum(duration_ns),
+                       count(*)
+                FROM statement_event
+                WHERE project_id = ? AND batch_id = ? AND request_id IS NOT NULL AND endpoint_id IS NOT NULL
+                GROUP BY project_id, request_id
+                ON CONFLICT (project_id, request_id) DO NOTHING""", projectId, batchId);
         return batchId;
     }
 

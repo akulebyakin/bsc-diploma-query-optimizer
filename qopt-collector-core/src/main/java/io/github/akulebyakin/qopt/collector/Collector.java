@@ -6,6 +6,7 @@ import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.io.InputStream;
 import java.util.Properties;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
 import net.ttddyy.dsproxy.listener.QueryExecutionListener;
@@ -29,13 +30,17 @@ public final class Collector implements AutoCloseable {
     private final BatchSender sender;
     private final QueryExecutionListener listener;
     private final BatchTransport mappingTransport;
+    private final double backgroundSampleRate;
+    private final boolean countRows;
 
     private Collector(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport,
-                      Consumer<StatementEvent> sinkOverride) {
+                      BiConsumer<StatementEvent, RowCounter> sinkOverride) {
         this.mappingTransport = mappingTransport;
+        this.backgroundSampleRate = config.backgroundSampleRate();
+        this.countRows = config.countRows();
         this.queue = new EventQueue(config.queueCapacity());
         this.sender = new BatchSender(queue, transport, config, VERSION);
-        this.listener = new StatementListener(new CodeLocator(config.appPackages()),
+        this.listener = new StatementListener(new CodeLocator(config.appPackages()), config.backgroundSampleRate(),
                 sinkOverride != null ? sinkOverride : queue::offer);
     }
 
@@ -65,7 +70,7 @@ public final class Collector implements AutoCloseable {
 
     /** Test hook: events go to {@code sink} instead of the queue. */
     static Collector withSink(CollectorConfig config, BatchTransport transport, Consumer<StatementEvent> sink) {
-        Collector collector = new Collector(config, transport, json -> { }, sink);
+        Collector collector = new Collector(config, transport, json -> { }, (event, rows) -> sink.accept(event));
         collector.sender.start();
         return collector;
     }
@@ -76,7 +81,8 @@ public final class Collector implements AutoCloseable {
             return dataSource;
         }
         try {
-            return ProxyDataSourceBuilder.create(dataSource).name(PROXY_NAME).listener(listener).build();
+            ProxyDataSourceBuilder proxy = ProxyDataSourceBuilder.create(dataSource).name(PROXY_NAME).listener(listener);
+            return countRows ? proxy.proxyResultSet(RowCounter::new).build() : proxy.build();
         } catch (VirtualMachineError e) {
             throw e;
         } catch (Throwable t) {
@@ -119,6 +125,11 @@ public final class Collector implements AutoCloseable {
         if (request != null) {
             queue.offer(request);
         }
+    }
+
+    /** Share of the background runs that are collected, 0 to 1. */
+    double backgroundSampleRate() {
+        return backgroundSampleRate;
     }
 
     /** The listener, for applications that build their own datasource-proxy. */

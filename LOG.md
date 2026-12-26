@@ -2350,11 +2350,20 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/mockups/live-page/`.
 - Next: deploy the platform first, then the applications with the new collector.
 
+## 2026-12-26 - coding role (background work)
+- Done: scheduled jobs, message listeners, async methods and Temporal activities are collected as runs with an id and a
+  name, analysed like requests and verifiable (ADR 0086, DEF-49). Result rows are counted. Live page: filter by kind of
+  work, total database time, marks "New" and "longer". Migration V38, new module `qopt-temporal`.
+- Files: `qopt-{collector-core,temporal,protocol,ingest,migrate,api,worker,web}`, both starters, `docs/`.
+- Next: deploy the platform first, then the applications. Two checks: a connection held during a remote call, a job
+  that reads the same rows again.
+- Open questions: none.
+
 ## 2026-12-25 - coding role (join indexes, one cause, stricter evidence)
 - Done: DEF-50 to DEF-54 of the system test (#399-#403) fixed (#405), ADR 0085. Index from join conditions and correlated subqueries;
   findings of one missing index have one lead (V39); an index on the wrong table shares the suggestion of the missing one;
   eager associations only with extra queries; no unbounded result for a constant condition.
 - Files: `qopt-worker/.../analysis/`, `qopt-migrate/.../V39__one_missing_index_one_cause.sql`, `qopt-api`, `qopt-web`,
   `docs/checks/README.md`, `docs/decisions/0085-*.md`, `docs/testing/qa/`.
-- Next: rerun Experiment 1; use the number of read rows in `UNBOUNDED_RESULT` when the collector sends it.
+- Next: rerun Experiment 1.
 - Open questions: none.

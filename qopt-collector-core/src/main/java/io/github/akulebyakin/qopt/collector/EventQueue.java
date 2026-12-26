@@ -21,12 +21,13 @@ final class EventQueue {
         this.queue = new ArrayBlockingQueue<>(capacity);
     }
 
-    void offer(StatementEvent event) {
-        offer(new Queued(event, null));
+    /** @param rows counts the rows the application reads from the result; null if there is no result set */
+    void offer(StatementEvent event, RowCounter rows) {
+        offer(new Queued(event, null, rows));
     }
 
     void offer(RequestEvent event) {
-        offer(new Queued(null, event));
+        offer(new Queued(null, event, null));
     }
 
     private void offer(Queued event) {
@@ -64,7 +65,12 @@ final class EventQueue {
         return overflowTotal.get();
     }
 
-    /** One queued event of either kind; exactly one component is set. */
-    record Queued(StatementEvent statement, RequestEvent request) {
+    /** One queued event of either kind: a statement with the counter of its rows, or a request. */
+    record Queued(StatementEvent statement, RequestEvent request, RowCounter rows) {
+
+        /** The statement with the rows read so far; null for a request. */
+        StatementEvent countedStatement() {
+            return statement == null || rows == null ? statement : statement.withRowsRead(rows.total());
+        }
     }
 }

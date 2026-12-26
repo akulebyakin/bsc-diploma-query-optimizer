@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
@@ -58,21 +59,22 @@ public final class ChattyRequestCheck implements RequestCheck {
                 return;
             }
             int requests = e.statementsPerRequest.size();
+            String unit = EndpointKind.unitOf(name);
             List<Map.Entry<String, Statement>> ranked = new ArrayList<>(e.statements.entrySet());
             ranked.sort(Comparator.comparingLong((Map.Entry<String, Statement> s) -> s.getValue().executions)
                     .reversed());
             Map.Entry<String, Statement> anchor = ranked.get(0);
             long executions = e.statementsPerRequest.stream().mapToLong(Integer::longValue).sum();
             List<Fact> facts = new ArrayList<>(List.of(
-                    Fact.of("statements_median", "Statements per request (median)", Stats.number(median)),
-                    Fact.of("statements_max", "Statements per request (max)", Stats.max(e.statementsPerRequest)),
-                    Fact.of("requests", "Requests", requests),
+                    Fact.of("statements_median", "Statements per " + unit + " (median)", Stats.number(median)),
+                    Fact.of("statements_max", "Statements per " + unit + " (max)", Stats.max(e.statementsPerRequest)),
+                    Fact.of("requests", Stats.units(unit), requests),
                     Fact.of("distinct_statements", "Different statements", e.statements.size()),
                     Fact.of("threshold", "Threshold (median)", threshold)));
             for (int i = 0; i < Math.min(TOP, ranked.size()); i++) {
                 Statement s = ranked.get(i).getValue();
                 facts.add(new Fact("top_" + (i + 1), "Repeated statement " + (i + 1),
-                        String.format(Locale.ROOT, "%.1f per request: %s", (double) s.executions / requests,
+                        String.format(Locale.ROOT, "%.1f per %s: %s", (double) s.executions / requests, unit,
                                 SqlShapes.shorten(s.sql, 120)), null));
             }
             facts.add(Fact.of("advice", "Fix", "Start with the most repeated statements: a statement repeated per"

@@ -23,12 +23,11 @@ true but do not lead to the fix, and findings without a problem.
 | Index from a join | when the filter gives no index, the columns of the nearest join condition (or of a correlated subquery) are used. Only if both the lookups and the joined rows are below a quarter of the table; otherwise the reason says so |
 | Index on the wrong table | `DUPLICATE_INDEX` names the missing index of the table it is named after, and gets the suggestion of the full scan that needs it |
 | Eager association | only a separate read right after the owner counts. A join sends no extra query |
-| Constant condition | `UNBOUNDED_RESULT` leaves out a query whose whole filter depends on `? = ?` |
+| Constant condition | `UNBOUNDED_RESULT` does not use the plan estimate when the whole filter depends on `? = ?`; counted rows (ADR 0086) still count |
 
 ## Consequences
 - `leadProblemId` and `sameQuery` keep their names in the API but now also cover the same missing index.
 - An eager join that loads data nobody reads is no longer found: the trace cannot show it.
-- `? = ?` can also stand for `1 = 1`, so an unbounded query built that way is missed until the number of read rows is
-  recorded.
+- `? = ?` can also stand for `1 = 1`: such an unbounded query is found only when the collector counted the rows.
 - An index named after another table is found only when it duplicates an index of its own table.
 - Experiment 1 has to be repeated: the mapping checks and the index rule changed.

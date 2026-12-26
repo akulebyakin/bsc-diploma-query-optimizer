@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { EndpointTimes } from '@/shared/api';
-import { chartPoints, databaseShare, extremes, ms, visibleEndpoints } from './figures';
+import {
+  chartPoints,
+  databaseShare,
+  extremes,
+  hasBackground,
+  ms,
+  namedShare,
+  totalTime,
+  visibleEndpoints,
+} from './figures';
 
 const endpoint = (over: Partial<EndpointTimes>): EndpointTimes => ({
   name: 'GET /',
+  kind: 'HTTP',
   requests: 10,
   measuredRequests: 10,
   meanResponseMs: 10,
@@ -11,7 +21,9 @@ const endpoint = (over: Partial<EndpointTimes>): EndpointTimes => ({
   minResponseMs: 1,
   maxResponseMs: 30,
   meanDatabaseMs: 5,
+  totalDatabaseMs: 50,
   queriesPerRequest: 1,
+  isNew: false,
   problems: [],
   suggestions: [],
   ...over,
@@ -22,6 +34,23 @@ const old = endpoint({ name: 'JOB Old.run', meanResponseMs: null, p95ResponseMs:
 const names = (list: EndpointTimes[]) => list.map((e) => e.name);
 
 describe('figures of the Live page (ADR 0076)', () => {
+  it('writes a total in the unit that fits', () => {
+    expect([840, 12_400, 312_000, 17_163_000].map(totalTime)).toEqual([
+      '840 ms',
+      '12.4 s',
+      '5.2 min',
+      '4.8 h',
+    ]);
+  });
+
+  it('knows how many queries ran in work with a name (ADR 0086)', () => {
+    const other = endpoint({ name: 'OTHER Report.run', kind: 'OTHER', requests: 5, queriesPerRequest: 2 });
+    expect(namedShare([])).toBeNull();
+    expect(namedShare([fast, other])).toBe(0.75);
+    expect(hasBackground([fast, slow])).toBe(false);
+    expect(hasBackground([fast, other])).toBe(true);
+  });
+
   it('writes milliseconds as whole numbers, with one decimal under 10', () => {
     expect([0, 0.04, 4, 4.13, 9.96, 412.4, 2140].map(ms)).toEqual([
       '0 ms',

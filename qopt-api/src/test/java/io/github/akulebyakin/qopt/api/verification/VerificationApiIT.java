@@ -115,7 +115,7 @@ class VerificationApiIT extends AbstractApiIT {
                 suggestion.recommendationId()).with(SignedIn.as(developer, PlatformRole.DEVELOPER)), 7)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workloads[0].id").value("GET /owners|24h"))
-                .andExpect(jsonPath("$.workloads[0].label").value("Recorded requests of GET /owners, last 24 hours"))
+                .andExpect(jsonPath("$.workloads[0].label").value("Recorded executions of the query, last 24 hours"))
                 .andExpect(jsonPath("$.workloads[0].requests").value(12))
                 .andExpect(jsonPath("$.workloads[1].id").value("GET /owners|7d"))
                 .andExpect(jsonPath("$.workloads[1].requests").value(17))
@@ -475,7 +475,7 @@ class VerificationApiIT extends AbstractApiIT {
         assertThat(caches.getCache(CacheConfig.RECORDED_REQUESTS).get(suggestion.recommendationId())).isNotNull();
 
         assertStatementCount(mvc, statements, get("/api/v1/verifications/{id}/result", id)
-                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 11) // further problems (ADR 0034), membership (ADR 0073)
+                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 12) // + problems (ADR 0034), membership (ADR 0073), saving (ADR 0086)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verification.status").value("DONE"))
                 .andExpect(jsonPath("$.verification.verdict").value("IMPROVES"))
@@ -493,6 +493,8 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.after.queriesPerRequest").value(2.0))
                 .andExpect(jsonPath("$.measurements.length()").value(20))
                 .andExpect(jsonPath("$.measurements[0].sequenceNo").value(7))
+                .andExpect(jsonPath("$.workload").value("Recorded executions of the query, last 24 hours"))
+                .andExpect(jsonPath("$.saving").isEmpty()) // no recorded request times
                 .andExpect(jsonPath("$.planBefore").value("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]"))
                 .andExpect(jsonPath("$.planAfter").value("[{\"Plan\":{\"Node Type\":\"Index Scan\"}}]"))
                 .andExpect(jsonPath("$.conditions.warmupRuns").value(3))
@@ -523,6 +525,32 @@ class VerificationApiIT extends AbstractApiIT {
                 VerificationCompleted.of(java.time.Instant.now(), project, id, VerificationStatus.DONE)));
         await().atMost(TIMEOUT).untilAsserted(() -> assertThat(
                 caches.getCache(CacheConfig.RECORDED_REQUESTS).get(suggestion.recommendationId())).isNull());
+    }
+
+    @Test
+    void aQueryOfABackgroundJobCanBeVerifiedAndTheResultNamesTheSavingPerRun() throws Exception {
+        // the main finding is on an endpoint without recorded executions; the job sends the same statement
+        Suggestion index = fixtures.suggestion(project, "select i.id from invoices i where i.state = ?");
+        fixtures.backgroundRuns(index, "JOB InvoiceJob.sendPending", 4, Duration.ofHours(30));
+
+        mvc.perform(start(index.recommendationId(), body(snapshot, "GET /owners|24h", 10), developer,
+                        PlatformRole.DEVELOPER))
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("NO_WORKLOAD"));
+        long id = read(mvc.perform(start(index.recommendationId(), body(snapshot, "GET /owners|7d", 10), developer,
+                        PlatformRole.DEVELOPER))
+                .andExpect(status().isCreated()).andReturn()).get("id").asLong();
+        fixtures.claim(id);
+        fixtures.finish(id, 10);
+
+        // 2 executions of 9 ms per run, ratio 0.1
+        mvc.perform(get("/api/v1/verifications/{id}/result", id)
+                        .with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workload").value("Recorded executions of the query, last 7 days"))
+                .andExpect(jsonPath("$.saving.endpoint").value("JOB InvoiceJob.sendPending"))
+                .andExpect(jsonPath("$.saving.unit").value("RUN"))
+                .andExpect(jsonPath("$.saving.savedMs").value(org.hamcrest.Matchers.closeTo(16.2, 0.001)))
+                .andExpect(jsonPath("$.saving.databaseMs").value(24.0));
     }
 
     @Test

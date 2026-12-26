@@ -189,7 +189,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                     "SELECT INSERT UPDATE(last_data_at,last_rejected_at,last_seen_at,rejected_count)", NONE)),
             Map.entry("agent_key", new Rights("SELECT INSERT UPDATE(last_used_at,revoked_at)", NONE, NONE)),
             Map.entry("project_member", new Rights("SELECT INSERT DELETE", NONE, NONE)),
-            Map.entry("request_event", new Rights(READ, "SELECT INSERT UPDATE(database_ns,statement_count)", NONE)),
+            Map.entry("request_event", new Rights(READ, "SELECT INSERT UPDATE(database_ns,statement_count)", READ)),
             Map.entry("endpoint_hourly", new Rights(READ, "SELECT INSERT UPDATE(database_ns,duration_ns,"
                     + "max_duration_ns,min_duration_ns,requests,statement_count)", NONE)),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
