@@ -14,7 +14,8 @@ A profile of PetClinic charged 11% of the CPU to it: 7.6% for walking the call s
 | Place in the code | remember it per endpoint, statement and statement before; walk again once in 16, at most once a second | walk for every statement: half of the cost; take one fixed place per statement: wrong when two places run the same SQL |
 | Two places for the same key | walk every time again | keep the first place |
 | `ResultSet` | written-out wrapper that counts the rows | reflection proxy: slow for every row and column, and the driver is no longer inlined |
-| Rest of datasource-proxy | keep it, without its stopwatch, its set of open connections and method events of statements | replace it by own wrappers: much more code for a small rest |
+| `PreparedStatement` | written-out wrapper: nearly every statement goes through it | reflection proxy of datasource-proxy: half of what the collector still cost |
+| Connections, other statements | datasource-proxy, without its stopwatch, its set of open connections and method events of statements | own wrappers for them as well: more code for rare calls |
 | Waking the sender | once per full batch, else every flush interval | with every event |
 | Requests that are not sampled | get the connection without a proxy | collect and drop: most of the cost remains |
 | Default of `qopt.sample-rate` | 1, everything | a lower share: rare statements stay unseen without anyone having asked for it |

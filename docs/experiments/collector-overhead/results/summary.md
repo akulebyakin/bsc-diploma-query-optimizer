@@ -72,6 +72,21 @@ Runs: 8 without, 4 before, 8 after; events dropped: 0; errors in the application
 - NFR1, all requests: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 45 µs of CPU per statement.
 - NFR1, one in five: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 13 µs of CPU per statement.
 
+## Third series: longer warm-up, all requests
+
+| Part, measure | Without (median) | With (median) | Change |
+|---|---|---|---|
+| A, p50 latency, ms | 7.31 | 7.61 | +3.5% [+1.3; +5.8] |
+| A, p95 latency, ms | 12.78 | 13.09 | +5.6% [+1.1; +10.2] |
+| A, p99 latency, ms | 16.52 | 18.99 | +8.1% [-0.3; +17.2] |
+| A, CPU per request, ms | 5.18 | 5.40 | +4.7% [+1.8; +7.7] |
+| B, p50 latency, ms | 11.62 | 12.99 | +7.1% [+4.2; +10.1] |
+| B, p95 latency, ms | 23.23 | 22.69 | +4.7% [-1.9; +11.9] |
+| B, p99 latency, ms | 28.44 | 27.25 | -1.0% [-8.9; +7.5] |
+| B, CPU per request, ms | 5.56 | 6.46 | +18.2% [+15.0; +21.6] |
+
+NFR1: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 20 µs of CPU per statement.
+
 Background work, everything collected:
 
 | Kind | CPU without, µs | CPU with, µs | CPU added, µs | Time change |

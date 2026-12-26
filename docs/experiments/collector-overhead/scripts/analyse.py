@@ -72,6 +72,21 @@ def second_series(out, measures):
             out.append(f"- NFR1, {name}: p95 at most +5%: **{verdict(p95, 1.05)}**; CPU at most +3%: "
                        f"**{verdict(cpu, 1.03)}** (n = {cpu['n']}). Part B: {added:.0f} µs of CPU per statement.")
         out.append("")
+    third = rows("http-third.jsonl")
+    if third:
+        out += ["## Third series: longer warm-up, all requests", "",
+                "| Part, measure | Without (median) | With (median) | Change |", "|---|---|---|---|"]
+        for scenario, part in (("mix", "A"), ("many-statements", "B")):
+            for label, key in measures:
+                def figure(r, scenario=scenario, key=key):
+                    return r[scenario][key]
+                out.append(f"| {part}, {label} | {median(third, 'none', figure):.2f} | {median(third, 'cheaper', figure):.2f}"
+                           f" | {percent(paired(third, 'cheaper', figure))} |")
+        p95 = paired(third, "cheaper", lambda r: r["mix"]["p95Ms"])
+        cpu = paired(third, "cheaper", lambda r: r["mix"]["cpuMsPerRequest"])
+        added = paired(third, "cheaper", lambda r: r["many-statements"]["cpuMsPerRequest"])["diff"] * 1000 / 51
+        out += ["", f"NFR1: p95 at most +5%: **{verdict(p95, 1.05)}**; CPU at most +3%: **{verdict(cpu, 1.03)}**"
+                    f" (n = {cpu['n']}). Part B: {added:.0f} µs of CPU per statement.", ""]
     background = rows("background-second.jsonl")
     if background:
         out += ["Background work, everything collected:", "", "| Kind | CPU without, µs | CPU with, µs | CPU added, µs |"
@@ -158,7 +173,7 @@ def main():
                        f"{r['errorsInLog']} | {r['qoptWarnings']} |")
         out.append("")
     second_series(out, measures)
-    problems = check(http + rows("http-second.jsonl"))
+    problems = check(http + rows("http-second.jsonl") + rows("http-third.jsonl"))
     passed = "A and B: every request succeeded, every event arrived, none was dropped"
     out += ["## Checks", "", *(f"- {p}" for p in problems or [passed])]
     (RESULTS / "summary.md").write_text("\n".join(out) + "\n")
