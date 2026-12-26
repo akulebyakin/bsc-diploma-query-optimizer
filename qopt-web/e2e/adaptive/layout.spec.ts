@@ -4,7 +4,7 @@ import { deviceOf, layoutProblems, useScheme } from './checks';
 import { openScreen, screens } from './screens';
 
 test.describe('navigation of the device class (ADR 0014)', () => {
-  test('uses the navigation pattern of the class and keeps the five destinations', async ({ page }, info) => {
+  test('uses the navigation pattern of the class and keeps the destinations', async ({ page }, info) => {
     const { navigation } = deviceOf(info);
     await useScheme(page, 'light');
     await SignInPage.as(page, 'developer', '/projects/1/problems');
@@ -21,7 +21,9 @@ test.describe('navigation of the device class (ADR 0014)', () => {
             .trim(),
       ),
     );
-    expect(names).toEqual(['Problems', 'Suggestions', 'Verifications', 'Project settings']);
+    // On phones and watches the catalogue opens from Problems instead of the bar (ADR 0084).
+    const catalogue = navigation === 'sidebar' || navigation === 'rail' ? ['Problem types'] : [];
+    expect(names).toEqual(['Problems', 'Suggestions', 'Verifications', 'Project settings', ...catalogue]);
     await expect(page.locator(`[data-navigation="${navigation}"]`)).toHaveCount(1);
   });
 

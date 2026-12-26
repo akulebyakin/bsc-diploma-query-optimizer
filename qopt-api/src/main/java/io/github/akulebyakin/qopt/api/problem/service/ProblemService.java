@@ -147,6 +147,15 @@ public class ProblemService {
         }).toList();
     }
 
+    /** The open problems of a project that belong to an endpoint, the largest share of time first (Live page). */
+    @Transactional(readOnly = true)
+    public List<EndpointProblem> openProblemsAtEndpoints(long projectId) {
+        return problems.findOpenAtEndpoints(projectId).stream()
+                .map(row -> new EndpointProblem(row.problem().getEndpoint(), row.problem().getProblemId(),
+                        row.problem().getType(), title(row)))
+                .toList();
+    }
+
     /** The other findings of the problem's query, the likely cause first. */
     private List<ProblemDetails.RelatedProblem> sameQuery(ProblemListView view) {
         if (view.getEndpoint() == null) {

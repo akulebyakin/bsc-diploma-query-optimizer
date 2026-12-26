@@ -15,6 +15,7 @@ the PetClinic case (N+1 on `Pet.visits`, full scan on `owners.last_name`); `orde
 |---|---|---|
 | `sql/20_test_data.sql` (loaded as `app_admin`) | 1406 statements in 4 batches, 10 SQL texts in 9 fingerprints, 6 endpoints, 6 code locations, 3 projects, 3 snapshots, 4 analysis runs, 5 problems / 7 detections, 5 recommendations, 5 verifications with 52 run times and 2 verdicts, 6 users, 28 audit entries | `db/testdata/R__test_data.sql`, profile `demo`, after all migrations, through the normal tables (triggers fire); used by the ITs |
 | `sql/21_test_data_checks.sql` | checks C03-C09 of the [check catalogue](../checks/README.md): 8 problems with facts, 2 endpoints, 3 code locations, 5 fingerprints, 522 statements; only adds rows, times from the newest run, refuses to run twice (so it also loads into the [demo account](../demo-account.md)) | `db/testdata-checks/R__test_data_checks.sql`, profile `demo` only |
+| `sql/22_test_data_requests.sql` | a total time and a source (application or tests) for every request of the two files above, and the hourly totals; may run again | `db/testdata/R__test_data_requests.sql`, profile `demo`, after the two above; used by the ITs |
 
 `TestDataScriptTest` keeps both pairs in step.
 

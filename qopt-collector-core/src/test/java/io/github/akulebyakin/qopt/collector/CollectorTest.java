@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.sample.SampleDao;
 import java.sql.SQLException;
@@ -141,6 +142,65 @@ class CollectorTest {
         assertThat(events.get(3).endpoint()).isEqualTo("POST [unmatched]");
         assertThat(events.get(4).requestId()).isNull();
         assertThat(events.get(4).endpoint()).isNull();
+    }
+
+    @Test
+    void measuresARequestWithItsDatabaseTime() throws Exception {
+        try (Collector collector = Collector.withSink(TestConfigs.config(100, 50, Duration.ofSeconds(30)),
+                json -> { }, events::add)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            RequestContext.begin("GET", true);
+            RequestContext.setRoutePattern("/owners/{ownerId}");
+            dao.findPerson();
+            dao.findPerson();
+            RequestEvent request = RequestContext.finish();
+
+            assertThat(request.endpoint()).isEqualTo("GET /owners/{ownerId}");
+            assertThat(request.requestId()).isEqualTo(events.get(0).requestId());
+            assertThat(request.statements()).isEqualTo(2);
+            assertThat(request.databaseNanos())
+                    .isEqualTo(events.stream().mapToLong(StatementEvent::durationNanos).sum())
+                    .isLessThanOrEqualTo(request.durationNanos());
+            assertThat(RequestContext.isActive()).isFalse();
+        }
+    }
+
+    @Test
+    void reportsRequestsWithoutSqlOnlyWhenARouteMatched() throws Exception {
+        assertThat(RequestContext.finish()).as("no request").isNull();
+
+        RequestContext.begin("GET", true);
+        assertThat(RequestContext.finish()).as("unmatched URL").isNull();
+
+        RequestContext.begin("GET", true);
+        RequestContext.markStaticResource();
+        RequestContext.setRoutePattern("/**");
+        assertThat(RequestContext.finish()).as("static file").isNull();
+
+        RequestContext.begin("GET", false);
+        RequestContext.setRoutePattern("/vets");
+        assertThat(RequestContext.finish()).as("not sampled").isNull();
+
+        RequestContext.begin("GET", true);
+        RequestContext.setRoutePattern("/vets");
+        RequestEvent request = RequestContext.finish();
+        assertThat(request.endpoint()).isEqualTo("GET /vets");
+        assertThat(request.statements()).isZero();
+        assertThat(request.databaseNanos()).isZero();
+    }
+
+    @Test
+    void sendsABatchThatHoldsRequestsOnly() throws Exception {
+        try (Collector collector = Collector.start(TestConfigs.config(100, 50, Duration.ofMillis(50)), sent::add)) {
+            collector.record(null);
+            collector.record(new RequestEvent("r1", "GET /vets", 1, 2_000, 0, 0));
+            Await.until("the request is sent", () -> collector.stats().sentEvents() == 1);
+        }
+        JsonNode batch = MAPPER.readTree(sent.get(0));
+        assertThat(batch.get("statements")).isEmpty();
+        assertThat(batch.get("source").asText()).isEqualTo("TESTS");
+        assertThat(batch.get("requests")).hasSize(1);
+        assertThat(batch.get("requests").get(0).get("endpoint").asText()).isEqualTo("GET /vets");
     }
 
     @Test

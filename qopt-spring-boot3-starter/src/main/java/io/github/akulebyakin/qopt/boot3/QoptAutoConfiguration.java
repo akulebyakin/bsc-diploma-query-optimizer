@@ -60,7 +60,7 @@ public class QoptAutoConfiguration {
             CollectorConfig config = new CollectorConfig(parseUrl(properties.getCollectorUrl()),
                     properties.getToken(), appName, packages, properties.getQueueCapacity(),
                     properties.getBatchSize(), properties.getFlushInterval(), properties.getConnectTimeout(),
-                    properties.getRequestTimeout(), properties.getHeartbeatInterval());
+                    properties.getRequestTimeout(), properties.getHeartbeatInterval(), properties.getSource());
             LOG.info("qopt collector enabled: " + config);
             return Collector.start(config);
         } catch (BindException e) {
@@ -136,8 +136,8 @@ public class QoptAutoConfiguration {
     static class WebConfiguration {
 
         @Bean
-        QoptRequestFilter qoptRequestFilter(Sampler sampler) {
-            return new QoptRequestFilter(sampler);
+        QoptRequestFilter qoptRequestFilter(Sampler sampler, ObjectProvider<Collector> collector) {
+            return new QoptRequestFilter(sampler, collector::getIfAvailable);
         }
 
         @Configuration(proxyBeanMethods = false)

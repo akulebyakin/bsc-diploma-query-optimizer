@@ -10,6 +10,7 @@ Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Ja
 | Parameter shapes | `ParamShapes` | JDBC type (from the setter, `setNull` type or `setObject` target type; otherwise the Java class name), null flag, `LengthBucket`, leading/trailing `%`. The value is read only to compute the shape and is never stored (US1.4, NFR4). |
 | Code location | `CodeLocator` | First stack frame in `appPackages`; skips the collector itself, CGLIB (`$$`), JDK proxies, Hibernate and ByteBuddy proxies. |
 | Request context | `RequestContext` | Thread-local request id (128-bit random hex), endpoint `METHOD /route/{pattern}`, sampling decision. Before a route is matched the endpoint is `METHOD [unmatched]`. Methods other than the nine standard HTTP methods are reported as `OTHER`. Outside a request both are null. |
+| Request times | `RequestContext`, `RequestEvent` | One event per finished request: total time, time in JDBC calls on the request thread, number of statements (ADR 0076). Also for requests without SQL. `source` of the batch is `TESTS` when a test framework started the collector. |
 | Sampling | `Sampler` | Decides per request. Default `Sampler.ALWAYS`. Statements outside a request are always collected. |
 | Queue | `EventQueue` | Bounded, non-blocking; overflow drops and counts. |
 | Sender | `BatchSender`, `HttpBatchTransport` | Daemon thread; a batch is sent at `batchSize` or when its first event has waited `flushInterval`. `java.net.http`, connect and request timeouts, `Authorization: Bearer <token>`, no retries. |

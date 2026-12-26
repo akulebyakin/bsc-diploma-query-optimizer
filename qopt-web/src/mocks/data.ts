@@ -118,7 +118,7 @@ export function initialProjects(): MockProject[] {
       tokenCreatedAt: ago(60 * 24 * 26),
       firstQueryAt: ago(60 * 24 * 26 - 2),
       endpoints: 6,
-      queries: 1840,
+      queries: 1_214_300,
       streaming: true,
       lastSeenAt: null,
       lastDataAt: null,

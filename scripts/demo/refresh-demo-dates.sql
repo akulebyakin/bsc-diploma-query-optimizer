@@ -4,7 +4,7 @@
 -- (2026-11-20 and 2026-11-21); a database loaded with it shows an empty problem list one day later and with every
 -- period after 30 days (docs/backend/deployment.md, section 11.10).
 --
--- What moves: ingest_batch, statement_event, analysis_run and the detection times of problem, all by the same
+-- What moves: ingest_batch, statement_event, request_event (with its hourly totals), analysis_run and the detection times of problem, all by the same
 -- interval, so that the newest analysis run of the named projects finished one hour ago. Order, durations and gaps
 -- stay as they are. Nothing else is changed: users, projects, snapshots, suggestions, verifications, assistant
 -- answers and the audit log keep their times, so actions taken by people are never re-dated. Experts cannot create
@@ -59,6 +59,12 @@ BEGIN
      WHERE project_id = ANY (v_projects) AND started_at + v_delta <= v_limit;
     GET DIAGNOSTICS v_rows = ROW_COUNT;
     RAISE NOTICE 'statement_event: % rows', v_rows;
+
+    UPDATE request_event SET started_at = started_at + v_delta
+     WHERE project_id = ANY (v_projects) AND started_at + v_delta <= v_limit;
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    RAISE NOTICE 'request_event: % rows', v_rows;
+    PERFORM rebuild_endpoint_hourly(id) FROM unnest(v_projects) AS id;
 
     UPDATE analysis_run SET started_at = started_at + v_delta, finished_at = finished_at + v_delta
      WHERE project_id = ANY (v_projects) AND finished_at + v_delta <= v_limit;

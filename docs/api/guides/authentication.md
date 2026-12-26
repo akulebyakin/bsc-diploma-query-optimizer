@@ -131,6 +131,7 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `getConnection` | `GET /projects/{projectId}/connection` | - | yes | yes | yes | yes |
 | `getLiveIngest` | `GET /projects/{projectId}/live` | - | yes | yes | yes | yes |
 | `streamLiveIngest` | `GET /projects/{projectId}/live/stream` | - | yes | yes | yes | yes |
+| `getEndpointAnalytics` | `GET /projects/{projectId}/live/analytics` | - | yes | yes | yes | yes |
 | `createAccessKey` | `POST /projects/{projectId}/access-key` | - | yes | yes | yes | yes |
 | `listMembers` | `GET /projects/{projectId}/members` | - | yes | yes | yes | yes |
 | `addMember` | `POST /projects/{projectId}/members` | - | yes | yes | yes | yes |

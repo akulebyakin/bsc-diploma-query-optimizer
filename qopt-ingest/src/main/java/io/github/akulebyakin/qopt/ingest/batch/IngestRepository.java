@@ -5,6 +5,8 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,7 @@ import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -48,7 +51,7 @@ public class IngestRepository {
     }
 
     /**
-     * Stores the batch and all its statements in one transaction; returns the batch id. Shared rows are created with
+     * Stores the batch with all its statements and requests in one transaction; returns the batch id. Shared rows are created with
      * {@code INSERT ... ON CONFLICT DO NOTHING} on their unique keys and then read back, so two parallel batches
      * with the same SQL never create duplicates; keys are inserted in sorted order, so two such transactions take
      * their row locks in the same order. The fingerprint (US2.1) is computed here, so an analysis running
@@ -64,10 +67,12 @@ public class IngestRepository {
                 batch.protocolVersion(), batch.appName(), batch.collectorVersion(), batch.droppedEvents(),
                 batch.statements().size()), "the insert into ingest_batch returned no id");
         List<StatementEvent> statements = batch.statements();
+        Collection<RequestRow> requests = RequestRow.of(batch);
+        Map<String, Long> endpoints = endpointIds(projectId, statements, requests);
+        storeRequests(projectId, batch.source(), requests, endpoints);
         if (statements.isEmpty()) {
             return batchId;
         }
-        Map<String, Long> endpoints = endpointIds(projectId, statements);
         Map<Location, Long> locations = locationIds(projectId, statements);
         Map<String, Long> texts = textIds(projectId, statements);
         jdbc.batchUpdate("""
@@ -102,9 +107,65 @@ public class IngestRepository {
                 json.writeValueAsString(report)), "the insert into mapping_report returned no id");
     }
 
-    private Map<String, Long> endpointIds(long projectId, List<StatementEvent> statements) {
+    /**
+     * Stores the requests and adds them to the hourly totals in one statement (ADR 0076), so the totals always equal the
+     * sum of the rows. A request id that is already stored is not counted again; only an old collector, which does not
+     * measure requests, can split one over two batches, and then its database time is added. The totals are updated in
+     * key order, so two parallel batches take their row locks in the same order.
+     */
+    private void storeRequests(long projectId, TrafficSource source, Collection<RequestRow> requests,
+                               Map<String, Long> endpoints) {
+        if (requests.isEmpty()) {
+            return;
+        }
+        List<RequestRow> rows = requests.stream().sorted(Comparator.comparing(RequestRow::requestId)).toList();
+        jdbc.update("""
+                WITH stored AS (
+                    INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
+                                               database_ns, statement_count)
+                    SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n
+                      FROM unnest(?::varchar[], ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::int[])
+                           WITH ORDINALITY AS k (r, e, s, d, b, n, o)
+                     ORDER BY k.o
+                    ON CONFLICT (project_id, request_id) DO UPDATE
+                       SET database_ns = request_event.database_ns + EXCLUDED.database_ns,
+                           statement_count = request_event.statement_count + EXCLUDED.statement_count
+                     WHERE request_event.duration_ns IS NULL AND EXCLUDED.duration_ns IS NULL
+                    RETURNING new.project_id, new.endpoint_id, new.source, new.started_at, new.duration_ns,
+                              new.database_ns - coalesce(old.database_ns, 0) AS database_ns,
+                              new.statement_count - coalesce(old.statement_count, 0) AS statement_count,
+                              CASE WHEN old.request_id IS NULL THEN 1 ELSE 0 END AS requests)
+                INSERT INTO endpoint_hourly AS h (project_id, hour, endpoint_id, source, duration_bucket, requests,
+                                                  duration_ns, database_ns, statement_count, min_duration_ns,
+                                                  max_duration_ns)
+                SELECT project_id, date_trunc('hour', started_at, 'UTC') AS hour, endpoint_id, source,
+                       duration_bucket(duration_ns) AS bucket, sum(requests), coalesce(sum(duration_ns), 0),
+                       sum(database_ns), sum(statement_count), min(duration_ns), max(duration_ns)
+                  FROM stored
+                 GROUP BY project_id, date_trunc('hour', started_at, 'UTC'), endpoint_id, source,
+                          duration_bucket(duration_ns)
+                 ORDER BY hour, endpoint_id, source, bucket
+                ON CONFLICT (project_id, hour, endpoint_id, source, duration_bucket) DO UPDATE
+                   SET requests = h.requests + EXCLUDED.requests,
+                       duration_ns = h.duration_ns + EXCLUDED.duration_ns,
+                       database_ns = h.database_ns + EXCLUDED.database_ns,
+                       statement_count = h.statement_count + EXCLUDED.statement_count,
+                       min_duration_ns = least(h.min_duration_ns, EXCLUDED.min_duration_ns),
+                       max_duration_ns = greatest(h.max_duration_ns, EXCLUDED.max_duration_ns)""",
+                projectId, source.name(),
+                array("varchar", rows.stream().map(RequestRow::requestId).toArray()),
+                array("int8", rows.stream().map(r -> endpoints.get(r.endpoint())).toArray()),
+                array("int8", rows.stream().map(RequestRow::startedAtEpochMillis).toArray()),
+                array("int8", rows.stream().map(RequestRow::durationNanos).toArray()),
+                array("int8", rows.stream().map(RequestRow::databaseNanos).toArray()),
+                array("int4", rows.stream().map(RequestRow::statements).toArray()));
+    }
+
+    private Map<String, Long> endpointIds(long projectId, List<StatementEvent> statements,
+                                          Collection<RequestRow> requests) {
         TreeSet<String> names = new TreeSet<>();
         statements.stream().map(StatementEvent::endpoint).filter(Objects::nonNull).forEach(names::add);
+        requests.stream().map(RequestRow::endpoint).forEach(names::add);
         Map<String, Long> ids = new HashMap<>();
         if (names.isEmpty()) {
             return ids;

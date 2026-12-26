@@ -135,6 +135,27 @@ class QoptStarterIT {
                 .isEqualTo("select id from owners where card_number = ? and note = ?");
         assertThat(requestStatements.get(1).get("params").get(0).get("length").asText()).isEqualTo("UP_TO_32");
 
+        // ADR 0076: each request is reported once with its total time, the database time is a part of it
+        List<JsonNode> requests = new ArrayList<>();
+        long requestDeadline = System.nanoTime() + US1_1_BOUND.toNanos();
+        while (requests.size() < 2 && System.nanoTime() < requestDeadline) {
+            requests.clear();
+            for (StubCollectorServer.Received batch : collector.batches) {
+                JsonNode root = MAPPER.readTree(batch.body());
+                assertThat(root.get("source").asText()).isEqualTo("TESTS");
+                root.get("requests").forEach(requests::add);
+            }
+            Thread.sleep(50);
+        }
+        assertThat(requests).extracting(r -> r.get("requestId").asText())
+                .containsExactlyInAnyOrderElementsOf(requestIds);
+        assertThat(requests).allSatisfy(r -> {
+            assertThat(r.get("endpoint").asText()).isEqualTo(ENDPOINT);
+            assertThat(r.get("statements").asInt()).isEqualTo(STATEMENTS_PER_REQUEST);
+            assertThat(r.get("databaseNanos").asLong()).isPositive()
+                    .isLessThan(r.get("durationNanos").asLong());
+        });
+
         // statements of the start-up runner are outside a request
         List<JsonNode> outside = new ArrayList<>();
         for (StubCollectorServer.Received batch : collector.batches) {
