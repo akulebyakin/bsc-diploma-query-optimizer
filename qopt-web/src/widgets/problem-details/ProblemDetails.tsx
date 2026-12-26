@@ -104,7 +104,7 @@ export function ProblemDetails({
           <TopQueries problem={p} projectId={projectId} level={level} />
           {p.sameQuery.length > 0 ? (
             <div className={styles.sameQuery}>
-              <span>Same query:</span>
+              <span>Same cause:</span>
               <ul>
                 {p.sameQuery.map((other) => (
                   <li key={other.id}>

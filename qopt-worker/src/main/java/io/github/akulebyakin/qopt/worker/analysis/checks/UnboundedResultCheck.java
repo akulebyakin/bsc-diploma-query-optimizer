@@ -14,9 +14,9 @@ import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 /**
  * C08 {@code UNBOUNDED_RESULT} ({@code docs/checks/README.md}): a SELECT without {@code LIMIT}, {@code OFFSET} or
  * {@code FETCH} with at least {@code minRows} result rows: the most rows that one execution read, where the collector
- * counted them (ADR 0086), else the estimate of the generic plan, which does not know the parameter values. It also
- * catches a collection fetch that Hibernate paginates in memory (the SQL then has no {@code LIMIT},
- * HHH000104/HHH90003004).
+ * counted them (ADR 0086), else the estimate of the generic plan, which does not know the parameter values and says
+ * nothing when the filter depends on a constant ({@link SqlShapes#constantCondition}, ADR 0085). It also catches a
+ * collection fetch that Hibernate paginates in memory (the SQL then has no {@code LIMIT}, HHH000104/HHH90003004).
  */
 public final class UnboundedResultCheck implements PlanCheck {
 
@@ -38,7 +38,7 @@ public final class UnboundedResultCheck implements PlanCheck {
         if (!Fingerprints.isQuery(sql) || SqlShapes.paged(sql) || SqlShapes.count(sql)) {
             return List.of();
         }
-        double estimate = PlanParser.rootRows(planJson);
+        double estimate = SqlShapes.constantCondition(sql) ? 0 : PlanParser.rootRows(planJson);
         List<CheckFinding> findings = new ArrayList<>();
         for (FingerprintGroup g : groups) {
             boolean counted = g.maxRowsRead() != null;

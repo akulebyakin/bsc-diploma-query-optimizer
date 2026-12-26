@@ -28,7 +28,7 @@ least 5 working days before the pre-defense.
 | Database (`docs/database/`) | 3NF schema, roles per service, masking, migrations to V26 | - |
 | Front-end, adaptive UI (`docs/frontend/`, `docs/adaptive-ui/`) | SPA on the real API, 11 device projects in CI | phone check on a real iPhone and Android |
 | UX (`docs/ux/`) | specification, Figma, session kit | usability sessions (5 participants) → spec 9.7 |
-| Testing (`docs/testing/`) | two cycles, system test by the owner, 48 defects, report | chartered exploratory session; load rerun; NFR1 |
+| Testing (`docs/testing/`) | two cycles, system test by the owner, 53 defects, report | chartered exploratory session; load rerun; NFR1 |
 | CI/CD, containerization | green `ci`, deploy pipeline, image scans | - |
 | AI assistant (`docs/ai-assistant/`) | real model in production, fallback vendor, models set in the UI (ADR 0054) | k6 with 10 users; forced provider failure; screenshots |
 | Real-time (`docs/realtime/`) | live ingest over SSE, measured locally; connection state with collector heartbeat (ADR 0060); Live page with response times per endpoint (ADR 0076), background work by kind (ADR 0086) | latency through production TLS; stop `qopt-live-demo` |
@@ -37,14 +37,15 @@ least 5 working days before the pre-defense.
 
 ## Open tasks
 ### Research (thesis)
-- [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22, third run of Exp. 1 2026-12-25)
+- [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22, third and fourth run of Exp. 1 2026-12-25 and 2026-12-26: precision 0.867)
 - [ ] Usability study with participants (UX spec section 9)
 - [ ] Verify every source in `docs/literature.md`
 - [ ] Interviews and survey for the business analysis, if the supervisor still requires them
 - [ ] Ask the supervisor which criteria count and whether to group them
 
 ### Engineering
-- [ ] Repeat the system test with the fixes of ADR 0074
+- [ ] Repeat the system test with the fixes of ADR 0074 and 0085
+- [ ] Rerun Experiment 1 with ADR 0085 (joins, eager associations, constant conditions)
 - [x] Rerun Experiment 1 with the stricter mapping checks and index rule (ADR 0074): precision 0.833, recall 44/44 (2026-12-25)
 - [ ] T2 stage 3 (Could): parameter rules per column, scenario generated from the captured workload
 - [ ] T3: result-equivalence check for rewrites in `qopt-replay`

@@ -2359,6 +2359,29 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   that reads the same rows again.
 - Open questions: none.
 
+## 2026-12-25 - coding role (join indexes, one cause, stricter evidence)
+- Done: DEF-50 to DEF-54 of the system test (#399-#403) fixed (#405), ADR 0085. Index from join conditions and correlated subqueries;
+  findings of one missing index have one lead (V39); an index on the wrong table shares the suggestion of the missing one;
+  eager associations only with extra queries; no unbounded result for a constant condition.
+- Files: `qopt-worker/.../analysis/`, `qopt-migrate/.../V39__one_missing_index_one_cause.sql`, `qopt-api`, `qopt-web`,
+  `docs/checks/README.md`, `docs/decisions/0085-*.md`, `docs/testing/qa/`.
+- Next: rerun Experiment 1.
+- Open questions: none.
+
+## 2026-12-26 - release role (release 0.10.0)
+- Done: release notes with the upgrade order, screenshots of the changed pages. Before the deployment: the integration
+  tests of the previous version pass on the schema with V34-V39, and the migrations leave the existing demo data
+  unchanged. No database dump was taken on the server.
+- Files: `docs/releases/0.10.0.md`, `docs/api/CHANGELOG.md`, `qopt-web/e2e/`.
+- Deployed: `2d52e57`; Coolify now takes `deploy/` from this commit (`docs/backend/deployment.md` 11.8).
+- Next: try an upload on the site; a regular automatic dump of the production database; full measurement of the collector's overhead.
+
+## 2026-12-26 - analysis role (fourth run of Experiment 1)
+- Done: Experiment 1 repeated on commit `71a3067` after ADR 0085; protocol committed before the run. Precision 0.867
+  (65/75), recall 44/44, F1 0.929; B1 unchanged. Three false positives gone: two eager joins (ADR 0085), one unbounded
+  result (counted rows, ADR 0086). The same 21 suggestions, so Experiments 2 and 3 stay those of the second run.
+- Files: `docs/experiments/evaluation/` (protocol, report, results), `PLAN.md`, ADR 0085.
+
 ## 2026-12-26 - coding role (held connections, rows read again)
 - Done: two checks. C19 finds requests and runs that keep a database connection without SQL, C20 finds jobs that read the
   rows of their previous run again and write nothing. The collector measures both; no value or hash leaves the

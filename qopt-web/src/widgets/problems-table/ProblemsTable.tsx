@@ -65,7 +65,7 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
           </span>
           {follower || p.endpoint ? (
             <span className={cx(tableStyles.code, styles.endpoint)}>
-              {follower ? 'Same query as above' : p.endpoint}
+              {follower ? 'Same cause as above' : p.endpoint}
             </span>
           ) : null}
           {p.placeInCode ? (
@@ -134,7 +134,7 @@ const ShortRow = memo(function ShortRow({
               {p.title}
             </Link>
             {follower || p.endpoint ? (
-              <span className={styles.shortEndpoint}>{follower ? 'Same query as above' : p.endpoint}</span>
+              <span className={styles.shortEndpoint}>{follower ? 'Same cause as above' : p.endpoint}</span>
             ) : null}
             {showStatus && p.status !== 'OPEN' ? (
               <span className={styles.shortEndpoint}>No longer found</span>

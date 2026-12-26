@@ -108,3 +108,14 @@ run describe an older platform.
 - One run per application. The result is reported as it comes out, also if it is worse. A run is discarded only if the
   setup failed (application not started, no statements recorded, analysis not finished), before any labelling, and the
   reason is written here.
+
+## Fourth run, Experiment 1 only, written before it started (2026-12-26)
+Reason: ADR 0085 changed the rules again (indexes from join conditions, only separate reads count for eager
+associations, no plan estimate for a constant condition).
+
+- Platform: commit `71a3067` (main, migration V39). Everything else as in the third run: applications, data, load, ground
+  truth, thresholds, window, hypothesis, one run per application, and the rule for discarding a run.
+- Labels are carried over from the third run by the same rule (same type, endpoint, table and statement; for a mapping
+  finding the same association). A new problem is labelled by the rules above.
+- For every difference to the third run the report names the rule that caused it.
+- Experiments 2 and 3 are not repeated. New or missing suggestions are listed; a new one has no measurement.

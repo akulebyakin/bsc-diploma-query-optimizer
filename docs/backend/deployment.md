@@ -389,10 +389,21 @@ Open: owner's first sign-in and Keycloak `master` admin (11.3); real Telegram to
 ingest over the internet, a database copy, a backup (11.2-11.5); first initialisation from `deploy/db-init/`; remove
 the hand-made copies in `/data/coolify/applications/{docker,docs}`; automatic rollback on a failed deployment.
 
+#### Release 0.10.0 (2026-12-26)
+
+| Step | Result |
+|---|---|
+| Images `2d52e5755cd8` (`deploy.yml` 51882281892), migrations V34-V39 | smoke check passed |
+| Coolify commit moved from `b49f7d8` to `2d52e57` (first deployment with the directory mounts) | `finished` in 2 min; `/api/**` answered 503 for ~40 s more; site, API, Keycloak and Grafana checked |
+| Backup before it (11.5) | none; checked instead: the previous version's integration tests pass on the new schema, the migrations leave demo data unchanged |
+
+Coolify stays pinned to `2d52e57`: a later change in `deploy/` needs a new commit there. Way back: commit `b49f7d8`
+with the same `IMAGE_TAG`; uploads of database copies are off then.
+
 ### 11.9 Live demonstration traffic (2026-12-08)
 Container `qopt-live-demo` (`python:3.13-alpine`, 64 MB, read-only, no capabilities) posts synthetic batches for
 project `live-demo` ([`docs/realtime/`](../realtime/README.md) §7). It runs outside the Coolify resource (pinned to
-`b49f7d8`, so a new service would not deploy).
+one commit, so a new service would not deploy).
 
 ```bash
 # on the server; both files copied to /srv/qopt/live-demo/bin/

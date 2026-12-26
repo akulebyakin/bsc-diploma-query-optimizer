@@ -375,7 +375,7 @@
   color: var(--color-neutral-text);
 }
 
-/* The other findings of the same query (ADR 0074). */
+/* The other findings with the same cause (ADR 0074, 0085). */
 .sameQuery {
   display: flex;
   flex-wrap: wrap;

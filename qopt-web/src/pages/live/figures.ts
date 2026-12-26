@@ -1,5 +1,5 @@
 import type { EndpointAnalytics, EndpointAnalyticsPoint, EndpointTimes } from '@/shared/api';
-import { formatShare, formatWholeMs } from '@/shared/lib/format';
+import { formatCount, formatShare, formatWholeMs } from '@/shared/lib/format';
 
 /** Mean times of a group of requests; `response` is null when the collector did not measure it. */
 export interface Means {

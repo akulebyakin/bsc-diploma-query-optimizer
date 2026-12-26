@@ -63,7 +63,7 @@ class CatalogChecksIT extends AbstractWorkerIT {
 
     @Test
     void theNewestMappingReportFeedsTheMappingChecks() {
-        // ADR 0064: two reports; the newer one has Pet.type EAGER and Open Session in View off
+        // ADR 0064: two reports; the newer one has Owner.pets EAGER and Open Session in View off
         long projectId = storeSpike();
         String older = """
                 {"protocolVersion":1,"appName":"petclinic","collectorVersion":"0.1.0","sentAtEpochMillis":0,
@@ -71,10 +71,10 @@ class CatalogChecksIT extends AbstractWorkerIT {
         String newer = """
                 {"protocolVersion":1,"appName":"petclinic","collectorVersion":"0.1.0","sentAtEpochMillis":0,
                  "ormVersion":"Hibernate 6.6.53.Final","openInView":false,"settings":{"hibernate.jdbc.batch_size":"20"},
-                 "entities":[{"name":"Pet","className":"o.Pet","table":"pets","idGeneration":"IDENTITY",
+                 "entities":[{"name":"Owner","className":"o.Owner","table":"owners","idGeneration":"IDENTITY",
                               "sequence":null,"allocationSize":0,"batchSize":0}],
-                 "associations":[{"entity":"Pet","attribute":"type","kind":"MANY_TO_ONE","fetch":"EAGER",
-                                  "targetTable":"types","joinTable":null,"batchSize":0}]}""";
+                 "associations":[{"entity":"Owner","attribute":"pets","kind":"ONE_TO_MANY","fetch":"EAGER",
+                                  "targetTable":"pets","joinTable":null,"batchSize":0}]}""";
         for (String[] report : new String[][] {{"2026-11-01T10:00:00Z", older}, {"2026-11-01T11:00:00Z", newer}}) {
             adminJdbc.update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,"
                     + " entity_count, report) VALUES (?, ?::timestamptz, now(), 'petclinic', '0.1.0', 0, ?::jsonb)",
@@ -90,9 +90,9 @@ class CatalogChecksIT extends AbstractWorkerIT {
             // the subject is part of problem_key only; the read model shows it as the association fact
             assertThat(p.generic().facts()).anySatisfy(f -> {
                 assertThat(f.name()).isEqualTo("association");
-                assertThat(f.value()).isEqualTo("Pet.type");
+                assertThat(f.value()).isEqualTo("Owner.pets");
             });
-            assertThat(p.statementSql()).contains("types");
+            assertThat(p.statementSql()).contains("from pets");
         });
         assertThat(readModelAsOwner().problems(projectId, null, "OPEN_SESSION_IN_VIEW", null)).isEmpty();
         assertThat(readModelAsOwner().latestMapping(projectId + 1000)).isEmpty();

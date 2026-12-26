@@ -23,6 +23,7 @@ import io.github.akulebyakin.qopt.worker.analysis.JdbcAnalysisDatabase.AnalysisD
 import io.github.akulebyakin.qopt.worker.analysis.checks.CatalogCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.CheckFinding;
 import io.github.akulebyakin.qopt.worker.analysis.checks.CheckProperties;
+import io.github.akulebyakin.qopt.worker.analysis.checks.DuplicateIndexCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.HeldConnectionCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCauses;
 import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCheck;
@@ -144,7 +145,9 @@ public class AnalysisService {
                 }
                 drafts.addAll(traceDrafts);
                 for (CatalogCheck check : Checks.catalogChecks(checks)) {
-                    safely(projectId, check, () -> check.check(session, groups).forEach(f -> drafts.add(draft(f))));
+                    List<ProblemDraft> scans = fullScan.drafts();
+                    safely(projectId, check, () -> check.check(session, groups)
+                            .forEach(f -> drafts.add(withMissingIndex(draft(f), scans))));
                 }
             } catch (AnalysisDatabaseException e) {
                 log.warn("Analysis database failed for project={}: {}", projectId, e.getMessage());
@@ -258,10 +261,16 @@ public class AnalysisService {
                     continue;
                 }
                 List<Predicate> predicates = FilterPredicates.parse(scan.filter(), scan.alias());
-                IndexAdvisor.Advice advice = IndexAdvisor.advise(t, predicates, session.columns(t.oid()), shapes,
-                        session.indexes(t.oid()), scan.planRows());
-                if (scan.filter() == null) {
-                    advice = new IndexAdvisor.Advice(Optional.empty(), NO_FILTER);
+                IndexAdvisor.Advice advice = scan.filter() == null
+                        ? new IndexAdvisor.Advice(Optional.empty(), NO_FILTER)
+                        : IndexAdvisor.advise(t, predicates, session.columns(t.oid()), shapes,
+                                session.indexes(t.oid()), scan.planRows());
+                if (advice.candidate().isEmpty() && scan.join() != null) {
+                    IndexAdvisor.Advice joined = IndexAdvisor.adviseJoin(t, scan.join(), session.columns(t.oid()),
+                            session.indexes(t.oid()));
+                    if (joined.candidate().isPresent() || predicates.isEmpty()) {
+                        advice = joined;
+                    }
                 }
                 for (FingerprintGroup g : entry.getValue()) {
                     drafts.add(fullScanDraft(g, t, scan, advice, endpointTotals));
@@ -284,6 +293,19 @@ public class AnalysisService {
     private static ProblemDraft draft(CheckFinding finding) {
         return new ProblemDraft(finding.toProblem(),
                 finding.suggestion() == null ? List.of() : List.of(finding.suggestion()));
+    }
+
+    /**
+     * An index created on the wrong table and the missing one on the right table are one mistake: a finding that names
+     * the missing index ({@link DuplicateIndexCheck#MISSING_INDEX}) gets the suggestion of the full scan that needs it,
+     * so both are linked to one suggestion (ADR 0034) and one verification.
+     */
+    private static ProblemDraft withMissingIndex(ProblemDraft draft, List<ProblemDraft> scans) {
+        return draft.problem().generic().facts().stream()
+                .filter(f -> DuplicateIndexCheck.MISSING_INDEX.equals(f.name()))
+                .flatMap(f -> scans.stream().flatMap(s -> s.recommendations().stream())
+                        .filter(r -> f.value().equals(r.indexDdl())))
+                .findFirst().map(r -> new ProblemDraft(draft.problem(), List.of(r))).orElse(draft);
     }
 
     /**

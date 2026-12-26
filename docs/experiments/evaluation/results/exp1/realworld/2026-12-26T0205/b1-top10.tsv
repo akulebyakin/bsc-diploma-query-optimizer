@@ -1,0 +1,11 @@
+rank	fingerprint_id	total_ms	calls	endpoints	sql
+1	84	223.0	363	GET /articles | GET /articles/{slug} | GET /articles/{slug}/comments	select uf1_0.article_id,uf1_1.id,uf1_1.email,uf1_1.password,uf1_1.bio,uf1_1.image,uf1_1.name from article_favorites uf1_0 join users uf1_1 on uf1_1.id=uf1_0.user_id where uf1_0.article_id=?
+2	82	220.1	363	GET /articles | GET /articles/{slug} | GET /articles/{slug}/comments	select t1_0.article_id,t1_1.id,t1_1.tag_value from articles_tags t1_0 join tags t1_1 on t1_1.id=t1_0.tag_id where t1_0.article_id=?
+3	76	143.5	9	GET /reports/articles-containing	select a.id, a.title from articles a where a.title like ? || ? || ?
+4	89	113.4	192	GET /articles | GET /articles/feed | GET /articles/{slug} | GET /articles/{slug}/comments	select u1_0.id,u1_0.email,u1_0.password,u1_0.bio,u1_0.image,u1_0.name from users u1_0 where u1_0.id=?
+5	100	104.3	9	GET /reports/comments-since	select c.id, c.body from comments c where c.created_at > ? order by c.created_at
+6	78	102.8	9	GET /articles/{slug}/comments	select c1_0.article_id,c1_0.id,c1_0.author_id,a2_0.id,a2_0.email,a2_0.password,a2_0.bio,a2_0.image,a2_0.name,c1_0.body,c1_0.created_at,c1_0.updated_at from comments c1_0 left join users a2_0 on a2_0.id=c1_0.author_id where c1_0.article_id=?
+7	75	90.8	9	GET /reports/comments	select count(rc1_0.id) from comments rc1_0
+8	98	70.0	9	GET /reports/articles-on	select a.id, a.title from articles a where a.created_at >= ? and a.created_at < ?
+9	77	66.7	9	GET /articles	select count(a1_0.id) from articles a1_0
+10	102	63.7	18	GET /articles/{slug} | GET /articles/{slug}/comments	select a1_0.id,a1_0.author_id,a1_0.body,a1_0.description,a1_0.slug,a1_0.title,a1_0.created_at,a1_0.updated_at from articles a1_0 where a1_0.slug=? fetch first ? rows only
