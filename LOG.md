@@ -2374,3 +2374,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   unchanged. No database dump was taken on the server.
 - Files: `docs/releases/0.10.0.md`, `docs/api/CHANGELOG.md`, `qopt-web/e2e/`.
 - Next: a regular automatic dump of the production database; full measurement of the collector's overhead.
+
+## 2026-12-26 - coding role (fix plan)
+- Done: page Fix plan (SCR-19): chosen fixes go through test, decision, change of the code and a check on new requests;
+  MCP tools `get_fix_plan` and `mark_code_changed` (ADR 0091, migration V42). "Create pull request" through Claude Code
+  in GitHub Actions and Project settings > GitHub (SCR-20, ADR 0092, V43), marked beta. US5.5 changed by the owner.
+- Fixed on the way: test of a batch write with ids from a sequence.
+- Checked: full run by hand on a test application (`docs/testing/fix-plan-2026-12-26.md`). The workflow in GitHub
+  Actions has not run yet.
+- Files: `qopt-api/.../fixplan/`, `qopt-replay`, `qopt-web/src/pages/{fix-plan,settings}`, `docs/ux/mockups/fix-plan/`.
+- Next: first real run of `qopt-fix.yml` with a token and a Claude key.
+- Open questions: none.
