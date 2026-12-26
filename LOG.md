@@ -2437,3 +2437,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   failed; with a working platform no event was lost.
 - Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
 - Next: sampling of HTTP requests as a property (US1.3), then measure again.
+
+## 2026-12-26 - coding role (cheaper collection, sampling of HTTP requests)
+- Done: ADR 0094: the place in the code is remembered, lighter JDBC proxies, `qopt.sample-rate`; NFR1 measured again.
+- Result: all requests collected: p95 +7.6% (was +15%), CPU +4.5% (was +18%); the intervals contain the limits, so NFR1
+  is undecided. One request in five: no gain on ordinary pages, a clear one on a page with 51 statements.
+- Files: `qopt-collector-core`, both starters, `docs/experiments/collector-overhead/`.
+- Next: find why sampling brings no gain on ordinary pages.

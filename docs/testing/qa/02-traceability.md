@@ -63,7 +63,7 @@ Test cases ids are shown without the prefix `TC-`.
 
 | Requirement | Reason |
 |---|---|
-| US1.3 (Should) | hook implemented (`Sampler`), no test of the overhead limit; NFR1 measured without sampling only |
+| US1.3 (Should) | sampling implemented (`qopt.sample-rate`, ADR 0094), duration threshold not; [limit of NFR1 undecided with sampling](../../experiments/collector-overhead/README.md) |
 | US2.3 (Should) | ranking by share of time is checked with US2.4 (TC-DET-05); no case of its own |
 | US3.3 (Should) | rewrites come only from the assistant (US3.4); no rule-based rewrite in this release |
 | US3.4 (Should) | off by default and against a recorded provider (ADR 0027); covered by automated tests only |
@@ -72,7 +72,7 @@ Test cases ids are shown without the prefix `TC-`.
 | US5.4 (Could) | Could story (ADR 0045); automated tests only |
 | US5.5 (Could) | added 2026-12-26 (ADR 0091, 0092); automated tests and one [run by hand](../fix-plan-2026-12-26.md) |
 | US6.1 (Should) | not built (cut order in PLAN.md) |
-| NFR1 (NFR) | measured 2026-12-26 outside the test cycles, limits **not met**: [collector overhead](../../experiments/collector-overhead/README.md) |
+| NFR1 (NFR) | measured 2026-12-26 outside the test cycles, limits **not shown to be met** (p95 +7.6%, CPU +4.5%): [collector overhead](../../experiments/collector-overhead/README.md) |
 
 ## 4. Epics
 
