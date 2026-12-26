@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.boot4;
 
 import io.github.akulebyakin.qopt.collector.BackgroundRuns;
+import io.github.akulebyakin.qopt.collector.Once;
 import io.github.akulebyakin.qopt.collector.WorkKind;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.logging.Log;
@@ -54,15 +56,16 @@ class QoptWorkPostProcessor extends AbstractBeanFactoryAwareAdvisingPostProcesso
         setProxyTargetClass(true);
         setOrder(Ordered.LOWEST_PRECEDENCE - 1);
         WorkMethods methods = new WorkMethods();
+        Supplier<BackgroundRuns> known = new Once<>(runs::getIfAvailable);
         this.advisor = new DefaultPointcutAdvisor(methods,
-                (MethodInterceptor) call -> proceed(call, methods, runs));
+                (MethodInterceptor) call -> proceed(call, methods, known));
     }
 
-    private static Object proceed(MethodInvocation call, WorkMethods methods, ObjectProvider<BackgroundRuns> runs)
+    private static Object proceed(MethodInvocation call, WorkMethods methods, Supplier<BackgroundRuns> runs)
             throws Throwable {
         Object target = call.getThis();
         Work work = target == null ? null : methods.work(call.getMethod(), target.getClass()).orElse(null);
-        BackgroundRuns active = work == null ? null : runs.getIfAvailable();
+        BackgroundRuns active = work == null ? null : runs.get();
         if (active == null) {
             return call.proceed();
         }
