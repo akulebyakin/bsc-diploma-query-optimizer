@@ -51,7 +51,8 @@ public final class CodeLocator {
         if (prefixes.isEmpty()) {
             return null;
         }
-        return WALKER.walk(frames -> locate(frames.map(
+        // the name decides first: method and line of a frame are costly to read, and most frames are not the application
+        return WALKER.walk(frames -> locate(frames.filter(f -> isApplicationClass(f.getClassName())).map(
                 f -> new Frame(f.getClassName(), f.getMethodName(), f.getLineNumber(),
                         f.getDeclaringClass()))));
     }
@@ -77,7 +78,7 @@ public final class CodeLocator {
      * stack, without {@code main} if there is another one. {@code unknown} without an application frame.
      */
     String outermost() {
-        return WALKER.walk(frames -> outermost(frames.map(
+        return WALKER.walk(frames -> outermost(frames.filter(f -> isApplicationClass(f.getClassName())).map(
                 f -> new Frame(f.getClassName(), f.getMethodName(), f.getLineNumber()))));
     }
 
@@ -119,21 +120,22 @@ public final class CodeLocator {
     }
 
     boolean isApplicationFrame(Frame frame) {
-        String cls = frame.className();
-        if (cls.startsWith(COLLECTOR_PACKAGE) || isGenerated(cls)) {
-            return false;
-        }
+        return isApplicationClass(frame.className());
+    }
+
+    /** The package is checked first, because this runs for every frame of every statement. */
+    private boolean isApplicationClass(String cls) {
         for (String prefix : prefixes) {
             if (cls.startsWith(prefix)) {
-                return true;
+                return !cls.startsWith(COLLECTOR_PACKAGE) && !isGenerated(cls);
             }
         }
         return false;
     }
 
     private static boolean isGenerated(String cls) {
-        return cls.contains("$$") || JDK_PROXY.matcher(cls).find() || cls.startsWith("jdk.proxy")
-                || cls.contains("$HibernateProxy") || cls.contains("$ByteBuddy");
+        return cls.contains("$$") || cls.startsWith("jdk.proxy") || cls.contains("$HibernateProxy")
+                || cls.contains("$ByteBuddy") || (cls.contains("$Proxy") && JDK_PROXY.matcher(cls).find());
     }
 
     /** One stack frame; separated from {@link StackWalker.StackFrame} so that tests can build stacks. */
