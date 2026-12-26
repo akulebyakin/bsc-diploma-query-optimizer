@@ -115,7 +115,7 @@ flowchart LR
 | Step | Command |
 |---|---|
 | 1. Start the platform | `scripts/local/qopt-local.sh up` (`.env`, project `local`, key; first build ≈ 10 min) |
-| 2. Collector into `~/.m2` | `scripts/local/qopt-local.sh starter`, then add `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` (Boot 3: `-boot3-`) to the app |
+| 2. Collector into `~/.m2` | `scripts/local/qopt-local.sh starter`, then add `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` (Boot 3: `-boot3-`) to the app; with Temporal also [`qopt-temporal`](../qopt-temporal/README.md) |
 | 3. Connect the app | 3 variables and the network, see below |
 | 4. Run the tests | as usual |
 | 5. Analyse now | `scripts/local/qopt-local.sh analyse` (else automatic, 30 s after the previous analysis) |

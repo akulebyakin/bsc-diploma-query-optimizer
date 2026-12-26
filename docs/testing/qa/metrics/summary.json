@@ -1,9 +1,9 @@
 {
- "generated": "2026-12-25T20:49Z",
+ "generated": "2026-12-26T00:22Z",
  "linesOfCode": {
-  "java": 33194,
-  "web": 12643,
-  "total": 45837
+  "java": 36495,
+  "web": 15223,
+  "total": 51718
  },
  "cycles": {
   "0": {
@@ -189,28 +189,28 @@
   }
  },
  "defects": {
-  "total": 48,
-  "product": 39,
+  "total": 49,
+  "product": 40,
   "byType": {
    "documentation": 1,
    "environment": 4,
-   "product": 39,
+   "product": 40,
    "test": 4
   },
   "bySeverity": {
    "Critical": 1,
-   "Major": 16,
+   "Major": 17,
    "Minor": 29,
    "Trivial": 2
   },
   "byStatus": {
-   "Closed": 44,
+   "Closed": 45,
    "Open": 4
   },
   "byStage": {
    "post-merge": 6,
    "pre-merge": 10,
-   "system": 32
+   "system": 33
   },
   "byRisk": {
    "R01": 1,
@@ -219,7 +219,7 @@
    "R04": 3,
    "R05": 1,
    "R07": 1,
-   "R08": 7,
+   "R08": 8,
    "R09": 5,
    "R11": 3,
    "R12": 12,
@@ -228,12 +228,12 @@
   },
   "productBySeverity": {
    "Critical": 1,
-   "Major": 13,
+   "Major": 14,
    "Minor": 23,
    "Trivial": 2
   },
-  "densityPerKloc": 0.851,
-  "leakagePreMerge": 0.8205,
+  "densityPerKloc": 0.773,
+  "leakagePreMerge": 0.825,
   "leakedProduct": [
    "DEF-01",
    "DEF-02",
@@ -266,20 +266,21 @@
    "DEF-45",
    "DEF-46",
    "DEF-47",
-   "DEF-48"
+   "DEF-48",
+   "DEF-49"
   ],
-  "closedShare": 0.9167
+  "closedShare": 0.9184
  },
  "catalogue": {
   "cases": 60,
   "byPriority": {
-   "P1": 23,
-   "P2": 26,
+   "P1": 24,
+   "P2": 25,
    "P3": 9,
    "P4": 2
   },
   "byResult": {
-   "PASS": 57,
+   "PASS": 56,
    "FAIL": 1,
    "BLOCKED": 0,
    "NOT EXECUTED": 2
@@ -289,21 +290,21 @@
    "PASS": 11,
    "FAIL": 8
   },
-  "executedShare": 0.9667,
-  "passRate": 0.9828
+  "executedShare": 0.95,
+  "passRate": 0.9825
  },
  "riskPriorities": {
   "P1": {
    "risks": 6,
    "defects": 12,
    "productMajorOrWorse": 6,
-   "cases": 23
+   "cases": 24
   },
   "P2": {
    "risks": 5,
-   "defects": 21,
-   "productMajorOrWorse": 7,
-   "cases": 26
+   "defects": 22,
+   "productMajorOrWorse": 8,
+   "cases": 25
   },
   "P3": {
    "risks": 3,
