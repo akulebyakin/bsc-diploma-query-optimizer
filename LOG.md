@@ -2382,6 +2382,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   result (counted rows, ADR 0086). The same 21 suggestions, so Experiments 2 and 3 stay those of the second run.
 - Files: `docs/experiments/evaluation/` (protocol, report, results), `PLAN.md`, ADR 0085.
 
+## 2026-12-26 - coding role (held connections, rows read again)
+- Done: two checks. C19 finds requests and runs that keep a database connection without SQL, C20 finds jobs that read the
+  rows of their previous run again and write nothing. The collector measures both; no value or hash leaves the
+  application. ADR 0087, migration V40.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,worker,api,web}`, `docs/`.
+- Next: deploy the platform first, then the applications.
+- Open questions: none.
+
 ## 2026-12-26 - coding role (fix plan)
 - Done: page Fix plan (SCR-19): chosen fixes go through test, decision, change of the code and a check on new requests;
   MCP tools `get_fix_plan` and `mark_code_changed` (ADR 0091, migration V41). "Create pull request" through Claude Code

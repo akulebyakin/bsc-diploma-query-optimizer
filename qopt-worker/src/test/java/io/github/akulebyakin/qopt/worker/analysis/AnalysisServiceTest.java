@@ -61,7 +61,7 @@ class AnalysisServiceTest {
 
     /** N+1 and full scan only; the checks of ADR 0050 have their own tests and {@link #checksRunWithoutTheCopy}. */
     AnalysisService service(AnalysisDatabase database, AnalysisProperties properties) {
-        return service(database, properties, new CheckProperties(false, 20, 1000));
+        return service(database, properties, CheckProperties.disabled());
     }
 
     AnalysisService service(AnalysisDatabase database, AnalysisProperties properties, CheckProperties checks) {

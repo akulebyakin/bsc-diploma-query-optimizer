@@ -416,8 +416,10 @@ Indexes (besides primary key and unique constraints):
 | `batch_size` | integer | yes |  | `1` | `((batch_size >= 1))` | Rows in a JDBC batch (1 = single statement) |
 | `success` | boolean | yes |  |  |  | False if the statement raised an error |
 | `rows_read` | bigint |  |  |  | `((rows_read >= 0))` | Result rows the application read; NULL when the collector did not count them (ADR 0086) |
+| `rows_repeated` | bigint |  |  |  |  | How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087) |
 
 Table constraints:
+- `statement_event_rows_repeated_ck`: `CHECK (((rows_repeated IS NULL) OR ((rows_read IS NOT NULL) AND ((rows_repeated >= 0) AND (rows_repeated <= rows_read)))))`
 - `statement_event_batch_fk`: `FOREIGN KEY (batch_id, project_id) REFERENCES ingest_batch(id, project_id) ON DELETE CASCADE`
 - `statement_event_endpoint_fk`: `FOREIGN KEY (endpoint_id, project_id) REFERENCES endpoint(id, project_id)`
 - `statement_event_location_fk`: `FOREIGN KEY (code_location_id, project_id) REFERENCES code_location(id, project_id)`
@@ -447,8 +449,13 @@ Indexes (besides primary key and unique constraints):
 | `duration_ns` | bigint |  |  |  | `((duration_ns >= 0))` | Time of the whole request in nanoseconds; NULL if not measured |
 | `database_ns` | bigint | yes |  |  | `((database_ns >= 0))` | Time in JDBC calls on the request thread, part of duration_ns |
 | `statement_count` | integer | yes |  |  | `((statement_count >= 0))` | SQL statements of the request |
+| `connection_ns` | bigint |  |  |  |  | Time the request kept a connection, the use with the most time without SQL; NULL below 0.1 s or if not measured (ADR 0087) |
+| `connection_database_ns` | bigint |  |  |  |  | Time in SQL, commit and rollback during connection_ns |
+| `idle_ns` | bigint |  |  |  |  | Longest time without SQL in a row during connection_ns |
+| `idle_since` | timestamp with time zone |  |  |  |  | When idle_ns began (application clock) |
 
 Table constraints:
+- `request_event_connection_ck`: `CHECK (((num_nonnulls(connection_ns, connection_database_ns, idle_ns, idle_since) = ANY (ARRAY[0, 4])) AND (connection_database_ns >= 0) AND (idle_ns >= 0) AND (connection_database_ns <= connection_ns) AND (idle_ns <= connection_ns)))`
 - `request_event_endpoint_fk`: `FOREIGN KEY (endpoint_id, project_id) REFERENCES endpoint(id, project_id)`
 
 Indexes (besides primary key and unique constraints):

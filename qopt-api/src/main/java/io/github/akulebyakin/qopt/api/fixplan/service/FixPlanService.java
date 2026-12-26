@@ -22,6 +22,7 @@ import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
 import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 
@@ -171,7 +172,7 @@ public class FixPlanService {
     }
 
     private PlannedFix fix(FixPlanRow row, SuggestionDetails suggestion) {
-        boolean measurable = row.endpointId() != null && row.fingerprintId() != null;
+        boolean measurable = measurable(row.type(), row.endpointId(), row.fingerprintId());
         boolean changed = row.codeChangedAt() != null && mayGoIntoCode(suggestion);
         Instant since = !changed ? null : row.restartedAt() == null ? row.codeChangedAt() : row.restartedAt();
         EndpointLoad after = since != null && measurable
@@ -186,6 +187,11 @@ public class FixPlanService {
                 step(suggestion, changed, measurable, live), row.endpoint(),
                 ProblemTexts.placeInCode(row.className(), row.methodName()), row.lineNumber(), row.statement(),
                 row.advice(), row.addedAt(), changed ? row.codeChangedAt() : null, live);
+    }
+
+    /** A shorter hold of a connection changes neither the queries nor their time, so requests cannot confirm it. */
+    static boolean measurable(ProblemType type, Long endpointId, Long fingerprintId) {
+        return endpointId != null && fingerprintId != null && type != ProblemType.HELD_CONNECTION;
     }
 
     static FixStep step(SuggestionDetails suggestion, boolean changed, boolean measurable, LiveCheck live) {

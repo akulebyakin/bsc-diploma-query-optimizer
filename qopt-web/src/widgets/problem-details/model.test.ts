@@ -46,6 +46,14 @@ describe('headline', () => {
       { type: 'UNBOUNDED_RESULT', measure: { value: 5000, unit: 'ROWS' } },
       'One query returns about 5,000 rows',
     ],
+    [
+      { type: 'HELD_CONNECTION', measure: { value: 1510, unit: 'MILLISECONDS' } },
+      'A connection is held for 1.5 s with almost no SQL',
+    ],
+    [
+      { type: 'ROWS_READ_AGAIN', measure: { value: 400, unit: 'ROWS' } },
+      'Every run reads the same 400 rows again',
+    ],
     [{ type: 'DUPLICATE_INDEX' }, 'Title of the server'],
     [{ type: 'CHATTY_REQUEST' }, 'Title of the server'],
   ])('%o', (part, expected) => {

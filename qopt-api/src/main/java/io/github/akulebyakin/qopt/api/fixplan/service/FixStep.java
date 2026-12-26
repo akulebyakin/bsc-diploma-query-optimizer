@@ -18,6 +18,6 @@ public enum FixStep {
     CHANGE_CODE,
     /** The code was changed; the platform waits for new requests or they show no effect yet. */
     CHECK_LIVE,
-    /** New requests show the effect, or the problem has no endpoint to measure. */
+    /** New requests show the effect, or the statements of an endpoint cannot show it. */
     DONE
 }

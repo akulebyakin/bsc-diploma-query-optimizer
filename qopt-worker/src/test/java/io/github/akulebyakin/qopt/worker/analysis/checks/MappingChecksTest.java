@@ -291,7 +291,7 @@ class MappingChecksTest {
     @Test
     void mappingChecksAreRegisteredAndCanBeSwitchedOff() {
         assertThat(Checks.mappingChecks(CheckProperties.defaults())).hasSize(3);
-        assertThat(Checks.mappingChecks(new CheckProperties(false, 20, 1000))).isEmpty();
+        assertThat(Checks.mappingChecks(CheckProperties.disabled())).isEmpty();
         assertThat(Mappings.simple("Model$Owner")).isEqualTo("Owner");
         assertThat(Mappings.batching(report(false, Map.of("hibernate.jdbc.batch_size", "abc")))).isFalse();
     }

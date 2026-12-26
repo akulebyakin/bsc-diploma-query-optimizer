@@ -249,6 +249,9 @@ CREATE TABLE statement_event (
     batch_size        integer      NOT NULL DEFAULT 1 CHECK (batch_size >= 1),
     success           boolean      NOT NULL,
     rows_read         bigint       CHECK (rows_read >= 0),
+    rows_repeated     bigint,
+    CONSTRAINT statement_event_rows_repeated_ck CHECK (
+        rows_repeated IS NULL OR (rows_read IS NOT NULL AND rows_repeated BETWEEN 0 AND rows_read)),  -- V40, ADR 0087
     CONSTRAINT statement_event_batch_fk FOREIGN KEY (batch_id, project_id)
         REFERENCES ingest_batch (id, project_id) ON DELETE CASCADE,
     CONSTRAINT statement_event_text_fk FOREIGN KEY (statement_text_id, project_id)
@@ -271,6 +274,8 @@ CREATE INDEX statement_event_started_brin ON statement_event USING brin (started
 COMMENT ON TABLE statement_event IS 'One executed SQL statement reported by the collector';
 COMMENT ON COLUMN statement_event.rows_read IS
     'Result rows the application read; NULL when the collector did not count them (ADR 0086)';
+COMMENT ON COLUMN statement_event.rows_repeated IS
+    'How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087)';
 
 -- =====================================================================================================
 -- Block 5. Analysis and problems (US2.1-US2.4, US5.1)
@@ -759,6 +764,15 @@ CREATE TABLE request_event (
     duration_ns     bigint       CHECK (duration_ns >= 0),  -- NULL = not measured (collector before ADR 0076)
     database_ns     bigint       NOT NULL CHECK (database_ns >= 0),
     statement_count integer      NOT NULL CHECK (statement_count >= 0),
+    -- use of a connection (V40, ADR 0087)
+    connection_ns          bigint,
+    connection_database_ns bigint,
+    idle_ns                bigint,
+    idle_since             timestamptz,
+    CONSTRAINT request_event_connection_ck CHECK (
+        num_nonnulls(connection_ns, connection_database_ns, idle_ns, idle_since) IN (0, 4)
+        AND connection_database_ns >= 0 AND idle_ns >= 0
+        AND connection_database_ns <= connection_ns AND idle_ns <= connection_ns),
     PRIMARY KEY (project_id, request_id),
     CONSTRAINT request_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
         REFERENCES endpoint (id, project_id)
@@ -769,6 +783,12 @@ CREATE INDEX request_event_endpoint_started_idx ON request_event (endpoint_id, s
 COMMENT ON TABLE request_event IS 'One HTTP request of the application with its time in the database (ADR 0076)';
 COMMENT ON COLUMN request_event.duration_ns IS
     'Time of the whole request; NULL when the collector did not measure it (before ADR 0076)';
+COMMENT ON COLUMN request_event.connection_ns IS
+    'Time the request kept a connection, the use with the most time without SQL; NULL below 0.1 s or if not measured (ADR 0087)';
+COMMENT ON COLUMN request_event.connection_database_ns IS
+    'Time in SQL, commit and rollback during connection_ns (ADR 0087)';
+COMMENT ON COLUMN request_event.idle_ns IS 'Longest time without SQL in a row during connection_ns (ADR 0087)';
+COMMENT ON COLUMN request_event.idle_since IS 'When idle_ns began, application clock (ADR 0087)';
 
 CREATE TABLE endpoint_hourly (
     project_id      bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,

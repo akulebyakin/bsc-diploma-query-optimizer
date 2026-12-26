@@ -141,6 +141,7 @@ public final class RequestContext {
         final long startNanos = System.nanoTime();
         final AtomicLong databaseNanos = new AtomicLong();
         final AtomicInteger statements = new AtomicInteger();
+        final HeldConnections connections = new HeldConnections();
         volatile String endpoint;
         volatile boolean staticResource;
 
@@ -154,6 +155,7 @@ public final class RequestContext {
         void addDatabaseTime(long nanos, int executed) {
             databaseNanos.addAndGet(nanos);
             statements.addAndGet(executed);
+            connections.worked(nanos);
         }
 
         RequestEvent measure() {
@@ -164,7 +166,7 @@ public final class RequestContext {
                 }
                 long duration = Math.max(0, System.nanoTime() - startNanos);
                 return new RequestEvent(requestId, endpoint, startedAtMillis, duration,
-                        Math.min(duration, databaseNanos.get()), statements.get());
+                        Math.min(duration, databaseNanos.get()), statements.get(), connections.mostIdle());
             } catch (RuntimeException e) {
                 CollectorDiagnostics.internalError(e);
                 return null;

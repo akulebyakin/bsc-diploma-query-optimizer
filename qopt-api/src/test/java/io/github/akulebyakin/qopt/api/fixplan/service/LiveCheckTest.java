@@ -6,6 +6,7 @@ import java.time.Instant;
 
 import io.github.akulebyakin.qopt.api.fixplan.persistence.EndpointLoad;
 import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck.Result;
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
 import org.junit.jupiter.api.Test;
@@ -48,5 +49,13 @@ class LiveCheckTest {
         assertThat(result(RecommendationKind.CREATE_INDEX, new EndpointLoad(5, 5, 5, 5 * MS))).isEqualTo(Result.WORKS);
         assertThat(result(RecommendationKind.CREATE_INDEX, new EndpointLoad(5, 5, 5, 9 * MS)))
                 .as("10 % faster is within the noise").isEqualTo(Result.NO_CHANGE);
+    }
+
+    @Test
+    void aHeldConnectionAndAProblemWithoutAnEndpointAreNotMeasured() {
+        assertThat(FixPlanService.measurable(ProblemType.N_PLUS_ONE, 1L, 2L)).isTrue();
+        assertThat(FixPlanService.measurable(ProblemType.HELD_CONNECTION, 1L, 2L))
+                .as("a shorter hold keeps every query as it is").isFalse();
+        assertThat(FixPlanService.measurable(ProblemType.N_PLUS_ONE, null, null)).isFalse();
     }
 }

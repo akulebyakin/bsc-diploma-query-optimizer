@@ -15,9 +15,9 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  */
 public record ProblemMeasure(double value, Unit unit) {
 
-    /** QUERIES in one request, TIMES the statement runs in one request, ROWS read. */
+    /** QUERIES in one request, TIMES the statement runs in one request, ROWS read, MILLISECONDS a connection is held. */
     public enum Unit {
-        QUERIES, TIMES, ROWS
+        QUERIES, TIMES, ROWS, MILLISECONDS
     }
 
     private record Source(String fact, Unit unit) {
@@ -30,7 +30,9 @@ public record ProblemMeasure(double value, Unit unit) {
             ProblemType.WRITE_ONE_BY_ONE, new Source("repeats_max", Unit.TIMES),
             ProblemType.SEQUENCE_PER_ROW, new Source("calls_max", Unit.TIMES),
             ProblemType.PAGE_COUNT_SCAN, new Source("table_rows", Unit.ROWS),
-            ProblemType.UNBOUNDED_RESULT, new Source("estimated_rows", Unit.ROWS));
+            ProblemType.UNBOUNDED_RESULT, new Source("estimated_rows", Unit.ROWS),
+            ProblemType.HELD_CONNECTION, new Source("held_median_ms", Unit.MILLISECONDS),
+            ProblemType.ROWS_READ_AGAIN, new Source("rows_median", Unit.ROWS));
 
     /** Names of the facts that hold the number of some check. */
     static Set<String> factNames() {

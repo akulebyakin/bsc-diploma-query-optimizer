@@ -11,6 +11,8 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Pull requests from the fix plan (ADR 0092): `createPullRequest` (`/projects/{projectId}/fix-plan/pull-request`),
   `getRepository`, `connectRepository` and `disconnectRepository` (`/projects/{projectId}/repository`);
   `FixPlan.repository`, `FixPlan.pullRequest`; code `GITHUB_UNAVAILABLE`. Additive.
+- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
+  Additive.
 
 ## 0.10.0 - 2026-12-26
 ### Changed

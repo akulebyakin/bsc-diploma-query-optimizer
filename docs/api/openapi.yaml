@@ -3122,10 +3122,12 @@ components:
         UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same
         definition. Mapping checks (ADR 0064) read the application's JPA mapping: EAGER_FETCH = an EAGER association
         whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join
-        and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render
+        and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render. ADR 0087:
+        HELD_CONNECTION = requests keep a connection for long with little SQL; ROWS_READ_AGAIN = every run of a job reads
+        the rows of its previous run and writes nothing
       enum: [N_PLUS_ONE, FULL_SCAN, REPEATED_QUERY, CHATTY_REQUEST, WRITE_ONE_BY_ONE, SEQUENCE_PER_ROW,
              PAGE_COUNT_SCAN, UNBOUNDED_RESULT, DUPLICATE_INDEX, EAGER_FETCH, IN_MEMORY_PAGINATION,
-             OPEN_SESSION_IN_VIEW]
+             OPEN_SESSION_IN_VIEW, HELD_CONNECTION, ROWS_READ_AGAIN]
     ProblemTypeInfo:
       type: object
       description: One kind of problem the platform can find, described without a project
@@ -3252,10 +3254,11 @@ components:
           description: 'The number'
         unit:
           type: string
-          enum: [QUERIES, TIMES, ROWS]
+          enum: [QUERIES, TIMES, ROWS, MILLISECONDS]
           description: >-
             QUERIES = median queries of one request (CHATTY_REQUEST); TIMES = largest number of executions of the
-            statement in one request; ROWS = estimated rows read
+            statement in one request; ROWS = rows read, or estimated for UNBOUNDED_RESULT and PAGE_COUNT_SCAN; MILLISECONDS
+            = median time a connection is held (HELD_CONNECTION)
     ProblemList:
       type: object
       description: One page of problems with the state of the project's data

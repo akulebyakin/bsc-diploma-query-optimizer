@@ -54,7 +54,7 @@ class ReferenceDataIT extends AbstractMigratedDatabaseIT {
     @Test
     void referenceTablesHoldExactlyTheDocumentedRows() {
         assertThat(count("role")).isEqualTo(4);
-        assertThat(count("problem_type")).isEqualTo(12);
+        assertThat(count("problem_type")).isEqualTo(14);
         assertThat(count("problem_status")).isEqualTo(2);
         assertThat(count("recommendation_kind")).isEqualTo(4);
         assertThat(count("recommendation_status")).isEqualTo(4);

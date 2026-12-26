@@ -11,13 +11,17 @@ public final class Checks {
     private Checks() {
     }
 
-    /** New instances for one run; the repeat threshold is the N+1 threshold of the run. */
+    /**
+     * New instances for one run; the repeat threshold is the N+1 threshold of the run. The
+     * analysis adds {@link HeldConnectionCheck}, which needs the connections of the requests.
+     */
     public static List<RequestCheck> requestChecks(CheckProperties properties, int repeatThreshold) {
         if (!properties.enabled()) {
             return List.of();
         }
         return List.of(new RepeatedQueryCheck(), new ChattyRequestCheck(properties.chattyThreshold()),
-                new WriteOneByOneCheck(repeatThreshold), new SequencePerRowCheck(repeatThreshold));
+                new WriteOneByOneCheck(repeatThreshold), new SequencePerRowCheck(repeatThreshold),
+                new RowsReadAgainCheck(properties.repeatedRows()));
     }
 
     /** Checks over the generic plan of one SELECT fingerprint; the row threshold is the full-scan threshold. */
