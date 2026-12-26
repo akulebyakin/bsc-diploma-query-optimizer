@@ -4,15 +4,19 @@
     "id" : 1,
     "type" : "FULL_SCAN",
     "status" : "OPEN",
-    "title" : "Full scan of owners by last_name",
+    "title" : "Search without an index: owners by last_name",
     "summary" : "about 100,010 rows read",
     "endpoint" : "GET /owners",
     "placeInCode" : "OwnerController.processFindForm()",
     "calls" : 40,
     "shareOfTime" : 0.4802,
     "totalDurationMs" : 385.0,
-    "lastDetectedAt" : "2026-12-20T09:44:34.656948Z",
+    "lastDetectedAt" : "2026-12-20T09:30:12.201219Z",
     "leadProblemId" : 1,
+    "measure" : {
+      "value" : 100010.0,
+      "unit" : "ROWS"
+    },
     "activity" : [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
     "projectId" : 1,
     "query" : "select o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?",
@@ -28,7 +32,7 @@
     "suggestions" : [ {
       "id" : 2,
       "problemId" : 1,
-      "problemTitle" : "Full scan of owners by last_name",
+      "problemTitle" : "Search without an index: owners by last_name",
       "kind" : "CREATE_INDEX",
       "status" : "ACCEPTED",
       "title" : "Index on owners(last_name) for prefix search",
@@ -37,7 +41,7 @@
       "beforeMedianMs" : 97.4,
       "afterMedianMs" : 11.75,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2027-01-23T22:46:07.883686Z",
+      "lastTestedAt" : "2027-01-23T22:18:20.958930Z",
       "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
       "diff" : "+CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops);",
       "expectedEffect" : null,
@@ -46,19 +50,19 @@
       "history" : [ {
         "oldStatus" : null,
         "newStatus" : "UNVERIFIED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-23T22:18:20.958930Z",
         "changedBy" : "O. A.",
         "reason" : "test data"
       }, {
         "oldStatus" : "UNVERIFIED",
         "newStatus" : "VERIFIED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-23T22:18:20.958930Z",
         "changedBy" : "D. D.",
         "reason" : "test data"
       }, {
         "oldStatus" : "VERIFIED",
         "newStatus" : "ACCEPTED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-23T22:18:20.958930Z",
         "changedBy" : "T. L.",
         "reason" : "verdict improves, CI below 1"
       } ],
@@ -66,6 +70,7 @@
       "mergedIntoId" : null
     } ],
     "noSuggestionReason" : null,
-    "sameQuery" : [ ]
+    "sameQuery" : [ ],
+    "topQueries" : [ ]
   }
 }

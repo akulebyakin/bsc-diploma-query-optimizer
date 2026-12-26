@@ -17,6 +17,15 @@
   border-right: 1px solid var(--color-border-default);
 }
 
+/* A very short window (200 % zoom of a small screen): tighter, so that every section stays in sight. */
+@media (max-height: 30rem) {
+  .sidebar {
+    gap: var(--spacing-8);
+    padding-block: calc(var(--spacing-8) + env(safe-area-inset-top))
+      calc(var(--spacing-8) + env(safe-area-inset-bottom));
+  }
+}
+
 /* Only the sections scroll on short screens: a scrolling sidebar would clip the menus that open from it. The
    negative margin keeps the active item's indicator, which sits in the sidebar's padding, visible. */
 .sections {
@@ -148,6 +157,13 @@
   background: var(--color-action-primary);
   color: var(--color-text-on-action);
   font: var(--type-caption);
+}
+
+/* The catalogue of problem types belongs to no project (ADR 0084). */
+.apart {
+  margin-top: var(--spacing-8);
+  padding-top: var(--spacing-8);
+  border-top: 1px solid var(--color-border-default);
 }
 
 /* Rail: icons only, centred; labels stay in the accessibility tree. */

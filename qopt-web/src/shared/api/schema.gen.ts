@@ -784,8 +784,8 @@ export interface paths {
         put?: never;
         /**
          * Start a conversation about a project
-         * @description Starts an empty conversation of the caller about the project, optionally pinned to one of its problems; the
-         *     pinned problem stays the conversation's subject for its whole life. Conversations live in Redis for 24 hours
+         * @description Starts an empty conversation of the caller about the project, optionally pinned to one of its problems or to
+         *     a kind of problem (`problemType`); that stays the conversation's subject for its whole life. Conversations live in Redis for 24 hours
          *     after the last message and keep the last 20 messages (configurable). Only the caller can read or continue it.
          *     404 for an unknown project, for a problem of another project, and while the assistant is off.
          */
@@ -1039,6 +1039,27 @@ export interface paths {
          *     account can be changed. The roles of a deactivated account can be changed as well.
          */
         put: operations["setUserRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/problem-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the kinds of problems the platform can find
+         * @description The catalogue of everything the platform can find, grouped, whether or not a project has it (ADR 0084). A new
+         *     check appears here with the release that adds it. Open to guests.
+         */
+        get: operations["listProblemTypes"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1422,12 +1443,12 @@ export interface components {
              * Format: date-time
              * @description Start of the period; whole hour when hourly totals are read
              */
-            from: string;
+            startAt: string;
             /**
              * Format: date-time
              * @description End of the period, the server time of the answer
              */
-            to: string;
+            endAt: string;
             /**
              * Format: date-time
              * @description Start of the earliest request of the project, whatever the filters; null before the first
@@ -1454,7 +1475,7 @@ export interface components {
              * Format: date-time
              * @description Start of the step
              */
-            at: string;
+            startAt: string;
             /** @description Requests of the step */
             requests: number;
             /** @description Mean response time; null when none was measured */
@@ -1597,6 +1618,36 @@ export interface components {
          * @enum {string}
          */
         ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW";
+        /** @description One kind of problem the platform can find, described without a project */
+        ProblemTypeInfo: {
+            /** @description Code of the kind, as in `ProblemSummary.type` */
+            type: components["schemas"]["ProblemType"];
+            /** @description Name for people, e.g. "Full table scan" */
+            name: string;
+            /** @description Heading the kind stands under, e.g. "Too many rows read" */
+            group: string;
+            /** @description One sentence on what happens */
+            description: string;
+            /** @description Example before the fix */
+            now: components["schemas"]["ProblemTypeExample"];
+            /** @description The same example after the fix */
+            afterFix: components["schemas"]["ProblemTypeExample"];
+            /** @description The rule of the check with its default threshold */
+            foundWhen: string;
+            /** @description The typical fix in one sentence */
+            fix: string;
+            /** @description Short example of the fix; null when there is no typical one */
+            fixCode: string | null;
+            /** @description How the platform checks that the fix helped */
+            fixCheck: string;
+        };
+        /** @description One side of the example of a kind of problem, drawn as bars */
+        ProblemTypeExample: {
+            /** @description What the bars show, e.g. "11 queries" */
+            label: string;
+            /** @description Relative lengths, one bar per query, trip or read */
+            bars: number[];
+        };
         /**
          * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
          * @enum {string}
@@ -1619,7 +1670,7 @@ export interface components {
             type: components["schemas"]["ProblemType"];
             /** @description Detection status */
             status: components["schemas"]["ProblemStatus"];
-            /** @description Built by the server, e.g. "Repeated queries on pets" or "Full scan of owners by city" */
+            /** @description Built by the server, e.g. "Same query repeated: pets" or "Search without an index: owners by city" */
             title: string;
             /** @description Built by the server, e.g. "11 repeated queries per request" */
             summary: string;
@@ -1643,8 +1694,20 @@ export interface components {
              * @description Findings of one query at one endpoint with the same status share this id: that of the finding closest to the cause (ADR 0074). The own id for a finding that stands alone or leads
              */
             leadProblemId: number;
+            /** @description How large the problem is; absent when its type has no such number */
+            measure?: components["schemas"]["ProblemMeasure"];
             /** @description Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30 days for 7d and 30d; the last 24 hours in getProblem (ADR 0062) */
             activity: number[];
+        };
+        /** @description The one number that says how large a problem is in its latest detection (ADR 0081) */
+        ProblemMeasure: {
+            /** @description The number */
+            value: number;
+            /**
+             * @description QUERIES = median queries of one request (CHATTY_REQUEST); TIMES = largest number of executions of the statement in one request; ROWS = estimated rows read
+             * @enum {string}
+             */
+            unit: "QUERIES" | "TIMES" | "ROWS";
         };
         /** @description One page of problems with the state of the project's data */
         ProblemList: {
@@ -1682,6 +1745,8 @@ export interface components {
             noSuggestionReason?: string | null;
             /** @description The other findings of the same query, the likely cause first (ADR 0074) */
             sameQuery: components["schemas"]["RelatedProblem"][];
+            /** @description The most repeated queries of a CHATTY_REQUEST problem, most executions first, at most 5 (ADR 0081); empty for other types */
+            topQueries: components["schemas"]["TopQuery"][];
             /** @description Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint */
             trace?: components["schemas"]["TraceComparison"];
         };
@@ -1698,6 +1763,17 @@ export interface components {
             title: string;
             /** @description True for the finding closest to the cause */
             likelyCause: boolean;
+        };
+        /** @description One of the most repeated queries of a chatty request with its own finding and fix (ADR 0081) */
+        TopQuery: {
+            /** @description Average executions per request of the endpoint */
+            perRequest: number;
+            /** @description Normalized SQL; cut to 120 characters when the cut text fits several queries of the endpoint */
+            query: string;
+            /** @description Finding of this query in the same analysis; absent when it has none or the cut text fits several queries */
+            problem?: components["schemas"]["RelatedProblem"];
+            /** @description Best suggestion for this query that is not rejected: proven faster first, then not tested; absent when there is none */
+            suggestion?: components["schemas"]["SuggestionSummary"];
         };
         /** @description The problem's endpoint in the first analysis that found the problem and in the newest later analysis that saw the endpoint (ADR 0065) */
         TraceComparison: {
@@ -2515,13 +2591,15 @@ export interface components {
             /** @description Technical detail (HTTP status and error type of the provider), never the key */
             detail: string | null;
         };
-        /** @description A new conversation, optionally pinned to a problem of the project */
+        /** @description A new conversation, optionally pinned to a problem of the project or to a kind of problem, not to both */
         CreateConversationRequest: {
             /**
              * Format: int64
              * @description Problem the conversation is about; it must belong to the project
              */
             problemId?: number | null;
+            /** @description Kind of problem the conversation is about, without a found problem */
+            problemType?: components["schemas"]["ProblemType"] | null;
         };
         /** @description Typed `text` or a `template`, not both */
         SendMessageRequest: {
@@ -2530,11 +2608,12 @@ export interface components {
             /**
              * @description A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE` and
              *     `EXPLAIN_CHECK` (the other problem types, ADR 0050) need a conversation pinned to a problem,
-             *     `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`,
+             *     `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`; `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
+             *     `PROBLEM_TYPE_FIX` (ADR 0084) need a conversation about a kind of problem,
              *     `INTERPRET_VERIFICATION` needs `verificationId`
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
             /**
              * Format: int64
              * @description With `EXPLAIN_SUGGESTION`, the suggestion to explain
@@ -2576,6 +2655,8 @@ export interface components {
              * @description The pinned problem; null when none
              */
             problemId: number | null;
+            /** @description The kind of problem the conversation is about; null when none */
+            problemType: components["schemas"]["ProblemType"] | null;
             /**
              * Format: date-time
              * @description When the conversation was started
@@ -2631,7 +2712,7 @@ export interface components {
              * @description Questions only; the template the text was built from
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
         };
         /** @description Where an answer came from */
         AnswerSources: {
@@ -4510,6 +4591,30 @@ export interface operations {
             };
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProblemTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kinds of problems; the ones of a group stand together */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemTypeInfo"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
             500: components["responses"]["InternalError"];
         };
     };

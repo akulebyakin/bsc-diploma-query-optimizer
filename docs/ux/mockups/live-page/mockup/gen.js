@@ -1,5 +1,5 @@
 const fs=require('fs');const out=__dirname+'/';
-const sp=fs.readFileSync(__dirname+'/../../../../qopt-web/public/icons/sprite.svg','utf8').replace(/\n/g,'');
+const sp=fs.readFileSync(__dirname+'/../../../../../qopt-web/public/icons/sprite.svg','utf8').replace(/\n/g,'');
 const ic=(n,s=16,c='currentColor')=>{const m=sp.match(new RegExp('<symbol id="'+n+'"[^>]*>(.*?)</symbol>'));const inner=m[1].replace(/<(\w+)([^>]*)\/>/g,'<$1$2></$1>');
  return `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none">${inner}</svg>`};
 const mono="font-family: 'Geist Mono', ui-monospace, monospace";

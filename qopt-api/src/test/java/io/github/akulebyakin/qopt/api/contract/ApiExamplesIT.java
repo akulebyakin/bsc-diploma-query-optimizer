@@ -123,6 +123,8 @@ class ApiExamplesIT extends AbstractApiIT {
         capture("listRoles", "200", "200-roles", "The four roles; no sign-in needed", get("/api/v1/roles"));
         capture("listRoles", "406", "406-not-acceptable", "Accept asks for CSV",
                 get("/api/v1/roles").accept(MediaType.valueOf("text/csv")));
+        capture("listProblemTypes", "200", "200-problem-types", "Everything the platform can find; no sign-in needed",
+                get("/api/v1/problem-types"));
     }
 
     @Test

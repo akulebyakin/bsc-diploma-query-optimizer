@@ -49,7 +49,7 @@ const background: Record<string, MockTimes> = {
   },
 };
 
-/** Request times of Spring PetClinic: the numbers of the approved mockup (docs/ux/live-page). */
+/** Request times of Spring PetClinic: the numbers of the approved mockup (docs/ux/mockups/live-page). */
 const petclinic: Record<string, MockTimes> = {
   'GET /owners': {
     requests: 48_210,
@@ -213,8 +213,8 @@ export function analyticsOf(
   const application = mean((e) => (e.meanResponseMs ?? e.meanDatabaseMs) - e.meanDatabaseMs);
   const known = requests > 0;
   return {
-    from: new Date(from).toISOString(),
-    to: new Date(to).toISOString(),
+    startAt: new Date(from).toISOString(),
+    endAt: new Date(to).toISOString(),
     firstRequestAt: received ? project.firstQueryAt : null,
     requests,
     measuredRequests,
@@ -223,7 +223,7 @@ export function analyticsOf(
     stepSeconds,
     series: known
       ? SHAPE.map((s, i) => ({
-          at: new Date(from + i * stepSeconds * 1000).toISOString(),
+          startAt: new Date(from + i * stepSeconds * 1000).toISOString(),
           requests: Math.max(1, Math.round(requests / SHAPE.length)),
           meanResponseMs: measuredRequests > 0 ? round(database * s + application) : null,
           meanDatabaseMs: round(database * s),

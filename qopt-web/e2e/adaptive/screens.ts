@@ -26,7 +26,7 @@ export const screens: Screen[] = [
     name: 'SCR-06 Problem details',
     account: 'developer',
     path: '/projects/1/problems/101',
-    ready: 'Visits loaded one pet at a time',
+    ready: 'The same query runs 14 times in one request',
   },
   {
     id: 'scr-07',
@@ -63,6 +63,13 @@ export const screens: Screen[] = [
     account: 'developer',
     path: '/projects/1/live',
     ready: 'Live',
+  },
+  {
+    id: 'scr-18',
+    name: 'SCR-18 Problem types',
+    account: 'developer',
+    path: '/problem-types/N_PLUS_ONE',
+    ready: 'Repeated queries (N+1)',
   },
   {
     id: 'scr-16',

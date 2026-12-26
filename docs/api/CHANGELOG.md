@@ -29,12 +29,20 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `EndpointAnalyticsPoint`, `EndpointTimes`, `EndpointProblem`, `EndpointSuggestion`): request times per endpoint for a
   period from 5 minutes to all time, with the endpoint's problems and suggestions; `LiveIngest.requestsPerSecond`
   (ADR 0076). Additive.
+- `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the
+  catalogue of everything the platform can find (ADR 0084). `CreateConversationRequest.problemType`,
+  `AssistantConversation.problemType` and the templates `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
+  `PROBLEM_TYPE_FIX` let the assistant explain a kind of problem. Additive.
 - Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
   `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
   `ProjectSummary.canManage`.
 - System test of 2026-12-25 (ADR 0074): `ProblemSummary.leadProblemId`, `ProblemDetail.sameQuery` (schema
   `RelatedProblem`), `SnapshotList.files`, and in the conditions of a result `requestsPerRun`, `copyVersion`,
   `serverVersion`, `emptyQueryMs` and `notes`. Additive.
+- Repeated queries of a chatty request (ADR 0081): `ProblemDetail.topQueries` (schema `TopQuery`) links each of them
+  to its own finding and best suggestion, and `ProblemSummary.measure` (schema `ProblemMeasure`) holds the one number
+  that says how large a problem is. Additive. The titles of three types are plainer: "Same query repeated: visits",
+  "Search without an index: owners by city", "Too many queries per request".
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
   project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent

@@ -81,7 +81,7 @@ public class AssistantController {
     public ResponseEntity<AssistantConversation> createConversation(@PathVariable long projectId,
             @Valid @RequestBody CreateConversationRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(AssistantMapper.conversation(
-                conversations.create(projectId, request.problemId())));
+                conversations.create(projectId, request.problemId(), request.problemType())));
     }
 
     @Operation(operationId = "getConversation", summary = "A conversation with its last messages")

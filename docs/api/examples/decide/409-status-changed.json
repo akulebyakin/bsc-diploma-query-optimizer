@@ -6,9 +6,9 @@
     "status" : 409,
     "title" : "Conflict",
     "code" : "DECISION_CONFLICT",
-    "reference" : "111F-9901",
-    "decidedAt" : "2027-01-23T22:46:07.883686Z",
+    "reference" : "564A-BB67",
     "currentStatus" : "REJECTED",
-    "decidedBy" : "D. D."
+    "decidedBy" : "D. D.",
+    "decidedAt" : "2026-11-27T18:25:23.461083Z"
   }
 }

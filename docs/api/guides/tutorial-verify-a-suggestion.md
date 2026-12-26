@@ -145,7 +145,7 @@ On the demo data ([example](../examples/listProblems/200-last-7-days.json)), the
 takes 89 % of the database time of its endpoint:
 
 ```json
-{ "id": 3, "type": "N_PLUS_ONE", "title": "Repeated queries on visits",
+{ "id": 3, "type": "N_PLUS_ONE", "title": "Same query repeated: visits",
   "endpoint": "GET /owners/{ownerId}", "shareOfTime": 0.8913 }
 ```
 

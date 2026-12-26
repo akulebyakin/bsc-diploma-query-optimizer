@@ -2316,9 +2316,27 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
 
+## 2026-12-25 - coding role (catalogue of problem types)
+- Done: page "Problem types" (SCR-18, ADR 0084) with everything the platform can find, open to guests; `GET /problem-types`
+  from one file next to the checks, so a check without its card does not build; "New" mark, counts of the project, link to its
+  problems. The assistant explains a type (3 templates, conversation about a `problemType`).
+- Files: `qopt-service-commons/.../problem-types.json`, `qopt-api/.../problemtype/`, `qopt-web/src/pages/problem-types/`,
+  `docs/ux/mockups/problem-types/`, `docs/decisions/0084-problem-types-catalogue.md`.
+- Next: common release with the other pages of this day.
+- Open questions: none.
+
+## 2026-12-25 - front-end and API role (readable problem details)
+- Done: a problem opens as a wide panel beside a short list, with a headline in words, one picture of how bad it is, the
+  fixes beside their queries and "Ask AI" (ADR 0081). API: `topQueries`, `measure`, plainer titles; no migration. The
+  old "Explain with AI assistant" button and the inline chat are removed. Approved mockups are in the repository.
+- Files: `qopt-web/src/{pages/problems,widgets/problem-details,widgets/problems-table}`, `qopt-api/.../problem/`,
+  `docs/api/`, `docs/ux/mockups/problem-card/`, `docs/decisions/0081-*.md`.
+- Next: Figma frames of SCR-05 and SCR-06, PDF of the specification.
+- Open questions: none.
+
 ## 2026-12-25 - coding role (Live page: response times per endpoint)
 - Done: page Live (SCR-15) as in the approved mockup: average response and its database share, slowest and fastest
   endpoint, all endpoints for 5 minutes to all time, application or tests, links to problems and suggestions. The
   collector measures each request; hourly totals keep "all time" fast. ADR 0076, migration V34, `getEndpointAnalytics`.
-- Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/live-page/`.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/mockups/live-page/`.
 - Next: deploy the platform first, then the applications with the new collector.

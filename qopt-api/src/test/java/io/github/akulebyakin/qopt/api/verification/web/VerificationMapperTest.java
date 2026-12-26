@@ -59,7 +59,7 @@ class VerificationMapperTest {
 
     @Test
     void theResultCarriesTheSuggestionAndTheEvidence() {
-        SuggestionView suggestion = new SuggestionView(3, 2, "Full scan of owners",
+        SuggestionView suggestion = new SuggestionView(3, 2, "Search without an index: owners",
                 RecommendationKind.CREATE_INDEX, RecommendationStatus.VERIFIED, "Index", VerdictCode.IMPROVES, 10.0,
                 7L, T, "CREATE INDEX ...", false, null, List.of(new StatusChangeView(RecommendationStatus.UNVERIFIED,
                 RecommendationStatus.VERIFIED, T, null, null)), List.of(2L, 5L), null);

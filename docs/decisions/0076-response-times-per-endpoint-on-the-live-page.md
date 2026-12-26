@@ -27,7 +27,7 @@ time, nothing about requests without SQL, nothing about tests. The Live ingest c
   Requests stored before keep their database time and have no response time.
 - API: `getEndpointAnalytics`. Up to 24 hours it reads the requests, longer periods the hourly totals.
 - Web: page **Live** (SCR-15), opened by the connection state in the project switcher and on Problems. It replaces the
-  Live ingest card. Mockup and comparison: [`docs/ux/live-page`](../ux/live-page/README.md).
+  Live ingest card. Mockup and comparison: [`docs/ux/mockups/live-page`](../ux/mockups/live-page/README.md).
 
 ## Consequences
 - Update the platform before the applications: an older ingest answers 400 to the new fields.

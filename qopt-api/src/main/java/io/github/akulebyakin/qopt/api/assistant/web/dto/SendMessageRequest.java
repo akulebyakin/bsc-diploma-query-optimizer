@@ -10,7 +10,8 @@ import jakarta.validation.constraints.Pattern;
 public record SendMessageRequest(
         String text,
         @Schema(allowableValues = {"EXPLAIN_FULL_SCAN", "EXPLAIN_N_PLUS_ONE", "EXPLAIN_CHECK",
-                "EXPLAIN_SUGGESTION", "INTERPRET_VERIFICATION"})
+                "EXPLAIN_SUGGESTION", "EXPLAIN_PROBLEM_TYPE", "PROBLEM_TYPE_EXAMPLE", "PROBLEM_TYPE_FIX",
+                "INTERPRET_VERIFICATION"})
         PromptLibrary.Template template,
         @Schema(format = "int64", minimum = "1") @Min(1) Long suggestionId,
         @Schema(format = "int64", minimum = "1") @Min(1) Long verificationId,

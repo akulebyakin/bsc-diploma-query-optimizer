@@ -28,6 +28,7 @@ import type {
   CreateScenarioRequest,
   ScenarioVersion,
   Suggestion,
+  TopQuery,
   SuggestionSummary,
   User,
   UserPatch,
@@ -49,6 +50,7 @@ import {
   type MockVerification,
 } from './data';
 import { analyticsOf, isKind, isPeriod, isSource } from './analytics';
+import problemTypes from './problem-types.json';
 import { db, nextId, SESSION_KEY } from './db';
 
 /** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
@@ -826,6 +828,8 @@ export const handlers = [
   }),
 
   // ---- problems ----
+  // The catalogue of problem types is open to guests (ADR 0084); problem-types.json is the file of the server.
+  http.get(api('/problem-types'), () => HttpResponse.json(problemTypes)),
   http.get(api('/projects/:projectId/problems'), async ({ params, request }) => {
     await latency();
     const g = requireUser();
@@ -849,6 +853,7 @@ export const handlers = [
           title,
           summary,
           endpoint,
+          measure,
           placeInCode,
           calls,
           shareOfTime,
@@ -861,6 +866,7 @@ export const handlers = [
           title,
           summary,
           endpoint,
+          measure,
           placeInCode,
           calls,
           shareOfTime,
@@ -894,8 +900,21 @@ export const handlers = [
       .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
       .map((s) => toSuggestion(s.id))
       .filter((s): s is Suggestion => Boolean(s));
+    const topQueries = (p.topQueries ?? []).map(
+      ({ perRequest, query, problemId, suggestionId }): TopQuery => {
+        const own = db.problems.find((x) => x.id === problemId);
+        const fix = suggestionId === undefined ? undefined : toSuggestion(suggestionId);
+        return {
+          perRequest,
+          query,
+          ...(own ? { problem: { id: own.id, type: own.type, title: own.title, likelyCause: false } } : {}),
+          ...(fix ? { suggestion: toSummary(fix) } : {}),
+        };
+      },
+    );
     const detail: ProblemDetail = {
       ...p,
+      topQueries,
       facts: p.facts ?? [],
       leadProblemId: p.id,
       sameQuery: [],

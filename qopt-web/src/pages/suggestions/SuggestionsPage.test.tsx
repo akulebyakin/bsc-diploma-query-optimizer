@@ -85,7 +85,7 @@ describe('SuggestionsPage (SCR-10, SC3.1)', () => {
       '/projects/1/problems/105',
     );
     const row = screen.getByRole('link', { name: 'Load visits in batches' }).closest('tr')!;
-    await user.click(within(row).getByText('Visits loaded one pet at a time'));
+    await user.click(within(row).getByText('Same query repeated: visits'));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Load visits in batches' }),
     ).toBeInTheDocument();

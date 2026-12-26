@@ -15,8 +15,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @Schema(name = "EndpointAnalytics")
 public record EndpointAnalyticsResponse(
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime from,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime to,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime startAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime endAt,
         @Schema(types = {"string", "null"}, format = "date-time") OffsetDateTime firstRequestAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long measuredRequests,
@@ -29,7 +29,7 @@ public record EndpointAnalyticsResponse(
     /** Schema {@code EndpointAnalyticsPoint}: requests that started in one step of the series. */
     @Schema(name = "EndpointAnalyticsPoint")
     public record Point(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime at,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime startAt,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
             @Schema(types = {"number", "null"}) Double meanResponseMs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double meanDatabaseMs) {

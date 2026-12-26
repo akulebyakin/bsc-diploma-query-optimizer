@@ -506,7 +506,7 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.suggestion.status").value("VERIFIED"))
                 .andExpect(jsonPath("$.suggestion.kind").value("CREATE_INDEX"))
                 // the same title as the suggestion and problem pages give this problem (ProblemTexts)
-                .andExpect(jsonPath("$.suggestion.problemTitle").value("Full scan of owners"))
+                .andExpect(jsonPath("$.suggestion.problemTitle").value("Search without an index: owners"))
                 .andExpect(jsonPath("$.suggestion.change")
                         .value("CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name)"))
                 .andExpect(jsonPath("$.suggestion.changesData").value(false))

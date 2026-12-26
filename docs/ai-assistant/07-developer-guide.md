@@ -13,7 +13,7 @@
 | `.../assistant/service/UsageLimits`, `AssistantMetrics` | rate limit and budget; meters |
 | `.../assistant/persistence/` | `ConversationStore`, `UsageCounters` (Redis) |
 | `qopt-api/src/test/.../assistant/` | `ScriptedLlmClient`, `ScriptedModels` (test double), unit tests, `AssistantApiIT`, `PromptDocumentationTest` |
-| `qopt-web/src/features/ask-assistant/` | hooks, `AskAssistantButton`, `AssistantPanel`, messages; tests |
+| `qopt-web/src/features/ask-assistant/` | hooks, `AskAiButton`, `AssistantPanel`, messages; tests |
 | `qopt-web/e2e/assistant.spec.ts` | static demo + stubbed chat flow, axe |
 
 ## Run the tests
@@ -44,7 +44,7 @@ contains a canned answer. `ScriptedModels` replaces the `ModelRouter` bean in `A
    QOPT_ASSISTANT_REASONING_EFFORT=low
    ```
    and optionally the `QOPT_ASSISTANT_FALLBACK_*` variables ([deployment.md](deployment.md)).
-3. Open a problem in the SPA and click **Explain with AI assistant**.
+3. Open a problem in the SPA and click **Ask AI**.
 
 Start-up fails when the assistant is on but the primary model is not configured. The key is masked in
 `AssistantProperties.toString()` and never logged.

@@ -5,7 +5,7 @@ export const problemTypes: Record<
   ProblemType,
   { label: string; long: string; tone: ChipTone; icon: IconName }
 > = {
-  N_PLUS_ONE: { label: 'N+1', long: 'Repeated queries (N+1)', tone: 'nplusone', icon: 'repeat' },
+  N_PLUS_ONE: { label: 'Repeated query', long: 'Repeated queries (N+1)', tone: 'nplusone', icon: 'repeat' },
   FULL_SCAN: { label: 'Full table scan', long: 'Full table scan', tone: 'fullscan', icon: 'table' },
   REPEATED_QUERY: { label: 'Same query again', long: 'Same query repeated', tone: 'nplusone', icon: 'copy' },
   CHATTY_REQUEST: {

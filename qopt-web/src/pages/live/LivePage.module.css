@@ -1,4 +1,4 @@
-/* Live page (ADR 0076), sizes of the approved mockup in docs/ux/live-page. */
+/* Live page (ADR 0076), sizes of the approved mockup in docs/ux/mockups/live-page. */
 .tiles {
   display: flex;
   flex-wrap: wrap;
@@ -57,6 +57,7 @@ a.tile:hover {
 }
 
 .value {
+  align-self: flex-start;
   font: 600 1.75rem/2.25rem var(--font-sans);
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -187,6 +188,7 @@ a.tile:hover {
 .search input {
   flex: 1;
   align-self: stretch;
+  min-height: var(--size-target-min);
   min-width: 0;
   border: 0;
   background: transparent;
@@ -292,14 +294,19 @@ a.tile:hover {
   background: color-mix(in srgb, var(--color-action-primary) 9%, var(--color-bg-surface));
 }
 
+.table th button {
+  min-width: var(--size-target-min);
+}
+
 /* Only the sorted column shows an arrow. */
 .table th[aria-sort='none'] svg {
   display: none;
 }
 
 .table .name {
-  display: inline-block;
-  padding: var(--spacing-4) 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
   text-decoration: none;
 }
 
@@ -589,6 +596,11 @@ a.tile:hover {
     min-height: var(--size-target-min);
   }
 
+  .table tbody th,
+  .table tbody td {
+    padding-block: var(--spacing-8);
+  }
+
   .list li {
     gap: 0;
     padding: var(--spacing-4) 0;
@@ -608,6 +620,7 @@ a.tile:hover {
   }
 
   .tileLabel button {
-    margin: calc((1.5rem - var(--size-target-min)) / 2);
+    margin: calc(1.75rem - var(--size-target-min)) -0.625rem calc(-1 * var(--spacing-4));
+    padding: 0.75rem 0 0;
   }
 }

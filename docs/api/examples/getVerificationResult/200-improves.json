@@ -7,9 +7,9 @@
       "suggestionTitle" : "Index on owners(last_name) for prefix search",
       "problemId" : 1,
       "status" : "DONE",
-      "requestedAt" : "2026-12-20T11:15:38.819666Z",
-      "startedAt" : "2026-12-20T11:15:43.819666Z",
-      "finishedAt" : "2027-01-24T00:31:14.717104Z",
+      "requestedAt" : "2026-12-20T10:09:12.201219Z",
+      "startedAt" : "2026-12-20T10:09:17.201219Z",
+      "finishedAt" : "2027-01-23T22:18:20.958930Z",
       "requestedBy" : "D. D.",
       "repetitions" : 10,
       "queuePosition" : null,
@@ -22,14 +22,14 @@
     "suggestion" : {
       "id" : 2,
       "problemId" : 1,
-      "problemTitle" : "Full scan of owners by last_name",
+      "problemTitle" : "Search without an index: owners by last_name",
       "kind" : "CREATE_INDEX",
       "status" : "ACCEPTED",
       "title" : "Index on owners(last_name) for prefix search",
       "verdict" : "IMPROVES",
       "speedup" : 8.123476848090982,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2027-01-24T00:31:14.717104Z",
+      "lastTestedAt" : "2027-01-23T22:18:20.958930Z",
       "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
       "diff" : null,
       "expectedEffect" : null,
@@ -38,19 +38,19 @@
       "history" : [ {
         "oldStatus" : null,
         "newStatus" : "UNVERIFIED",
-        "changedAt" : "2027-01-24T00:31:14.717104Z",
+        "changedAt" : "2027-01-23T22:18:20.958930Z",
         "changedBy" : "O. A.",
         "reason" : "test data"
       }, {
         "oldStatus" : "UNVERIFIED",
         "newStatus" : "VERIFIED",
-        "changedAt" : "2027-01-24T00:31:14.717104Z",
+        "changedAt" : "2027-01-23T22:18:20.958930Z",
         "changedBy" : "D. D.",
         "reason" : "test data"
       }, {
         "oldStatus" : "VERIFIED",
         "newStatus" : "ACCEPTED",
-        "changedAt" : "2027-01-24T00:31:14.717104Z",
+        "changedAt" : "2027-01-23T22:18:20.958930Z",
         "changedBy" : "T. L.",
         "reason" : "verdict improves, CI below 1"
       } ],
@@ -201,12 +201,6 @@
       "serverVersion" : null,
       "emptyQueryMs" : null,
       "notes" : [ ]
-    },
-    "saving" : {
-      "endpoint" : "GET /owners",
-      "unit" : "request",
-      "savedMs" : 8.549775,
-      "databaseMs" : 20.502125
     }
   }
 }

@@ -104,12 +104,12 @@ export interface ChartPoint {
 
 /** Points of the series on the time axis; steps without requests are bridged by the line. */
 export function chartPoints(
-  a: Pick<EndpointAnalytics, 'from' | 'to' | 'stepSeconds' | 'series'>,
+  a: Pick<EndpointAnalytics, 'startAt' | 'endAt' | 'stepSeconds' | 'series'>,
 ): ChartPoint[] {
-  const start = Date.parse(a.from);
-  const steps = Math.max(1, Math.ceil((Date.parse(a.to) - start) / (a.stepSeconds * 1000)));
+  const start = Date.parse(a.startAt);
+  const steps = Math.max(1, Math.ceil((Date.parse(a.endAt) - start) / (a.stepSeconds * 1000)));
   return a.series.map((point) => {
-    const step = Math.round((Date.parse(point.at) - start) / (a.stepSeconds * 1000));
+    const step = Math.round((Date.parse(point.startAt) - start) / (a.stepSeconds * 1000));
     return {
       x: steps === 1 ? 0 : Math.min(1, step / (steps - 1)),
       point,
