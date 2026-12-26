@@ -135,3 +135,13 @@ GRANT UPDATE (revoked_at, last_used_at) ON agent_key TO svc_api;
 
 -- members of a project, added and removed by the API (V33, ADR 0073)
 GRANT SELECT, INSERT, DELETE ON project_member TO svc_api;
+
+-- request times per endpoint (V34, ADR 0076)
+GRANT SELECT, INSERT, UPDATE (database_ns, statement_count) ON request_event TO svc_ingest;
+GRANT SELECT, INSERT, UPDATE (requests, duration_ns, database_ns, statement_count, min_duration_ns, max_duration_ns)
+    ON endpoint_hourly TO svc_ingest;
+GRANT EXECUTE ON FUNCTION duration_bucket(bigint) TO svc_ingest, svc_api;
+GRANT SELECT ON request_event, endpoint_hourly TO svc_api;
+
+-- a deleted database copy keeps its row for the results (V37, ADR 0078)
+GRANT UPDATE (file_deleted_at) ON database_snapshot TO svc_api;

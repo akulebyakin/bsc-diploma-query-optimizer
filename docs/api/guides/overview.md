@@ -59,7 +59,7 @@ flowchart TB
   ING --> K
   WRK <--> K
   WRK -- Docker socket --> RC[Replay containers<br/>PostgreSQL with the database copy]
-  WRK -- reads --> SF[/Snapshot folder<br/>pg_dump files/]
+  WRK -- reads --> SF[/Database copies<br/>uploads and server folder/]
   API -- reads headers --> SF
   API --> KC[Keycloak]
   MIG[qopt-migrate<br/>Flyway job, runs first] --> PG

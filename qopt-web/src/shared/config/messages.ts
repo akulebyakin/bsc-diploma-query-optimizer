@@ -18,8 +18,7 @@ export const V = {
   V13: "Enter the user's full name.",
   V14: 'Select at least one role.',
   V15: 'Use at least 7 characters with a Latin letter and a symbol.',
-  V16: (name: string) =>
-    `There is no file named ${name} in the folder for database copies. Copy the file there first.`,
+  V16: (name: string) => `${name} is no longer in the server folder.`,
   V17: 'No active account has this e-mail address. The person must sign up first.',
 } as const;
 
@@ -29,7 +28,7 @@ export const ERR = {
   ERR03: (name: string) => `A project named "${name}" already exists. Choose another name.`,
   ERR04: 'Could not copy automatically. Select the key and press Ctrl+C (Cmd+C on Mac).',
   ERR05:
-    'This project has no database copy, so the suggestion cannot be tested. Ask a DBA to add one in Project settings > Database copies.',
+    'This project has no database copy, so the suggestion cannot be tested. Ask an administrator or a DBA to add one in Project settings > Database copies.',
   ERR06: 'This suggestion is already being verified.',
   ERR07: 'No recorded requests contain this query in the selected period. Choose a longer period.',
   ERR08: 'You do not have permission to start a verification. Ask an administrator for the Developer role.',
@@ -39,14 +38,17 @@ export const ERR = {
   ERR11: (noun: string) => `Could not load the ${noun}. Check your connection and try again.`,
   ERR12: (reason: string) => `The verification did not start: ${reason}.`,
   ERR13: 'Connection to the platform lost. We will keep trying; your input is kept.',
-  ERR14: (name: string, date: string) => `This file is already registered as ${name} on ${date}.`,
-  ERR15: (version: string, list: string) =>
-    `This copy was made with PostgreSQL ${version}, which the platform cannot restore. Supported versions: ${list}.`,
+  ERR14: 'This project already has this copy.',
+  ERR15: 'The platform cannot restore a copy of this PostgreSQL version. Supported: 9.2 to 18.',
   ERR16: 'A user with this e-mail address already exists.',
   ERR17: 'You do not have permission to open this page. Ask an administrator if you need access.',
   ERR18: 'This page does not exist or was removed.',
   ERR19: (reference: string) =>
     `Something went wrong on our side. Try again in a minute. If it happens again, give your administrator this reference: ${reference}.`,
+  ERR20: 'The server has not enough free space for this file.',
+  ERR21: 'A verification uses this copy. Delete it when the verification has ended.',
+  /** Title of the alert about a file over the limit of an upload (SCR-12). */
+  ERR22: (name: string, size: string, limit: string) => `${name} is ${size}, the limit is ${limit}`,
   /**
    * 409 VERIFICATION_NOT_CANCELLABLE: the job started between showing the button and the click (ADR 0021 allows
    * cancelling queued jobs only). Not in the UX specification yet.
@@ -57,7 +59,7 @@ export const ERR = {
 export const I = {
   I01: 'Signed out',
   I02: 'Session expired',
-  I03: 'Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies.',
+  I03: 'Full table scans are not checked because this project has no database copy. An administrator or a DBA can add one in Project settings > Database copies.',
   I04: 'No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector.',
   I05: (reason: string) => `This fix cannot be tested automatically: ${reason.trim().replace(/\.+$/, '')}.`,
   /** Next to a disabled "Verify" (issues 6 and 16 of the system test). */
@@ -70,7 +72,9 @@ export const I = {
   /** SCR-13 "Change roles" (ADR 0038). */
   I13: 'Your own account keeps the role Administrator.',
   I14: 'The user is signed out and signs in again with the new roles.',
-  I10: 'Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR.',
+  I10: 'Adding database copies is off on this platform: set QOPT_SNAPSHOT_UPLOAD_DIR or QOPT_SNAPSHOT_DIR.',
+  /** SCR-12: the server folder works, uploads do not (ADR 0078). */
+  I20: 'Upload is not available on this server yet.',
   /** A duplicate index suggestion merged into another one by migration V20 (ADR 0034). */
   I12: 'This suggestion was merged into another suggestion with the same index. Verify and decide that one.',
   /** Watch class, under 320 px (ADR 0014): a read-only status view. */
@@ -86,6 +90,8 @@ export const S = {
   S05: 'Suggestion rejected. The reason is saved in the history.',
   S06: 'Member added.',
   S07: 'Member removed.',
+  S08: 'Copy added. Suggestions can be verified now.',
+  S09: 'Copy deleted.',
 } as const;
 
 export const E = {
@@ -95,7 +101,7 @@ export const E = {
   E05: 'No problems found in the queries of the selected period.',
   E06: 'No suggestions yet. Suggestions appear when problems are found.',
   E07: 'No verifications yet. Start one from a suggestion.',
-  E08: 'No database copies. Suggestions cannot be tested without one.',
+  E08: 'No database copy',
   E09: 'No members yet.',
 } as const;
 
@@ -132,13 +138,19 @@ export const C = {
   },
 } as const;
 
-/** Live ingest card on SCR-04 (I-15 to I-17 of the UX specification; docs/realtime/README.md). */
+/** Live page (I-15 to I-17 of the UX specification; ADR 0076). */
 export const L = {
-  NOTE: 'Counts and statement times of received statements, updated as batches arrive. Problems and suggestions come from the analysis, which runs at most every 5 minutes.',
-  ENDPOINTS_TITLE: 'Slowest endpoints, last 5 minutes',
-  ENDPOINTS_HINT:
-    'Execution time of one SQL statement, as measured in the application. At most five endpoints, highest p95 first.',
-  ENDPOINTS_EMPTY: 'No statements from an endpoint in the last 5 minutes.',
+  AVERAGE: (measured: boolean) => (measured ? 'Average response' : 'Average DB time'),
+  AVERAGE_HINT: (measured: boolean) =>
+    measured
+      ? 'Mean time of a request, from its arrival to the response. Includes all endpoints of the period.'
+      : 'Mean time a request spends in the database. A newer collector also measures the whole response.',
+  PARTLY_MEASURED: (measured: string, all: string) =>
+    `Measured for ${measured} of ${all} requests; for the others only the database time is known.`,
+  EMPTY_TITLE: 'No requests yet',
+  EMPTY_TEXT: 'Start the application or its tests with the collector.',
+  NO_REQUESTS: 'No requests in this period.',
+  NO_MATCH: 'No endpoint matches.',
   UNAVAILABLE_TITLE: 'Live data is unavailable.',
   UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,
   UNAVAILABLE_NO_DATA: 'Reconnecting automatically.',

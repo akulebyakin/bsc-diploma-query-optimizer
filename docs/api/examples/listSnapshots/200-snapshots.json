@@ -1,5 +1,5 @@
 {
-  "summary" : "One registered database copy",
+  "summary" : "One registered database copy, as a DBA sees it",
   "value" : {
     "items" : [ {
       "id" : 1,
@@ -7,9 +7,18 @@
       "serverVersion" : "18.0",
       "sizeBytes" : 52428800,
       "registeredAt" : "2027-01-03T17:34:01.326404Z",
-      "registeredBy" : "D. B."
+      "registeredBy" : "D. B.",
+      "uploaded" : false
     } ],
     "folderConfigured" : true,
-    "files" : [ ]
+    "files" : [ ],
+    "folder" : {
+      "path" : "/srv/qopt/snapshots",
+      "files" : [ ]
+    },
+    "upload" : {
+      "maxBytes" : 2147483648,
+      "partBytes" : 8388608
+    }
   }
 }

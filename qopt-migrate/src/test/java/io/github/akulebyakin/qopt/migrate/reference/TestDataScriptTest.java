@@ -37,4 +37,13 @@ class TestDataScriptTest {
         assertThat(documented).hasSizeGreaterThan(50);
         assertThat(migrated).isEqualTo(documented);
     }
+
+    @Test
+    void requestTimesMigrationHoldsTheDocumentedScript() throws IOException {
+        assertThat(ReferenceDataScriptTest.statements(
+                Path.of("src", "main", "resources", "db", "testdata", "R__test_data_requests.sql")))
+                .isNotEmpty()
+                .isEqualTo(ReferenceDataScriptTest.statements(
+                        Path.of("..", "docs", "database", "sql", "22_test_data_requests.sql")));
+    }
 }

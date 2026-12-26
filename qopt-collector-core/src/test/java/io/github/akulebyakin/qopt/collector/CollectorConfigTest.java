@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.collector;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,14 @@ class CollectorConfigTest {
         assertThat(config("http://localhost:8080", "t").sendsTokenInClear()).isFalse();
         assertThat(config("http://127.0.0.1:8080", "t").sendsTokenInClear()).isFalse();
         assertThat(config("http://[::1]:8080", "t").sendsTokenInClear()).isFalse();
+    }
+
+    @Test
+    void recognisesATestFrameworkOnTheCallStack() {
+        assertThat(config("https://platform.example", "t").source()).isEqualTo(TrafficSource.TESTS);
+        assertThat(CollectorConfig.detectSource(new StackTraceElement[] {
+            new StackTraceElement("org.springframework.boot.SpringApplication", "run", null, 1),
+            new StackTraceElement("com.example.Application", "main", null, 1)})).isEqualTo(TrafficSource.APPLICATION);
     }
 
     @Test

@@ -115,6 +115,18 @@ public final class WorkloadFixtures {
                 sha256(fileName + RANDOM.nextLong()));
     }
 
+    /** A snapshot that was uploaded through the site and stored under {@code storedName} (ADR 0078). */
+    public long uploadedSnapshot(long projectId, String fileName, String storedName) {
+        long id = snapshot(projectId, fileName);
+        admin.update("UPDATE database_snapshot SET stored_name = ? WHERE id = ?", storedName, id);
+        return id;
+    }
+
+    /** Marks a snapshot as deleted, as the API does. */
+    public void deleteSnapshot(long id) {
+        admin.update("UPDATE database_snapshot SET file_deleted_at = now() WHERE id = ?", id);
+    }
+
     /**
      * A full-scan problem of the recorded statement {@code sql} with one recommendation of the given kind (and, for an
      * index, its DDL); returns the recommendation id.

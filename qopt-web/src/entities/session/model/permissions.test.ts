@@ -48,7 +48,7 @@ describe('can (UX spec 3.3)', () => {
 
   it('allows adding database copies only to a DBA', () => {
     expect(can(user('DBA'), 'addSnapshot')).toBe(true);
-    expect(can(user('ADMINISTRATOR'), 'addSnapshot')).toBe(false);
+    expect(can(user('ADMINISTRATOR'), 'addSnapshot')).toBe(true);
   });
 
   it('lets a tech lead cancel any verification and others only their own', () => {

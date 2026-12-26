@@ -58,6 +58,27 @@ export const screens: Screen[] = [
     ready: 'Project settings',
   },
   {
+    id: 'scr-12',
+    name: 'SCR-12 Database copies',
+    account: 'dba',
+    path: '/projects/2/settings/database-copies',
+    ready: 'Drop a database copy here',
+  },
+  {
+    id: 'scr-12-list',
+    name: 'SCR-12 Database copies, list',
+    account: 'dba',
+    path: '/projects/1/settings/database-copies',
+    ready: 'Project settings',
+  },
+  {
+    id: 'scr-15',
+    name: 'SCR-15 Live',
+    account: 'developer',
+    path: '/projects/1/live',
+    ready: 'Live',
+  },
+  {
     id: 'scr-18',
     name: 'SCR-18 Problem types',
     account: 'developer',

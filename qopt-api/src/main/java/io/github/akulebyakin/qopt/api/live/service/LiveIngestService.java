@@ -54,7 +54,8 @@ public class LiveIngestService {
         Totals totals = reads.totals(projectId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "no project " + projectId));
         Instant now = clock.instant();
-        return snapshot(projectId, totals, counts(projectId, now), endpoints(projectId, now), now, null);
+        return snapshot(projectId, totals, counts(projectId, now), endpoints(projectId, now),
+                requests(projectId, now), now, null);
     }
 
     /**
@@ -75,7 +76,7 @@ public class LiveIngestService {
         Instant now = clock.instant();
         window.record(projectId, batch, now);
         LiveSnapshot snapshot = snapshot(projectId, totals, window.counts(projectId, now), endpoints(projectId, now),
-                now, batch.id());
+                requests(projectId, now), now, batch.id());
         fanOut.publish(snapshot);
         metrics.event(LiveMetrics.Result.PUBLISHED);
         metrics.publishDelay(Duration.between(batch.receivedAt(), now));
@@ -103,10 +104,14 @@ public class LiveIngestService {
                 .toList();
     }
 
+    private long requests(long projectId, Instant now) {
+        return reads.requestsSince(projectId, now.minus(Duration.ofMinutes(1)));
+    }
+
     private static LiveSnapshot snapshot(long projectId, Totals totals, Counts counts, List<EndpointTime> endpoints,
-            Instant now, Long causeBatchId) {
+            long lastMinuteRequests, Instant now, Long causeBatchId) {
         return new LiveSnapshot(projectId, now, totals.statements(), totals.batches(), totals.endpoints(),
                 totals.lastReceivedAt(), causeBatchId != null ? causeBatchId : counts.newestBatchId(),
-                counts.lastMinute(), counts.lastFiveMinutes(), endpoints);
+                counts.lastMinute(), counts.lastFiveMinutes(), endpoints, lastMinuteRequests);
     }
 }

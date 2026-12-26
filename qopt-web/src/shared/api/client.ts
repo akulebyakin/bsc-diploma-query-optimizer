@@ -63,7 +63,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     opts: RequestOptions = {},
   ): Promise<T> {
     const headers = new Headers({ Accept: 'application/json' });
-    if (body !== undefined) headers.set('Content-Type', 'application/json');
+    // A Blob goes as it is (parts of a file upload), everything else as JSON.
+    const binary = body instanceof Blob;
+    if (body !== undefined)
+      headers.set('Content-Type', binary ? 'application/octet-stream' : 'application/json');
     if (method !== 'GET') {
       const token = options.getCsrfToken?.();
       if (token) headers.set('X-XSRF-TOKEN', token);
@@ -75,7 +78,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       response = await fetchImpl(buildUrl(options.baseUrl, path, opts.query), {
         method,
         headers,
-        body: body === undefined ? null : JSON.stringify(body),
+        body: body === undefined ? null : binary ? body : JSON.stringify(body),
         credentials: 'same-origin',
         signal: opts.signal ?? null,
       });

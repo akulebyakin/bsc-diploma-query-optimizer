@@ -61,6 +61,8 @@ a path or query parameter (`size`, `projectId`).
 | `DECISION_CONFLICT` | 409 | The suggestion's status changed meanwhile, the decision would not change it, or the transition is not allowed; `currentStatus`, `decidedAt` and `decidedBy` tell the current state | Reload the suggestion, show the new state, decide again if still wanted ([example](../examples/decide/409-status-changed.json)) |
 | `VERIFICATION_RUNNING` | 409 | A verification of the suggestion is queued or running; `runningVerificationId` names it | Poll that verification instead of starting another ([example](../examples/startVerification/409-already-running.json)) |
 | `VERIFICATION_NOT_CANCELLABLE` | 409 | The verification is no longer queued | Nothing to do; wait for its result ([example](../examples/cancelVerification/409-not-queued.json)) |
+| `SNAPSHOT_UPLOAD_OFFSET` | 409 | Not the next part of the upload, or bytes are missing; `offset` | Continue from `offset` ([example](../examples/uploadSnapshotPart/409-offset.json)) |
+| `SNAPSHOT_IN_USE` | 409 | A queued or running verification uses the database copy | Wait for it, then delete ([example](../examples/deleteSnapshot/409-in-use.json)) |
 | `SNAPSHOT_EXISTS` | 409 | A file with the same content is already registered in the project | Use the registered copy ([example](../examples/addSnapshot/409-same-content.json)) |
 | `EMAIL_TAKEN` | 409 | The e-mail exists in the platform or in Keycloak, in any letter case | Use the existing account ([example](../examples/addUser/409-email-taken.json)) |
 | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account or remove ADMINISTRATOR from it | Another administrator must do it ([deactivate](../examples/deactivateUser/409-own-account.json), [roles](../examples/setUserRoles/409-own-account.json)) |
@@ -72,6 +74,8 @@ a path or query parameter (`size`, `projectId`).
 | `SNAPSHOT_NOT_IN_FOLDER` | 422 | The file is not in the server folder, the name is invalid, or no folder is configured | Copy the dump into `QOPT_SNAPSHOT_DIR` and use its plain file name ([example](../examples/addSnapshot/422-not-in-folder.json)) |
 | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive | Create the dump with `pg_dump -Fc` |
 | `SNAPSHOT_VERSION` | 422 | The dump comes from a PostgreSQL major version outside 9 to 18 | Dump from a supported server |
+| `SNAPSHOT_TOO_LARGE` | 422 | The file is larger than an upload may be; `maxBytes` | Dump without the data of log tables, or use the server folder ([example](../examples/createSnapshotUpload/422-too-large.json)) |
+| `SNAPSHOT_NO_SPACE` | 422 | Not enough free disk space on the server | Delete a copy, or ask the operator |
 | `INTERNAL` | 500 | Unexpected error | Retry later for a read; for a write, read the state first (it may have succeeded). Report the `reference` ([example](../examples/hand-written/500-internal.json), hand-written) |
 
 ## 4. Retry rules

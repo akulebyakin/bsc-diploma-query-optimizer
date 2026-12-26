@@ -15,13 +15,19 @@ import java.util.UUID;
  */
 public final class SnapshotFolder {
 
-    private static final Path DIR = create();
+    private static final Path DIR = create("qopt-api-snapshots");
+    private static final Path UPLOADS = create("qopt-api-snapshot-uploads");
 
     private SnapshotFolder() {
     }
 
     public static String path() {
         return DIR.toString();
+    }
+
+    /** The folder of uploaded files ({@code qopt.snapshots.upload-dir}). */
+    public static String uploadPath() {
+        return UPLOADS.toString();
     }
 
     /** A custom-format dump of the given server version (e.g. {@code "18.0"}) under a unique name. */
@@ -89,9 +95,9 @@ public final class SnapshotFolder {
         }
     }
 
-    private static Path create() {
+    private static Path create(String prefix) {
         try {
-            return Files.createTempDirectory("qopt-api-snapshots");
+            return Files.createTempDirectory(prefix);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

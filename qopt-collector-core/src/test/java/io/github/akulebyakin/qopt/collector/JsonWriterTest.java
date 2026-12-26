@@ -10,7 +10,9 @@ import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -53,6 +55,15 @@ class JsonWriterTest {
         assertThat(l.get("className").asText()).isEqualTo("org.example.OwnerController");
         assertThat(l.get("methodName").asText()).isEqualTo("processFindForm");
         assertThat(l.get("lineNumber").asInt()).isEqualTo(112);
+    }
+
+    @Test
+    void writesRequestsAndSource() throws Exception {
+        EventBatch batch = new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 5, 0, List.of(), TrafficSource.TESTS,
+                List.of(new RequestEvent("6f1c2a", "GET /owners", 1793567999120L, 1_000_000, 412_000, 3),
+                        new RequestEvent("6f1c2b", "GET /a\"b", 1793567999121L, 5, 0, 0)));
+
+        assertThat(MAPPER.readValue(JsonWriter.write(batch), EventBatch.class)).isEqualTo(batch);
     }
 
     @Test

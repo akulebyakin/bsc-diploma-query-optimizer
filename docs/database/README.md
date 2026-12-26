@@ -21,7 +21,7 @@ recommendations, verification by replay, audit, platform settings.
 | Transactions | [`design.md` section 4](design.md#4-transactions) |
 | Roles `app_read` (with the empty former platform group `app_write`, V18), admin, one role per service (`svc_api`, `svc_ingest`, `svc_worker`); monitoring login `qopt_monitor` (member of `pg_monitor`, no platform data); no superuser at run time; rights for new objects | [`security.md` sections 1-3](security.md#1-roles), [`sql/01_roles.sql`](sql/01_roles.sql), [`sql/05_grants.sql`](sql/05_grants.sql) |
 | Passwords only as modern hashes (bcrypt or Argon2id), no secrets in the repository | [`security.md` section 4](security.md#4-passwords-and-secrets) |
-| Test data and edge cases | [`test-data.md`](test-data.md), [`sql/20_test_data.sql`](sql/20_test_data.sql), [`sql/21_test_data_checks.sql`](sql/21_test_data_checks.sql) |
+| Test data and edge cases | [`test-data.md`](test-data.md), [`sql/20_test_data.sql`](sql/20_test_data.sql), [`sql/21_test_data_checks.sql`](sql/21_test_data_checks.sql), [`sql/22_test_data_requests.sql`](sql/22_test_data_requests.sql) |
 | Reference table scripts | [`sql/10_reference_data.sql`](sql/10_reference_data.sql) |
 | Indexes with reasons | [`design.md` section 7](design.md#7-indexes) |
 | Triggers, stored procedure, functions | [`design.md` section 5](design.md#5-logic-in-the-database-functions-procedures-triggers), [`sql/03_functions_triggers.sql`](sql/03_functions_triggers.sql) |
@@ -48,6 +48,7 @@ docs/database/
     10_reference_data.sql fixed values (idempotent)
     20_test_data.sql      synthetic test data (run as the application role)
     21_test_data_checks.sql  examples of the checks C03-C09 for the demo projects (after 20)
+    22_test_data_requests.sql  request times of the demo projects (after 21)
     90_check_constraints.sql      24 negative tests (must be rejected)
     91_check_read_role.sql        read-only role: masking and denied writes
     92_check_admin_and_superuser.sql  no superuser, default privileges for new tables

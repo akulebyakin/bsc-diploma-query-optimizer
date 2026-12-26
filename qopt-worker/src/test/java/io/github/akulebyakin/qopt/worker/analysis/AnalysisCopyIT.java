@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
 
 import io.github.akulebyakin.qopt.worker.testsupport.AbstractWorkerIT;
 
@@ -23,10 +24,12 @@ import org.springframework.test.context.DynamicPropertySource;
 class AnalysisCopyIT extends AbstractWorkerIT {
 
     static final Path COPIES;
+    static final Path UPLOADS;
 
     static {
         try {
             COPIES = Files.createTempDirectory("qopt-copies");
+            UPLOADS = Files.createTempDirectory("qopt-uploads");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -35,6 +38,7 @@ class AnalysisCopyIT extends AbstractWorkerIT {
     @DynamicPropertySource
     static void copies(DynamicPropertyRegistry registry) {
         registry.add("qopt.snapshots.dir", COPIES::toString);
+        registry.add("qopt.snapshots.upload-dir", UPLOADS::toString);
         registry.add("qopt.analysis.restore-snapshot", () -> "true");
     }
 
@@ -68,6 +72,21 @@ class AnalysisCopyIT extends AbstractWorkerIT {
         assertThat(run.nPlusOneProblems()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT snapshot_id FROM analysis_run WHERE id = ?", Long.class, run.id()))
                 .isEqualTo(snapshot);
+    }
+
+    @Test
+    void uploadedCopyIsRestoredAndADeletedOneIsNot() throws IOException {
+        long project = spike();
+        String stored = UUID.randomUUID() + ".dump";
+        Files.copy(COPIES.resolve("petclinic.dump"), UPLOADS.resolve(stored));
+        long uploaded = fixtures.uploadedSnapshot(project, "uploaded-by-the-dba.dump", stored);
+        fixtures.deleteSnapshot(fixtures.snapshot(project, "newer-and-deleted.dump"));
+
+        AnalysisRun run = service.analyze(project).orElseThrow();
+
+        assertThat(run.fullScanStatus()).as("note: %s", run.fullScanNote()).isEqualTo("DONE");
+        assertThat(jdbc.queryForObject("SELECT snapshot_id FROM analysis_run WHERE id = ?", Long.class, run.id()))
+                .isEqualTo(uploaded);
     }
 
     @Test

@@ -2316,6 +2316,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
 
+## 2026-12-25 - implementation role (upload of database copies)
+- Done: SCR-12 rebuilt from the approved mockup: upload in 8 MB parts up to 2 GB, continues after a break, server folder
+  with its real path, delete; administrators may add a copy too. ADR 0078, migration V37, volume `snapshot-uploads`,
+  five new API operations, mockup and comparison in `docs/ux/mockups/database-copies/`.
+- Decided: a deleted copy keeps its row, so results stay; a file of the server folder is never erased by the platform.
+- Known: uploads need the new compose file in production, not only new images; until then the page says "Upload is not
+  available on this server yet." (I-20).
+- Next: common release with the other four works of 2026-12-25; check on the site.
+
 ## 2026-12-25 - coding role (catalogue of problem types)
 - Done: page "Problem types" (SCR-18, ADR 0084) with everything the platform can find, open to guests; `GET /problem-types`
   from one file next to the checks, so a check without its card does not build; "New" mark, counts of the project, link to its
@@ -2333,6 +2342,13 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/api/`, `docs/ux/mockups/problem-card/`, `docs/decisions/0081-*.md`.
 - Next: Figma frames of SCR-05 and SCR-06, PDF of the specification.
 - Open questions: none.
+
+## 2026-12-25 - coding role (Live page: response times per endpoint)
+- Done: page Live (SCR-15) as in the approved mockup: average response and its database share, slowest and fastest
+  endpoint, all endpoints for 5 minutes to all time, application or tests, links to problems and suggestions. The
+  collector measures each request; hourly totals keep "all time" fast. ADR 0076, migration V34, `getEndpointAnalytics`.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/mockups/live-page/`.
+- Next: deploy the platform first, then the applications with the new collector.
 
 ## 2026-12-25 - coding role (join indexes, one cause, stricter evidence)
 - Done: DEF-50 to DEF-54 of the system test (#399-#403) fixed (#405), ADR 0085. Index from join conditions and correlated subqueries;

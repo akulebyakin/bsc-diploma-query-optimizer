@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.worker.verification;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -117,9 +118,7 @@ public class VerificationWorker {
         VerdictCode verdict = null;
         try {
             ReplaySpec spec = specs.load(id);
-            Path copies = folder.folder().orElseThrow(() -> new ReplayRefusedException(
-                    "no folder for database copies is set on the server (QOPT_SNAPSHOT_DIR)"));
-            Path file = copies.resolve(spec.snapshotFile());
+            Path file = copyOf(id, spec);
             VerificationResult result = replayThread.call(() -> runner.run(spec, file));
             verifications.storeResult(id, result, VerificationRepository.batchFormOf(result), spec);
             status = VerificationStatus.DONE;
@@ -189,6 +188,23 @@ public class VerificationWorker {
         Objects.requireNonNull(e);
         String type = e.getClass().getSimpleName();
         return shorten(e.getMessage() == null ? type : type + ": " + e.getMessage());
+    }
+
+    /** The dump of the job's database copy: an uploaded file (ADR 0078) or a file of the server folder (ADR 0010). */
+    private Path copyOf(long verificationId, ReplaySpec spec) {
+        Optional<String> uploaded = specs.uploadedFile(verificationId);
+        if (uploaded.isPresent()) {
+            Path file = folder.uploads().orElseThrow(() -> new ReplayRefusedException(
+                    "no folder for uploaded database copies is set on the server (QOPT_SNAPSHOT_UPLOAD_DIR)"))
+                    .resolve(uploaded.get());
+            if (!Files.isRegularFile(file)) {
+                throw new ReplayRefusedException("database copy file not found: " + spec.snapshotFile());
+            }
+            return file;
+        }
+        return folder.folder().orElseThrow(() -> new ReplayRefusedException(
+                "no folder for database copies is set on the server (QOPT_SNAPSHOT_DIR)"))
+                .resolve(spec.snapshotFile());
     }
 
     private static String shorten(String text) {

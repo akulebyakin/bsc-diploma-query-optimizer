@@ -22,7 +22,8 @@ public record LiveIngest(
         @Schema(types = {"integer", "null"}) Long lastBatchId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Window lastMinute,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Window lastFiveMinutes,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Endpoint> slowestEndpoints) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Endpoint> slowestEndpoints,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double requestsPerSecond) {
 
     /** Schema {@code LiveIngestEndpoint}: statement time of one endpoint in the five-minute window. */
     @Schema(name = "LiveIngestEndpoint")

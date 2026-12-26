@@ -11,10 +11,20 @@ export function useSnapshots(projectId: number) {
   });
 }
 
+/** Adds a file of the server folder. */
 export function useAddSnapshot(projectId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (fileName: string) => api.post<Snapshot>(`/projects/${projectId}/snapshots`, { fileName }),
+    meta: { handlesErrors: true },
+    onSuccess: () => client.invalidateQueries({ queryKey: snapshotKeys.list(projectId) }),
+  });
+}
+
+export function useDeleteSnapshot(projectId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (snapshotId: number) => api.delete(`/projects/${projectId}/snapshots/${snapshotId}`),
     meta: { handlesErrors: true },
     onSuccess: () => client.invalidateQueries({ queryKey: snapshotKeys.list(projectId) }),
   });

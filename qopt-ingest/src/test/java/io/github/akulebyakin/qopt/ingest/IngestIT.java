@@ -15,6 +15,10 @@ import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.ingest.testsupport.AbstractIngestIT;
 import io.github.akulebyakin.qopt.ingest.testsupport.EventProbe;
 import io.github.akulebyakin.qopt.ingest.testsupport.TableScanner;
+import io.github.akulebyakin.qopt.protocol.EventBatch;
+import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -123,6 +127,70 @@ class IngestIT extends AbstractIngestIT {
                 .containsPattern("\"message\":\"Ingest batch stored: [^\"]*\",\"traceId\":\"[0-9a-f]{32}\"")
                 .doesNotContain("owners o1_0")
                 .doesNotContain(key);
+    }
+
+    /** The hourly totals must equal what the owner's function computes from the rows. */
+    private void hourlyTotalsEqualTheRows(long projectId) {
+        String totals = "SELECT * FROM endpoint_hourly WHERE project_id = ? ORDER BY hour, endpoint_id, source,"
+                + " duration_bucket";
+        List<Map<String, Object>> incremental = adminJdbc.queryForList(totals, projectId);
+        assertThat(incremental).isNotEmpty();
+        adminJdbc.query("SELECT rebuild_endpoint_hourly(?)", rs -> { }, projectId);
+        assertThat(adminJdbc.queryForList(totals, projectId)).isEqualTo(incremental);
+    }
+
+    @Test
+    void requestsAreStoredOnceAndAddedToTheHourlyTotals() {
+        String key = newKey();
+        long projectId = createProject("petclinic-requests", key);
+        RequestEvent slow = new RequestEvent("r1", "GET /owners", 1793567999120L, 40_000_000, 30_000_000, 21);
+        RequestEvent noSql = new RequestEvent("r2", "GET /", 1793567999120L, 2_000_000, 0, 0);
+        RequestEvent later = new RequestEvent("r3", "GET /owners", 1793567999120L, 41_000_000, 10_000_000, 1);
+
+        // without a single statement: stored, not a heartbeat
+        assertThat(ingest(key, body(batch(TrafficSource.TESTS, slow, noSql))).statusCode()).isEqualTo(202);
+        assertThat(ingest(key, body(batch(TrafficSource.TESTS, later, slow))).statusCode()).isEqualTo(202);
+        assertThat(ingest(key, body(batch(TrafficSource.APPLICATION, new RequestEvent("r4", "GET /owners",
+                1793567999120L, 5_000_000, 1_000_000, 1)))).statusCode()).isEqualTo(202);
+
+        assertThat(adminJdbc.queryForList("SELECT e.name FROM request_event r JOIN endpoint e ON e.id = r.endpoint_id"
+                + " ORDER BY r.request_id", String.class))
+                .containsExactly("GET /owners", "GET /", "GET /owners", "GET /owners");
+        assertThat(adminJdbc.queryForMap("""
+                SELECT sum(requests)::int AS requests, sum(duration_ns)::bigint AS duration,
+                       sum(database_ns)::bigint AS database, sum(statement_count)::int AS statements
+                  FROM endpoint_hourly h JOIN endpoint e ON e.id = h.endpoint_id
+                 WHERE e.name = 'GET /owners' AND source = 'TESTS'"""))
+                .containsEntry("requests", 2).containsEntry("duration", 81_000_000L)
+                .containsEntry("database", 40_000_000L).containsEntry("statements", 22);
+        hourlyTotalsEqualTheRows(projectId);
+        assertThat(adminJdbc.queryForObject("SELECT last_data_at IS NOT NULL FROM collector_contact"
+                + " WHERE project_id = ?", Boolean.class, projectId)).isTrue();
+    }
+
+    @Test
+    void requestsOfAnOldCollectorAreSummedUpFromTheirStatementsAcrossBatches() {
+        String key = newKey();
+        long projectId = createProject("petclinic-old-collector", key);
+
+        ingest(key, body(TestBatches.batch(List.of(TestBatches.ownersStatement("r1")))));
+        ingest(key, body(TestBatches.batch(List.of(TestBatches.visitsStatement("r1"),
+                TestBatches.visitsStatement("r2")))));
+
+        assertThat(adminJdbc.queryForList("SELECT request_id, source, duration_ns, database_ns, statement_count"
+                + " FROM request_event ORDER BY request_id")).satisfiesExactly(
+                r1 -> assertThat(r1).containsEntry("source", "APPLICATION").containsEntry("duration_ns", null)
+                        .containsEntry("database_ns", 507_000L).containsEntry("statement_count", 2),
+                r2 -> assertThat(r2).containsEntry("database_ns", 95_000L).containsEntry("statement_count", 1));
+        assertThat(adminJdbc.queryForMap("SELECT duration_bucket::int AS bucket, requests, database_ns"
+                + " FROM endpoint_hourly")).containsEntry("bucket", -1).containsEntry("requests", 2L)
+                .containsEntry("database_ns", 602_000L);
+        hourlyTotalsEqualTheRows(projectId);
+    }
+
+    private static EventBatch batch(TrafficSource source, RequestEvent... requests) {
+        return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(), source,
+                List.of(requests));
     }
 
     @Test

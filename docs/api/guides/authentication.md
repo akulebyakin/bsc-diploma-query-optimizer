@@ -131,6 +131,7 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `getConnection` | `GET /projects/{projectId}/connection` | - | yes | yes | yes | yes |
 | `getLiveIngest` | `GET /projects/{projectId}/live` | - | yes | yes | yes | yes |
 | `streamLiveIngest` | `GET /projects/{projectId}/live/stream` | - | yes | yes | yes | yes |
+| `getEndpointAnalytics` | `GET /projects/{projectId}/live/analytics` | - | yes | yes | yes | yes |
 | `createAccessKey` | `POST /projects/{projectId}/access-key` | - | yes | yes | yes | yes |
 | `listMembers` | `GET /projects/{projectId}/members` | - | yes | yes | yes | yes |
 | `addMember` | `POST /projects/{projectId}/members` | - | yes | yes | yes | yes |
@@ -152,7 +153,12 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `cancelVerification` | `PATCH /verifications/{verificationId}` | - | yes | yes | yes | - |
 | `getVerificationResult` | `GET /verifications/{verificationId}/result` | - | yes | yes | yes | yes |
 | `listSnapshots` | `GET /projects/{projectId}/snapshots` | - | yes | yes | yes | yes |
-| `addSnapshot` | `POST /projects/{projectId}/snapshots` | - | - | - | yes | - |
+| `addSnapshot` | `POST /projects/{projectId}/snapshots` | - | - | - | yes | yes |
+| `deleteSnapshot` | `DELETE /projects/{projectId}/snapshots/{snapshotId}` | - | - | - | yes | yes |
+| `createSnapshotUpload` | `POST /projects/{projectId}/snapshot-uploads` | - | - | - | yes | yes |
+| `uploadSnapshotPart` | `PUT /projects/{projectId}/snapshot-uploads/{uploadId}` | - | - | - | yes | yes |
+| `cancelSnapshotUpload` | `DELETE /projects/{projectId}/snapshot-uploads/{uploadId}` | - | - | - | yes | yes |
+| `completeSnapshotUpload` | `POST /projects/{projectId}/snapshot-uploads/{uploadId}/complete` | - | - | - | yes | yes |
 | `listUsers` | `GET /users` | - | - | - | - | yes |
 | `addUser` | `POST /users` | - | - | - | - | yes |
 | `deactivateUser` | `PATCH /users/{userId}` | - | - | - | - | yes |

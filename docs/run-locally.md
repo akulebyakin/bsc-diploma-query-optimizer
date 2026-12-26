@@ -177,7 +177,7 @@ the mock server only):
 |---|---|
 | `developer@example.org` | Problems, Verify, own verifications |
 | `tech.lead@example.org` | Decision panel (Accept, Reject, Reopen) |
-| `dba@example.org` | Add database copy |
+| `dba@example.org` | Add and delete database copies |
 | `admin@example.org` | Register project, access keys, Administration |
 
 Client configuration: `VITE_API_BASE_URL` and `VITE_API_MOCK` in `qopt-web/.env.development`; local overrides go to

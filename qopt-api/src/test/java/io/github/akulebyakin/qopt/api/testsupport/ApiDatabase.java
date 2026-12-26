@@ -142,6 +142,8 @@ public final class ApiDatabase {
                             END LOOP;
                         END $$""".formatted(anchor));
                 statement.execute("SET session_replication_role = DEFAULT");
+                // moved by less than a whole hour, the hourly totals would no longer start on the hour
+                statement.execute("SELECT rebuild_endpoint_hourly(id) FROM project");
             }
             return null;
         });

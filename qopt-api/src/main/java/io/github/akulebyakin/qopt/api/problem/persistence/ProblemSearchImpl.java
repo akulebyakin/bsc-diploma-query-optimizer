@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
@@ -137,6 +138,16 @@ class ProblemSearchImpl implements ProblemSearch {
                 .setParameter("problemId", problemId)
                 .getResultStream()
                 .findFirst();
+    }
+
+    @Override
+    public List<ProblemRow> findOpenAtEndpoints(long projectId) {
+        return entityManager.createQuery(SELECT_ROW + FROM + " where v.projectId = :projectId and v.status = :open"
+                        + " and v.endpoint is not null order by v.shareOfEndpointTime desc nulls last, v.problemId",
+                        ProblemRow.class)
+                .setParameter("projectId", projectId)
+                .setParameter("open", ProblemStatus.OPEN)
+                .getResultList();
     }
 
     @Override

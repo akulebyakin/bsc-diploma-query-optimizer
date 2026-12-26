@@ -18,7 +18,7 @@ const rules: Record<Exclude<Action, 'cancelVerification'>, Role[]> = {
   decide: ['TECH_LEAD'],
   // Keys and members of a project belong to its owner: ProjectSummary.canManage (ADR 0073).
   registerProject: ['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'],
-  addSnapshot: ['DBA'],
+  addSnapshot: ['DBA', 'ADMINISTRATOR'],
   administer: ['ADMINISTRATOR'],
   // Only while the server has the assistant turned on (ADR 0046); every signed-in role may ask.
   askAssistant: ['DEVELOPER', 'TECH_LEAD', 'DBA', 'ADMINISTRATOR'],

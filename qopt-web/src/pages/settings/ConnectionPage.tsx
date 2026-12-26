@@ -16,7 +16,6 @@ import { C, I, S } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatAgo, formatCount, formatDate, formatElapsed } from '@/shared/lib/format';
 import { useElapsedSeconds } from '@/shared/lib/hooks';
-import { LiveIngestCard } from '@/widgets/live-ingest';
 import {
   Banner,
   Button,
@@ -69,10 +68,7 @@ export function ConnectionPage() {
 
   return (
     <>
-      <PageHeader
-        title="Project settings"
-        breadcrumbs={[{ label: project.data?.name ?? 'Project' }, { label: 'Project settings' }]}
-      />
+      <PageHeader title="Project settings" />
       <SettingsTabs projectId={projectId} />
       <div className={styles.columns}>
         <div className={styles.steps}>
@@ -128,7 +124,6 @@ export function ConnectionPage() {
               />
             ) : null}
           </Card>
-          <LiveIngestCard live={live} />
           <Card title="Access key">
             <p>
               Key ending in <code>{connection.data?.tokenHint ?? '????'}</code>

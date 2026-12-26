@@ -1,7 +1,11 @@
 package io.github.akulebyakin.qopt.boot3;
 
+import io.github.akulebyakin.qopt.collector.Collector;
 import io.github.akulebyakin.qopt.collector.RequestContext;
 import io.github.akulebyakin.qopt.collector.Sampler;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -9,19 +13,27 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import org.springframework.core.Ordered;
 
 /**
- * Opens a {@link RequestContext} for each HTTP request, so that statements are grouped by request. Runs first in the
+ * Opens a {@link RequestContext} for each HTTP request, so that statements are grouped by request, and reports the
+ * time of the finished request (ADR 0076). An asynchronous request is finished when its response is complete; an
+ * event stream is not reported, because its time is the time the client stayed connected. Runs first in the
  * filter chain so that statements of later filters (e.g. security) are included. Exceptions of the application pass
  * through unchanged; only the collector's own calls are guarded (NFR6).
  */
 public class QoptRequestFilter implements Filter, Ordered {
 
     private final Sampler sampler;
+    private final Supplier<Collector> collector;
 
-    public QoptRequestFilter(Sampler sampler) {
+    /** @param collector the collector, or null from the supplier while collection is off */
+    public QoptRequestFilter(Sampler sampler, Supplier<Collector> collector) {
         this.sampler = sampler;
+        this.collector = collector;
     }
 
     @Override
@@ -40,8 +52,70 @@ public class QoptRequestFilter implements Filter, Ordered {
             chain.doFilter(request, response);
         } finally {
             if (opened) {
-                RequestContext.end();
+                finish(request, response);
             }
+        }
+    }
+
+    private void finish(ServletRequest request, ServletResponse response) {
+        Supplier<RequestEvent> measurement = RequestContext.detach();
+        try {
+            if (request.isAsyncStarted()) {
+                request.getAsyncContext().addListener(new Completion(() -> report(measurement, response)));
+            } else {
+                report(measurement, response);
+            }
+        } catch (RuntimeException e) {
+            // the request is not reported, e.g. because its asynchronous part has completed meanwhile
+        }
+    }
+
+    private void report(Supplier<RequestEvent> measurement, ServletResponse response) {
+        String contentType = response.getContentType();
+        if (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("text/event-stream")) {
+            return;
+        }
+        Collector target = collector.get();
+        if (target != null) {
+            target.record(measurement.get());
+        }
+    }
+
+    /** Runs the action once when the asynchronous request completes, also after a timeout or an error. */
+    private static final class Completion implements AsyncListener {
+
+        private final Runnable action;
+        private final AtomicBoolean done = new AtomicBoolean();
+
+        Completion(Runnable action) {
+            this.action = action;
+        }
+
+        @Override
+        public void onComplete(AsyncEvent event) {
+            if (done.compareAndSet(false, true)) {
+                try {
+                    action.run();
+                } catch (RuntimeException e) {
+                    // the request is not reported
+                }
+            }
+        }
+
+        @Override
+        public void onTimeout(AsyncEvent event) {
+            // onComplete follows
+        }
+
+        @Override
+        public void onError(AsyncEvent event) {
+            // onComplete follows
+        }
+
+        @Override
+        public void onStartAsync(AsyncEvent event) {
+            // a new asynchronous cycle drops the listeners of the previous one
+            event.getAsyncContext().addListener(this);
         }
     }
 
