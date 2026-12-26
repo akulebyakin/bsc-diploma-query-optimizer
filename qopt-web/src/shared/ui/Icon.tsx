@@ -49,6 +49,7 @@ export type IconName =
   | 'history'
   | 'square-pen'
   | 'list'
+  | 'list-checks'
   | 'chevron-left'
   | 'thumbs-up'
   | 'thumbs-down';

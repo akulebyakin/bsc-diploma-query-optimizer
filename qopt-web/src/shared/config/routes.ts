@@ -11,6 +11,8 @@ export const paths = {
   problemTypes: '/problem-types',
   problemType: (type: string) => `/problem-types/${type}`,
   suggestions: (projectId: number | string) => `/projects/${projectId}/suggestions`,
+  /** The fixes chosen for the next change of the code (SCR-19, ADR 0091). */
+  fixPlan: (projectId: number | string) => `/projects/${projectId}/fix-plan`,
   verify: (projectId: number | string, suggestionId: number | string) =>
     `/projects/${projectId}/suggestions/${suggestionId}/verify`,
   verifications: (projectId: number | string) => `/projects/${projectId}/verifications`,

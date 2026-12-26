@@ -18,7 +18,10 @@ import type {
   CurrentUser,
   Profile,
   ProfileUpdate,
+  CodeChangedRequest,
   DecisionRequest,
+  FixPlan,
+  PlannedFix,
   LiveIngest,
   ProblemDetail,
   ProblemSummary,
@@ -295,6 +298,63 @@ function toSummary(s: Suggestion): SuggestionSummary {
     lastTestedAt: s.lastTestedAt ?? null,
     problemIds: s.problemIds,
   };
+}
+
+/** The fix plan of a project (ADR 0091). The demo has no live traffic, so changed code works at the next look. */
+function toFixPlan(projectId: number): FixPlan {
+  const fixes = db.fixPlan
+    .filter((x) => x.projectId === projectId)
+    .flatMap((item): PlannedFix[] => {
+      const s = toSuggestion(item.suggestionId);
+      if (!s) return [];
+      const p = db.problems.find((x) => x.id === s.problemId);
+      const step = stepOf(s, item.codeChangedAt);
+      const calls = p?.nPlusOne?.repeated ?? 1;
+      const before = { requests: 40, queriesPerRequest: calls + 3, problemQueriesPerRequest: calls };
+      const time = { before: s.beforeMedianMs ?? 9.6, after: s.afterMedianMs ?? 1.2 };
+      return [
+        {
+          suggestion: toSummary(s),
+          step,
+          change: s.change,
+          endpoint: p?.endpoint ?? null,
+          placeInCode: p?.placeInCode ?? null,
+          runningVerificationId: s.runningVerificationId ?? null,
+          addedAt: item.addedAt,
+          codeChangedAt: item.codeChangedAt,
+          before: { ...before, problemQueryMs: time.before },
+          after:
+            step === 'DONE'
+              ? {
+                  requests: 12,
+                  queriesPerRequest: 4,
+                  problemQueriesPerRequest: 1,
+                  problemQueryMs: time.after,
+                }
+              : null,
+          live: step === 'DONE' ? 'WORKS' : 'WAITING',
+        },
+      ];
+    });
+  const ready = fixes.filter((f) => f.step === 'CHANGE_CODE' || f.step === 'CANNOT_TEST');
+  return {
+    fixes,
+    instructions: ready.length
+      ? [
+          'Apply these Query Optimizer (qopt) fixes to this project and run its tests.',
+          ...ready.map((f) => `\n## Fix ${f.suggestion.id}: ${f.suggestion.title}\n- Change: ${f.change}`),
+        ].join('\n')
+      : null,
+  };
+}
+
+function stepOf(s: Suggestion, codeChangedAt: string | null): PlannedFix['step'] {
+  if (codeChangedAt) return Date.now() - Date.parse(codeChangedAt) > 4000 ? 'DONE' : 'CHECK_LIVE';
+  if (s.runningVerificationId) return 'TESTING';
+  if (s.status === 'ACCEPTED') return 'CHANGE_CODE';
+  if (s.status === 'REJECTED') return 'REJECTED';
+  if (s.verdict) return s.verdict === 'IMPROVES' ? 'ACCEPT' : 'NO_EFFECT';
+  return s.changesData ? 'CANNOT_TEST' : 'TEST';
 }
 
 /** Running verifications advance one run per poll: queued -> 4 steps -> DONE (demo speed). */
@@ -989,6 +1049,59 @@ export const handlers = [
     });
     s.status = next;
     return HttpResponse.json(toSuggestion(s.id));
+  }),
+
+  // ---- fix plan ----
+  http.get(api('/projects/:projectId/fix-plan'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    const planned = new Set(db.fixPlan.map((x) => x.suggestionId));
+    // the worker runs one test at a time; several runs per look, so that the demo does not wait for minutes
+    const next = db.verifications.find(
+      (v) => planned.has(v.suggestionId) && (v.status === 'QUEUED' || v.status === 'RUNNING'),
+    );
+    if (next) for (let i = 0; i < 12; i += 1) advance(next);
+    return HttpResponse.json(toFixPlan(Number(params.projectId)));
+  }),
+  http.put(api('/projects/:projectId/fix-plan/:suggestionId'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    const suggestionId = Number(params.suggestionId);
+    if (
+      !openProject(g.user, params.projectId) ||
+      !db.suggestions.some((s) => s.id === suggestionId && s.projectId === projectId)
+    )
+      return problem(404, { code: 'NOT_FOUND' });
+    if (!db.fixPlan.some((x) => x.suggestionId === suggestionId))
+      db.fixPlan.push({ projectId, suggestionId, addedAt: new Date().toISOString(), codeChangedAt: null });
+    return HttpResponse.json(toFixPlan(projectId));
+  }),
+  http.delete(api('/projects/:projectId/fix-plan/:suggestionId'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    db.fixPlan = db.fixPlan.filter((x) => x.suggestionId !== Number(params.suggestionId));
+    return HttpResponse.json(toFixPlan(Number(params.projectId)));
+  }),
+  http.post(api('/projects/:projectId/fix-plan/code-changed'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    const { suggestionIds } = (await request.json()) as CodeChangedRequest;
+    const ready = toFixPlan(Number(params.projectId))
+      .fixes.filter((f) => f.suggestion.status === 'ACCEPTED' || f.step === 'CANNOT_TEST')
+      .map((f) => f.suggestion.id);
+    if (!suggestionIds.length || suggestionIds.some((id) => !ready.includes(id)))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    for (const x of db.fixPlan)
+      if (suggestionIds.includes(x.suggestionId)) x.codeChangedAt = new Date().toISOString();
+    return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
 
   // ---- verifications ----

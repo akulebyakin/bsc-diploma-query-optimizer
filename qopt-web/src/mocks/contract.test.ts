@@ -270,6 +270,30 @@ const cases: Case[] = [
     body: { decision: 'REJECT', reason: 'short', expectedStatus: 'VERIFIED' },
     status: 422,
   },
+  // fix plan
+  { operationId: 'getFixPlan', path: '/projects/1/fix-plan', as: 'developer', status: 200 },
+  { operationId: 'getFixPlan', path: '/projects/99/fix-plan', as: 'developer', status: 404 },
+  { operationId: 'addPlannedFix', path: '/projects/1/fix-plan/204', as: 'developer', status: 200 },
+  { operationId: 'addPlannedFix', path: '/projects/1/fix-plan/999', as: 'developer', status: 404 },
+  { operationId: 'addPlannedFix', path: '/projects/1/fix-plan/204', as: 'admin', status: 403 },
+  { operationId: 'removePlannedFix', path: '/projects/1/fix-plan/204', as: 'developer', status: 200 },
+  {
+    operationId: 'markCodeChanged',
+    path: '/projects/1/fix-plan/code-changed',
+    as: 'developer',
+    body: { suggestionIds: [204] },
+    before: [
+      { operationId: 'addPlannedFix', path: '/projects/1/fix-plan/204', as: 'developer', status: 200 },
+    ],
+    status: 200,
+  },
+  {
+    operationId: 'markCodeChanged',
+    path: '/projects/1/fix-plan/code-changed',
+    as: 'developer',
+    body: { suggestionIds: [999] },
+    status: 422,
+  },
   // verifications
   {
     operationId: 'getVerificationOptions',

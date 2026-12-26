@@ -26,6 +26,13 @@ function fresh() {
     scenarios: {} as Record<number, ScenarioVersion[]>,
     /** agent keys of the profile page (ADR 0063) with their owner; the key itself is never kept. */
     agentKeys: [] as (AgentKey & { userId: number })[],
+    /** Fix plan (ADR 0091), oldest first. */
+    fixPlan: [] as {
+      projectId: number;
+      suggestionId: number;
+      addedAt: string;
+      codeChangedAt: string | null;
+    }[],
     nextId: 1000,
   };
 }

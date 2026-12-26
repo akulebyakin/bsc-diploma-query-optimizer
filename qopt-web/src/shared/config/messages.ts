@@ -97,6 +97,7 @@ export const E = {
   E07: 'No verifications yet. Start one from a suggestion.',
   E08: 'No database copies. Suggestions cannot be tested without one.',
   E09: 'No members yet.',
+  E10: 'The plan is empty. Add fixes from a problem.',
 } as const;
 
 export const C = {

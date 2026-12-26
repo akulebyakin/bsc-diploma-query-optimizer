@@ -1,0 +1,93 @@
+import { Link } from 'react-router';
+import { useRemovePlannedFix } from '@/entities/fix-plan';
+import { can, useCurrentUser } from '@/entities/session';
+import { SuggestionStatusChip, VerdictChip } from '@/entities/suggestion';
+import type { PlannedFix } from '@/shared/api';
+import { paths } from '@/shared/config/routes';
+import { Chip, IconButton } from '@/shared/ui';
+import { effect } from './model';
+import styles from './FixPlanPage.module.css';
+
+/** One fix: what it changes, the number it is about, and where it stands. */
+export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix }) {
+  const s = fix.suggestion;
+  const user = useCurrentUser();
+  const remove = useRemovePlannedFix(projectId);
+  const test = fix.runningVerificationId ?? s.lastVerificationId;
+  const numbers = effect(fix);
+  return (
+    <li className={styles.fix}>
+      <div className={styles.fixText}>
+        <Link
+          to={test ? paths.verification(projectId, test) : paths.problem(projectId, s.problemId)}
+          className={styles.fixTitle}
+        >
+          {s.title}
+        </Link>
+        <code>{fix.placeInCode ?? fix.change}</code>
+        <span className={styles.problem}>{s.problemTitle}</span>
+      </div>
+      <div className={styles.fixState}>
+        {numbers ? (
+          <span className={styles.numbers}>
+            <b>{numbers.after == null ? numbers.before : `${numbers.before} → ${numbers.after}`}</b>{' '}
+            {numbers.unit}
+          </span>
+        ) : null}
+        <FixChip fix={fix} />
+        {can(user, 'verify') ? (
+          <IconButton
+            icon="x"
+            label={`Remove from plan: ${s.title}`}
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(s.id)}
+          />
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function FixChip({ fix }: { fix: PlannedFix }) {
+  const s = fix.suggestion;
+  switch (fix.step) {
+    case 'TEST':
+      return s.lastVerificationId ? (
+        <Chip label="Test failed" tone="danger" icon="circle-x" />
+      ) : (
+        <Chip label="Not tested yet" tone="neutral" icon="circle" />
+      );
+    case 'TESTING':
+      return <Chip label="Testing" tone="info" icon="loader-circle" />;
+    case 'CANNOT_TEST':
+      return <Chip label="Cannot be tested" tone="neutral" icon="circle-minus" />;
+    case 'ACCEPT':
+      return s.speedup ? (
+        <Chip
+          label={`${s.speedup.toFixed(s.speedup < 1.1 ? 2 : 1)}× faster`}
+          tone="success"
+          icon="circle-check"
+        />
+      ) : (
+        <VerdictChip verdict="IMPROVES" />
+      );
+    case 'NO_EFFECT':
+      return s.verdict ? <VerdictChip verdict={s.verdict} /> : null;
+    case 'CHECK_LIVE':
+      return fix.live === 'NO_CHANGE' ? (
+        <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
+      ) : (
+        <Chip label="In the code" tone="info" icon="circle-check" />
+      );
+    case 'DONE':
+      return (
+        <Chip
+          label={fix.live === 'WORKS' ? 'Works live' : 'In the code'}
+          tone="success"
+          icon="circle-check"
+        />
+      );
+    default:
+      return <SuggestionStatusChip status={s.status} />;
+  }
+}
