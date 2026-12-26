@@ -3587,7 +3587,7 @@ components:
           description: 'Endpoint or background work, e.g. `JOB InvoiceJob.sendPending`'
         unit:
           type: string
-          enum: [request, run]
+          enum: [REQUEST, RUN]
           description: 'What one execution of it is called'
         savedMs:
           type: number

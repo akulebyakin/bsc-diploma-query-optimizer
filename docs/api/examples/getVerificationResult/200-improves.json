@@ -204,7 +204,7 @@
     },
     "saving" : {
       "endpoint" : "GET /owners",
-      "unit" : "request",
+      "unit" : "REQUEST",
       "savedMs" : 8.549775,
       "databaseMs" : 20.502125
     }

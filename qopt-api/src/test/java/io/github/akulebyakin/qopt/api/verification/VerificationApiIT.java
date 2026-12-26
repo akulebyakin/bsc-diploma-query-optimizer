@@ -548,7 +548,7 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workload").value("Recorded executions of the query, last 7 days"))
                 .andExpect(jsonPath("$.saving.endpoint").value("JOB InvoiceJob.sendPending"))
-                .andExpect(jsonPath("$.saving.unit").value("run"))
+                .andExpect(jsonPath("$.saving.unit").value("RUN"))
                 .andExpect(jsonPath("$.saving.savedMs").value(org.hamcrest.Matchers.closeTo(16.2, 0.001)))
                 .andExpect(jsonPath("$.saving.databaseMs").value(24.0));
     }

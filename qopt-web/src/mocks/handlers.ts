@@ -1226,7 +1226,7 @@ export const handlers = [
         v.verdict === 'IMPROVES' && suggestion.kind === 'CREATE_INDEX'
           ? {
               endpoint: 'GET /owners',
-              unit: 'request',
+              unit: 'REQUEST',
               savedMs: n.before - n.after,
               databaseMs: n.before * 1.2,
             }

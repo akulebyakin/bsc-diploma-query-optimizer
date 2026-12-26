@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(name = "RunSaving")
 public record RunSavingInfo(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String endpoint,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"request", "run"}) String unit,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"REQUEST", "RUN"}) String unit,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double savedMs,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double databaseMs) {
 }

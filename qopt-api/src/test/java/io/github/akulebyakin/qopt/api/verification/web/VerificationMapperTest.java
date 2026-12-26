@@ -74,7 +74,7 @@ class VerificationMapperTest {
         assertThat(info.suggestion().history()).hasSize(1);
         assertThat(info.suggestion().diff()).isNull();
         assertThat(info.workload()).isEqualTo("Recorded executions of the query, last 7 days");
-        assertThat(info.saving()).isEqualTo(new RunSavingInfo("JOB InvoiceJob.sendPending", "run", 900, 1200));
+        assertThat(info.saving()).isEqualTo(new RunSavingInfo("JOB InvoiceJob.sendPending", "RUN", 900, 1200));
         assertThat(info.conditions().requestsPerRun()).isEqualTo(4);
         assertThat(info.conditions().copyVersion()).isEqualTo("17.6");
         assertThat(info.conditions().notes()).containsExactly("a note");

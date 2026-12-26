@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.verification.web;
 
+import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.verification.service.MeasurementView;
 import io.github.akulebyakin.qopt.api.verification.service.PlanPair;
 import io.github.akulebyakin.qopt.api.verification.service.RunConditions;
@@ -16,7 +17,6 @@ import io.github.akulebyakin.qopt.api.verification.service.WorkloadOption;
 import io.github.akulebyakin.qopt.api.verification.web.dto.ConditionsInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.MeasurementInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.PlanPairInfo;
-import io.github.akulebyakin.qopt.api.PageInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.RunSavingInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.SnapshotInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.StatusChangeInfo;
@@ -28,6 +28,7 @@ import io.github.akulebyakin.qopt.api.verification.web.dto.VerificationOptionsIn
 import io.github.akulebyakin.qopt.api.verification.web.dto.VerificationResultInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.VerificationSummaryInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.Workload;
+import java.util.Locale;
 
 /** Maps the verification feature's service records to the contract's DTOs (hand-written, ADR 0021). */
 final class VerificationMapper {
@@ -73,8 +74,8 @@ final class VerificationMapper {
                 r.cvLimit(), toInfo(r.before()), toInfo(r.after()),
                 r.measurements().stream().map(VerificationMapper::toInfo).toList(), r.planBefore(), r.planAfter(),
                 r.plans().stream().map(VerificationMapper::toInfo).toList(), toInfo(r.conditions()),
-                r.saving() == null ? null : new RunSavingInfo(r.saving().endpoint(), r.saving().unit(),
-                        r.saving().savedMs(), r.saving().databaseMs()));
+                r.saving() == null ? null : new RunSavingInfo(r.saving().endpoint(),
+                        r.saving().unit().toUpperCase(Locale.ROOT), r.saving().savedMs(), r.saving().databaseMs()));
     }
 
     static PlanPairInfo toInfo(PlanPair p) {

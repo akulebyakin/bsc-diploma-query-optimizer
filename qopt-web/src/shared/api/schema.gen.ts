@@ -2304,7 +2304,7 @@ export interface components {
              * @description What one execution of it is called
              * @enum {string}
              */
-            unit: "request" | "run";
+            unit: "REQUEST" | "RUN";
             /** @description Time saved per request or run in milliseconds */
             savedMs: number;
             /** @description Recorded mean time in the database per request or run in milliseconds */

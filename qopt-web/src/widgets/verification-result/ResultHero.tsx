@@ -74,7 +74,7 @@ export function ResultHero({ result: r }: { result: VerificationResult }) {
           <div className={styles.note}>
             <span>
               Saves about {formatMs(r.saving.savedMs)} of {formatMs(r.saving.databaseMs)} SQL time per{' '}
-              {r.saving.unit}
+              {r.saving.unit.toLowerCase()}
             </span>
             <InfoTip>
               Estimate for {r.saving.endpoint}: its recorded time in this query, shortened by the measured
