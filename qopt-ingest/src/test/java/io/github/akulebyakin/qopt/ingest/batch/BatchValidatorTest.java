@@ -21,6 +21,7 @@ import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.protocol.TrafficSource;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 
 import org.junit.jupiter.api.Test;
 
@@ -227,5 +228,29 @@ class BatchValidatorTest {
         assertThatThrownBy(() -> validator.validate(report(1, Map.of(), List.of(OWNER), List.of(
                 new AssociationMapping("Owner", "pets", AssociationKind.ONE_TO_MANY, Fetch.LAZY, "pets", null, -2)))))
                 .hasMessageContaining("batchSize is negative");
+    }
+
+    private static VersionTestReport versionTest(int version, String measure, List<String> fields,
+                                                 List<VersionTestReport.ChangedStatement> statements) {
+        VersionTestReport r = TestBatches.versionTest();
+        return new VersionTestReport(version, r.beforeVersion(), r.afterVersion(), r.name(), measure, r.outcome(),
+                r.time(), fields, r.notCompared(), r.before(), r.after(), statements, r.finishedAtEpochMillis());
+    }
+
+    @Test
+    void versionTestOutsideTheContractIsRejected() {
+        assertThatCode(() -> validator.validate(TestBatches.versionTest())).doesNotThrowAnyException();
+        assertThatThrownBy(() -> validator.validate(versionTest(2, "GET /", List.of(), List.of())))
+                .isInstanceOf(InvalidBatchException.class).hasMessageContaining("protocolVersion");
+        assertThatThrownBy(() -> validator.validate(versionTest(1, " ", List.of(), List.of())))
+                .hasMessage("measure is blank");
+        assertThatThrownBy(() -> validator.validate(versionTest(1, "GET /", List.of("a\u0000"), List.of())))
+                .hasMessage("differentFields[0] contains a NUL character");
+        assertThatThrownBy(() -> validator.validate(versionTest(1, "GET /",
+                Collections.nCopies(BatchValidator.MAX_FIELDS + 1, "a"), List.of())))
+                .hasMessage("differentFields has 1001 entries, limit is 1000");
+        assertThatThrownBy(() -> validator.validate(versionTest(1, "GET /", List.of(),
+                List.of(new VersionTestReport.ChangedStatement("", 1, 0)))))
+                .hasMessage("changedStatements[0].sql is blank");
     }
 }

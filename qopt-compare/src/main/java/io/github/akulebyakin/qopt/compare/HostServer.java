@@ -15,6 +15,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 
@@ -48,6 +50,8 @@ final class HostServer implements AutoCloseable {
     /** Token to the version it belongs to. */
     private final Map<String, String> tokens;
     private final Map<String, Received> received = new HashMap<>();
+    /** Version of the application as its collector sent it. */
+    private final Map<String, String> appVersions = new HashMap<>();
 
     /** Data of one version since the last {@link #reset}. */
     private static final class Received {
@@ -128,12 +132,33 @@ final class HostServer implements AutoCloseable {
         List<String> ids = runs.stream().map(RequestEvent::requestId).toList();
         List<StatementEvent> statements = all.stream().filter(s -> ids.contains(s.requestId())).toList();
         boolean counted = statements.stream().anyMatch(s -> s.rowsRead() != null);
-        return new RunFigures(starts, runs.size(), runs.stream().mapToLong(RequestEvent::durationNanos).sum(),
-                runs.stream().mapToLong(RequestEvent::databaseNanos).sum(),
+        List<RequestEvent> typical = runs.size() == starts ? typical(runs) : runs;
+        return new RunFigures(starts, runs.size(), total(typical, RequestEvent::durationNanos, runs.size()),
+                total(typical, RequestEvent::databaseNanos, runs.size()),
                 runs.stream().mapToInt(RequestEvent::statements).sum(),
                 counted ? statements.stream().filter(s -> s.rowsRead() != null).mapToLong(StatementEvent::rowsRead).sum()
                         : null,
                 statements.stream().map(StatementEvent::sql).toList());
+    }
+
+    /**
+     * Without the fastest and the slowest tenth: a collection of garbage or another process on the machine hits a few of
+     * a hundred short starts and would decide the time of the whole run. Fewer than ten starts all count.
+     */
+    private static List<RequestEvent> typical(List<RequestEvent> runs) {
+        int cut = runs.size() / 10;
+        return runs.stream().sorted(Comparator.comparingLong(RequestEvent::durationNanos)).toList()
+                .subList(cut, runs.size() - cut);
+    }
+
+    /** The mean of the counted runs times the number of all runs. */
+    private static long total(List<RequestEvent> counted, ToLongFunction<RequestEvent> time, int all) {
+        return Math.round(counted.stream().mapToLong(time).average().orElse(0) * all);
+    }
+
+    /** Version of the application, or null when its collector does not send one. */
+    synchronized String appVersion(String version) {
+        return appVersions.get(version);
     }
 
     synchronized List<Call> calls(String version) {
@@ -179,6 +204,9 @@ final class HostServer implements AutoCloseable {
             Received r = received.get(version);
             r.statements.addAll(batch.statements());
             r.requests.addAll(batch.requests() == null ? List.of() : batch.requests());
+            if (batch.appVersion() != null) {
+                appVersions.put(version, batch.appVersion());
+            }
             if (batch.hasData()) {
                 r.lastEventNanos = System.nanoTime();
             }

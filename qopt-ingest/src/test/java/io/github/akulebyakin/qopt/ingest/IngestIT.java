@@ -11,6 +11,7 @@ import java.util.Set;
 
 import io.github.akulebyakin.qopt.commons.events.ProjectKeyRotated;
 import io.github.akulebyakin.qopt.commons.events.Topics;
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.ingest.testsupport.AbstractIngestIT;
 import io.github.akulebyakin.qopt.ingest.testsupport.EventProbe;
@@ -254,6 +255,46 @@ class IngestIT extends AbstractIngestIT {
                 .containsEntry("entity_count", 1)
                 .containsEntry("batch_size", "20")
                 .containsEntry("id_generation", "IDENTITY");
+    }
+
+    @Test
+    void versionTestIsStoredWithTheFingerprintsOfRecordedStatements() {
+        String key = newKey();
+        long projectId = createProject("petclinic-versions", key);
+
+        HttpResponse<String> response = post(Protocol.VERSION_TEST_PATH, key, body(TestBatches.versionTest()));
+
+        assertThat(response.statusCode()).isEqualTo(202);
+        assertThat(response.body()).startsWith("{\"versionTestId\":");
+        Map<String, Object> row = adminJdbc.queryForMap("""
+                SELECT project_id, before_version, after_version, measure, scenario, outcome,
+                       changed_fingerprints[1] AS fingerprint, report->'after'->>'statementsPerRun' AS statements
+                  FROM version_test""");
+        assertThat(row).containsEntry("project_id", projectId)
+                .containsEntry("before_version", "1.4.0")
+                .containsEntry("after_version", "1.5.0")
+                .containsEntry("measure", "GET /owners/{ownerId}")
+                .containsEntry("scenario", "Open an owner")
+                .containsEntry("outcome", "SLOWER")
+                // a list of another length is the same query
+                .containsEntry("fingerprint", StatementFingerprint.of("select * from visits where pet_id in (?)"))
+                .containsEntry("statements", "14.0");
+    }
+
+    @Test
+    void versionTestOutsideTheContractOrWithoutAKeyIsRefused() {
+        String key = newKey();
+        createProject("petclinic-versions-refused", key);
+        String valid = body(TestBatches.versionTest());
+
+        assertThat(post(Protocol.VERSION_TEST_PATH, newKey(), valid).statusCode()).isEqualTo(401);
+        // a field outside the contract could carry a value
+        assertThat(post(Protocol.VERSION_TEST_PATH, key, valid.replaceFirst("\\{", "{\"response\":\"x\",")).statusCode())
+                .isEqualTo(400);
+        assertThat(post(Protocol.VERSION_TEST_PATH, key, valid.replace("\"1.5.0\"", "\" \"")).body())
+                .contains("afterVersion is blank");
+        assertThat(post(Protocol.VERSION_TEST_PATH, key, "null").statusCode()).isEqualTo(400);
+        assertThat(count("version_test")).isZero();
     }
 
     @Test

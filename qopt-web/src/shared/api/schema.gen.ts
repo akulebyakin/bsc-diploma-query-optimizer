@@ -321,6 +321,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/version-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions tested under equal conditions
+         * @description Pairs of versions that `qopt-compare` ran with the same scenarios on the same machine and database copy
+         *     (ADR 0091), the last tested first, at most 100. The tests run outside the platform, for example in CI, and send
+         *     their results with the access key of the project.
+         */
+        get: operations["listVersionTests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/version-tests/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the tests of two versions
+         * @description The newest test of every scenario of two versions (ADR 0091). A result that differs decides, whatever the speed.
+         *     `notTested` lists the recorded endpoints, jobs, activities and listeners that send one of the changed statements
+         *     but were not tested. Versions without a test give empty lists.
+         */
+        get: operations["getVersionTests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/access-key": {
         parameters: {
             query?: never;
@@ -1493,6 +1543,98 @@ export interface components {
              * @description Start of the last run
              */
             lastRunAt: string;
+        };
+        /** @description Pairs of versions tested under equal conditions */
+        VersionTestList: {
+            /** @description The last tested first */
+            items: components["schemas"]["TestedVersions"][];
+        };
+        /** @description Two versions with tests */
+        TestedVersions: {
+            /** @description The version that is replaced */
+            before: string;
+            /** @description The new version */
+            after: string;
+            /** @description Scenarios tested */
+            scenarios: number;
+            /**
+             * Format: date-time
+             * @description End of the last test
+             */
+            lastTestedAt: string;
+        };
+        /** @description Tests of two versions under equal conditions */
+        VersionTests: {
+            /**
+             * @description Both versions ran the same scenarios on the same machine and database copy
+             * @enum {string}
+             */
+            evidence: "VERIFIED_IN_A_TEST";
+            /** @description Version as requested */
+            before: string;
+            /** @description Version as requested */
+            after: string;
+            /** @description The newest test of each scenario; another result first, then the slower ones */
+            tests: components["schemas"]["VersionTest"][];
+            /** @description Names of recorded work that sends a changed statement and was not tested, by name */
+            notTested: string[];
+        };
+        /** @description One scenario that both versions ran */
+        VersionTest: {
+            /** @description Measured work, named as on the Live page */
+            measure: string;
+            /** @description Name of the scenario; absent when it has none */
+            scenario?: string;
+            /**
+             * Format: date-time
+             * @description End of the test
+             */
+            testedAt: string;
+            /**
+             * @description TOO_NOISY: the old version also differed from itself, so the test has to be repeated
+             * @enum {string}
+             */
+            outcome: "DIFFERENT_RESULT" | "TOO_NOISY" | "SLOWER" | "FASTER" | "NO_DIFFERENCE" | "INCONCLUSIVE";
+            before: components["schemas"]["VersionTestFigures"];
+            after: components["schemas"]["VersionTestFigures"];
+            time: components["schemas"]["VersionTestRange"];
+            /** @description Names of the fields of the result that differ, never their values; empty when it is the same */
+            differentFields: string[];
+            /** @description Names of fields that differ between two runs of the old version, such as times */
+            notCompared: string[];
+            /** @description Statements that one version sends more often than the other */
+            changedStatements: components["schemas"]["ChangedStatement"][];
+        };
+        /** @description One version in a test */
+        VersionTestFigures: {
+            /** @description Measured runs */
+            runs: number;
+            /** @description Mean number of statements */
+            statementsPerRun: number;
+            /** @description Median time in the database */
+            databaseMs: number;
+            /** @description Median time of a whole run */
+            responseMs: number;
+            /** @description Mean number of result rows read; absent when they were not counted */
+            rowsReadPerRun?: number;
+        };
+        /** @description Time after / before; below 1 means faster */
+        VersionTestRange: {
+            /** @description Ratio of the geometric means */
+            ratio: number;
+            /** @description Lower bound of the range against both processes of the old version */
+            ciLower: number;
+            /** @description Upper bound of the range */
+            ciUpper: number;
+        };
+        /** @description A statement without its values */
+        ChangedStatement: {
+            /** @description Normalized SQL */
+            sql: string;
+            /** @description Executions in one run of the version that is replaced */
+            before: number;
+            /** @description Executions in one run of the new version */
+            after: number;
         };
         /** @description Two versions of an application, compared per kind of work */
         VersionComparison: {
@@ -3350,6 +3492,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionComparison"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listVersionTests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pairs of versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionTestList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getVersionTests: {
+        parameters: {
+            query: {
+                /** @description The version that is replaced, compared exactly */
+                before: string;
+                /** @description The new version, compared exactly */
+                after: string;
+            };
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionTests"];
                 };
             };
             401: components["responses"]["Unauthorized"];

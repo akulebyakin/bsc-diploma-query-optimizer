@@ -19,6 +19,7 @@ import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -105,6 +106,23 @@ public class IngestRepository {
                 projectId, Timestamp.from(receivedAt), new Timestamp(report.sentAtEpochMillis()), report.appName(),
                 report.collectorVersion(), report.ormVersion(), report.entities().size(),
                 json.writeValueAsString(report)), "the insert into mapping_report returned no id");
+    }
+
+    /**
+     * Stores a validated version test (ADR 0091) as received and returns its id. The changed statements get the same
+     * fingerprints as recorded ones, so the work that also sends them can be found.
+     */
+    public long storeVersionTest(long projectId, VersionTestReport report, Instant receivedAt) {
+        String[] fingerprints = report.changedStatements().stream()
+                .map(s -> StatementFingerprint.of(s.sql())).distinct().sorted().toArray(String[]::new);
+        return Objects.requireNonNull(jdbc.queryForObject("""
+                INSERT INTO version_test (project_id, received_at, tested_at, before_version, after_version, measure,
+                                          scenario, outcome, changed_fingerprints, report)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) RETURNING id""", Long.class,
+                projectId, Timestamp.from(receivedAt), new Timestamp(report.finishedAtEpochMillis()),
+                report.beforeVersion(), report.afterVersion(), report.measure(), report.name(),
+                report.outcome().name(), array("text", (Object[]) fingerprints), json.writeValueAsString(report)),
+                "the insert into version_test returned no id");
     }
 
     /**

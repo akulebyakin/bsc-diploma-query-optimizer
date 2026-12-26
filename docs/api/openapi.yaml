@@ -528,6 +528,69 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /projects/{projectId}/version-tests:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: listVersionTests
+      summary: List the versions tested under equal conditions
+      description: |
+        Pairs of versions that `qopt-compare` ran with the same scenarios on the same machine and database copy
+        (ADR 0091), the last tested first, at most 100. The tests run outside the platform, for example in CI, and send
+        their results with the access key of the project.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Pairs of versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionTestList' }
+              examples:
+                200-tested: { $ref: ./examples/listVersionTests/200-tested.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/version-tests/result:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getVersionTests
+      summary: Get the tests of two versions
+      description: |
+        The newest test of every scenario of two versions (ADR 0091). A result that differs decides, whatever the speed.
+        `notTested` lists the recorded endpoints, jobs, activities and listeners that send one of the changed statements
+        but were not tested. Versions without a test give empty lists.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      parameters:
+        - name: before
+          in: query
+          required: true
+          description: The version that is replaced, compared exactly
+          schema: { type: string }
+        - name: after
+          in: query
+          required: true
+          description: The new version, compared exactly
+          schema: { type: string }
+      responses:
+        '200':
+          description: Tests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionTests' }
+              examples:
+                200-different-result: { $ref: ./examples/getVersionTests/200-different-result.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /projects/{projectId}/access-key:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
@@ -2456,6 +2519,150 @@ components:
           type: string
           format: date-time
           description: 'Start of the last run'
+    VersionTestList:
+      type: object
+      description: Pairs of versions tested under equal conditions
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: 'The last tested first'
+          items: { $ref: '#/components/schemas/TestedVersions' }
+    TestedVersions:
+      type: object
+      description: Two versions with tests
+      required: [before, after, scenarios, lastTestedAt]
+      properties:
+        before:
+          type: string
+          description: 'The version that is replaced'
+        after:
+          type: string
+          description: 'The new version'
+        scenarios:
+          type: integer
+          description: 'Scenarios tested'
+        lastTestedAt:
+          type: string
+          format: date-time
+          description: 'End of the last test'
+    VersionTests:
+      type: object
+      description: Tests of two versions under equal conditions
+      required: [evidence, before, after, tests, notTested]
+      properties:
+        evidence:
+          type: string
+          enum: [VERIFIED_IN_A_TEST]
+          description: 'Both versions ran the same scenarios on the same machine and database copy'
+        before:
+          type: string
+          description: 'Version as requested'
+        after:
+          type: string
+          description: 'Version as requested'
+        tests:
+          type: array
+          description: 'The newest test of each scenario; another result first, then the slower ones'
+          items: { $ref: '#/components/schemas/VersionTest' }
+        notTested:
+          type: array
+          description: 'Names of recorded work that sends a changed statement and was not tested, by name'
+          items: { type: string }
+    VersionTest:
+      type: object
+      description: One scenario that both versions ran
+      required:
+        - measure
+        - testedAt
+        - outcome
+        - before
+        - after
+        - time
+        - differentFields
+        - notCompared
+        - changedStatements
+      properties:
+        measure:
+          type: string
+          description: 'Measured work, named as on the Live page'
+        scenario:
+          type: string
+          description: 'Name of the scenario; absent when it has none'
+        testedAt:
+          type: string
+          format: date-time
+          description: 'End of the test'
+        outcome:
+          type: string
+          enum: [DIFFERENT_RESULT, TOO_NOISY, SLOWER, FASTER, NO_DIFFERENCE, INCONCLUSIVE]
+          description: 'TOO_NOISY: the old version also differed from itself, so the test has to be repeated'
+        before:
+          $ref: '#/components/schemas/VersionTestFigures'
+        after:
+          $ref: '#/components/schemas/VersionTestFigures'
+        time:
+          $ref: '#/components/schemas/VersionTestRange'
+        differentFields:
+          type: array
+          description: 'Names of the fields of the result that differ, never their values; empty when it is the same'
+          items: { type: string }
+        notCompared:
+          type: array
+          description: 'Names of fields that differ between two runs of the old version, such as times'
+          items: { type: string }
+        changedStatements:
+          type: array
+          description: 'Statements that one version sends more often than the other'
+          items: { $ref: '#/components/schemas/ChangedStatement' }
+    VersionTestFigures:
+      type: object
+      description: One version in a test
+      required: [runs, statementsPerRun, databaseMs, responseMs]
+      properties:
+        runs:
+          type: integer
+          description: 'Measured runs'
+        statementsPerRun:
+          type: number
+          description: 'Mean number of statements'
+        databaseMs:
+          type: number
+          description: 'Median time in the database'
+        responseMs:
+          type: number
+          description: 'Median time of a whole run'
+        rowsReadPerRun:
+          type: number
+          description: 'Mean number of result rows read; absent when they were not counted'
+    VersionTestRange:
+      type: object
+      description: Time after / before; below 1 means faster
+      required: [ratio, ciLower, ciUpper]
+      properties:
+        ratio:
+          type: number
+          description: 'Ratio of the geometric means'
+        ciLower:
+          type: number
+          description: 'Lower bound of the range against both processes of the old version'
+        ciUpper:
+          type: number
+          description: 'Upper bound of the range'
+    ChangedStatement:
+      type: object
+      description: A statement without its values
+      required: [sql, before, after]
+      properties:
+        sql:
+          type: string
+          description: 'Normalized SQL'
+        before:
+          type: integer
+          description: 'Executions in one run of the version that is replaced'
+        after:
+          type: integer
+          description: 'Executions in one run of the new version'
     VersionComparison:
       type: object
       description: Two versions of an application, compared per kind of work

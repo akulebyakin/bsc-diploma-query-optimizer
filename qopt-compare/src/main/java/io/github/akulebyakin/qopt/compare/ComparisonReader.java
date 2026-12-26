@@ -34,6 +34,15 @@ public final class ComparisonReader {
     }
 
     public static Comparison read(String document) throws InvalidComparisonException {
+        return read(document, null, null);
+    }
+
+    /**
+     * @param beforeImage image of the old version instead of the one in the document; null keeps it
+     * @param afterImage  the same for the new version
+     */
+    public static Comparison read(String document, String beforeImage, String afterImage)
+            throws InvalidComparisonException {
         JsonNode root;
         try {
             root = JSON.readTree(document);
@@ -48,19 +57,20 @@ public final class ComparisonReader {
             throw new InvalidComparisonException(messages.stream().map(ValidationMessage::getMessage).sorted().toList());
         }
         try {
-            return resolve(root, Digests.sha256(document.getBytes(StandardCharsets.UTF_8)));
+            return resolve(root, beforeImage, afterImage, Digests.sha256(document.getBytes(StandardCharsets.UTF_8)));
         } catch (IllegalArgumentException e) {
             throw new InvalidComparisonException(List.of(e.getMessage()));
         }
     }
 
-    private static Comparison resolve(JsonNode root, String sha256) {
+    private static Comparison resolve(JsonNode root, String beforeImage, String afterImage, String sha256) {
         int measured = root.path("measuredRuns").asInt(30);
         JsonNode kafka = root.path("kafka");
-        return new Comparison(text(root, "name"), root.path("before").path("image").asText(),
-                root.path("after").path("image").asText(), root.path("snapshotFile").asText(),
+        return new Comparison(text(root, "name"),
+                beforeImage == null ? root.path("before").path("image").asText() : beforeImage,
+                afterImage == null ? root.path("after").path("image").asText() : afterImage, root.path("snapshotFile").asText(),
                 trigger(root.path("trigger")), root.path("measure").asText(), root.path("warmupRuns").asInt(10), measured,
-                root.path("minRunMs").asInt(200),
+                root.path("minRunMs").asInt(500),
                 root.path("checkedRuns").asInt(3), root.path("resetDatabase").asBoolean(true),
                 strings(root.path("ignoreFields")), root.path("orderSeed").asLong(DEFAULT_SEED),
                 Duration.ofSeconds(root.path("timeoutSeconds").asLong(60)), application(root.path("application")),

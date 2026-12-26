@@ -27,7 +27,7 @@ servers:
     description: Same host as the web API; the reverse proxy routes `/api/v1/ingest` to qopt-ingest
 tags:
   - name: ingest
-    description: Statement batches from the collector
+    description: Statement batches from the collector and results of version tests
 security:
   - projectKey: []
 
@@ -126,6 +126,80 @@ paths:
                   value: { status: 415, error: Unsupported Media Type, path: /api/v1/ingest/batches }
         '500':
           description: The validated batch could not be stored (database error); nothing is stored and no event is sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestError' }
+              examples:
+                notStored:
+                  summary: Database error
+                  value: { error: batch not stored }
+
+  /api/v1/ingest/version-tests:
+    post:
+      tags: [ingest]
+      operationId: ingestVersionTest
+      summary: Send the result of a test of two versions
+      description: |
+        Stores the result of one scenario that `qopt-compare` ran with both versions of the application (ADR 0091).
+        The web API shows it with `getVersionTests`. Same key, size limit and strict validation as a batch. The
+        platform runs nothing itself.
+      x-qopt-roles: [PROJECT_KEY]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionTestReport' }
+            examples:
+              slower:
+                summary: The new version sends one query per pet
+                value:
+                  protocolVersion: 1
+                  beforeVersion: 1.4.0
+                  afterVersion: 1.5.0
+                  name: Owner list
+                  measure: GET /owners
+                  outcome: SLOWER
+                  time: { ratio: 1.62, ciLower: 1.55, ciUpper: 1.7 }
+                  differentFields: []
+                  notCompared: []
+                  before: { runs: 30, statementsPerRun: 2, databaseMs: 1.4, responseMs: 6.1, rowsReadPerRun: 15 }
+                  after: { runs: 30, statementsPerRun: 12, databaseMs: 4.9, responseMs: 9.9, rowsReadPerRun: 15 }
+                  changedStatements:
+                    - { sql: 'select v1_0.id from visits v1_0 where v1_0.pet_id=?', before: 0, after: 10 }
+                  finishedAtEpochMillis: 1793568000000
+      responses:
+        '202':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionTestAccepted' }
+              examples:
+                stored:
+                  summary: The result is stored with its id
+                  value: { versionTestId: 7 }
+        '400':
+          description: >-
+            Not JSON, unknown field, `protocolVersion` other than 1, a field or list over its limit, a blank required
+            text or a body over the size limit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestError' }
+              examples:
+                malformed:
+                  summary: Not JSON or outside the contract
+                  value: { error: malformed JSON or contract violation }
+        '401':
+          description: >-
+            Missing or invalid project key; nothing is read or stored. The response has `WWW-Authenticate: Bearer`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IngestError' }
+              examples:
+                noKey:
+                  summary: No or unknown key
+                  value: { error: missing or invalid project token }
+        '500':
+          description: The validated result could not be stored (database error)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/IngestError' }
@@ -280,6 +354,138 @@ components:
         statements:
           type: integer
           description: 'Statements stored'
+    VersionTestReport:
+      type: object
+      description: One scenario that two versions ran under equal conditions; no response, no row and no value
+      required: [protocolVersion, beforeVersion, afterVersion, measure, outcome, time, differentFields, notCompared,
+                 before, after, changedStatements, finishedAtEpochMillis]
+      additionalProperties: false
+      properties:
+        protocolVersion:
+          type: integer
+          const: 1
+          description: 'Version of this contract'
+        beforeVersion:
+          type: string
+          maxLength: 100
+          description: 'The version that is replaced; not blank'
+        afterVersion:
+          type: string
+          maxLength: 100
+          description: 'The new version; not blank'
+        name:
+          type: [string, 'null']
+          maxLength: 200
+          description: 'Name of the scenario; null when it has none'
+        measure:
+          type: string
+          maxLength: 500
+          description: 'Name of the measured work, as `endpoint` of a statement; not blank'
+        outcome:
+          type: string
+          enum: [DIFFERENT_RESULT, TOO_NOISY, SLOWER, FASTER, NO_DIFFERENCE, INCONCLUSIVE]
+          description: 'What the test says about the new version'
+        time:
+          $ref: '#/components/schemas/TimeRange'
+          description: 'Time of the new version divided by that of the old one'
+        differentFields:
+          type: array
+          maxItems: 1000
+          description: 'Names of the fields of the result that differ; empty when the result is the same'
+          items: { type: string, maxLength: 500 }
+        notCompared:
+          type: array
+          maxItems: 1000
+          description: 'Names of the fields that differ between two runs of the old version'
+          items: { type: string, maxLength: 500 }
+        before:
+          $ref: '#/components/schemas/VersionFigures'
+          description: 'Figures of the old version'
+        after:
+          $ref: '#/components/schemas/VersionFigures'
+          description: 'Figures of the new version'
+        changedStatements:
+          type: array
+          maxItems: 1000
+          description: 'Statements that one version sends more often than the other'
+          items: { $ref: '#/components/schemas/ChangedStatement' }
+        finishedAtEpochMillis:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'End of the test, epoch milliseconds'
+    TimeRange:
+      type: object
+      description: A ratio of two times with its interval; below 1 means faster
+      required: [ratio, ciLower, ciUpper]
+      additionalProperties: false
+      properties:
+        ratio:
+          type: number
+          exclusiveMinimum: 0
+          description: 'The ratio'
+        ciLower:
+          type: number
+          exclusiveMinimum: 0
+          description: 'Lower end of the interval'
+        ciUpper:
+          type: number
+          exclusiveMinimum: 0
+          description: 'Upper end of the interval, not below the lower one'
+    VersionFigures:
+      type: object
+      description: One version in the test
+      required: [runs, statementsPerRun, databaseMs, responseMs]
+      additionalProperties: false
+      properties:
+        runs:
+          type: integer
+          minimum: 1
+          description: 'Measured runs'
+        statementsPerRun:
+          type: number
+          minimum: 0
+          description: 'Mean number of statements'
+        databaseMs:
+          type: number
+          minimum: 0
+          description: 'Median time in the database'
+        responseMs:
+          type: number
+          minimum: 0
+          description: 'Median time of a whole run'
+        rowsReadPerRun:
+          type: [number, 'null']
+          minimum: 0
+          description: 'Mean number of result rows read; null when they were not counted'
+    ChangedStatement:
+      type: object
+      description: A statement without its values
+      required: [sql, before, after]
+      additionalProperties: false
+      properties:
+        sql:
+          type: string
+          description: 'SQL text with literals replaced by `?`; not blank'
+        before:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'How often one run of the old version sends it'
+        after:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'How often one run of the new version sends it'
+    VersionTestAccepted:
+      type: object
+      description: Confirmation of a stored test
+      required: [versionTestId]
+      properties:
+        versionTestId:
+          type: integer
+          format: int64
+          description: 'Id of the stored test'
     IngestError:
       type: object
       description: Reason of a refused batch; contains field names and limits only, never SQL or values

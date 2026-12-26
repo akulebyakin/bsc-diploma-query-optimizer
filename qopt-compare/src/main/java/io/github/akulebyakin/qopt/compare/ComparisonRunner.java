@@ -32,7 +32,7 @@ public final class ComparisonRunner {
 
     /** A scheduled job can start while the version gets ready; such a run is repeated this often. */
     private static final int SCHEDULE_ATTEMPTS = 5;
-    private static final int MAX_STARTS = 200;
+    private static final int MAX_STARTS = 500;
 
     private final Comparison comparison;
     private final IgnoredFields ignored;
@@ -265,7 +265,7 @@ public final class ComparisonRunner {
     }
 
     private ComparisonReport.Side side(Map<Version, List<Run>> runs, Version v) {
-        return new ComparisonReport.Side(bed.image(v), bed.imageId(v),
+        return new ComparisonReport.Side(bed.host().appVersion(v.id()), bed.image(v), bed.imageId(v),
                 runs.get(v).stream().map(Run::figures).toList());
     }
 }

@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeoutException;
@@ -63,6 +64,35 @@ class HostServerTest {
 
         assertThat(server.awaitRun("before", "GET /a", 1, 100, Duration.ofSeconds(5)))
                 .isEqualTo(new RunFigures(1, 2, 4000, 1000, 2, 5L, List.of("select 1", "select 2")));
+    }
+
+    /** One collection of garbage in a run of ten starts must not decide the time of the run. */
+    @Test
+    void repeatedStartsCountWithoutTheirFastestAndSlowestTenth() throws Exception {
+        List<RequestEvent> runs = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            runs.add(new RequestEvent("r" + i, "GET /a", 100, i == 0 ? 90_000 : i == 1 ? 100 : 1000, i == 0 ? 80_000 : 50, 0));
+        }
+        send("t1", List.of(), runs);
+
+        RunFigures figures = server.awaitRun("before", "GET /a", 10, 100, Duration.ofSeconds(5));
+        assertThat(figures.durationNanos()).isEqualTo(10_000);
+        assertThat(figures.databaseNanos()).isEqualTo(500);
+        assertThat(figures.runs()).isEqualTo(10);
+        // a job that runs the work several times per start is one piece of work, whose slow part counts
+        assertThat(server.awaitRun("before", "GET /a", 5, 100, Duration.ofSeconds(5)).durationNanos())
+                .isEqualTo(98_100);
+    }
+
+    @Test
+    void remembersTheVersionThatTheApplicationNames() throws Exception {
+        String batch = new ObjectMapper().writeValueAsString(
+                new EventBatch(1, "shop", "1", 1, 0, List.of(), null, List.of(), "1.5.0"));
+
+        assertThat(post(Protocol.INGEST_PATH, "t1", batch).statusCode()).isEqualTo(202);
+        server.reset("before");
+        assertThat(server.appVersion("before")).isEqualTo("1.5.0");
+        assertThat(server.appVersion("after")).isNull();
     }
 
     @Test

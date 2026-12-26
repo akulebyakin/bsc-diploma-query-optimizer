@@ -8,6 +8,7 @@ import java.util.List;
  *
  * @param starts     how often the scenario was started
  * @param runs       how often the measured work ran
+ * @param durationNanos time of all runs; of a repeated scenario by its runs without the fastest and slowest tenth
  * @param statements number of SQL statements
  * @param rowsRead   rows the application read; null if a statement did not count them
  * @param sql        text of every statement in order, without values

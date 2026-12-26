@@ -145,3 +145,5 @@ GRANT SELECT ON request_event, endpoint_hourly TO svc_api;
 
 -- the last runs of rare jobs for the analysis (V38, ADR 0084)
 GRANT SELECT ON request_event TO svc_worker;
+GRANT SELECT, INSERT ON version_test TO svc_ingest;
+GRANT SELECT ON version_test TO svc_api;

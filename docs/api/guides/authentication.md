@@ -134,6 +134,8 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `getEndpointAnalytics` | `GET /projects/{projectId}/live/analytics` | - | yes | yes | yes | yes |
 | `listVersions` | `GET /projects/{projectId}/versions` | - | yes | yes | yes | yes |
 | `compareVersions` | `GET /projects/{projectId}/version-comparison` | - | yes | yes | yes | yes |
+| `listVersionTests` | `GET /projects/{projectId}/version-tests` | - | yes | yes | yes | yes |
+| `getVersionTests` | `GET /projects/{projectId}/version-tests/result` | - | yes | yes | yes | yes |
 | `createAccessKey` | `POST /projects/{projectId}/access-key` | - | yes | yes | yes | yes |
 | `listMembers` | `GET /projects/{projectId}/members` | - | yes | yes | yes | yes |
 | `addMember` | `POST /projects/{projectId}/members` | - | yes | yes | yes | yes |

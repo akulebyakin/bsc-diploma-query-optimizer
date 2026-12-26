@@ -621,6 +621,40 @@ class ApiExamplesIT extends AbstractApiIT {
                         .with(asDeveloper()));
     }
 
+    /** After {@link #versions()}, whose runs it reads the names of. */
+    @Test
+    @Order(24)
+    void versionTests() throws Exception {
+        String visits = "select v.id, v.visit_date from visits v where v.pet_id = ?";
+        versionTest("GET /owners/{ownerId}/pets/new", "Open the form of a new pet", "DIFFERENT_RESULT", 0.4, 6, 2,
+                "[\"response types[].name\"]", "[]");
+        versionTest("GET /owners/{ownerId}", "Open an owner with ten pets", "SLOWER", 1.8, 5, 14, "[]",
+                "[{\"sql\":\"" + visits + "\",\"before\":1,\"after\":10}]");
+        capture("listVersionTests", "200", "200-tested", "Two scenarios tested",
+                get("/api/v1/projects/" + petclinic + "/version-tests").with(asDeveloper()));
+        capture("getVersionTests", "200", "200-different-result",
+                "One page returns something else, the other is slower; three pages with the changed queries were not tested",
+                get("/api/v1/projects/" + petclinic + "/version-tests/result?before=1.4.0&after=1.5.0")
+                        .with(asDeveloper()));
+    }
+
+    private void versionTest(String measure, String scenario, String outcome, double ratio, int before, int after,
+            String differentFields, String changedStatements) {
+        db.update("""
+                INSERT INTO version_test (project_id, tested_at, before_version, after_version, measure, scenario,
+                                          outcome, changed_fingerprints, report)
+                VALUES (?, '2026-11-26T11:05:00Z', '1.4.0', '1.5.0', ?, ?, ?,
+                        (SELECT array_agg(fingerprint::text) FROM query_fingerprint WHERE project_id = ?), ?::jsonb)""",
+                petclinic, measure, scenario, outcome, petclinic, """
+                        {"time": {"ratio": %1$s, "ciLower": %2$s, "ciUpper": %3$s}, "differentFields": %4$s,
+                         "notCompared": ["response: generatedAt"],
+                         "before": {"runs": 20, "statementsPerRun": %5$d, "databaseMs": 18, "responseMs": 40,
+                                    "rowsReadPerRun": 21},
+                         "after": {"runs": 20, "statementsPerRun": %6$d, "databaseMs": %8$s, "responseMs": %7$s},
+                         "changedStatements": %9$s}""".formatted(ratio, ratio - 0.01, ratio + 0.01, differentFields,
+                        before, after, 40 * ratio, 18 * ratio, changedStatements));
+    }
+
     private void testRuns(String version, String startedAt, String endpoint, int runs, int statements, int databaseMs,
             int responseMs) {
         db.update("INSERT INTO endpoint (project_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING", petclinic, endpoint);

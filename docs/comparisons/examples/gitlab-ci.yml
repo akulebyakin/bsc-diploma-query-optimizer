@@ -1,0 +1,23 @@
+# Compares every merge request with the version it would replace (ADR 0091). Needs a runner with access to Docker.
+# Earlier jobs have to push an image for each commit; adapt the two images and the database copy.
+compare-versions:
+  image: eclipse-temurin:25-jdk
+  tags: [docker]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    BEFORE: $CI_REGISTRY_IMAGE:$CI_MERGE_REQUEST_DIFF_BASE_SHA
+    AFTER: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+  script:
+    - git clone --depth 1 https://github.com/akulebyakin/bsc-diploma-query-optimizer.git /tmp/qopt
+    - (cd /tmp/qopt && ./mvnw -q -pl qopt-compare -am package -DskipTests)
+    - ./scripts/fetch-database-copy.sh copies
+    # QOPT_TOKEN and QOPT_URL are masked CI/CD variables; without them the result stays in the job
+    - java -jar /tmp/qopt/qopt-compare/target/qopt-compare-*-exec.jar run comparisons/*.json
+      --snapshots copies --before "$BEFORE" --after "$AFTER" --out reports ${QOPT_TOKEN:+--upload "$QOPT_URL"}
+  # 4: the machine was too noisy for an answer
+  allow_failure:
+    exit_codes: [4]
+  artifacts:
+    when: always
+    paths: [reports]

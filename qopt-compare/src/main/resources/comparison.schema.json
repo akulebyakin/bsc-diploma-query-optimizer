@@ -31,7 +31,7 @@
     },
     "warmupRuns": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 10 },
     "measuredRuns": { "type": "integer", "minimum": 10, "maximum": 200, "default": 30 },
-    "minRunMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 200,
+    "minRunMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 500,
       "description": "A scenario that changes no data is started several times in each run until the run lasts about this long, because a run of a few milliseconds is mostly noise" },
     "checkedRuns": { "type": "integer", "minimum": 2, "maximum": 200, "default": 3,
       "description": "How many of the measured runs are also compared by their result" },

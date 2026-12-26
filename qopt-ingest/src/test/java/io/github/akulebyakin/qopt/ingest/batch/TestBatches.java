@@ -11,6 +11,7 @@ import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 
 /** Batches as the collector would send them (shapes only, no bind values). */
 public final class TestBatches {
@@ -88,5 +89,14 @@ public final class TestBatches {
                         MappingReport.IdGeneration.IDENTITY, null, 0, 0)),
                 List.of(new MappingReport.AssociationMapping("Owner", "pets",
                         MappingReport.AssociationKind.ONE_TO_MANY, MappingReport.Fetch.EAGER, "pets", null, 0)));
+    }
+
+    public static VersionTestReport versionTest() {
+        return new VersionTestReport(Protocol.VERSION, "1.4.0", "1.5.0", "Open an owner", "GET /owners/{ownerId}",
+                VersionTestReport.Outcome.SLOWER, new VersionTestReport.TimeRange(1.8, 1.79, 1.81), List.of(),
+                List.of("response createdAt"), new VersionTestReport.Figures(20, 5, 20, 40, 11.0),
+                new VersionTestReport.Figures(20, 14, 48, 72, null),
+                List.of(new VersionTestReport.ChangedStatement("select * from visits where pet_id in (?,?)", 0, 9)),
+                1_793_568_000_000L);
     }
 }

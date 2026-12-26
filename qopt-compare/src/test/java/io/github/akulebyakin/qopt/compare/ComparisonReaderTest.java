@@ -24,7 +24,7 @@ class ComparisonReaderTest {
         assertThat(c.trigger()).isEqualTo(new Trigger.Command(java.util.List.of("./run-test.sh", "Ship")));
         assertThat(c.warmupRuns()).isEqualTo(10);
         assertThat(c.measuredRuns()).isEqualTo(30);
-        assertThat(c.minRunMs()).isEqualTo(200);
+        assertThat(c.minRunMs()).isEqualTo(500);
         assertThat(c.checkedRuns()).isEqualTo(3);
         assertThat(c.resetDatabase()).isTrue();
         assertThat(c.timeout()).isEqualTo(Duration.ofMinutes(1));

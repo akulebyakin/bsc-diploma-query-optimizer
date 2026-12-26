@@ -41,6 +41,27 @@ class ProtocolRecordsTest {
     }
 
     @Test
+    void versionTestReportCopiesItsListsAndRefusesImpossibleFigures() {
+        List<String> fields = new ArrayList<>(List.of("response total"));
+        VersionTestReport.Figures figures = new VersionTestReport.Figures(20, 1, 2, 3, null);
+        VersionTestReport report = new VersionTestReport(Protocol.VERSION, "1", "2", null, "GET /orders",
+                VersionTestReport.Outcome.DIFFERENT_RESULT, new VersionTestReport.TimeRange(0.5, 0.4, 0.6), fields,
+                List.of(), figures, figures, List.of(new VersionTestReport.ChangedStatement("select 1", 0, 1)), 0);
+        fields.clear();
+        assertThat(report.differentFields()).containsExactly("response total");
+        assertThatThrownBy(() -> new VersionTestReport.TimeRange(Double.NaN, 0.4, 0.6))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new VersionTestReport.TimeRange(1, 1.2, 0.6))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new VersionTestReport.Figures(0, 1, 1, 1, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new VersionTestReport.Figures(1, 1, 1, 1, Double.NaN))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new VersionTestReport.ChangedStatement("select 1", -1, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void mappingReportCopiesItsCollectionsAndChecksNames() {
         Map<String, String> settings = new HashMap<>(Map.of("hibernate.jdbc.batch_size", "20"));
         MappingReport report = new MappingReport(Protocol.VERSION, "app", "v", 0, null, false, settings,

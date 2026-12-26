@@ -9,6 +9,7 @@ import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 
 /**
  * Checks a parsed batch against the protocol version, the statement limit and what the columns of V3__ingest.sql
@@ -30,6 +31,10 @@ public class BatchValidator {
     static final int MAX_SETTING_VALUE = 100;
     static final int MAX_ENTITIES = 5_000;
     static final int MAX_ASSOCIATIONS = 50_000;
+    static final int MAX_SCENARIO = 200;
+    static final int MAX_FIELD = 500;
+    static final int MAX_FIELDS = 1_000;
+    static final int MAX_CHANGED_STATEMENTS = 1_000;
 
     /** 9999-12-31T23:59:59.999Z; PostgreSQL timestamptz accepts later values, but none is plausible. */
     static final long MAX_EPOCH_MILLIS = 253_402_300_799_999L;
@@ -116,6 +121,42 @@ public class BatchValidator {
             if (a.batchSize() < 0) {
                 throw new InvalidBatchException(prefix + "batchSize is negative");
             }
+        }
+    }
+
+    /**
+     * Checks the result of a version test (ADR 0091): version, lengths and counts.
+     *
+     * @throws InvalidBatchException with a message that contains field names and limits only
+     */
+    public void validate(VersionTestReport report) {
+        if (report.protocolVersion() != Protocol.VERSION) {
+            throw new InvalidBatchException("unsupported protocolVersion " + report.protocolVersion()
+                    + ", expected " + Protocol.VERSION);
+        }
+        requireText("beforeVersion", report.beforeVersion(), MAX_APP_VERSION);
+        requireText("afterVersion", report.afterVersion(), MAX_APP_VERSION);
+        optionalText("name", report.name(), MAX_SCENARIO);
+        requireText("measure", report.measure(), MAX_ENDPOINT);
+        epochMillis("finishedAtEpochMillis", report.finishedAtEpochMillis());
+        fields("differentFields", report.differentFields());
+        fields("notCompared", report.notCompared());
+        atMost("changedStatements", report.changedStatements().size(), MAX_CHANGED_STATEMENTS);
+        for (int i = 0; i < report.changedStatements().size(); i++) {
+            requireText("changedStatements[" + i + "].sql", report.changedStatements().get(i).sql(), Integer.MAX_VALUE);
+        }
+    }
+
+    private static void fields(String list, List<String> names) {
+        atMost(list, names.size(), MAX_FIELDS);
+        for (int i = 0; i < names.size(); i++) {
+            requireText(list + "[" + i + "]", names.get(i), MAX_FIELD);
+        }
+    }
+
+    private static void atMost(String list, int size, int max) {
+        if (size > max) {
+            throw new InvalidBatchException(list + " has " + size + " entries, limit is " + max);
         }
     }
 

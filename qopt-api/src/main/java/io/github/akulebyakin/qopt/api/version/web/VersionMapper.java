@@ -5,6 +5,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.api.version.persistence.VersionTestReads;
+import io.github.akulebyakin.qopt.api.version.persistence.VersionTestReads.StoredTest;
+import io.github.akulebyakin.qopt.api.version.persistence.VersionTestReads.TestedPair;
 import io.github.akulebyakin.qopt.api.version.service.ApplicationVersion;
 import io.github.akulebyakin.qopt.api.version.service.VersionComparison;
 import io.github.akulebyakin.qopt.api.version.service.VersionComparison.Figures;
@@ -12,10 +15,13 @@ import io.github.akulebyakin.qopt.api.version.service.VersionComparison.Ratio;
 import io.github.akulebyakin.qopt.api.version.service.VersionComparison.Side;
 import io.github.akulebyakin.qopt.api.version.service.VersionComparison.Work;
 import io.github.akulebyakin.qopt.api.version.service.VersionComparisonService;
+import io.github.akulebyakin.qopt.api.version.service.VersionTests;
 import io.github.akulebyakin.qopt.api.version.web.dto.VersionComparisonResponse;
 import io.github.akulebyakin.qopt.api.version.web.dto.VersionList;
+import io.github.akulebyakin.qopt.api.version.web.dto.VersionTestList;
+import io.github.akulebyakin.qopt.api.version.web.dto.VersionTestResponse;
 
-/** Service records to the schemas {@code VersionList} and {@code VersionComparison}. */
+/** Service records to the schemas {@code VersionList}, {@code VersionComparison} and those of version tests. */
 final class VersionMapper {
 
     private VersionMapper() {
@@ -29,6 +35,30 @@ final class VersionMapper {
     static VersionComparisonResponse toDto(VersionComparison c) {
         return new VersionComparisonResponse(c.evidence().name(), side(c.before()), side(c.after()),
                 VersionComparisonService.MINIMUM_RUNS, c.works().stream().map(VersionMapper::work).toList());
+    }
+
+    static VersionTestList toList(List<TestedPair> pairs) {
+        return new VersionTestList(pairs.stream().map(p -> new VersionTestList.Item(p.before(), p.after(),
+                p.scenarios(), utc(p.lastTestedAt()))).toList());
+    }
+
+    static VersionTestResponse toDto(VersionTests t) {
+        return new VersionTestResponse("VERIFIED_IN_A_TEST", t.before(), t.after(),
+                t.tests().stream().map(VersionMapper::test).toList(), t.notTested());
+    }
+
+    private static VersionTestResponse.Test test(StoredTest t) {
+        VersionTestReads.Report r = t.report();
+        return new VersionTestResponse.Test(t.measure(), t.scenario(), utc(t.testedAt()), t.outcome(),
+                figures(r.before()), figures(r.after()), new VersionTestResponse.Range(rounded(r.time().ratio()),
+                        rounded(r.time().ciLower()), rounded(r.time().ciUpper())),
+                r.differentFields(), r.notCompared(), r.changedStatements().stream()
+                        .map(s -> new VersionTestResponse.Statement(s.sql(), s.before(), s.after())).toList());
+    }
+
+    private static VersionTestResponse.Figures figures(VersionTestReads.Figures f) {
+        return new VersionTestResponse.Figures(f.runs(), f.statementsPerRun(), f.databaseMs(), f.responseMs(),
+                f.rowsReadPerRun());
     }
 
     private static VersionComparisonResponse.Side side(Side s) {

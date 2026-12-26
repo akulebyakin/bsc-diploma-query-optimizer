@@ -1,0 +1,54 @@
+# Compares every pull request with the version it would replace (ADR 0091). Copy to .github/workflows/ of the
+# application and adapt the three lines marked "adapt".
+name: Compare versions
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: after
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+      - uses: actions/checkout@v4
+        with:
+          repository: akulebyakin/bsc-diploma-query-optimizer
+          path: qopt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - name: Build both versions
+        run: |
+          docker build -t app:before before   # adapt: how an image of the application is built
+          docker build -t app:after after     # adapt
+      - name: Build qopt-compare
+        working-directory: qopt
+        run: ./mvnw -q -pl qopt-compare -am package -DskipTests
+      - name: Get the anonymized database copy
+        run: ./after/scripts/fetch-database-copy.sh copies   # adapt: never a copy with personal data
+      - name: Compare
+        env:
+          QOPT_TOKEN: ${{ secrets.QOPT_TOKEN }}
+          QOPT_URL: ${{ vars.QOPT_URL }}
+        run: |
+          set -o pipefail
+          java -jar qopt/qopt-compare/target/qopt-compare-*-exec.jar run after/comparisons/*.json \
+            --snapshots copies --before app:before --after app:after --out reports \
+            ${QOPT_TOKEN:+--upload "$QOPT_URL"} | tee comparison.txt
+      - name: Show the answer
+        if: always()
+        run: |
+          { echo '```'; cat comparison.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparison
+          path: reports

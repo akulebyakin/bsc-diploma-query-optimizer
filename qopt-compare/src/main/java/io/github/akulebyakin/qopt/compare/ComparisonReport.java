@@ -3,6 +3,8 @@ package io.github.akulebyakin.qopt.compare;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,6 +28,8 @@ public final class ComparisonReport {
     /** Both versions ran the same scenario under equal conditions. */
     public static final String EVIDENCE = "VERIFIED_IN_A_TEST";
 
+    private static final int MAX_VERSION = 100;
+
     private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
     private final Comparison comparison;
@@ -41,8 +45,8 @@ public final class ComparisonReport {
     private final Instant startedAt;
     private final Instant finishedAt;
 
-    /** One process and its measured runs. */
-    record Side(String image, String imageId, List<RunFigures> runs) {
+    /** One process and its measured runs; the version is the one its collector sent, null when it sent none. */
+    record Side(String version, String image, String imageId, List<RunFigures> runs) {
 
         double median(ToDoubleFunction<RunFigures> value) {
             double[] sorted = runs.stream().mapToDouble(value).sorted().toArray();
@@ -52,16 +56,25 @@ public final class ComparisonReport {
 
         Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
+            m.put("version", version);
             m.put("image", image);
             m.put("imageId", imageId);
             m.put("runs", runs.size());
-            m.put("statementsPerRun", round(runs.stream().mapToDouble(RunFigures::statementsPerStart).average().orElse(0)));
-            m.put("databaseMs", round(median(RunFigures::databaseMillis)));
-            m.put("responseMs", round(median(RunFigures::millis)));
-            m.put("rowsReadPerRun", runs.stream().allMatch(r -> r.rowsRead() != null)
-                    ? round(runs.stream().mapToDouble(RunFigures::rowsPerStart).average().orElse(0)) : null);
+            VersionTestReport.Figures figures = figures();
+            m.put("statementsPerRun", figures.statementsPerRun());
+            m.put("databaseMs", figures.databaseMs());
+            m.put("responseMs", figures.responseMs());
+            m.put("rowsReadPerRun", figures.rowsReadPerRun());
             m.put("runsMs", runs.stream().map(r -> round(r.millis())).toList());
             return m;
+        }
+
+        VersionTestReport.Figures figures() {
+            return new VersionTestReport.Figures(runs.size(),
+                    round(runs.stream().mapToDouble(RunFigures::statementsPerStart).average().orElse(0)),
+                    round(median(RunFigures::databaseMillis)), round(median(RunFigures::millis)),
+                    runs.stream().allMatch(r -> r.rowsRead() != null)
+                            ? round(runs.stream().mapToDouble(RunFigures::rowsPerStart).average().orElse(0)) : null);
         }
     }
 
@@ -137,6 +150,25 @@ public final class ComparisonReport {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** What the platform stores; names the versions like the application does, or else by their images. */
+    public VersionTestReport toProtocol() {
+        boolean named = before.version() != null && after.version() != null
+                && (!before.version().equals(after.version()) || before.image().equals(after.image()));
+        return new VersionTestReport(Protocol.VERSION, named ? before.version() : shortName(before.image()),
+                named ? after.version() : shortName(after.image()), comparison.name(), comparison.measure(),
+                VersionTestReport.Outcome.valueOf(outcome.name()),
+                new VersionTestReport.TimeRange(time.ratio(), time.ciLower(), time.ciUpper()), differentFields(),
+                result.unstableFields().stream().sorted().toList(), before.figures(), after.figures(),
+                changedStatements().stream().map(s -> new VersionTestReport.ChangedStatement((String) s.get("sql"),
+                        (long) s.get("before"), (long) s.get("after"))).toList(), finishedAt.toEpochMilli());
+    }
+
+    /** The image without its registry, at most as long as a version may be. */
+    private static String shortName(String image) {
+        String name = image.substring(image.lastIndexOf('/') + 1);
+        return name.substring(0, Math.min(name.length(), MAX_VERSION));
     }
 
     /** The answer for a person, a few lines. */
