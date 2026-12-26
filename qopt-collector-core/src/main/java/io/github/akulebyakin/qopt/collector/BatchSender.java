@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Background daemon thread that takes events from the queue and sends them in batches. A batch is sent when it
- * reaches {@code batchSize} or when its first event has waited {@code flushInterval}. A failed send drops the batch:
+ * reaches {@code batchSize}, and every {@code flushInterval} all waiting events are sent. A failed send drops the batch:
  * its events are added to {@code droppedEvents} of the next batch and the failure is counted (NFR6). When nothing was
  * sent for {@code heartbeatInterval}, an empty batch (heartbeat) shows the platform that the application runs (ADR 0060).
  */
@@ -72,48 +72,36 @@ final class BatchSender implements Runnable {
 
     @Override
     public void run() {
-        List<EventQueue.Queued> batch = new ArrayList<>(batchSize);
-        long deadline = 0;
+        long flushAt = System.nanoTime() + flushNanos;
         while (running) {
             try {
-                if (batch.isEmpty()) {
-                    long untilHeartbeat = lastSendNanos + heartbeatNanos - System.nanoTime();
-                    if (untilHeartbeat <= 0) {
-                        heartbeat();
-                        continue;
-                    }
-                    EventQueue.Queued first = queue.poll(Math.min(flushNanos, untilHeartbeat));
-                    if (first == null) {
-                        continue;
-                    }
-                    batch.add(first);
-                    deadline = System.nanoTime() + flushNanos;
+                long heartbeatAt = lastSendNanos + heartbeatNanos;
+                queue.awaitBatch(Math.max(0, Math.min(flushAt - System.nanoTime(), heartbeatAt - System.nanoTime())));
+                boolean flush = flushAt - System.nanoTime() <= 0;
+                if (flush) {
+                    flushAt = System.nanoTime() + flushNanos;
                 }
-                queue.drainTo(batch, batchSize - batch.size());
-                long remaining = deadline - System.nanoTime();
-                if (batch.size() >= batchSize || remaining <= 0) {
+                // counted once: events that arrive while sending wait for the next batch instead of making small ones
+                for (int waiting = queue.size(); running && waiting >= (flush ? 1 : queue.wakeAt());
+                        waiting -= batchSize) {
+                    List<EventQueue.Queued> batch = new ArrayList<>(batchSize);
+                    queue.drainTo(batch, batchSize);
                     send(batch);
-                    batch = new ArrayList<>(batchSize);
-                    continue;
                 }
-                EventQueue.Queued next = queue.poll(remaining);
-                if (next != null) {
-                    batch.add(next);
+                if (running && lastSendNanos + heartbeatNanos - System.nanoTime() <= 0) {
+                    heartbeat();
                 }
             } catch (InterruptedException e) {
-                if (!running) {
-                    break;
-                }
+                // running is false: the final flush follows
             } catch (VirtualMachineError e) {
                 throw e;
             } catch (Throwable t) {
                 CollectorDiagnostics.internalError(t);
-                failed(batch.size());
-                batch = new ArrayList<>(batchSize);
             }
         }
         // final flush on shutdown; interrupt status is cleared so that the HTTP call can run
         Thread.interrupted();
+        List<EventQueue.Queued> batch = new ArrayList<>();
         try {
             queue.drainTo(batch, Integer.MAX_VALUE);
             for (int from = 0; from < batch.size(); from += batchSize) {

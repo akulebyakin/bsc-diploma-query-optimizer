@@ -45,11 +45,48 @@ def check(data):
             if m["ok"] != m["requests"]:
                 problems.append(f"{name}: {m['requests'] - m['ok']} requests failed")
             sink = m["sink"]
-            if sink and r["variant"] in ("before", "after"):
+            if sink and r["variant"] in ("before", "after", "cheaper"):
                 if sink["dropped"] or sink["requests"] != m["requests"]:
                     problems.append(f"{name}: {sink['requests']} of {m['requests']} requests arrived, "
                                     f"{sink['dropped']} events dropped")
     return problems
+
+
+def second_series(out, measures):
+    """After ADR 0094: everything collected, and one request in five."""
+    http = rows("http-second.jsonl")
+    if http:
+        out += ["## Second series: after ADR 0094", "", "| Part, measure | Without (median) | All requests | Change |"
+                " One in five | Change |", "|---|---|---|---|---|---|"]
+        for scenario, part in (("mix", "A"), ("many-statements", "B")):
+            for label, key in measures:
+                def value(r, scenario=scenario, key=key):
+                    return r[scenario][key]
+                cells = [f"{median(http, v, value):.2f} | {percent(paired(http, v, value))}" for v in ("cheaper", "sampled")]
+                out.append(f"| {part}, {label} | {median(http, 'none', value):.2f} | {' | '.join(cells)} |")
+        out.append("")
+        for v, name in (("cheaper", "all requests"), ("sampled", "one in five")):
+            p95 = paired(http, v, lambda r: r["mix"]["p95Ms"])
+            cpu = paired(http, v, lambda r: r["mix"]["cpuMsPerRequest"])
+            added = paired(http, v, lambda r: r["many-statements"]["cpuMsPerRequest"])["diff"] * 1000 / 51
+            out.append(f"- NFR1, {name}: p95 at most +5%: **{verdict(p95, 1.05)}**; CPU at most +3%: "
+                       f"**{verdict(cpu, 1.03)}** (n = {cpu['n']}). Part B: {added:.0f} µs of CPU per statement.")
+        out.append("")
+    background = rows("background-second.jsonl")
+    if background:
+        out += ["Background work, everything collected:", "", "| Kind | CPU without, µs | CPU with, µs | CPU added, µs |"
+                " Time change |", "|---|---|---|---|---|"]
+        for kind in background[0]["kinds"]:
+            def cpu_us(r, kind=kind):
+                return r["kinds"][kind]["cpuUs"]
+
+            def wall_us(r, kind=kind):
+                return r["kinds"][kind]["wallUs"]
+            out.append(f"| {kind} | {median(background, 'none', cpu_us):.0f} | {median(background, 'cheaper', cpu_us):.0f} | "
+                       f"{paired(background, 'cheaper', cpu_us)['diff']:.0f} | "
+                       f"{percent(paired(background, 'cheaper', wall_us))} |")
+        out += ["", f"Events dropped: {sum(r['sink']['dropped'] for r in background if r['sink'])}; errors in the"
+                f" application log: {sum(r['errorsInLog'] for r in background)}.", ""]
 
 
 def main():
@@ -120,7 +157,8 @@ def main():
                        f"{r['many-statements']['p95Ms']:.1f} | {r['mix']['cpuMsPerRequest']:.2f} | {r['rssMb']} | "
                        f"{r['errorsInLog']} | {r['qoptWarnings']} |")
         out.append("")
-    problems = check(http)
+    second_series(out, measures)
+    problems = check(http + rows("http-second.jsonl"))
     passed = "A and B: every request succeeded, every event arrived, none was dropped"
     out += ["## Checks", "", *(f"- {p}" for p in problems or [passed])]
     (RESULTS / "summary.md").write_text("\n".join(out) + "\n")

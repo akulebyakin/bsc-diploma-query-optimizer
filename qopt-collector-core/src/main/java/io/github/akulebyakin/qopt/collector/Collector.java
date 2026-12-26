@@ -6,6 +6,7 @@ import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.io.InputStream;
 import java.util.Properties;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
@@ -31,14 +32,16 @@ public final class Collector implements AutoCloseable {
     private final QueryExecutionListener listener;
     private final BatchTransport mappingTransport;
     private final double backgroundSampleRate;
+    private final double requestSampleRate;
     private final boolean countRows;
 
     private Collector(CollectorConfig config, BatchTransport transport, BatchTransport mappingTransport,
                       BiConsumer<StatementEvent, RowCounter> sinkOverride) {
         this.mappingTransport = mappingTransport;
         this.backgroundSampleRate = config.backgroundSampleRate();
+        this.requestSampleRate = config.requestSampleRate();
         this.countRows = config.countRows();
-        this.queue = new EventQueue(config.queueCapacity());
+        this.queue = new EventQueue(config.queueCapacity(), config.batchSize());
         this.sender = new BatchSender(queue, transport, config, VERSION);
         this.listener = new StatementListener(new CodeLocator(config.appPackages()), config.backgroundSampleRate(),
                 sinkOverride != null ? sinkOverride : queue::offer);
@@ -81,9 +84,11 @@ public final class Collector implements AutoCloseable {
             return dataSource;
         }
         try {
-            ProxyDataSourceBuilder proxy = ProxyDataSourceBuilder.create(dataSource).name(PROXY_NAME).listener(listener)
-                    .methodListener(new ConnectionListener());
-            return countRows ? proxy.proxyResultSet(RowCounter::new).build() : proxy.build();
+            ProxyDataSourceBuilder proxy = ProxyDataSourceBuilder.create(dataSource).name(PROXY_NAME).listener(listener);
+            CollectedDataSource collected = new CollectedDataSource(dataSource);
+            collected.setProxyConfig(LightProxyFactory.configure((countRows ? proxy.proxyResultSet() : proxy).build()
+                    .getProxyConfig(), new ConnectionListener()));
+            return collected;
         } catch (VirtualMachineError e) {
             throw e;
         } catch (Throwable t) {
@@ -126,6 +131,11 @@ public final class Collector implements AutoCloseable {
         if (request != null) {
             queue.offer(request);
         }
+    }
+
+    /** Decides at random whether the next HTTP request is collected, by the configured share. */
+    public boolean samplesRequest() {
+        return requestSampleRate >= 1 || ThreadLocalRandom.current().nextDouble() < requestSampleRate;
     }
 
     /** Share of the background runs that are collected, 0 to 1. */

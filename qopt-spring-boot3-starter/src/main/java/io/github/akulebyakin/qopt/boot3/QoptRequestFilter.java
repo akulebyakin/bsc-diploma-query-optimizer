@@ -121,7 +121,8 @@ public class QoptRequestFilter implements Filter, Ordered {
 
     private boolean sample(HttpServletRequest http) {
         try {
-            return sampler.sample(http.getMethod(), http.getRequestURI());
+            Collector target = collector.get();
+            return (target == null || target.samplesRequest()) && sampler.sample(http.getMethod(), http.getRequestURI());
         } catch (RuntimeException e) {
             return false;
         }

@@ -57,6 +57,18 @@ class QoptRequestFilterTest {
     }
 
     @Test
+    void leavesOutRequestsBySampleRateAndBySampler() throws Exception {
+        try (Collector none = Collector.start(CollectorConfig.of(URI.create("http://127.0.0.1:9"), "t", "app",
+                List.of()).withRequestSampleRate(0), sent::add)) {
+            new QoptRequestFilter(Sampler.ALWAYS, () -> none).doFilter(request, response, route((req, res) -> { }));
+        }
+        new QoptRequestFilter((method, uri) -> false, () -> collector)
+                .doFilter(request, response, route((req, res) -> { }));
+
+        assertThat(reported()).isEmpty();
+    }
+
+    @Test
     void reportsAFailedRequestAndPassesTheExceptionOn() throws Exception {
         assertThatThrownBy(() -> filter.doFilter(request, response, route((req, res) -> {
             throw new IllegalStateException("application error");

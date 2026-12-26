@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """run_http.py <blocks> [variant ...]: HTTP overhead on PetClinic. Appends one line per variant and block to
-results/http.jsonl, or to results/failures.jsonl if variants are named.
+results/http.jsonl; with named variants to results/failures.jsonl (error, hang) or results/http-second.jsonl.
 
 A block starts a new JVM of every variant, warms all of them up, and then sends the load to one of them at a time, in
 short windows of changing order, so that a slower or faster minute of the machine meets every variant. Finished blocks
 are skipped. Variants: none = application without the dependency, before / after = with the collector before and after
-the speed-up, error / hang = the collector (after) while the platform answers 500 / does not answer. Without named
-variants every block has none and after, and every third one also before."""
+the speed-up, error / hang = the collector (after) while the platform answers 500 / does not answer, cheaper = with
+the changes of ADR 0094, sampled = the same with one request in five collected. Without named variants every block has
+none and after, and every third one also before."""
 import json
 import random
 import re
@@ -17,7 +18,7 @@ import time
 from common import (APP_CORES, JAVA, LOAD_CORE, WORK, append, cpu, rows, sink_stats, spawn, start_sink, stop,
                     wait_http)
 
-VARIANTS = ["none", "before", "after", "error", "hang"]
+VARIANTS = ["none", "before", "after", "error", "hang", "cheaper", "sampled", "main"]
 WARM_UP = [("mix", 130), ("many-statements", 10)]  # seconds per variant of the block, as fast as it answers
 SCENARIOS = [("mix", 200, 8, 10), ("many-statements", 20, 6, 10)]  # name, requests/s, windows per variant, seconds
 MIN_WARM_UP_REQUESTS = 20_000
@@ -73,7 +74,8 @@ def report(files):
 
 
 def start(variant):
-    jar = WORK / "jars" / f"petclinic-{variant if variant in ('none', 'before') else 'after'}.jar"
+    jar = {"none": "none", "before": "before", "main": "main", "cheaper": "cheaper", "sampled": "cheaper"}.get(variant, "after")
+    jar = WORK / "jars" / f"petclinic-{jar}.jar"
     args = [JAVA, "-Xms512m", "-Xmx512m", "-jar", jar, "--spring.profiles.active=postgres",
             "--spring.sql.init.mode=never", f"--server.port={port(variant)}",
             "--spring.datasource.url=jdbc:postgresql://127.0.0.1:55451/petclinic",
@@ -81,10 +83,13 @@ def start(variant):
     if variant != "none":
         args += ["--qopt.enabled=true", "--qopt.token=overhead",
                  f"--qopt.collector-url=http://127.0.0.1:{sink_port(variant)}"]
+    if variant == "sampled":
+        args.append("--qopt.sample-rate=0.2")
     log = WORK / f"petclinic-{variant}.log"
     app = spawn(APP_CORES, args, log)
     wait_http(f"http://127.0.0.1:{port(variant)}/vets.html", app)
-    started = re.search(r"Started PetClinicApplication in ([\d.]+)", log.read_text())
+    while not (started := re.search(r"Started PetClinicApplication in ([\d.]+)", log.read_text())):
+        time.sleep(0.1)  # the server answers a moment before the line is written
     return app, float(started.group(1))
 
 
@@ -158,7 +163,7 @@ def run(block, variants, out):
 
 if __name__ == "__main__":
     named = sys.argv[2:]
-    out = "failures.jsonl" if named else "http.jsonl"
+    out = "failures.jsonl" if {"error", "hang"} & set(named) else "http-second.jsonl" if named else "http.jsonl"
     targets(VARIANTS)
     for block in range(1, int(sys.argv[1]) + 1):
         chosen = named or ["none", "after"] + ["before"] * (block % 3 == 1)

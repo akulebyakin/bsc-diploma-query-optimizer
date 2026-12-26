@@ -43,3 +43,19 @@ NFR1 is judged on part A of **after**; B and C have no limit in it; they are rep
 - 2026-12-26: one block of A and B did not reach 20,000 warm-up requests in one JVM (19,660) and was repeated. The first
   series of part D failed the same check (19,944), so part D ran with 130 s of warm-up per JVM; A and B had 100 s.
 - 2026-12-26: part D also got the variant without the collector side by side, and 2 blocks.
+
+## Second series (after ADR 0094)
+Planned after the profile and before its runs, on 2026-12-26. Same question, limits, load and rule for "met".
+
+| Item | Value |
+|---|---|
+| Collector | this version: ADR 0094, and the changes of ADR 0087 that the first series did not cover |
+| Variants of A and B | **without**; **all requests**; **one in five** (`qopt.sample-rate=0.2`) |
+| Variants of C | without; everything collected |
+| Runs | A and B: 10 blocks, warm-up 130 s per JVM; C: 8 blocks |
+| Judged | NFR1 for all requests and for one in five separately |
+| Places in the code | `scripts/check_places.py`: the same 12,000 requests to the version before and after; statements and places compared |
+
+Change on 2026-12-26: the series was stopped after 5 blocks (`results/http-second-stopped.jsonl`, not used), because
+they showed that the version was still too expensive: p95 about +8%, CPU about +6% with all requests. The rest of
+ADR 0094 was built (one check of a place per second, written-out `ResultSet`), and the series started again from block 1.

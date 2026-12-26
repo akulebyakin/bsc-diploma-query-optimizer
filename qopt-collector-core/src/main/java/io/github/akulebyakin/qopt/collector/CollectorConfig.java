@@ -26,6 +26,7 @@ import java.util.Objects;
  * @param backgroundSampleRate share of the runs of background work that are collected, from 0 to 1 (ADR 0086)
  * @param countRows      counts the rows that the application reads from each result (ADR 0086)
  * @param appVersion     version of the application, by which two versions are compared (ADR 0090); null if unknown
+ * @param requestSampleRate share of the HTTP requests that are collected, from 0 to 1 (US1.3, ADR 0094)
  */
 public record CollectorConfig(
         URI collectorUrl,
@@ -41,7 +42,8 @@ public record CollectorConfig(
         TrafficSource source,
         double backgroundSampleRate,
         boolean countRows,
-        String appVersion) {
+        String appVersion,
+        double requestSampleRate) {
 
     private static final List<String> TEST_FRAMEWORKS =
             List.of("org.junit.", "org.testng.", "org.springframework.test.context.");
@@ -85,6 +87,9 @@ public record CollectorConfig(
         if (!(backgroundSampleRate >= 0 && backgroundSampleRate <= 1)) {
             throw new IllegalArgumentException("backgroundSampleRate must be between 0 and 1");
         }
+        if (!(requestSampleRate >= 0 && requestSampleRate <= 1)) {
+            throw new IllegalArgumentException("requestSampleRate must be between 0 and 1");
+        }
         source = source == null ? detectSource(Thread.currentThread().getStackTrace()) : source;
         appVersion = appVersion == null || appVersion.isBlank() ? null : appVersion.strip();
         if (appVersion != null && appVersion.length() > MAX_APP_VERSION) {
@@ -96,7 +101,7 @@ public record CollectorConfig(
     public static CollectorConfig of(URI collectorUrl, String token, String appName, List<String> appPackages) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
                 DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT,
-                DEFAULT_HEARTBEAT_INTERVAL, null, 1, true);
+                DEFAULT_HEARTBEAT_INTERVAL, null, 1, true, null, 1);
     }
 
     /** Settings of an application whose version is unknown. */
@@ -104,13 +109,21 @@ public record CollectorConfig(
             int batchSize, Duration flushInterval, Duration connectTimeout, Duration requestTimeout,
             Duration heartbeatInterval, TrafficSource source, double backgroundSampleRate, boolean countRows) {
         this(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval, connectTimeout,
-                requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, null);
+                requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, null, 1);
     }
 
     /** The same settings with the version of the application. */
     public CollectorConfig withAppVersion(String version) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval,
-                connectTimeout, requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, version);
+                connectTimeout, requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, version,
+                requestSampleRate);
+    }
+
+    /** The same settings with a share of the HTTP requests to collect, from 0 to 1. */
+    public CollectorConfig withRequestSampleRate(double rate) {
+        return new CollectorConfig(collectorUrl, token, appName, appPackages, queueCapacity, batchSize, flushInterval,
+                connectTimeout, requestTimeout, heartbeatInterval, source, backgroundSampleRate, countRows, appVersion,
+                rate);
     }
 
     /** {@link TrafficSource#TESTS} if a test framework is on the call stack. */
@@ -142,7 +155,7 @@ public record CollectorConfig(
                 + appPackages + ", queueCapacity=" + queueCapacity + ", batchSize=" + batchSize + ", flushInterval="
                 + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
                 + ", heartbeatInterval=" + heartbeatInterval + ", source=" + source + ", backgroundSampleRate="
-                + backgroundSampleRate + ", countRows=" + countRows
+                + backgroundSampleRate + ", requestSampleRate=" + requestSampleRate + ", countRows=" + countRows
                 + ", appVersion=" + appVersion + "]";
     }
 

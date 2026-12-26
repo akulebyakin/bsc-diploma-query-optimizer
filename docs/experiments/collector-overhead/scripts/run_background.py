@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""run_background.py <blocks>: overhead on background work (../background-app). Appends to results/background.jsonl.
+"""run_background.py <blocks> [variant ...]: overhead on background work (../background-app). Appends to
+results/background.jsonl, with named variants (none, cheaper) to results/background-second.jsonl.
 
 A block runs the variants none and after once, every second block also before, in random order, each in a new JVM;
 finished runs are skipped. One run of work is one
@@ -12,7 +13,8 @@ import time
 
 from common import (APP_CORES, JAVA, LOAD_CORE, SINK_PORT, WORK, append, rows, sink_stats, spawn, start_sink, stop)
 
-OUT = "background.jsonl"
+NAMED = sys.argv[2:]
+OUT = "background-second.jsonl" if NAMED else "background.jsonl"
 
 
 def run(variant, block):
@@ -45,7 +47,7 @@ def run(variant, block):
 
 if __name__ == "__main__":
     for block in range(1, int(sys.argv[1]) + 1):
-        order = ["none", "after"] + ["before"] * (block % 2)
+        order = NAMED[:] or ["none", "after"] + ["before"] * (block % 2)
         random.Random(block).shuffle(order)
         for variant in order:
             if not any(r["block"] == block and r["variant"] == variant for r in rows(OUT)):

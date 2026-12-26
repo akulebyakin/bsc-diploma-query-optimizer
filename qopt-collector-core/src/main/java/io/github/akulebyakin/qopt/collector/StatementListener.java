@@ -33,6 +33,7 @@ final class StatementListener implements QueryExecutionListener {
 
     private final CodeLocator locator;
     private final NormalizedSqlCache sqlCache = new NormalizedSqlCache();
+    private final KnownLocations locations = new KnownLocations();
     private final BiConsumer<StatementEvent, RowCounter> sink;
     private final double backgroundSampleRate;
 
@@ -76,7 +77,15 @@ final class StatementListener implements QueryExecutionListener {
             if (request != null) {
                 request.addDatabaseTime(duration, queryInfoList.size());
             }
-            CodeLocation location = locator.locate();
+            QueryInfo first = queryInfoList.get(0);
+            String firstSql = sqlCache.normalize(first.getQuery() == null ? "" : first.getQuery());
+            CodeLocation location;
+            if (request == null) {
+                location = locator.locate();
+            } else {
+                request.lastStep = locations.locate(request.endpoint, firstSql, request.lastStep, locator::locate);
+                location = request.lastStep.location();
+            }
             String requestId = request == null ? null : request.requestId;
             String endpoint = request == null ? null : request.endpoint;
             if (request == null && location != null && execInfo.getConnectionId() != null) {
@@ -92,7 +101,8 @@ final class StatementListener implements QueryExecutionListener {
                 List<List<ParameterSetOperation>> sets = query.getParametersList();
                 List<ParamShape> params = sets == null || sets.isEmpty() ? List.of() : ParamShapes.of(sets.get(0));
                 int batchSize = execInfo.isBatch() && sets != null && sets.size() > 1 ? sets.size() : 1;
-                String sql = sqlCache.normalize(query.getQuery() == null ? "" : query.getQuery());
+                String sql = query == first ? firstSql
+                        : sqlCache.normalize(query.getQuery() == null ? "" : query.getQuery());
                 sink.accept(new StatementEvent(requestId, endpoint, startedAt, share, sql, params, location,
                         batchSize, execInfo.isSuccess()), rows);
             }
