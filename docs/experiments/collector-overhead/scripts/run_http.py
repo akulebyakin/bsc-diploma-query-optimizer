@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """run_http.py <blocks> [variant ...]: HTTP overhead on PetClinic. Appends one line per variant and block to
-results/http.jsonl; with named variants to results/failures.jsonl (error, hang) or results/http-second.jsonl.
+results/http.jsonl; with named variants to results/failures.jsonl (error, hang) or results/http-second.jsonl;
+"none cheaper" alone is the third series: twice the warm-up, results/http-third.jsonl.
 
 A block starts a new JVM of every variant, warms all of them up, and then sends the load to one of them at a time, in
 short windows of changing order, so that a slower or faster minute of the machine meets every variant. Finished blocks
@@ -22,6 +23,9 @@ VARIANTS = ["none", "before", "after", "error", "hang", "cheaper", "sampled", "m
 WARM_UP = [("mix", 130), ("many-statements", 10)]  # seconds per variant of the block, as fast as it answers
 SCENARIOS = [("mix", 200, 8, 10), ("many-statements", 20, 6, 10)]  # name, requests/s, windows per variant, seconds
 MIN_WARM_UP_REQUESTS = 20_000
+THIRD = sys.argv[2:] == ["none", "cheaper"]
+if THIRD:
+    WARM_UP[0] = ("mix", 260)
 
 
 def port(variant):
@@ -163,7 +167,7 @@ def run(block, variants, out):
 
 if __name__ == "__main__":
     named = sys.argv[2:]
-    out = "failures.jsonl" if {"error", "hang"} & set(named) else "http-second.jsonl" if named else "http.jsonl"
+    out = "failures.jsonl" if {"error", "hang"} & set(named) else "http-third.jsonl" if THIRD else "http-second.jsonl" if named else "http.jsonl"
     targets(VARIANTS)
     for block in range(1, int(sys.argv[1]) + 1):
         chosen = named or ["none", "after"] + ["before"] * (block % 3 == 1)

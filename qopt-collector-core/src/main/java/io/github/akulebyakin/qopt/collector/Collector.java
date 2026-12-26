@@ -29,7 +29,7 @@ public final class Collector implements AutoCloseable {
 
     private final EventQueue queue;
     private final BatchSender sender;
-    private final QueryExecutionListener listener;
+    private final StatementListener listener;
     private final BatchTransport mappingTransport;
     private final double backgroundSampleRate;
     private final double requestSampleRate;
@@ -87,7 +87,7 @@ public final class Collector implements AutoCloseable {
             ProxyDataSourceBuilder proxy = ProxyDataSourceBuilder.create(dataSource).name(PROXY_NAME).listener(listener);
             CollectedDataSource collected = new CollectedDataSource(dataSource);
             collected.setProxyConfig(LightProxyFactory.configure((countRows ? proxy.proxyResultSet() : proxy).build()
-                    .getProxyConfig(), new ConnectionListener()));
+                    .getProxyConfig(), listener, new ConnectionListener()));
             return collected;
         } catch (VirtualMachineError e) {
             throw e;

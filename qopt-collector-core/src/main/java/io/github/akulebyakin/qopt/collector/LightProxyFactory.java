@@ -15,20 +15,22 @@ import net.ttddyy.dsproxy.proxy.Stopwatch;
 import net.ttddyy.dsproxy.proxy.jdk.JdkJdbcProxyFactory;
 
 /**
- * The proxies of datasource-proxy without costs that the collector does not need (ADR 0094): reflection for every row
- * and column, a clock read twice for every JDBC call, the method listener for calls that are not about a connection,
+ * The proxies of datasource-proxy without costs that the collector does not need (ADR 0094): reflection for prepared
+ * statements and for every row and column, a clock read twice for every JDBC call, the method listener for calls that are not about a connection,
  * and a locked set of the open connections.
  */
 final class LightProxyFactory extends JdkJdbcProxyFactory {
 
+    private final StatementListener listener;
     private ProxyConfig statements;
 
-    private LightProxyFactory() {
+    private LightProxyFactory(StatementListener listener) {
+        this.listener = listener;
     }
 
     /** {@code base} with these proxies; {@code connections} hears about calls of data sources and connections only. */
-    static ProxyConfig configure(ProxyConfig base, MethodExecutionListener connections) {
-        LightProxyFactory factory = new LightProxyFactory();
+    static ProxyConfig configure(ProxyConfig base, StatementListener listener, MethodExecutionListener connections) {
+        LightProxyFactory factory = new LightProxyFactory(listener);
         factory.statements = ProxyConfig.Builder.from(base).jdbcProxyFactory(factory)
                 .stopwatchFactory(NoStopwatch::new).connectionIdManager(new ConnectionNumbers()).build();
         return ProxyConfig.Builder.from(factory.statements).methodListener(connections).build();
@@ -44,8 +46,8 @@ final class LightProxyFactory extends JdkJdbcProxyFactory {
     public PreparedStatement createPreparedStatement(PreparedStatement statement, String query,
                                                      ConnectionInfo connectionInfo, Connection proxyConnection,
                                                      ProxyConfig proxyConfig, boolean generateKey) {
-        return super.createPreparedStatement(statement, query, connectionInfo, proxyConnection, statements,
-                generateKey);
+        return new CollectedPreparedStatement(statement, query, connectionInfo.getConnectionId(), proxyConnection,
+                statements, listener);
     }
 
     @Override

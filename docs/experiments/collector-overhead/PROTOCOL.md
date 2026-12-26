@@ -59,3 +59,12 @@ Planned after the profile and before its runs, on 2026-12-26. Same question, lim
 Change on 2026-12-26: the series was stopped after 5 blocks (`results/http-second-stopped.jsonl`, not used), because
 they showed that the version was still too expensive: p95 about +8%, CPU about +6% with all requests. The rest of
 ADR 0094 was built (one check of a place per second, written-out `ResultSet`), and the series started again from block 1.
+
+## Third series
+Fixed on 2026-12-26 after the second series and before its runs. Same question, limits, load and rule for "met"; NFR1 is judged on it.
+
+| Item | Value |
+|---|---|
+| Why | the CPU per request still fell by 10% in the 8 minutes after the warm-up of the second series, with and without the collector; and the wrapper of prepared statements became cheaper |
+| Variants of A and B | without; all requests (default) |
+| Runs | 10 blocks, warm-up 260 s per JVM instead of 130 s |
