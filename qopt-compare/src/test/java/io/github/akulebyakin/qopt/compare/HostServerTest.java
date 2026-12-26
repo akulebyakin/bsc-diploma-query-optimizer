@@ -51,7 +51,7 @@ class HostServerTest {
     }
 
     static StatementEvent sql(String request, String text, Long rows) {
-        return new StatementEvent(request, "GET /a", 100, 5, text, List.of(), null, 1, true, rows);
+        return new StatementEvent(request, "GET /a", 100, 5, text, List.of(), null, 1, true, rows, null);
     }
 
     @Test
