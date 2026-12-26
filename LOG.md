@@ -2329,3 +2329,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `listVersions`, `compareVersions`. Marked as measured, not as proven.
 - Files: `qopt-{protocol,collector-core,ingest,migrate,verdict,api,web}`, both starters, `docs/api/`.
 - Next: a screen; then both versions started under equal conditions.
+
+## 2026-12-26 - coding role (Versions page, SCR-19)
+- Done: the page "Versions" shows what became slower or faster between two versions, for test runs and for normal use,
+  on desktop and phone, as in the approved mockup.
+- Files: `qopt-web/src/pages/versions`, navigation, `docs/ux/mockups/versions/`, `docs/ux/ux-specification.md`.
+- Next: both versions started under equal conditions; the second view of the page.

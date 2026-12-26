@@ -13,6 +13,7 @@ export const projectKeys = {
   connection: (id: number) => ['projects', id, 'connection'] as const,
   live: (id: number) => ['projects', id, 'live'] as const,
   analytics: (id: number) => ['projects', id, 'analytics'] as const,
+  versions: (id: number) => ['projects', id, 'versions'] as const,
   members: (id: number) => ['projects', id, 'members'] as const,
 };
 

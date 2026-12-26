@@ -27,6 +27,7 @@ export {
   type AnalyticsPeriod,
   type AnalyticsSource,
 } from './api/analytics';
+export { useVersionComparison, useVersions, type VersionSource } from './api/versions';
 export { useProjectId } from './model/current';
 export { forgetProject, homePath, homeProject, lastProject, rememberProject } from './model/last-project';
 export { CONNECTION, needsAttention, type ConnectionTone } from './model/connection';

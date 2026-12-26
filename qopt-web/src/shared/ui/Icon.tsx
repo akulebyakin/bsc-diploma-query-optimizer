@@ -51,7 +51,9 @@ export type IconName =
   | 'list'
   | 'chevron-left'
   | 'thumbs-up'
-  | 'thumbs-down';
+  | 'thumbs-down'
+  | 'square-split-horizontal'
+  | 'clock';
 
 interface IconProps {
   name: IconName;

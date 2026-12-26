@@ -15,6 +15,8 @@ export const paths = {
     `/projects/${projectId}/verifications/${verificationId}`,
   /** Request times per endpoint (ADR 0076), opened by the connection badge. */
   live: (projectId: number | string) => `/projects/${projectId}/live`,
+  /** Two versions of the application compared (ADR 0090). */
+  versions: (projectId: number | string) => `/projects/${projectId}/versions`,
   report: (projectId: number | string) => `/projects/${projectId}/report`,
   connection: (projectId: number | string) => `/projects/${projectId}/settings/connection`,
   snapshots: (projectId: number | string) => `/projects/${projectId}/settings/database-copies`,

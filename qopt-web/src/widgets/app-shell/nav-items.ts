@@ -12,13 +12,13 @@ export interface NavItem {
   shortLabel: string;
   icon: IconName;
   /** What the first-visit tour highlights for this section (ADR 0057). */
-  tour: TourTarget;
+  tour?: TourTarget;
   /** Which count of useNavCounts the item shows (ADR 0061). */
   count?: 'problems' | 'suggestions' | 'verifications';
 }
 
 /**
- * The five destinations of the main navigation (3.2), the same on every device class (ADR 0014). Administration
+ * The six destinations of the main navigation (3.2), the same on every device class (ADR 0014). Administration
  * is in the list only for the Administrator (3.3), so it is hidden on every navigation pattern.
  */
 export function useNavItems(): { items: NavItem[]; projectId: number | null } {
@@ -51,6 +51,12 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       icon: 'flask-conical',
       tour: 'verifications',
       count: 'verifications',
+    },
+    {
+      to: inProject(paths.versions),
+      label: 'Versions',
+      shortLabel: 'Versions',
+      icon: 'square-split-horizontal',
     },
     {
       to: inProject((id) => `/projects/${id}/settings`),

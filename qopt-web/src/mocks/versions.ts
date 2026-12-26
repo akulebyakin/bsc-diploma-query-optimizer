@@ -3,19 +3,19 @@ import type { MockProject } from './data';
 
 type Source = ApplicationVersion['source'];
 
-/** Spring PetClinic, two versions with one run of the tests each: the example of the contract. */
+/** Spring PetClinic, two versions with one run of the tests each. */
 const petclinic: ApplicationVersion[] = [
   {
     version: '1.5.0',
     source: 'TESTS',
-    runs: 60,
+    runs: 102,
     firstRunAt: '2026-11-26T10:00:01Z',
     lastRunAt: '2026-11-26T10:00:30Z',
   },
   {
     version: '1.4.0',
     source: 'TESTS',
-    runs: 72,
+    runs: 102,
     firstRunAt: '2026-11-26T09:00:01Z',
     lastRunAt: '2026-11-26T09:00:30Z',
   },
@@ -39,6 +39,15 @@ const works: ComparedWork[] = [
     verdict: 'DEGRADES',
   },
   {
+    name: 'JOB ReminderJob.sendDue',
+    before: { runs: 30, statementsPerRun: 30, databaseMs: 70, responseMs: 95 },
+    after: { runs: 30, statementsPerRun: 30, databaseMs: 70, responseMs: 95 },
+    statements: 'SAME',
+    database: ratio(1, 'NEUTRAL'),
+    response: ratio(1, 'NEUTRAL'),
+    verdict: 'NEUTRAL',
+  },
+  {
     name: 'GET /owners',
     before: { runs: 30, statementsPerRun: 21, databaseMs: 180, responseMs: 240 },
     after: { runs: 30, statementsPerRun: 2, databaseMs: 60, responseMs: 110 },
@@ -50,6 +59,8 @@ const works: ComparedWork[] = [
   {
     name: 'GET /vets.html',
     before: { runs: 12, statementsPerRun: 3, databaseMs: 9, responseMs: 15 },
+    after: { runs: 12, statementsPerRun: 3, databaseMs: 9, responseMs: 15 },
+    statements: 'SAME',
   },
 ];
 

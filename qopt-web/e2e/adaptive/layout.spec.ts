@@ -4,7 +4,7 @@ import { deviceOf, layoutProblems, useScheme } from './checks';
 import { openScreen, screens } from './screens';
 
 test.describe('navigation of the device class (ADR 0014)', () => {
-  test('uses the navigation pattern of the class and keeps the five destinations', async ({ page }, info) => {
+  test('uses the navigation pattern of the class and keeps the same destinations', async ({ page }, info) => {
     const { navigation } = deviceOf(info);
     await useScheme(page, 'light');
     await SignInPage.as(page, 'developer', '/projects/1/problems');
@@ -21,7 +21,7 @@ test.describe('navigation of the device class (ADR 0014)', () => {
             .trim(),
       ),
     );
-    expect(names).toEqual(['Problems', 'Suggestions', 'Verifications', 'Project settings']);
+    expect(names).toEqual(['Problems', 'Suggestions', 'Verifications', 'Versions', 'Project settings']);
     await expect(page.locator(`[data-navigation="${navigation}"]`)).toHaveCount(1);
   });
 
@@ -73,15 +73,16 @@ for (const screen of screens) {
 }
 
 test.describe('watch (ADR 0014, I-11)', () => {
-  test('fits the five sections of the Administrator in one row', async ({ page }, info) => {
+  test('fits the six sections of the Administrator in two rows of three', async ({ page }, info) => {
     test.skip(deviceOf(info).navigation !== 'icon-row', 'watch only');
     await SignInPage.as(page, 'admin', '/projects/1/problems');
     const tops = await page
       .getByRole('navigation', { name: 'Sections' })
       .getByRole('link')
       .evaluateAll((links) => links.map((a) => Math.round(a.getBoundingClientRect().top)));
-    expect(tops).toHaveLength(5);
-    expect(new Set(tops).size).toBe(1);
+    expect(tops).toHaveLength(6);
+    expect(tops.filter((top) => top === tops[0])).toHaveLength(3);
+    expect(new Set(tops).size).toBe(2);
   });
 
   test('shows the connection read-only, without "Create new key"', async ({ page }, info) => {

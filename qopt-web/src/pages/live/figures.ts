@@ -1,5 +1,5 @@
 import type { EndpointAnalytics, EndpointAnalyticsPoint, EndpointTimes } from '@/shared/api';
-import { formatCount, formatShare } from '@/shared/lib/format';
+import { formatShare, formatWholeMs } from '@/shared/lib/format';
 
 /** Mean times of a group of requests; `response` is null when the collector did not measure it. */
 export interface Means {
@@ -20,9 +20,7 @@ export const averageOf = (e: EndpointTimes): number => e.meanResponseMs ?? e.mea
 export const applicationOf = (m: Means): number =>
   m.response === null ? 0 : Math.max(0, m.response - m.database);
 
-/** 412.3 -> "412 ms", 4.13 -> "4.1 ms", 4 -> "4 ms": whole numbers, one decimal under 10 ms. */
-export const ms = (value: number): string =>
-  `${value >= 9.95 ? formatCount(Math.round(value)) : Number(value.toFixed(value > 0 && value < 0.1 ? 2 : 1))} ms`;
+export const ms = formatWholeMs;
 
 export const databaseShare = (m: Means): string | null =>
   m.response === null || m.response === 0

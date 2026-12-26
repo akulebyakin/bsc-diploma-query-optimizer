@@ -22,6 +22,10 @@ export const formatShare = (share: number): string => `${Math.round(share * 100)
 /** 14.234 -> "14.2", 1.7 -> "1.70", 0.113 -> "0.113": three figures for the short times of one request. */
 export const formatDuration = (ms: number): string => ms.toFixed(ms < 1 ? 3 : ms < 10 ? 2 : 1);
 /** 14.234 -> "14.2 ms" */
+/** 412.3 -> "412 ms", 4.13 -> "4.1 ms", 4 -> "4 ms": whole numbers, one decimal under 10 ms. */
+export const formatWholeMs = (value: number): string =>
+  `${value >= 9.95 ? formatCount(Math.round(value)) : Number(value.toFixed(value > 0 && value < 0.1 ? 2 : 1))} ms`;
+
 export const formatMs = (ms: number): string => `${formatDuration(ms)} ms`;
 /** 4.58 -> "4.6x"; near 1 two decimals, so that a small change does not read as none: 1.04 -> "1.04x" */
 const times = (factor: number): string => `${factor.toFixed(factor < 1.1 ? 2 : 1)}x`;
