@@ -2290,9 +2290,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `scripts/local/qopt-local.sh mcp` (local agent key + `claude mcp add` command). ADR 0080. Fixes #388.
 - Files: `qopt-api/.../agent/service/{AgentConfiguration,McpServer,tool/GetReportTool}.java`, `AgentMcpIT`,
   `scripts/local/qopt-local.sh`, `docs/agents/README.md`, `docs/run-locally.md`, `docs/decisions/0080-*.md`.
-- Next: owner tries it on the work project; report fixes of #366-#387 flow into the tool.
+- Next: owner tries it; report fixes of #366-#387 flow into the tool.
 
-## 2026-12-25 - coding role (findings of the system test on a private service)
+## 2026-12-25 - coding role (findings of the system test)
 - Done: 22 defects of the owner's system test recorded (#366-#387, DEF-27 to DEF-48) and fixed (#390). ADR 0074: verdict from
   the interval against the neutral zone, unknown share, evidence of mapping checks, replay on the version of the copy,
   time of one request, first administrator with all roles. Migration V32.
@@ -2300,7 +2300,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   on repeat 20/20 (19/20 before).
 - Known: cause of one failed first sign-in not found; lazy loads outside a transaction not listed.
 - Files: `qopt-{worker,verdict,replay,api,migrate,web}`, `docs/decisions/0074-*.md`, `docs/testing/qa/06-defect-log.md`.
-- Next: repeat the test on the private service; rerun Experiment 1.
+- Next: repeat the system test; rerun Experiment 1.
 
 ## 2026-12-25 - analysis role (third run of Experiment 1)
 - Done: Experiment 1 repeated on commit `0bf2607` after ADR 0074; protocol committed before the run. Precision 0.833
