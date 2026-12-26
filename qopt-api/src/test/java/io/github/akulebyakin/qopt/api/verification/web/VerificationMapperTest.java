@@ -8,6 +8,7 @@ import java.util.List;
 import io.github.akulebyakin.qopt.api.verification.service.MeasurementView;
 import io.github.akulebyakin.qopt.api.verification.service.PlanPair;
 import io.github.akulebyakin.qopt.api.verification.service.RunConditions;
+import io.github.akulebyakin.qopt.api.verification.service.RunSaving;
 import io.github.akulebyakin.qopt.api.verification.service.SnapshotOption;
 import io.github.akulebyakin.qopt.api.verification.service.StatusChangeView;
 import io.github.akulebyakin.qopt.api.verification.service.SuggestionView;
@@ -18,6 +19,7 @@ import io.github.akulebyakin.qopt.api.verification.service.VerificationPage;
 import io.github.akulebyakin.qopt.api.verification.service.VerificationResultView;
 import io.github.akulebyakin.qopt.api.verification.service.VerificationView;
 import io.github.akulebyakin.qopt.api.verification.service.WorkloadOption;
+import io.github.akulebyakin.qopt.api.verification.web.dto.RunSavingInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.VerificationResultInfo;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
@@ -67,11 +69,13 @@ class VerificationMapperTest {
                 new VariantStats(10, 11, 2), List.of(new MeasurementView(7, "BEFORE", 100, 2)), "[]", null,
                 List.of(new PlanPair("child -> batch", "select 1", "select 2", "[]", "[{}]")),
                 new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null, null, 4, "17.6", "17.12", 0.05,
-                        List.of("a note"))));
+                        List.of("a note")), "Recorded executions of the query, last 7 days",
+                new RunSaving("JOB InvoiceJob.sendPending", "run", 900, 1200)));
 
         assertThat(info.suggestion().history()).hasSize(1);
         assertThat(info.suggestion().diff()).isNull();
-        assertThat(info.workload()).isNull();
+        assertThat(info.workload()).isEqualTo("Recorded executions of the query, last 7 days");
+        assertThat(info.saving()).isEqualTo(new RunSavingInfo("JOB InvoiceJob.sendPending", "RUN", 900, 1200));
         assertThat(info.conditions().requestsPerRun()).isEqualTo(4);
         assertThat(info.conditions().copyVersion()).isEqualTo("17.6");
         assertThat(info.conditions().notes()).containsExactly("a note");

@@ -45,7 +45,8 @@ public class EndpointTimeReads {
     private static final String BY_ENDPOINT = "SELECT en.name, t.bucket, " + SUMS + """
               FROM (:rows) t
               JOIN endpoint en ON en.id = t.endpoint_id
-             WHERE CAST(:endpoint AS varchar) IS NULL OR en.name = :endpoint
+             WHERE (CAST(:endpoint AS varchar) IS NULL OR en.name = :endpoint)
+               AND (CAST(:kind AS varchar) IS NULL OR en.kind = :kind)
              GROUP BY en.name, t.bucket
              ORDER BY en.name, t.bucket
             """;
@@ -55,9 +56,26 @@ public class EndpointTimeReads {
               JOIN endpoint en ON en.id = t.endpoint_id
              CROSS JOIN LATERAL (SELECT least(CAST(floor(extract(epoch FROM t.at - :from) / :stepSeconds) AS integer),
                                               :steps - 1) AS step) x
-             WHERE CAST(:endpoint AS varchar) IS NULL OR en.name = :endpoint
+             WHERE (CAST(:endpoint AS varchar) IS NULL OR en.name = :endpoint)
+               AND (CAST(:kind AS varchar) IS NULL OR en.kind = :kind)
              GROUP BY x.step, t.bucket = -1
              ORDER BY x.step
+            """;
+
+    /** Database time per run of the last day against the week before, and whether the endpoint is new (ADR 0086). */
+    private static final String HISTORY = """
+            SELECT en.name,
+                   coalesce(sum(h.requests) FILTER (WHERE h.hour >= :day), 0) AS requests,
+                   coalesce(sum(h.database_ns) FILTER (WHERE h.hour >= :day), 0) AS database_ns,
+                   coalesce(sum(h.requests) FILTER (WHERE h.hour < :day), 0) AS requests_before,
+                   coalesce(sum(h.database_ns) FILTER (WHERE h.hour < :day), 0) AS database_ns_before,
+                   NOT EXISTS (SELECT 1 FROM request_event r
+                                WHERE r.endpoint_id = en.id AND r.started_at < :week) AS is_new
+              FROM endpoint_hourly h
+              JOIN endpoint en ON en.id = h.endpoint_id
+             WHERE h.project_id = :projectId AND h.hour >= :week
+               AND (CAST(:source AS varchar) IS NULL OR h.source = :source)
+             GROUP BY en.id, en.name
             """;
 
     private static final String FIRST = "SELECT min(started_at) FROM request_event WHERE project_id = :projectId";
@@ -88,6 +106,14 @@ public class EndpointTimeReads {
                 (rs, row) -> new StepSums(rs.getInt("step"), !rs.getBoolean("unmeasured"), sums(rs)));
     }
 
+    /** The last {@code day} and the time from {@code week} to it, per endpoint that ran since {@code week}. */
+    public List<History> history(long projectId, String source, Instant day, Instant week) {
+        return jdbc.query(HISTORY, new MapSqlParameterSource("projectId", projectId).addValue("source", source)
+                        .addValue("day", Timestamp.from(day)).addValue("week", Timestamp.from(week)),
+                (rs, row) -> new History(rs.getString("name"), rs.getLong("requests"), rs.getLong("database_ns"),
+                        rs.getLong("requests_before"), rs.getLong("database_ns_before"), rs.getBoolean("is_new")));
+    }
+
     /** The statement over the table that the range reads; both texts are constants of this class. */
     private static String sql(String statement, Range range) {
         return statement.replace(":rows", range.hourly() ? HOURLY : REQUESTS);
@@ -97,7 +123,8 @@ public class EndpointTimeReads {
         return new MapSqlParameterSource("projectId", range.projectId())
                 .addValue("from", Timestamp.from(range.from()))
                 .addValue("source", range.source())
-                .addValue("endpoint", range.endpoint());
+                .addValue("endpoint", range.endpoint())
+                .addValue("kind", range.kind());
     }
 
     private static Sums sums(ResultSet rs) throws SQLException {
@@ -110,13 +137,19 @@ public class EndpointTimeReads {
      *
      * @param hourly   true = hourly totals, false = single requests
      * @param source   {@code APPLICATION} or {@code TESTS}; {@code null} = both
+     * @param kind     name of an {@code EndpointKind}; {@code null} = all
      * @param endpoint only this endpoint; {@code null} = all
      */
-    public record Range(long projectId, Instant from, boolean hourly, String source, String endpoint) {
+    public record Range(long projectId, Instant from, boolean hourly, String source, String kind, String endpoint) {
     }
 
     /** Totals of requests; the shortest and the longest request are 0 when they were not measured. */
     public record Sums(long requests, long durationNs, long databaseNs, long statements, long minNs, long maxNs) {
+    }
+
+    /** Requests and database time of an endpoint in the last day and before it; new = no request before the week. */
+    public record History(String endpoint, long requests, long databaseNs, long requestsBefore, long databaseNsBefore,
+            boolean isNew) {
     }
 
     /** Requests of an endpoint in one duration bucket; bucket -1 = not measured. */

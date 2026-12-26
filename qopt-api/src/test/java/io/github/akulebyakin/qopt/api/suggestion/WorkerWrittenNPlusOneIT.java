@@ -163,7 +163,7 @@ class WorkerWrittenNPlusOneIT extends AbstractApiIT {
         MvcResult options = mvc.perform(get("/api/v1/suggestions/{id}/verification-options", suggestionId)
                         .with(developer()).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.workloads[0].requests").value(1))
+                .andExpect(jsonPath("$.workloads[0].requests").value(17))
                 .andReturn();
         String workload = JSON.readTree(options.getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .get("workloads").get(0).get("id").asText();

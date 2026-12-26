@@ -1,11 +1,18 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { analyticsPeriods, type AnalyticsPeriod, type AnalyticsSource } from '@/entities/project';
+import {
+  analyticsPeriods,
+  workKinds,
+  type AnalyticsPeriod,
+  type AnalyticsSource,
+  type WorkKind,
+} from '@/entities/project';
 import type { SortKey, SortOrder } from './figures';
 
 export interface LiveFilters {
   period: AnalyticsPeriod;
   source: AnalyticsSource;
+  kind: WorkKind;
   sort: SortKey;
   order: SortOrder;
   /** Name of the open endpoint. */
@@ -15,6 +22,7 @@ export interface LiveFilters {
 const defaults: LiveFilters = {
   period: 'all',
   source: 'ALL',
+  kind: 'ALL',
   sort: 'average',
   order: 'desc',
   endpoint: null,
@@ -30,7 +38,8 @@ export function useLiveFilters() {
     () => ({
       period: oneOf(params.get('period'), analyticsPeriods, defaults.period),
       source: oneOf(params.get('source'), ['ALL', 'APPLICATION', 'TESTS'], defaults.source),
-      sort: oneOf(params.get('sort'), ['requests', 'average', 'p95'], defaults.sort),
+      kind: oneOf(params.get('kind'), workKinds, defaults.kind),
+      sort: oneOf(params.get('sort'), ['requests', 'average', 'p95', 'database'], defaults.sort),
       order: oneOf(params.get('order'), ['asc', 'desc'], defaults.order),
       endpoint: params.get('endpoint') || null,
     }),

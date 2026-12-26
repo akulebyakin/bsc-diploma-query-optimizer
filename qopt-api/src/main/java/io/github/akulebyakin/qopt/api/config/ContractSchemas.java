@@ -5,6 +5,7 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
 import io.github.akulebyakin.qopt.api.project.service.ConnectionState;
+import io.github.akulebyakin.qopt.api.verification.web.dto.RunSavingInfo;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
@@ -12,6 +13,7 @@ import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationStatus;
 import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
+import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.ArraySchema;
@@ -62,6 +64,8 @@ public class ContractSchemas {
         addIfAbsent(components, "VerificationStatus", codes(VerificationStatus.values()));
         addIfAbsent(components, "ConnectionState", codes(ConnectionState.values()));
         addIfAbsent(components, "Problem", problem());
+        // referenced as "or null" only, which springdoc does not follow
+        addIfAbsent(components, "RunSaving", ModelConverters.getInstance(true).read(RunSavingInfo.class).get("RunSaving"));
     }
 
     /** Schema {@code Problem} of the contract. */

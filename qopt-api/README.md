@@ -35,7 +35,7 @@ except a user's role codes; lists read the views as immutable entities; every en
 | Topic | Behaviour |
 |---|---|
 | Start | insert QUEUED in one transaction with the checks (404, `NO_SNAPSHOT`, `NO_WORKLOAD`); `VerificationRequested` after commit, keyed by project, with `traceparent`. Concurrent start: unique index → 409 `VERIFICATION_RUNNING` + `runningVerificationId` |
-| Workload IDs | `<endpoint>\|24h`, `\|7d`, `\|30d`: recorded requests of the endpoint that ran the statement; not stored (the worker replays the statement's shapes) |
+| Workload IDs | `<endpoint>\|24h`, `\|7d`, `\|30d`: recorded executions of the statement; the worker replays the shapes of the chosen period (ADR 0086) |
 | Cancel | DEVELOPER, TECH_LEAD, DBA; own job, or any job for TECH_LEAD (`CANCEL_ANY_VERIFICATION`), else 403. `UPDATE ... SET status = 'CANCELLED' WHERE id = ? AND status = 'QUEUED'`; 0 rows → 409 `VERIFICATION_NOT_CANCELLABLE` |
 | Progress | `step` 4 for DONE, else null; `run`, `secondsLeft` null; `queuePosition` = earlier QUEUED jobs + 1 |
 | Titles | "Full table scan in GET /owners"; `changesData` unless the statement starts with SELECT or WITH |

@@ -1,6 +1,8 @@
 package io.github.akulebyakin.qopt.api.live.web;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
@@ -10,6 +12,7 @@ import io.github.akulebyakin.qopt.api.live.service.EndpointAnalyticsService;
 import io.github.akulebyakin.qopt.api.live.web.dto.EndpointAnalyticsResponse;
 import io.github.akulebyakin.qopt.api.security.Action;
 import io.github.akulebyakin.qopt.api.security.Allowed;
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -29,6 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(ApiPaths.V1)
 @Tag(name = "projects")
 public class EndpointAnalyticsController {
+
+    private static final List<String> KINDS = Stream.concat(Stream.of("ALL"),
+            Arrays.stream(EndpointKind.values()).map(Enum::name)).toList();
 
     private final EndpointAnalyticsService analytics;
 
@@ -56,11 +62,16 @@ public class EndpointAnalyticsController {
             @Parameter(schema = @Schema(type = "string", allowableValues = {"ALL", "APPLICATION", "TESTS"},
                     defaultValue = "ALL"))
             @RequestParam(defaultValue = "ALL") String source,
+            @Parameter(schema = @Schema(type = "string", allowableValues = {"ALL", "HTTP", "ACTIVITY", "JOB", "LISTENER",
+                    "ASYNC", "OTHER"}, defaultValue = "ALL"))
+            @RequestParam(defaultValue = "ALL") String kind,
             @Parameter(description = "Only this endpoint, compared exactly")
             @RequestParam(required = false) String endpoint) {
         String wanted = QueryValues.oneOf("source", source, List.of("ALL", "APPLICATION", "TESTS"));
+        String work = QueryValues.oneOf("kind", kind, KINDS);
         return EndpointAnalyticsMapper.toDto(analytics.analytics(projectId,
                 AnalyticsPeriod.of(QueryValues.oneOf("period", period, AnalyticsPeriod.CODES)),
-                "ALL".equals(wanted) ? null : wanted, QueryValues.blankToNull(endpoint)));
+                "ALL".equals(wanted) ? null : wanted,
+                "ALL".equals(work) ? null : EndpointKind.valueOf(work), QueryValues.blankToNull(endpoint)));
     }
 }

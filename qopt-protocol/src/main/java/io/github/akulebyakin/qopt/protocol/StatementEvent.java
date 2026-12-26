@@ -15,6 +15,8 @@ import java.util.Objects;
  * @param location             first application frame of the call stack (US1.2); null if none matched
  * @param batchSize            number of parameter sets for a JDBC batch, 1 otherwise
  * @param success              false if the JDBC call threw
+ * @param rowsRead             result rows the application read; null if there is no result set, if it was still open when
+ *                             the event was sent, or from a collector that does not count them (ADR 0086)
  */
 public record StatementEvent(
         String requestId,
@@ -25,7 +27,8 @@ public record StatementEvent(
         List<ParamShape> params,
         CodeLocation location,
         int batchSize,
-        boolean success) {
+        boolean success,
+        Long rowsRead) {
 
     public StatementEvent {
         Objects.requireNonNull(sql, "sql");
@@ -35,6 +38,21 @@ public record StatementEvent(
         if (batchSize < 1) {
             throw new IllegalArgumentException("batchSize must be at least 1");
         }
+        if (rowsRead != null && rowsRead < 0) {
+            throw new IllegalArgumentException("rowsRead must not be negative");
+        }
         params = List.copyOf(params);
+    }
+
+    /** A statement whose rows were not counted. */
+    public StatementEvent(String requestId, String endpoint, long startedAtEpochMillis, long durationNanos, String sql,
+                          List<ParamShape> params, CodeLocation location, int batchSize, boolean success) {
+        this(requestId, endpoint, startedAtEpochMillis, durationNanos, sql, params, location, batchSize, success, null);
+    }
+
+    /** The same statement with the number of rows that were read; null if unknown. */
+    public StatementEvent withRowsRead(Long rows) {
+        return new StatementEvent(requestId, endpoint, startedAtEpochMillis, durationNanos, sql, params, location,
+                batchSize, success, rows);
     }
 }

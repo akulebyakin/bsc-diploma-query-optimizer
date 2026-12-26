@@ -30,7 +30,7 @@ export const ERR = {
   ERR05:
     'This project has no database copy, so the suggestion cannot be tested. Ask an administrator or a DBA to add one in Project settings > Database copies.',
   ERR06: 'This suggestion is already being verified.',
-  ERR07: 'No recorded requests contain this query in the selected period. Choose a longer period.',
+  ERR07: 'This query was not recorded in the selected period. Choose a longer period.',
   ERR08: 'You do not have permission to start a verification. Ask an administrator for the Developer role.',
   ERR09: (verb: 'accepted' | 'rejected', who: string, time: string) =>
     `This suggestion was already ${verb} by ${who} at ${time}. Reload the page to see the current decision.`,
@@ -151,6 +151,10 @@ export const L = {
   EMPTY_TITLE: 'No requests yet',
   EMPTY_TEXT: 'Start the application or its tests with the collector.',
   NO_REQUESTS: 'No requests in this period.',
+  NAMED_HINT:
+    'Share of the queries that belong to a request, a job, an activity, a listener or an async method. The rest is under "Other", by the code that started it.',
+  NEW_HINT: 'Ran for the first time in the last 7 days.',
+  GROWTH_HINT: 'Database time per run in the last 24 hours, against the 7 days before.',
   NO_MATCH: 'No endpoint matches.',
   UNAVAILABLE_TITLE: 'Live data is unavailable.',
   UNAVAILABLE_SINCE: (time: string) => `Reconnecting automatically. The figures below are from ${time}.`,

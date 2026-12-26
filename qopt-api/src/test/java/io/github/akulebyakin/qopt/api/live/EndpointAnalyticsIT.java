@@ -61,6 +61,9 @@ class EndpointAnalyticsIT extends AbstractApiIT {
                 // the 19th of 20 requests: 190 ms; the histogram keeps the ends of each bucket
                 .andExpect(jsonPath("$.endpoints[0].p95ResponseMs").value(closeTo(190, 5)))
                 .andExpect(jsonPath("$.endpoints[0].queriesPerRequest").value(4.0))
+                .andExpect(jsonPath("$.endpoints[0].totalDatabaseMs").value(525.0))
+                // a project of one day has no "new" endpoints
+                .andExpect(jsonPath("$.endpoints[0].isNew").value(false))
                 .andExpect(jsonPath("$.endpoints[1].p95ResponseMs").value(3.0))
                 .andExpect(jsonPath("$.endpoints[1].meanDatabaseMs").value(0.0))
                 .andExpect(jsonPath("$.endpoints[1].problems").value(hasSize(0)));
@@ -90,6 +93,36 @@ class EndpointAnalyticsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.endpoints").value(hasSize(1)));
         analytics("?period=2w").andExpect(status().isUnprocessableContent());
         analytics("?source=CI").andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void backgroundWorkIsFilteredByKindAndMarkedWhenItIsNewOrSlower() throws Exception {
+        requests(owners, "APPLICATION", "20 days", 1, "10000000", "5000000", 1);
+        long job = endpoint("JOB InvoiceJob.sendPending");
+        requests(job, "APPLICATION", "3 days", 3, "200000000", "100000000", 7);
+        requests(job, "APPLICATION", "1 hour", 1, "400000000", "300000000", 21);
+        long thread = endpoint("OTHER ReportThread.run");
+        requests(thread, "APPLICATION", "1 hour", 1, "NULL", "50000000", 1);
+        fixtures.admin().query("SELECT rebuild_endpoint_hourly(?)", rs -> { }, project);
+
+        analytics("?kind=JOB")
+                .andExpect(jsonPath("$.requests").value(4))
+                .andExpect(jsonPath("$.endpoints").value(hasSize(1)))
+                .andExpect(jsonPath("$.endpoints[0].kind").value("JOB"))
+                .andExpect(jsonPath("$.endpoints[0].totalDatabaseMs").value(600.0))
+                .andExpect(jsonPath("$.endpoints[0].isNew").value(true))
+                .andExpect(jsonPath("$.endpoints[0].databaseGrowth").value(3.0));
+        analytics("?kind=HTTP")
+                .andExpect(jsonPath("$.endpoints[*].name").value(contains("GET /owners", "GET /oups")))
+                .andExpect(jsonPath("$.endpoints[0].isNew").value(false))
+                .andExpect(jsonPath("$.endpoints[0].databaseGrowth").doesNotExist());
+        analytics("?kind=OTHER").andExpect(jsonPath("$.endpoints[*].name").value(contains("OTHER ReportThread.run")));
+        analytics("?kind=CRON").andExpect(status().isUnprocessableContent());
+    }
+
+    private long endpoint(String name) {
+        return fixtures.admin().queryForObject("INSERT INTO endpoint (project_id, name) VALUES (?, ?) RETURNING id",
+                Long.class, project, name);
     }
 
     @Test

@@ -159,6 +159,7 @@ follow the queries of the user stories.
 | `statement_event_project_request_idx` | B-tree, partial (`request_id IS NOT NULL`) | N+1 detection groups statements by request (US2.1); statements outside requests are never needed there |
 | `statement_event_endpoint_started_idx` | B-tree with `INCLUDE (duration_ns)` | Load per endpoint and time window (problem list, live metrics); the included column allows index-only scans |
 | `request_event_project_started_idx` | B-tree | Requests of a project in a time window (Live page, ADR 0076); longer periods read `endpoint_hourly` |
+| `request_event_endpoint_started_idx` | B-tree, `(endpoint_id, started_at DESC)` | Last runs of rare background work for the analysis (ADR 0086) |
 | `statement_event_started_brin` | BRIN | Time-range scans and retention on an append-only table whose rows arrive in time order; a few pages instead of a large B-tree |
 | `problem_open_endpoint_idx` | B-tree, partial (`status = 'OPEN'`) | Default filter of the problem list (US5.1) |
 | `verification_run_one_active_uq` | unique, partial | Business rule: one active job per recommendation |

@@ -3,15 +3,15 @@
   "value" : {
     "workloads" : [ {
       "id" : "GET /owners|24h",
-      "label" : "Recorded requests of GET /owners, last 24 hours",
+      "label" : "Recorded executions of the query, last 24 hours",
       "requests" : 0
     }, {
       "id" : "GET /owners|7d",
-      "label" : "Recorded requests of GET /owners, last 7 days",
+      "label" : "Recorded executions of the query, last 7 days",
       "requests" : 40
     }, {
       "id" : "GET /owners|30d",
-      "label" : "Recorded requests of GET /owners, last 30 days",
+      "label" : "Recorded executions of the query, last 30 days",
       "requests" : 40
     } ],
     "snapshots" : [ {

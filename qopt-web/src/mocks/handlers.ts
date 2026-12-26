@@ -55,7 +55,7 @@ import {
   type MockUser,
   type MockVerification,
 } from './data';
-import { analyticsOf, isPeriod, isSource } from './analytics';
+import { analyticsOf, isKind, isPeriod, isSource } from './analytics';
 import problemTypes from './problem-types.json';
 import { db, nextId, SESSION_KEY } from './db';
 
@@ -779,8 +779,10 @@ export const handlers = [
     const query = new URL(request.url).searchParams;
     const period = query.get('period') ?? 'all';
     const source = query.get('source') ?? 'ALL';
-    if (!isPeriod(period) || !isSource(source)) return problem(422, { code: 'VALIDATION_FAILED' });
-    return HttpResponse.json(analyticsOf(p, period, source, query.get('endpoint')));
+    const kind = query.get('kind') ?? 'ALL';
+    if (!isPeriod(period) || !isSource(source) || !isKind(kind))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(analyticsOf(p, period, source, kind, query.get('endpoint')));
   }),
   // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {
@@ -1168,9 +1170,9 @@ export const handlers = [
     const calls = pr?.calls ?? 0;
     return HttpResponse.json({
       workloads: [
-        { id: `${endpoint}|24h`, label: `Recorded requests of ${endpoint}, last 24 hours`, requests: calls },
-        { id: `${endpoint}|7d`, label: `Recorded requests of ${endpoint}, last 7 days`, requests: calls * 6 },
-        { id: `${endpoint}|1h`, label: `Recorded requests of ${endpoint}, last hour`, requests: 0 },
+        { id: `${endpoint}|24h`, label: `Recorded executions of the query, last 24 hours`, requests: calls },
+        { id: `${endpoint}|7d`, label: `Recorded executions of the query, last 7 days`, requests: calls * 6 },
+        { id: `${endpoint}|1h`, label: `Recorded executions of the query, last hour`, requests: 0 },
       ],
       snapshots: db.snapshots[s.projectId] ?? [],
       defaultRepetitions: 10,
@@ -1229,7 +1231,7 @@ export const handlers = [
       secondsLeft: 150,
       failureReason: null,
       verdict: null,
-      workload: body.workloadId.replace('|', ', '),
+      workload: `Recorded executions of the query, last ${body.workloadId.endsWith('|7d') ? '7 days' : '24 hours'}`,
     };
     db.verifications.push(v);
     db.verificationPolls[v.id] = 0;
@@ -1368,8 +1370,16 @@ export const handlers = [
     const result: VerificationResult = {
       verification: toVerification(v),
       suggestion,
-      // The API does not store the chosen workload and always sends null (openapi.yaml, VerificationResult).
-      workload: null,
+      workload: v.workload,
+      saving:
+        v.verdict === 'IMPROVES' && suggestion.kind === 'CREATE_INDEX'
+          ? {
+              endpoint: 'GET /owners',
+              unit: 'REQUEST',
+              savedMs: n.before - n.after,
+              databaseMs: n.before * 1.2,
+            }
+          : null,
       snapshotName:
         (db.snapshots[v.projectId] ?? [])
           .find((x) => x.id === v.snapshotId)

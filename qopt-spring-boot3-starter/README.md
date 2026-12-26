@@ -15,6 +15,9 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot3-starter` and se
 | `qopt.app-name` | `spring.application.name` | Application name in batches. |
 | `qopt.source` | found from the call stack at start | `application` or `tests`: what the Live page counts the requests as (ADR 0076). Set `tests` when the application runs in a container for its tests. |
 | `qopt.mapping-report` | `true` | Sends the JPA mapping once after start (ADR 0064). |
+| `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086). |
+| `qopt.background-sample-rate` | `1` | Share of background runs that are collected, 0 to 1. |
+| `qopt.count-rows` | `true` | Counts the rows the application reads from each result. |
 | `qopt.queue-capacity` | `10000` | Events waiting to be sent; more are dropped and counted. |
 | `qopt.batch-size` | `500` | Maximum events per batch. |
 | `qopt.flush-interval` | `5s` | Maximum wait of an event before its batch is sent. |
@@ -26,6 +29,7 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot3-starter` and se
 - A `BeanPostProcessor` that wraps every `DataSource` bean with the collecting proxy, never twice. A Spring decorator (`DelegatingDataSource` such as `TransactionAwareDataSourceProxy` or `LazyConnectionDataSourceProxy`, or an `AbstractRoutingDataSource`) whose target is already wrapped is left alone, so that statements are not reported twice.
 - A `Sampler` bean (`Sampler.ALWAYS`) unless the application defines one.
 - Servlet applications only: a filter (highest precedence) that opens the request context, and an MVC `HandlerInterceptor` that records the matched route pattern. Non-web applications start without servlet or MVC classes.
+- A bean post-processor that makes each call of a scheduled, asynchronous or message listener method a run named `KIND Class.method`. For Temporal add [`qopt-temporal`](../qopt-temporal/README.md).
 - JPA applications only: a listener that sends the mapping report (ADR 0064) once on `ApplicationReadyEvent`; Open Session in View is reported as on when Spring registered `OpenEntityManagerInViewInterceptor`.
 - Registration: `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
 
@@ -33,6 +37,7 @@ The `qopt.*` properties are bound inside the collector's fail-open code, not by 
 
 ## Limitations
 - Servlet stack with Spring MVC only; WebFlux is not supported. Requests without a matched MVC route report `METHOD [unmatched]`.
+- Background work is reported as `OTHER Class.method`, without a duration, when it is started by code registered in a `TaskScheduler`, Quartz, Spring Batch or an own thread, or when a proxy could break its class (final class or method, public field, private Spring method). `BackgroundRuns.start` names such work by hand.
 - The wrapped bean is a `ProxyDataSource`; code that injects the concrete pool class (e.g. `HikariDataSource`) instead of `DataSource` must use `unwrap`.
 
 ## Tests

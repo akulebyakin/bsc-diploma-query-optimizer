@@ -123,6 +123,6 @@ Paths are relative to `qopt-web/` unless they start with `docs/`.
 
 ## Known limitations
 - The demo builds show mock data; the mock keeps it in the browser tab (a reload resets it, tabs do not share it).
-- Live view (SCR-15, US6.1) is not built (Should story). The AI assistant (US3.4) is built in
+- The AI assistant (US3.4) is built in
   `src/features/ask-assistant` (ADR 0046, ADR 0051; [user guide](../ai-assistant/06-user-guide.md)).
 - Usability sessions (spec section 9) have not been run on this interface yet.

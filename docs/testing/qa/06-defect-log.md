@@ -2,7 +2,7 @@
 
 Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-27/README.md#6-defects-and-observations)),
 [`strategy.md` §9](../strategy.md#9-real-defects-found-by-the-tests), cycle 1 (2026-12-03), the owner's system test
-(2026-12-25, commit `9503a02`, DEF-27 to DEF-48; retested by automated tests only). Every row has evidence.
+(2026-12-25, commit `9503a02`, DEF-27 to DEF-49; retested by automated tests only). Every row has evidence.
 `scripts/testing/qa-metrics.py` reads the log table: keep its columns.
 
 ## Fields
@@ -66,8 +66,9 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-46 | The headless runner and the UI give different speedups for the same index ([#385](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/385)) | Minor | product | R03 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `RoundTripNoteTest`, `ReplayIT`) |
 | DEF-47 | A check cannot be repeated from the UI because the seed is rounded ([#386](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/386)) | Minor | product | R03 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `npm test`, `VerificationIT`) |
 | DEF-48 | Smaller points of a check: name of the copy file, rounded range, hidden note ([#387](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/387)) | Minor | product | R12 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `DumpFileTest`, `SnapshotsPage.test.tsx`) |
+| DEF-49 | SQL from background work has no source and cannot be verified ([#393](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/393)) | Major | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 406](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/406), ADR 0086 | PASS (automated: `QoptStarterIT`, `QoptTemporalInterceptorTest`, `VerificationApiIT`) |
 
-## Details of the defects DEF-18 to DEF-48
+## Details of the defects DEF-18 to DEF-49
 | Id | Cause | Fix / state |
 |---|---|---|
 | DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
@@ -101,6 +102,7 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-46 | two PostgreSQL versions and a round trip that was not shown | same image rule in both; time of an empty query and a note |
 | DEF-47 | a 64-bit seed does not fit into a JavaScript number | seeds below 2^53 |
 | DEF-48 | several small ones | file list, two decimals near 1x, visible note |
+| DEF-49 | the collector opened a context for HTTP requests only; the workload counted requests of one endpoint | each run of a job, listener, async method or activity has an id and a name; every execution counts as workload |
 
 For DEF-18 to DEF-26 the log keeps the state of cycle 2; later updates are in the last column here.
 

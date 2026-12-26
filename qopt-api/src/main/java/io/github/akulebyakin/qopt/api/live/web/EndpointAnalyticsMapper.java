@@ -27,11 +27,12 @@ final class EndpointAnalyticsMapper {
     private static EndpointAnalyticsResponse.Endpoint endpoint(EndpointAnalytics.Endpoint e) {
         Times times = e.times();
         Spread spread = e.spread();
-        return new EndpointAnalyticsResponse.Endpoint(e.name(), times.requests(), times.measured(),
+        return new EndpointAnalyticsResponse.Endpoint(e.name(), e.kind(), times.requests(), times.measured(),
                 millis(times.responseNs()), spread == null ? null : millis(spread.p95Ns()),
                 spread == null ? null : millis((double) spread.minNs()),
                 spread == null ? null : millis((double) spread.maxNs()), millis(times.databaseNs()),
-                Math.round(times.queriesPerRequest() * 10) / 10.0,
+                millis((double) e.databaseNs()), Math.round(times.queriesPerRequest() * 10) / 10.0, e.isNew(),
+                e.growth() == null ? null : Math.round(e.growth() * 10) / 10.0,
                 e.problems().stream().map(p -> new EndpointAnalyticsResponse.Problem(p.id(), p.type(), p.title()))
                         .toList(),
                 e.suggestions().stream().map(s -> new EndpointAnalyticsResponse.Suggestion(s.id(), s.problemId(),

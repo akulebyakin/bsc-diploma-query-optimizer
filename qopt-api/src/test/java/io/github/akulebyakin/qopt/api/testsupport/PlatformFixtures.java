@@ -93,6 +93,10 @@ public final class PlatformFixtures {
 
     /** {@code requests} recorded requests of the suggestion's endpoint that ran its statement {@code age} ago. */
     public void requests(Suggestion s, int requests, Duration age) {
+        requests(s, requests, age, "req-" + unique() + "-");
+    }
+
+    private void requests(Suggestion s, int requests, Duration age, String idPrefix) {
         long batchId = admin.queryForObject("""
                 INSERT INTO ingest_batch (project_id, received_at, sent_at, protocol_version, app_name,
                                           collector_version, dropped_events, statement_count)
@@ -101,10 +105,26 @@ public final class PlatformFixtures {
         admin.update("""
                 INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, request_id,
                                              started_at, duration_ns, params, batch_size, success)
-                SELECT ?, ?, ?, ?, 'req-' || ? || '-' || g, now() - make_interval(secs => ?), 9000000,
+                SELECT ?, ?, ?, ?, ? || g, now() - make_interval(secs => ?), 9000000,
                        '[]'::jsonb, 1, true
                 FROM generate_series(1, ?) AS g""",
-                s.projectId(), batchId, s.statementTextId(), s.endpointId(), unique(), age.toSeconds(), requests);
+                s.projectId(), batchId, s.statementTextId(), s.endpointId(), idPrefix, age.toSeconds(), requests);
+    }
+
+    /** {@code runs} runs of a job {@code age} ago: each sent the statement twice and spent 24 ms in the database. */
+    public void backgroundRuns(Suggestion s, String job, int runs, Duration age) {
+        long endpointId = admin.queryForObject("INSERT INTO endpoint (project_id, name) VALUES (?, ?) RETURNING id",
+                Long.class, s.projectId(), job);
+        String prefix = "run-" + unique() + "-";
+        for (int execution = 0; execution < 2; execution++) {
+            requests(new Suggestion(s.projectId(), endpointId, s.fingerprintId(), s.statementTextId(), s.problemId(),
+                    s.recommendationId(), job), runs, age, prefix);
+        }
+        admin.update("""
+                INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
+                                           database_ns, statement_count)
+                SELECT ?, ? || g, ?, 'APPLICATION', now() - make_interval(secs => ?), 30000000, 24000000, 3
+                FROM generate_series(1, ?) AS g""", s.projectId(), prefix, endpointId, age.toSeconds(), runs);
     }
 
     /** A queued verification inserted directly (as an earlier request would have); returns its ID. */

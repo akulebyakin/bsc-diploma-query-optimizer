@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.api.verification.persistence;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -11,8 +12,17 @@ public interface VerificationQueries {
     /** The recommendation with its problem and endpoint, in two statements; empty if it does not exist. */
     Optional<SuggestionFacts> findSuggestion(long recommendationId);
 
-    /** Recorded requests per period; one statement on {@code statement_event}. */
-    WorkloadCounts countWorkload(long projectId, Long endpointId, long fingerprintId);
+    /**
+     * Recorded executions of the statement per period, in every endpoint and run that sent it: what the worker
+     * replays (ADR 0086).
+     */
+    WorkloadCounts countWorkload(long projectId, String sql);
+
+    /**
+     * The request or background run that spent the most time in the statement between the two times: mean time in the
+     * statement and mean time in the database per run; empty if none was recorded.
+     */
+    Optional<RunCost> findRunCost(long projectId, String sql, Instant from, Instant to);
 
     /**
      * Inserts the job as QUEUED and returns its ID. The insert is sent at once, so a second active job of the

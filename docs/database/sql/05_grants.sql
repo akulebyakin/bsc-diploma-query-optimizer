@@ -146,6 +146,9 @@ GRANT SELECT ON request_event, endpoint_hourly TO svc_api;
 -- a deleted database copy keeps its row for the results (V37, ADR 0078)
 GRANT UPDATE (file_deleted_at) ON database_snapshot TO svc_api;
 
+-- the last runs of rare jobs for the analysis (V38, ADR 0086)
+GRANT SELECT ON request_event TO svc_worker;
+
 -- fix plan of a project, and when an application started (V41, ADR 0091)
 GRANT SELECT, INSERT, DELETE ON fix_plan_item TO svc_api;
 GRANT UPDATE (code_changed_at, code_changed_by_user_id) ON fix_plan_item TO svc_api;

@@ -13,9 +13,10 @@ import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 
 /**
  * C08 {@code UNBOUNDED_RESULT} ({@code docs/checks/README.md}): a SELECT without {@code LIMIT}, {@code OFFSET} or
- * {@code FETCH} whose generic plan estimates at least {@code minRows} result rows. A generic plan does not know the
- * parameter values, so the number is an estimate; it also catches a collection fetch that Hibernate paginates in
- * memory (the SQL then has no {@code LIMIT}, HHH000104/HHH90003004).
+ * {@code FETCH} with at least {@code minRows} result rows: the most rows that one execution read, where the collector
+ * counted them (ADR 0086), else the estimate of the generic plan, which does not know the parameter values. It also
+ * catches a collection fetch that Hibernate paginates in memory (the SQL then has no {@code LIMIT},
+ * HHH000104/HHH90003004).
  */
 public final class UnboundedResultCheck implements PlanCheck {
 
@@ -37,15 +38,18 @@ public final class UnboundedResultCheck implements PlanCheck {
         if (!Fingerprints.isQuery(sql) || SqlShapes.paged(sql) || SqlShapes.count(sql)) {
             return List.of();
         }
-        double rows = PlanParser.rootRows(planJson);
-        if (rows < minRows) {
-            return List.of();
-        }
+        double estimate = PlanParser.rootRows(planJson);
         List<CheckFinding> findings = new ArrayList<>();
         for (FingerprintGroup g : groups) {
+            boolean counted = g.maxRowsRead() != null;
+            double rows = counted ? g.maxRowsRead().doubleValue() : estimate;
+            if (rows < minRows) {
+                continue;
+            }
             findings.add(new CheckFinding(TYPE, g.endpoint(), g.fingerprint(), g.sql(), g.calls(), g.durationNanos(),
                     Stats.share(g.durationNanos(), endpointTotals.get(g.endpoint())), g.location(), null, List.of(
-                    Fact.of("estimated_rows", "Result rows (planner estimate)",
+                    Fact.of(counted ? "rows_read" : "estimated_rows",
+                            counted ? "Rows read (most in one execution)" : "Result rows (planner estimate)",
                             String.format(Locale.ROOT, "%,d", Math.round(rows))),
                     Fact.of("threshold", "Threshold", String.format(Locale.ROOT, "%,d", minRows)),
                     Fact.of("first_table", "First table", SqlShapes.firstTable(g.sql()).orElse("?")),

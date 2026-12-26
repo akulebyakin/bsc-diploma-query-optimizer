@@ -100,6 +100,27 @@ class PlanAndCatalogChecksTest {
                 Map.of(), Map.of())).isEmpty();
     }
 
+    @Test
+    void countedRowsReplaceTheEstimate() {
+        UnboundedResultCheck check = new UnboundedResultCheck(1000);
+        FingerprintGroup few = counted("JOB VisitJob.remind", 750);
+        FingerprintGroup many = counted("GET /visits", 12_000);
+
+        List<CheckFinding> findings = check.check(List.of(few, many), rootPlan(1500), new StubSession(), Map.of(),
+                Map.of());
+
+        assertThat(findings).singleElement().satisfies(f -> {
+            assertThat(f.endpoint()).isEqualTo("GET /visits");
+            assertThat(Trace.fact(f, "rows_read")).isEqualTo("12,000");
+        });
+        assertThat(check.check(List.of(many), rootPlan(10), new StubSession(), Map.of(), Map.of())).hasSize(1);
+    }
+
+    private static FingerprintGroup counted(String endpoint, long rows) {
+        FingerprintGroup g = group(endpoint, ALL_VISITS, 1);
+        return new FingerprintGroup(g.fingerprint(), endpoint, g.sql(), 1, 1, g.location(), rows);
+    }
+
     // C09
 
     @Test

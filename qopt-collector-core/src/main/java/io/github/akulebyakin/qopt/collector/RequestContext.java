@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import java.util.HexFormat;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -8,7 +9,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
- * Per-thread holder of the current HTTP request: a random request id, the endpoint and the sampling decision.
+ * Per-thread holder of the current HTTP request or run of background work (ADR 0086): a random id, the endpoint or
+ * name of the work, and the sampling decision.
  *
  * <p>The web integration of a starter calls {@link #begin} when a request enters, {@link #setRoutePattern} once the
  * framework has matched a route, and {@link #finish} (or {@link #detach} for an asynchronous request) in a
@@ -24,6 +26,9 @@ public final class RequestContext {
     /** Methods reported as they are; anything else becomes {@code OTHER}, so the endpoint length stays bounded. */
     private static final Set<String> KNOWN_METHODS =
             Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT");
+
+    /** Longest name of a run; the platform rejects a batch with a longer one. */
+    private static final int MAX_NAME = 480;
 
     private static final ThreadLocal<Info> CURRENT = new ThreadLocal<>();
 
@@ -43,6 +48,29 @@ public final class RequestContext {
         } catch (RuntimeException e) {
             CollectorDiagnostics.internalError(e);
         }
+    }
+
+    /**
+     * Starts a run of background work on the current thread, e.g. {@code JOB InvoiceJob.sendPending} (ADR 0086).
+     * A run inside a request or another run belongs to that one.
+     *
+     * @return true if the run was started; only that caller may end it
+     */
+    static boolean beginUnit(WorkKind kind, String name, boolean sampled) {
+        try {
+            if (CURRENT.get() != null) {
+                return false;
+            }
+            CURRENT.set(new Info(newRequestId(), kind.name(), unitName(kind, name), sampled));
+            return true;
+        } catch (RuntimeException e) {
+            CollectorDiagnostics.internalError(e);
+            return false;
+        }
+    }
+
+    static String unitName(WorkKind kind, String name) {
+        return kind.name() + " " + (name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name);
     }
 
     /** Sets the matched route pattern, e.g. {@code /owners/{ownerId}}; the endpoint becomes method plus pattern. */
@@ -100,7 +128,8 @@ public final class RequestContext {
 
     private static String newRequestId() {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        return String.format("%016x%016x", random.nextLong(), random.nextLong());
+        HexFormat hex = HexFormat.of();
+        return hex.toHexDigits(random.nextLong()) + hex.toHexDigits(random.nextLong());
     }
 
     /** State of one request; the endpoint changes once the route pattern is known. */
