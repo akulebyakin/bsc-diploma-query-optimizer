@@ -2373,4 +2373,5 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   tests of the previous version pass on the schema with V34-V39, and the migrations leave the existing demo data
   unchanged. No database dump was taken on the server.
 - Files: `docs/releases/0.10.0.md`, `docs/api/CHANGELOG.md`, `qopt-web/e2e/`.
-- Next: a regular automatic dump of the production database; full measurement of the collector's overhead.
+- Deployed: `2d52e57`; Coolify now takes `deploy/` from this commit (`docs/backend/deployment.md` 11.8).
+- Next: try an upload on the site; a regular automatic dump of the production database; full measurement of the collector's overhead.

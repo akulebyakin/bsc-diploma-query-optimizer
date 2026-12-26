@@ -105,8 +105,8 @@ KEEP=1 scripts/keycloak/check-realm.sh     # leave the containers running
 `deploy/keycloak/themes/qopt/login/`: parent `keycloak.v2` + `css/qopt.css` with the colours of
 `qopt-web/src/shared/styles/tokens.css` (Light, Dark), Geist font, SPA radii and focus ring. Change both files
 together. Screenshots: `docs/backend/keycloak/login-{light,dark,phone}.png`. Theme changes need a **new** container
-(gzip copies in `data/tmp` survive a restart). Production shows them only once the
-Coolify resource is no longer pinned to `b49f7d8` (`deployment.md` section 11.8).
+(gzip copies in `data/tmp` survive a restart). Production shows them once the commit
+pinned in Coolify is moved (`deployment.md` section 11.8).
 
 ## 8. Open points
 | Item | Next step |
