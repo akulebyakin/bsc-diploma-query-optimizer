@@ -5,9 +5,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
-import io.github.akulebyakin.qopt.api.version.persistence.VersionTestReads;
-import io.github.akulebyakin.qopt.api.version.persistence.VersionTestReads.StoredTest;
-import io.github.akulebyakin.qopt.api.version.persistence.VersionTestReads.TestedPair;
 import io.github.akulebyakin.qopt.api.version.service.ApplicationVersion;
 import io.github.akulebyakin.qopt.api.version.service.VersionComparison;
 import io.github.akulebyakin.qopt.api.version.service.VersionComparison.Figures;
@@ -37,7 +34,7 @@ final class VersionMapper {
                 VersionComparisonService.MINIMUM_RUNS, c.works().stream().map(VersionMapper::work).toList());
     }
 
-    static VersionTestList toList(List<TestedPair> pairs) {
+    static VersionTestList toList(List<VersionTests.Pair> pairs) {
         return new VersionTestList(pairs.stream().map(p -> new VersionTestList.Item(p.before(), p.after(),
                 p.scenarios(), utc(p.lastTestedAt()))).toList());
     }
@@ -47,8 +44,8 @@ final class VersionMapper {
                 t.tests().stream().map(VersionMapper::test).toList(), t.notTested());
     }
 
-    private static VersionTestResponse.Test test(StoredTest t) {
-        VersionTestReads.Report r = t.report();
+    private static VersionTestResponse.Test test(VersionTests.Test t) {
+        VersionTests.Report r = t.report();
         return new VersionTestResponse.Test(t.measure(), t.scenario(), utc(t.testedAt()), t.outcome(),
                 figures(r.before()), figures(r.after()), new VersionTestResponse.Range(rounded(r.time().ratio()),
                         rounded(r.time().ciLower()), rounded(r.time().ciUpper())),
@@ -56,7 +53,7 @@ final class VersionMapper {
                         .map(s -> new VersionTestResponse.Statement(s.sql(), s.before(), s.after())).toList());
     }
 
-    private static VersionTestResponse.Figures figures(VersionTestReads.Figures f) {
+    private static VersionTestResponse.Figures figures(VersionTests.Figures f) {
         return new VersionTestResponse.Figures(f.runs(), f.statementsPerRun(), f.databaseMs(), f.responseMs(),
                 f.rowsReadPerRun());
     }

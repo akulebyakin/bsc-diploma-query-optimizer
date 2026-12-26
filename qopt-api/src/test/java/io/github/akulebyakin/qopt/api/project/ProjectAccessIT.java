@@ -147,7 +147,7 @@ class ProjectAccessIT extends AbstractApiIT {
     void ownerMemberAndAdministratorReadEverything() throws Exception {
         for (Operation operation : projectOperations()) {
             if (operation.method() != HttpMethod.GET || operation.path().endsWith("/stream")
-                    || operation.path().endsWith("/result")) {
+                    || operation.path().endsWith("/verifications/{verificationId}/result")) {
                 continue; // a stream stays open; the verification has no result yet
             }
             for (RequestPostProcessor person : List.of(as(owner, ENGINEER), as(member, ENGINEER),
@@ -283,6 +283,9 @@ class ProjectAccessIT extends AbstractApiIT {
         String path = VARIABLE.matcher(operation.path()).replaceAll(match -> String.valueOf(
                 ids.getOrDefault(match.group(1), 1L)));
         MockHttpServletRequestBuilder request = request(operation.method(), path);
+        if (path.contains("/version-")) {
+            request.param("before", "1.0").param("after", "2.0"); // required by the comparisons of two versions
+        }
         if (operation.method() != HttpMethod.GET) {
             request.with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON).content("{}");
         }

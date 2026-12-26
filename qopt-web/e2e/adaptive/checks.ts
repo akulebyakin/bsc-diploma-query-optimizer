@@ -124,7 +124,23 @@ export async function layoutProblems(page: Page, { touch }: { touch: boolean }):
       const leaves = Array.from(new Set([...texts, ...interactive])).filter(
         (el) => !el.closest('[role="dialog"]:not([open]), dialog:not([open])'),
       );
-      const boxes = leaves.map((el) => ({ el, r: el.getBoundingClientRect(), layer: layerOf(el) }));
+      // Only the part that its scroll areas show: the menu's sections scroll on short screens and cover nothing.
+      const shown = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        let { left, right, top, bottom } = r;
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (!['auto', 'scroll'].includes(s.overflowY) && !['auto', 'scroll'].includes(s.overflowX))
+            continue;
+          const area = p.getBoundingClientRect();
+          left = Math.max(left, area.left);
+          right = Math.min(right, area.right);
+          top = Math.max(top, area.top);
+          bottom = Math.min(bottom, area.bottom);
+        }
+        return { left, right, top, bottom };
+      };
+      const boxes = leaves.map((el) => ({ el, r: shown(el), layer: layerOf(el) }));
       for (let i = 0; i < boxes.length; i += 1) {
         for (let j = i + 1; j < boxes.length; j += 1) {
           const a = boxes[i];

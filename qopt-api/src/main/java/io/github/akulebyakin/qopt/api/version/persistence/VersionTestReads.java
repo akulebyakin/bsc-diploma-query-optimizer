@@ -6,7 +6,6 @@ import java.util.List;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Results of version tests (ADR 0091) from {@code version_test}, which {@code qopt-ingest} writes. */
 @Repository
@@ -48,11 +47,9 @@ public class VersionTestReads {
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final JsonMapper json;
 
-    public VersionTestReads(NamedParameterJdbcTemplate jdbc, JsonMapper json) {
+    public VersionTestReads(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.json = json;
     }
 
     /** Pairs of versions with tests, the last tested first. */
@@ -67,7 +64,7 @@ public class VersionTestReads {
         return jdbc.query(NEWEST, versions(projectId, before, after),
                 (rs, row) -> new StoredTest(rs.getString("scenario"), rs.getString("measure"),
                         rs.getString("outcome"), rs.getTimestamp("tested_at").toInstant(),
-                        json.readValue(rs.getString("report"), Report.class)));
+                        rs.getString("report")));
     }
 
     /** Recorded work that sent a statement which the tested scenarios changed, without the tested work itself. */
@@ -83,25 +80,7 @@ public class VersionTestReads {
     public record TestedPair(String before, String after, long scenarios, Instant lastTestedAt) {
     }
 
-    /** One test; {@code scenario} is {@code null} when it has no name. */
-    public record StoredTest(String scenario, String measure, String outcome, Instant testedAt, Report report) {
-    }
-
-    /** The part of the stored {@code VersionTestReport} that the API returns. */
-    public record Report(TimeRange time, List<String> differentFields, List<String> notCompared, Figures before,
-            Figures after, List<ChangedStatement> changedStatements) {
-    }
-
-    /** Time after / before with its interval. */
-    public record TimeRange(double ratio, double ciLower, double ciUpper) {
-    }
-
-    /** One version in the test; {@code rowsReadPerRun} is {@code null} when rows were not counted. */
-    public record Figures(int runs, double statementsPerRun, double databaseMs, double responseMs,
-            Double rowsReadPerRun) {
-    }
-
-    /** A statement that one version sends more often than the other. */
-    public record ChangedStatement(String sql, long before, long after) {
+    /** One test; {@code scenario} is {@code null} without a name, {@code report} is the stored JSON document. */
+    public record StoredTest(String scenario, String measure, String outcome, Instant testedAt, String report) {
     }
 }
