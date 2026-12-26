@@ -81,7 +81,7 @@ Tools and versions: [08](../qa/08-tools.md).
 *Figure 3. Line coverage per module; all above the 80 % gate.*
 
 - Must stories: 12 of 12 have cases and tests, all passed in cycle 2. All requirements: 24 of 34 have cases; the rest
-  are not built, Could/Won't, or NFR1 (not measured).
+  are not built, Could/Won't, or NFR1 ([measured on 2026-12-26](../../experiments/collector-overhead/README.md), not met).
 - Load (2026-11-25, not rerun): 20 users, p95 reads 34.2 ms, ingest 71.0 ms, 0 failures.
 
 ## 5. Defects

@@ -7,7 +7,7 @@ P = probability, I = impact (L/M/H). Sorted by exposure. Top three are presented
 | R1 | Scope too large for one developer in the available time | H | H | MoSCoW cut order (see PLAN.md); Must stories first; LLM module and live metrics cut first; checkpoint with supervisor every two weeks |
 | R2 | Replay on a copy does not reflect production (workload, volume, concurrency) | M | H | Verdicts are evidence, not guarantee; show snapshot size and workload source; warn when snapshot smaller than production; nothing is applied without a person |
 | R3 | Measurement noise on shared hardware | H | M | >= 10 runs, warm-up, CI, "inconclusive" for noisy baselines; fixed container resources |
-| R4 | Agent adds overhead or destabilizes the target application | M | H | Sampling, thresholds, fail-open, off switch, overhead test (NFR1, NFR6), limited version support |
+| R4 | Agent adds overhead or destabilizes the target application | M | H | Sampling, thresholds, fail-open, off switch, overhead test (NFR1 [measured, not met](../experiments/collector-overhead/README.md); NFR6), limited version support |
 | R5 | No industrial application; open-source apps with injected defects limit external validity | M | M | >= 3 apps from different domains; state the limitation; try to arrange one pilot with a real team |
 | R6 | LLM output varies; API cost/availability changes | M | M | LLM output is only a candidate and a baseline; fix and log model version and temperature; cache; budget limit; local model fallback |
 | R7 | Personal data leak through SQL parameters or snapshots | L | H | Masking by default, anonymized snapshots, automated scan (NFR4) |

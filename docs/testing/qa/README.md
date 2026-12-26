@@ -18,7 +18,7 @@ research effect) are in `docs/experiments/`, not here.
 | Nightly 47639759288 (2026-12-06) | Trivy, PIT passed; Sonar gate (fixed by PR 263) and Dependency-Check failed |
 | DEF-22 `NVD_API_KEY` set 2026-12-07 | nightly 47814542451: Dependency-Check runs and fails on CVSS ≥ 7.0, not triaged |
 | Deployed at <https://qopt.kulebiakin.com> | no cycle ran against it |
-| Not done | usability test with participants (no SUS); chartered exploratory session; load rerun; NFR1 |
+| Not done | usability test with participants (no SUS); chartered exploratory session; load rerun |
 
 ## Criterion item → where → how to check
 

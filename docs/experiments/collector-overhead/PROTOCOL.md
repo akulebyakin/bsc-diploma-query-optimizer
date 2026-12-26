@@ -1,0 +1,45 @@
+# Protocol: effect of the collector on the application (NFR1, NFR6)
+
+Fixed on 2026-12-26 before the measured runs. Before it, smoke tests and a profile (Java Flight Recorder) had shown an
+avoidable cost per statement; it was removed first, so both versions are measured. Later changes are listed at the end.
+
+| Item | Value |
+|---|---|
+| Question | How much slower does an application get, and how much more CPU does it use, with the collector? |
+| Hypothesis (NFR1) | At 200 requests/s and default sampling (every request): p95 latency up <= 5%, CPU up <= 3% |
+| Collector | **before**: the version planned for release (`0e99362`, ADR 0076 and 0084); **after**: the same with the speed-up; default settings |
+| Baseline | the same application **without the dependency** |
+| Platform | a stand-in that accepts and counts batches (`scripts/sink.py`); its CPU is not the application's |
+
+## Parts
+| Part | Application | Load | Runs |
+|---|---|---|---|
+| A. Ordinary pages | PetClinic `500158f`, 100,010 owners | 200 requests/s, 8 windows of 10 s: 50% owner page, 30% search, 10% vets, 10% new visit; fixed seed | 10 (before: 4) |
+| B. Many statements | same JVM: a page with 51 short statements (N+1) | 20 requests/s, 6 windows of 10 s | 10 (before: 4) |
+| C. Background work | `background-app/`: a transaction of 5 short statements as `@Async`, `@Scheduled`, Kafka listener, Temporal activity, and in a plain thread pool | a fixed backlog, last of 3 rounds | 8 (before: 4) |
+| D. Platform fails | as A and B, the platform answers 500 or never answers | as A and B | 2 per failure |
+
+B and C are the expensive cases: the cost of the collector is per statement, and the statements are short.
+NFR1 is judged on part A of **after**; B and C have no limit in it; they are reported, not judged.
+
+## Method
+- Each run is a new JVM. In A, B and D a block starts one JVM per variant, warms all up together (100 s per JVM, in D 130 s, at least 20,000 requests each), and gives the load to
+  one at a time, in windows of random order. In C the variants run one after the other in random order. Four cores: application on 0-2; PostgreSQL,
+  load generator, stand-in and Kafka on core 3.
+- Load at a constant arrival rate (vegeta), so a slow answer does not reduce the load.
+- CPU: user and system time of the application process (`/proc`), per request.
+- Effect: ratio to the baseline of the same block; geometric mean with a 95% t interval on the logs.
+- NFR1 read strictly, both limits as relative change: **met** if the interval ends at or below the limit, **not met** if it starts
+  above it, otherwise **undecided**.
+- A run counts only if every request succeeded and, with a working platform, all events arrived and none was dropped.
+
+## Changes
+- 2026-12-26, after the first 3 runs: they were stopped and discarded. A look at CPU over time showed that the JIT compiler
+  was still busy after 100 s, and longer with the collector than without it. The warm-up is now 150 s, and the CPU time
+  of the compiler threads is recorded separately.
+- 2026-12-26, after 6 more runs (`results/http-one-jvm-at-a-time.jsonl`, not used): the speed of the machine changed by more
+  than 10% between two runs, so a comparison of runs minutes apart could not decide a limit of 3 to 5%. The variants of a
+  block now run side by side and take turns in windows of 10 s.
+- 2026-12-26: one block of A and B did not reach 20,000 warm-up requests in one JVM (19,660) and was repeated. The first
+  series of part D failed the same check (19,944), so part D ran with 130 s of warm-up per JVM; A and B had 100 s.
+- 2026-12-26: part D also got the variant without the collector side by side, and 2 blocks.
