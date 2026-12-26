@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ComparedWork, TimeRatio, VersionComparison } from '@/shared/api';
-import { choose, outcomeOf, summaryOf, workOf } from './comparison';
+import type { ComparedWork, TimeRatio, VersionComparison, VersionTest } from '@/shared/api';
+import { choose, outcomeOf, summaryOf, testOutcomeOf, testSummaryOf, workOf } from './comparison';
 
 const ratio = (value: number, verdict: TimeRatio['verdict']): TimeRatio => ({
   ratio: value,
@@ -83,6 +83,50 @@ describe('summaryOf', () => {
   });
 });
 
+describe('testOutcomeOf and testSummaryOf', () => {
+  const test = (patch: Partial<VersionTest>): VersionTest => ({
+    measure: 'GET /a',
+    testedAt: '2026-11-26T09:00:00Z',
+    outcome: 'NO_DIFFERENCE',
+    before: { ...figures },
+    after: { ...figures },
+    time: { ratio: 0.5, ciLower: 0.45, ciUpper: 0.55 },
+    differentFields: [],
+    notCompared: [],
+    changedStatements: [],
+    ...patch,
+  });
+  const summary = (...tests: VersionTest[]) =>
+    testSummaryOf({ evidence: 'VERIFIED_IN_A_TEST', before: '1', after: '2', tests, notTested: [] });
+
+  it('names the fields that differ, whatever the speed', () => {
+    expect(testOutcomeOf(test({ outcome: 'DIFFERENT_RESULT', differentFields: ['a'] }))).toMatchObject({
+      label: 'Different result',
+      detail: 'Field: a',
+    });
+    expect(
+      testOutcomeOf(test({ outcome: 'DIFFERENT_RESULT', differentFields: ['a', 'b', 'c', 'd', 'e'] })).detail,
+    ).toBe('Fields: a, b, c and 2 more');
+  });
+
+  it('says how much faster and asks to repeat a noisy test', () => {
+    expect(testOutcomeOf(test({ outcome: 'FASTER' }))).toMatchObject({ detail: '2.0× · 1.82 to 2.22' });
+    expect(testOutcomeOf(test({ outcome: 'TOO_NOISY' }))).toMatchObject({ detail: 'Repeat the test' });
+  });
+
+  it('stops a release for one worse work and never hides an open answer', () => {
+    const same = test({});
+    expect(summary(same, test({ outcome: 'SLOWER' }))).toEqual({
+      title: 'Do not release yet',
+      rest: '1 slower, 1 without a difference',
+      slower: true,
+    });
+    expect(summary(same, test({ outcome: 'DIFFERENT_RESULT', differentFields: ['a'] })).slower).toBe(true);
+    expect(summary(same, test({ outcome: 'TOO_NOISY' })).title).toBe('No clear answer yet');
+    expect(summary(same, test({ outcome: 'FASTER' })).title).toBe('Nothing became worse');
+  });
+});
+
 describe('choose', () => {
   const v = (version: string, source: 'TESTS' | 'APPLICATION') => ({
     version,
@@ -91,23 +135,46 @@ describe('choose', () => {
     firstRunAt: '2026-11-26T09:00:00Z',
     lastRunAt: '2026-11-26T09:00:00Z',
   });
-  const none = { before: null, after: null, source: null };
+  const none = { before: null, after: null, runs: null };
 
   it('compares the two last used versions, tests first', () => {
     const versions = [v('3', 'APPLICATION'), v('2', 'TESTS'), v('2', 'APPLICATION'), v('1', 'TESTS')];
-    expect(choose(versions, none)).toMatchObject({ source: 'TESTS', before: '1', after: '2' });
-    expect(choose(versions, { ...none, source: 'APPLICATION' })).toMatchObject({ before: '2', after: '3' });
+    expect(choose(versions, [], none)).toMatchObject({ runs: 'TESTS', before: '1', after: '2' });
+    expect(choose(versions, [], { ...none, runs: 'APPLICATION' })).toMatchObject({ before: '2', after: '3' });
   });
 
   it('takes the source that has two versions and ignores a version that is gone', () => {
     const versions = [v('3', 'TESTS'), v('3', 'APPLICATION'), v('2', 'APPLICATION')];
-    expect(choose(versions, none)).toMatchObject({ source: 'APPLICATION', before: '2', after: '3' });
-    expect(choose(versions, { ...none, before: 'x' })).toMatchObject({ before: '2' });
+    expect(choose(versions, [], none)).toMatchObject({ runs: 'APPLICATION', before: '2', after: '3' });
+    expect(choose(versions, [], { ...none, before: 'x' })).toMatchObject({ before: '2' });
+  });
+
+  it('prefers a test under equal conditions, the last tested pair or the one in the address', () => {
+    const pair = (before: string, after: string) => ({
+      before,
+      after,
+      scenarios: 1,
+      lastTestedAt: '2026-11-26T09:00:00Z',
+    });
+    const versions = [v('2', 'TESTS'), v('1', 'TESTS')];
+    const pairs = [pair('2', '3'), pair('1', '2'), pair('1', '3')];
+    expect(choose(versions, pairs, none)).toMatchObject({ runs: 'VERIFIED', before: '2', after: '3' });
+    expect(choose(versions, pairs, { ...none, before: '1' })).toMatchObject({
+      before: '1',
+      after: '2',
+      befores: ['2', '1'],
+      afters: ['2', '3'],
+    });
+    expect(choose(versions, pairs, { ...none, runs: 'TESTS' })).toMatchObject({ runs: 'TESTS', before: '1' });
+    expect(choose(versions, [], { ...none, runs: 'VERIFIED' })).toMatchObject({
+      runs: 'TESTS',
+      tested: null,
+    });
   });
 
   it('has nothing to compare with one version', () => {
-    expect(choose([], none)).toMatchObject({ source: 'TESTS', before: null, after: null });
-    expect(choose([v('3', 'TESTS')], none)).toMatchObject({ before: null, after: '3' });
+    expect(choose([], [], none)).toMatchObject({ runs: 'TESTS', before: null, after: null });
+    expect(choose([v('3', 'TESTS')], [], none)).toMatchObject({ before: null, after: '3' });
   });
 });
 

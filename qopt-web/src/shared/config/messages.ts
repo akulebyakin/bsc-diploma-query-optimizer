@@ -141,6 +141,9 @@ export const VERSIONS = {
   NO_WORK: 'These versions have no runs to compare.',
   TWO_TEST_RUNS:
     'Runs of your tests, recorded one after the other. Machine and load may have differed, so this is not a proof.',
+  VERIFIED_IN_A_TEST:
+    'Both versions ran the same scenarios on one machine with the same data, in random order. The result was compared as well.',
+  NOT_TESTED: 'Recorded work that sends one of the changed queries, but no test ran it.',
   MEASURED_IN_USE: 'Normal runs of both versions. Data and load may have differed, so this is not a proof.',
 } as const;
 

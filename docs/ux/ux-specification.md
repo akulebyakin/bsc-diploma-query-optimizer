@@ -652,7 +652,7 @@ Dialogs:
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
 | SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); tiles Average response with its database share over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place. Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](live-page/README.md) |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
-| SCR-19 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-20 or I-21; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. [Mockup](mockups/versions/README.md) | E-10, E-11 |
+| SCR-19 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-20 or I-21; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-22 comes first when such a test exists (ADR 0091): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-23. [Mockup](mockups/versions/README.md) | E-10, E-11 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
 **Figma frames**
@@ -735,6 +735,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-17 | SCR-15, stream down before any figures | Title "Live data is unavailable." Text: "Reconnecting automatically." |
 | I-20 | SCR-19, "i" of "Two test runs" | "Runs of your tests, recorded one after the other. Machine and load may have differed, so this is not a proof." |
 | I-21 | SCR-19, "i" of "Measured in use" | "Normal runs of both versions. Data and load may have differed, so this is not a proof." |
+| I-22 | SCR-19, "i" of "Verified in a test" | "Both versions ran the same scenarios on one machine with the same data, in random order. The result was compared as well." |
+| I-23 | SCR-19, "i" of "Not tested" | "Recorded work that sends one of the changed queries, but no test ran it." |
 | I-12 | SCR-09 | "This suggestion was merged into another suggestion with the same index. Verify and decide that one." with the link "Open the current suggestion", in place of the decision panel (duplicates merged by migration V20, ADR 0034) |
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |

@@ -1,4 +1,12 @@
-import type { ApplicationVersion, ComparedWork, TimeRatio, VersionComparison } from '@/shared/api/types';
+import type {
+  ApplicationVersion,
+  ComparedWork,
+  TestedVersions,
+  TimeRatio,
+  VersionComparison,
+  VersionTest,
+  VersionTests,
+} from '@/shared/api/types';
 import type { MockProject } from './data';
 
 type Source = ApplicationVersion['source'];
@@ -91,5 +99,76 @@ export function comparisonOf(
     after: side(after),
     minimumRuns: 20,
     works: known ? works : [],
+  };
+}
+
+const testedAt = '2026-11-26T14:05:00Z';
+
+const test = (
+  measure: string,
+  scenario: string,
+  outcome: VersionTest['outcome'],
+  [statementsBefore, databaseBefore, responseBefore]: [number, number, number],
+  [statementsAfter, databaseAfter, responseAfter]: [number, number, number],
+  patch: Partial<VersionTest> = {},
+): VersionTest => {
+  const value = Math.round((responseAfter / responseBefore) * 10_000) / 10_000;
+  return {
+    measure,
+    scenario,
+    testedAt,
+    outcome,
+    before: {
+      runs: 30,
+      statementsPerRun: statementsBefore,
+      databaseMs: databaseBefore,
+      responseMs: responseBefore,
+    },
+    after: {
+      runs: 30,
+      statementsPerRun: statementsAfter,
+      databaseMs: databaseAfter,
+      responseMs: responseAfter,
+    },
+    time: { ratio: value, ciLower: value * 0.98, ciUpper: value * 1.02 },
+    differentFields: [],
+    notCompared: [],
+    changedStatements: [],
+    ...patch,
+  };
+};
+
+const VISITS =
+  'select v.id, v.visit_date, v.description from visits v where v.pet_id = ? order by v.visit_date';
+
+/** The same change as above, tested under equal conditions. */
+const tests: VersionTest[] = [
+  test('GET /owners/{ownerId}/pets/new', 'Form of a new pet', 'DIFFERENT_RESULT', [6, 22, 30], [2, 6, 12], {
+    differentFields: ['response types[].name'],
+    changedStatements: [{ sql: 'select t.id, t.name from types t order by t.name', before: 5, after: 1 }],
+  }),
+  test('GET /owners/{ownerId}', 'Owner with ten pets', 'SLOWER', [5, 20, 40], [14, 48, 72], {
+    changedStatements: [{ sql: VISITS, before: 1, after: 10 }],
+  }),
+  test('JOB ReminderJob.sendDue', '30 due reminders', 'NO_DIFFERENCE', [30, 70, 95], [30, 70, 95]),
+  test('GET /owners', 'All owners', 'FASTER', [21, 180, 240], [2, 60, 110], {
+    changedStatements: [{ sql: VISITS, before: 20, after: 1 }],
+  }),
+];
+
+export function testedVersionsOf(project: MockProject): TestedVersions[] {
+  return project.id === 1
+    ? [{ before: '1.4.0', after: '1.5.0', scenarios: tests.length, lastTestedAt: testedAt }]
+    : [];
+}
+
+export function versionTestsOf(project: MockProject, before: string, after: string): VersionTests {
+  const known = project.id === 1 && before === '1.4.0' && after === '1.5.0';
+  return {
+    evidence: 'VERIFIED_IN_A_TEST',
+    before,
+    after,
+    tests: known ? tests : [],
+    notTested: known ? ['KAFKA VisitListener.onVisit', 'POST /owners/{ownerId}/edit'] : [],
   };
 }

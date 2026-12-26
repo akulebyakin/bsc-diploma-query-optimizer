@@ -16,6 +16,7 @@ import type {
   ConnectionState,
   ConnectionStatus,
   VersionList,
+  VersionTestList,
   CurrentUser,
   Profile,
   ProfileUpdate,
@@ -50,7 +51,7 @@ import {
   type MockVerification,
 } from './data';
 import { analyticsOf, isPeriod, isSource } from './analytics';
-import { comparisonOf, versionsOf } from './versions';
+import { comparisonOf, testedVersionsOf, versionsOf, versionTestsOf } from './versions';
 import { db, nextId, SESSION_KEY } from './db';
 
 /** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
@@ -714,6 +715,26 @@ export const handlers = [
       return problem(422, { code: 'VALIDATION_FAILED' });
     }
     return HttpResponse.json(comparisonOf(p, before, after, source));
+  }),
+  http.get(api('/projects/:projectId/version-tests'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json({ items: testedVersionsOf(p) } satisfies VersionTestList);
+  }),
+  http.get(api('/projects/:projectId/version-tests/result'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const before = query.get('before');
+    const after = query.get('after');
+    if (!before || !after) return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(versionTestsOf(p, before, after));
   }),
   // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {

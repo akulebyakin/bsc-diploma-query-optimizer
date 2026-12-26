@@ -4,6 +4,7 @@ import {
   formatAgo,
   formatBytes,
   formatCount,
+  formatDay,
   formatElapsed,
   formatMs,
   formatQueries,
@@ -19,6 +20,12 @@ describe('format helpers (spec examples)', () => {
     expect(formatMs(14.234)).toBe('14.2 ms');
     expect(formatMs(1.7)).toBe('1.70 ms');
     expect(formatMs(0.113)).toBe('0.113 ms');
+  });
+
+  it('shows the time of today and the day of anything older', () => {
+    const now = new Date(2026, 10, 26, 18, 0);
+    expect(formatDay(new Date(2026, 10, 26, 14, 5).toISOString(), now)).toBe('today 14:05');
+    expect(formatDay(new Date(2026, 10, 25, 14, 5).toISOString(), now)).toBe('25 Nov');
   });
 
   it('shows queries per request with at most one decimal', () => {

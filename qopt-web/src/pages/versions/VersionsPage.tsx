@@ -1,52 +1,107 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
-import { useProjectId, useVersionComparison, useVersions, type VersionSource } from '@/entities/project';
-import type { VersionComparison } from '@/shared/api';
+import {
+  useProjectId,
+  useTestedVersions,
+  useVersionComparison,
+  useVersions,
+  useVersionTests,
+} from '@/entities/project';
 import { VERSIONS } from '@/shared/config/messages';
 import { cx } from '@/shared/lib/cx';
 import { useDevice } from '@/shared/lib/device';
+import { formatDay } from '@/shared/lib/format';
 import { useDelayedFlag } from '@/shared/lib/hooks';
 import { Chip, EmptyState, InfoTip, InlineError, PageHeader, SelectField, SkeletonRows } from '@/shared/ui';
-import { choose, summaryOf } from './comparison';
-import { Legend, WorkList, WorkTable } from './Works';
+import {
+  choose,
+  rowsOf,
+  summaryOf,
+  testRowsOf,
+  testSummaryOf,
+  type Choice,
+  type Row,
+  type Runs,
+} from './comparison';
+import { Legend, NotTested, WorkList, WorkTable, type Pair } from './Works';
 import styles from './VersionsPage.module.css';
 
-const SOURCES: { value: VersionSource; label: string }[] = [
+const SOURCES: { value: Exclude<Runs, 'VERIFIED'>; label: string }[] = [
   { value: 'TESTS', label: 'Tests' },
   { value: 'APPLICATION', label: 'In use' },
 ];
 
-/** "Versions": what became slower or faster between two versions of the application (ADR 0090). */
+const RUNS: readonly Runs[] = ['VERIFIED', 'TESTS', 'APPLICATION'];
+
+/** What one view shows, whichever runs it is made of. */
+interface View {
+  pair: Pair;
+  rows: Row[];
+  summary: { title: string; rest: string; slower: boolean };
+  evidence: 'MEASURED_IN_USE' | 'TWO_TEST_RUNS' | 'VERIFIED_IN_A_TEST';
+  notTested: readonly string[];
+}
+
+/** "Versions": what became slower or faster between two versions of the application (ADR 0090, ADR 0091). */
 export function VersionsPage() {
   const projectId = useProjectId();
   const [params, setParams] = useSearchParams();
   const device = useDevice();
   const phone = device.widthClass === 'mobile' || device.widthClass === 'watch';
   const versions = useVersions(projectId);
-  const { source, options, before, after } = choose(versions.data ?? [], {
+  const pairs = useTestedVersions(projectId);
+  const { runs, befores, afters, before, after, tested } = choose(versions.data ?? [], pairs.data ?? [], {
     before: params.get('before'),
     after: params.get('after'),
-    source: SOURCES.find((s) => s.value === params.get('source'))?.value ?? null,
+    runs: RUNS.find((r) => r === params.get('source')) ?? null,
   });
-  const comparison = useVersionComparison(projectId, { before, after, source });
-  const failed = versions.isError ? versions : comparison.isError ? comparison : null;
-  const skeleton = useDelayedFlag(versions.isPending || (comparison.isPending && before !== null));
+  const loaded = versions.data !== undefined && pairs.data !== undefined;
+  const verified = runs === 'VERIFIED';
+  const comparison = useVersionComparison(projectId, {
+    before: loaded && !verified ? before : null,
+    after,
+    source: verified ? 'TESTS' : runs,
+  });
+  const tests = useVersionTests(projectId, verified ? tested : null);
+  const shown = verified ? tests : comparison;
+  const failed = [versions, pairs, shown].find((query) => query.isError);
+  const skeleton = useDelayedFlag(!loaded || (shown.isPending && before !== null));
+
+  const view: View | null = verified
+    ? tests.data
+      ? {
+          pair: tests.data,
+          rows: testRowsOf(tests.data),
+          summary: testSummaryOf(tests.data),
+          evidence: tests.data.evidence,
+          notTested: tests.data.notTested,
+        }
+      : null
+    : comparison.data
+      ? {
+          pair: { before: comparison.data.before.version, after: comparison.data.after.version },
+          rows: rowsOf(comparison.data),
+          summary: summaryOf(comparison.data),
+          evidence: comparison.data.evidence,
+          notTested: [],
+        }
+      : null;
 
   useEffect(() => {
     document.title = 'Versions - Query Optimizer';
   }, []);
 
-  const pick = (choice: { before?: string | null; after?: string | null; source?: VersionSource }) => {
+  const pick = (choice: Partial<Choice>) => {
     const next = new URLSearchParams();
-    for (const [key, value] of Object.entries({ before, after, source, ...choice }))
-      if (value !== null) next.set(key, value);
+    const { runs: source, ...sides } = { before, after, runs, ...choice };
+    for (const [key, value] of Object.entries({ ...sides, source })) if (value !== null) next.set(key, value);
     setParams(next, { replace: true });
   };
-  const versionOptions = options.map((v) => ({ value: v, label: v }));
-  const nothingYet = versions.data?.length === 0;
+  const optionsOf = (names: readonly string[]) => names.map((v) => ({ value: v, label: v }));
+  const nothingYet = loaded && versions.data.length === 0 && pairs.data.length === 0;
 
   const selects =
-    versions.data && !nothingYet ? (
+    loaded && !nothingYet ? (
       <div
         className={cx(styles.selects, phone && styles.phoneSelects)}
         role="group"
@@ -57,16 +112,19 @@ export function VersionsPage() {
             <SelectField
               label="Before"
               value={before}
-              options={versionOptions}
-              // the version chosen on the other side changes places with this one
+              options={optionsOf(befores)}
+              // the version chosen on the other side changes places with this one; tested pairs have an order
               onChange={(e) =>
-                pick({ before: e.target.value, after: e.target.value === after ? before : after })
+                pick({
+                  before: e.target.value,
+                  after: verified ? null : e.target.value === after ? before : after,
+                })
               }
             />
             <SelectField
               label="After"
               value={after}
-              options={versionOptions}
+              options={optionsOf(afters)}
               onChange={(e) =>
                 pick({ after: e.target.value, before: e.target.value === before ? after : before })
               }
@@ -75,9 +133,12 @@ export function VersionsPage() {
         ) : null}
         <SelectField
           label="Runs"
-          value={source}
-          options={SOURCES}
-          onChange={(e) => pick({ source: e.target.value as VersionSource, before: null, after: null })}
+          value={runs}
+          options={[
+            ...(tested ? [{ value: 'VERIFIED', label: `Test, ${formatDay(tested.lastTestedAt)}` }] : []),
+            ...SOURCES,
+          ]}
+          onChange={(e) => pick({ runs: e.target.value as Runs, before: null, after: null })}
         />
       </div>
     ) : undefined;
@@ -88,7 +149,7 @@ export function VersionsPage() {
       {phone ? selects : null}
       {failed ? (
         <InlineError noun="versions" onRetry={() => void failed.refetch()} retrying={failed.isFetching} />
-      ) : !versions.data ? (
+      ) : !loaded ? (
         skeleton ? (
           <SkeletonRows rows={5} label="Loading versions" />
         ) : null
@@ -99,36 +160,42 @@ export function VersionsPage() {
         </section>
       ) : before === null || after === null ? (
         <EmptyState message={after === null ? VERSIONS.NO_RUNS : VERSIONS.ONE_VERSION(after)} />
-      ) : !comparison.data ? (
+      ) : !view ? (
         skeleton ? (
           <SkeletonRows rows={5} label="Loading the comparison" />
         ) : null
-      ) : comparison.data.works.length === 0 ? (
+      ) : view.rows.length === 0 ? (
         <EmptyState message={VERSIONS.NO_WORK} />
       ) : (
-        <div className={styles.result} aria-busy={comparison.isFetching || undefined}>
-          <Overall comparison={comparison.data} />
+        <div className={styles.result} aria-busy={shown.isFetching || undefined}>
+          <Overall view={view} />
           {phone ? (
             <>
-              <Legend works={comparison.data.works} />
-              <WorkList comparison={comparison.data} />
+              <Legend rows={view.rows} />
+              <WorkList rows={view.rows} pair={view.pair} />
             </>
           ) : (
             <>
-              <WorkTable comparison={comparison.data} />
-              <Legend works={comparison.data.works} />
+              <WorkTable rows={view.rows} pair={view.pair} />
+              <Legend rows={view.rows} />
             </>
           )}
+          <NotTested names={view.notTested} info={VERSIONS.NOT_TESTED} />
         </div>
       )}
     </>
   );
 }
 
+const EVIDENCE = {
+  VERIFIED_IN_A_TEST: { label: 'Verified in a test', tone: 'success', icon: 'check' },
+  TWO_TEST_RUNS: { label: 'Two test runs', tone: 'info', icon: 'clock' },
+  MEASURED_IN_USE: { label: 'Measured in use', tone: 'info', icon: 'clock' },
+} as const;
+
 /** The answer in one line, and how much the numbers prove. */
-function Overall({ comparison }: { comparison: VersionComparison }) {
-  const { title, rest, slower } = summaryOf(comparison);
-  const tests = comparison.evidence === 'TWO_TEST_RUNS';
+function Overall({ view: { summary, evidence } }: { view: View }) {
+  const { title, rest, slower } = summary;
   return (
     <section className={styles.overall} aria-label="Overall">
       <div className={styles.overallText}>
@@ -136,10 +203,8 @@ function Overall({ comparison }: { comparison: VersionComparison }) {
         {rest ? <p>{rest}</p> : null}
       </div>
       <span className={styles.evidence}>
-        <Chip label={tests ? 'Two test runs' : 'Measured in use'} tone="info" icon="clock" />
-        <InfoTip label="What this proves">
-          {tests ? VERSIONS.TWO_TEST_RUNS : VERSIONS.MEASURED_IN_USE}
-        </InfoTip>
+        <Chip {...EVIDENCE[evidence]} />
+        <InfoTip label="What this proves">{VERSIONS[evidence]}</InfoTip>
       </span>
     </section>
   );

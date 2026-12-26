@@ -1,5 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, type ApplicationVersion, type VersionComparison, type VersionList } from '@/shared/api';
+import {
+  api,
+  type ApplicationVersion,
+  type VersionComparison,
+  type VersionList,
+  type VersionTestList,
+  type VersionTests,
+} from '@/shared/api';
 import { projectKeys } from './projects';
 
 export type VersionSource = ApplicationVersion['source'];
@@ -28,6 +35,31 @@ export function useVersionComparison(
     },
     enabled: before !== null && after !== null,
     // the last comparison stays while the next one loads, but never the one of another project
+    placeholderData: (previous, query) => (query?.queryKey[1] === projectId ? previous : undefined),
+    meta: { inlineErrors: true },
+  });
+}
+
+/** Pairs of versions tested under equal conditions, the last tested first (operation listVersionTests, ADR 0091). */
+export function useTestedVersions(projectId: number) {
+  return useQuery({
+    queryKey: [...projectKeys.versions(projectId), 'tests'],
+    queryFn: ({ signal }) => api.get<VersionTestList>(`/projects/${projectId}/version-tests`, { signal }),
+    select: (list) => list.items,
+    enabled: Number.isFinite(projectId),
+    meta: { inlineErrors: true },
+  });
+}
+
+/** The tests of two versions (operation getVersionTests); waits until both are chosen. */
+export function useVersionTests(projectId: number, pair: { before: string; after: string } | null) {
+  return useQuery({
+    queryKey: [...projectKeys.versions(projectId), 'tests', pair?.before, pair?.after],
+    queryFn: ({ signal }) => {
+      const query = new URLSearchParams({ before: pair?.before ?? '', after: pair?.after ?? '' });
+      return api.get<VersionTests>(`/projects/${projectId}/version-tests/result?${query}`, { signal });
+    },
+    enabled: pair !== null,
     placeholderData: (previous, query) => (query?.queryKey[1] === projectId ? previous : undefined),
     meta: { inlineErrors: true },
   });
