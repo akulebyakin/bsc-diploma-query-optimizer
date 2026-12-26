@@ -2382,8 +2382,6 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   result (counted rows, ADR 0086). The same 21 suggestions, so Experiments 2 and 3 stay those of the second run.
 - Files: `docs/experiments/evaluation/` (protocol, report, results), `PLAN.md`, ADR 0085.
 
-- Next: a regular automatic dump of the production database; full measurement of the collector's overhead.
-
 ## 2026-12-26 - coding role (held connections, rows read again)
 - Done: two checks. C19 finds requests and runs that keep a database connection without SQL, C20 finds jobs that read the
   rows of their previous run again and write nothing. The collector measures both; no value or hash leaves the
