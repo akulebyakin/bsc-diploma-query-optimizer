@@ -24,7 +24,7 @@ job whose query returns the same rows in every run. Each statement looks fast an
 | Check | C19 `HELD_CONNECTION` | C20 `ROWS_READ_AGAIN` |
 | Attached to | the statement before the longest wait | the statement that reads the rows |
 
-Rules and thresholds: [check catalogue](../checks/README.md). Both give advice only. Storage: migration V41.
+Rules and thresholds: [check catalogue](../checks/README.md). Both give advice only. Storage: migration V40.
 
 - Up to 128 different rows the comparison is exact, above that an estimate.
 - Commit, rollback and fetching more rows of a streamed result count as time in the database.

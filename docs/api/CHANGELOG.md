@@ -3,6 +3,19 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.11.0 - unreleased
+### Added
+- `listVersionTests` (`GET /projects/{projectId}/version-tests`) and `getVersionTests`
+  (`GET /projects/{projectId}/version-tests/result`); schemas `VersionTestList`, `TestedVersions`, `VersionTests`,
+  `VersionTest`, `VersionTestFigures`, `VersionTestRange`, `ChangedStatement`: versions tested under equal conditions
+  and the work that was not tested (ADR 0091). Additive.
+- `listVersions` (`GET /projects/{projectId}/versions`) and `compareVersions`
+  (`GET /projects/{projectId}/version-comparison`); schemas `VersionList`, `ApplicationVersion`, `VersionComparison`,
+  `ComparedVersion`, `ComparedWork`, `WorkFigures`, `TimeRatio`: the recorded runs of two versions of the application,
+  per kind of work (ADR 0090). Additive.
+- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
+  Additive.
+
 ## 0.10.0 - 2026-12-26
 ### Changed
 - SQL of background work (ADR 0086, #393):
@@ -26,16 +39,6 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
-- `listVersionTests` (`GET /projects/{projectId}/version-tests`) and `getVersionTests`
-  (`GET /projects/{projectId}/version-tests/result`); schemas `VersionTestList`, `TestedVersions`, `VersionTests`,
-  `VersionTest`, `VersionTestFigures`, `VersionTestRange`, `ChangedStatement`: versions tested under equal conditions
-  and the work that was not tested (ADR 0091). Additive.
-- `listVersions` (`GET /projects/{projectId}/versions`) and `compareVersions`
-  (`GET /projects/{projectId}/version-comparison`); schemas `VersionList`, `ApplicationVersion`, `VersionComparison`,
-  `ComparedVersion`, `ComparedWork`, `WorkFigures`, `TimeRatio`: the recorded runs of two versions of the application,
-  per kind of work (ADR 0090). Additive.
-- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
-  Additive.
 - `VerificationResult.saving` (schema `RunSaving`): estimated time saved per request or background run (ADR 0086).
   Additive.
 - Database copies uploaded in parts and deleted (ADR 0078), DBA or ADMINISTRATOR: `createSnapshotUpload`,
