@@ -5,7 +5,7 @@
 - Amends: ADR 0063 (MCP endpoint for AI agents)
 
 ## Context
-The owner ran qopt locally next to a work project and wanted Claude Code to get every finding, the statistics and
+The owner ran qopt locally and wanted Claude Code to get every finding, the statistics and
 where and how to fix each one, then change the code. With the tools of ADR 0063 this took one call per problem
 and suggestion; `list_problems` stops at 20 and at 30 days; a key needed a sign-in and the profile page.
 
