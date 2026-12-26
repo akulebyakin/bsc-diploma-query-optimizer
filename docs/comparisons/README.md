@@ -33,6 +33,7 @@ refused.
 | `trigger` | what starts the scenario, see below | required |
 | `measure` | name of the run, as on the Live page, e.g. `GET /orders` or `JOB Reports.nightly` | required |
 | `warmupRuns`, `measuredRuns`, `checkedRuns` | per version; `checkedRuns` also compare the result | 10, 30, 3 |
+| `minRunMs` | a scenario that only reads is started several times per run, until the run lasts this long | 200 |
 | `ignoreFields` | columns and JSON fields that may differ | none |
 | `application` | port, ready address, CPUs, memory, environment | 8080, `/actuator/health`, 1, 1024 MB |
 | `services` | fake external services with a fixed delay | none, 20 ms |

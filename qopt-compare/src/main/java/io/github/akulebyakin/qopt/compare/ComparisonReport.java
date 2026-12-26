@@ -35,6 +35,7 @@ public final class ComparisonReport {
     private final Side before;
     private final Side control;
     private final Side after;
+    private final boolean databaseReset;
     private final String snapshotSha256;
     private final String serverVersion;
     private final Instant startedAt;
@@ -54,18 +55,18 @@ public final class ComparisonReport {
             m.put("image", image);
             m.put("imageId", imageId);
             m.put("runs", runs.size());
-            m.put("statementsPerRun", round(runs.stream().mapToInt(RunFigures::statements).average().orElse(0)));
-            m.put("databaseMs", round(median(r -> r.databaseNanos() / 1e6)));
+            m.put("statementsPerRun", round(runs.stream().mapToDouble(RunFigures::statementsPerStart).average().orElse(0)));
+            m.put("databaseMs", round(median(RunFigures::databaseMillis)));
             m.put("responseMs", round(median(RunFigures::millis)));
             m.put("rowsReadPerRun", runs.stream().allMatch(r -> r.rowsRead() != null)
-                    ? round(runs.stream().mapToLong(RunFigures::rowsRead).average().orElse(0)) : null);
+                    ? round(runs.stream().mapToDouble(RunFigures::rowsPerStart).average().orElse(0)) : null);
             m.put("runsMs", runs.stream().map(r -> round(r.millis())).toList());
             return m;
         }
     }
 
     ComparisonReport(Comparison comparison, Outcome outcome, TimeComparison time, ResultDifference result, Side before,
-                     Side control, Side after, String snapshotSha256, String serverVersion, Instant startedAt,
+                     Side control, Side after, boolean databaseReset, String snapshotSha256, String serverVersion, Instant startedAt,
                      Instant finishedAt) {
         this.comparison = comparison;
         this.outcome = outcome;
@@ -74,6 +75,7 @@ public final class ComparisonReport {
         this.before = before;
         this.control = control;
         this.after = after;
+        this.databaseReset = databaseReset;
         this.snapshotSha256 = snapshotSha256;
         this.serverVersion = serverVersion;
         this.startedAt = startedAt;
@@ -120,7 +122,8 @@ public final class ComparisonReport {
         conditions.put("memoryMb", comparison.application().memoryBytes() / (1024 * 1024));
         conditions.put("warmupRuns", comparison.warmupRuns());
         conditions.put("measuredRuns", comparison.measuredRuns());
-        conditions.put("resetDatabase", comparison.resetDatabase());
+        conditions.put("startsPerRun", before.runs().get(0).starts());
+        conditions.put("databaseReset", databaseReset);
         conditions.put("orderSeed", comparison.orderSeed());
         out.put("conditions", conditions);
         out.put("startedAt", startedAt.toString());
@@ -170,7 +173,7 @@ public final class ComparisonReport {
     }
 
     private static String count(Side side) {
-        double statements = side.runs().stream().mapToInt(RunFigures::statements).average().orElse(0);
+        double statements = side.runs().stream().mapToDouble(RunFigures::statementsPerStart).average().orElse(0);
         return statements == Math.rint(statements) ? Long.toString((long) statements)
                 : String.format(Locale.ROOT, "%.1f", statements);
     }
@@ -209,7 +212,10 @@ public final class ComparisonReport {
     }
 
     private static Map<String, Long> counts(Side side) {
-        return side.runs().get(0).sql().stream().collect(Collectors.groupingBy(s -> s, Collectors.counting()));
+        RunFigures first = side.runs().get(0);
+        Map<String, Long> counts = first.sql().stream().collect(Collectors.groupingBy(s -> s, Collectors.counting()));
+        counts.replaceAll((sql, count) -> Math.round((double) count / first.starts()));
+        return counts;
     }
 
     private static Map<String, Object> range(double ratio, double lower, double upper, String verdict) {

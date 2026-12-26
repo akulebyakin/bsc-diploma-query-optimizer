@@ -35,6 +35,20 @@ class TimeComparisonTest {
     }
 
     @Test
+    void aMachineThatSlowsDownChangesNothing() {
+        double[] before = runs(100, 1);
+        double[] control = runs(100, 2);
+        double[] after = runs(100, 3);
+        for (int i = 0; i < before.length; i++) {
+            double drift = 1 + i / 10.0;
+            before[i] *= drift;
+            control[i] *= drift;
+            after[i] *= drift;
+        }
+        assertThat(TimeComparison.of(before, control, after).outcome(SAME)).isEqualTo(Outcome.NO_DIFFERENCE);
+    }
+
+    @Test
     void anOldVersionThatDiffersFromItselfMakesTheComparisonUseless() {
         TimeComparison noisy = TimeComparison.of(runs(100, 1), runs(120, 2), runs(300, 3));
         assertThat(noisy.tooNoisy()).isTrue();

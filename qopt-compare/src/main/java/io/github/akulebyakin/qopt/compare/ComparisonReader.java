@@ -60,6 +60,7 @@ public final class ComparisonReader {
         return new Comparison(text(root, "name"), root.path("before").path("image").asText(),
                 root.path("after").path("image").asText(), root.path("snapshotFile").asText(),
                 trigger(root.path("trigger")), root.path("measure").asText(), root.path("warmupRuns").asInt(10), measured,
+                root.path("minRunMs").asInt(200),
                 root.path("checkedRuns").asInt(3), root.path("resetDatabase").asBoolean(true),
                 strings(root.path("ignoreFields")), root.path("orderSeed").asLong(DEFAULT_SEED),
                 Duration.ofSeconds(root.path("timeoutSeconds").asLong(60)), application(root.path("application")),

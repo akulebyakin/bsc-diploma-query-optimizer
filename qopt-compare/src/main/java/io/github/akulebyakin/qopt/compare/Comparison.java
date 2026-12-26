@@ -10,13 +10,14 @@ import java.util.Objects;
  * defaults of {@code comparison.schema.json}.
  *
  * @param measure      name of the run to compare, as the collector reports it
+ * @param minRunMs     a run of a scenario that only reads starts it often enough to last about this long
  * @param checkedRuns  how many of the measured runs are also compared by their result
  * @param ignoreFields column and JSON field names that may differ
  * @param kafka        null when the application needs no broker
  * @param sha256       SHA-256 of the document text, which identifies the comparison in a report
  */
 public record Comparison(String name, String beforeImage, String afterImage, String snapshotFile, Trigger trigger,
-                         String measure, int warmupRuns, int measuredRuns, int checkedRuns, boolean resetDatabase,
+                         String measure, int warmupRuns, int measuredRuns, int minRunMs, int checkedRuns, boolean resetDatabase,
                          List<String> ignoreFields, long orderSeed, Duration timeout, Application application,
                          List<FakeService> services, Kafka kafka, List<Support> containers, String sha256) {
 

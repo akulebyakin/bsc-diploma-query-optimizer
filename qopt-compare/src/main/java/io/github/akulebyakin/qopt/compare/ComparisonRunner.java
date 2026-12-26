@@ -32,11 +32,16 @@ public final class ComparisonRunner {
 
     /** A scheduled job can start while the version gets ready; such a run is repeated this often. */
     private static final int SCHEDULE_ATTEMPTS = 5;
+    private static final int MAX_STARTS = 200;
 
     private final Comparison comparison;
     private final IgnoredFields ignored;
     private final TestBed bed;
     private Map<String, SortedSet<String>> tables;
+    /** Found out in the first warm-up round. */
+    private boolean onlyReads;
+    /** Starts of the scenario in one run, the same for every version. */
+    private int starts = 1;
 
     private ComparisonRunner(Comparison comparison, TestBed bed) {
         this.comparison = comparison;
@@ -50,8 +55,9 @@ public final class ComparisonRunner {
      * @param figures   null when disturbed
      * @param result    null when only the time was taken
      * @param disturbed a scheduled job also ran before the start, so the database holds the work of two runs
+     * @param changedData whether the database changed; only known for a checked run
      */
-    private record Run(RunFigures figures, Map<String, String> result, boolean disturbed) {
+    private record Run(RunFigures figures, Map<String, String> result, boolean disturbed, boolean changedData) {
     }
 
     /**
@@ -79,11 +85,21 @@ public final class ComparisonRunner {
         for (int round = -comparison.warmupRuns(); round < comparison.measuredRuns(); round++) {
             List<Version> order = Arrays.asList(Version.values());
             Collections.shuffle(order, random);
+            boolean first = round == -comparison.warmupRuns() && round < 0;
+            Map<Version, Run> last = new EnumMap<>(Version.class);
             for (Version v : order) {
-                Run run = once(v, round >= 0 && round < comparison.checkedRuns());
+                // null: only the time counts; the first round looks at every column, also at those that may differ
+                last.put(v, once(v, first ? allTables(v)
+                        : round >= 0 && round < comparison.checkedRuns() ? tables : null));
                 if (round >= 0) {
-                    runs.get(v).add(run);
+                    runs.get(v).add(last.get(v));
                 }
+            }
+            if (first) {
+                onlyReads = last.values().stream().noneMatch(Run::changedData);
+            }
+            if (round < 0) {
+                starts = starts(last.get(Version.BEFORE).figures(), last.get(Version.CONTROL).figures());
             }
         }
         ResultDifference result = ResultDifference.between(
@@ -91,8 +107,18 @@ public final class ComparisonRunner {
         TimeComparison time = TimeComparison.of(millis(runs, Version.BEFORE), millis(runs, Version.CONTROL),
                 millis(runs, Version.AFTER));
         return new ComparisonReport(comparison, time.outcome(result), time, result, side(runs, Version.BEFORE),
-                side(runs, Version.CONTROL), side(runs, Version.AFTER), bed.database().evidence().snapshotSha256(),
+                side(runs, Version.CONTROL), side(runs, Version.AFTER),
+                comparison.resetDatabase() && !onlyReads, bed.database().evidence().snapshotSha256(),
                 bed.database().evidence().serverVersion(), startedAt, Instant.now());
+    }
+
+    /** Only a scenario that changes nothing does the same work when it is started again. */
+    private int starts(RunFigures before, RunFigures control) {
+        if (!onlyReads || comparison.trigger() instanceof Trigger.Schedule) {
+            return 1;
+        }
+        double millis = Math.max(0.1, (before.millis() + control.millis()) / 2);
+        return (int) Math.max(1, Math.min(MAX_STARTS, Math.ceil(comparison.minRunMs() / millis)));
     }
 
     private Map<String, SortedSet<String>> commonTables() throws Exception {
@@ -101,9 +127,9 @@ public final class ComparisonRunner {
         }
     }
 
-    private Run once(Version v, boolean check) throws Exception {
+    private Run once(Version v, Map<String, SortedSet<String>> compared) throws Exception {
         for (int attempt = 1; attempt <= SCHEDULE_ATTEMPTS; attempt++) {
-            Run run = attempt(v, check);
+            Run run = attempt(v, compared);
             if (!run.disturbed()) {
                 return run;
             }
@@ -112,11 +138,12 @@ public final class ComparisonRunner {
                 + "give it a longer interval in \"environment\"");
     }
 
-    private Run attempt(Version v, boolean check) throws Exception {
-        if (comparison.resetDatabase()) {
+    private Run attempt(Version v, Map<String, SortedSet<String>> compared) throws Exception {
+        boolean check = compared != null;
+        if (comparison.resetDatabase() && !onlyReads) {
             bed.resetDatabase(v);
         }
-        DatabaseState start = check ? state(v) : null;
+        DatabaseState start = check ? state(v, compared) : null;
         List<String> topics = comparison.kafka() == null ? List.of() : comparison.kafka().outgoingTopics();
         Map<TopicPartition, Long> offsets = check && !topics.isEmpty() ? bed.broker(v).ends(topics) : Map.of();
         boolean scheduled = comparison.trigger() instanceof Trigger.Schedule;
@@ -128,7 +155,7 @@ public final class ComparisonRunner {
                 // a job that was due during the pause runs at once; its events need a moment to arrive
                 Thread.sleep(HostServer.QUIET.toMillis());
                 if (bed.host().ranBefore(v.id(), comparison.measure(), System.currentTimeMillis())) {
-                    return new Run(null, null, true);
+                    return new Run(null, null, true, false);
                 }
             } else {
                 if (comparison.trigger() instanceof Trigger.Message m) {
@@ -140,14 +167,18 @@ public final class ComparisonRunner {
             Thread.sleep(2);
             long notBefore = System.currentTimeMillis();
             Map<String, String> result = new TreeMap<>(trigger(v));
-            RunFigures figures = bed.host().awaitRun(v.id(), comparison.measure(), notBefore, comparison.timeout());
+            for (int i = 1; i < starts; i++) {
+                trigger(v);
+            }
+            RunFigures figures = bed.host().awaitRun(v.id(), comparison.measure(), starts, notBefore, comparison.timeout());
             bed.pause(v);
             boolean disturbed = scheduled
                     && (figures.runs() > 1 || bed.host().ranBefore(v.id(), comparison.measure(), notBefore));
             if (!check || disturbed) {
-                return new Run(figures, null, disturbed);
+                return new Run(figures, null, disturbed, false);
             }
-            result.putAll(state(v).since(start));
+            Map<String, String> changes = state(v, compared).since(start);
+            result.putAll(changes);
             bed.host().calls(v.id()).stream().collect(Collectors.groupingBy(HostServer.Call::address, TreeMap::new,
                             Collectors.mapping(HostServer.Call::body, Collectors.toList())))
                     .forEach((address, bodies) -> result.putAll(outgoing("call " + address, bodies)));
@@ -155,7 +186,7 @@ public final class ComparisonRunner {
                 bed.broker(v).since(offsets, topics, comparison.timeout())
                         .forEach((topic, messages) -> result.putAll(outgoing("message " + topic, messages)));
             }
-            return new Run(figures, result, false);
+            return new Run(figures, result, false, !changes.isEmpty());
         } finally {
             bed.pause(v);
         }
@@ -167,9 +198,15 @@ public final class ComparisonRunner {
         return fields;
     }
 
-    private DatabaseState state(Version v) throws Exception {
+    private Map<String, SortedSet<String>> allTables(Version v) throws Exception {
         try (Connection c = bed.connect(v)) {
-            return DatabaseState.read(c, tables);
+            return DatabaseState.columns(c, new IgnoredFields(List.of()));
+        }
+    }
+
+    private DatabaseState state(Version v, Map<String, SortedSet<String>> compared) throws Exception {
+        try (Connection c = bed.connect(v)) {
+            return DatabaseState.read(c, compared);
         }
     }
 

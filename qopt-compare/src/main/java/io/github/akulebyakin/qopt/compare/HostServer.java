@@ -84,9 +84,10 @@ final class HostServer implements AutoCloseable {
     /**
      * Waits until the measured work has run and its events are complete.
      *
+     * @param starts    how often the scenario was started; the work runs at least once for each
      * @param notBefore epoch milliseconds; earlier runs do not belong to this start of the scenario
      */
-    synchronized RunFigures awaitRun(String version, String measure, long notBefore, Duration timeout)
+    synchronized RunFigures awaitRun(String version, String measure, int starts, long notBefore, Duration timeout)
             throws InterruptedException, TimeoutException {
         long deadline = System.nanoTime() + timeout.toNanos();
         while (true) {
@@ -95,8 +96,8 @@ final class HostServer implements AutoCloseable {
                     .filter(e -> e.endpoint().equals(measure) && e.startedAtEpochMillis() >= notBefore).toList();
             long now = System.nanoTime();
             long quietIn = r.lastEventNanos + QUIET.toNanos() - now;
-            if (!runs.isEmpty() && quietIn <= 0) {
-                RunFigures figures = figures(runs, r.statements);
+            if (runs.size() >= starts && quietIn <= 0) {
+                RunFigures figures = figures(starts, runs, r.statements);
                 if (figures.sql().size() >= figures.statements()) {
                     return figures;
                 }
@@ -109,10 +110,10 @@ final class HostServer implements AutoCloseable {
             if (now >= deadline) {
                 String seen = r.requests.stream().map(RequestEvent::endpoint).distinct().sorted()
                         .collect(Collectors.joining(", "));
-                throw new TimeoutException("\"" + measure + "\" did not run in " + version + " within "
-                        + timeout.toSeconds() + " s; runs seen: " + (seen.isEmpty() ? "none" : seen));
+                throw new TimeoutException("\"" + measure + "\" ran " + runs.size() + " times instead of " + starts + " in "
+                        + version + " within " + timeout.toSeconds() + " s; runs seen: " + (seen.isEmpty() ? "none" : seen));
             }
-            long wait = Math.min(runs.isEmpty() ? QUIET.toNanos() : quietIn, deadline - now);
+            long wait = Math.min(runs.size() < starts ? QUIET.toNanos() : quietIn, deadline - now);
             wait(Math.max(1, wait / 1_000_000));
         }
     }
@@ -123,11 +124,11 @@ final class HostServer implements AutoCloseable {
                 .anyMatch(e -> e.endpoint().equals(measure) && e.startedAtEpochMillis() < epochMillis);
     }
 
-    private static RunFigures figures(List<RequestEvent> runs, List<StatementEvent> all) {
+    private static RunFigures figures(int starts, List<RequestEvent> runs, List<StatementEvent> all) {
         List<String> ids = runs.stream().map(RequestEvent::requestId).toList();
         List<StatementEvent> statements = all.stream().filter(s -> ids.contains(s.requestId())).toList();
         boolean counted = statements.stream().anyMatch(s -> s.rowsRead() != null);
-        return new RunFigures(runs.size(), runs.stream().mapToLong(RequestEvent::durationNanos).sum(),
+        return new RunFigures(starts, runs.size(), runs.stream().mapToLong(RequestEvent::durationNanos).sum(),
                 runs.stream().mapToLong(RequestEvent::databaseNanos).sum(),
                 runs.stream().mapToInt(RequestEvent::statements).sum(),
                 counted ? statements.stream().filter(s -> s.rowsRead() != null).mapToLong(StatementEvent::rowsRead).sum()

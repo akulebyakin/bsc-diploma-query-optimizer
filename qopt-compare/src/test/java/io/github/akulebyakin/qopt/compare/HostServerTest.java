@@ -61,27 +61,27 @@ class HostServerTest {
         send("t1", List.of(sql("r2", "select 2", 3L)), List.of(new RequestEvent("r1", "GET /a", 100, 1000, 400, 1),
                 new RequestEvent("r2", "GET /a", 101, 3000, 600, 1)));
 
-        assertThat(server.awaitRun("before", "GET /a", 100, Duration.ofSeconds(5)))
-                .isEqualTo(new RunFigures(2, 4000, 1000, 2, 5L, List.of("select 1", "select 2")));
+        assertThat(server.awaitRun("before", "GET /a", 1, 100, Duration.ofSeconds(5)))
+                .isEqualTo(new RunFigures(1, 2, 4000, 1000, 2, 5L, List.of("select 1", "select 2")));
     }
 
     @Test
     void keepsTheVersionsApartAndForgetsOnReset() throws Exception {
         send("t1", List.of(), List.of(new RequestEvent("r1", "GET /a", 100, 1000, 0, 0)));
 
-        assertThatThrownBy(() -> server.awaitRun("after", "GET /a", 0, Duration.ofMillis(200)))
+        assertThatThrownBy(() -> server.awaitRun("after", "GET /a", 1, 0, Duration.ofMillis(200)))
                 .isInstanceOf(TimeoutException.class).hasMessageContaining("runs seen: none");
-        assertThatThrownBy(() -> server.awaitRun("before", "GET /b", 0, Duration.ofMillis(200)))
-                .isInstanceOf(TimeoutException.class).hasMessageContaining("runs seen: GET /a");
+        assertThatThrownBy(() -> server.awaitRun("before", "GET /b", 1, 0, Duration.ofMillis(200)))
+                .isInstanceOf(TimeoutException.class).hasMessageContaining("ran 0 times instead of 1").hasMessageContaining("runs seen: GET /a");
         server.reset("before");
-        assertThatThrownBy(() -> server.awaitRun("before", "GET /a", 0, Duration.ofMillis(200)))
+        assertThatThrownBy(() -> server.awaitRun("before", "GET /a", 1, 0, Duration.ofMillis(200)))
                 .isInstanceOf(TimeoutException.class);
     }
 
     @Test
     void refusesARunWithLostEvents() throws Exception {
         send("t1", List.of(sql("r1", "select 1", 2L)), List.of(new RequestEvent("r1", "GET /a", 100, 1000, 400, 2)));
-        assertThatThrownBy(() -> server.awaitRun("before", "GET /a", 0, Duration.ofSeconds(1)))
+        assertThatThrownBy(() -> server.awaitRun("before", "GET /a", 1, 0, Duration.ofSeconds(1)))
                 .hasMessageContaining("sent only 1 of 2 statements");
     }
 

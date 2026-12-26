@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.DoubleStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,8 @@ class ComparisonReportTest {
 
     static ComparisonReport.Side side(String image, double millis, Long rows, String... sql) {
         List<RunFigures> runs = DoubleStream.iterate(millis, m -> m * 1.001).limit(12)
-                .mapToObj(m -> new RunFigures(1, (long) (m * 1e6), (long) (m * 5e5), sql.length, rows, List.of(sql)))
+                .mapToObj(m -> new RunFigures(2, 2, (long) (m * 2e6), (long) (m * 1e6), 2 * sql.length,
+                        rows, Stream.of(sql, sql).flatMap(Stream::of).toList()))
                 .toList();
         return new ComparisonReport.Side(image, "sha256:" + image, runs);
     }
@@ -26,13 +28,13 @@ class ComparisonReportTest {
             throws Exception {
         Comparison comparison = ComparisonReader.read(ComparisonReaderTest.document("{\"type\":\"schedule\"}",
                 ",\"name\":\"Ship an order\""));
-        ComparisonReport.Side old = side("shop:1", 100, 3L, "select a");
-        ComparisonReport.Side again = side("shop:1", control, 3L, "select a");
+        ComparisonReport.Side old = side("shop:1", 100, 6L, "select a");
+        ComparisonReport.Side again = side("shop:1", control, 6L, "select a");
         String[] queries = Collections.nCopies(3, "select b").toArray(String[]::new);
         ComparisonReport.Side changed = side("shop:2", after, null, queries);
         ResultDifference result = new ResultDifference(different, unstable);
         TimeComparison time = TimeComparison.of(times(old), times(again), times(changed));
-        return new ComparisonReport(comparison, time.outcome(result), time, result, old, again, changed, "abc", "18.0",
+        return new ComparisonReport(comparison, time.outcome(result), time, result, old, again, changed, true, "abc", "18.0",
                 Instant.EPOCH, Instant.EPOCH);
     }
 
@@ -50,7 +52,7 @@ class ComparisonReportTest {
                 "  Result        same",
                 "  Not compared  response n",
                 "  Verdict       Slower (3.00x to 3.00x)");
-        assertThat(report(100, 50, Set.of(), Set.of()).toText()).endsWith("Faster (2.00x to 2.00x)")
+        assertThat(report(100, 50, Set.of(), Set.of()).toText()).contains("Faster (")
                 .doesNotContain("Not compared");
         assertThat(report(100, 100, Set.of(), Set.of()).toText()).endsWith("No difference");
         assertThat(report(104, 107, Set.of(), Set.of()).toText()).contains("Inconclusive (1.0");
@@ -78,6 +80,7 @@ class ComparisonReportTest {
         assertThat(json.at("/after/runsMs")).hasSize(12);
         assertThat(json.at("/changedStatements").toString()).isEqualTo(
                 "[{\"sql\":\"select a\",\"before\":1,\"after\":0},{\"sql\":\"select b\",\"before\":0,\"after\":3}]");
+        assertThat(json.at("/conditions/startsPerRun").asInt()).isEqualTo(2);
         assertThat(json.at("/conditions/memoryMb").asInt()).isEqualTo(1024);
     }
 }

@@ -14,8 +14,9 @@ same result.
 | What runs | the container images of both versions, unchanged | replaying the SQL (ADR 0005): sees no change in Java code |
 | Where | a command line for a developer's machine or a CI job | the platform server: it would run foreign code next to the data of all projects |
 | Noise between two processes of the same code | the old version runs twice; the new one must differ from both | one process each: a JVM that compiled differently looks like a change |
+| Short scenarios | one that only reads is started several times per run, until a run lasts 200 ms | one start: a request of 2 ms is mostly noise |
 | Order | rounds, random order in each | first all runs of one version: a machine that slows down decides |
-| Database before each run | dropped and cloned from a template after the migrations of each version | undo by SQL: misses sequences, statistics and dead rows |
+| Database before each run of a scenario that writes | dropped and cloned from a template after the migrations of each version | undo by SQL: misses sequences, statistics and dead rows |
 | Version that waits | its container is paused | running: its scheduled jobs take time from the other |
 | Compare results | digests of values, sums of row hashes in the database | storing responses and rows: personal data in a report |
 
@@ -36,6 +37,7 @@ flowchart LR
 - **Start of the scenario:** a command (for example an existing test), an HTTP request, a Kafka message, or waiting for
   a scheduled job. The time is that of the named run, as the collector reports it.
 - **Verdict:** the rule of ADR 0074 on the range that covers both intervals, new against old and new against old again.
+  Runs are compared within their round, so a drift of the machine over the rounds cancels out.
 - **Self-check:** if the old version differs from itself, the answer is "too noisy" and nothing else.
 - **Result:** response, database changes, calls to fake services and Kafka messages of the first runs. A field that
   already differs between runs of the old version is listed as not compared. Any other difference gives "Different
