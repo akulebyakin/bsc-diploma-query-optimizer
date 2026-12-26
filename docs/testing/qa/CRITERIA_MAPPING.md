@@ -56,7 +56,7 @@ repository state: [README.md](README.md) "Status". The thesis evaluation against
 | Usability test with participants, SUS (NFR7) | needs participants and consent; not organised |
 | Exploratory session with a prepared charter | not run; recommended in [10](10-methods-comparison.md) |
 | Load test rerun (TC-NFR-01) | the 2026-11-25 run is cited, not repeated |
-| NFR1 collector overhead | not measured |
+| NFR1 collector overhead | measured 2026-12-26, limits not met: [report](../../experiments/collector-overhead/README.md) |
 | Scheduled metrics workflow | not added; the script is run by hand |
 | System test on macOS | DEF-25; it runs in CI on Linux |
 | Tests against the deployed platform | the cycles ran on a local compose stack before the deployment of 2026-12-07 |
