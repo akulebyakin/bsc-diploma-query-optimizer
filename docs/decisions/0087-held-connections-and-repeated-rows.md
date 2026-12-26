@@ -28,7 +28,9 @@ Rules and thresholds: [check catalogue](../checks/README.md). Both give advice o
 
 - Up to 128 different rows the comparison is exact, above that an estimate.
 - Commit, rollback and fetching more rows of a streamed result count as time in the database.
-- Cost, measured on PostgreSQL 18 with rows of 5 columns: about 0.1 µs per row for the comparison, none for requests.
+- Cost, measured on PostgreSQL 18: about 0.1 µs per row of 5 columns for the comparison (jobs and activities only). For a
+  transaction of 5 short statements the difference to the collector before is within the spread of the runs (about 300 µs
+  of CPU in both).
 - `qopt.count-rows=false` also turns the comparison off.
 
 ## Consequences
