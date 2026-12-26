@@ -19,6 +19,9 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix`, `removePlannedFix`
+  (`/projects/{projectId}/fix-plan`, `.../{suggestionId}`) and `markCodeChanged` (`.../code-changed`); schemas
+  `FixPlan`, `PlannedFix`, `FixStep`, `LiveResult`, `EndpointLoad`, `CodeChangedRequest`. Additive.
 - `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the
   catalogue of everything the platform can find (ADR 0084). `CreateConversationRequest.problemType`,
   `AssistantConversation.problemType` and the templates `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and

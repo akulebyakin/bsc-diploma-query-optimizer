@@ -71,6 +71,13 @@ public class SuggestionService {
         return details(suggestions.findRowsOfProblem(problemId));
     }
 
+    /** The given suggestions of a project with their changes and histories, by ID; others are left out. */
+    @Transactional(readOnly = true)
+    public List<SuggestionDetails> ofProject(long projectId, Collection<Long> suggestionIds) {
+        List<SuggestionRow> rows = suggestions.findRowsOfProject(projectId, suggestionIds);
+        return rows.isEmpty() ? List.of() : details(rows);
+    }
+
     /** The current suggestions of several problems without changes and histories, by ID. */
     @Transactional(readOnly = true)
     public List<SuggestionItem> suggestionsOfProblems(Collection<Long> problemIds) {

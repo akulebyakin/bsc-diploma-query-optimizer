@@ -135,3 +135,8 @@ GRANT UPDATE (revoked_at, last_used_at) ON agent_key TO svc_api;
 
 -- members of a project, added and removed by the API (V33, ADR 0073)
 GRANT SELECT, INSERT, DELETE ON project_member TO svc_api;
+
+-- fix plan of a project, and when an application started (V41, ADR 0091)
+GRANT SELECT, INSERT, DELETE ON fix_plan_item TO svc_api;
+GRANT UPDATE (code_changed_at, code_changed_by_user_id) ON fix_plan_item TO svc_api;
+GRANT SELECT (project_id, received_at) ON mapping_report TO svc_api;

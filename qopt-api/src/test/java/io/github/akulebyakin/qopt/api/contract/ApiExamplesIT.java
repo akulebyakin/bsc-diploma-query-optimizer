@@ -208,6 +208,32 @@ class ApiExamplesIT extends AbstractApiIT {
     // ---------------------------------------------------------------- changes
 
     @Test
+    @Order(9)
+    void fixPlan() throws Exception {
+        String plan = "/api/v1/projects/" + petclinic + "/fix-plan";
+        long accepted = id(db, "SELECT min(id) FROM recommendation WHERE status = 'ACCEPTED' AND project_id = "
+                + petclinic);
+        long tested = suggestion("Batch fetching for Pet.visits");
+        capture("addPlannedFix", "200", "200-added", "One fix is planned; the load of its endpoint is stored",
+                put(plan + "/" + tested).with(asDeveloper()).with(SignedIn.csrfToken()));
+        capture("removePlannedFix", "200", "200-removed", "The plan is empty",
+                delete(plan + "/" + tested).with(asDeveloper()).with(SignedIn.csrfToken()));
+        mvc.perform(put(plan + "/" + accepted).with(asDeveloper()).with(SignedIn.csrfToken()));
+        capture("getFixPlan", "200", "200-one-accepted", "An accepted fix waits for the change of the code",
+                get(plan).with(asDeveloper()));
+        db.update("UPDATE recommendation SET merged_into_id = ? WHERE id = ?", accepted, tested);
+        capture("addPlannedFix", "409", "409-merged", "A duplicate index suggestion merged into another one (ADR 0034)",
+                put(plan + "/" + tested).with(asDeveloper()).with(SignedIn.csrfToken()));
+        db.update("UPDATE recommendation SET merged_into_id = NULL WHERE id = ?", tested);
+        String changed = request("markCodeChanged", "request-changed", "The fix is in the code",
+                Map.of("suggestionIds", List.of(accepted)));
+        capture("markCodeChanged", "200", "200-changed", "The fix waits for new requests",
+                post(plan + "/code-changed").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(changed));
+        mvc.perform(delete(plan + "/" + accepted).with(asDeveloper()).with(SignedIn.csrfToken()));
+    }
+
+    @Test
     @Order(10)
     void registerProject() throws Exception {
         String body = request("registerProject", "request-new-project", "A new project", Map.of("name",

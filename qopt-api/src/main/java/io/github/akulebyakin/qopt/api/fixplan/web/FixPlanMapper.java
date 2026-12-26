@@ -1,0 +1,31 @@
+package io.github.akulebyakin.qopt.api.fixplan.web;
+
+import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanView;
+import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.EndpointLoad;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.FixPlan;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.PlannedFix;
+import io.github.akulebyakin.qopt.api.suggestion.web.SuggestionMapper;
+
+/** Maps the fix plan to the contract's DTOs (hand-written, ADR 0021). */
+final class FixPlanMapper {
+
+    private FixPlanMapper() {
+    }
+
+    static FixPlan toPlan(FixPlanView view) {
+        return new FixPlan(view.fixes().stream().map(FixPlanMapper::toFix).toList(), view.instructions());
+    }
+
+    private static PlannedFix toFix(io.github.akulebyakin.qopt.api.fixplan.service.PlannedFix fix) {
+        return new PlannedFix(SuggestionMapper.toSummary(fix.suggestion().summary()), fix.step(),
+                fix.suggestion().change(), fix.endpoint(), fix.placeInCode(),
+                fix.suggestion().runningVerificationId(), fix.addedAt(), fix.codeChangedAt(),
+                toLoad(fix.live().before()), toLoad(fix.live().after()), fix.live().result());
+    }
+
+    private static EndpointLoad toLoad(LiveCheck.Load load) {
+        return load == null ? null : new EndpointLoad(load.requests(), load.queriesPerRequest(),
+                load.problemQueriesPerRequest(), load.problemQueryMs());
+    }
+}

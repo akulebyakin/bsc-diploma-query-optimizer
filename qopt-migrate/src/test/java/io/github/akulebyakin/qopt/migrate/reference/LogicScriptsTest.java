@@ -125,7 +125,8 @@ class LogicScriptsTest {
                 parts("V26__collector_contact.sql").grants(), parts("V27__mapping_report.sql").grants(),
                 parts("V29__problem_trace_measure.sql").grants(),
                 parts("V30__batch_write_recommendation.sql").grants(),
-                parts("V31__agent_keys.sql").grants(), parts("V33__project_members.sql").grants());
+                parts("V31__agent_keys.sql").grants(), parts("V33__project_members.sql").grants(),
+                parts("V41__fix_plan.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

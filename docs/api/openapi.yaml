@@ -740,6 +740,122 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /projects/{projectId}/fix-plan:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [suggestions]
+      operationId: getFixPlan
+      summary: Get the fix plan
+      description: |
+        The suggestions the team chose for the next change of the code, oldest first (SCR-19, ADR 0091). `step` tells what
+        is left to do for each: test it (`startVerification`), accept it (`decide`), change the code
+        (`markCodeChanged`) or wait for new requests.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-one-accepted: { $ref: ./examples/getFixPlan/200-one-accepted.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/{suggestionId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - { $ref: '#/components/parameters/SuggestionId' }
+    put:
+      tags: [suggestions]
+      operationId: addPlannedFix
+      summary: Add a suggestion to the plan
+      description: |
+        Stores the load of its endpoint at this moment for the comparison after the change of the code. Adding it again
+        changes nothing.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      responses:
+        '200':
+          description: The plan with the suggestion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-added: { $ref: ./examples/addPlannedFix/200-added.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '409':
+          description: Merged into another suggestion (`SUGGESTION_MERGED`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-merged: { $ref: ./examples/addPlannedFix/409-merged.json }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [suggestions]
+      operationId: removePlannedFix
+      summary: Remove a suggestion from the plan
+      description: Its tests and its decision stay. Removing one that is not in the plan changes nothing.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      responses:
+        '200':
+          description: The plan without the suggestion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-removed: { $ref: ./examples/removePlannedFix/200-removed.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/code-changed:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [suggestions]
+      operationId: markCodeChanged
+      summary: Record that fixes are in the code
+      description: |
+        The platform then compares the requests that come after it, or after the next start of the application, with the
+        earlier ones. A fix must be in the plan and accepted, or impossible to test because its query changes data.
+        Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        description: The fixes that are in the code
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeChangedRequest' }
+            examples:
+              changed: { $ref: ./examples/markCodeChanged/request-changed.json }
+      responses:
+        '200':
+          description: The plan; the fixes wait for new requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-changed: { $ref: ./examples/markCodeChanged/200-changed.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /suggestions/{suggestionId}:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     get:
@@ -2946,6 +3062,103 @@ components:
         expectedStatus:
           $ref: '#/components/schemas/SuggestionStatus'
           description: 'The status the client showed'
+    FixPlan:
+      type: object
+      description: The fix plan of a project (ADR 0091)
+      required: [fixes]
+      properties:
+        fixes:
+          type: array
+          description: 'Planned fixes, oldest first'
+          items: { $ref: '#/components/schemas/PlannedFix' }
+        instructions:
+          type: [string, 'null']
+          description: >-
+            Text for an AI agent or a person that changes the code: every fix that is ready for it, with the place, the
+            query and the change. Null when none is
+    PlannedFix:
+      type: object
+      description: One suggestion of the plan and what is left to do for it
+      required: [suggestion, step, change, addedAt, live]
+      properties:
+        suggestion:
+          $ref: '#/components/schemas/SuggestionSummary'
+          description: 'The suggestion'
+        step:
+          $ref: '#/components/schemas/FixStep'
+          description: 'What is left to do'
+        change:
+          type: string
+          description: 'The change in one line'
+        endpoint:
+          type: [string, 'null']
+          description: 'Endpoint of its primary problem; null when unknown'
+        placeInCode:
+          type: [string, 'null']
+          description: 'Class and method that send the query; null when unknown'
+        runningVerificationId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Id of a queued or running verification; null when none'
+        addedAt:
+          type: string
+          format: date-time
+          description: 'When it was added to the plan'
+        codeChangedAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'When the change of the code was recorded; null before'
+        before:
+          description: The endpoint in the 24 hours of traffic before it was added; null without requests
+          oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
+        after:
+          description: The endpoint since the change of the code; null without requests
+          oneOf: [{ $ref: '#/components/schemas/EndpointLoad' }, { type: 'null' }]
+        live:
+          $ref: '#/components/schemas/LiveResult'
+          description: 'Result of the comparison'
+    FixStep:
+      type: string
+      description: |
+        TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data, the code
+        can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
+        REJECTED; CHANGE_CODE = accepted; CHECK_LIVE = waits for new requests, or they show no effect; DONE
+      enum: [TEST, TESTING, CANNOT_TEST, NO_EFFECT, ACCEPT, REJECTED, CHANGE_CODE, CHECK_LIVE, DONE]
+    LiveResult:
+      type: string
+      description: |
+        WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
+        least 20% less time per execution over 5 or more; NO_CHANGE = neither
+      enum: [WAITING, WORKS, NO_CHANGE]
+    EndpointLoad:
+      type: object
+      description: Recorded requests of an endpoint
+      required: [requests, queriesPerRequest, problemQueriesPerRequest]
+      properties:
+        requests:
+          type: integer
+          format: int64
+          description: 'Recorded requests'
+        queriesPerRequest:
+          type: number
+          description: 'All queries of one request'
+        problemQueriesPerRequest:
+          type: number
+          description: 'Executions of the query of the problem in one request'
+        problemQueryMs:
+          type: [number, 'null']
+          description: 'Database time of one execution of that query, ms; null when it did not run'
+    CodeChangedRequest:
+      type: object
+      description: Fixes that are in the code now
+      required: [suggestionIds]
+      properties:
+        suggestionIds:
+          type: array
+          description: 'Ids of the suggestions; duplicates are ignored'
+          minItems: 1
+          maxItems: 100
+          items: { type: integer, format: int64 }
 
     Workload:
       type: object

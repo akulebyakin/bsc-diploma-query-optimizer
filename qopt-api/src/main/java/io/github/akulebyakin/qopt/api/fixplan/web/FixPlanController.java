@@ -1,0 +1,114 @@
+package io.github.akulebyakin.qopt.api.fixplan.web;
+
+import java.util.Set;
+
+import io.github.akulebyakin.qopt.api.ApiPaths;
+import io.github.akulebyakin.qopt.api.ApiResponseTexts;
+import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanService;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.CodeChangedRequest;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.FixPlan;
+import io.github.akulebyakin.qopt.api.security.Action;
+import io.github.akulebyakin.qopt.api.security.Allowed;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The fix plan of a project (SCR-19, ADR 0091): {@code getFixPlan}, {@code addPlannedFix}, {@code removePlannedFix}
+ * and {@code markCodeChanged}. Every change answers with the whole plan.
+ */
+@RestController
+@RequestMapping(ApiPaths.V1)
+@Tag(name = "suggestions")
+public class FixPlanController {
+
+    static final String PATH = "/projects/{projectId}/fix-plan";
+
+    private final FixPlanService plan;
+
+    public FixPlanController(FixPlanService plan) {
+        this.plan = plan;
+    }
+
+    @Operation(operationId = "getFixPlan", summary = "The fix plan of the project (SCR-19)")
+    @ApiResponse(responseCode = "200", description = "The plan, oldest entry first", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = FixPlan.class)))
+    @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "404", description = ApiResponseTexts.NOT_FOUND, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @Allowed(Action.VIEW)
+    @GetMapping(path = PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+    public FixPlan getFixPlan(@PathVariable long projectId) {
+        return FixPlanMapper.toPlan(plan.plan(projectId));
+    }
+
+    @Operation(operationId = "addPlannedFix", summary = "Add a suggestion to the fix plan",
+            description = "Adding it again changes nothing.")
+    @ApiResponse(responseCode = "200", description = "The plan with the suggestion", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = FixPlan.class)))
+    @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "403", description = ApiResponseTexts.FORBIDDEN, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "404", description = ApiResponseTexts.NOT_FOUND, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "409", description = "The suggestion was merged into another one (code "
+            + "`SUGGESTION_MERGED`)", content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @Allowed(Action.EDIT_FIX_PLAN)
+    @PutMapping(path = PATH + "/{suggestionId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public FixPlan addPlannedFix(@PathVariable long projectId, @PathVariable long suggestionId) {
+        return FixPlanMapper.toPlan(plan.add(projectId, suggestionId));
+    }
+
+    @Operation(operationId = "removePlannedFix", summary = "Remove a suggestion from the fix plan",
+            description = "Its tests and its decision stay.")
+    @ApiResponse(responseCode = "200", description = "The plan without the suggestion", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = FixPlan.class)))
+    @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "403", description = ApiResponseTexts.FORBIDDEN, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "404", description = ApiResponseTexts.NOT_FOUND, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @Allowed(Action.EDIT_FIX_PLAN)
+    @DeleteMapping(path = PATH + "/{suggestionId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public FixPlan removePlannedFix(@PathVariable long projectId, @PathVariable long suggestionId) {
+        return FixPlanMapper.toPlan(plan.remove(projectId, suggestionId));
+    }
+
+    @Operation(operationId = "markCodeChanged", summary = "Record that fixes are in the code",
+            description = "The platform then compares the requests that come after it with the earlier ones. A fix "
+                    + "must be in the plan and accepted, or impossible to test because its query changes data. "
+                    + "Otherwise 422, and none is recorded.")
+    @ApiResponse(responseCode = "200", description = "The plan; the fixes are checked live", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = FixPlan.class)))
+    @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "403", description = ApiResponseTexts.FORBIDDEN, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "404", description = ApiResponseTexts.NOT_FOUND, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "422", description = ApiResponseTexts.VALIDATION_FAILED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @Allowed(Action.EDIT_FIX_PLAN)
+    @PostMapping(path = PATH + "/code-changed", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public FixPlan markCodeChanged(@PathVariable long projectId, @Valid @RequestBody CodeChangedRequest request) {
+        return FixPlanMapper.toPlan(plan.codeChanged(projectId, Set.copyOf(request.suggestionIds())));
+    }
+}

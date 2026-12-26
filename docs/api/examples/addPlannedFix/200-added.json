@@ -1,0 +1,38 @@
+{
+  "summary" : "One fix is planned; the load of its endpoint is stored",
+  "value" : {
+    "fixes" : [ {
+      "suggestion" : {
+        "id" : 1,
+        "problemId" : 3,
+        "problemTitle" : "Same query repeated: visits",
+        "kind" : "N_PLUS_ONE_FIX",
+        "status" : "VERIFIED",
+        "title" : "Batch fetching for Pet.visits",
+        "verdict" : "INCONCLUSIVE",
+        "speedup" : 1.124859392575928,
+        "beforeMedianMs" : 89.75,
+        "afterMedianMs" : 71.5,
+        "lastVerificationId" : 1,
+        "lastTestedAt" : "2027-01-24T01:07:52.544847Z",
+        "problemIds" : [ 3 ]
+      },
+      "step" : "NO_EFFECT",
+      "change" : "@BatchSize(size = 20) on Pet.visits",
+      "endpoint" : "GET /owners/{ownerId}",
+      "placeInCode" : "OwnerController.showOwner()",
+      "runningVerificationId" : null,
+      "addedAt" : "2026-12-26T00:34:27.394032Z",
+      "codeChangedAt" : null,
+      "before" : {
+        "requests" : 30,
+        "queriesPerRequest" : 12.666666666666666,
+        "problemQueriesPerRequest" : 12.0,
+        "problemQueryMs" : 0.21983333333333333
+      },
+      "after" : null,
+      "live" : "WAITING"
+    } ],
+    "instructions" : null
+  }
+}

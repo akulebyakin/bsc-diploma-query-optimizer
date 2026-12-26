@@ -19,7 +19,7 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 
 ## 2. Structure and normalization (third normal form)
 
-44 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
+45 tables in 9 blocks (`schema/blocks-overview.png`, `schema/logical-schema.png`; list in `data-dictionary.md`):
 
 | Block | Tables | Purpose |
 |---|---|---|
@@ -28,7 +28,7 @@ settings. Not a log or settings dump (rubric note 1): every story of epics E1-E5
 | 3 Projects | 2 | Connected applications, registered snapshots |
 | 4 Workload | 6 | Collected statements and the values they share (SQL text, fingerprint, endpoint, code location) |
 | 5 Analysis | 6 | Runs, problems, detections per run, type-specific evidence and named facts (ADR 0050) |
-| 6 Recommendations | 8 | Proposals, type-specific details, problems they address (ADR 0034), status history, assistant answers (ADR 0027) |
+| 6 Recommendations | 9 | Proposals, type-specific details, problems they address (ADR 0034), status history, the fix plan (ADR 0091), assistant answers (ADR 0027) |
 | 7 Verification | 4 | Scenario versions (ADR 0026), replay jobs, raw run times, verdicts |
 | 8 Audit | 1 | Change log |
 | 9 Settings | 1 | Assistant model settings, key encrypted (ADR 0054) |

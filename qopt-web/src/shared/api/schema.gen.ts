@@ -467,6 +467,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/fix-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the fix plan
+         * @description The suggestions the team chose for the next change of the code, oldest first (SCR-19, ADR 0091). `step` tells what
+         *     is left to do for each: test it (`startVerification`), accept it (`decide`), change the code
+         *     (`markCodeChanged`) or wait for new requests.
+         */
+        get: operations["getFixPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/fix-plan/{suggestionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the suggestion */
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a suggestion to the plan
+         * @description Stores the load of its endpoint at this moment for the comparison after the change of the code. Adding it again
+         *     changes nothing.
+         */
+        put: operations["addPlannedFix"];
+        post?: never;
+        /**
+         * Remove a suggestion from the plan
+         * @description Its tests and its decision stay. Removing one that is not in the plan changes nothing.
+         */
+        delete: operations["removePlannedFix"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/fix-plan/code-changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that fixes are in the code
+         * @description The platform then compares the requests that come after it, or after the next start of the application, with the
+         *     earlier ones. A fix must be in the plan and accepted, or impossible to test because its query changes data.
+         *     Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+         */
+        post: operations["markCodeChanged"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suggestions/{suggestionId}": {
         parameters: {
             query?: never;
@@ -1828,6 +1908,79 @@ export interface components {
             reason?: string;
             /** @description The status the client showed */
             expectedStatus: components["schemas"]["SuggestionStatus"];
+        };
+        /** @description The fix plan of a project (ADR 0091) */
+        FixPlan: {
+            /** @description Planned fixes, oldest first */
+            fixes: components["schemas"]["PlannedFix"][];
+            /** @description Text for an AI agent or a person that changes the code: every fix that is ready for it, with the place, the query and the change. Null when none is */
+            instructions?: string | null;
+        };
+        /** @description One suggestion of the plan and what is left to do for it */
+        PlannedFix: {
+            /** @description The suggestion */
+            suggestion: components["schemas"]["SuggestionSummary"];
+            /** @description What is left to do */
+            step: components["schemas"]["FixStep"];
+            /** @description The change in one line */
+            change: string;
+            /** @description Endpoint of its primary problem; null when unknown */
+            endpoint?: string | null;
+            /** @description Class and method that send the query; null when unknown */
+            placeInCode?: string | null;
+            /**
+             * Format: int64
+             * @description Id of a queued or running verification; null when none
+             */
+            runningVerificationId?: number | null;
+            /**
+             * Format: date-time
+             * @description When it was added to the plan
+             */
+            addedAt: string;
+            /**
+             * Format: date-time
+             * @description When the change of the code was recorded; null before
+             */
+            codeChangedAt?: string | null;
+            /** @description The endpoint in the 24 hours of traffic before it was added; null without requests */
+            before?: components["schemas"]["EndpointLoad"] | null;
+            /** @description The endpoint since the change of the code; null without requests */
+            after?: components["schemas"]["EndpointLoad"] | null;
+            /** @description Result of the comparison */
+            live: components["schemas"]["LiveResult"];
+        };
+        /**
+         * @description TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data, the code
+         *     can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
+         *     REJECTED; CHANGE_CODE = accepted; CHECK_LIVE = waits for new requests, or they show no effect; DONE
+         * @enum {string}
+         */
+        FixStep: "TEST" | "TESTING" | "CANNOT_TEST" | "NO_EFFECT" | "ACCEPT" | "REJECTED" | "CHANGE_CODE" | "CHECK_LIVE" | "DONE";
+        /**
+         * @description WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
+         *     least 20% less time per execution over 5 or more; NO_CHANGE = neither
+         * @enum {string}
+         */
+        LiveResult: "WAITING" | "WORKS" | "NO_CHANGE";
+        /** @description Recorded requests of an endpoint */
+        EndpointLoad: {
+            /**
+             * Format: int64
+             * @description Recorded requests
+             */
+            requests: number;
+            /** @description All queries of one request */
+            queriesPerRequest: number;
+            /** @description Executions of the query of the problem in one request */
+            problemQueriesPerRequest: number;
+            /** @description Database time of one execution of that query, ms; null when it did not run */
+            problemQueryMs?: number | null;
+        };
+        /** @description Fixes that are in the code now */
+        CodeChangedRequest: {
+            /** @description Ids of the suggestions; duplicates are ignored */
+            suggestionIds: number[];
         };
         /** @description Recorded requests that a verification can be based on */
         Workload: {
@@ -3381,6 +3534,142 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getFixPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    addPlannedFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the suggestion */
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan with the suggestion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description Merged into another suggestion (`SUGGESTION_MERGED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removePlannedFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the suggestion */
+                suggestionId: components["parameters"]["SuggestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan without the suggestion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    markCodeChanged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The fixes that are in the code */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeChangedRequest"];
+            };
+        };
+        responses: {
+            /** @description The plan; the fixes wait for new requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };
