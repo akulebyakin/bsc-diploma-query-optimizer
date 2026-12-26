@@ -12,11 +12,12 @@ import {
   type AnalyticsPeriod,
   type AnalyticsSource,
   type LiveIngestState,
+  type WorkKind,
 } from '@/entities/project';
 import type { EndpointAnalytics, EndpointTimes } from '@/shared/api';
 import { L } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
-import { formatCount, formatDate, formatTimeWithSeconds } from '@/shared/lib/format';
+import { formatCount, formatDate, formatShare, formatTimeWithSeconds } from '@/shared/lib/format';
 import { useDevice } from '@/shared/lib/device';
 import { useDelayedFlag, useElapsedSeconds } from '@/shared/lib/hooks';
 import { useEscape } from '@/shared/lib/use-escape';
@@ -36,7 +37,17 @@ import {
 } from '@/shared/ui';
 import { EndpointDetails } from './EndpointDetails';
 import { EndpointList, EndpointTable } from './EndpointTable';
-import { averageOf, databaseShare, extremes, meansOf, ms, visibleEndpoints, type SortKey } from './figures';
+import {
+  averageOf,
+  databaseShare,
+  extremes,
+  hasBackground,
+  meansOf,
+  ms,
+  namedShare,
+  visibleEndpoints,
+  type SortKey,
+} from './figures';
 import { Legend, ResponseChart } from './ResponseChart';
 import { useLiveFilters } from './useLiveFilters';
 import styles from './LivePage.module.css';
@@ -53,6 +64,15 @@ const SOURCES: { value: AnalyticsSource; label: string }[] = [
   { value: 'APPLICATION', label: 'Application' },
   { value: 'TESTS', label: 'Tests' },
 ];
+const KINDS: { value: WorkKind; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'HTTP', label: 'Requests' },
+  { value: 'ACTIVITY', label: 'Activities' },
+  { value: 'JOB', label: 'Jobs' },
+  { value: 'LISTENER', label: 'Listeners' },
+  { value: 'ASYNC', label: 'Async' },
+  { value: 'OTHER', label: 'Other' },
+];
 
 const rate = (perSecond: number) =>
   perSecond === 0 ? '0' : perSecond >= 1 ? perSecond.toFixed(1) : perSecond.toFixed(2);
@@ -68,11 +88,15 @@ export function LivePage() {
   const [q, setQ] = useState('');
   const device = useDevice();
   const phone = device.widthClass === 'mobile' || device.widthClass === 'watch';
-  const { period, source, endpoint: selected } = filters;
-  const analytics = useEndpointAnalytics(projectId, { period, source }, { batches: live.data?.totalBatches });
+  const { period, source, kind, endpoint: selected } = filters;
+  const analytics = useEndpointAnalytics(
+    projectId,
+    { period, source, kind },
+    { batches: live.data?.totalBatches },
+  );
   const details = useEndpointAnalytics(
     projectId,
-    { period, source, endpoint: selected ?? '' },
+    { period, source, kind, endpoint: selected ?? '' },
     { enabled: selected !== null },
   );
   const skeleton = useDelayedFlag(analytics.isPending);
@@ -101,6 +125,10 @@ export function LivePage() {
   const state = connection.data?.state;
   const requestsNow = live.data ? `${rate(live.data.requestsPerSecond)} requests / s` : null;
   const periodLabel = PERIODS.find((p) => p.value === period)?.label;
+  // the filter appears with the first background work; a project without it keeps the simple page
+  const background = kind !== 'ALL' || hasBackground(data?.endpoints ?? []);
+  const unit = background && kind !== 'HTTP' ? 'runs' : 'requests';
+  const named = kind === 'ALL' && background ? namedShare(data?.endpoints ?? []) : null;
   const nothingYet = data !== undefined && !data.firstRequestAt;
 
   if (current && device.panes === 1)
@@ -127,7 +155,7 @@ export function LivePage() {
             : [
                 project.data?.name,
                 nothingYet ? null : periodLabel,
-                data && !nothingYet ? `${formatCount(data.requests)} requests` : null,
+                data && !nothingYet ? `${formatCount(data.requests)} ${unit}` : null,
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -192,6 +220,7 @@ export function LivePage() {
                 onChange={(p) => update({ period: p as AnalyticsPeriod })}
               />
               <SourceSelect source={source} onChange={(s) => update({ source: s })} />
+              {background ? <KindSelect kind={kind} onChange={(k) => update({ kind: k })} /> : null}
             </div>
           ) : null}
           <Tiles data={data} live={live} hrefFor={hrefFor} phone={phone} />
@@ -203,6 +232,13 @@ export function LivePage() {
                 <input type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
               <SourceSelect source={source} onChange={(s) => update({ source: s })} />
+              {background ? <KindSelect kind={kind} onChange={(k) => update({ kind: k })} /> : null}
+              {named === null ? null : (
+                <span className={styles.named}>
+                  {`${formatShare(named)} of queries named`}
+                  <InfoTip label="About named queries">{L.NAMED_HINT}</InfoTip>
+                </span>
+              )}
             </div>
           )}
           <div
@@ -213,7 +249,9 @@ export function LivePage() {
               <EmptyState
                 message={L.NO_REQUESTS}
                 action={
-                  <Button onClick={() => update({ period: 'all', source: 'ALL' })}>Show all requests</Button>
+                  <Button onClick={() => update({ period: 'all', source: 'ALL', kind: 'ALL' })}>
+                    Show all requests
+                  </Button>
                 }
               />
             ) : visible.length === 0 ? (
@@ -267,6 +305,11 @@ function SourceSelect({
       onChange={(s) => onChange(s as AnalyticsSource)}
     />
   );
+}
+
+/** Kind of work next to the source: requests or one kind of background work (ADR 0084). */
+function KindSelect({ kind, onChange }: { kind: WorkKind; onChange: (kind: WorkKind) => void }) {
+  return <FilterSelect label="Work" value={kind} options={KINDS} onChange={(k) => onChange(k as WorkKind)} />;
 }
 
 /** The endpoint's name takes the focus when its details open. */

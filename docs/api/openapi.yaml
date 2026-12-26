@@ -440,6 +440,10 @@ paths:
           in: query
           description: What the application ran for; ALL turns the filter off
           schema: { type: string, enum: [ALL, APPLICATION, TESTS], default: ALL }
+        - name: kind
+          in: query
+          description: Kind of work (ADR 0084); ALL turns the filter off
+          schema: { type: string, enum: [ALL, HTTP, ACTIVITY, JOB, LISTENER, ASYNC, OTHER], default: ALL }
         - name: endpoint
           in: query
           description: Only this endpoint, compared exactly ("GET /owners"); blank means all
@@ -2417,11 +2421,19 @@ components:
     EndpointTimes:
       type: object
       description: Request times and findings of one endpoint
-      required: [name, requests, measuredRequests, meanDatabaseMs, queriesPerRequest, problems, suggestions]
+      required:
+        [name, kind, requests, measuredRequests, meanDatabaseMs, totalDatabaseMs, queriesPerRequest, isNew, problems,
+         suggestions]
       properties:
         name:
           type: string
-          description: 'HTTP method and route template, e.g. `GET /owners/{ownerId}`'
+          description: >-
+            HTTP method and route template, e.g. `GET /owners/{ownerId}`, or kind and name of background work, e.g.
+            `JOB InvoiceJob.sendPending`; a request is then one run (ADR 0084)
+        kind:
+          type: string
+          enum: [HTTP, ACTIVITY, JOB, LISTENER, ASYNC, OTHER]
+          description: 'Kind of work; OTHER = SQL outside a request and outside known background work'
         requests:
           type: integer
           description: 'Requests of the endpoint in the period'
@@ -2443,9 +2455,20 @@ components:
         meanDatabaseMs:
           type: number
           description: 'Mean time of a request in the database'
+        totalDatabaseMs:
+          type: number
+          description: 'Time of all requests of the period in the database'
         queriesPerRequest:
           type: number
           description: 'Mean number of statements of a request, one decimal'
+        isNew:
+          type: boolean
+          description: 'Ran for the first time in the last 7 days, in a project with older requests'
+        databaseGrowth:
+          type: [number, 'null']
+          description: >-
+            How many times longer a request is in the database in the last 24 hours than in the 7 days before; null
+            below 2, for a difference under 10 ms and with fewer than 3 requests before
         problems:
           type: array
           description: 'Open problems of the endpoint, the largest share of time first'

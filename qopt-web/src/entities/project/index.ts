@@ -23,9 +23,11 @@ export {
   ANALYTICS_REFRESH_MS,
   analyticsPeriods,
   useEndpointAnalytics,
+  workKinds,
   type AnalyticsFilter,
   type AnalyticsPeriod,
   type AnalyticsSource,
+  type WorkKind,
 } from './api/analytics';
 export { useProjectId } from './model/current';
 export { forgetProject, homePath, homeProject, lastProject, rememberProject } from './model/last-project';

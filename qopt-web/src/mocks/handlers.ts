@@ -48,7 +48,7 @@ import {
   type MockUser,
   type MockVerification,
 } from './data';
-import { analyticsOf, isPeriod, isSource } from './analytics';
+import { analyticsOf, isKind, isPeriod, isSource } from './analytics';
 import { db, nextId, SESSION_KEY } from './db';
 
 /** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
@@ -687,8 +687,10 @@ export const handlers = [
     const query = new URL(request.url).searchParams;
     const period = query.get('period') ?? 'all';
     const source = query.get('source') ?? 'ALL';
-    if (!isPeriod(period) || !isSource(source)) return problem(422, { code: 'VALIDATION_FAILED' });
-    return HttpResponse.json(analyticsOf(p, period, source, query.get('endpoint')));
+    const kind = query.get('kind') ?? 'ALL';
+    if (!isPeriod(period) || !isSource(source) || !isKind(kind))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(analyticsOf(p, period, source, kind, query.get('endpoint')));
   }),
   // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {

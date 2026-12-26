@@ -1464,8 +1464,13 @@ export interface components {
         };
         /** @description Request times and findings of one endpoint */
         EndpointTimes: {
-            /** @description HTTP method and route template, e.g. `GET /owners/{ownerId}` */
+            /** @description HTTP method and route template, e.g. `GET /owners/{ownerId}`, or kind and name of background work, e.g. `JOB InvoiceJob.sendPending`; a request is then one run (ADR 0084) */
             name: string;
+            /**
+             * @description Kind of work; OTHER = SQL outside a request and outside known background work
+             * @enum {string}
+             */
+            kind: "HTTP" | "ACTIVITY" | "JOB" | "LISTENER" | "ASYNC" | "OTHER";
             /** @description Requests of the endpoint in the period */
             requests: number;
             /** @description Those with a known response time */
@@ -1480,8 +1485,14 @@ export interface components {
             maxResponseMs?: number | null;
             /** @description Mean time of a request in the database */
             meanDatabaseMs: number;
+            /** @description Time of all requests of the period in the database */
+            totalDatabaseMs: number;
             /** @description Mean number of statements of a request, one decimal */
             queriesPerRequest: number;
+            /** @description Ran for the first time in the last 7 days, in a project with older requests */
+            isNew: boolean;
+            /** @description How many times longer a request is in the database in the last 24 hours than in the 7 days before; null below 2, for a difference under 10 ms and with fewer than 3 requests before */
+            databaseGrowth?: number | null;
             /** @description Open problems of the endpoint, the largest share of time first */
             problems: components["schemas"]["EndpointProblem"][];
             /** @description Suggestions for these problems, without rejected ones */
@@ -3116,6 +3127,8 @@ export interface operations {
                 period?: "5m" | "1h" | "24h" | "7d" | "all";
                 /** @description What the application ran for; ALL turns the filter off */
                 source?: "ALL" | "APPLICATION" | "TESTS";
+                /** @description Kind of work (ADR 0084); ALL turns the filter off */
+                kind?: "ALL" | "HTTP" | "ACTIVITY" | "JOB" | "LISTENER" | "ASYNC" | "OTHER";
                 /** @description Only this endpoint, compared exactly ("GET /owners"); blank means all */
                 endpoint?: string;
             };

@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,6 +39,8 @@ public record EndpointAnalyticsResponse(
     @Schema(name = "EndpointTimes")
     public record Endpoint(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = String.class,
+                    allowableValues = {"HTTP", "ACTIVITY", "JOB", "LISTENER", "ASYNC", "OTHER"}) EndpointKind kind,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long measuredRequests,
             @Schema(types = {"number", "null"}) Double meanResponseMs,
@@ -45,7 +48,10 @@ public record EndpointAnalyticsResponse(
             @Schema(types = {"number", "null"}) Double minResponseMs,
             @Schema(types = {"number", "null"}) Double maxResponseMs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double meanDatabaseMs,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double totalDatabaseMs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double queriesPerRequest,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isNew,
+            @Schema(types = {"number", "null"}) Double databaseGrowth,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Problem> problems,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Suggestion> suggestions) {
     }

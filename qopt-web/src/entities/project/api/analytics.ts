@@ -6,10 +6,14 @@ import { projectKeys } from './projects';
 export const analyticsPeriods = ['5m', '1h', '24h', '7d', 'all'] as const;
 export type AnalyticsPeriod = (typeof analyticsPeriods)[number];
 export type AnalyticsSource = 'ALL' | 'APPLICATION' | 'TESTS';
+export const workKinds = ['ALL', 'HTTP', 'ACTIVITY', 'JOB', 'LISTENER', 'ASYNC', 'OTHER'] as const;
+/** Kind of work: requests, and background work by what starts it (ADR 0084). */
+export type WorkKind = (typeof workKinds)[number];
 
 export interface AnalyticsFilter {
   period: AnalyticsPeriod;
   source: AnalyticsSource;
+  kind: WorkKind;
   /** Only this endpoint: the figures of the detail pane. */
   endpoint?: string;
 }
@@ -23,7 +27,7 @@ export const ANALYTICS_REFRESH_MS = 5000;
  */
 export function useEndpointAnalytics(
   projectId: number,
-  { period, source, endpoint }: AnalyticsFilter,
+  { period, source, kind, endpoint }: AnalyticsFilter,
   { batches, enabled = true }: { batches?: number | undefined; enabled?: boolean } = {},
 ) {
   const client = useQueryClient();
@@ -46,9 +50,9 @@ export function useEndpointAnalytics(
   }, [client, projectId, batches]);
 
   return useQuery({
-    queryKey: [...projectKeys.analytics(projectId), period, source, endpoint ?? null],
+    queryKey: [...projectKeys.analytics(projectId), period, source, kind, endpoint ?? null],
     queryFn: ({ signal }) => {
-      const query = new URLSearchParams({ period, source });
+      const query = new URLSearchParams({ period, source, kind });
       if (endpoint) query.set('endpoint', endpoint);
       return api.get<EndpointAnalytics>(`/projects/${projectId}/live/analytics?${query}`, { signal });
     },

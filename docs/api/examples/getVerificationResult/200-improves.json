@@ -7,9 +7,9 @@
       "suggestionTitle" : "Index on owners(last_name) for prefix search",
       "problemId" : 1,
       "status" : "DONE",
-      "requestedAt" : "2026-12-20T10:23:34.656948Z",
-      "startedAt" : "2026-12-20T10:23:39.656948Z",
-      "finishedAt" : "2027-01-23T22:46:07.883686Z",
+      "requestedAt" : "2026-12-20T11:15:38.819666Z",
+      "startedAt" : "2026-12-20T11:15:43.819666Z",
+      "finishedAt" : "2027-01-24T00:31:14.717104Z",
       "requestedBy" : "D. D.",
       "repetitions" : 10,
       "queuePosition" : null,
@@ -29,7 +29,7 @@
       "verdict" : "IMPROVES",
       "speedup" : 8.123476848090982,
       "lastVerificationId" : 2,
-      "lastTestedAt" : "2027-01-23T22:46:07.883686Z",
+      "lastTestedAt" : "2027-01-24T00:31:14.717104Z",
       "change" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
       "diff" : null,
       "expectedEffect" : null,
@@ -38,19 +38,19 @@
       "history" : [ {
         "oldStatus" : null,
         "newStatus" : "UNVERIFIED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-24T00:31:14.717104Z",
         "changedBy" : "O. A.",
         "reason" : "test data"
       }, {
         "oldStatus" : "UNVERIFIED",
         "newStatus" : "VERIFIED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-24T00:31:14.717104Z",
         "changedBy" : "D. D.",
         "reason" : "test data"
       }, {
         "oldStatus" : "VERIFIED",
         "newStatus" : "ACCEPTED",
-        "changedAt" : "2027-01-23T22:46:07.883686Z",
+        "changedAt" : "2027-01-24T00:31:14.717104Z",
         "changedBy" : "T. L.",
         "reason" : "verdict improves, CI below 1"
       } ],
@@ -201,6 +201,12 @@
       "serverVersion" : null,
       "emptyQueryMs" : null,
       "notes" : [ ]
+    },
+    "saving" : {
+      "endpoint" : "GET /owners",
+      "unit" : "request",
+      "savedMs" : 8.549775,
+      "databaseMs" : 20.502125
     }
   }
 }

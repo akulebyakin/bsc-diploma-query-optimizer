@@ -90,6 +90,9 @@ class ApiExamplesIT extends AbstractApiIT {
         // the members of the examples instead of everybody (ApiDatabase); orders-service has none but its owner
         db.update("DELETE FROM project_member m USING user_account u WHERE u.id = m.user_id AND (u.email NOT IN "
                 + "('timur.lead@example.org', 'dina.dba@example.org', 'Denis.Dev@Example.org'))");
+        // as the analysis stores it: the recorded text of the statement, not its fingerprint text
+        db.update("UPDATE recommendation r SET before_sql = t.normalized_sql FROM problem p JOIN statement_text t"
+                + " ON t.fingerprint_id = p.fingerprint_id WHERE p.id = r.problem_id AND r.kind = 'CREATE_INDEX'");
         ApiDatabase.shiftTimesToAnchor(ANCHOR);
         admin = id(db, "SELECT id FROM user_account WHERE email = 'olga.admin@example.org'");
         lead = id(db, "SELECT id FROM user_account WHERE email = 'timur.lead@example.org'");
