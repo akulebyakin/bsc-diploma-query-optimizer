@@ -12,6 +12,8 @@ import java.util.Objects;
  * @param durationNanos        time from entering the first filter to the completed response
  * @param databaseNanos        time in JDBC calls on the request thread, part of {@code durationNanos}
  * @param statements           number of SQL statements on the request thread
+ * @param connection           use of a database connection; null if none was held long enough to tell, or from a
+ *                             collector before ADR 0087
  */
 public record RequestEvent(
         String requestId,
@@ -19,7 +21,8 @@ public record RequestEvent(
         long startedAtEpochMillis,
         long durationNanos,
         long databaseNanos,
-        int statements) {
+        int statements,
+        ConnectionUse connection) {
 
     public RequestEvent {
         Objects.requireNonNull(requestId, "requestId");
@@ -30,5 +33,11 @@ public record RequestEvent(
         if (statements < 0) {
             throw new IllegalArgumentException("statements must not be negative");
         }
+    }
+
+    /** A request that says nothing about its connection. */
+    public RequestEvent(String requestId, String endpoint, long startedAtEpochMillis, long durationNanos,
+                        long databaseNanos, int statements) {
+        this(requestId, endpoint, startedAtEpochMillis, durationNanos, databaseNanos, statements, null);
     }
 }

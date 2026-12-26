@@ -70,6 +70,8 @@ public final class ProblemTexts {
             case EAGER_FETCH -> with("Eager association", " ", subject);
             case IN_MEMORY_PAGINATION -> with("Pagination in memory", " of ", subject);
             case OPEN_SESSION_IN_VIEW -> "Open Session in View";
+            case HELD_CONNECTION -> "Connection held without SQL";
+            case ROWS_READ_AGAIN -> with("Same rows read again", " from ", table);
         };
     }
 
@@ -143,6 +145,8 @@ public final class ProblemTexts {
             case EAGER_FETCH -> "Always loaded with its owner (FetchType.EAGER)";
             case IN_MEMORY_PAGINATION -> "Every row is read, then the page is cut in the application";
             case OPEN_SESSION_IN_VIEW -> "Lazy loading can run while the view renders";
+            case HELD_CONNECTION -> "The connection waits while the application does something else";
+            case ROWS_READ_AGAIN -> "Every run reads the rows of the run before and writes nothing";
             case N_PLUS_ONE, FULL_SCAN -> throw new IllegalArgumentException(type + " has its own summary");
         };
     }

@@ -38,6 +38,9 @@ database, before and after the change.
   entity with a collection join is cut in memory (two-query pagination). OPEN_SESSION_IN_VIEW:
   spring.jpa.open-in-view is on (set it to false, load in the service). A fact "Cause" on WRITE_ONE_BY_ONE or
   SEQUENCE_PER_ROW names the entity or setting from the mapping.
+  HELD_CONNECTION: requests keep a database connection for long with little SQL; what they wait for is not recorded,
+  usually a call to another service (move it out of the transaction). ROWS_READ_AGAIN: every run of a job reads the
+  rows of its previous run and writes nothing (exclude or postpone rows that keep failing; cache reference data).
 
 ## Safety of advice
 - You cannot run anything. SQL you write is advice for a person to review; say so when you propose a statement.

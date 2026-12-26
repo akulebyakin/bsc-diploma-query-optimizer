@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
@@ -69,6 +70,14 @@ public final class JsonWriter {
             field(sb, "durationNanos").append(r.durationNanos()).append(',');
             field(sb, "databaseNanos").append(r.databaseNanos()).append(',');
             field(sb, "statements").append(r.statements());
+            ConnectionUse c = r.connection();
+            if (c != null) {
+                field(sb.append(','), "connection").append('{');
+                field(sb, "heldNanos").append(c.heldNanos()).append(',');
+                field(sb, "databaseNanos").append(c.databaseNanos()).append(',');
+                field(sb, "idleNanos").append(c.idleNanos()).append(',');
+                field(sb, "idleSinceEpochMillis").append(c.idleSinceEpochMillis()).append('}');
+            }
             sb.append('}');
         }
         sb.append(']');
@@ -174,6 +183,9 @@ public final class JsonWriter {
         field(sb, "success").append(e.success());
         if (e.rowsRead() != null) {
             field(sb.append(','), "rowsRead").append(e.rowsRead());
+        }
+        if (e.rowsRepeated() != null) {
+            field(sb.append(','), "rowsRepeated").append(e.rowsRepeated());
         }
         sb.append('}');
     }

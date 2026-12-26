@@ -53,7 +53,7 @@ service has `TRUNCATE`, `TEMPORARY`, or rights on `audit_log` and `flyway_schema
 | `collector_contact` (V26, ADR 0060) | read, insert, update of the replaced key and rejection columns | read, insert, update of the contact and rejection columns | - |
 | `agent_key` (V31, ADR 0063) | read, insert, update `revoked_at`, `last_used_at` | - | - |
 | `project_member` (V33, ADR 0073) | read, insert, delete | - | - |
-| `request_event` (V34, ADR 0076; V38, ADR 0086) | read | read, insert, update `database_ns`, `statement_count` | read |
+| `request_event` (V34, ADR 0076; V38, ADR 0086; V42, ADR 0087) | read | read, insert, update `database_ns`, `statement_count` | read |
 | `endpoint_hourly` (V34, ADR 0076) | read | read, insert, update of the totals | - |
 | Views, `mv_endpoint_daily_stats` | read | - | - |
 | Functions | `mask_email`, `mask_full_name`, `current_platform_user_id` (called inside the views), `duration_bucket` | `duration_bucket` | `complete_analysis_run`, `refresh_endpoint_daily_stats` |

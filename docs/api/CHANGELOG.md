@@ -24,6 +24,8 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
+  Additive.
 - `VerificationResult.saving` (schema `RunSaving`): estimated time saved per request or background run (ADR 0086).
   Additive.
 - Database copies uploaded in parts and deleted (ADR 0078), DBA or ADMINISTRATOR: `createSnapshotUpload`,

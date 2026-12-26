@@ -43,4 +43,4 @@ suggestions could not be verified (DEF-49, [#393](https://github.com/akulebyakin
 - An older collector still works; its background SQL has no name.
 - Jobs registered in code, Quartz, Spring Batch and the application's own threads are reported under `OTHER`. They can
   be named with `BackgroundRuns.start`.
-- Not built: a check for a connection held during a remote call, and one for a job that reads the same rows again.
+- Checks for a connection held during a remote call and for a job that reads the same rows again: ADR 0087.

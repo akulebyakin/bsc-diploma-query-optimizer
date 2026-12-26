@@ -13,9 +13,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.ToLongFunction;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
@@ -77,8 +79,9 @@ public class IngestRepository {
         Map<String, Long> texts = textIds(projectId, statements);
         jdbc.batchUpdate("""
                 INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, code_location_id,
-                                             request_id, started_at, duration_ns, params, batch_size, success, rows_read)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)""",
+                                             request_id, started_at, duration_ns, params, batch_size, success, rows_read,
+                                             rows_repeated)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)""",
                 statements, JDBC_BATCH, (ps, s) -> {
                     ps.setLong(1, projectId);
                     ps.setLong(2, batchId);
@@ -93,6 +96,7 @@ public class IngestRepository {
                     ps.setInt(10, s.batchSize());
                     ps.setBoolean(11, s.success());
                     setNullableLong(ps, 12, s.rowsRead());
+                    setNullableLong(ps, 13, s.rowsRepeated());
                 });
         return batchId;
     }
@@ -123,10 +127,13 @@ public class IngestRepository {
         jdbc.update("""
                 WITH stored AS (
                     INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
-                                               database_ns, statement_count)
-                    SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n
-                      FROM unnest(?::varchar[], ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::int[])
-                           WITH ORDINALITY AS k (r, e, s, d, b, n, o)
+                                               database_ns, statement_count, connection_ns,
+                                               connection_database_ns, idle_ns, idle_since)
+                    SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n, k.ch, k.cd, k.ci,
+                           to_timestamp(k.cs / 1000.0)
+                      FROM unnest(?::varchar[], ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::int[],
+                                  ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[])
+                           WITH ORDINALITY AS k (r, e, s, d, b, n, ch, cd, ci, cs, o)
                      ORDER BY k.o
                     ON CONFLICT (project_id, request_id) DO UPDATE
                        SET database_ns = request_event.database_ns + EXCLUDED.database_ns,
@@ -159,7 +166,14 @@ public class IngestRepository {
                 array("int8", rows.stream().map(RequestRow::startedAtEpochMillis).toArray()),
                 array("int8", rows.stream().map(RequestRow::durationNanos).toArray()),
                 array("int8", rows.stream().map(RequestRow::databaseNanos).toArray()),
-                array("int4", rows.stream().map(RequestRow::statements).toArray()));
+                array("int4", rows.stream().map(RequestRow::statements).toArray()),
+                connections(rows, ConnectionUse::heldNanos), connections(rows, ConnectionUse::databaseNanos),
+                connections(rows, ConnectionUse::idleNanos), connections(rows, ConnectionUse::idleSinceEpochMillis));
+    }
+
+    private Object connections(List<RequestRow> rows, ToLongFunction<ConnectionUse> value) {
+        return array("int8", rows.stream().map(RequestRow::connection)
+                .map(use -> use == null ? null : (Object) value.applyAsLong(use)).toArray());
     }
 
     private Map<String, Long> endpointIds(long projectId, List<StatementEvent> statements,

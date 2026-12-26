@@ -49,6 +49,10 @@ export function headline(p: ProblemDetail): string {
       return n === null ? p.title : `Every page view counts ${rows(n)} rows`;
     case 'UNBOUNDED_RESULT':
       return n === null ? p.title : `One query returns about ${rows(n)} rows`;
+    case 'HELD_CONNECTION':
+      return n === null ? p.title : `A connection is held for ${(n / 1000).toFixed(1)} s with almost no SQL`;
+    case 'ROWS_READ_AGAIN':
+      return n === null ? p.title : `Every run reads the same ${rows(n)} rows again`;
     default:
       return p.title;
   }

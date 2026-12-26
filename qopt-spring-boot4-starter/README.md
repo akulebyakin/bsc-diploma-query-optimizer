@@ -17,7 +17,7 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` and se
 | `qopt.mapping-report` | `true` | Sends the JPA mapping once after start (ADR 0064). |
 | `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086). |
 | `qopt.background-sample-rate` | `1` | Share of background runs that are collected, 0 to 1. |
-| `qopt.count-rows` | `true` | Counts the rows the application reads from each result. |
+| `qopt.count-rows` | `true` | Counts the rows the application reads from each result; for jobs and activities also how many the previous run read (ADR 0087). |
 | `qopt.queue-capacity` | `10000` | Events waiting to be sent; more are dropped and counted. |
 | `qopt.batch-size` | `500` | Maximum events per batch. |
 | `qopt.flush-interval` | `5s` | Maximum wait of an event before its batch is sent. |

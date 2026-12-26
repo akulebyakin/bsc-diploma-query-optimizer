@@ -15,6 +15,7 @@ import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.ingest.testsupport.AbstractIngestIT;
 import io.github.akulebyakin.qopt.ingest.testsupport.EventProbe;
 import io.github.akulebyakin.qopt.ingest.testsupport.TableScanner;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
@@ -195,14 +196,22 @@ class IngestIT extends AbstractIngestIT {
         long projectId = createProject("petclinic-background", key);
         StatementEvent s = TestBatches.ownersStatement("c1");
         StatementEvent other = new StatementEvent("c1", "OTHER ReportThread.run", s.startedAtEpochMillis(),
-                s.durationNanos(), s.sql(), s.params(), s.location(), s.batchSize(), s.success(), 750L);
+                s.durationNanos(), s.sql(), s.params(), s.location(), s.batchSize(), s.success(), 750L, 700L);
 
         ingest(key, body(new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
                 List.of(other, TestBatches.ownersStatement("r9")), TrafficSource.APPLICATION, List.of(new RequestEvent(
-                "j1", "JOB InvoiceJob.sendPending", 1793567999120L, 40_000_000, 30_000_000, 21)))));
+                "j1", "JOB InvoiceJob.sendPending", 1793567999120L, 1_540_000_000L, 30_000_000, 21,
+                new ConnectionUse(1_500_000_000L, 20_000_000, 1_400_000_000L, 1793567999150L))))));
 
         assertThat(adminJdbc.queryForList("SELECT rows_read FROM statement_event WHERE project_id = ? ORDER BY id",
                 Long.class, projectId)).containsExactly(750L, null);
+        assertThat(adminJdbc.queryForList("SELECT rows_repeated FROM statement_event WHERE project_id = ? ORDER BY id",
+                Long.class, projectId)).containsExactly(700L, null);
+        assertThat(adminJdbc.queryForList("""
+                SELECT concat_ws(' ', request_id, connection_ns, connection_database_ns, idle_ns,
+                                 extract(epoch FROM idle_since) * 1000) FROM request_event ORDER BY 1""", String.class))
+                .satisfiesExactly(c1 -> assertThat(c1).isEqualTo("c1"), j1 -> assertThat(j1)
+                        .startsWith("j1 1500000000 20000000 1400000000 1793567999150"));
         // r9 belongs to a request that the collector reports when it ends
         assertThat(adminJdbc.queryForList("""
                 SELECT r.request_id || ' ' || e.kind || ' ' || (r.duration_ns IS NULL) FROM request_event r

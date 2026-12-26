@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.ingest.batch;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
@@ -123,6 +124,14 @@ public class BatchValidator {
         epochMillis(prefix + "startedAtEpochMillis", r.startedAtEpochMillis());
         if (r.databaseNanos() > r.durationNanos()) {
             throw new InvalidBatchException(prefix + "databaseNanos is larger than durationNanos");
+        }
+        ConnectionUse c = r.connection();
+        if (c != null) {
+            epochMillis(prefix + "connection.idleSinceEpochMillis", c.idleSinceEpochMillis());
+            if (c.databaseNanos() > c.heldNanos() || c.idleNanos() > c.heldNanos()) {
+                throw new InvalidBatchException(prefix + "connection.databaseNanos or idleNanos is larger than"
+                        + " heldNanos");
+            }
         }
     }
 
