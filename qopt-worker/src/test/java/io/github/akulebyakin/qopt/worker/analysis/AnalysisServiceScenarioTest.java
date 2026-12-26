@@ -319,7 +319,7 @@ class AnalysisServiceScenarioTest {
         }
 
         new AnalysisService(repository, db, properties(10_000, Duration.ofSeconds(60)),
-                new CheckProperties(true, 20, 1000), Clock.fixed(START, ZoneOffset.UTC)).analyze(1);
+                CheckProperties.defaults(), Clock.fixed(START, ZoneOffset.UTC)).analyze(1);
 
         List<ProblemDraft> drafts = savedDrafts();
         ProblemDraft wrong = drafts.stream().filter(d -> d.problem().type().equals("DUPLICATE_INDEX")).findFirst()
