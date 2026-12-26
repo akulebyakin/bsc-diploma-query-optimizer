@@ -62,7 +62,7 @@ public class QoptAutoConfiguration {
                     properties.getToken(), appName, packages, properties.getQueueCapacity(),
                     properties.getBatchSize(), properties.getFlushInterval(), properties.getConnectTimeout(),
                     properties.getRequestTimeout(), properties.getHeartbeatInterval(), properties.getSource(),
-                    properties.getBackgroundSampleRate());
+                    properties.getBackgroundSampleRate(), properties.isCountRows());
             LOG.info("qopt collector enabled: " + config);
             return Collector.start(config);
         } catch (BindException e) {

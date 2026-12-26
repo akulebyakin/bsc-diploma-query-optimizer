@@ -557,7 +557,7 @@ export interface paths {
         };
         /**
          * Get the options of the Verify form
-         * @description Prefilled values for starting a verification (SCR-07): the three workload periods with their request counts,
+         * @description Prefilled values for starting a verification (SCR-07): the three workload periods with their execution counts,
          *     the project's database copies and the repetition limits. Request counts are cached per suggestion for at most
          *     5 minutes; database copies are read fresh.
          */
@@ -626,11 +626,11 @@ export interface paths {
          *     a suggestion instead of queuing a job, whatever the client shows; a `BATCH_WRITE` suggestion is the exception:
          *     its INSERTs run in rolled-back transactions, ADR 0066); the project has a database copy
          *     (422 `NO_SNAPSHOT`); `snapshotId` is a copy of that project and `workloadId` one of the offered ids
-         *     (422 `FORMAT`); the period has recorded requests
+         *     (422 `FORMAT`); the period has recorded executions of the statement, in requests or background runs
          *     (422 `NO_WORKLOAD`); `scenarioVersionId`, when given, is a stored version of this suggestion (422 `FORMAT`)
          *     that still passes the scenario rules (422 `INVALID_SCENARIO`); no other job of the suggestion is queued or
-         *     running (409 `VERIFICATION_RUNNING`). The chosen workload is checked but not stored; the replay uses the
-         *     recorded load of the suggestion's statement. With a scenario version, the measured runs, warm-up runs, seeds
+         *     running (409 `VERIFICATION_RUNNING`). The replay uses the parameter shapes recorded in the chosen
+         *     period (ADR 0084). With a scenario version, the measured runs, warm-up runs, seeds
          *     and latency come from the version and `repetitions` is not used (ADR 0042).
          */
         post: operations["startVerification"];
@@ -1101,7 +1101,7 @@ export interface components {
              *     | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
              *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account or remove its ADMINISTRATOR role |
              *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
-             *     | `NO_WORKLOAD` | 422 | No recorded requests in the chosen period |
+             *     | `NO_WORKLOAD` | 422 | No recorded executions in the chosen period |
              *     | `STATEMENT_CHANGES_DATA` | 422 | The statement is not a read query (`changesData`); not verifiable |
              *     | `INVALID_SCENARIO` | 422 | The scenario document is invalid or describes another change; see `scenarioErrors` |
              *     | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
@@ -1879,13 +1879,13 @@ export interface components {
             /** @description The status the client showed */
             expectedStatus: components["schemas"]["SuggestionStatus"];
         };
-        /** @description Recorded requests that a verification can be based on */
+        /** @description Recorded executions that a verification can be based on */
         Workload: {
             /** @description `<endpoint>|<period>`, e.g. `GET /owners|24h` */
             id: string;
-            /** @description Display text, e.g. "Recorded requests of GET /owners, last 24 hours" */
+            /** @description Display text, e.g. "Recorded executions of the query, last 24 hours" */
             label: string;
-            /** @description Recorded requests of the endpoint in the period that ran the statement */
+            /** @description Recorded executions of the statement in the period, in requests and background runs (ADR 0084) */
             requests: number;
         };
         /** @description Values for the Verify form */
@@ -2121,7 +2121,7 @@ export interface components {
             verification: components["schemas"]["Verification"];
             /** @description The suggestion; `diff` and `expectedEffect` are null here, verdict fields are those of its latest test */
             suggestion: components["schemas"]["Suggestion"];
-            /** @description Reserved for the chosen workload; always null (not stored) */
+            /** @description The replayed period, e.g. "Recorded executions of the query, last 7 days"; null for results before ADR 0084 */
             workload?: string | null;
             /** @description File name of the database copy used, without `.dump` */
             snapshotName: string;
@@ -2206,6 +2206,22 @@ export interface components {
                 /** @description Caveats of the replay, e.g. runs below the minimum run time or another PostgreSQL version */
                 notes: string[];
             };
+            /** @description Estimated time one recorded request or run saves; null when the change does not improve the statement, for an N+1 fix and without recorded times */
+            saving?: components["schemas"]["RunSaving"] | null;
+        };
+        /** @description Estimate for the endpoint or background work that spends the most time in the statement: its recorded time in the statement per run, shortened by the measured ratio (ADR 0084) */
+        RunSaving: {
+            /** @description Endpoint or background work, e.g. `JOB InvoiceJob.sendPending` */
+            endpoint: string;
+            /**
+             * @description What one execution of it is called
+             * @enum {string}
+             */
+            unit: "request" | "run";
+            /** @description Time saved per request or run in milliseconds */
+            savedMs: number;
+            /** @description Recorded mean time in the database per request or run in milliseconds */
+            databaseMs: number;
         };
         /** @description Statistics of the measured runs of one variant; 0 when there are none */
         VariantStats: {
@@ -3706,7 +3722,7 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             /**
              * @description Field errors (V-07 to V-09), a statement that changes data (code `STATEMENT_CHANGES_DATA`, I-06), no
-             *     database copy in the project (code `NO_SNAPSHOT`, ERR-05), no recorded requests in the period (code
+             *     database copy in the project (code `NO_SNAPSHOT`, ERR-05), no recorded executions in the period (code
              *     `NO_WORKLOAD`, ERR-07) or a stored scenario version that no longer passes the rules (code
              *     `INVALID_SCENARIO`)
              */

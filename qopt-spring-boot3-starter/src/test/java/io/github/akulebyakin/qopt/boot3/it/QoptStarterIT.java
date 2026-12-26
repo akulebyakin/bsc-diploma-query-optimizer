@@ -156,7 +156,7 @@ class QoptStarterIT {
                     .isLessThan(r.get("durationNanos").asLong());
         });
 
-        // statements of the start-up runner are outside a request
+        // statements of the start-up runner are outside a request: they get the name of their code (ADR 0084)
         List<JsonNode> outside = new ArrayList<>();
         for (StubCollectorServer.Received batch : collector.batches) {
             JsonNode root = MAPPER.readTree(batch.body());
@@ -164,14 +164,15 @@ class QoptStarterIT {
             assertThat(root.get("protocolVersion").asInt()).isEqualTo(1);
             assertThat(batch.authorization()).isEqualTo("Bearer test-token");
             for (JsonNode s : root.get("statements")) {
-                if (s.get("requestId").isNull()) {
+                if (!ENDPOINT.equals(s.get("endpoint").asText())) {
                     outside.add(s);
                 }
             }
         }
         assertThat(outside).anySatisfy(s -> {
             assertThat(s.get("sql").asText()).startsWith("insert into owners");
-            assertThat(s.get("endpoint").isNull()).isTrue();
+            assertThat(s.get("endpoint").asText()).startsWith("OTHER QoptTestApplication.");
+            assertThat(s.get("requestId").isNull()).isFalse();
             assertThat(s.get("params")).hasSize(4);
         });
 

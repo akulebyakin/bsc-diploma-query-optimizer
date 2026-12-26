@@ -24,6 +24,7 @@ import java.util.Objects;
  * @param source         what the application runs for (ADR 0076); null to find out from the call stack: a collector
  *                       started by a test framework reports {@link TrafficSource#TESTS}
  * @param backgroundSampleRate share of the runs of background work that are collected, from 0 to 1 (ADR 0084)
+ * @param countRows      counts the rows that the application reads from each result (ADR 0084)
  */
 public record CollectorConfig(
         URI collectorUrl,
@@ -37,7 +38,8 @@ public record CollectorConfig(
         Duration requestTimeout,
         Duration heartbeatInterval,
         TrafficSource source,
-        double backgroundSampleRate) {
+        double backgroundSampleRate,
+        boolean countRows) {
 
     private static final List<String> TEST_FRAMEWORKS =
             List.of("org.junit.", "org.testng.", "org.springframework.test.context.");
@@ -85,7 +87,7 @@ public record CollectorConfig(
     public static CollectorConfig of(URI collectorUrl, String token, String appName, List<String> appPackages) {
         return new CollectorConfig(collectorUrl, token, appName, appPackages, DEFAULT_QUEUE_CAPACITY,
                 DEFAULT_BATCH_SIZE, DEFAULT_FLUSH_INTERVAL, DEFAULT_CONNECT_TIMEOUT, DEFAULT_REQUEST_TIMEOUT,
-                DEFAULT_HEARTBEAT_INTERVAL, null, 1);
+                DEFAULT_HEARTBEAT_INTERVAL, null, 1, true);
     }
 
     /** {@link TrafficSource#TESTS} if a test framework is on the call stack. */
@@ -117,7 +119,7 @@ public record CollectorConfig(
                 + appPackages + ", queueCapacity=" + queueCapacity + ", batchSize=" + batchSize + ", flushInterval="
                 + flushInterval + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
                 + ", heartbeatInterval=" + heartbeatInterval + ", source=" + source + ", backgroundSampleRate="
-                + backgroundSampleRate + "]";
+                + backgroundSampleRate + ", countRows=" + countRows + "]";
     }
 
     private static void requirePositive(Duration d, String name) {

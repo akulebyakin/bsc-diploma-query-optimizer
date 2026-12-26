@@ -99,8 +99,8 @@ function Conditions({ result: r }: { result: VerificationResult }) {
       <dt>Database copy</dt>
       <dd>{r.snapshotName}</dd>
       <dt>Workload</dt>
-      {/* The API does not store the chosen workload (always null); the replay uses the recorded requests. */}
-      <dd>{r.workload ?? 'Recorded requests of the query'}</dd>
+      {/* null for results before the period was stored (ADR 0084) */}
+      <dd>{r.workload ?? 'Recorded executions of the query'}</dd>
       <dt>Runs</dt>
       <dd>
         {r.verification.repetitions} + {r.verification.repetitions}

@@ -195,12 +195,14 @@ class IngestIT extends AbstractIngestIT {
         long projectId = createProject("petclinic-background", key);
         StatementEvent s = TestBatches.ownersStatement("c1");
         StatementEvent other = new StatementEvent("c1", "OTHER ReportThread.run", s.startedAtEpochMillis(),
-                s.durationNanos(), s.sql(), s.params(), s.location(), s.batchSize(), s.success());
+                s.durationNanos(), s.sql(), s.params(), s.location(), s.batchSize(), s.success(), 750L);
 
         ingest(key, body(new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
                 List.of(other, TestBatches.ownersStatement("r9")), TrafficSource.APPLICATION, List.of(new RequestEvent(
                 "j1", "JOB InvoiceJob.sendPending", 1793567999120L, 40_000_000, 30_000_000, 21)))));
 
+        assertThat(adminJdbc.queryForList("SELECT rows_read FROM statement_event WHERE project_id = ? ORDER BY id",
+                Long.class, projectId)).containsExactly(750L, null);
         // r9 belongs to a request that the collector reports when it ends
         assertThat(adminJdbc.queryForList("""
                 SELECT r.request_id || ' ' || e.kind || ' ' || (r.duration_ns IS NULL) FROM request_event r

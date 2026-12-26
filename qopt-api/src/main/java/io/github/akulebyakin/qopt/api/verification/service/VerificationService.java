@@ -38,6 +38,7 @@ import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRunRe
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.events.VerificationRequested;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
+import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
 import io.github.akulebyakin.qopt.scenario.Scenario;
 import tools.jackson.databind.json.JsonMapper;
@@ -281,12 +282,12 @@ public class VerificationService {
     /** An N+1 fix replaces statements instead of shortening one, so its time per request is already the result. */
     private RunSaving saving(SuggestionFacts suggestion, VerificationRow row, ResultFacts facts,
             WorkloadPeriod period) {
-        if (suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX || suggestion.beforeSql() == null) {
+        if (suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX || facts.verdict() != VerdictCode.IMPROVES) {
             return null;
         }
         return runs.findRunCost(suggestion.projectId(), suggestion.beforeSql(),
                         row.requestedAt().minus(period.length()), row.requestedAt())
-                .flatMap(cost -> RunSaving.of(cost, facts.verdict(), value(facts.ratio()))).orElse(null);
+                .flatMap(cost -> RunSaving.of(cost, value(facts.ratio()))).orElse(null);
     }
 
     private SuggestionView suggestionView(SuggestionFacts s) {

@@ -239,6 +239,7 @@ CREATE TABLE statement_event (
     params            jsonb        NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(params) = 'array'),
     batch_size        integer      NOT NULL DEFAULT 1 CHECK (batch_size >= 1),
     success           boolean      NOT NULL,
+    rows_read         bigint       CHECK (rows_read >= 0),
     CONSTRAINT statement_event_batch_fk FOREIGN KEY (batch_id, project_id)
         REFERENCES ingest_batch (id, project_id) ON DELETE CASCADE,
     CONSTRAINT statement_event_text_fk FOREIGN KEY (statement_text_id, project_id)
@@ -259,6 +260,8 @@ CREATE INDEX statement_event_location_idx ON statement_event (code_location_id);
 -- append-only table, rows arrive in time order: a small BRIN index serves time-range scans and retention
 CREATE INDEX statement_event_started_brin ON statement_event USING brin (started_at);
 COMMENT ON TABLE statement_event IS 'One executed SQL statement reported by the collector';
+COMMENT ON COLUMN statement_event.rows_read IS
+    'Result rows the application read; NULL when the collector did not count them (ADR 0084)';
 
 -- =====================================================================================================
 -- Block 5. Analysis and problems (US2.1-US2.4, US5.1)

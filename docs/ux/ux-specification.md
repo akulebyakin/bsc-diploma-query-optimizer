@@ -517,7 +517,7 @@ One index can address several problems (ADR 0034): its card appears under each o
 |---|---|---|---|
 | Change | Diff of `Pet.java` with `+ @BatchSize(size = 20)`; chips "Fix repeated queries", "Not tested" | - | - |
 | Expected effect | "21 -> 8 queries per request (estimate, not a measurement)" | Shown only when an estimate exists | - |
-| Workload (select) | "Recorded requests of GET /owners, last 24 hours - 1,840 requests, values hidden" | Required; must contain at least 1 request of the query | ERR-07 |
+| Workload (select) | "Recorded executions of the query, last 24 hours - 1,840 executions", values hidden | Required; must contain at least 1 execution of the query | ERR-07 |
 | Database copy (select) | "petclinic-copy, 2026-10-29 - 0.8 GB" | Required; options only from this project | V-09; none registered: ERR-05 |
 | Scenario (select) | "Default settings", or "Version 2: twenty runs, 30 Nov 2026" | Default settings preselected; options are the suggestion's stored versions (ADR 0042) | - |
 | Edit scenario (button, DEVELOPER, TECH_LEAD, DBA) | Opens a JSON editor with the selected version, else the scenario of the last verification; "Save as new version" stores it and selects it | The server checks the schema and that the change is the suggestion's | The server's messages as a list; without a draft: "No draft yet: run one verification with the default settings, then edit the scenario it used." |
@@ -585,7 +585,7 @@ evidence is one click below them.
 | Decision | One line, see below; Tech lead: "Reject", "Accept" (primary) | Dialogs below |
 | Numbers | Time of one request: Typical request (median), Slow request (95th percentile); Queries per request, Baseline variation, each with "was" or its limit; Measured runs (table, collapsed) | Expands in place |
 | Plans | Execution plans before and after side by side, as trees: one pair per replayed statement (for an N+1 fix the child statement against the batch), each node with its estimated cost and rows and, for plans recorded with `EXPLAIN (ANALYZE, BUFFERS)` after the measured runs (ADR 0044), actual time, rows, loops and shared buffers; nodes that differ marked "Changed", "Only before" or "Only after" in text (US5.3, ADR 0043) | "Show JSON" |
-| Conditions | Copy, workload ("Recorded requests of the query" while the API sends null), runs, requests per run, seeds, CPU, memory, PostgreSQL version of the copy and of the test, time of an empty query | - |
+| Conditions | Copy, workload (the replayed period), runs, requests per run, seeds, CPU, memory, PostgreSQL version of the copy and of the test, time of an empty query | - |
 | History | "Tested by D. K., 23 Nov 2026, 10:12", newest first | - |
 | Safety note | "Tested on a copy. The production database was not touched." | - |
 
@@ -695,7 +695,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | ERR-04 | SCR-03 | Clipboard blocked | "Could not copy automatically. Select the key and press Ctrl+C (Cmd+C on Mac)." |
 | ERR-05 | SCR-07 | No database copy in the project | "This project has no database copy, so the suggestion cannot be tested. Ask a DBA to add one in Project settings > Database copies." (DBA sees the button "Add database copy") |
 | ERR-06 | SCR-07 | Verification of this suggestion already queued or running | "This suggestion is already being verified." + link "Open the running verification" |
-| ERR-07 | SCR-07, under Workload | No recorded requests in the period | "No recorded requests contain this query in the selected period. Choose a longer period." |
+| ERR-07 | SCR-07, under Workload | No recorded executions in the period | "This query was not recorded in the selected period. Choose a longer period." |
 | ERR-08 | SCR-07 | Role missing | "You do not have permission to start a verification. Ask an administrator for the Developer role." |
 | ERR-09 | SCR-09 | Decision made by someone else | "This suggestion was already accepted by A. P. at 10:41. Reload the page to see the current decision." (or "rejected") |
 | ERR-10 | SCR-08 | Failed | "The verification stopped: {reason}. The production database was not touched." Example reason: "the database copy could not be started because the platform has less than 2,048 MB of free memory." |

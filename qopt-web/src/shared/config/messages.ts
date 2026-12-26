@@ -31,7 +31,7 @@ export const ERR = {
   ERR05:
     'This project has no database copy, so the suggestion cannot be tested. Ask a DBA to add one in Project settings > Database copies.',
   ERR06: 'This suggestion is already being verified.',
-  ERR07: 'No recorded requests contain this query in the selected period. Choose a longer period.',
+  ERR07: 'This query was not recorded in the selected period. Choose a longer period.',
   ERR08: 'You do not have permission to start a verification. Ask an administrator for the Developer role.',
   ERR09: (verb: 'accepted' | 'rejected', who: string, time: string) =>
     `This suggestion was already ${verb} by ${who} at ${time}. Reload the page to see the current decision.`,

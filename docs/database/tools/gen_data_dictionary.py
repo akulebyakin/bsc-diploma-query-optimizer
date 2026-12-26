@@ -107,6 +107,7 @@ COLS = {
  "request_id": "Identifier of the HTTP request (groups statements for N+1 detection); NULL outside a request",
  "started_at": "Start time", "duration_ns": "Execution time in nanoseconds",
  "params": "JSON array of parameter shapes (type, length bucket, prefix pattern), never values",
+ "rows_read": "Result rows the application read; NULL when the collector did not count them (ADR 0084)",
  "batch_size": "Rows in a JDBC batch (1 = single statement); for N+1 fixes: proposed batch fetch size",
  "success": "False if the statement raised an error", "snapshot_id": "Snapshot whose copy was used",
  "started_by_user_id": "User who started the run; NULL = scheduled", "finished_at": "End time",

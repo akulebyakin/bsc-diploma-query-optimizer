@@ -174,9 +174,9 @@ api GET "/suggestions/$SUGGESTION/verification-options" | jq
 ```json
 {
   "workloads": [
-    { "id": "GET /owners|24h", "label": "Recorded requests of GET /owners, last 24 hours", "requests": 0 },
-    { "id": "GET /owners|7d",  "label": "Recorded requests of GET /owners, last 7 days",  "requests": 40 },
-    { "id": "GET /owners|30d", "label": "Recorded requests of GET /owners, last 30 days", "requests": 40 }
+    { "id": "GET /owners|24h", "label": "Recorded executions of the query, last 24 hours", "requests": 0 },
+    { "id": "GET /owners|7d",  "label": "Recorded executions of the query, last 7 days",  "requests": 40 },
+    { "id": "GET /owners|30d", "label": "Recorded executions of the query, last 30 days", "requests": 40 }
   ],
   "snapshots": [ { "id": 1, "fileName": "petclinic-2026-11-01.dump", "serverVersion": "18.0", "...": "..." } ],
   "defaultRepetitions": 10, "minRepetitions": 10, "maxRepetitions": 50

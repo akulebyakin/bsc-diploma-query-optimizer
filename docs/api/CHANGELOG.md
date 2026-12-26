@@ -5,6 +5,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 
 ## 0.10.0 - unreleased
 ### Changed
+- SQL of background work (ADR 0084, #393):
+  - `Workload.requests` counts recorded executions of the statement in every request and background run. Before, it
+    counted requests of the main finding's endpoint, so SQL of a job could not be verified.
+  - The replay uses the chosen period; `VerificationResult.workload` names it. Before, it was always null.
 - Findings of the system test of 2026-12-25 (ADR 0074, #367-#387):
   - `ProblemSummary.shareOfTime` may be null: the share was not measured. Before, it was 0.
   - The verdict is `IMPROVES` or `DEGRADES` only when the whole interval lies outside the neutral zone.
@@ -19,6 +23,8 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- `VerificationResult.saving` (schema `RunSaving`): estimated time saved per request or background run (ADR 0084).
+  Additive.
 - `getEndpointAnalytics` (`GET /projects/{projectId}/live/analytics`; schemas `EndpointAnalytics`,
   `EndpointAnalyticsPoint`, `EndpointTimes`, `EndpointProblem`, `EndpointSuggestion`): request times per endpoint for a
   period from 5 minutes to all time, with the endpoint's problems and suggestions; `LiveIngest.requestsPerSecond`

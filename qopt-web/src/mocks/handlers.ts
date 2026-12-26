@@ -1000,9 +1000,9 @@ export const handlers = [
     const calls = pr?.calls ?? 0;
     return HttpResponse.json({
       workloads: [
-        { id: `${endpoint}|24h`, label: `Recorded requests of ${endpoint}, last 24 hours`, requests: calls },
-        { id: `${endpoint}|7d`, label: `Recorded requests of ${endpoint}, last 7 days`, requests: calls * 6 },
-        { id: `${endpoint}|1h`, label: `Recorded requests of ${endpoint}, last hour`, requests: 0 },
+        { id: `${endpoint}|24h`, label: `Recorded executions of the query, last 24 hours`, requests: calls },
+        { id: `${endpoint}|7d`, label: `Recorded executions of the query, last 7 days`, requests: calls * 6 },
+        { id: `${endpoint}|1h`, label: `Recorded executions of the query, last hour`, requests: 0 },
       ],
       snapshots: db.snapshots[s.projectId] ?? [],
       defaultRepetitions: 10,
@@ -1061,7 +1061,7 @@ export const handlers = [
       secondsLeft: 150,
       failureReason: null,
       verdict: null,
-      workload: body.workloadId.replace('|', ', '),
+      workload: `Recorded executions of the query, last ${body.workloadId.endsWith('|7d') ? '7 days' : '24 hours'}`,
     };
     db.verifications.push(v);
     db.verificationPolls[v.id] = 0;
@@ -1200,8 +1200,16 @@ export const handlers = [
     const result: VerificationResult = {
       verification: toVerification(v),
       suggestion,
-      // The API does not store the chosen workload and always sends null (openapi.yaml, VerificationResult).
-      workload: null,
+      workload: v.workload,
+      saving:
+        v.verdict === 'IMPROVES' && suggestion.kind === 'CREATE_INDEX'
+          ? {
+              endpoint: 'GET /owners',
+              unit: 'request',
+              savedMs: n.before - n.after,
+              databaseMs: n.before * 1.2,
+            }
+          : null,
       snapshotName:
         (db.snapshots[v.projectId] ?? [])
           .find((x) => x.id === v.snapshotId)
