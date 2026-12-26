@@ -34,6 +34,7 @@ flowchart LR
 | Rule | Value |
 |---|---|
 | Rows | the first N rows of the table on the copy, repeated when it has fewer; none: refused |
+| Unique whole numbers | an id from a sequence gets the next free values (2026-12-26); before that such an INSERT was always refused |
 | Statements counted | before N, after 1 (a batch is one round trip) |
 | Transaction | read-write and rolled back for this workload only; every other replay stays read-only (security review 2026-12-21) |
 | `changesData` / `STATEMENT_CHANGES_DATA` | false / not raised for `BATCH_WRITE`; unchanged for other kinds |
@@ -44,5 +45,5 @@ flowchart LR
 |---|---|
 | Easier | C05 gets a measured verdict before the change is deployed |
 | Cost | one table, one recommendation kind; clients with an exhaustive switch over `SuggestionKind` add a label |
-| Risk | unique keys copied from existing rows make the INSERT fail; the run then fails with the database message |
+| Risk | other unique values (text, UUID) copied from existing rows make the INSERT fail; the run then fails with the database message |
 | Not covered | C06, C09, C18 (still T only) |
