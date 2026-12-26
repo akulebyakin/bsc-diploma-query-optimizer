@@ -102,6 +102,7 @@ const cases: Case[] = [
   // session
   { operationId: 'getSession', path: '/session', as: null, status: 204 },
   { operationId: 'getSession', path: '/session', as: 'developer', status: 200 },
+  { operationId: 'listProblemTypes', path: '/problem-types', as: null, status: 200 },
   { operationId: 'getProfile', path: '/profile', as: 'developer', status: 200 },
   { operationId: 'getProfile', path: '/profile', as: null, status: 401 },
   {
@@ -748,6 +749,13 @@ describe('mock API against docs/api/openapi.yaml (issue #120)', () => {
       return Boolean(byId.get(id!)?.op.responses[status!]);
     });
     expect(nowDocumented).toEqual([]);
+  });
+
+  it('has the problem types of the server (ADR 0084)', () => {
+    const read = (path: string): unknown => JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8'));
+    expect(read('src/mocks/problem-types.json')).toEqual(
+      read('../qopt-service-commons/src/main/resources/qopt/problem-types.json'),
+    );
   });
 
   // Runs after the cases above (tests in a file run in order).

@@ -62,7 +62,8 @@ public class SecurityConfig {
     /** Start of the browser sign-in (contract description). */
     public static final String SIGN_IN_PATH = "/oauth2/authorization/" + REGISTRATION_ID;
     /** Operations that answer without sign-in (marked {@link OpenToGuests}). */
-    static final String[] GUEST_PATHS = {ApiPaths.V1 + "/session", ApiPaths.V1 + "/roles"};
+    static final String[] GUEST_PATHS = {ApiPaths.V1 + "/session", ApiPaths.V1 + "/roles",
+            ApiPaths.V1 + "/problem-types"};
     static final String[] DOCUMENTATION_PATHS = {"/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html",
         "/swagger-ui/**", "/api-docs/**"};
     static final String API_PATHS = "/api/**";

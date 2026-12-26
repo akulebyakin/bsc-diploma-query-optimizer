@@ -2316,6 +2316,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
 
+## 2026-12-25 - coding role (catalogue of problem types)
+- Done: page "Problem types" (SCR-18, ADR 0084) with everything the platform can find, open to guests; `GET /problem-types`
+  from one file next to the checks, so a check without its card does not build; "New" mark, counts of the project, link to its
+  problems. The assistant explains a type (3 templates, conversation about a `problemType`).
+- Files: `qopt-service-commons/.../problem-types.json`, `qopt-api/.../problemtype/`, `qopt-web/src/pages/problem-types/`,
+  `docs/ux/mockups/problem-types/`, `docs/decisions/0084-problem-types-catalogue.md`.
+- Next: common release with the other pages of this day.
+- Open questions: none.
+
 ## 2026-12-25 - front-end and API role (readable problem details)
 - Done: a problem opens as a wide panel beside a short list, with a headline in words, one picture of how bad it is, the
   fixes beside their queries and "Ask AI" (ADR 0081). API: `topQueries`, `measure`, plainer titles; no migration. The

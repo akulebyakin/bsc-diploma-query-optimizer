@@ -65,6 +65,13 @@ export const screens: Screen[] = [
     ready: 'Live',
   },
   {
+    id: 'scr-18',
+    name: 'SCR-18 Problem types',
+    account: 'developer',
+    path: '/problem-types/N_PLUS_ONE',
+    ready: 'Repeated queries (N+1)',
+  },
+  {
     id: 'scr-16',
     name: 'SCR-16 Display settings',
     account: 'developer',

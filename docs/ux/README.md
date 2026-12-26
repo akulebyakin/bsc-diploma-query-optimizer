@@ -12,6 +12,7 @@ UX Design Specification of the platform and its sources. Start with `ux-specific
 | `tools/export_pdf.sh` | Builds the PDF in one command: `docs/ux/tools/export_pdf.sh` (needs python3 and Google Chrome or Chromium; no network, no other packages). Uses `tools/md2html.py` (Markdown to print HTML) and `tools/pdf_pages.py` (page numbers for the contents) |
 | `mockups/live-page/` | Approved mockup of the Live page (SCR-15) and screenshots of the built page |
 | `figma.md` | Link to the Figma file "Query Optimizer UX", pages, foundations, components, exports (`figma/*.png`) |
+| `mockups/` | Approved mockups of later pages: [problem types](mockups/problem-types/README.md) |
 | `accessibility-report.md` | Accessibility checks of `qopt-web` (axe, keyboard, zoom, layout) and the earlier pass |
 | `mockups/problem-card/` | Approved mockups of the problem details (ADR 0081): images and sources |
 | `usability/session-kit.md` | Usability session kit and results workbook |

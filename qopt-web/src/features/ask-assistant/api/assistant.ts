@@ -4,6 +4,7 @@ import {
   type AssistantConversation,
   type AssistantInfo,
   type AssistantMessage,
+  type CreateConversationRequest,
   type FeedbackRequest,
   type MessageExchange,
   type SendMessageRequest,
@@ -26,11 +27,8 @@ export function useAssistantInfo(enabled: boolean) {
 
 export function useCreateConversation(projectId: number) {
   return useMutation({
-    mutationFn: (problemId: number | undefined) =>
-      api.post<AssistantConversation>(
-        `/projects/${projectId}/assistant/conversations`,
-        problemId === undefined ? {} : { problemId },
-      ),
+    mutationFn: (about: CreateConversationRequest) =>
+      api.post<AssistantConversation>(`/projects/${projectId}/assistant/conversations`, about),
     meta: { handlesErrors: true },
   });
 }

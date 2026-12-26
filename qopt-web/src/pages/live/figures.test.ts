@@ -64,10 +64,10 @@ describe('figures of the Live page (ADR 0076)', () => {
   it('puts the points on the time axis of the whole period, gaps included', () => {
     const at = (minute: number) => `2026-12-25T10:0${minute}:00Z`;
     const points = chartPoints({
-      from: at(0),
-      to: at(5),
+      startAt: at(0),
+      endAt: at(5),
       stepSeconds: 60,
-      series: [0, 1, 4].map((m) => ({ at: at(m), requests: 1, meanResponseMs: 2, meanDatabaseMs: 1 })),
+      series: [0, 1, 4].map((m) => ({ startAt: at(m), requests: 1, meanResponseMs: 2, meanDatabaseMs: 1 })),
     });
     expect(points.map((p) => p.x)).toEqual([0, 0.25, 1]);
   });

@@ -23,6 +23,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `EndpointAnalyticsPoint`, `EndpointTimes`, `EndpointProblem`, `EndpointSuggestion`): request times per endpoint for a
   period from 5 minutes to all time, with the endpoint's problems and suggestions; `LiveIngest.requestsPerSecond`
   (ADR 0076). Additive.
+- `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the
+  catalogue of everything the platform can find (ADR 0084). `CreateConversationRequest.problemType`,
+  `AssistantConversation.problemType` and the templates `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
+  `PROBLEM_TYPE_FIX` let the assistant explain a kind of problem. Additive.
 - Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
   `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
   `ProjectSummary.canManage`.

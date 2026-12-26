@@ -1,21 +1,44 @@
 {
   "summary" : "Request times of the demo project since its first request, with the findings of each endpoint",
   "value" : {
-    "from" : "2026-12-19T09:00:00Z",
-    "to" : "2026-12-25T23:23:38.743435317Z",
-    "firstRequestAt" : "2026-12-19T09:18:39.658948Z",
-    "requests" : 34,
-    "measuredRequests" : 34,
-    "meanResponseMs" : 16.056,
-    "meanDatabaseMs" : 2.497,
+    "startAt" : "2026-12-19T09:00:00Z",
+    "endAt" : "2026-12-26T00:04:32.312980824Z",
+    "firstRequestAt" : "2026-12-19T09:59:05.232918Z",
+    "requests" : 74,
+    "measuredRequests" : 74,
+    "meanResponseMs" : 25.743,
+    "meanDatabaseMs" : 12.229,
     "stepSeconds" : 25200,
     "series" : [ {
-      "at" : "2026-12-19T09:00:00Z",
-      "requests" : 34,
-      "meanResponseMs" : 16.056,
-      "meanDatabaseMs" : 2.497
+      "startAt" : "2026-12-19T09:00:00Z",
+      "requests" : 74,
+      "meanResponseMs" : 25.743,
+      "meanDatabaseMs" : 12.229
     } ],
     "endpoints" : [ {
+      "name" : "GET /owners",
+      "requests" : 40,
+      "measuredRequests" : 40,
+      "meanResponseMs" : 33.977,
+      "p95ResponseMs" : 44.44,
+      "minResponseMs" : 22.765,
+      "maxResponseMs" : 45.82,
+      "meanDatabaseMs" : 20.502,
+      "queriesPerRequest" : 16.0,
+      "problems" : [ {
+        "id" : 1,
+        "type" : "FULL_SCAN",
+        "title" : "Search without an index: owners by last_name"
+      } ],
+      "suggestions" : [ {
+        "id" : 2,
+        "problemId" : 1,
+        "title" : "Index on owners(last_name) for prefix search",
+        "verdict" : "IMPROVES",
+        "speedup" : 8.123476848090982,
+        "lastVerificationId" : 2
+      } ]
+    }, {
       "name" : "GET /owners/{ownerId}",
       "requests" : 30,
       "measuredRequests" : 30,
@@ -28,7 +51,7 @@
       "problems" : [ {
         "id" : 3,
         "type" : "N_PLUS_ONE",
-        "title" : "Repeated queries on visits"
+        "title" : "Same query repeated: visits"
       } ],
       "suggestions" : [ {
         "id" : 1,

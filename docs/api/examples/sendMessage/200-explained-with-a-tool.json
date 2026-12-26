@@ -14,7 +14,7 @@
     "answer" : {
       "id" : "b46c0081-072b-4b1b-afac-63b0405c7c37",
       "role" : "ASSISTANT",
-      "text" : "Scripted test answer (no language model): read get_problem; first result has 926 characters.",
+      "text" : "Scripted test answer (no language model): read get_problem; first result has 938 characters.",
       "createdAt" : "2026-12-03T15:11:06.890292242Z",
       "language" : "EN",
       "label" : "Generated, not tested",

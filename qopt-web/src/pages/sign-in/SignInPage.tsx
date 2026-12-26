@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useSessionStore } from '@/entities/session';
 import { identityGateway, rememberNextPage } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
+import { paths } from '@/shared/config/routes';
 import { safeNextPath } from '@/shared/lib/safe-next';
 import styles from './SignInPage.module.css';
 import { useWanderingGlow } from './useWanderingGlow';
@@ -183,15 +184,20 @@ export function SignInPage() {
             has a temporary password: copy it without spaces and change it at the first sign-in.
           </p>
         ) : null}
-        <button
-          type="button"
-          className={styles.helpButton}
-          aria-expanded={helpOpen}
-          aria-controls={helpOpen ? helpId : undefined}
-          onClick={() => setHelpOpen((open) => !open)}
-        >
-          Help
-        </button>
+        <span className={styles.helpLinks}>
+          <Link to={paths.problemTypes} className={styles.helpButton}>
+            What it finds
+          </Link>
+          <button
+            type="button"
+            className={styles.helpButton}
+            aria-expanded={helpOpen}
+            aria-controls={helpOpen ? helpId : undefined}
+            onClick={() => setHelpOpen((open) => !open)}
+          >
+            Help
+          </button>
+        </span>
       </div>
     </main>
   );

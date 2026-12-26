@@ -11,11 +11,12 @@ import java.util.HexFormat;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.api.assistant.service.guard.LanguageDetector;
+import io.github.akulebyakin.qopt.api.problemtype.service.ProblemTypeCard;
 
 /**
  * The system prompt and the message templates of the assistant, read once from {@code src/main/resources/assistant/}
  * (documented verbatim in {@code docs/ai-assistant/03-prompts.md}; {@code PromptDocumentationTest} compares them).
- * Placeholders are {@code {{name}}}; only platform values (ids, the language) are filled in, never user text.
+ * Placeholders are {@code {{name}}}; only platform values (ids, the language, a card of the catalogue) are filled in, never user text.
  */
 public class PromptLibrary {
 
@@ -27,6 +28,10 @@ public class PromptLibrary {
         EXPLAIN_N_PLUS_ONE("assistant/templates/explain-n-plus-one.md"),
         EXPLAIN_CHECK("assistant/templates/explain-check.md"),
         EXPLAIN_SUGGESTION("assistant/templates/explain-suggestion.md"),
+        /** Three ready questions about a kind of problem, without a found problem (ADR 0084). */
+        EXPLAIN_PROBLEM_TYPE("assistant/templates/explain-problem-type.md"),
+        PROBLEM_TYPE_EXAMPLE("assistant/templates/problem-type-example.md"),
+        PROBLEM_TYPE_FIX("assistant/templates/problem-type-fix.md"),
         INTERPRET_VERIFICATION("assistant/templates/interpret-verification.md");
 
         private final String resource;
@@ -59,14 +64,33 @@ public class PromptLibrary {
         return version;
     }
 
-    public String system(long projectId, String language, Long pinnedProblemId) {
-        String pinned = pinnedProblemId == null ? ""
+    /** @param type the card of the kind of problem the conversation is about, or null */
+    public String system(long projectId, String language, Long pinnedProblemId, ProblemTypeCard type) {
+        String pinned = type != null ? about(type) : pinnedProblemId == null ? ""
                 : "- This conversation is about problem " + pinnedProblemId + " of this project. \"This problem\" "
                         + "means problem " + pinnedProblemId + "; get_problem without an id reads it.";
         return system.replace("{{projectId}}", Long.toString(projectId))
                 .replace("{{language}}", LanguageDetector.RUSSIAN.equals(language) ? "Russian" : "English")
                 .replace("{{pinnedProblem}}", pinned)
                 .strip();
+    }
+
+    private static String about(ProblemTypeCard type) {
+        String example = type.fixCode() == null ? "" : " For example: " + type.fixCode().replaceAll("\\s+", " ");
+        return String.join("\n",
+                "- This conversation is about one kind of problem in general, " + type.name() + " (" + type.type()
+                        + "), as the page \"Problem types\" describes it, not about a problem found in the project. "
+                        + "\"This problem\" means this kind. Answer from this description and your knowledge of it; "
+                        + "call a tool only when the user asks about their project.",
+                "  - What it is: " + type.description(),
+                "  - Found when: " + type.foundWhen(),
+                "  - Typical fix: " + type.fix() + example,
+                "  - How the platform checks the fix: " + type.fixCheck());
+    }
+
+    /** @param problemType name of the kind of problem of the conversation, or null */
+    public String template(Template template, String problemType) {
+        return templates.get(template).replace("{{problemType}}", problemType).strip().replace('\n', ' ');
     }
 
     public String template(Template template, Long problemId, Long suggestionId, Long verificationId) {

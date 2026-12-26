@@ -4,6 +4,7 @@
     "id" : "ca3a028a-bc37-4f68-ab5a-1327204c2df6",
     "projectId" : 1,
     "problemId" : 1,
+    "problemType" : null,
     "createdAt" : "2026-12-03T15:11:06.713158656Z",
     "expiresAt" : "2026-12-04T15:11:07.100837049Z",
     "messages" : [ {
@@ -18,7 +19,7 @@
     }, {
       "id" : "b46c0081-072b-4b1b-afac-63b0405c7c37",
       "role" : "ASSISTANT",
-      "text" : "Scripted test answer (no language model): read get_problem; first result has 926 characters.",
+      "text" : "Scripted test answer (no language model): read get_problem; first result has 938 characters.",
       "createdAt" : "2026-12-03T15:11:06.890292242Z",
       "language" : "EN",
       "label" : "Generated, not tested",

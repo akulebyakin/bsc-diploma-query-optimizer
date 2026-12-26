@@ -31,7 +31,7 @@ export function ResponseChart({
   width,
   height,
 }: {
-  data: Pick<EndpointAnalytics, 'from' | 'to' | 'stepSeconds' | 'series'>;
+  data: Pick<EndpointAnalytics, 'startAt' | 'endAt' | 'stepSeconds' | 'series'>;
   label: string;
   width: number;
   height: number;
@@ -53,8 +53,8 @@ export function ResponseChart({
   const database = points.map((p) => `${x(p)} ${y(p.means.database)}`);
   const [left, right] = [points[0]?.x ?? 0, points[points.length - 1]?.x ?? 1].map((v) => v * width);
   const response = points.map((p) => `${x(p)} ${y(total(p))}`);
-  const from = new Date(data.from);
-  const long = Date.parse(data.to) - from.getTime() >= DAY_MS;
+  const from = new Date(data.startAt);
+  const long = Date.parse(data.endAt) - from.getTime() >= DAY_MS;
 
   return (
     <div className={styles.chart}>
@@ -83,8 +83,8 @@ export function ResponseChart({
               const start = before ? ((before.x + p.x) / 2) * width : 0;
               const end = after ? ((p.x + after.x) / 2) * width : width;
               return (
-                <rect key={p.point.at} x={start} width={end - start} height={height} fill="transparent">
-                  <title>{`${formatDateTime(p.point.at)}: ${ms(p.means.response ?? p.means.database)}\n${splitText(p.means)}`}</title>
+                <rect key={p.point.startAt} x={start} width={end - start} height={height} fill="transparent">
+                  <title>{`${formatDateTime(p.point.startAt)}: ${ms(p.means.response ?? p.means.database)}\n${splitText(p.means)}`}</title>
                 </rect>
               );
             })}

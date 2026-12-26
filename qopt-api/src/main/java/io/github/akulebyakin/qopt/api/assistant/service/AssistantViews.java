@@ -3,6 +3,8 @@ package io.github.akulebyakin.qopt.api.assistant.service;
 import java.time.Instant;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.commons.reference.ProblemType;
+
 /** What the assistant's operations return, independent of the web DTOs and of the Redis records. */
 public final class AssistantViews {
 
@@ -29,8 +31,8 @@ public final class AssistantViews {
             Sources sources, String feedback, boolean containsSql, boolean changesData, String template) {
     }
 
-    public record Conversation(String id, long projectId, Long problemId, Instant createdAt, Instant expiresAt,
-            List<Message> messages) {
+    public record Conversation(String id, long projectId, Long problemId, ProblemType problemType,
+            Instant createdAt, Instant expiresAt, List<Message> messages) {
 
         public Conversation {
             messages = List.copyOf(messages);
