@@ -47,8 +47,8 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 | A01 | `EAGER_FETCH` | an EAGER association (explicit, or the JPA default of `@ManyToOne`/`@OneToOne`) that caused a load in the trace: a join from the owner, or a read right after it (ADR 0074) | M, T | `FetchType.LAZY`, then `JOIN FETCH`/`@EntityGraph`/`@BatchSize` where needed | no | **implemented** (ADR 0064) | [16], [17] |
 | C18 | `TRANSACTION_PER_STATEMENT` | many short transactions in one request (autocommit) | needs transaction events | `@Transactional` around the unit of work | no | collector change | UNVERIFIED (no primary source opened yet) |
 
-Out of scope (CONTEXT.md): locking and deadlocks, other databases, cross-service traces, automatic application of a
-fix. Schema-design anti-patterns of SQLCheck ([7], e.g. "God table", "Multi-valued attribute") are not runtime checks
+Out of scope (CONTEXT.md): locking and deadlocks, other databases, cross-service traces, applying a fix without a
+person. Schema-design anti-patterns of SQLCheck ([7], e.g. "God table", "Multi-valued attribute") are not runtime checks
 and are left to code review.
 
 ### Why these and not others

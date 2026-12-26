@@ -120,7 +120,7 @@ flowchart LR
 | 4. Run the tests | as usual |
 | 5. Analyse now | `scripts/local/qopt-local.sh analyse` (else automatic, 30 s after the previous analysis) |
 | 6. Results | http://localhost:8088 or `scripts/local/qopt-local.sh report [--csv]` |
-| 7. Fix with an AI agent | `scripts/local/qopt-local.sh mcp`: prints `claude mcp add ...` with a local agent key ([agents](agents/README.md)) |
+| 7. Fix with an AI agent | `scripts/local/qopt-local.sh mcp`: prints `claude mcp add ...` with a local agent key; then choose fixes in Fix plan ([agents](agents/README.md#fix-plan)) |
 | Check the chain | `scripts/local/qopt-local.sh selftest`: example test compose ([`scripts/local/example`](../scripts/local/example/compose.yml)) → N+1 and full scan in the report |
 | Stop | `scripts/local/qopt-local.sh down` (`-v` deletes the data) |
 

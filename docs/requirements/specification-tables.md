@@ -50,7 +50,7 @@ Tables of the business analysis that the thesis document cites by link.
 | E2 | Detect inefficient queries | PR2; BG2; KPI1 | US2.1 M, US2.2 M, US2.3 S, US2.4 S |
 | E3 | Recommend optimizations | PR3; BG3; KPI2, KPI3 | US3.1 M, US3.2 M, US3.3 S, US3.4 S |
 | E4 | Verify by replay | PR3, PR4; BG3, BG4; KPI2, KPI3 | US4.1 M, US4.2 M, US4.3 S, US4.4 C |
-| E5 | Explore and report | PR1, PR4; BG1, BG4; KPI2, KPI3, KPI4 | US5.1 M, US5.2 M, US5.3 S, US5.4 C, US5.5 W |
+| E5 | Explore and report | PR1, PR4; BG1, BG4; KPI2, KPI3, KPI4 | US5.1 M, US5.2 M, US5.3 S, US5.4 C, US5.5 C |
 | E6 | Live metrics | PR1; BG1; KPI4 | US6.1 S |
 | E7 | Administration | Supporting (NFR4, NFR5) | US7.1 M, US7.2 S |
 

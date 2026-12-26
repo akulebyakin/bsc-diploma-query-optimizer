@@ -4,9 +4,9 @@ import java.util.Arrays;
 import java.util.List;
 
 import io.github.akulebyakin.qopt.api.error.FieldErrorCode;
-import io.github.akulebyakin.qopt.api.project.service.ConnectionState;
 import io.github.akulebyakin.qopt.api.fixplan.service.PullRequestFailure;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.PullRequest;
+import io.github.akulebyakin.qopt.api.project.service.ConnectionState;
 import io.github.akulebyakin.qopt.api.verification.web.dto.RunSavingInfo;
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.reference.ProblemStatus;

@@ -57,7 +57,7 @@ export function RepositoryPage() {
         ) : data.repository ? (
           <Connected projectId={projectId} repository={data} name={data.repository} canManage={canManage} />
         ) : !canManage ? (
-          <Card title="GitHub repository">
+          <Card title="GitHub repository (beta)">
             <p>{PR.ASK_OWNER}</p>
           </Card>
         ) : data.canBeConnected ? (
@@ -87,7 +87,7 @@ function Connect({ projectId }: { projectId: number }) {
   };
 
   return (
-    <Card title="GitHub repository" info={PR.ABOUT}>
+    <Card title="GitHub repository (beta)" info={PR.ABOUT}>
       <form
         className={styles.form}
         noValidate
@@ -156,7 +156,7 @@ function Connected({
   const github = `https://github.com/${name}`;
   return (
     <>
-      <Card title="GitHub repository" info={PR.ABOUT}>
+      <Card title="GitHub repository (beta)" info={PR.ABOUT}>
         <div className={styles.connected}>
           <p>
             <a href={github} target="_blank" rel="noreferrer">

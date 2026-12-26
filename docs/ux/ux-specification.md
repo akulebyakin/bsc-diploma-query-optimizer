@@ -46,7 +46,7 @@ The platform finds inefficient SQL in Spring Boot and Hibernate applications (N+
 | Scope rule | Effect on the interface |
 |---|---|
 | Verification covers read queries (`SELECT`) | data-changing suggestions are shown but cannot be verified (SCR-06, I-06) |
-| The platform never touches the production database (US5.5 Won't) | said where users could worry (SCR-07, SCR-08) |
+| The platform never touches the production database (ADR 0003, 0092) | said where users could worry (SCR-07, SCR-08) |
 | AI assistant (US3.4) is optional, off by default | off: nothing shown; on: its text is labelled "Generated, not tested" |
 | Query values are hidden in the application (US1.4) | shown as `?`, explained when the first data arrive (SCR-04) |
 
@@ -350,6 +350,8 @@ all states; the others are drawn in their filled and empty states.
 | SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
 | SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
 | SCR-18 | Problem types | Problem types (sidebar, under the project sections; on a phone from Problems) | Any, also without sign-in; counts and assistant: signed in | - | ADR 0084 | - |
+| SCR-19 | Fix plan | Fix plan (sidebar, after Problems); "Add to plan" on SCR-06 | Signed in; change: Developer, Tech lead, DBA; accept: Tech lead | - | US5.5, ADR 0091 | - |
+| SCR-20 | Project settings > GitHub | Project settings; "Connect GitHub" on SCR-19 | All; connect: owner of the project, Administrator | - | US5.5, ADR 0092 | - |
 
 Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
 tablets, bottom tab bar on phones, D23), the project switcher and the account menu; page header with breadcrumbs, title (one `h1`) and the main action on the right.
@@ -654,6 +656,8 @@ Dialogs:
 | SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); with background work also Work (Requests, Activities, Jobs, Listeners, Async, Other) and the share of named queries (ADR 0086); tiles Average response with its database share over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, total SQL time, marks "New" and "SQL 2.4× longer", links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place. Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](mockups/live-page/README.md) |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
 | SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
+| SCR-19 Fix plan ([mockup](mockups/fix-plan/README.md)) | Four steps with who does each; one card with the next step: "Test N fixes", "Accept N fixes", "Change the code" (Pull request, Claude Code, By hand), waiting for new requests; the fixes with number and state; queries per request before and after | E-10 |
+| SCR-20 GitHub | Not connected: Repository (V-18, V-19), Token (V-20, V-21), "Connect" (S-10), link to create a token; connected: repository, base branch, "Disconnect" (C-07); without the workflow: its file and links to add it | - |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
 **Figma frames**
@@ -687,6 +691,10 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-15 | SCR-13 Temporary password | At least 7 characters, a Latin letter and a symbol | "Use at least 7 characters with a Latin letter and a symbol." |
 | V-16 | SCR-12 server folder | File is still in the folder | "{name} is no longer in the server folder." |
 | V-17 | SCR-17 E-mail | An active account has it | "No active account has this e-mail address. The person must sign up first." |
+| V-18 | SCR-20 Repository | Format owner/name | "Enter the repository in the format owner/name." |
+| V-19 | SCR-20 Repository | GitHub knows it | "GitHub does not find this repository, or the token is not for it." |
+| V-20 | SCR-20 Token | Not empty | "Enter the token." |
+| V-21 | SCR-20 Token | GitHub accepts it | "GitHub refuses this token. It needs write access to Actions, Contents and Pull requests." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
 
@@ -748,6 +756,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | S-07 | SCR-17 toast | "Member removed." |
 | S-08 | SCR-12 | "Copy added. Suggestions can be verified now." |
 | S-09 | SCR-12, screen readers | "Copy deleted." |
+| S-10 | SCR-20 toast | "Repository connected." |
 | E-01 | SCR-02 | "No projects yet. Register a project to connect your first application." + "Register project" |
 | E-03 | SCR-05 | "No queries collected yet. Connect your application to start." + "Open connection steps" |
 | E-04 | SCR-05 | "No problems match these filters." + "Clear filters" |
@@ -756,12 +765,14 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | E-07 | SCR-11 | "No verifications yet. Start one from a suggestion." + "Go to suggestions" |
 | E-08 | SCR-12 | "No database copy" + "Ask an administrator or a DBA to upload one."; who may add one sees the drop zone instead |
 | E-09 | SCR-17 | "No members yet." |
+| E-10 | SCR-19 | "The plan is empty. Add fixes from a problem." |
 | C-01 | SCR-03 | "Close without copying the key? You will need to create a new key, and the application will need the new one." "Go back" / "Close anyway" |
 | C-02 | SCR-04 | "Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings." "Create new key" (danger) / "Cancel" |
 | C-03 | SCR-08 | "Cancel this verification? Measurements made so far are discarded." "Cancel verification" (danger) / "Keep running" |
 | C-04 | SCR-09 | "Reopen the decision? The suggestion returns to Tested (or Not tested) and can be decided again. The history keeps the old decision." "Reopen" / "Cancel" |
 | C-05 | SCR-13 | "Deactivate this user? They cannot sign in, and their history is kept." "Deactivate" (danger) / "Cancel" |
 | C-06 | SCR-17 | "Remove {name}? They no longer see this project." "Remove" (danger) / "Cancel" |
+| C-07 | SCR-20 | "Disconnect the repository? Its token is deleted here. Open pull requests stay in GitHub." "Disconnect" (danger) / "Cancel" |
 
 ## 6. Visual style and component library
 
