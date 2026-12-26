@@ -18,6 +18,7 @@ import type {
   CurrentUser,
   Profile,
   ProfileUpdate,
+  AddPlannedFixRequest,
   CodeChangedRequest,
   DecisionRequest,
   FixPlan,
@@ -330,21 +331,25 @@ function toFixPlan(projectId: number): FixPlan {
   const fixes = db.fixPlan
     .filter((x) => x.projectId === projectId)
     .flatMap((item): PlannedFix[] => {
-      const s = toSuggestion(item.suggestionId);
-      if (!s) return [];
-      const p = db.problems.find((x) => x.id === s.problemId);
+      const s = item.suggestionId === null ? undefined : toSuggestion(item.suggestionId);
+      const p = db.problems.find((x) => x.id === item.problemId);
+      if (!p || (item.suggestionId !== null && !s)) return [];
       const step = stepOf(s, item.codeChangedAt);
-      const calls = p?.nPlusOne?.repeated ?? 1;
+      const calls = p.nPlusOne?.repeated ?? 1;
       const before = { requests: 40, queriesPerRequest: calls + 3, problemQueriesPerRequest: calls };
-      const time = { before: s.beforeMedianMs ?? 9.6, after: s.afterMedianMs ?? 1.2 };
+      const time = { before: s?.beforeMedianMs ?? 9.6, after: s?.afterMedianMs ?? 1.2 };
       return [
         {
-          suggestion: toSummary(s),
+          id: item.id,
+          problemId: p.id,
+          problemTitle: p.title,
+          title: s?.title ?? p.title,
+          suggestion: s ? toSummary(s) : null,
           step,
-          change: s.change,
-          endpoint: p?.endpoint ?? null,
-          placeInCode: p?.placeInCode ?? null,
-          runningVerificationId: s.runningVerificationId ?? null,
+          change: s?.change ?? p.facts?.find((f) => f.name === 'advice')?.value ?? 'No ready change',
+          endpoint: p.endpoint,
+          placeInCode: p.placeInCode ?? null,
+          runningVerificationId: s?.runningVerificationId ?? null,
           addedAt: item.addedAt,
           codeChangedAt: item.codeChangedAt,
           before: { ...before, problemQueryMs: time.before },
@@ -367,14 +372,15 @@ function toFixPlan(projectId: number): FixPlan {
     instructions: ready.length
       ? [
           'Apply these Query Optimizer (qopt) fixes to this project and run its tests.',
-          ...ready.map((f) => `\n## Fix ${f.suggestion.id}: ${f.suggestion.title}\n- Change: ${f.change}`),
+          ...ready.map((f) => `\n## Fix ${f.id}: ${f.title}\n- Change: ${f.change}`),
         ].join('\n')
       : null,
   };
 }
 
-function stepOf(s: Suggestion, codeChangedAt: string | null): PlannedFix['step'] {
+function stepOf(s: Suggestion | undefined, codeChangedAt: string | null): PlannedFix['step'] {
   if (codeChangedAt) return Date.now() - Date.parse(codeChangedAt) > 4000 ? 'DONE' : 'CHECK_LIVE';
+  if (!s) return 'CANNOT_TEST';
   if (s.runningVerificationId) return 'TESTING';
   if (s.status === 'ACCEPTED') return 'CHANGE_CODE';
   if (s.status === 'REJECTED') return 'REJECTED';
@@ -1102,27 +1108,34 @@ export const handlers = [
     if (next) for (let i = 0; i < 12; i += 1) advance(next);
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
-  http.put(api('/projects/:projectId/fix-plan/:suggestionId'), async ({ params }) => {
+  http.post(api('/projects/:projectId/fix-plan/fixes'), async ({ params, request }) => {
     await latency();
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
     if (g.error) return g.error;
     const projectId = Number(params.projectId);
-    const suggestionId = Number(params.suggestionId);
-    if (
-      !openProject(g.user, params.projectId) ||
-      !db.suggestions.some((s) => s.id === suggestionId && s.projectId === projectId)
-    )
-      return problem(404, { code: 'NOT_FOUND' });
-    if (!db.fixPlan.some((x) => x.suggestionId === suggestionId))
-      db.fixPlan.push({ projectId, suggestionId, addedAt: new Date().toISOString(), codeChangedAt: null });
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    const { suggestionId = null, problemId = null } = (await request.json()) as AddPlannedFixRequest;
+    if ((suggestionId === null) === (problemId === null)) return problem(422, { code: 'VALIDATION_FAILED' });
+    const s = db.suggestions.find((x) => x.id === suggestionId && x.projectId === projectId);
+    const p = db.problems.find((x) => x.id === (s?.problemId ?? problemId) && x.projectId === projectId);
+    if (!p || (suggestionId !== null && !s)) return problem(404, { code: 'NOT_FOUND' });
+    if (!db.fixPlan.some((x) => x.suggestionId === suggestionId && x.problemId === p.id))
+      db.fixPlan.push({
+        id: Math.max(0, ...db.fixPlan.map((x) => x.id)) + 1,
+        projectId,
+        problemId: p.id,
+        suggestionId,
+        addedAt: new Date().toISOString(),
+        codeChangedAt: null,
+      });
     return HttpResponse.json(toFixPlan(projectId));
   }),
-  http.delete(api('/projects/:projectId/fix-plan/:suggestionId'), async ({ params }) => {
+  http.delete(api('/projects/:projectId/fix-plan/fixes/:fixId'), async ({ params }) => {
     await latency();
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
-    db.fixPlan = db.fixPlan.filter((x) => x.suggestionId !== Number(params.suggestionId));
+    db.fixPlan = db.fixPlan.filter((x) => x.id !== Number(params.fixId));
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
   http.post(api('/projects/:projectId/fix-plan/code-changed'), async ({ params, request }) => {
@@ -1130,14 +1143,13 @@ export const handlers = [
     const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
-    const { suggestionIds } = (await request.json()) as CodeChangedRequest;
+    const { fixIds } = (await request.json()) as CodeChangedRequest;
     const ready = toFixPlan(Number(params.projectId))
-      .fixes.filter((f) => f.suggestion.status === 'ACCEPTED' || f.step === 'CANNOT_TEST')
-      .map((f) => f.suggestion.id);
-    if (!suggestionIds.length || suggestionIds.some((id) => !ready.includes(id)))
+      .fixes.filter((f) => f.suggestion?.status === 'ACCEPTED' || f.step === 'CANNOT_TEST')
+      .map((f) => f.id);
+    if (!fixIds.length || fixIds.some((id) => !ready.includes(id)))
       return problem(422, { code: 'VALIDATION_FAILED' });
-    for (const x of db.fixPlan)
-      if (suggestionIds.includes(x.suggestionId)) x.codeChangedAt = new Date().toISOString();
+    for (const x of db.fixPlan) if (fixIds.includes(x.id)) x.codeChangedAt = new Date().toISOString();
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
 

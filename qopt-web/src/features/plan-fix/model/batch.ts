@@ -6,6 +6,7 @@ import {
   type PlannedFix,
   type StartVerificationRequest,
   type Suggestion,
+  type SuggestionSummary,
   type Verification,
   type VerificationOptions,
 } from '@/shared/api';
@@ -17,9 +18,15 @@ export interface FixFailure {
   reason: string;
 }
 
+/** Only a fix with a suggestion waits for a test or a decision (ADR 0091). */
+function suggestionOf(fix: PlannedFix): SuggestionSummary {
+  if (!fix.suggestion) throw new Error('There is no suggestion to test.');
+  return fix.suggestion;
+}
+
 /** Starts a test with the values the form SCR-07 proposes: newest copy, first period with requests. */
 async function startTest(fix: PlannedFix): Promise<void> {
-  const path = `/suggestions/${fix.suggestion.id}`;
+  const path = `/suggestions/${suggestionOf(fix).id}`;
   const options = await api.get<VerificationOptions>(`${path}/verification-options`);
   const snapshot = options.snapshots[0];
   const workload = options.workloads.find((w) => w.requests > 0);
@@ -34,8 +41,8 @@ async function startTest(fix: PlannedFix): Promise<void> {
 }
 
 function accept(fix: PlannedFix): Promise<Suggestion> {
-  const body: DecisionRequest = { decision: 'ACCEPT', expectedStatus: fix.suggestion.status };
-  return api.post<Suggestion>(`/suggestions/${fix.suggestion.id}/decision`, body);
+  const body: DecisionRequest = { decision: 'ACCEPT', expectedStatus: suggestionOf(fix).status };
+  return api.post<Suggestion>(`/suggestions/${suggestionOf(fix).id}/decision`, body);
 }
 
 function reasonOf(error: unknown): string {
@@ -65,7 +72,7 @@ async function each(fixes: readonly PlannedFix[], action: (fix: PlannedFix) => P
     try {
       await action(fix);
     } catch (error) {
-      failures.push({ title: fix.suggestion.title, reason: reasonOf(error) });
+      failures.push({ title: fix.title, reason: reasonOf(error) });
     }
   }
   return failures;

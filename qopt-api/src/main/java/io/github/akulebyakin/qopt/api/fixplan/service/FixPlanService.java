@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -26,12 +27,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The fix plan of a project (ADR 0091): one list, shared by its members, of the suggestions chosen for the next change
- * of the code. Testing and deciding stay the operations of a suggestion; the plan reads their results, adds the change
+ * The fix plan of a project (ADR 0091): one list, shared by its members, of the fixes chosen for the next change of
+ * the code. Testing and deciding stay the operations of a suggestion; the plan reads their results, adds the change
  * of the code and measures the endpoint in the requests that came after it.
  */
 @Service
 public class FixPlanService {
+
+    static final String NO_ADVICE = "No ready change: work it out from the query and the place in the code.";
 
     private final FixPlanRows rows;
     private final SuggestionService suggestions;
@@ -57,41 +60,56 @@ public class FixPlanService {
      *                      duplicate merged into another one (ADR 0034)
      */
     @Transactional
-    public FixPlanView add(long projectId, long suggestionId) {
+    public FixPlanView addSuggestion(long projectId, long suggestionId) {
         SuggestionDetails details = suggestions.ofProject(projectId, List.of(suggestionId)).stream().findFirst()
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND,
                         "suggestion " + suggestionId + " does not exist in project " + projectId));
         if (details.summary().mergedIntoId() != null) {
             throw SuggestionService.merged(suggestionId, details.summary().mergedIntoId());
         }
-        rows.add(projectId, suggestionId, currentUser.id().orElse(null));
+        rows.add(projectId, details.summary().problemId(), suggestionId, currentUser.id().orElse(null));
         return read(projectId);
     }
 
-    /** Removes a suggestion; its tests and its decision stay. */
+    /**
+     * Adds a problem with its advice alone; one that is in the plan stays as it is.
+     *
+     * @throws ApiException {@code NOT_FOUND} for a problem of another project
+     */
     @Transactional
-    public FixPlanView remove(long projectId, long suggestionId) {
-        rows.remove(projectId, suggestionId);
+    public FixPlanView addProblem(long projectId, long problemId) {
+        if (!rows.isProblemOf(projectId, problemId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND,
+                    "problem " + problemId + " does not exist in project " + projectId);
+        }
+        rows.add(projectId, problemId, null, currentUser.id().orElse(null));
+        return read(projectId);
+    }
+
+    /** Removes a fix; the tests and the decision of its suggestion stay. */
+    @Transactional
+    public FixPlanView remove(long projectId, long fixId) {
+        rows.remove(projectId, fixId);
         return read(projectId);
     }
 
     /**
      * Records that the code was changed; the live check starts again for a fix that was changed before.
      *
-     * @throws ApiException {@code VALIDATION_FAILED} when a suggestion is not in the plan, or neither accepted nor
-     *                      impossible to test; then none is recorded
+     * @throws ApiException {@code VALIDATION_FAILED} when a fix is not in the plan, or neither accepted nor impossible
+     *                      to test; then none is recorded
      */
     @Transactional
-    public FixPlanView codeChanged(long projectId, Set<Long> suggestionIds) {
-        Set<Long> refused = new TreeSet<>(suggestionIds);
+    public FixPlanView codeChanged(long projectId, Set<Long> fixIds) {
+        Set<Long> refused = new TreeSet<>(fixIds);
         read(projectId).fixes().stream()
                 .filter(f -> mayGoIntoCode(f.suggestion()))
                 .forEach(f -> refused.remove(f.id()));
-        if (!refused.isEmpty() || suggestionIds.isEmpty()) {
+        if (!refused.isEmpty() || fixIds.isEmpty()) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED,
                     "not a fix of the plan that may go into the code: " + refused);
         }
-        rows.codeChanged(projectId, suggestionIds, currentUser.id().orElse(null), clock.instant());
+        rows.codeChanged(projectId, fixIds, currentUser.id().orElse(null), clock.instant());
         return read(projectId);
     }
 
@@ -101,12 +119,12 @@ public class FixPlanService {
             return new FixPlanView(List.of(), null);
         }
         Map<Long, SuggestionDetails> details = suggestions
-                .ofProject(projectId, planned.stream().map(FixPlanRow::suggestionId).toList()).stream()
-                .collect(Collectors.toMap(s -> s.summary().id(), Function.identity()));
+                .ofProject(projectId, planned.stream().map(FixPlanRow::suggestionId).filter(Objects::nonNull).toList())
+                .stream().collect(Collectors.toMap(d -> d.summary().id(), Function.identity()));
         List<PlannedFix> fixes = new ArrayList<>();
         for (FixPlanRow row : planned) {
             SuggestionDetails suggestion = details.get(row.suggestionId());
-            if (suggestion != null) {
+            if (suggestion != null || row.suggestionId() == null) {
                 fixes.add(fix(row, suggestion));
             }
         }
@@ -114,8 +132,14 @@ public class FixPlanService {
                 .filter(f -> f.step() == FixStep.CHANGE_CODE || f.step() == FixStep.CANNOT_TEST).toList()));
     }
 
-    /** An accepted fix, or one of a statement that changes data: no test can run, so only the live check shows it. */
+    /**
+     * An accepted fix, or one that no test can measure, so only the live check shows it: of a statement that changes
+     * data, or advice without a suggestion.
+     */
     private static boolean mayGoIntoCode(SuggestionDetails suggestion) {
+        if (suggestion == null) {
+            return true;
+        }
         RecommendationStatus status = suggestion.summary().status();
         return status == RecommendationStatus.ACCEPTED
                 || suggestion.changesData() && status == RecommendationStatus.UNVERIFIED;
@@ -127,18 +151,27 @@ public class FixPlanService {
         Instant since = !changed ? null : row.restartedAt() == null ? row.codeChangedAt() : row.restartedAt();
         EndpointLoad after = since != null && measurable
                 ? rows.since(row.endpointId(), row.fingerprintId(), since) : EndpointLoad.NONE;
-        LiveCheck live = LiveCheck.of(suggestion.summary().kind(), row.before(), since, after);
-        return new PlannedFix(suggestion, step(suggestion, changed, measurable, live), row.endpoint(),
+        LiveCheck live = LiveCheck.of(suggestion == null ? null : suggestion.summary().kind(), row.before(), since,
+                after);
+        String problemTitle = ProblemTexts.title(row.type(), row.statement(),
+                new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject()));
+        return new PlannedFix(row.id(), row.problemId(), problemTitle,
+                suggestion == null ? problemTitle : suggestion.summary().title(), suggestion,
+                suggestion != null ? suggestion.change() : row.advice() != null ? row.advice() : NO_ADVICE,
+                step(suggestion, changed, measurable, live), row.endpoint(),
                 ProblemTexts.placeInCode(row.className(), row.methodName()), row.lineNumber(), row.statement(),
-                row.addedAt(), changed ? row.codeChangedAt() : null, live);
+                row.advice(), row.addedAt(), changed ? row.codeChangedAt() : null, live);
     }
 
     static FixStep step(SuggestionDetails suggestion, boolean changed, boolean measurable, LiveCheck live) {
-        RecommendationStatus status = suggestion.summary().status();
-        VerdictCode verdict = suggestion.summary().verdict();
         if (changed) {
             return !measurable || live.result() == LiveCheck.Result.WORKS ? FixStep.DONE : FixStep.CHECK_LIVE;
         }
+        if (suggestion == null) {
+            return FixStep.CANNOT_TEST;
+        }
+        RecommendationStatus status = suggestion.summary().status();
+        VerdictCode verdict = suggestion.summary().verdict();
         if (suggestion.runningVerificationId() != null) {
             return FixStep.TESTING;
         }

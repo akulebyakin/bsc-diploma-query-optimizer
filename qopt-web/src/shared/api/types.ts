@@ -44,6 +44,7 @@ export type FixPlan = S['FixPlan'];
 export type PlannedFix = S['PlannedFix'];
 export type FixStep = S['FixStep'];
 export type EndpointLoad = S['EndpointLoad'];
+export type AddPlannedFixRequest = S['AddPlannedFixRequest'];
 export type CodeChangedRequest = S['CodeChangedRequest'];
 export type DecisionRequest = S['DecisionRequest'];
 export type VerificationOptions = S['VerificationOptions'];

@@ -22,7 +22,7 @@ export function FixPlanPage() {
   const skeleton = useDelayedFlag(plan.isPending);
   const fixes = useMemo(() => plan.data?.fixes ?? [], [plan.data]);
   const steps = useMemo(() => planSteps(fixes), [fixes]);
-  const problems = new Set(fixes.flatMap((f) => f.suggestion.problemIds)).size;
+  const problems = new Set(fixes.flatMap((f) => f.suggestion?.problemIds ?? [f.problemId])).size;
 
   return (
     <>
@@ -55,7 +55,7 @@ export function FixPlanPage() {
           <div className={styles.columns}>
             <ul className={styles.fixes} aria-label="Fixes">
               {fixes.map((fix) => (
-                <FixRow key={fix.suggestion.id} projectId={projectId} fix={fix} />
+                <FixRow key={fix.id} projectId={projectId} fix={fix} />
               ))}
             </ul>
             <EndpointCard fixes={fixes} />

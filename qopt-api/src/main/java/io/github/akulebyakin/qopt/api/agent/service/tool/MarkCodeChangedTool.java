@@ -31,8 +31,8 @@ public class MarkCodeChangedTool implements AgentTool {
                         + "measures the next requests of the restarted application. Only for fixes you really applied.",
                 """
                 {"type":"object","properties":{
-                  "suggestionIds":{"type":"array","items":{"type":"integer","minimum":1},"minItems":1,"maxItems":100}
-                },"required":["suggestionIds"],"additionalProperties":false}""");
+                  "fixIds":{"type":"array","items":{"type":"integer","minimum":1},"minItems":1,"maxItems":100}
+                },"required":["fixIds"],"additionalProperties":false}""");
     }
 
     @Override
@@ -43,14 +43,14 @@ public class MarkCodeChangedTool implements AgentTool {
     @Override
     public ToolResult run(JsonNode arguments, AgentPrincipal caller) {
         Set<Long> ids = new LinkedHashSet<>();
-        for (JsonNode id : arguments.path("suggestionIds")) {
+        for (JsonNode id : arguments.path("fixIds")) {
             if (!id.isIntegralNumber() || id.asLong() <= 0) {
-                return ToolResult.error("suggestionIds must be positive integers");
+                return ToolResult.error("fixIds must be positive integers");
             }
             ids.add(id.asLong());
         }
         if (ids.isEmpty() || ids.size() > MAX_FIXES) {
-            return ToolResult.error("argument suggestionIds (1 to " + MAX_FIXES + " ids) is required");
+            return ToolResult.error("argument fixIds (1 to " + MAX_FIXES + " ids) is required");
         }
         return GetFixPlanTool.result(plan.codeChanged(caller.projectId(), ids));
     }

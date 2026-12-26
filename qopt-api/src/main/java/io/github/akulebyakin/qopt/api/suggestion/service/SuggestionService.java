@@ -9,6 +9,7 @@ import java.util.Map;
 
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemTexts;
+import io.github.akulebyakin.qopt.api.problem.service.SuggestionTitles;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.FinishedVerification;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.HistoryRow;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.LinkedProblem;
@@ -170,7 +171,7 @@ public class SuggestionService {
         String problemTitle = ProblemTexts.title(overview.getProblemType(), row.problemSql(),
                 new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject()));
         return new SuggestionItem(overview.getRecommendationId(), overview.getProblemId(), problemTitle,
-                overview.getKind(), overview.getStatus(), overview.getSummary(),
+                overview.getKind(), overview.getStatus(), SuggestionTitles.of(overview.getSummary()),
                 finished == null ? null : finished.verdict(),
                 finished == null || finished.ratio() <= 0 ? null : 1 / finished.ratio(),
                 finished == null ? null : millis(finished.beforeMedianNs()),

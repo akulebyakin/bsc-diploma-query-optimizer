@@ -834,8 +834,10 @@ Indexes (besides primary key and unique constraints):
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
-| `recommendation_id` | bigint | yes | PK, FK → recommendation(id) |  |  | The planned suggestion |
+| `id` | bigint | yes | PK | `identity` |  | Surrogate primary key (identity) |
 | `project_id` | bigint | yes | FK → project(id) |  |  | Project of the suggestion |
+| `problem_id` | bigint | yes | FK → problem(id) |  |  | Problem |
+| `recommendation_id` | bigint |  | FK → recommendation(id), UQ |  |  | The planned suggestion |
 | `added_at` | timestamp with time zone | yes |  | `now()` |  | When it was added to the plan |
 | `added_by_user_id` | bigint |  | FK → user_account(id) |  |  | User who added it; NULL if removed |
 | `before_requests` | bigint | yes |  | `0` | `((before_requests >= 0))` | Requests of the problem's endpoint in the 24 hours of traffic before it was added |
@@ -850,6 +852,8 @@ Table constraints:
 - `fix_plan_item_code_changed_ck`: `CHECK (((code_changed_at IS NOT NULL) OR (code_changed_by_user_id IS NULL)))`
 
 Indexes (besides primary key and unique constraints):
+- `UNIQUE INDEX fix_plan_item_advice_uq ON fix_plan_item USING btree (problem_id) WHERE (recommendation_id IS NULL)`
+- `INDEX fix_plan_item_problem_idx ON fix_plan_item USING btree (problem_id)`
 - `INDEX fix_plan_item_project_idx ON fix_plan_item USING btree (project_id, added_at)`
 
 ### assistant_answer

@@ -777,8 +777,10 @@ COMMENT ON COLUMN endpoint_hourly.duration_bucket IS 'duration_bucket(duration_n
 
 -- Fix plan of a project (V41, ADR 0091)
 CREATE TABLE fix_plan_item (
-    recommendation_id       bigint      PRIMARY KEY REFERENCES recommendation (id) ON DELETE CASCADE,
+    id                      bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id              bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    problem_id              bigint      NOT NULL REFERENCES problem (id) ON DELETE CASCADE,
+    recommendation_id       bigint      UNIQUE REFERENCES recommendation (id) ON DELETE CASCADE,
     added_at                timestamptz NOT NULL DEFAULT now(),
     added_by_user_id        bigint      REFERENCES user_account (id) ON DELETE SET NULL,
     before_requests         bigint      NOT NULL DEFAULT 0 CHECK (before_requests >= 0),
@@ -789,11 +791,15 @@ CREATE TABLE fix_plan_item (
     code_changed_by_user_id bigint      REFERENCES user_account (id) ON DELETE SET NULL,
     CONSTRAINT fix_plan_item_code_changed_ck CHECK (code_changed_at IS NOT NULL OR code_changed_by_user_id IS NULL)
 );
+CREATE UNIQUE INDEX fix_plan_item_advice_uq ON fix_plan_item (problem_id) WHERE recommendation_id IS NULL;
+CREATE INDEX fix_plan_item_problem_idx ON fix_plan_item (problem_id);
 CREATE INDEX fix_plan_item_project_idx ON fix_plan_item (project_id, added_at);
 COMMENT ON TABLE fix_plan_item IS
-    'Suggestions chosen for the next change of the code, one plan per project (ADR 0091)';
+    'Fixes chosen for the next change of the code, one plan per project (ADR 0091)';
+COMMENT ON COLUMN fix_plan_item.problem_id IS 'Problem it fixes; the primary problem of the suggestion if it has one';
+COMMENT ON COLUMN fix_plan_item.recommendation_id IS 'Suggestion; NULL when the problem has only advice, so no test';
 COMMENT ON COLUMN fix_plan_item.before_requests IS
-    'Requests of the problem''s endpoint in the 24 hours of traffic before the suggestion was added';
+    'Requests of the problem''s endpoint in the 24 hours of traffic before the fix was added';
 COMMENT ON COLUMN fix_plan_item.before_statements IS 'All statements of these requests; a batch counts once';
 COMMENT ON COLUMN fix_plan_item.before_executions IS 'Executions of the problem''s statement in these requests';
 COMMENT ON COLUMN fix_plan_item.before_duration_ns IS 'Database time of the problem''s statement in these requests';

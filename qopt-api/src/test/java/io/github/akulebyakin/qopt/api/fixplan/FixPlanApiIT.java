@@ -7,7 +7,6 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,7 +48,7 @@ class FixPlanApiIT extends AbstractApiIT {
     void aFixGoesFromTheTestToTheLiveCheck() throws Exception {
         plan().andExpect(jsonPath("$.fixes", hasSize(0))).andExpect(jsonPath("$.instructions").value(nullValue()));
 
-        send(put(PLAN + "/{id}", project.id(), fix)).andExpect(status().isOk())
+        add(fix).andExpect(status().isOk())
                 .andExpect(jsonPath("$.fixes[0].suggestion.id").value(fix))
                 .andExpect(jsonPath("$.fixes[0].step").value("TEST"))
                 .andExpect(jsonPath("$.fixes[0].change").value("@BatchSize(size = 20) on Pet.visits"))
@@ -57,7 +56,7 @@ class FixPlanApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fixes[0].before.queriesPerRequest").value(4.0))
                 .andExpect(jsonPath("$.fixes[0].before.problemQueriesPerRequest").value(3.0))
                 .andExpect(jsonPath("$.fixes[0].after").value(nullValue()));
-        send(put(PLAN + "/{id}", project.id(), fix)).andExpect(jsonPath("$.fixes", hasSize(1)));
+        add(fix).andExpect(jsonPath("$.fixes", hasSize(1)));
 
         FIXTURES.finishedVerification(project, fix, "IMPROVES", 0.25);
         plan().andExpect(jsonPath("$.fixes[0].step").value("ACCEPT"));
@@ -65,9 +64,9 @@ class FixPlanApiIT extends AbstractApiIT {
 
         accept();
         plan().andExpect(jsonPath("$.fixes[0].step").value("CHANGE_CODE"))
-                .andExpect(jsonPath("$.instructions").value(containsString("## Fix " + fix + ": Load visits in batches")))
+                .andExpect(jsonPath("$.instructions").value(containsString("## Fix " + fixId(fix) + ": Load visits in batches")))
                 .andExpect(jsonPath("$.instructions").value(containsString("+CREATE INDEX visits_pet_id_idx")))
-                .andExpect(jsonPath("$.instructions").value(containsString("suggestionIds [" + fix + "]")));
+                .andExpect(jsonPath("$.instructions").value(containsString("fixIds [" + fixId(fix) + "]")));
 
         codeChanged(fix).andExpect(status().isOk())
                 .andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"))
@@ -89,7 +88,7 @@ class FixPlanApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.fixes[0].before.queriesPerRequest").value(4.0))
                 .andExpect(jsonPath("$.fixes[0].after.queriesPerRequest").value(2.0));
 
-        send(delete(PLAN + "/{id}", project.id(), fix)).andExpect(jsonPath("$.fixes", hasSize(0)));
+        send(delete(PLAN + "/fixes/{id}", project.id(), fixId(fix))).andExpect(jsonPath("$.fixes", hasSize(0)));
     }
 
     @Test
@@ -100,7 +99,7 @@ class FixPlanApiIT extends AbstractApiIT {
         FIXTURES.finishedVerification(project, tested, "NEUTRAL", 1.0);
         FIXTURES.queuedVerification(project, queued);
         for (long id : new long[] {write, tested, queued}) {
-            send(put(PLAN + "/{id}", project.id(), id)).andExpect(status().isOk());
+            add(id).andExpect(status().isOk());
         }
         plan().andExpect(jsonPath("$.fixes[*].step").value(contains("CANNOT_TEST", "NO_EFFECT", "TESTING")))
                 .andExpect(jsonPath("$.instructions").value(containsString("Tested: no, the query changes data")));
@@ -108,14 +107,34 @@ class FixPlanApiIT extends AbstractApiIT {
     }
 
     @Test
+    void aProblemWithAdviceOnlyGoesIntoTheCodeWithoutATest() throws Exception {
+        String body = "{\"problemId\":" + problem + "}";
+        add(body).andExpect(status().isOk()).andExpect(jsonPath("$.fixes[0].step").value("CANNOT_TEST"))
+                .andExpect(jsonPath("$.fixes[0].problemId").value(problem))
+                .andExpect(jsonPath("$.fixes[0].suggestion").value(nullValue()))
+                .andExpect(jsonPath("$.fixes[0].title").value("Same query repeated: visits"))
+                .andExpect(jsonPath("$.instructions").value(containsString("a copy of the database cannot show it")));
+        add(body).andExpect(jsonPath("$.fixes", hasSize(1)));
+        long planned = FIXTURES.jdbc().queryForObject("SELECT id FROM fix_plan_item WHERE problem_id = ?", Long.class,
+                problem);
+        send(post(PLAN + "/code-changed", project.id()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fixIds\":[" + planned + "]}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"));
+        requestAfter("1 second", false, true);
+        plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"));
+    }
+
+    @Test
     void onlySuggestionsOfTheProjectCanBePlanned() throws Exception {
         Project other = FIXTURES.project("DONE");
         long foreign = FIXTURES.indexSuggestion(other, FIXTURES.problem(other, "FULL_SCAN", "select 1", 1, 0.1), "Index");
-        send(put(PLAN + "/{id}", project.id(), foreign)).andExpect(status().isNotFound());
-        send(put(PLAN + "/{id}", project.id(), Long.MAX_VALUE)).andExpect(status().isNotFound());
+        add(foreign).andExpect(status().isNotFound());
+        add(Long.MAX_VALUE).andExpect(status().isNotFound());
+        add("{\"problemId\":" + Long.MAX_VALUE + "}").andExpect(status().isNotFound());
+        add("{}").andExpect(status().isUnprocessableContent());
         codeChanged(fix).andExpect(status().isUnprocessableContent());
         send(post(PLAN + "/code-changed", project.id()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"suggestionIds\":[]}")).andExpect(status().isUnprocessableContent());
+                .content("{\"fixIds\":[]}")).andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -123,8 +142,9 @@ class FixPlanApiIT extends AbstractApiIT {
         long admin = FIXTURES.user("Ada Admin", "ADMINISTRATOR");
         mvc.perform(get(PLAN, project.id()).with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR)))
                 .andExpect(status().isOk());
-        mvc.perform(put(PLAN + "/{id}", project.id(), fix).with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR))
-                .with(SignedIn.csrfToken())).andExpect(status().isForbidden());
+        mvc.perform(post(PLAN + "/fixes", project.id()).with(SignedIn.as(admin, PlatformRole.ADMINISTRATOR))
+                .with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"suggestionId\":" + fix + "}")).andExpect(status().isForbidden());
     }
 
     private void accept() throws Exception {
@@ -138,9 +158,23 @@ class FixPlanApiIT extends AbstractApiIT {
         return send(get(PLAN, project.id())).andExpect(status().isOk());
     }
 
+    private ResultActions add(long suggestionId) throws Exception {
+        return add("{\"suggestionId\":" + suggestionId + "}");
+    }
+
+    private ResultActions add(String body) throws Exception {
+        return send(post(PLAN + "/fixes", project.id()).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    /** Id of the planned suggestion; 0 when it is not in the plan. */
+    private long fixId(long suggestionId) {
+        return FIXTURES.jdbc().queryForObject("SELECT coalesce(max(id), 0) FROM fix_plan_item WHERE recommendation_id = ?",
+                Long.class, suggestionId);
+    }
+
     private ResultActions codeChanged(long id) throws Exception {
         return send(post(PLAN + "/code-changed", project.id()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"suggestionIds\":[" + id + "]}"));
+                .content("{\"fixIds\":[" + fixId(id) + "]}"));
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request) throws Exception {

@@ -33,7 +33,7 @@ export const fixCount = (n: number) => count(n, 'fix', 'fixes');
 export function effect(fix: PlannedFix): { before: string; after: string | null; unit: string } | null {
   const { before, after } = fix;
   if (!before) return null;
-  if (fix.suggestion.kind === 'CREATE_INDEX') {
+  if (fix.suggestion?.kind === 'CREATE_INDEX') {
     if (before.problemQueryMs == null) return null;
     return {
       before: round(before.problemQueryMs),

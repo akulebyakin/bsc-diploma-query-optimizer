@@ -221,22 +221,30 @@ class ApiExamplesIT extends AbstractApiIT {
                 + petclinic);
         long tested = suggestion("Batch fetching for Pet.visits");
         capture("addPlannedFix", "200", "200-added", "One fix is planned; the load of its endpoint is stored",
-                put(plan + "/" + tested).with(asDeveloper()).with(SignedIn.csrfToken()));
+                post(plan + "/fixes").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(request("addPlannedFix", "request-suggestion",
+                                "A suggestion", Map.of("suggestionId", tested))));
         capture("removePlannedFix", "200", "200-removed", "The plan is empty",
-                delete(plan + "/" + tested).with(asDeveloper()).with(SignedIn.csrfToken()));
-        mvc.perform(put(plan + "/" + accepted).with(asDeveloper()).with(SignedIn.csrfToken()));
+                delete(plan + "/fixes/" + plannedFix(tested)).with(asDeveloper()).with(SignedIn.csrfToken()));
+        mvc.perform(post(plan + "/fixes").with(asDeveloper()).with(SignedIn.csrfToken())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"suggestionId\":" + accepted + "}"));
         capture("getFixPlan", "200", "200-one-accepted", "An accepted fix waits for the change of the code",
                 get(plan).with(asDeveloper()));
         db.update("UPDATE recommendation SET merged_into_id = ? WHERE id = ?", accepted, tested);
         capture("addPlannedFix", "409", "409-merged", "A duplicate index suggestion merged into another one (ADR 0034)",
-                put(plan + "/" + tested).with(asDeveloper()).with(SignedIn.csrfToken()));
+                post(plan + "/fixes").with(asDeveloper()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"suggestionId\":" + tested + "}"));
         db.update("UPDATE recommendation SET merged_into_id = NULL WHERE id = ?", tested);
         String changed = request("markCodeChanged", "request-changed", "The fix is in the code",
-                Map.of("suggestionIds", List.of(accepted)));
+                Map.of("fixIds", List.of(plannedFix(accepted))));
         capture("markCodeChanged", "200", "200-changed", "The fix waits for new requests",
                 post(plan + "/code-changed").with(asDeveloper()).with(SignedIn.csrfToken())
                         .contentType(MediaType.APPLICATION_JSON).content(changed));
-        mvc.perform(delete(plan + "/" + accepted).with(asDeveloper()).with(SignedIn.csrfToken()));
+        mvc.perform(delete(plan + "/fixes/" + plannedFix(accepted)).with(asDeveloper()).with(SignedIn.csrfToken()));
+    }
+
+    private long plannedFix(long suggestionId) {
+        return id(db, "SELECT id FROM fix_plan_item WHERE recommendation_id = " + suggestionId);
     }
 
     @Test

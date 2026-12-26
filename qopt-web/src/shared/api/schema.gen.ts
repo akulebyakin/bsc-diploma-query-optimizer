@@ -506,7 +506,7 @@ export interface paths {
         };
         /**
          * Get the fix plan
-         * @description The suggestions the team chose for the next change of the code, oldest first (SCR-19, ADR 0091). `step` tells what
+         * @description The fixes the team chose for the next change of the code, oldest first (SCR-19, ADR 0091). `step` tells what
          *     is left to do for each: test it (`startVerification`), accept it (`decide`), change the code
          *     (`markCodeChanged`) or wait for new requests.
          */
@@ -519,29 +519,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects/{projectId}/fix-plan/{suggestionId}": {
+    "/projects/{projectId}/fix-plan/fixes": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
-                /** @description Id of the suggestion */
-                suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
         };
         get?: never;
+        put?: never;
         /**
-         * Add a suggestion to the plan
-         * @description Stores the load of its endpoint at this moment for the comparison after the change of the code. Adding it again
+         * Add a fix to the plan
+         * @description A suggestion, or a problem that has only advice; exactly one of the two, otherwise 422 `VALIDATION_FAILED`.
+         *     Stores the load of its endpoint at this moment for the comparison after the change of the code. Adding it again
          *     changes nothing.
          */
-        put: operations["addPlannedFix"];
+        post: operations["addPlannedFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/fix-plan/fixes/{fixId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the planned fix */
+                fixId: components["parameters"]["FixId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
         /**
-         * Remove a suggestion from the plan
-         * @description Its tests and its decision stay. Removing one that is not in the plan changes nothing.
+         * Remove a fix from the plan
+         * @description The tests and the decision of its suggestion stay. Removing one that is not in the plan changes nothing.
          */
         delete: operations["removePlannedFix"];
         options?: never;
@@ -564,8 +584,8 @@ export interface paths {
         /**
          * Record that fixes are in the code
          * @description The platform then compares the requests that come after it, or after the next start of the application, with the
-         *     earlier ones. A fix must be in the plan and accepted, or impossible to test because its query changes data.
-         *     Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+         *     earlier ones. A fix must be in the plan and accepted, or impossible to test: its query changes data, or it is
+         *     advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
          */
         post: operations["markCodeChanged"];
         delete?: never;
@@ -2165,10 +2185,24 @@ export interface components {
             /** @description Text for an AI agent or a person that changes the code: every fix that is ready for it, with the place, the query and the change. Null when none is */
             instructions?: string | null;
         };
-        /** @description One suggestion of the plan and what is left to do for it */
+        /** @description One fix of the plan and what is left to do for it */
         PlannedFix: {
-            /** @description The suggestion */
-            suggestion: components["schemas"]["SuggestionSummary"];
+            /**
+             * Format: int64
+             * @description Id in the plan
+             */
+            id: number;
+            /**
+             * Format: int64
+             * @description The problem; the primary one of a suggestion
+             */
+            problemId: number;
+            /** @description Title of the problem */
+            problemTitle: string;
+            /** @description Title of the suggestion, or of the problem when it has only advice */
+            title: string;
+            /** @description The suggestion; null when the problem has only advice */
+            suggestion?: components["schemas"]["SuggestionSummary"] | null;
             /** @description What is left to do */
             step: components["schemas"]["FixStep"];
             /** @description The change in one line */
@@ -2200,8 +2234,8 @@ export interface components {
             live: components["schemas"]["LiveResult"];
         };
         /**
-         * @description TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data, the code
-         *     can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
+         * @description TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data or
+         *     there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
          *     REJECTED; CHANGE_CODE = accepted; CHECK_LIVE = waits for new requests, or they show no effect; DONE
          * @enum {string}
          */
@@ -2226,10 +2260,23 @@ export interface components {
             /** @description Database time of one execution of that query, ms; null when it did not run */
             problemQueryMs?: number | null;
         };
+        /** @description A suggestion, or a problem that has only advice; exactly one of the two */
+        AddPlannedFixRequest: {
+            /**
+             * Format: int64
+             * @description Id of the suggestion
+             */
+            suggestionId?: number | null;
+            /**
+             * Format: int64
+             * @description Id of the problem
+             */
+            problemId?: number | null;
+        };
         /** @description Fixes that are in the code now */
         CodeChangedRequest: {
-            /** @description Ids of the suggestions; duplicates are ignored */
-            suggestionIds: number[];
+            /** @description Ids of the planned fixes; duplicates are ignored */
+            fixIds: number[];
         };
         /** @description Recorded requests that a verification can be based on */
         Workload: {
@@ -3153,6 +3200,8 @@ export interface components {
         ProjectId: number;
         /** @description Id of the suggestion */
         SuggestionId: number;
+        /** @description Id of the planned fix */
+        FixId: number;
         /** @description Id of the verification */
         VerificationId: number;
         /** @description Page number, from 0; the maximum keeps the offset `page * size` within 2^31-1 for every `size` */
@@ -3925,14 +3974,17 @@ export interface operations {
             path: {
                 /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
-                /** @description Id of the suggestion */
-                suggestionId: components["parameters"]["SuggestionId"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description The fix */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPlannedFixRequest"];
+            };
+        };
         responses: {
-            /** @description The plan with the suggestion */
+            /** @description The plan with the fix */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3941,6 +3993,7 @@ export interface operations {
                     "application/json": components["schemas"]["FixPlan"];
                 };
             };
+            400: components["responses"]["MalformedRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -3954,6 +4007,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };
@@ -3965,14 +4019,14 @@ export interface operations {
             path: {
                 /** @description Id of the project */
                 projectId: components["parameters"]["ProjectId"];
-                /** @description Id of the suggestion */
-                suggestionId: components["parameters"]["SuggestionId"];
+                /** @description Id of the planned fix */
+                fixId: components["parameters"]["FixId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The plan without the suggestion */
+            /** @description The plan without the fix */
             200: {
                 headers: {
                     [name: string]: unknown;

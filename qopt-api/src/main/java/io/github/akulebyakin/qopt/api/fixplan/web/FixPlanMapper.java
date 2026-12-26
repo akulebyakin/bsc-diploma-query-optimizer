@@ -18,9 +18,10 @@ final class FixPlanMapper {
     }
 
     private static PlannedFix toFix(io.github.akulebyakin.qopt.api.fixplan.service.PlannedFix fix) {
-        return new PlannedFix(SuggestionMapper.toSummary(fix.suggestion().summary()), fix.step(),
-                fix.suggestion().change(), fix.endpoint(), fix.placeInCode(),
-                fix.suggestion().runningVerificationId(), fix.addedAt(), fix.codeChangedAt(),
+        return new PlannedFix(fix.id(), fix.problemId(), fix.problemTitle(), fix.title(),
+                fix.suggestion() == null ? null : SuggestionMapper.toSummary(fix.suggestion().summary()), fix.step(),
+                fix.change(), fix.endpoint(), fix.placeInCode(),
+                fix.suggestion() == null ? null : fix.suggestion().runningVerificationId(), fix.addedAt(), fix.codeChangedAt(),
                 toLoad(fix.live().before()), toLoad(fix.live().after()), fix.live().result());
     }
 

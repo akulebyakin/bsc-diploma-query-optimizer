@@ -14,6 +14,7 @@ import io.github.akulebyakin.qopt.protocol.MappingReport.Fetch;
 import io.github.akulebyakin.qopt.protocol.MappingReport.IdGeneration;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.FingerprintGroup;
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
+import io.github.akulebyakin.qopt.worker.analysis.Recommendation;
 import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 
 import org.junit.jupiter.api.Test;
@@ -212,6 +213,23 @@ class MappingChecksTest {
         assertThat(fact(explained, "hibernate_order_inserts")).isEqualTo("not set");
         assertThat(fact(explained, "advice")).contains("GenerationType.SEQUENCE");
         endsWithAdvice(explained);
+    }
+
+    @Test
+    void theCauseKeepsTheSuggestionAndReplacesOnlyTheAdvice() {
+        Recommendation suggestion = Recommendation.batchWrite("insert into visits (id) values (?)", 15);
+        CheckFinding finding = new CheckFinding(WriteOneByOneCheck.TYPE, "POST /visits", "f",
+                "insert into visits (id) values (?)", 15, 1, 1.0, StatementRow.Location.UNKNOWN, null,
+                List.of(Fact.of("statement_kind", "Statement", "INSERT"), Fact.of("table", "Table", "visits"),
+                        Fact.of("jdbc_batch_size", "JDBC batch size", 1), Fact.of("advice", "Fix", "generic")),
+                suggestion);
+
+        CheckFinding explained = MappingCauses.explain(finding, report(false, Map.of()), List.of());
+
+        assertThat(explained.suggestion()).isSameAs(suggestion);
+        assertThat(fact(explained, "jdbc_batch_size")).isEqualTo("1");
+        assertThat(fact(explained, "advice")).contains("hibernate.jdbc.batch_size (10 to 50)");
+        assertThat(explained.facts().getLast().name()).isEqualTo("advice");
     }
 
     @Test

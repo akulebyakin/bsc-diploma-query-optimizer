@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CodeChangedRequest, type FixPlan, type FixStep } from '@/shared/api';
+import {
+  api,
+  type AddPlannedFixRequest,
+  type CodeChangedRequest,
+  type FixPlan,
+  type FixStep,
+} from '@/shared/api';
 
 export const fixPlanKey = (projectId: number) => ['fix-plan', projectId] as const;
 
@@ -28,17 +34,17 @@ function usePlanMutation<T>(projectId: number, mutationFn: (input: T) => Promise
 }
 
 export const useAddPlannedFix = (projectId: number) =>
-  usePlanMutation(projectId, (suggestionId: number) =>
-    api.put<FixPlan>(`/projects/${projectId}/fix-plan/${suggestionId}`, undefined),
+  usePlanMutation(projectId, (fix: AddPlannedFixRequest) =>
+    api.post<FixPlan>(`/projects/${projectId}/fix-plan/fixes`, fix),
   );
 
 export const useRemovePlannedFix = (projectId: number) =>
-  usePlanMutation(projectId, (suggestionId: number) =>
-    api.delete<FixPlan>(`/projects/${projectId}/fix-plan/${suggestionId}`),
+  usePlanMutation(projectId, (fixId: number) =>
+    api.delete<FixPlan>(`/projects/${projectId}/fix-plan/fixes/${fixId}`),
   );
 
 export const useMarkCodeChanged = (projectId: number) =>
-  usePlanMutation(projectId, (suggestionIds: number[]) => {
-    const body: CodeChangedRequest = { suggestionIds };
+  usePlanMutation(projectId, (fixIds: number[]) => {
+    const body: CodeChangedRequest = { fixIds };
     return api.post<FixPlan>(`/projects/${projectId}/fix-plan/code-changed`, body);
   });

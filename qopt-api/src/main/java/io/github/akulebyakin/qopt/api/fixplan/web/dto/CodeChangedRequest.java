@@ -12,5 +12,5 @@ import jakarta.validation.constraints.Size;
 public record CodeChangedRequest(
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED), minItems = 1,
                 maxItems = 100)
-        @NotNull @Size(min = 1, max = 100) List<@NotNull Long> suggestionIds) {
+        @NotNull @Size(min = 1, max = 100) List<@NotNull Long> fixIds) {
 }

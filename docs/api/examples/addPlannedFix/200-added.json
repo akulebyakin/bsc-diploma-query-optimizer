@@ -2,6 +2,10 @@
   "summary" : "One fix is planned; the load of its endpoint is stored",
   "value" : {
     "fixes" : [ {
+      "id" : 1,
+      "problemId" : 3,
+      "problemTitle" : "Same query repeated: visits",
+      "title" : "Batch fetching for Pet.visits",
       "suggestion" : {
         "id" : 1,
         "problemId" : 3,
@@ -14,7 +18,7 @@
         "beforeMedianMs" : 89.75,
         "afterMedianMs" : 71.5,
         "lastVerificationId" : 1,
-        "lastTestedAt" : "2027-01-24T01:07:52.544847Z",
+        "lastTestedAt" : "2027-01-24T02:29:22.800908Z",
         "problemIds" : [ 3 ]
       },
       "step" : "NO_EFFECT",
@@ -22,7 +26,7 @@
       "endpoint" : "GET /owners/{ownerId}",
       "placeInCode" : "OwnerController.showOwner()",
       "runningVerificationId" : null,
-      "addedAt" : "2026-12-26T00:34:27.394032Z",
+      "addedAt" : "2026-12-26T01:15:22.118658Z",
       "codeChangedAt" : null,
       "before" : {
         "requests" : 30,

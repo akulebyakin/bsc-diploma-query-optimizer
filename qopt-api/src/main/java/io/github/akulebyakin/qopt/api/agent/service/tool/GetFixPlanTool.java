@@ -12,6 +12,7 @@ import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanService;
 import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanView;
 import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck;
 import io.github.akulebyakin.qopt.api.fixplan.service.PlannedFix;
+import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
 import io.github.akulebyakin.qopt.api.security.Action;
 import tools.jackson.databind.JsonNode;
 
@@ -27,9 +28,10 @@ public class GetFixPlanTool implements AgentTool {
     @Override
     public ToolSpec spec() {
         return new ToolSpec("get_fix_plan",
-                "The fix plan: suggestions the team chose, tested on a database copy and accepted. Apply the fixes with "
-                        + "step CHANGE_CODE in the code, run the project's tests, then call mark_code_changed. Fixes "
-                        + "with another step are not ready or already in the code.",
+                "The fix plan: the fixes the team chose for the next change of the code. Apply those with step "
+                        + "CHANGE_CODE (tested on a database copy and accepted) or CANNOT_TEST (no test can show the "
+                        + "effect), run the project's tests, then call mark_code_changed with their fixIds. Fixes with "
+                        + "another step are not ready or already in the code.",
                 """
                 {"type":"object","properties":{},"additionalProperties":false}""");
     }
@@ -49,29 +51,34 @@ public class GetFixPlanTool implements AgentTool {
         List<String> refs = new ArrayList<>();
         for (PlannedFix fix : view.fixes()) {
             fixes.add(fix(fix));
-            refs.add("suggestion:" + fix.id());
+            refs.add(fix.suggestion() == null ? "problem:" + fix.problemId()
+                    : "suggestion:" + fix.suggestion().summary().id());
         }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("fixes", fixes);
-        data.put("howToChangeTheCode", view.instructions() == null ? "No accepted fix waits for a change of the code."
+        data.put("howToChangeTheCode", view.instructions() == null ? "No fix waits for a change of the code."
                 : view.instructions());
         return new ToolResult(data, refs);
     }
 
     private static Map<String, Object> fix(PlannedFix fix) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("suggestionId", fix.id());
+        SuggestionDetails suggestion = fix.suggestion();
+        m.put("fixId", fix.id());
         m.put("step", fix.step().name());
-        m.put("title", fix.suggestion().summary().title());
-        m.put("problemIds", fix.suggestion().summary().problemIds());
+        m.put("title", fix.title());
+        m.put("problemId", fix.problemId());
+        m.put("suggestionId", suggestion == null ? null : suggestion.summary().id());
         m.put("endpoint", fix.endpoint());
         m.put("placeInCode", fix.placeInCode());
         m.put("line", fix.line());
-        m.put("change", fix.suggestion().change());
-        m.put("diff", fix.suggestion().diff());
-        m.put("verdict", fix.suggestion().summary().verdict() == null ? "NOT_TESTED"
-                : fix.suggestion().summary().verdict().name());
-        m.put("speedup", fix.suggestion().summary().speedup());
+        m.put("change", fix.change());
+        if (suggestion != null) {
+            m.put("diff", suggestion.diff());
+            m.put("verdict", suggestion.summary().verdict() == null ? "NOT_TESTED"
+                    : suggestion.summary().verdict().name());
+            m.put("speedup", suggestion.summary().speedup());
+        }
         LiveCheck live = fix.live();
         if (fix.codeChangedAt() != null) {
             m.put("codeChangedAt", fix.codeChangedAt().toString());

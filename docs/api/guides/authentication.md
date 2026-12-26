@@ -145,8 +145,8 @@ The column "Guest" means no sign-in is needed. This table is generated from
 | `getSuggestion` | `GET /suggestions/{suggestionId}` | - | yes | yes | yes | yes |
 | `decide` | `POST /suggestions/{suggestionId}/decision` | - | - | yes | - | - |
 | `getFixPlan` | `GET /projects/{projectId}/fix-plan` | - | yes | yes | yes | yes |
-| `addPlannedFix` | `PUT /projects/{projectId}/fix-plan/{suggestionId}` | - | yes | yes | yes | - |
-| `removePlannedFix` | `DELETE /projects/{projectId}/fix-plan/{suggestionId}` | - | yes | yes | yes | - |
+| `addPlannedFix` | `POST /projects/{projectId}/fix-plan/fixes` | - | yes | yes | yes | - |
+| `removePlannedFix` | `DELETE /projects/{projectId}/fix-plan/fixes/{fixId}` | - | yes | yes | yes | - |
 | `markCodeChanged` | `POST /projects/{projectId}/fix-plan/code-changed` | - | yes | yes | yes | - |
 | `getVerificationOptions` | `GET /suggestions/{suggestionId}/verification-options` | - | yes | yes | yes | yes |
 | `listScenarios` | `GET /suggestions/{suggestionId}/scenarios` | - | yes | yes | yes | yes |

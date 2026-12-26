@@ -13,7 +13,9 @@ const DEVELOPER = 'developer@example.org';
 function plan(...suggestionIds: number[]) {
   for (const suggestionId of suggestionIds)
     db.fixPlan.push({
+      id: suggestionId + 1000,
       projectId: 1,
+      problemId: db.suggestions.find((s) => s.id === suggestionId)!.problemId,
       suggestionId,
       addedAt: new Date().toISOString(),
       codeChangedAt: null,
@@ -81,10 +83,10 @@ describe('FixPlanPage (SCR-19, ADR 0091)', () => {
     const code = await next('Change the code');
     expect(db.suggestions.find((s) => s.id === 201)!.status).toBe('ACCEPTED');
     expect(within(code).getByLabelText('Text for Claude Code')).toHaveTextContent(
-      'Fix 201: Load visits in batches',
+      'Fix 1201: Load visits in batches',
     );
     await user.click(within(code).getByRole('button', { name: 'Copy for Claude Code' }));
-    expect(await navigator.clipboard.readText()).toContain('Fix 201');
+    expect(await navigator.clipboard.readText()).toContain('Fix 1201');
     await user.click(within(code).getByRole('radio', { name: 'By hand' }));
     expect(within(code).getByText('@BatchSize(size = 20) on Pet.visits')).toBeInTheDocument();
     await user.click(within(code).getByRole('button', { name: 'Code is changed' }));
@@ -107,6 +109,18 @@ describe('FixPlanPage (SCR-19, ADR 0091)', () => {
     expect(within(card).getByText('Before')).toBeInTheDocument();
     expect(within(card).getByText('After')).toBeInTheDocument();
     expect(screen.getByText('Works live')).toBeInTheDocument();
+  });
+
+  it('takes a problem that has only advice straight to the code', async () => {
+    const user = userEvent.setup();
+    db.suggestions = db.suggestions.filter((s) => s.problemId !== 101);
+    renderApp('/projects/1/problems/101', { as: DEVELOPER });
+    await user.click(await screen.findByRole('button', { name: 'Add to plan: Same query repeated: visits' }));
+    await user.click(await screen.findByRole('link', { name: 'In plan: Same query repeated: visits' }));
+    await next('Change the code');
+    expect(screen.getByText('Cannot be tested')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Code is changed' }));
+    await next('Waiting for new requests');
   });
 
   it('removes a fix', async () => {

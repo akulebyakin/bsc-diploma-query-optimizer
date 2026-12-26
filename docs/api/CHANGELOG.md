@@ -29,9 +29,9 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `EndpointAnalyticsPoint`, `EndpointTimes`, `EndpointProblem`, `EndpointSuggestion`): request times per endpoint for a
   period from 5 minutes to all time, with the endpoint's problems and suggestions; `LiveIngest.requestsPerSecond`
   (ADR 0076). Additive.
-- The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix`, `removePlannedFix`
-  (`/projects/{projectId}/fix-plan`, `.../{suggestionId}`) and `markCodeChanged` (`.../code-changed`); schemas
-  `FixPlan`, `PlannedFix`, `FixStep`, `LiveResult`, `EndpointLoad`, `CodeChangedRequest`. Additive.
+- The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix` (`/projects/{projectId}/fix-plan/fixes`),
+  `removePlannedFix` (`.../{fixId}`) and `markCodeChanged` (`/projects/{projectId}/fix-plan/code-changed`); schemas
+  `FixPlan`, `PlannedFix`, `FixStep`, `LiveResult`, `EndpointLoad`, `AddPlannedFixRequest`, `CodeChangedRequest`. Additive.
 - `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the
   catalogue of everything the platform can find (ADR 0084). `CreateConversationRequest.problemType`,
   `AssistantConversation.problemType` and the templates `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and

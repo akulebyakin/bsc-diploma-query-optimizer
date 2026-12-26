@@ -789,7 +789,7 @@ paths:
       operationId: getFixPlan
       summary: Get the fix plan
       description: |
-        The suggestions the team chose for the next change of the code, oldest first (SCR-19, ADR 0091). `step` tells what
+        The fixes the team chose for the next change of the code, oldest first (SCR-19, ADR 0091). `step` tells what
         is left to do for each: test it (`startVerification`), accept it (`decide`), change the code
         (`markCodeChanged`) or wait for new requests.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
@@ -808,26 +808,34 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
-  /projects/{projectId}/fix-plan/{suggestionId}:
-    parameters:
-      - { $ref: '#/components/parameters/ProjectId' }
-      - { $ref: '#/components/parameters/SuggestionId' }
-    put:
+  /projects/{projectId}/fix-plan/fixes:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
       tags: [suggestions]
       operationId: addPlannedFix
-      summary: Add a suggestion to the plan
+      summary: Add a fix to the plan
       description: |
+        A suggestion, or a problem that has only advice; exactly one of the two, otherwise 422 `VALIDATION_FAILED`.
         Stores the load of its endpoint at this moment for the comparison after the change of the code. Adding it again
         changes nothing.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        description: The fix
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddPlannedFixRequest' }
+            examples:
+              suggestion: { $ref: ./examples/addPlannedFix/request-suggestion.json }
       responses:
         '200':
-          description: The plan with the suggestion
+          description: The plan with the fix
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FixPlan' }
               examples:
                 200-added: { $ref: ./examples/addPlannedFix/200-added.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -839,17 +847,23 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
               examples:
                 409-merged: { $ref: ./examples/addPlannedFix/409-merged.json }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/fix-plan/fixes/{fixId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - { $ref: '#/components/parameters/FixId' }
     delete:
       tags: [suggestions]
       operationId: removePlannedFix
-      summary: Remove a suggestion from the plan
-      description: Its tests and its decision stay. Removing one that is not in the plan changes nothing.
+      summary: Remove a fix from the plan
+      description: The tests and the decision of its suggestion stay. Removing one that is not in the plan changes nothing.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
       responses:
         '200':
-          description: The plan without the suggestion
+          description: The plan without the fix
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FixPlan' }
@@ -870,8 +884,8 @@ paths:
       summary: Record that fixes are in the code
       description: |
         The platform then compares the requests that come after it, or after the next start of the application, with the
-        earlier ones. A fix must be in the plan and accepted, or impossible to test because its query changes data.
-        Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
+        earlier ones. A fix must be in the plan and accepted, or impossible to test: its query changes data, or it is
+        advice. Otherwise 422 `VALIDATION_FAILED`, and none is recorded.
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
       requestBody:
         required: true
@@ -2177,6 +2191,12 @@ components:
       in: path
       required: true
       description: Id of the suggestion
+      schema: { type: integer, format: int64 }
+    FixId:
+      name: fixId
+      in: path
+      required: true
+      description: Id of the planned fix
       schema: { type: integer, format: int64 }
     VerificationId:
       name: verificationId
@@ -3487,12 +3507,26 @@ components:
             query and the change. Null when none is
     PlannedFix:
       type: object
-      description: One suggestion of the plan and what is left to do for it
-      required: [suggestion, step, change, addedAt, live]
+      description: One fix of the plan and what is left to do for it
+      required: [id, problemId, problemTitle, title, step, change, addedAt, live]
       properties:
+        id:
+          type: integer
+          format: int64
+          description: 'Id in the plan'
+        problemId:
+          type: integer
+          format: int64
+          description: 'The problem; the primary one of a suggestion'
+        problemTitle:
+          type: string
+          description: 'Title of the problem'
+        title:
+          type: string
+          description: 'Title of the suggestion, or of the problem when it has only advice'
         suggestion:
-          $ref: '#/components/schemas/SuggestionSummary'
-          description: 'The suggestion'
+          description: 'The suggestion; null when the problem has only advice'
+          oneOf: [{ $ref: '#/components/schemas/SuggestionSummary' }, { type: 'null' }]
         step:
           $ref: '#/components/schemas/FixStep'
           description: 'What is left to do'
@@ -3529,8 +3563,8 @@ components:
     FixStep:
       type: string
       description: |
-        TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data, the code
-        can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
+        TEST = not tested; TESTING = a verification is queued or running; CANNOT_TEST = the query changes data or
+        there is only advice, the code can be changed without a test; NO_EFFECT = the test showed no improvement; ACCEPT = a tech lead decides;
         REJECTED; CHANGE_CODE = accepted; CHECK_LIVE = waits for new requests, or they show no effect; DONE
       enum: [TEST, TESTING, CANNOT_TEST, NO_EFFECT, ACCEPT, REJECTED, CHANGE_CODE, CHECK_LIVE, DONE]
     LiveResult:
@@ -3557,14 +3591,26 @@ components:
         problemQueryMs:
           type: [number, 'null']
           description: 'Database time of one execution of that query, ms; null when it did not run'
+    AddPlannedFixRequest:
+      type: object
+      description: A suggestion, or a problem that has only advice; exactly one of the two
+      properties:
+        suggestionId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Id of the suggestion'
+        problemId:
+          type: [integer, 'null']
+          format: int64
+          description: 'Id of the problem'
     CodeChangedRequest:
       type: object
       description: Fixes that are in the code now
-      required: [suggestionIds]
+      required: [fixIds]
       properties:
-        suggestionIds:
+        fixIds:
           type: array
-          description: 'Ids of the suggestions; duplicates are ignored'
+          description: 'Ids of the planned fixes; duplicates are ignored'
           minItems: 1
           maxItems: 100
           items: { type: integer, format: int64 }

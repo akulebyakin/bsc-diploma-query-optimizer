@@ -93,6 +93,7 @@ export function SuggestionCard({
         <AddToPlanButton
           projectId={projectId}
           suggestionId={s.id}
+          problemId={s.problemId}
           title={s.title}
           className={styles.action}
         />

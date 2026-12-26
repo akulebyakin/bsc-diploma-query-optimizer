@@ -13,19 +13,19 @@ export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix 
   const s = fix.suggestion;
   const user = useCurrentUser();
   const remove = useRemovePlannedFix(projectId);
-  const test = fix.runningVerificationId ?? s.lastVerificationId;
+  const test = fix.runningVerificationId ?? s?.lastVerificationId;
   const numbers = effect(fix);
   return (
     <li className={styles.fix}>
       <div className={styles.fixText}>
         <Link
-          to={test ? paths.verification(projectId, test) : paths.problem(projectId, s.problemId)}
+          to={test ? paths.verification(projectId, test) : paths.problem(projectId, fix.problemId)}
           className={styles.fixTitle}
         >
-          {s.title}
+          {fix.title}
         </Link>
         <code>{fix.placeInCode ?? fix.change}</code>
-        <span className={styles.problem}>{s.problemTitle}</span>
+        {s ? <span className={styles.problem}>{fix.problemTitle}</span> : null}
       </div>
       <div className={styles.fixState}>
         {numbers ? (
@@ -38,9 +38,9 @@ export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix 
         {can(user, 'verify') ? (
           <IconButton
             icon="x"
-            label={`Remove from plan: ${s.title}`}
+            label={`Remove from plan: ${fix.title}`}
             disabled={remove.isPending}
-            onClick={() => remove.mutate(s.id)}
+            onClick={() => remove.mutate(fix.id)}
           />
         ) : null}
       </div>
@@ -52,7 +52,7 @@ function FixChip({ fix }: { fix: PlannedFix }) {
   const s = fix.suggestion;
   switch (fix.step) {
     case 'TEST':
-      return s.lastVerificationId ? (
+      return s?.lastVerificationId ? (
         <Chip label="Test failed" tone="danger" icon="circle-x" />
       ) : (
         <Chip label="Not tested yet" tone="neutral" icon="circle" />
@@ -62,7 +62,7 @@ function FixChip({ fix }: { fix: PlannedFix }) {
     case 'CANNOT_TEST':
       return <Chip label="Cannot be tested" tone="neutral" icon="circle-minus" />;
     case 'ACCEPT':
-      return s.speedup ? (
+      return s?.speedup ? (
         <Chip
           label={`${s.speedup.toFixed(s.speedup < 1.1 ? 2 : 1)}× faster`}
           tone="success"
@@ -72,7 +72,7 @@ function FixChip({ fix }: { fix: PlannedFix }) {
         <VerdictChip verdict="IMPROVES" />
       );
     case 'NO_EFFECT':
-      return s.verdict ? <VerdictChip verdict={s.verdict} /> : null;
+      return s?.verdict ? <VerdictChip verdict={s.verdict} /> : null;
     case 'CHECK_LIVE':
       return fix.live === 'NO_CHANGE' ? (
         <Chip label="No effect yet" tone="warning" icon="triangle-alert" />
@@ -88,6 +88,6 @@ function FixChip({ fix }: { fix: PlannedFix }) {
         />
       );
     default:
-      return <SuggestionStatusChip status={s.status} />;
+      return s ? <SuggestionStatusChip status={s.status} /> : null;
   }
 }

@@ -84,7 +84,7 @@ export function NextSteps({
           steps={steps}
           instructions={instructions}
           mayChange={mayChange}
-          key={change.map((f) => f.suggestion.id).join()}
+          key={change.map((f) => f.id).join()}
         />
       ) : null}
       {check.length ? <LiveStep steps={steps} /> : null}
@@ -209,7 +209,7 @@ function CodeStep({
           <Button
             variant="primary"
             loading={changed.isPending}
-            onClick={() => changed.mutate(change.map((f) => f.suggestion.id))}
+            onClick={() => changed.mutate(change.map((f) => f.id))}
           >
             Code is changed
           </Button>
@@ -239,9 +239,7 @@ function CodeStep({
           </Button>
         </div>
       ) : (
-        change.map((f) => (
-          <CodeBlock key={f.suggestion.id} code={f.change} label={f.placeInCode ?? f.suggestion.title} />
-        ))
+        change.map((f) => <CodeBlock key={f.id} code={f.change} label={f.placeInCode ?? f.title} />)
       )}
     </Step>
   );

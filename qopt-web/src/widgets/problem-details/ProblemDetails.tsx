@@ -1,3 +1,4 @@
+import { AddToPlanButton } from '@/features/plan-fix';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
@@ -44,12 +45,18 @@ export function ProblemDetails({
   // Sections are one level below the title, cards two (no skipped levels, WCAG 1.3.1).
   const level = headingLevel === 1 ? 2 : 3;
   const advice = factText(p, 'advice');
+  const addAdvice = (
+    <span>
+      <AddToPlanButton projectId={projectId} problemId={p.id} title={p.title} />
+    </span>
+  );
   // A chatty request is fixed query by query: its fixes stand in the rows of "Where they come from".
   const fixes =
     p.type === 'CHATTY_REQUEST' && p.suggestions.length === 0 ? (
       p.topQueries.some((q) => q.problem ?? q.suggestion) || !advice ? null : (
         <Section title="How to fix it" level={level}>
           <p>{advice}</p>
+          {addAdvice}
         </Section>
       )
     ) : (
@@ -64,7 +71,10 @@ export function ProblemDetails({
       >
         {advice ? <p>{advice}</p> : null}
         {p.suggestions.length === 0 ? (
-          <Banner tone="info">{I.I05(p.noSuggestionReason ?? 'no rule matches this query')}</Banner>
+          <>
+            <Banner tone="info">{I.I05(p.noSuggestionReason ?? 'no rule matches this query')}</Banner>
+            {addAdvice}
+          </>
         ) : (
           p.suggestions.map((s) => (
             <SuggestionCard

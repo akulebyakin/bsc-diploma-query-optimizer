@@ -3,15 +3,18 @@ import { can, useCurrentUser } from '@/entities/session';
 import { paths } from '@/shared/config/routes';
 import { Button, ButtonLink } from '@/shared/ui';
 
-/** "Add to plan" of one fix; once it is in, a link to the plan (ADR 0091). */
+/** "Add to plan" of a suggestion, or of a problem that has only advice; once it is in, a link to the plan (ADR 0091). */
 export function AddToPlanButton({
   projectId,
   suggestionId,
+  problemId,
   title,
   className,
 }: {
   projectId: number;
-  suggestionId: number;
+  /** Left out for the advice of the problem. */
+  suggestionId?: number;
+  problemId: number;
   title: string;
   className?: string;
 }) {
@@ -19,7 +22,12 @@ export function AddToPlanButton({
   const plan = useFixPlan(projectId);
   const add = useAddPlannedFix(projectId);
   if (!plan.data) return null;
-  if (plan.data.fixes.some((f) => f.suggestion.id === suggestionId))
+  const planned = plan.data.fixes.some((f) =>
+    suggestionId === undefined
+      ? !f.suggestion && f.problemId === problemId
+      : f.suggestion?.id === suggestionId,
+  );
+  if (planned)
     return (
       <ButtonLink
         className={className}
@@ -37,7 +45,7 @@ export function AddToPlanButton({
       variant="primary"
       icon="list-checks"
       loading={add.isPending}
-      onClick={() => add.mutate(suggestionId)}
+      onClick={() => add.mutate(suggestionId === undefined ? { problemId } : { suggestionId })}
       aria-label={`Add to plan: ${title}`}
     >
       Add to plan

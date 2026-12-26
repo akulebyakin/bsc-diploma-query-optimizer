@@ -30,8 +30,11 @@ function fresh() {
     uploads: [] as (SnapshotUpload & { projectId: number })[],
     /** Fix plan (ADR 0091), oldest first. */
     fixPlan: [] as {
+      id: number;
       projectId: number;
-      suggestionId: number;
+      problemId: number;
+      /** null: the advice of the problem, without a suggestion. */
+      suggestionId: number | null;
       addedAt: string;
       codeChangedAt: string | null;
     }[],

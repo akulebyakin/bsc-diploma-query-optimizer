@@ -11,6 +11,10 @@ const load = (queries: number, repeated: number, ms: number | null = 1): Endpoin
 
 function fix(step: FixStep, more: Partial<PlannedFix> = {}, kind: SuggestionKind = 'N_PLUS_ONE_FIX') {
   return {
+    id: 1,
+    problemId: 1,
+    problemTitle: 'p',
+    title: 't',
     suggestion: {
       id: 1,
       problemId: 1,
