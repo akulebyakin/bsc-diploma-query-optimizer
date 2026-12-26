@@ -67,7 +67,7 @@ public class AnalysisRepository {
     /** Restricts {@link #STATEMENTS} or {@code statement_event} to an {@link AnalysisWindow}; parameters: w.args(). */
     private static final String WINDOW =
             " AND (?::timestamptz IS NULL OR started_at >= ? OR request_id = ANY (?::text[]))";
-    /** Newest runs of rare background work that an analysis adds, per name (ADR 0084). */
+    /** Newest runs of rare background work that an analysis adds, per name (ADR 0086). */
     private static final int RARE_RUNS = 20;
     /** Rare background work is analysed until its newest run is this much older than the window. */
     private static final Duration RARE_LIMIT = Duration.ofDays(30);
@@ -132,7 +132,7 @@ public class AnalysisRepository {
 
     /**
      * The statements to analyse: those from {@code window} before the newest recorded one on (ADR 0036), and for
-     * background work that did not run since then its last runs, so that a weekly job is analysed as well (ADR 0084).
+     * background work that did not run since then its last runs, so that a weekly job is analysed as well (ADR 0086).
      * All statements for a zero window or a project without statements.
      */
     public AnalysisWindow window(long projectId, Duration window) {

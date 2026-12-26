@@ -21,7 +21,7 @@ record RequestRow(String requestId, String endpoint, long startedAtEpochMillis, 
     /**
      * The requests and background runs of a batch, one per request id: as reported, or summed up from the statements
      * (without a total time) for a collector before ADR 0076 and for work of an unknown kind, whose end the collector
-     * does not see (ADR 0084).
+     * does not see (ADR 0086).
      */
     static Collection<RequestRow> of(EventBatch batch) {
         Map<String, RequestRow> rows = new LinkedHashMap<>();

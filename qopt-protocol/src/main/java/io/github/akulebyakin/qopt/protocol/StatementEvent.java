@@ -16,7 +16,7 @@ import java.util.Objects;
  * @param batchSize            number of parameter sets for a JDBC batch, 1 otherwise
  * @param success              false if the JDBC call threw
  * @param rowsRead             result rows the application read; null if there is no result set, if it was still open when
- *                             the event was sent, or from a collector that does not count them (ADR 0084)
+ *                             the event was sent, or from a collector that does not count them (ADR 0086)
  */
 public record StatementEvent(
         String requestId,

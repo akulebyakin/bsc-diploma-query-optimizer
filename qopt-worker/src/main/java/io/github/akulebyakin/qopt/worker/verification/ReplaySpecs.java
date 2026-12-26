@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * shapes of the recommendation's statement (bind values are never recorded, NFR4). The shapes are the combination
  * that the most recorded executions had, the newest on a tie: one atypical last request (an empty search, a NULL, a
  * leading wildcard) no longer decides what is measured or refused (defect E2E-3). Only executions of the chosen
- * period before the start count (ADR 0084). For an N+1 fix it also reads the
+ * period before the start count (ADR 0086). For an N+1 fix it also reads the
  * parent statement and the fix (ADR 0035), and the stored scenario version the job runs, if any (ADR 0042).
  */
 @Repository

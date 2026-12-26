@@ -13,7 +13,7 @@ import net.ttddyy.dsproxy.proxy.ProxyLogicSupport;
 import net.ttddyy.dsproxy.proxy.ResultSetProxyLogic;
 
 /**
- * Counts the rows that the application reads from one {@link ResultSet} (ADR 0084). It passes every call on, and only
+ * Counts the rows that the application reads from one {@link ResultSet} (ADR 0086). It passes every call on, and only
  * looks at the answer of {@code next()}, never at a value of a row (NFR4).
  *
  * <p>The application reads the rows after the statement has returned, so the event waits in the queue with its

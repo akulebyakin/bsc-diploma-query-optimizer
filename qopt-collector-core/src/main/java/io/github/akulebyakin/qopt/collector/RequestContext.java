@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
- * Per-thread holder of the current HTTP request or run of background work (ADR 0084): a random id, the endpoint or
+ * Per-thread holder of the current HTTP request or run of background work (ADR 0086): a random id, the endpoint or
  * name of the work, and the sampling decision.
  *
  * <p>The web integration of a starter calls {@link #begin} when a request enters, {@link #setRoutePattern} once the
@@ -50,7 +50,7 @@ public final class RequestContext {
     }
 
     /**
-     * Starts a run of background work on the current thread, e.g. {@code JOB InvoiceJob.sendPending} (ADR 0084).
+     * Starts a run of background work on the current thread, e.g. {@code JOB InvoiceJob.sendPending} (ADR 0086).
      * A run inside a request or another run belongs to that one.
      *
      * @return true if the run was started; only that caller may end it

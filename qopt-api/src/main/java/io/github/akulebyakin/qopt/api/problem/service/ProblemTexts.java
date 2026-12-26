@@ -46,7 +46,7 @@ public final class ProblemTexts {
      * @param scannedTable table of the full-scan evidence, else null
      * @param scanFilter   filter of the full-scan evidence as the plan shows it, else null
      * @param subject      association, collection, index or table of the facts of a catalog check, else null
-     * @param endpoint     endpoint or background work the problem was found in (ADR 0084), or null
+     * @param endpoint     endpoint or background work the problem was found in (ADR 0086), or null
      */
     public record Evidence(String scannedTable, String scanFilter, String subject, String endpoint) {
     }

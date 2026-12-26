@@ -307,7 +307,7 @@ function SourceSelect({
   );
 }
 
-/** Kind of work next to the source: requests or one kind of background work (ADR 0084). */
+/** Kind of work next to the source: requests or one kind of background work (ADR 0086). */
 function KindSelect({ kind, onChange }: { kind: WorkKind; onChange: (kind: WorkKind) => void }) {
   return <FilterSelect label="Work" value={kind} options={KINDS} onChange={(k) => onChange(k as WorkKind)} />;
 }

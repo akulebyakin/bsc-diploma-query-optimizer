@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** Runs of background work (ADR 0084): names, ids, nesting, sampling and the report of a finished run. */
+/** Runs of background work (ADR 0086): names, ids, nesting, sampling and the report of a finished run. */
 class BackgroundRunsTest {
 
     private final List<String> sent = new CopyOnWriteArrayList<>();

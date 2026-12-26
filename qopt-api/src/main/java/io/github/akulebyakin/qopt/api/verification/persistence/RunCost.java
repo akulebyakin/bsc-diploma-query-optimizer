@@ -1,7 +1,7 @@
 package io.github.akulebyakin.qopt.api.verification.persistence;
 
 /**
- * What one request or background run spends in a statement (ADR 0084).
+ * What one request or background run spends in a statement (ADR 0086).
  *
  * @param endpoint    name of the endpoint or the background work
  * @param runs        recorded requests or runs that sent the statement

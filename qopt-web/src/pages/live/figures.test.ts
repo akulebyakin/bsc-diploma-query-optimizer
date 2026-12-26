@@ -43,7 +43,7 @@ describe('figures of the Live page (ADR 0076)', () => {
     ]);
   });
 
-  it('knows how many queries ran in work with a name (ADR 0084)', () => {
+  it('knows how many queries ran in work with a name (ADR 0086)', () => {
     const other = endpoint({ name: 'OTHER Report.run', kind: 'OTHER', requests: 5, queriesPerRequest: 2 });
     expect(namedShare([])).toBeNull();
     expect(namedShare([fast, other])).toBe(0.75);

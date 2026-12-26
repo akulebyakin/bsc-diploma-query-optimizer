@@ -79,7 +79,7 @@ final class StatementListener implements QueryExecutionListener {
             String requestId = request == null ? null : request.requestId;
             String endpoint = request == null ? null : request.endpoint;
             if (request == null && location != null && execInfo.getConnectionId() != null) {
-                // neither a request nor a named run: one use of a connection is the run (ADR 0084)
+                // neither a request nor a named run: one use of a connection is the run (ADR 0086)
                 requestId = START_ID + "-" + execInfo.getConnectionId();
                 if (!BackgroundRuns.sampled(requestId.hashCode(), backgroundSampleRate)) {
                     return;

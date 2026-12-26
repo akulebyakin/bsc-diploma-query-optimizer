@@ -62,7 +62,7 @@ public class EndpointTimeReads {
              ORDER BY x.step
             """;
 
-    /** Database time per run of the last day against the week before, and whether the endpoint is new (ADR 0084). */
+    /** Database time per run of the last day against the week before, and whether the endpoint is new (ADR 0086). */
     private static final String HISTORY = """
             SELECT en.name,
                    coalesce(sum(h.requests) FILTER (WHERE h.hour >= :day), 0) AS requests,

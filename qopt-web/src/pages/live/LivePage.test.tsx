@@ -146,7 +146,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     );
   });
 
-  it('filters background work by its kind and marks what is new or got slower (ADR 0084)', async () => {
+  it('filters background work by its kind and marks what is new or got slower (ADR 0086)', async () => {
     const user = userEvent.setup();
     renderApp('/projects/2/live', { as });
     await table();

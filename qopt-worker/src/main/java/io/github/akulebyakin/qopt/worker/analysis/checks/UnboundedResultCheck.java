@@ -14,7 +14,7 @@ import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 /**
  * C08 {@code UNBOUNDED_RESULT} ({@code docs/checks/README.md}): a SELECT without {@code LIMIT}, {@code OFFSET} or
  * {@code FETCH} with at least {@code minRows} result rows: the most rows that one execution read, where the collector
- * counted them (ADR 0084), else the estimate of the generic plan, which does not know the parameter values. It also
+ * counted them (ADR 0086), else the estimate of the generic plan, which does not know the parameter values. It also
  * catches a collection fetch that Hibernate paginates in memory (the SQL then has no {@code LIMIT},
  * HHH000104/HHH90003004).
  */

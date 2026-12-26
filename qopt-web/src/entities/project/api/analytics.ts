@@ -7,7 +7,7 @@ export const analyticsPeriods = ['5m', '1h', '24h', '7d', 'all'] as const;
 export type AnalyticsPeriod = (typeof analyticsPeriods)[number];
 export type AnalyticsSource = 'ALL' | 'APPLICATION' | 'TESTS';
 export const workKinds = ['ALL', 'HTTP', 'ACTIVITY', 'JOB', 'LISTENER', 'ASYNC', 'OTHER'] as const;
-/** Kind of work: requests, and background work by what starts it (ADR 0084). */
+/** Kind of work: requests, and background work by what starts it (ADR 0086). */
 export type WorkKind = (typeof workKinds)[number];
 
 export interface AnalyticsFilter {

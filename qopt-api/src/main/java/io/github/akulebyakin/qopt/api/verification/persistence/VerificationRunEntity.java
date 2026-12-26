@@ -110,7 +110,7 @@ public class VerificationRunEntity {
     @Column(name = "scenario_version_id", updatable = false)
     private Long scenarioVersionId;
 
-    /** Code of the period whose recorded executions are replayed (V38, ADR 0084); null for older jobs. */
+    /** Code of the period whose recorded executions are replayed (V38, ADR 0086); null for older jobs. */
     @Column(name = "workload_period", length = 3, updatable = false)
     private String workloadPeriod;
 

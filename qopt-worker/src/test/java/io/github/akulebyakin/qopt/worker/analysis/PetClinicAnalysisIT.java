@@ -237,7 +237,7 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
 
     @Test
     void theLastRunsOfARareJobAreAnalysedAlthoughTheyAreOlderThanTheWindow() {
-        // ADR 0084: a weekly job never runs within the 24 h of the window
+        // ADR 0086: a weekly job never runs within the 24 h of the window
         long projectId = fixtures.project("rare-job");
         long now = 1793567999000L;
         long lastWeek = now - Duration.ofDays(6).toMillis();

@@ -630,7 +630,7 @@ export interface paths {
          *     (422 `NO_WORKLOAD`); `scenarioVersionId`, when given, is a stored version of this suggestion (422 `FORMAT`)
          *     that still passes the scenario rules (422 `INVALID_SCENARIO`); no other job of the suggestion is queued or
          *     running (409 `VERIFICATION_RUNNING`). The replay uses the parameter shapes recorded in the chosen
-         *     period (ADR 0084). With a scenario version, the measured runs, warm-up runs, seeds
+         *     period (ADR 0086). With a scenario version, the measured runs, warm-up runs, seeds
          *     and latency come from the version and `repetitions` is not used (ADR 0042).
          */
         post: operations["startVerification"];
@@ -1464,7 +1464,7 @@ export interface components {
         };
         /** @description Request times and findings of one endpoint */
         EndpointTimes: {
-            /** @description HTTP method and route template, e.g. `GET /owners/{ownerId}`, or kind and name of background work, e.g. `JOB InvoiceJob.sendPending`; a request is then one run (ADR 0084) */
+            /** @description HTTP method and route template, e.g. `GET /owners/{ownerId}`, or kind and name of background work, e.g. `JOB InvoiceJob.sendPending`; a request is then one run (ADR 0086) */
             name: string;
             /**
              * @description Kind of work; OTHER = SQL outside a request and outside known background work
@@ -1896,7 +1896,7 @@ export interface components {
             id: string;
             /** @description Display text, e.g. "Recorded executions of the query, last 24 hours" */
             label: string;
-            /** @description Recorded executions of the statement in the period, in requests and background runs (ADR 0084) */
+            /** @description Recorded executions of the statement in the period, in requests and background runs (ADR 0086) */
             requests: number;
         };
         /** @description Values for the Verify form */
@@ -2132,7 +2132,7 @@ export interface components {
             verification: components["schemas"]["Verification"];
             /** @description The suggestion; `diff` and `expectedEffect` are null here, verdict fields are those of its latest test */
             suggestion: components["schemas"]["Suggestion"];
-            /** @description The replayed period, e.g. "Recorded executions of the query, last 7 days"; null for results before ADR 0084 */
+            /** @description The replayed period, e.g. "Recorded executions of the query, last 7 days"; null for results before ADR 0086 */
             workload?: string | null;
             /** @description File name of the database copy used, without `.dump` */
             snapshotName: string;
@@ -2220,7 +2220,7 @@ export interface components {
             /** @description Estimated time one recorded request or run saves; null when the change does not improve the statement, for an N+1 fix and without recorded times */
             saving?: components["schemas"]["RunSaving"] | null;
         };
-        /** @description Estimate for the endpoint or background work that spends the most time in the statement: its recorded time in the statement per run, shortened by the measured ratio (ADR 0084) */
+        /** @description Estimate for the endpoint or background work that spends the most time in the statement: its recorded time in the statement per run, shortened by the measured ratio (ADR 0086) */
         RunSaving: {
             /** @description Endpoint or background work, e.g. `JOB InvoiceJob.sendPending` */
             endpoint: string;
@@ -3127,7 +3127,7 @@ export interface operations {
                 period?: "5m" | "1h" | "24h" | "7d" | "all";
                 /** @description What the application ran for; ALL turns the filter off */
                 source?: "ALL" | "APPLICATION" | "TESTS";
-                /** @description Kind of work (ADR 0084); ALL turns the filter off */
+                /** @description Kind of work (ADR 0086); ALL turns the filter off */
                 kind?: "ALL" | "HTTP" | "ACTIVITY" | "JOB" | "LISTENER" | "ASYNC" | "OTHER";
                 /** @description Only this endpoint, compared exactly ("GET /owners"); blank means all */
                 endpoint?: string;

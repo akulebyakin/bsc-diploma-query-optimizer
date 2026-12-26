@@ -35,7 +35,7 @@ export const totalTime = (value: number): string => {
   return `${formatCount(Number((value / 3_600_000).toFixed(1)))} h`;
 };
 
-/** Jobs, activities, listeners and other work outside HTTP requests (ADR 0084). */
+/** Jobs, activities, listeners and other work outside HTTP requests (ADR 0086). */
 export const hasBackground = (endpoints: readonly EndpointTimes[]): boolean =>
   endpoints.some((e) => e.kind !== 'HTTP');
 

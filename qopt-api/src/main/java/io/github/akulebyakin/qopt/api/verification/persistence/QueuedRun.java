@@ -15,7 +15,7 @@ import java.math.BigDecimal;
  * @param synthesisSeed     seed of the parameter synthesis
  * @param latencyMs         latency the worker adds before every replayed statement, a model of the network
  *                          (ADR 0005, ADR 0035)
- * @param workloadPeriod    code of the period whose recorded executions are replayed, e.g. {@code 7d} (ADR 0084)
+ * @param workloadPeriod    code of the period whose recorded executions are replayed, e.g. {@code 7d} (ADR 0086)
  * @param scenarioVersionId stored scenario the worker runs instead of the defaults (ADR 0042); null without one
  */
 public record QueuedRun(long projectId, long recommendationId, long snapshotId, Long requestedByUserId,

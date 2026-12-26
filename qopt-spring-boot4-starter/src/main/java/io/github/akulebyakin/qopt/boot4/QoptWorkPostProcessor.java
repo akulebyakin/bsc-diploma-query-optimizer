@@ -27,7 +27,7 @@ import org.springframework.core.annotation.MergedAnnotations.SearchStrategy;
 import org.springframework.util.ClassUtils;
 
 /**
- * Makes every call of a scheduled job, message listener or asynchronous method a run of background work (ADR 0084).
+ * Makes every call of a scheduled job, message listener or asynchronous method a run of background work (ADR 0086).
  * Annotations are looked up by name, so Kafka, RabbitMQ and JMS stay optional.
  *
  * <p>The run surrounds {@code @Transactional}, and it is inside {@code @Async}, so that it starts on the worker thread.

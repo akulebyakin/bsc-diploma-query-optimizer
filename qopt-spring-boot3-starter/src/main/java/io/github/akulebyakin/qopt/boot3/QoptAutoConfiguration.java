@@ -117,7 +117,7 @@ public class QoptAutoConfiguration {
         };
     }
 
-    /** Starts runs of background work (ADR 0084); applications may use it for work without a Spring annotation. */
+    /** Starts runs of background work (ADR 0086); applications may use it for work without a Spring annotation. */
     @Bean
     @ConditionalOnMissingBean
     public BackgroundRuns qoptBackgroundRuns(ObjectProvider<Collector> collector) {

@@ -3,7 +3,7 @@ package io.github.akulebyakin.qopt.commons.reference;
 import java.util.Set;
 
 /**
- * Kind of work of an endpoint (ADR 0084), told by the first word of its name. The same rule as the computed column
+ * Kind of work of an endpoint (ADR 0086), told by the first word of its name. The same rule as the computed column
  * {@code endpoint.kind} (V38); EndpointKindTest and DatabaseRulesIT check both with the same names.
  */
 public enum EndpointKind {
@@ -11,7 +11,7 @@ public enum EndpointKind {
 
     private static final Set<String> LISTENERS = Set.of("KAFKA", "RABBIT", "JMS");
 
-    /** The kind of an endpoint name; {@link #HTTP} for null, the unit of statements before ADR 0084. */
+    /** The kind of an endpoint name; {@link #HTTP} for null, the unit of statements before ADR 0086. */
     public static EndpointKind of(String endpoint) {
         int space = endpoint == null ? -1 : endpoint.indexOf(' ');
         if (space < 0) {
