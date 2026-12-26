@@ -331,7 +331,7 @@ public class VerificationService {
 
     private static SnapshotOption snapshot(SnapshotRow s) {
         return new SnapshotOption(s.id(), s.fileName(), s.serverVersion(), s.sizeBytes(), s.registeredAt(),
-                s.registeredBy());
+                s.registeredBy(), s.uploaded());
     }
 
     private static StatusChangeView statusChange(HistoryRow h) {

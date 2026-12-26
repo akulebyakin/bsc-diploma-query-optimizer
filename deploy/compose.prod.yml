@@ -259,6 +259,12 @@ services:
       # platform account that tokens of the client qopt-scripts act as (optional; empty = none)
       QOPT_SCRIPTS_ACCOUNT_EMAIL: ${QOPT_SCRIPTS_ACCOUNT_EMAIL:-}
       QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+      # the same folder on the host, shown in Project settings > Database copies
+      QOPT_SNAPSHOT_HOST_DIR: ${QOPT_SNAPSHOT_HOST_DIR:-/srv/qopt/snapshots}
+      QOPT_SNAPSHOT_UPLOAD_DIR: /srv/qopt/snapshot-uploads
+      QOPT_SNAPSHOT_MAX_UPLOAD_SIZE: ${QOPT_SNAPSHOT_MAX_UPLOAD_SIZE:-2GB}
+      # an upload is refused when less than this would stay free on the disk of the VM (80 GB)
+      QOPT_SNAPSHOT_MIN_FREE_SPACE: ${QOPT_SNAPSHOT_MIN_FREE_SPACE:-10GB}
       # query tuning assistant (ADR 0046, docs/ai-assistant/deployment.md); off unless QOPT_ASSISTANT_CHAT_ENABLED=true.
       # Keys come from the VM's .env, never from the repository.
       QOPT_ASSISTANT_CHAT_ENABLED: ${QOPT_ASSISTANT_CHAT_ENABLED:-false}
@@ -280,6 +286,8 @@ services:
       QOPT_ASSISTANT_DAILY_TOKEN_BUDGET: ${QOPT_ASSISTANT_DAILY_TOKEN_BUDGET:-200000}
     volumes:
       - ${QOPT_SNAPSHOT_HOST_DIR:-/srv/qopt/snapshots}:/srv/qopt/snapshots:ro
+      # copies uploaded through the site (ADR 0078)
+      - snapshot-uploads:/srv/qopt/snapshot-uploads
     labels:
       traefik.enable: "true"
       traefik.docker.network: ${COOLIFY_RESOURCE_UUID:-qopt_frontend}
@@ -348,12 +356,14 @@ services:
       QOPT_DB_WORKER_PASSWORD: ${QOPT_DB_WORKER_PASSWORD:?set QOPT_DB_WORKER_PASSWORD}
       QOPT_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       QOPT_SNAPSHOT_DIR: /srv/qopt/snapshots
+      QOPT_SNAPSHOT_UPLOAD_DIR: /srv/qopt/snapshot-uploads
       # one restored copy at a time, 1 GB on the 8 GB VM (architecture.md section 12); recorded with every result
       QOPT_REPLAY_MEMORY: 1GB
       QOPT_REPLAY_CPUS: "2.0"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${QOPT_SNAPSHOT_HOST_DIR:-/srv/qopt/snapshots}:/srv/qopt/snapshots:ro
+      - snapshot-uploads:/srv/qopt/snapshot-uploads:ro
     deploy:
       resources:
         limits:
@@ -405,3 +415,4 @@ networks:
 volumes:
   qopt-metadata:
   kafka-data:
+  snapshot-uploads:

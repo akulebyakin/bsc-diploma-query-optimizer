@@ -1,121 +1,253 @@
-import { screen, within } from '@testing-library/react';
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
-import { E, ERR, I, V } from '@/shared/config/messages';
+import { E, ERR, I, S, V } from '@/shared/config/messages';
 import { renderApp } from '@/test/render';
 
 const snapshotsUrl = '*/api/v1/projects/:projectId/snapshots';
+const uploadsUrl = '*/api/v1/projects/:projectId/snapshot-uploads';
+const page = (projectId: number) => `/projects/${projectId}/settings/database-copies`;
+const PART = 8 * 1024 ** 2;
 
-/** The dialog of a server that lists no files: the name is typed. */
-async function openAdd(projectId = 1) {
-  const user = userEvent.setup();
-  server.use(
-    http.get(snapshotsUrl, () =>
-      HttpResponse.json({ items: db.snapshots[projectId] ?? [], folderConfigured: true, files: [] }),
-    ),
-  );
-  renderApp(`/projects/${projectId}/settings/database-copies`, { as: 'dba@example.org' });
-  await screen.findByRole('heading', { level: 1, name: 'Project settings' });
-  const buttons = await screen.findAllByRole('button', { name: 'Add database copy' });
-  await user.click(buttons[0]!);
-  const dialog = screen.getByRole('dialog', { name: 'Add database copy' });
-  return { user, dialog, file: within(dialog).getByLabelText('File name') };
+// The fetch of Node sends only its own Blob as bytes; the one of jsdom would become the text "[object Blob]".
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function dump(name: string, size = 100, content = 'PGDMP') {
+  const bytes = new Uint8Array(size);
+  bytes.set(new TextEncoder().encode(content));
+  return new NodeFile([bytes], name, { lastModified: 1 }) as unknown as File;
+}
+
+/** What the browser reports for a file whose content the test does not need. */
+const huge = (name: string, size: number) => Object.defineProperty(dump(name), 'size', { value: size });
+
+async function choose(file: File) {
+  vi.stubGlobal('Blob', NodeBlob);
+  fireEvent.change(await screen.findByLabelText('Database copy file'), { target: { files: [file] } });
 }
 
 describe('SnapshotsPage (SCR-12)', () => {
-  it('lists the database copies of the project', async () => {
-    renderApp('/projects/1/settings/database-copies', { as: 'developer@example.org' });
+  it('lists the copies without actions for a role that may not add one', async () => {
+    renderApp(page(1), { as: 'developer@example.org' });
     const table = await screen.findByRole('table', { name: 'Database copies' });
     expect(within(table).getByText('petclinic-copy.dump')).toBeInTheDocument();
-    expect(within(table).getByText('819.2 MB')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add database copy' })).not.toBeInTheDocument();
+    expect(within(table).getByText('819 MB')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Upload|Delete|Copy/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('/srv/qopt/snapshots')).not.toBeInTheDocument();
   });
 
-  it('shows E-08 for a project without copies', async () => {
-    renderApp('/projects/2/settings/database-copies', { as: 'developer@example.org' });
-    expect(await screen.findByText(E.E08)).toBeInTheDocument();
+  it('says whom to ask when there is no copy and the role may not add one', async () => {
+    renderApp(page(2), { as: 'developer@example.org' });
+    expect(await screen.findByRole('heading', { name: E.E08 })).toBeInTheDocument();
+    expect(screen.getByText('Ask an administrator or a DBA to upload one.')).toBeInTheDocument();
   });
 
-  it('shows I-10 and no add action when the folder for copies is not configured', async () => {
-    server.use(http.get(snapshotsUrl, () => HttpResponse.json({ items: [], folderConfigured: false })));
-    renderApp('/projects/2/settings/database-copies', { as: 'dba@example.org' });
+  it.each(['dba@example.org', 'admin@example.org'])('lets %s upload a copy in parts', async (as) => {
+    const offsets: (string | null)[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'PUT') offsets.push(new URL(request.url).searchParams.get('offset'));
+    });
+    renderApp(page(2), { as });
+    expect(await screen.findByText('Drop a database copy here')).toBeInTheDocument();
+    expect(screen.getByText(/pg_dump file, up to 2 GB/)).toBeInTheDocument();
+    await choose(dump('visits.dump', PART + 5));
+    const cell = await screen.findByRole('cell', { name: 'visits.dump' });
+    expect(cell).toBeInTheDocument();
+    expect(screen.getAllByText(S.S08).length).toBeGreaterThan(0);
+    expect(offsets).toEqual(['0', String(PART)]);
+    expect(db.snapshots[2]).toMatchObject([{ sizeBytes: PART + 5, uploaded: true }]);
+    server.events.removeAllListeners();
+  });
+
+  it('takes a file dropped on the page', async () => {
+    renderApp(page(2), { as: 'dba@example.org' });
+    vi.stubGlobal('Blob', NodeBlob);
+    const zone = (await screen.findByText('Drop a database copy here')).parentElement!;
+    fireEvent.drop(zone, { dataTransfer: { files: [dump('dropped.dump')] } });
+    expect(await screen.findByRole('cell', { name: 'dropped.dump' })).toBeInTheDocument();
+  });
+
+  it('continues an interrupted upload with the same file', async () => {
+    let broken = true;
+    server.use(
+      http.put(`${uploadsUrl}/:uploadId`, ({ request }) =>
+        broken && !request.url.endsWith('offset=0') ? HttpResponse.error() : undefined,
+      ),
+    );
+    // no waiting between the attempts
+    const setTimeout = window.setTimeout.bind(window);
+    vi.spyOn(window, 'setTimeout').mockImplementation(((run: () => void, ms = 0) =>
+      setTimeout(run, ms >= 1000 && ms !== 4000 ? 0 : ms)) as typeof window.setTimeout);
+    renderApp(page(2), { as: 'dba@example.org' });
+    const file = dump('visits.dump', PART + 5);
+    await choose(file);
+    expect(await screen.findByText('Upload interrupted.')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Upload' })).toHaveAttribute('aria-valuenow', '99');
+    broken = false;
+    await choose(file);
+    expect(await screen.findByRole('cell', { name: 'visits.dump' })).toBeInTheDocument();
+    expect(db.uploads).toEqual([]);
+  });
+
+  it('goes on from the byte the server names', async () => {
+    renderApp(page(2), { as: 'dba@example.org' });
+    let answered = false;
+    server.use(
+      http.put(`${uploadsUrl}/:uploadId`, () => {
+        if (answered) return undefined;
+        answered = true;
+        db.uploads[0]!.offset = 40;
+        return HttpResponse.json(
+          { status: 409, code: 'SNAPSHOT_UPLOAD_OFFSET', offset: 40 },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        );
+      }),
+    );
+    await choose(dump('visits.dump'));
+    expect(await screen.findByRole('cell', { name: 'visits.dump' })).toBeInTheDocument();
+  });
+
+  it('cancels an upload and removes it from the server', async () => {
+    const user = userEvent.setup();
+    server.use(http.put(`${uploadsUrl}/:uploadId`, () => new Promise(() => undefined)));
+    renderApp(page(2), { as: 'dba@example.org' });
+    await choose(dump('visits.dump'));
+    await waitFor(() => expect(db.uploads).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('Drop a database copy here')).toBeInTheDocument();
+    await waitFor(() => expect(db.uploads).toEqual([]));
+  });
+
+  it('refuses a file over the limit before sending it and names two ways out', async () => {
+    renderApp(page(2), { as: 'dba@example.org' });
+    await choose(huge('visits-full.dump', 6.4 * 1024 ** 3));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('visits-full.dump is 6.4 GB, the limit is 2 GB');
+    expect(within(alert).getByRole('button', { name: 'Choose another file' })).toBeInTheDocument();
+    expect(screen.getByText('pg_dump -Fc --exclude-table-data=audit_log ...')).toBeInTheDocument();
+    expect(screen.getByText('/srv/qopt/snapshots')).toBeInTheDocument();
+    expect(db.uploads).toEqual([]);
+  });
+
+  it.each([
+    ['a file of another format', dump('copy.sql', 100, 'CREATE'), V.V12],
+    ['an empty file', dump('empty.dump', 0, ''), V.V12],
+  ])('says why %s is refused', async (_, file, text) => {
+    renderApp(page(2), { as: 'dba@example.org' });
+    await choose(file);
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it.each([
+    [409, 'SNAPSHOT_EXISTS', ERR.ERR14],
+    [422, 'SNAPSHOT_VERSION', ERR.ERR15],
+    [422, 'SNAPSHOT_NO_SPACE', ERR.ERR20],
+    [422, 'SNAPSHOT_TOO_LARGE', 'the limit is 1 GB'],
+  ])('shows the reason for %i %s', async (status, code, text) => {
+    const limit = code === 'SNAPSHOT_TOO_LARGE' ? { maxBytes: 1024 ** 3 } : {};
+    server.use(http.post(uploadsUrl, () => HttpResponse.json({ status, code, ...limit }, { status })));
+    renderApp(page(2), { as: 'dba@example.org' });
+    await choose(dump('visits.dump'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('adds a file found in the server folder', async () => {
+    const user = userEvent.setup();
+    renderApp(page(1), { as: 'admin@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Add visits-copy.dump' }));
+    expect(await screen.findByRole('cell', { name: 'visits-copy.dump' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add visits-copy.dump' })).not.toBeInTheDocument();
+  });
+
+  it('says so when the file has left the server folder', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(snapshotsUrl, () =>
+        HttpResponse.json({ status: 422, code: 'SNAPSHOT_NOT_IN_FOLDER' }, { status: 422 }),
+      ),
+    );
+    renderApp(page(1), { as: 'dba@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Add visits-copy.dump' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(V.V16('visits-copy.dump'));
+  });
+
+  it('shows the command for PostgreSQL and for Docker', async () => {
+    const user = userEvent.setup();
+    renderApp(page(2), { as: 'dba@example.org' });
+    expect(await screen.findByText(/^pg_dump -Fc -h <host>/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Docker' }));
+    expect(screen.getByText(/^docker exec <container> pg_dump/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy the command' }));
+    expect(await navigator.clipboard.readText()).toMatch(/^docker exec/);
+  });
+
+  it('deletes a copy after a second click', async () => {
+    const user = userEvent.setup();
+    renderApp(page(1), { as: 'admin@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Delete petclinic-copy.dump' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Delete petclinic-copy.dump' }));
+    await user.click(screen.getByRole('button', { name: 'Delete copy' }));
+    expect(await screen.findByText('Drop a database copy here')).toBeInTheDocument();
+    expect(db.snapshots[1]).toEqual([]);
+  });
+
+  it('keeps a copy that a verification uses', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.delete(`${snapshotsUrl}/:snapshotId`, () =>
+        HttpResponse.json({ status: 409, code: 'SNAPSHOT_IN_USE' }, { status: 409 }),
+      ),
+    );
+    renderApp(page(1), { as: 'dba@example.org' });
+    await user.click(await screen.findByRole('button', { name: 'Delete petclinic-copy.dump' }));
+    await user.click(screen.getByRole('button', { name: 'Delete copy' }));
+    expect(await screen.findByText(ERR.ERR21)).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'petclinic-copy.dump' })).toBeInTheDocument();
+  });
+
+  it.each([1, 2])(
+    'says that upload is off when only the server folder is set up (project %i)',
+    async (id) => {
+      const items = db.snapshots[id] ?? [];
+      server.use(
+        http.get(snapshotsUrl, () =>
+          HttpResponse.json({
+            items,
+            folderConfigured: true,
+            files: [],
+            folder: { path: '/srv/dumps', files: [] },
+          }),
+        ),
+      );
+      renderApp(page(id), { as: 'dba@example.org' });
+      expect(await screen.findByText(I.I20)).toBeInTheDocument();
+      expect(screen.getByText('/srv/dumps')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Upload|Choose file/ })).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows I-10 when neither an upload nor the server folder is set up', async () => {
+    server.use(
+      http.get(snapshotsUrl, () => HttpResponse.json({ items: [], folderConfigured: false, files: [] })),
+    );
+    renderApp(page(2), { as: 'dba@example.org' });
     expect(await screen.findByText(I.I10)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add database copy' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Choose file' })).not.toBeInTheDocument();
   });
 
   it('shows ERR-11 when the copies cannot be loaded', async () => {
     server.use(
       http.get(snapshotsUrl, () => HttpResponse.json({ status: 500, code: 'INTERNAL' }, { status: 500 })),
     );
-    renderApp('/projects/1/settings/database-copies', { as: 'dba@example.org' });
+    renderApp(page(1), { as: 'dba@example.org' });
     expect(await screen.findByText(ERR.ERR11('database copies'))).toBeInTheDocument();
-  });
-
-  it('lets a DBA add a copy, which then appears in the list', async () => {
-    const { user, dialog, file } = await openAdd(2);
-    await user.type(file, 'visits-copy.dump');
-    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
-    expect(await screen.findByText('Database copy added.')).toBeInTheDocument();
-    expect(await screen.findByRole('cell', { name: 'visits-copy.dump' })).toBeInTheDocument();
-    expect(db.snapshots[2]?.map((s) => s.fileName)).toEqual(['visits-copy.dump']);
-  });
-
-  it('offers the files of the folder that are not added yet', async () => {
-    const user = userEvent.setup();
-    renderApp('/projects/1/settings/database-copies', { as: 'dba@example.org' });
-    await user.click(await screen.findByRole('button', { name: 'Add database copy' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add database copy' });
-    const file = within(dialog).getByLabelText<HTMLSelectElement>('File');
-    expect([...file.options].map((o) => o.text)).toEqual(['Select a file', 'visits-copy.dump']);
-    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
-    expect(await within(dialog).findByText('Select a file.')).toBeInTheDocument();
-    await user.selectOptions(file, 'visits-copy.dump');
-    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
-    expect(await screen.findByRole('cell', { name: 'visits-copy.dump' })).toBeInTheDocument();
-  });
-
-  it('asks for a file name before sending', async () => {
-    const { user, dialog } = await openAdd();
-    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
-    expect(await within(dialog).findByText('Enter the file name.')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['petclinic-copy.dump', ERR.ERR14('petclinic-copy', 'an earlier date')],
-    ['copy.sql', V.V12],
-    ['missing-copy.dump', V.V16('missing-copy.dump')],
-  ])('shows the error of the specification for "%s"', async (name, text) => {
-    const { user, dialog, file } = await openAdd();
-    await user.type(file, name);
-    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
-    expect(await within(dialog).findByText(text)).toBeInTheDocument();
-    expect(file).toHaveAttribute('aria-invalid', 'true');
-  });
-
-  it('shows ERR-15 for an unsupported PostgreSQL version', async () => {
-    server.use(
-      http.post(snapshotsUrl, () =>
-        HttpResponse.json({ status: 422, code: 'SNAPSHOT_VERSION' }, { status: 422 }),
-      ),
-    );
-    const { user, dialog, file } = await openAdd();
-    await user.type(file, 'old.dump');
-    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
-    expect(await within(dialog).findByText(ERR.ERR15('unknown', '16, 17, 18'))).toBeInTheDocument();
-  });
-
-  it('clears the field and the error when the dialog is cancelled', async () => {
-    const { user, dialog, file } = await openAdd();
-    await user.type(file, 'copy.sql');
-    await user.click(within(dialog).getByRole('button', { name: 'Add database copy' }));
-    await within(dialog).findByText(V.V12);
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await user.click(screen.getAllByRole('button', { name: 'Add database copy' })[0]!);
-    const again = screen.getByRole('dialog', { name: 'Add database copy' });
-    expect(within(again).getByLabelText('File name')).toHaveValue('');
-    expect(within(again).queryByText(V.V12)).not.toBeInTheDocument();
   });
 });

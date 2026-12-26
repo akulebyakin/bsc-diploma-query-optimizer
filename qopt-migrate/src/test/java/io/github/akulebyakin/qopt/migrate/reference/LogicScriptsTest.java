@@ -123,8 +123,8 @@ class LogicScriptsTest {
      * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034),
      * V22 (assistant answers), V23 (scenario versions), V24 (problem facts, ADR 0050), V25 (assistant model
      * settings, ADR 0054), V26 (collector contact, ADR 0060), V27 (mapping reports, ADR 0064), V29 (trace measures,
-     * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063), V33 (project members, ADR 0073) and V34
-     * (request times, ADR 0076), in this order.
+     * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063), V33 (project members, ADR 0073), V34
+     * (request times, ADR 0076) and V37 (uploaded copies, ADR 0078), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -140,7 +140,8 @@ class LogicScriptsTest {
                 parts("V29__problem_trace_measure.sql").grants(),
                 parts("V30__batch_write_recommendation.sql").grants(),
                 parts("V31__agent_keys.sql").grants(), parts("V33__project_members.sql").grants(),
-                parts("V34__request_times.sql").grants());
+                parts("V34__request_times.sql").grants(),
+                parts("V37__uploaded_database_copies.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

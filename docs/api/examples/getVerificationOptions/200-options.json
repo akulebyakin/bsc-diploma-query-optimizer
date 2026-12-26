@@ -20,7 +20,8 @@
       "serverVersion" : "18.0",
       "sizeBytes" : 52428800,
       "registeredAt" : "2026-11-07T18:25:23.461083Z",
-      "registeredBy" : "D. B."
+      "registeredBy" : "D. B.",
+      "uploaded" : false
     } ],
     "defaultRepetitions" : 10,
     "minRepetitions" : 10,

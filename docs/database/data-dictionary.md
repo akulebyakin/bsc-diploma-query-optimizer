@@ -268,22 +268,27 @@ Indexes (besides primary key and unique constraints):
 
 **Purpose.** A pg_dump file of the target database, registered for execution plans and replay.
 
-**Data quality.** The same file (by SHA-256) is registered once per project; size positive; server version like 18 or 18.1.
+**Data quality.** The same file (by SHA-256) is registered once per project among the copies that are not deleted; an uploaded file has a stored_name, a file of the server folder has none; size positive; server version like 18 or 18.1.
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
 | `id` | bigint | yes | PK, UQ | `identity` |  | Surrogate primary key (identity) |
 | `project_id` | bigint | yes | FK → project(id), UQ |  |  | Owning project |
 | `file_name` | character varying(255) | yes |  |  | `((btrim((file_name)::text) <> ''::text))` | File name of the dump |
-| `file_sha256` | character(64) | yes | UQ |  | `((file_sha256 ~ '^[0-9a-f]{64}$'::text))` | SHA-256 of the dump file (evidence of which data were used) |
+| `file_sha256` | character(64) | yes |  |  | `((file_sha256 ~ '^[0-9a-f]{64}$'::text))` | SHA-256 of the dump file (evidence of which data were used) |
 | `size_bytes` | bigint | yes |  |  | `((size_bytes > 0))` | Size of the dump file |
 | `server_version` | character varying(20) | yes |  |  | `(((server_version)::text ~ '^[0-9]+(\.[0-9]+)?$'::text))` | PostgreSQL major or major.minor version of the dump |
 | `registered_at` | timestamp with time zone | yes |  | `now()` |  | When it was registered |
 | `registered_by_user_id` | bigint |  | FK → user_account(id) |  |  | User (usually DBA) who registered it |
+| `stored_name` | character varying(60) |  |  |  | `(((stored_name)::text ~ '^[0-9a-f-]{36}\.dump$'::text))` | Name of an uploaded file in the upload folder; NULL = a file of the server folder (ADR 0078) |
+| `file_deleted_at` | timestamp with time zone |  |  |  |  | When the copy was deleted; the row stays for the results of its verifications |
 
 Table constraints:
-- `database_snapshot_file_uq`: `UNIQUE (project_id, file_sha256)`
 - `database_snapshot_id_project_uq`: `UNIQUE (id, project_id)`
+
+Indexes (besides primary key and unique constraints):
+- `UNIQUE INDEX database_snapshot_file_uq ON database_snapshot USING btree (project_id, file_sha256) WHERE (file_deleted_at IS NULL)`
+- `INDEX database_snapshot_project_idx ON database_snapshot USING btree (project_id)`
 
 Triggers: `database_snapshot_audit`
 

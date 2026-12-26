@@ -1,0 +1,73 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 53.75rem;
+  margin-top: var(--spacing-8); /* 24 px to the tabs */
+}
+
+.page:focus {
+  outline: none;
+}
+
+.upload {
+  align-self: flex-end;
+}
+
+.noCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-8);
+  padding: var(--spacing-48) var(--spacing-24);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  text-align: center;
+}
+
+.noCopy h2 {
+  font-size: 0.9375rem;
+}
+
+.noCopy p {
+  color: var(--color-text-secondary);
+}
+
+.table th {
+  font: var(--type-body-strong);
+}
+
+.table td {
+  padding: var(--spacing-8) var(--spacing-16);
+}
+
+.file {
+  font: var(--type-code);
+  overflow-wrap: anywhere;
+}
+
+.table td.actions {
+  padding: var(--spacing-8);
+  text-align: right;
+}
+
+.delete {
+  padding: 0 0.625rem;
+  color: var(--color-danger-text);
+}
+
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+  color: var(--color-text-secondary);
+}
+
+.added {
+  font: var(--type-body-strong);
+  color: var(--color-success-text);
+}

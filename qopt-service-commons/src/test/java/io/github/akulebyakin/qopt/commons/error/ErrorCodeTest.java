@@ -67,7 +67,7 @@ class ErrorCodeTest {
 
     @Test
     void everyCodeHasAnHttpErrorStatus() {
-        assertThat(ErrorCode.values()).hasSize(29)
+        assertThat(ErrorCode.values()).hasSize(33)
                 .allSatisfy(c -> assertThat(c.httpStatus()).isBetween(400, 599));
     }
 }

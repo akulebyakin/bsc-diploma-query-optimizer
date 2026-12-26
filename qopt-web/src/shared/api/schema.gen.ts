@@ -728,20 +728,129 @@ export interface paths {
         };
         /**
          * List database copies
-         * @description Database copies of the project, newest first, and whether the server folder is configured (SCR-12).
+         * @description Database copies of the project, newest first, and, for a role that may add one, the ways to add it (SCR-12).
          */
         get: operations["listSnapshots"];
         put?: never;
         /**
          * Register a database copy
-         * @description Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010);
-         *     nothing is uploaded. The service checks the file name and the custom-format archive header, hashes the file
+         * @description Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010).
+         *     A file on the user's computer is uploaded with `createSnapshotUpload` instead. The service checks the file name and the custom-format archive header, hashes the file
          *     and stores its name, size, server version and SHA-256. Checks in order: project exists (404); folder
          *     configured, name `^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$` and a regular file in the folder (422
          *     `SNAPSHOT_NOT_IN_FOLDER`); custom-format archive (422 `SNAPSHOT_FORMAT`); PostgreSQL major version 9 to 18
          *     (422 `SNAPSHOT_VERSION`); the same content not yet registered in the project (409 `SNAPSHOT_EXISTS`).
          */
         post: operations["addSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshots/{snapshotId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the database copy */
+                snapshotId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a database copy
+         * @description The copy leaves the lists; the results of its verifications stay. The file of an uploaded copy is erased; a file
+         *     of the server folder stays there, since the folder is read-only for the platform (ADR 0078).
+         */
+        delete: operations["deleteSnapshot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshot-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or continue an upload
+         * @description Announces a pg_dump file that the client sends in parts (ADR 0078). The answer tells where to start: `offset` is 0
+         *     for a new upload, and the number of stored bytes when the caller has an unfinished upload of the same file (name,
+         *     size and time). An upload without a new part for 24 hours is removed. 404 when uploads are off on this server
+         *     (`SnapshotList.upload` is absent).
+         */
+        post: operations["createSnapshotUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshot-uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send the next part
+         * @description Appends at most `partBytes` bytes at `offset`, which must be the number of bytes stored so far. After a broken
+         *     connection the bytes that arrived stay; 409 tells the offset to continue from. The first part is checked for the
+         *     archive header, so a wrong file is refused before the rest is sent, and its upload is removed.
+         */
+        put: operations["uploadSnapshotPart"];
+        post?: never;
+        /**
+         * Cancel an upload
+         * @description Removes the unfinished upload with the bytes that have arrived.
+         */
+        delete: operations["cancelSnapshotUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshot-uploads/{uploadId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish an upload
+         * @description Checks and hashes the whole file as `addSnapshot` does and registers it. Takes some seconds for a large file. A
+         *     refused file is removed.
+         */
+        post: operations["completeSnapshotUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1110,7 +1219,7 @@ export interface components {
              *     | `NOT_FOUND` | 404 | Unknown id, a project the caller may not open, or no such resource yet |
              *     | `METHOD_NOT_ALLOWED` | 405 | Method not supported by the resource |
              *     | `NOT_ACCEPTABLE` | 406 | `Accept` excludes JSON |
-             *     | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not `application/json` |
+             *     | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not of the operation's media type, usually `application/json` |
              *     | `MALFORMED_REQUEST` | 400 | Body is not JSON |
              *     | `VALIDATION_FAILED` | 422 | Field errors, see `fieldErrors` |
              *     | `PROJECT_NAME_TAKEN` | 409 | Project name used in any letter case |
@@ -1119,6 +1228,8 @@ export interface components {
              *     | `VERIFICATION_NOT_CANCELLABLE` | 409 | The verification is no longer queued |
              *     | `SUGGESTION_MERGED` | 409 | The suggestion is a duplicate merged into another (`mergedIntoId`) |
              *     | `SNAPSHOT_EXISTS` | 409 | The same dump content is already registered |
+             *     | `SNAPSHOT_UPLOAD_OFFSET` | 409 | Not the next part of the upload (`offset`), or bytes are missing |
+             *     | `SNAPSHOT_IN_USE` | 409 | A queued or running verification uses the database copy |
              *     | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
              *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account or remove its ADMINISTRATOR role |
              *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
@@ -1128,6 +1239,8 @@ export interface components {
              *     | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
              *     | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
              *     | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
+             *     | `SNAPSHOT_TOO_LARGE` | 422 | The file is larger than an upload may be (`maxBytes`) |
+             *     | `SNAPSHOT_NO_SPACE` | 422 | Not enough free disk space on the server |
              *     | `ASSISTANT_INPUT_REFUSED` | 422 | The assistant refused the message before any model saw it (prompt-injection pattern) |
              *     | `ASSISTANT_RATE_LIMITED` | 429 | Too many assistant messages this minute; see the `Retry-After` header |
              *     | `ASSISTANT_BUDGET_EXCEEDED` | 429 | The user's daily token budget of the assistant is spent; see `Retry-After` |
@@ -1135,7 +1248,7 @@ export interface components {
              *     | `INTERNAL` | 500 | Unexpected error; see `reference` |
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "INVALID_SCENARIO" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "ASSISTANT_INPUT_REFUSED" | "ASSISTANT_RATE_LIMITED" | "ASSISTANT_BUDGET_EXCEEDED" | "ASSISTANT_UNAVAILABLE" | "INTERNAL";
+            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "INVALID_SCENARIO" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "SNAPSHOT_TOO_LARGE" | "SNAPSHOT_NO_SPACE" | "SNAPSHOT_UPLOAD_OFFSET" | "SNAPSHOT_IN_USE" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "ASSISTANT_INPUT_REFUSED" | "ASSISTANT_RATE_LIMITED" | "ASSISTANT_BUDGET_EXCEEDED" | "ASSISTANT_UNAVAILABLE" | "INTERNAL";
             /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
             /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
@@ -1163,6 +1276,16 @@ export interface components {
             runningVerificationId?: number;
             /** @description With `INVALID_SCENARIO`, every message of the schema, the replay engine or the change comparison */
             scenarioErrors?: string[];
+            /**
+             * Format: int64
+             * @description With `SNAPSHOT_TOO_LARGE`: the largest file in bytes
+             */
+            maxBytes?: number;
+            /**
+             * Format: int64
+             * @description With `SNAPSHOT_UPLOAD_OFFSET`: where the next part starts
+             */
+            offset?: number;
             /** @description With `DECISION_CONFLICT`, masked name of the user who made the last status change */
             decidedBy?: string;
             /**
@@ -2299,7 +2422,7 @@ export interface components {
              * @description Id of the database copy
              */
             id: number;
-            /** @description File name in the server folder */
+            /** @description File name of the dump */
             fileName: string;
             /** @description PostgreSQL version the dump came from, e.g. "18" or "9.6" */
             serverVersion: string;
@@ -2315,15 +2438,79 @@ export interface components {
             registeredAt: string;
             /** @description Masked name of the user who registered it */
             registeredBy?: string | null;
+            /** @description True for a file uploaded through the web interface, false for a file of the server folder */
+            uploaded: boolean;
         };
         /** @description Database copies of a project */
         SnapshotList: {
             /** @description Copies, newest first */
             items: components["schemas"]["Snapshot"][];
-            /** @description False when the server folder is not configured (I-10); no copy can be added */
+            /** @description False when the server folder is not configured (I-10) */
             folderConfigured: boolean;
-            /** @description Custom-format dumps of the folder that the project does not have yet, newest first, at most 100; empty for a user who may not add a copy */
+            /**
+             * @deprecated
+             * @description Use `folder.files`. Names of the same files
+             */
             files: string[];
+            /** @description The server folder; absent without one, and for a role that may not add a copy */
+            folder?: components["schemas"]["SnapshotFolder"];
+            /** @description Limits of an upload; absent when uploads are off, and for a role that may not add a copy */
+            upload?: components["schemas"]["SnapshotUploadLimits"];
+        };
+        /** @description The folder on the server where an operator puts pg_dump files */
+        SnapshotFolder: {
+            /** @description Path on the host, from `QOPT_SNAPSHOT_HOST_DIR` */
+            path: string;
+            /** @description Custom-format dumps that the project does not have yet, newest first, at most 100 */
+            files: components["schemas"]["SnapshotFolderFile"][];
+        };
+        /** @description A dump in the server folder */
+        SnapshotFolderFile: {
+            /** @description Name for `addSnapshot` */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description Size of the file
+             */
+            sizeBytes: number;
+        };
+        /** @description Limits of an upload */
+        SnapshotUploadLimits: {
+            /**
+             * Format: int64
+             * @description Largest file
+             */
+            maxBytes: number;
+            /**
+             * Format: int64
+             * @description Largest part
+             */
+            partBytes: number;
+        };
+        /** @description An unfinished upload of a pg_dump file */
+        SnapshotUpload: {
+            /**
+             * Format: uuid
+             * @description Id of the upload
+             */
+            id: string;
+            /** @description Name the copy will have */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description Size of the whole file
+             */
+            sizeBytes: number;
+            /**
+             * Format: int64
+             * @description Bytes stored so far; the next part starts here
+             */
+            offset: number;
+            /**
+             * Format: int64
+             * @description Largest part
+             */
+            partBytes: number;
         };
         /** @description A user account as shown to an administrator */
         User: {
@@ -2807,6 +2994,8 @@ export interface components {
         AssistantSlot: "primary" | "fallback";
         /** @description Id of the conversation (from `createConversation`) */
         ConversationId: string;
+        /** @description Id of the upload (from `createSnapshotUpload`) */
+        SnapshotUploadId: string;
         /** @description Id of the project */
         ProjectId: number;
         /** @description Id of the suggestion */
@@ -4015,6 +4204,234 @@ export interface operations {
              *     custom-format dump (code `SNAPSHOT_FORMAT`, V-12) or unsupported server version (code `SNAPSHOT_VERSION`,
              *     ERR-15)
              */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the database copy */
+                snapshotId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description A queued or running verification uses the copy (code `SNAPSHOT_IN_USE`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSnapshotUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the file; characters outside `A-Za-z0-9._-` become `-` */
+                    fileName: string;
+                    /**
+                     * Format: int64
+                     * @description Size of the whole file
+                     */
+                    sizeBytes: number;
+                    /**
+                     * Format: int64
+                     * @description Time of the file in milliseconds since 1970, only to recognize the same file
+                     */
+                    lastModified: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The upload to send parts to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotUpload"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description Field errors, file over the limit (code `SNAPSHOT_TOO_LARGE`, with `maxBytes`) or not enough free disk space (code `SNAPSHOT_NO_SPACE`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    uploadSnapshotPart: {
+        parameters: {
+            query: {
+                /** @description Position of the first byte of the part in the file */
+                offset: number;
+            };
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored; `offset` is where the next part starts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotUpload"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description Not the next part, or another part is being written (code `SNAPSHOT_UPLOAD_OFFSET`, with `offset`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description Part too long, not a custom-format dump (code `SNAPSHOT_FORMAT`), unsupported server version (code `SNAPSHOT_VERSION`) or no disk space (code `SNAPSHOT_NO_SPACE`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelSnapshotUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    completeSnapshotUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registered */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description Bytes are missing (code `SNAPSHOT_UPLOAD_OFFSET`, with `offset`), or the same content is already registered in the project (code `SNAPSHOT_EXISTS`, ERR-14) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a custom-format dump (code `SNAPSHOT_FORMAT`, V-12) or unsupported server version (code `SNAPSHOT_VERSION`, ERR-15) */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -185,7 +185,7 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | Projects on SCR-02 and everything in them (ADR 0073) | - | own and member | own and member | own and member | all |
 | Project settings > Connection (setup steps) | - | view, key hidden; own project: "Create new key" | as Developer | as Developer | yes, "Create new key" |
 | Project settings > Members (ADR 0073) | - | view; own project: "Add member", "Remove" | as Developer | as Developer | yes |
-| Project settings > Database copies | - | view | view | yes, "Add database copy" | view |
+| Project settings > Database copies | - | view | view | yes, upload and delete | yes, upload and delete |
 | "Register project" on SCR-02 | - | yes | yes | yes | yes |
 | Administration (sidebar item and pages) | - | hidden | hidden | hidden | yes |
 | "Ask AI", "Explain the top problem" and the chat panel (only if the assistant is turned on, ADR 0046, ADR 0083) | - | yes | yes | yes | yes |
@@ -280,7 +280,7 @@ database copy registered by a DBA. **Stories:** US5.1, US1.2, US2.1, US2.2, US3.
 Alternative and error flows:
 - **SC2-A1** no problems for the filter: empty state E-04 with "Clear filters".
 - **SC2-A2** no suggestion could be generated: I-05 with the reason; the developer continues manually (UC1 4a).
-- **SC2-E1** invalid form: V-07 to V-09; no database copy: ERR-05 with a link for a DBA.
+- **SC2-E1** invalid form: V-07 to V-09; no database copy: ERR-05 with a link for a DBA or an administrator.
 - **SC2-E2** already running for this suggestion: ERR-06 with a link to the running verification.
 - **SC2-A3** user cancels: confirmation C-03; status Cancelled; nothing changed.
 - **SC2-E3** verification failed: ERR-10 with the reason in plain words and "Try again"; the production database is untouched.
@@ -343,7 +343,7 @@ all states; the others are drawn in their filled and empty states.
 | SCR-09 | Verification result with decision panel | Verifications | Signed in; decide: Tech lead | SC2.5, SC3.2-SC3.4 | US4.2, US5.2, US5.3 | yes |
 | SCR-10 | Suggestions | Suggestions | Signed in | SC3.1 | US5.2 | - |
 | SCR-11 | Verifications | Verifications | Signed in | SC2.4, SC2.5 | US4.1 | - |
-| SCR-12 | Project settings > Database copies | Project settings | All; add: DBA | SC2-E1 | ADR 0005 | - |
+| SCR-12 | Project settings > Database copies | Project settings | All; add and delete: DBA, Administrator | SC2-E1 | ADR 0005 | - |
 | SCR-13 | Administration > Users | Administration | Administrator | - | US7.2 | - |
 | SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
 | SCR-15 | Live: response times per endpoint | Connection state in the project switcher; pill on Problems | Signed in | - | US6.1, ADR 0076 | - |
@@ -648,7 +648,7 @@ Dialogs:
 | SCR-10 Suggestions | filters Status, Kind, Verdict; columns Suggestion, Problem ("and N more" for a shared index, ADR 0034), Kind, Status, Verdict, Speedup, Last tested; row → SCR-09 (tested) or SCR-06 | E-06 |
 | SCR-11 Verifications | Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration; running → SCR-08, finished → SCR-09 | E-07 |
 | Project report (ADR 0045) | period 24 h / 7 d / 30 d; totals of problems, suggestions, verdicts; tables of the period; "Download CSV" (column `section`), "Print"; lists cut at 200 items and the page says so | - |
-| SCR-12 Database copies | File, PostgreSQL version, Size, Registered, Registered by; DBA "Add database copy" (file chosen from the folder, typed when the list is empty; version, size, SHA-256 filled by the platform; O3, ADR 0010); V-12, V-16, ERR-14, ERR-15; no folder → I-10 | E-08 |
+| SCR-12 Database copies (ADR 0078, [mockup](mockups/database-copies/README.md)) | File, PostgreSQL, Size, Added; DBA and Administrator: "Choose file" or a drop (progress, "Upload interrupted." and continue, "Cancel"), "Add" for a file of the server folder, whose path is shown, the `pg_dump` command, "Delete" (asks once, in the row); V-12, V-16, ERR-14, ERR-15, ERR-20 to ERR-22, S-08, S-09; neither upload nor folder → I-10 | E-08 |
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
 | SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); tiles Average response with its database share over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place. Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](mockups/live-page/README.md) |
@@ -685,7 +685,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-13 | SCR-13 Full name | Required, not only spaces, at most 200 characters | "Enter the user's full name." |
 | V-14 | SCR-13 Roles | At least one | "Select at least one role." |
 | V-15 | SCR-13 Temporary password | At least 7 characters, a Latin letter and a symbol | "Use at least 7 characters with a Latin letter and a symbol." |
-| V-16 | SCR-12 File name | File exists in the folder for database copies | "There is no file named {name} in the folder for database copies. Copy the file there first." |
+| V-16 | SCR-12 server folder | File is still in the folder | "{name} is no longer in the server folder." |
 | V-17 | SCR-17 E-mail | An active account has it | "No active account has this e-mail address. The person must sign up first." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
@@ -696,7 +696,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | ERR-02 | SCR-01 | Deactivated account (after a correct password) | "Your account is deactivated. Ask an administrator to activate it." |
 | ERR-03 | SCR-03, under the field | Name used (any letter case) | "A project named "Spring PetClinic" already exists. Choose another name." |
 | ERR-04 | SCR-03 | Clipboard blocked | "Could not copy automatically. Select the key and press Ctrl+C (Cmd+C on Mac)." |
-| ERR-05 | SCR-07 | No database copy in the project | "This project has no database copy, so the suggestion cannot be tested. Ask a DBA to add one in Project settings > Database copies." (DBA sees the button "Add database copy") |
+| ERR-05 | SCR-07 | No database copy in the project | "This project has no database copy, so the suggestion cannot be tested. Ask an administrator or a DBA to add one in Project settings > Database copies." (who may add one sees the button "Add database copy") |
 | ERR-06 | SCR-07 | Verification of this suggestion already queued or running | "This suggestion is already being verified." + link "Open the running verification" |
 | ERR-07 | SCR-07, under Workload | No recorded requests in the period | "No recorded requests contain this query in the selected period. Choose a longer period." |
 | ERR-08 | SCR-07 | Role missing | "You do not have permission to start a verification. Ask an administrator for the Developer role." |
@@ -705,12 +705,15 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | ERR-11 | Lists | Server or network error on load | "Could not load the problems. Check your connection and try again." + "Try again" (the noun follows the page) |
 | ERR-12 | SCR-08 | Refused before start | "The verification did not start: {reason}." Example: "the database copy is no longer available." |
 | ERR-13 | Any page, top banner | Platform unreachable during polling or an action | "Connection to the platform lost. We will keep trying; your input is kept." |
-| ERR-14 | SCR-12 | Same file already registered | "This file is already registered as petclinic-copy on 29 Oct 2026." |
-| ERR-15 | SCR-12 | PostgreSQL version the platform cannot restore | "This copy was made with PostgreSQL {version}, which the platform cannot restore. Supported versions: {list}." |
+| ERR-14 | SCR-12 | Same file already registered | "This project already has this copy." |
+| ERR-15 | SCR-12 | PostgreSQL version the platform cannot restore | "The platform cannot restore a copy of this PostgreSQL version. Supported: 9.2 to 18." |
 | ERR-16 | SCR-13, under E-mail | E-mail used (any letter case) | "A user with this e-mail address already exists." |
 | ERR-17 | SCR-14 | 403 | "You do not have permission to open this page. Ask an administrator if you need access." |
 | ERR-18 | SCR-14 | 404 | "This page does not exist or was removed." |
 | ERR-19 | SCR-14 | 500 | "Something went wrong on our side. Try again in a minute. If it happens again, give your administrator this reference: 7F3A-21C9." |
+| ERR-20 | SCR-12 | Too little free disk space for the upload | "The server has not enough free space for this file." |
+| ERR-21 | SCR-12 | Delete while a verification uses the copy | "A verification uses this copy. Delete it when the verification has ended." |
+| ERR-22 | SCR-12 | File over the limit of an upload | "{name} is 6.4 GB, the limit is 2 GB" + "Choose another file, or do one of these:" (leave out data of log tables; the server folder) |
 
 **Information (I), success (S), empty (E), confirmation (C):**
 
@@ -718,7 +721,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 |---|---|---|
 | I-01 | SCR-01 | "Signed out" |
 | I-02 | SCR-01 | "Session expired" |
-| I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies." |
+| I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. An administrator or a DBA can add one in Project settings > Database copies." |
 | I-04 | SCR-04 after 60 s | "No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector." |
 | I-05 | SCR-06 | "This fix cannot be tested automatically: {reason}." |
 | I-06 | SCR-06 | "Verification covers read queries in this release." (next to a disabled "Verify") |
@@ -727,7 +730,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
 | I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
-| I-10 | SCR-12 | "Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR." |
+| I-20 | SCR-12, uploads off | "Upload is not available on this server yet." |
+| I-10 | SCR-12 | "Adding database copies is off on this platform: set QOPT_SNAPSHOT_UPLOAD_DIR or QOPT_SNAPSHOT_DIR." |
 | I-11 | Any screen under 320 px (watch) | "Status only. Open on a larger screen to act." |
 | I-13 | SCR-13 "Change roles", own account | "Your own account keeps the role Administrator." |
 | I-14 | SCR-13 "Change roles" | "The user is signed out and signs in again with the new roles." |
@@ -742,13 +746,15 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | S-05 | SCR-09 toast | "Suggestion rejected. The reason is saved in the history." |
 | S-06 | SCR-17 toast | "Member added." |
 | S-07 | SCR-17 toast | "Member removed." |
+| S-08 | SCR-12 | "Copy added. Suggestions can be verified now." |
+| S-09 | SCR-12, screen readers | "Copy deleted." |
 | E-01 | SCR-02 | "No projects yet. Register a project to connect your first application." + "Register project" |
 | E-03 | SCR-05 | "No queries collected yet. Connect your application to start." + "Open connection steps" |
 | E-04 | SCR-05 | "No problems match these filters." + "Clear filters" |
 | E-05 | SCR-05 | "No problems found in the queries of the selected period." |
 | E-06 | SCR-10 | "No suggestions yet. Suggestions appear when problems are found." |
 | E-07 | SCR-11 | "No verifications yet. Start one from a suggestion." + "Go to suggestions" |
-| E-08 | SCR-12 | "No database copies. Suggestions cannot be tested without one." + DBA: "Add database copy" |
+| E-08 | SCR-12 | "No database copy" + "Ask an administrator or a DBA to upload one."; who may add one sees the drop zone instead |
 | E-09 | SCR-17 | "No members yet." |
 | C-01 | SCR-03 | "Close without copying the key? You will need to create a new key, and the application will need the new one." "Go back" / "Close anyway" |
 | C-02 | SCR-04 | "Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings." "Create new key" (danger) / "Cancel" |

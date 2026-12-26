@@ -108,6 +108,11 @@
     border-bottom: 1px solid var(--color-border-default);
   }
 
+  /* No sort buttons: no empty bar above the rows. */
+  .stack thead:not(:has([aria-sort])) {
+    display: none;
+  }
+
   .stack thead th {
     padding: 0;
     border: 0;

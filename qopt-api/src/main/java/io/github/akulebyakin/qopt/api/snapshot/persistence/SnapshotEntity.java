@@ -53,18 +53,27 @@ public class SnapshotEntity {
     @JoinColumn(name = "registered_by_user_id")
     private UserAccountEntity registeredBy;
 
+    /** Name of an uploaded file in the upload folder; null for a file of the server folder (ADR 0078). */
+    @Column(name = "stored_name", length = 60, updatable = false)
+    private String storedName;
+
+    /** When the copy was deleted; the row stays for the results of its verifications. */
+    @Column(name = "file_deleted_at", insertable = false)
+    private Instant fileDeletedAt;
+
     protected SnapshotEntity() {
         // for JPA
     }
 
     /** New registration; see {@link SnapshotRegistration#register}. */
     SnapshotEntity(ProjectEntity project, String fileName, String fileSha256, long sizeBytes, String serverVersion,
-            UserAccountEntity registeredBy) {
+            String storedName, UserAccountEntity registeredBy) {
         this.project = project;
         this.fileName = fileName;
         this.fileSha256 = fileSha256;
         this.sizeBytes = sizeBytes;
         this.serverVersion = serverVersion;
+        this.storedName = storedName;
         this.registeredBy = registeredBy;
     }
 
@@ -98,5 +107,13 @@ public class SnapshotEntity {
 
     public UserAccountEntity getRegisteredBy() {
         return registeredBy;
+    }
+
+    public String getStoredName() {
+        return storedName;
+    }
+
+    public Instant getFileDeletedAt() {
+        return fileDeletedAt;
     }
 }

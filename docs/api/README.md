@@ -21,7 +21,7 @@ The same pages as a site (navigation, search, rendered reference, diagrams): `np
 section 3). Swagger UI: https://qopt.kulebiakin.com/swagger-ui.html (signed-in users).
 
 ## Contents
-- [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 50 operations.
+- [`openapi.yaml`](openapi.yaml) - REST API of `qopt-api` under `/api/v1`, 55 operations.
 - [`guides/`](guides/) - [overview](guides/overview.md), [getting started](guides/getting-started.md),
   [tutorial](guides/tutorial-verify-a-suggestion.md), [authentication and authorization](guides/authentication.md).
 - [`reference/`](reference/) - topic pages ([errors](reference/errors.md), [pagination](reference/pagination.md),
