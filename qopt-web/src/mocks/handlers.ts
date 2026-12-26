@@ -29,7 +29,10 @@ import type {
   StartVerificationRequest,
   CreateScenarioRequest,
   ScenarioVersion,
+  Snapshot,
+  SnapshotUpload,
   Suggestion,
+  TopQuery,
   SuggestionSummary,
   User,
   UserPatch,
@@ -50,7 +53,8 @@ import {
   type MockUser,
   type MockVerification,
 } from './data';
-import { analyticsOf, isPeriod, isSource } from './analytics';
+import { analyticsOf, isKind, isPeriod, isSource } from './analytics';
+import problemTypes from './problem-types.json';
 import { comparisonOf, testedVersionsOf, versionsOf, versionTestsOf } from './versions';
 import { db, nextId, SESSION_KEY } from './db';
 
@@ -148,6 +152,28 @@ function requireUser(...roles: Role[]): Guard {
     return { error: problem(403, { code: 'FORBIDDEN' }) };
   return { user };
 }
+
+// Database copies (ADR 0078): the limits of the API and the dumps an operator put into the server folder.
+const MAX_UPLOAD_BYTES = 2 * 1024 ** 3;
+const PART_BYTES = 8 * 1024 ** 2;
+const serverFolderFiles = [
+  { fileName: 'visits-copy.dump', sizeBytes: 412_000_000 },
+  { fileName: 'petclinic-copy.dump', sizeBytes: 858_993_459 },
+];
+
+function addSnapshot(projectId: number, snapshot: Snapshot) {
+  db.snapshots[projectId] = [snapshot, ...(db.snapshots[projectId] ?? [])];
+  const project = db.projects.find((p) => p.id === projectId);
+  if (project) project.hasSnapshot = true;
+}
+
+const uploadBody = ({ id, fileName, sizeBytes, offset, partBytes }: SnapshotUpload): SnapshotUpload => ({
+  id,
+  fileName,
+  sizeBytes,
+  offset,
+  partBytes,
+});
 
 /**
  * Optional `page` and `size` of the growing lists (ADR 0021): page from 0, size 1 to 200, default 50. Answers the
@@ -690,8 +716,10 @@ export const handlers = [
     const query = new URL(request.url).searchParams;
     const period = query.get('period') ?? 'all';
     const source = query.get('source') ?? 'ALL';
-    if (!isPeriod(period) || !isSource(source)) return problem(422, { code: 'VALIDATION_FAILED' });
-    return HttpResponse.json(analyticsOf(p, period, source, query.get('endpoint')));
+    const kind = query.get('kind') ?? 'ALL';
+    if (!isPeriod(period) || !isSource(source) || !isKind(kind))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(analyticsOf(p, period, source, kind, query.get('endpoint')));
   }),
   http.get(api('/projects/:projectId/versions'), async ({ params }) => {
     await latency();
@@ -870,6 +898,8 @@ export const handlers = [
   }),
 
   // ---- problems ----
+  // The catalogue of problem types is open to guests (ADR 0084); problem-types.json is the file of the server.
+  http.get(api('/problem-types'), () => HttpResponse.json(problemTypes)),
   http.get(api('/projects/:projectId/problems'), async ({ params, request }) => {
     await latency();
     const g = requireUser();
@@ -893,6 +923,7 @@ export const handlers = [
           title,
           summary,
           endpoint,
+          measure,
           placeInCode,
           calls,
           shareOfTime,
@@ -905,6 +936,7 @@ export const handlers = [
           title,
           summary,
           endpoint,
+          measure,
           placeInCode,
           calls,
           shareOfTime,
@@ -938,8 +970,21 @@ export const handlers = [
       .filter((s) => !s.mergedIntoId && (s.problemId === p.id || (s.linkedProblemIds ?? []).includes(p.id)))
       .map((s) => toSuggestion(s.id))
       .filter((s): s is Suggestion => Boolean(s));
+    const topQueries = (p.topQueries ?? []).map(
+      ({ perRequest, query, problemId, suggestionId }): TopQuery => {
+        const own = db.problems.find((x) => x.id === problemId);
+        const fix = suggestionId === undefined ? undefined : toSuggestion(suggestionId);
+        return {
+          perRequest,
+          query,
+          ...(own ? { problem: { id: own.id, type: own.type, title: own.title, likelyCause: false } } : {}),
+          ...(fix ? { suggestion: toSummary(fix) } : {}),
+        };
+      },
+    );
     const detail: ProblemDetail = {
       ...p,
+      topQueries,
       facts: p.facts ?? [],
       leadProblemId: p.id,
       sameQuery: [],
@@ -1251,7 +1296,7 @@ export const handlers = [
         v.verdict === 'IMPROVES' && suggestion.kind === 'CREATE_INDEX'
           ? {
               endpoint: 'GET /owners',
-              unit: 'request',
+              unit: 'REQUEST',
               savedMs: n.before - n.after,
               databaseMs: n.before * 1.2,
             }
@@ -1289,20 +1334,23 @@ export const handlers = [
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const items = db.snapshots[Number(params.projectId)] ?? [];
-    // Files not added yet; the API sends them only to a user who may add one.
-    const folder = ['petclinic-copy.dump', 'visits-copy.dump'].filter(
-      (name) => !items.some((s) => s.fileName === name),
-    );
-    const files = g.user.roles.includes('DBA') ? folder : [];
+    // Files not added yet; the API tells how to add a copy only to a user who may add one.
+    const files = g.user.roles.some((r) => r === 'DBA' || r === 'ADMINISTRATOR')
+      ? serverFolderFiles.filter((f) => !items.some((s) => s.fileName === f.fileName))
+      : undefined;
     return HttpResponse.json({
       items,
       folderConfigured: true,
-      files,
+      files: files?.map((f) => f.fileName) ?? [],
+      ...(files && {
+        folder: { path: '/srv/qopt/snapshots', files },
+        upload: { maxBytes: MAX_UPLOAD_BYTES, partBytes: PART_BYTES },
+      }),
     });
   }),
   http.post(api('/projects/:projectId/snapshots'), async ({ params, request }) => {
     await latency();
-    const g = requireUser('DBA');
+    const g = requireUser('DBA', 'ADMINISTRATOR');
     if (g.error) return g.error;
     const projectId = Number(params.projectId);
     if (!openProject(g.user, projectId)) return problem(404, { code: 'NOT_FOUND' });
@@ -1323,11 +1371,92 @@ export const handlers = [
       sizeBytes: 412_000_000,
       registeredAt: new Date().toISOString(),
       registeredBy: g.user.displayName,
+      uploaded: false,
     };
-    db.snapshots[projectId] = [...list, snapshot];
-    const p = openProject(g.user, projectId);
-    if (p) p.hasSnapshot = true;
+    addSnapshot(projectId, snapshot);
     return HttpResponse.json(snapshot, { status: 201 });
+  }),
+  http.delete(api('/projects/:projectId/snapshots/:snapshotId'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    const project = openProject(g.user, projectId);
+    const list = db.snapshots[projectId] ?? [];
+    if (!project || !list.some((s) => s.id === Number(params.snapshotId)))
+      return problem(404, { code: 'NOT_FOUND' });
+    db.snapshots[projectId] = list.filter((s) => s.id !== Number(params.snapshotId));
+    project.hasSnapshot = db.snapshots[projectId].length > 0;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(api('/projects/:projectId/snapshot-uploads'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    if (!openProject(g.user, projectId)) return problem(404, { code: 'NOT_FOUND' });
+    const { fileName, sizeBytes } = (await request.json()) as Pick<SnapshotUpload, 'fileName' | 'sizeBytes'>;
+    if (sizeBytes > MAX_UPLOAD_BYTES)
+      return problem(422, { code: 'SNAPSHOT_TOO_LARGE', maxBytes: MAX_UPLOAD_BYTES });
+    const same = db.uploads.find(
+      (u) => u.projectId === projectId && u.fileName === fileName && u.sizeBytes === sizeBytes,
+    );
+    const upload = same ?? {
+      id: crypto.randomUUID(),
+      projectId,
+      fileName,
+      sizeBytes,
+      offset: 0,
+      partBytes: PART_BYTES,
+    };
+    if (!same) db.uploads.push(upload);
+    return HttpResponse.json(uploadBody(upload));
+  }),
+  http.put(api('/projects/:projectId/snapshot-uploads/:uploadId'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const upload = db.uploads.find((u) => u.id === params.uploadId);
+    if (!upload) return problem(404, { code: 'NOT_FOUND' });
+    if (Number(new URL(request.url).searchParams.get('offset')) !== upload.offset)
+      return problem(409, { code: 'SNAPSHOT_UPLOAD_OFFSET', offset: upload.offset });
+    const part = await request.arrayBuffer();
+    if (upload.offset === 0 && new TextDecoder().decode(part.slice(0, 5)) !== 'PGDMP') {
+      db.uploads = db.uploads.filter((u) => u !== upload);
+      return problem(422, { code: 'SNAPSHOT_FORMAT' });
+    }
+    upload.offset += part.byteLength;
+    return HttpResponse.json(uploadBody(upload));
+  }),
+  http.post(api('/projects/:projectId/snapshot-uploads/:uploadId/complete'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    const upload = db.uploads.find((u) => u.id === params.uploadId);
+    if (!upload) return problem(404, { code: 'NOT_FOUND' });
+    if (upload.offset !== upload.sizeBytes)
+      return problem(409, { code: 'SNAPSHOT_UPLOAD_OFFSET', offset: upload.offset });
+    db.uploads = db.uploads.filter((u) => u !== upload);
+    const snapshot = {
+      id: nextId(),
+      fileName: upload.fileName,
+      serverVersion: '18.0',
+      sizeBytes: upload.sizeBytes,
+      registeredAt: new Date().toISOString(),
+      registeredBy: g.user.displayName,
+      uploaded: true,
+    };
+    addSnapshot(projectId, snapshot);
+    return HttpResponse.json(snapshot, { status: 201 });
+  }),
+  http.delete(api('/projects/:projectId/snapshot-uploads/:uploadId'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    if (!db.uploads.some((u) => u.id === params.uploadId)) return problem(404, { code: 'NOT_FOUND' });
+    db.uploads = db.uploads.filter((u) => u.id !== params.uploadId);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // ---- users ----

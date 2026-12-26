@@ -5,29 +5,37 @@
       "id" : 3,
       "type" : "N_PLUS_ONE",
       "status" : "OPEN",
-      "title" : "Repeated queries on visits",
+      "title" : "Same query repeated: visits",
       "summary" : "12 repeated queries per request",
       "endpoint" : "GET /owners/{ownerId}",
       "placeInCode" : "OwnerController.showOwner()",
       "calls" : 360,
       "shareOfTime" : 0.8913,
       "totalDurationMs" : 79.2,
-      "lastDetectedAt" : "2026-12-20T09:44:34.656948Z",
+      "lastDetectedAt" : "2026-12-20T09:30:12.201219Z",
       "leadProblemId" : 3,
+      "measure" : {
+        "value" : 12.0,
+        "unit" : "TIMES"
+      },
       "activity" : [ 360, 0, 0, 0, 0, 0, 0 ]
     }, {
       "id" : 1,
       "type" : "FULL_SCAN",
       "status" : "OPEN",
-      "title" : "Full scan of owners by last_name",
+      "title" : "Search without an index: owners by last_name",
       "summary" : "about 100,010 rows read",
       "endpoint" : "GET /owners",
       "placeInCode" : "OwnerController.processFindForm()",
       "calls" : 40,
       "shareOfTime" : 0.4802,
       "totalDurationMs" : 385.0,
-      "lastDetectedAt" : "2026-12-20T09:44:34.656948Z",
+      "lastDetectedAt" : "2026-12-20T09:30:12.201219Z",
       "leadProblemId" : 1,
+      "measure" : {
+        "value" : 100010.0,
+        "unit" : "ROWS"
+      },
       "activity" : [ 40, 0, 0, 0, 0, 0, 0 ]
     } ],
     "hasQueries" : true,

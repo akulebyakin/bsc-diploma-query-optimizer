@@ -2,6 +2,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { analyticsOf } from '@/mocks/analytics';
+import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
 import { L } from '@/shared/config/messages';
 import { renderApp } from '@/test/render';
@@ -18,7 +20,7 @@ const rowNames = async () =>
   within(await table())
     .getAllByRole('rowheader')
     .map((h) => h.textContent);
-const rowOf = async (name: string) =>
+const rowOf = async (name: string | RegExp) =>
   within(await table())
     .getByRole('rowheader', { name })
     .closest('tr')!;
@@ -86,7 +88,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
       expect.stringMatching(/^\/projects\/1\/(problems|verifications)\/\d+$/),
     );
     const owners = within(await rowOf('GET /owners'));
-    expect(owners.getByRole('link', { name: '2 problems' })).toHaveAttribute(
+    expect(owners.getByRole('link', { name: '3 problems' })).toHaveAttribute(
       'href',
       '/projects/1/problems?endpoint=GET+%2Fowners&period=30d',
     );
@@ -109,7 +111,7 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
       await within(pane).findByRole('img', { name: 'Average response of this endpoint over the period' }),
     ).toBeInTheDocument();
     expect(within(within(pane).getByRole('region', { name: 'Problems' })).getAllByRole('link')).toHaveLength(
-      2,
+      3,
     );
     const fixes = within(pane).getByRole('region', { name: 'Suggestions' });
     expect(within(fixes).getByRole('link', { name: /Load visits in batches/ })).toHaveTextContent('4.6×');
@@ -121,6 +123,19 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
   });
 
   it('shows the database time alone for a collector that does not measure the response', async () => {
+    server.use(
+      http.get(analyticsUrl, () => {
+        const measured = analyticsOf(db.projects[1]!, 'all', 'ALL', 'HTTP', null);
+        const none = { meanResponseMs: null, p95ResponseMs: null, minResponseMs: null, maxResponseMs: null };
+        return HttpResponse.json({
+          ...measured,
+          measuredRequests: 0,
+          meanResponseMs: null,
+          series: measured.series.map((p) => ({ ...p, meanResponseMs: null })),
+          endpoints: measured.endpoints.map((e) => ({ ...e, ...none, measuredRequests: 0 })),
+        });
+      }),
+    );
     renderApp('/projects/2/live', { as });
     const average = await screen.findByRole('region', { name: 'Average DB time' });
     expect(average).not.toHaveTextContent('in the database');
@@ -129,6 +144,32 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
       'href',
       '/projects/2/settings/connection',
     );
+  });
+
+  it('filters background work by its kind and marks what is new or got slower (ADR 0086)', async () => {
+    const user = userEvent.setup();
+    renderApp('/projects/2/live', { as });
+    await table();
+    expect(screen.getByText('98% of queries named')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Runs/ })).toBeInTheDocument();
+    expect(
+      within(await rowOf(/^JOB VisitReminderJob\.send/)).getByText('SQL 2.4× longer'),
+    ).toBeInTheDocument();
+    expect(within(await rowOf(/^KAFKA PaymentListener/)).getByText('New')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Total SQL/ }));
+    expect((await rowNames())[0]).toBe('GET /visits');
+
+    fireEvent.change(screen.getByLabelText(/Work/), { target: { value: 'JOB' } });
+    await waitFor(async () => expect(await rowNames()).toEqual(['JOB VisitReminderJob.sendSQL 2.4× longer']));
+    expect(screen.getByText(/· 48 runs$/)).toBeInTheDocument();
+    expect(window.location.search).toBe('?kind=JOB&sort=database');
+  });
+
+  it('shows no kind filter without background work', async () => {
+    renderApp('/projects/1/live', { as });
+    await table();
+    expect(screen.queryByLabelText(/Work/)).not.toBeInTheDocument();
+    expect(within(await rowOf('GET /owners')).getByText('4.8 h')).toBeInTheDocument();
   });
 
   it('leads to the connection settings before the first request', async () => {

@@ -20,6 +20,7 @@ import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.replay.params.ColumnInference;
@@ -54,7 +55,7 @@ public class AnalysisRepository {
      */
     public static final String STATEMENTS = """
             (SELECT e.id, e.project_id, e.batch_id, e.request_id, e.started_at, e.duration_ns, e.params,
-                    e.batch_size, e.success, e.rows_read,
+                    e.batch_size, e.success, e.rows_read, e.rows_repeated,
                     t.normalized_sql, f.fingerprint, p.name AS endpoint,
                     l.class_name AS location_class, l.method_name AS location_method, l.line_number AS location_line
              FROM statement_event e
@@ -67,7 +68,7 @@ public class AnalysisRepository {
     /** Restricts {@link #STATEMENTS} or {@code statement_event} to an {@link AnalysisWindow}; parameters: w.args(). */
     private static final String WINDOW =
             " AND (?::timestamptz IS NULL OR started_at >= ? OR request_id = ANY (?::text[]))";
-    /** Newest runs of rare background work that an analysis adds, per name (ADR 0084). */
+    /** Newest runs of rare background work that an analysis adds, per name (ADR 0086). */
     private static final int RARE_RUNS = 20;
     /** Rare background work is analysed until its newest run is this much older than the window. */
     private static final Duration RARE_LIMIT = Duration.ofDays(30);
@@ -132,7 +133,7 @@ public class AnalysisRepository {
 
     /**
      * The statements to analyse: those from {@code window} before the newest recorded one on (ADR 0036), and for
-     * background work that did not run since then its last runs, so that a weekly job is analysed as well (ADR 0084).
+     * background work that did not run since then its last runs, so that a weekly job is analysed as well (ADR 0086).
      * All statements for a zero window or a project without statements.
      */
     public AnalysisWindow window(long projectId, Duration window) {
@@ -185,20 +186,32 @@ public class AnalysisRepository {
         return totals;
     }
 
+    /** Requests and runs that kept a connection for at least {@code minHeld}, by request id (ADR 0087). */
+    public Map<String, ConnectionUse> longConnectionUses(long projectId, AnalysisWindow window, Duration minHeld) {
+        Map<String, ConnectionUse> uses = new HashMap<>();
+        jdbc.query("SELECT request_id, connection_ns, connection_database_ns, idle_ns, idle_since FROM request_event"
+                        + " WHERE project_id = ? AND connection_ns >= ?" + WINDOW,
+                (RowCallbackHandler) rs -> uses.put(rs.getString(1), new ConnectionUse(rs.getLong(2), rs.getLong(3),
+                        rs.getLong(4), rs.getTimestamp(5).getTime())), args(window, projectId, minHeld.toNanos()));
+        return uses;
+    }
+
     /** Streams the statements of every request in execution order (start time, then arrival), one request at a time. */
     public void forEachRequest(long projectId, AnalysisWindow window, Consumer<List<StatementRow>> consumer) {
         readOnly.executeWithoutResult(status -> {
             List<StatementRow> current = new ArrayList<>();
             streaming.query("""
                     SELECT id, request_id, endpoint, duration_ns, normalized_sql, fingerprint,
-                           location_class, location_method, location_line, batch_size
+                           location_class, location_method, location_line, batch_size, started_at, rows_read,
+                           rows_repeated
                     FROM """ + STATEMENTS + """
                      s
                     WHERE project_id = ? AND request_id IS NOT NULL""" + WINDOW + """
 
                     ORDER BY request_id, started_at, id""", (RowCallbackHandler) rs -> {
                 StatementRow row = new StatementRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
-                        rs.getString(5), rs.getString(6), location(rs, 7), rs.getInt(10));
+                        rs.getString(5), rs.getString(6), location(rs, 7), rs.getInt(10),
+                        rs.getTimestamp(11).getTime(), rs.getObject(12, Long.class), rs.getObject(13, Long.class));
                 if (!current.isEmpty() && !current.get(0).requestId().equals(row.requestId())) {
                     consumer.accept(List.copyOf(current));
                     current.clear();

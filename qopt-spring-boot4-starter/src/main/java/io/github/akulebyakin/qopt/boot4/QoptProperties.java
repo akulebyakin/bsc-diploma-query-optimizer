@@ -53,7 +53,7 @@ public class QoptProperties {
     /** What the application runs for: application or tests; by default found out at start (ADR 0076). */
     private TrafficSource source;
 
-    /** Names the runs of scheduled jobs, message listeners and asynchronous methods (ADR 0084). */
+    /** Names the runs of scheduled jobs, message listeners and asynchronous methods (ADR 0086). */
     private boolean backgroundRuns = true;
 
     /** Share of the runs of background work that are collected, from 0 to 1. */

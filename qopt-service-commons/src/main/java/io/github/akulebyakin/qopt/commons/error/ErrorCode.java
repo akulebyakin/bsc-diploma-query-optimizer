@@ -49,6 +49,14 @@ public enum ErrorCode {
     SNAPSHOT_FORMAT(422),
     /** Unsupported PostgreSQL version of the dump (ERR-15). */
     SNAPSHOT_VERSION(422),
+    /** The dump is larger than an upload may be; the problem carries maxBytes (ADR 0078). */
+    SNAPSHOT_TOO_LARGE(422),
+    /** The server has no room for the upload next to its reserve (ADR 0078). */
+    SNAPSHOT_NO_SPACE(422),
+    /** The part does not start where the stored bytes end; the problem carries offset (ADR 0078). */
+    SNAPSHOT_UPLOAD_OFFSET(409),
+    /** A queued or running verification uses the copy, so it cannot be deleted now (ADR 0078). */
+    SNAPSHOT_IN_USE(409),
     /** E-mail already used in any letter case (ERR-16). */
     EMAIL_TAKEN(409),
     /** An administrator tried to deactivate the own account or remove its ADMINISTRATOR role (ADR 0038). */

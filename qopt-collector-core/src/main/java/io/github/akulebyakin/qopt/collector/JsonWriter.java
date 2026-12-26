@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
@@ -72,6 +73,14 @@ public final class JsonWriter {
             field(sb, "durationNanos").append(r.durationNanos()).append(',');
             field(sb, "databaseNanos").append(r.databaseNanos()).append(',');
             field(sb, "statements").append(r.statements());
+            ConnectionUse c = r.connection();
+            if (c != null) {
+                field(sb.append(','), "connection").append('{');
+                field(sb, "heldNanos").append(c.heldNanos()).append(',');
+                field(sb, "databaseNanos").append(c.databaseNanos()).append(',');
+                field(sb, "idleNanos").append(c.idleNanos()).append(',');
+                field(sb, "idleSinceEpochMillis").append(c.idleSinceEpochMillis()).append('}');
+            }
             sb.append('}');
         }
         sb.append(']');
@@ -178,6 +187,9 @@ public final class JsonWriter {
         if (e.rowsRead() != null) {
             field(sb.append(','), "rowsRead").append(e.rowsRead());
         }
+        if (e.rowsRepeated() != null) {
+            field(sb.append(','), "rowsRepeated").append(e.rowsRepeated());
+        }
         sb.append('}');
     }
 
@@ -217,8 +229,15 @@ public final class JsonWriter {
             return sb.append("null");
         }
         sb.append('"');
+        int copied = 0; // the text between two escapes is copied in one piece: most strings have none
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
+            // control characters, and U+2028/U+2029 which break JavaScript consumers
+            if (c >= 0x20 && c != '"' && c != '\\' && c != 0x2028 && c != 0x2029) {
+                continue;
+            }
+            sb.append(s, copied, i);
+            copied = i + 1;
             switch (c) {
                 case '"' -> sb.append("\\\"");
                 case '\\' -> sb.append("\\\\");
@@ -227,17 +246,10 @@ public final class JsonWriter {
                 case '\t' -> sb.append("\\t");
                 case '\b' -> sb.append("\\b");
                 case '\f' -> sb.append("\\f");
-                default -> {
-                    // control characters, and U+2028/U+2029 which break JavaScript consumers
-                    if (c < 0x20 || c == 0x2028 || c == 0x2029) {
-                        sb.append("\\u").append(HEX[(c >> 12) & 0xF]).append(HEX[(c >> 8) & 0xF])
-                                .append(HEX[(c >> 4) & 0xF]).append(HEX[c & 0xF]);
-                    } else {
-                        sb.append(c);
-                    }
-                }
+                default -> sb.append("\\u").append(HEX[(c >> 12) & 0xF]).append(HEX[(c >> 8) & 0xF])
+                        .append(HEX[(c >> 4) & 0xF]).append(HEX[c & 0xF]);
             }
         }
-        return sb.append('"');
+        return sb.append(s, copied, s.length()).append('"');
     }
 }

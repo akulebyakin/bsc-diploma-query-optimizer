@@ -56,6 +56,7 @@ LABEL org.opencontainers.image.title="${MODULE}" \
 # nightly Trivy scan of 2026-12-03 (run 47006614567) failed on busybox CVE-2026-140044 and openssl CVE-2026-107494 and
 # CVE-2026-124709, fixed in the Alpine 3.24 repository but not yet in the base image. The upgrade makes the runtime
 # layer depend on the day of the build; the image label "revision" and the scan of each built image keep it traceable.
+# The folder of uploaded database copies belongs to the user of the services: a new volume takes its owner from it.
 # Behind a TLS-intercepting proxy apk trusts the proxy CA from the build secret for this command only.
 RUN --mount=type=secret,id=extra_ca,required=false \
     set -eu; \
@@ -65,7 +66,8 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     fi; \
     apk upgrade --no-cache; \
     rm -f /tmp/apk-ca.pem; \
-    addgroup -S -g 10001 qopt && adduser -S -D -H -u 10001 -G qopt -h /app qopt
+    addgroup -S -g 10001 qopt && adduser -S -D -H -u 10001 -G qopt -h /app qopt; \
+    install -d -o qopt -g qopt -m 0750 /srv/qopt/snapshot-uploads
 WORKDIR /app
 # least to most frequently changed, so that a code change replaces only the last layer
 COPY --from=build /extract/layers/dependencies/ ./

@@ -104,6 +104,8 @@ qopt:
   # folder with the registered pg_dump files, mounted read-only (ADR 0010)
   snapshots:
     dir: ${QOPT_SNAPSHOT_DIR:}
+    # files uploaded through the web interface, mounted read-only (ADR 0078)
+    upload-dir: ${QOPT_SNAPSHOT_UPLOAD_DIR:}
   # container of a restored copy (ADR 0005); memory 1 GB on the production VM (architecture section 12), recorded
   # with every verification result
   replay:

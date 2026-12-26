@@ -14,7 +14,7 @@ public interface VerificationQueries {
 
     /**
      * Recorded executions of the statement per period, in every endpoint and run that sent it: what the worker
-     * replays (ADR 0084).
+     * replays (ADR 0086).
      */
     WorkloadCounts countWorkload(long projectId, String sql);
 

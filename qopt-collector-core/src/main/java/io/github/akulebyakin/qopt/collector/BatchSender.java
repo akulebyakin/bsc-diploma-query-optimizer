@@ -25,6 +25,7 @@ final class BatchSender implements Runnable {
     private final int batchSize;
     private final long flushNanos;
     private final long heartbeatNanos;
+    private final RepeatedRows repeatedRows = new RepeatedRows();
     private volatile long lastSendNanos = System.nanoTime();
 
     private final AtomicLong sentBatches = new AtomicLong();
@@ -178,7 +179,7 @@ final class BatchSender implements Runnable {
 
     private EventBatch batch(long dropped, List<EventQueue.Queued> events) {
         return new EventBatch(Protocol.VERSION, appName, collectorVersion, System.currentTimeMillis(), dropped,
-                events.stream().map(EventQueue.Queued::countedStatement).filter(Objects::nonNull).toList(), source,
+                events.stream().map(event -> event.countedStatement(repeatedRows)).filter(Objects::nonNull).toList(), source,
                 events.stream().map(EventQueue.Queued::request).filter(Objects::nonNull).toList(),
                 appVersion);
     }

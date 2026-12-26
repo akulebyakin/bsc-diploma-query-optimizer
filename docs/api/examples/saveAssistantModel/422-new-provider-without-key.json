@@ -5,7 +5,7 @@
     "status" : 422,
     "title" : "Unprocessable Content",
     "code" : "VALIDATION_FAILED",
-    "reference" : "6AA8-667E",
+    "reference" : "04A0-8936",
     "fieldErrors" : [ {
       "field" : "apiKey",
       "code" : "REQUIRED"

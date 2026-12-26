@@ -46,22 +46,22 @@ public final class ProblemTexts {
      * @param scannedTable table of the full-scan evidence, else null
      * @param scanFilter   filter of the full-scan evidence as the plan shows it, else null
      * @param subject      association, collection, index or table of the facts of a catalog check, else null
-     * @param endpoint     endpoint or background work the problem was found in (ADR 0084), or null
+     * @param endpoint     endpoint or background work the problem was found in (ADR 0086), or null
      */
     public record Evidence(String scannedTable, String scanFilter, String subject, String endpoint) {
     }
 
-    /** Title, e.g. "Repeated queries on visits", "Full scan of orders by status" or "Eager association Job.order". */
+    /** Title, e.g. "Same query repeated: visits", "Search without an index: orders by status" or "Eager association Job.order". */
     public static String title(ProblemType type, String statementSql, Evidence evidence) {
         String subject = evidence.subject();
         String table = evidence.scannedTable() != null ? evidence.scannedTable()
                 : subject != null ? subject : firstTable(statementSql);
         return switch (type) {
-            case N_PLUS_ONE -> with("Repeated queries", " on ", table);
-            case FULL_SCAN -> table == null ? "Full table scan" : "Full scan of " + table
+            case N_PLUS_ONE -> with("Same query repeated", ": ", table);
+            case FULL_SCAN -> table == null ? "Search without an index" : "Search without an index: " + table
                     + by(evidence.scanFilter()) + (isCount(statementSql) ? " (count)" : "");
             case REPEATED_QUERY -> with("Identical query repeated", " on ", table);
-            case CHATTY_REQUEST -> "Too many statements per " + EndpointKind.unitOf(evidence.endpoint());
+            case CHATTY_REQUEST -> "Too many queries per " + EndpointKind.unitOf(evidence.endpoint());
             case WRITE_ONE_BY_ONE -> "Writes without batching";
             case SEQUENCE_PER_ROW -> "Sequence call per new row";
             case PAGE_COUNT_SCAN -> with("Page count scans", " ", table == null ? "a table" : table);
@@ -70,6 +70,8 @@ public final class ProblemTexts {
             case EAGER_FETCH -> with("Eager association", " ", subject);
             case IN_MEMORY_PAGINATION -> with("Pagination in memory", " of ", subject);
             case OPEN_SESSION_IN_VIEW -> "Open Session in View";
+            case HELD_CONNECTION -> "Connection held without SQL";
+            case ROWS_READ_AGAIN -> with("Same rows read again", " from ", table);
         };
     }
 
@@ -143,6 +145,8 @@ public final class ProblemTexts {
             case EAGER_FETCH -> "Always loaded with its owner (FetchType.EAGER)";
             case IN_MEMORY_PAGINATION -> "Every row is read, then the page is cut in the application";
             case OPEN_SESSION_IN_VIEW -> "Lazy loading can run while the view renders";
+            case HELD_CONNECTION -> "The connection waits while the application does something else";
+            case ROWS_READ_AGAIN -> "Every run reads the rows of the run before and writes nothing";
             case N_PLUS_ONE, FULL_SCAN -> throw new IllegalArgumentException(type + " has its own summary");
         };
     }

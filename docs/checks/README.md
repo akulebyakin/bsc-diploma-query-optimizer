@@ -16,9 +16,10 @@ proposed only when its rule is a test on the data below and it names a source.
 | Catalog (C) | tables, estimated rows, columns, indexes, foreign keys of the analysis copy | `AnalysisDatabase.Session` |
 | Replay (R) | measured before/after times of SELECT statements on a snapshot copy, ADR 0005/0035 | `qopt-replay`, `qopt-worker` verification |
 | Mapping (M) | JPA mapping sent once after start: entities, tables, id generator, `allocationSize`, fetch, batch sizes, Open Session in View, six Hibernate settings (ADR 0064) | `mapping_report` |
+| Connection and rows (H) | time a request keeps a connection and the part of it in SQL; rows read, and for jobs and activities how many of them the previous run read too (ADR 0087) | `request_event`, `statement_event` |
 
-Not available: bind values, rows per statement, transaction boundaries, pool waits, columns used ("collector
-change", section 4).
+Not available: bind values, values of rows, transaction boundaries, pool waits, columns used, calls to other services
+("collector change", section 4).
 
 ## 2. Catalog
 
@@ -34,7 +35,7 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 | C05 | `WRITE_ONE_BY_ONE` | one INSERT/UPDATE/DELETE fingerprint >= 10 times in a request, every execution with JDBC batch size 1 | T | `hibernate.jdbc.batch_size`, `hibernate.order_inserts/updates`; bulk `UPDATE ... WHERE` for update loops | yes for INSERT (W) | **implemented** (batch 1, W: ADR 0066) | [4], [3] Table 7 "each.update => update_all" |
 | C06 | `SEQUENCE_PER_ROW` | a `nextval(...)` SELECT >= 10 times in a request | T | pooled optimizer: `allocationSize` = sequence `INCREMENT BY` (Hibernate default 50) | no | **implemented** (batch 1) | [9], [10] |
 | C07 | `PAGE_COUNT_SCAN` | a `count(...)` SELECT whose plan scans a large table sequentially, in an endpoint that also runs a paged (`LIMIT`/`FETCH`/`OFFSET`) SELECT on the same table | P, C, T | return `Slice` instead of `Page`; keyset pagination; index if the filter allows it | yes (count with/without index) | **implemented** (batch 1) | [11], [12], [3] 5.3.1 |
-| C08 | `UNBOUNDED_RESULT` | a SELECT without `LIMIT`/`FETCH` whose generic plan estimates >= 1000 result rows (setting) | P | pagination, projection (DTO), `JOIN FETCH` + pagination split into two queries | yes (paged after-variant) | **implemented** (batch 1) | [1] "excessive data", [3] 5.3.1, [13] |
+| C08 | `UNBOUNDED_RESULT` | a SELECT without `LIMIT`/`FETCH` that returned >= 1000 rows (setting); the plan estimate when the rows were not counted | P | pagination, projection (DTO), `JOIN FETCH` + pagination split into two queries | yes (paged after-variant) | **implemented** (batch 1) | [1] "excessive data", [3] 5.3.1, [13] |
 | C09 | `DUPLICATE_INDEX` | two indexes of one table with the same columns, operator classes, expressions and predicate | C | `DROP INDEX` of the duplicate | neutral | **implemented** (batch 1) | [6], [7] "index overuse" |
 | C10 | `IDENTITY_BLOCKS_BATCHING` | C05 on an INSERT into a table whose entity has an IDENTITY id | T, M | `GenerationType.SEQUENCE` with pooled optimizer | no | **implemented** as fact `cause` of C05 (ADR 0064) | [4], [14], [17] |
 | C11 | `TOP_N_SORT` | plan `Limit -> Sort -> Seq Scan` on a large table | P, C | index on the `ORDER BY` columns (Indexes and ORDER BY) | yes | batch 2 | [6] 11.4, [11] |
@@ -46,6 +47,8 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 | C17 | `OPEN_SESSION_IN_VIEW` | `OpenEntityManagerInViewInterceptor` registered (Spring Boot default) and the app reads data | M, T | `spring.jpa.open-in-view=false`, fetch in the service | no | **implemented** (ADR 0064) | [15], [18] |
 | A01 | `EAGER_FETCH` | an EAGER association (explicit, or the JPA default of `@ManyToOne`/`@OneToOne`) that caused a load in the trace: a join from the owner, or a read right after it (ADR 0074) | M, T | `FetchType.LAZY`, then `JOIN FETCH`/`@EntityGraph`/`@BatchSize` where needed | no | **implemented** (ADR 0064) | [16], [17] |
 | C18 | `TRANSACTION_PER_STATEMENT` | many short transactions in one request (autocommit) | needs transaction events | `@Transactional` around the unit of work | no | collector change | UNVERIFIED (no primary source opened yet) |
+| C19 | `HELD_CONNECTION` | a request or run keeps a connection >= 1 s (setting) with less than 20 % of it in SQL, in >= 3 requests | H, T | move the call out of the transaction | no | **implemented** (ADR 0087) | [20] |
+| C20 | `ROWS_READ_AGAIN` | a job or activity reads >= 100 rows (setting), >= 90 % of them read by its previous run, and writes nothing, in >= 3 runs and at least half of them | H, T | exclude or postpone rows that keep failing; cache reference data | no | **implemented** (ADR 0087) | [21] |
 
 Out of scope (CONTEXT.md): locking and deadlocks, other databases, cross-service traces, automatic application of a
 fix. Schema-design anti-patterns of SQLCheck ([7], e.g. "God table", "Multi-valued attribute") are not runtime checks
@@ -79,6 +82,7 @@ Every check has a way to confirm its fix; R, S, T and W (INSERTs) are built.
 | C16 | R | after the collector change |
 | C17, A01 | S, T | finding gone; statements on the table |
 | C18 | W, T | N commits vs one |
+| C19, C20 | T | finding gone |
 
 Mapping checks report a defect only when the trace shows statements it affects (unlike Hypersistence Optimizer [16],
 which reports every mapping); the cost is that a defect no request reaches stays hidden.
@@ -94,12 +98,13 @@ Thresholds are settings `qopt.analysis.*`.
 | C05 WRITE_ONE_BY_ONE | one INSERT/UPDATE/DELETE fingerprint ≥ `n-plus-one-threshold` in a request, every one with batch size 1 | repeats, affected requests, table | INSERT without the key of an identity table cannot batch at all (C10); not verifiable by replay (ADR 0032) | `hibernate.jdbc.batch_size=30`, `order_inserts`, `order_updates` [4]; bulk `UPDATE ... WHERE` |
 | C06 SEQUENCE_PER_ROW | `select nextval(?)` (any Hibernate spelling) ≥ `n-plus-one-threshold` in a request | sequence calls per request | - | pooled optimizer, `allocationSize` = `INCREMENT BY` [9], [10] |
 | C07 PAGE_COUNT_SCAN | `count(...)` SELECT with a Seq Scan above `full-scan-row-threshold`, endpoint also runs a paged SELECT on that table | table, estimated rows, paged statement | C02 may report the same statement; both kept (different fixes) | `Slice`, keyset pagination [12], or an index (C02) |
-| C08 UNBOUNDED_RESULT | SELECT without `LIMIT`/`FETCH`, plan root estimate ≥ `large-result-rows` (1000) | estimate (generic plan, so "estimated") | joins a child collection → C15 | pagination, projection |
+| C08 UNBOUNDED_RESULT | SELECT without `LIMIT`/`FETCH`, most rows read ≥ `large-result-rows` (1000); without counted rows the plan root estimate (ADR 0086) | rows read, or estimate (generic plan, so "estimated") | joins a child collection → C15 | pagination, projection |
 | C09 DUPLICATE_INDEX | two valid indexes with equal `indkey`, `indclass`, `indcollation`, `indexprs`, `indpred` (non-unique one is the duplicate) | table, both names and definitions | attached to the costliest statement writing the table, else reading it (a problem needs a fingerprint); replay shows only "neutral" for reads | `DROP INDEX` |
+| C19 HELD_CONNECTION | use of a connection ≥ `checks.held-connection` (1s), SQL, commit and rollback < 20 % of it, ≥ 3 requests; statement = the last one before the longest wait | time held and longest wait (median), share in SQL, affected requests | the reason of the wait is not recorded: a remote call, a lock in the application, heavy computing; not seen for `OTHER` work and for a connection given back on another thread | read, commit, call, write in a second transaction |
+| C20 ROWS_READ_AGAIN | `JOB` and `ACTIVITY` only; rows read per run ≥ `checks.repeated-rows` (100), ≥ 90 % read by the previous run with equal values, no write except to `shedlock` | rows per run, repeated share, runs | reference data read in every run is reported too, with the advice to cache it; streams, arrays and large objects are not compared; each instance of the application compares its own runs | status or next attempt time in `WHERE` |
 
 ## 4. Checks that need a collector change
-`StatementEvent` (protocol version) would gain: rows read per SELECT (`ResultSet` row count, counted by the proxy),
-a transaction id, and a "view phase" flag set by the request filter after the handler returned. This is a protocol
+`StatementEvent` (protocol version) would gain: a transaction id, and a "view phase" flag set by the request filter after the handler returned. This is a protocol
 change (ADR 0004, ADR 0029) and is not part of batch 1 or 2. C17 no longer needs the view flag: the mapping report
 (ADR 0064) tells whether Open Session in View is on.
 
@@ -119,7 +124,10 @@ change (ADR 0004, ADR 0029) and is not part of batch 1 or 2. C17 no longer needs
    shows them as a list with the advice above the query, the assistant reads them through `get_problem`.
 5. **Tests**: one positive and one negative unit test per rule (`RequestChecksTest`, `PlanAndCatalogChecksTest`); a
    ground-truth defect in a bench app for Exp.1 with the check id, so precision and recall can be counted per check.
-6. **Labels and prompt**: the type's label in `qopt-web/src/entities/problem/model/labels.ts` (the filter lists every
+6. **Catalogue**: the type's card in `qopt-service-commons/src/main/resources/qopt/problem-types.json` (name, group,
+   description, example, rule with its threshold, fix, how the fix is checked). The page "Problem types" and the
+   assistant read it (ADR 0084). Without it `ProblemTypeCatalogTest` fails and `qopt-api` does not start.
+7. **Labels and prompt**: the type's label in `qopt-web/src/entities/problem/model/labels.ts` (the filter lists every
    label), one line in the "Problem types" section of
    `qopt-api/src/main/resources/assistant/system-prompt.md`, quoted verbatim in `docs/ai-assistant/03-prompts.md`.
 
@@ -187,6 +195,12 @@ Numbers in brackets refer to the list below; `[L11]` is entry 11 of `docs/litera
     true, with the warning "database queries may be performed during view rendering").
 19. Hibernate ORM source, `QueryLogging` (main). https://github.com/hibernate/hibernate-orm/blob/main/hibernate-core/src/main/java/org/hibernate/query/internal/QueryLogging.java
     (opened 2026-12-21: message 90003004 "firstResult/maxResults specified with collection fetch; applying in memory").
+20. Baeldung, "Programmatic Transaction Management in Spring".
+    https://www.baeldung.com/spring-programmatic-transaction-management (opened 2026-12-26: database work mixed with a
+    slow external call keeps the borrowed connection, so the pool can run empty).
+21. S. Maheshwary, "Transactional Outbox with RabbitMQ (Part 2): Handling Retries, Dead-Letter Queues, and
+    Observability" (blog). https://dev.to/sagarmaheshwary/transactional-outbox-with-rabbitmq-part-2-handling-retries-dead-letter-queues-and-observability-4h19
+    (opened 2026-12-26: a next attempt time in the table keeps failing rows out of the next polls).
 
-Blogs and vendor pages ([10], [12]-[17]) support the engineering claims only; the thesis cites [1]-[3], [7] for the
+Blogs and vendor pages ([10], [12]-[17], [20], [21]) support the engineering claims only; the thesis cites [1]-[3], [7] for the
 classification and the PostgreSQL and Hibernate documentation for the mechanisms.

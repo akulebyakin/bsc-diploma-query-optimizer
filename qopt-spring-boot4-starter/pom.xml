@@ -97,7 +97,7 @@
       <artifactId>h2</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- annotations of the message listeners (ADR 0084); no broker is started -->
+    <!-- annotations of the message listeners (ADR 0086); no broker is started -->
     <dependency>
       <groupId>org.springframework.kafka</groupId>
       <artifactId>spring-kafka</artifactId>

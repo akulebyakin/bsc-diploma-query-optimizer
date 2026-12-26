@@ -99,7 +99,7 @@ function Conditions({ result: r }: { result: VerificationResult }) {
       <dt>Database copy</dt>
       <dd>{r.snapshotName}</dd>
       <dt>Workload</dt>
-      {/* null for results before the period was stored (ADR 0084) */}
+      {/* null for results before the period was stored (ADR 0086) */}
       <dd>{r.workload ?? 'Recorded executions of the query'}</dd>
       <dt>Runs</dt>
       <dd>

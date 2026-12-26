@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.worker.verification;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.replay.ReplayRefusedException;
@@ -18,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
  * shapes of the recommendation's statement (bind values are never recorded, NFR4). The shapes are the combination
  * that the most recorded executions had, the newest on a tie: one atypical last request (an empty search, a NULL, a
  * leading wildcard) no longer decides what is measured or refused (defect E2E-3). Only executions of the chosen
- * period before the start count (ADR 0084). For an N+1 fix it also reads the
+ * period before the start count (ADR 0086). For an N+1 fix it also reads the
  * parent statement and the fix (ADR 0035), and the stored scenario version the job runs, if any (ADR 0042).
  */
 @Repository
@@ -78,6 +79,14 @@ class ReplaySpecs {
             throw new ReplayRefusedException("verification " + verificationId + " not found");
         }
         return specs.getFirst();
+    }
+
+    /** Name of the job's database copy in the upload folder; empty for a file of the server folder (ADR 0078). */
+    Optional<String> uploadedFile(long verificationId) {
+        return jdbc.query("""
+                SELECT s.stored_name FROM verification_run v JOIN database_snapshot s ON s.id = v.snapshot_id
+                WHERE v.id = ? AND s.stored_name IS NOT NULL""",
+                (rs, n) -> rs.getString(1), verificationId).stream().findFirst();
     }
 
     /**

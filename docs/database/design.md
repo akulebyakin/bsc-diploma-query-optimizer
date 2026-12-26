@@ -161,7 +161,7 @@ follow the queries of the user stories.
 | `request_event_project_started_idx` | B-tree | Requests of a project in a time window (Live page, ADR 0076); longer periods read `endpoint_hourly` |
 | `request_event_version_idx` | B-tree, `(project_id, app_version, endpoint_id)`, partial: version known | Runs of one version of the application, for the comparison of two (ADR 0090) |
 | `version_test_versions_idx` | B-tree, `(project_id, before_version, after_version, tested_at)` | Newest tests of two versions (page Versions, ADR 0091) |
-| `request_event_endpoint_started_idx` | B-tree, `(endpoint_id, started_at DESC)` | Last runs of rare background work for the analysis (ADR 0084) |
+| `request_event_endpoint_started_idx` | B-tree, `(endpoint_id, started_at DESC)` | Last runs of rare background work for the analysis (ADR 0086) |
 | `statement_event_started_brin` | BRIN | Time-range scans and retention on an append-only table whose rows arrive in time order; a few pages instead of a large B-tree |
 | `problem_open_endpoint_idx` | B-tree, partial (`status = 'OPEN'`) | Default filter of the problem list (US5.1) |
 | `verification_run_one_active_uq` | unique, partial | Business rule: one active job per recommendation |

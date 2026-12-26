@@ -12,7 +12,7 @@ import io.temporal.worker.WorkerFactoryOptions;
 import java.util.Arrays;
 
 /**
- * Makes every attempt of a Temporal activity, local ones included, a run of background work (ADR 0084) with the name
+ * Makes every attempt of a Temporal activity, local ones included, a run of background work (ADR 0086) with the name
  * {@code <workflow type>/<activity type>}. Workflow code is not touched: it is replayed and must not run SQL. The
  * workflow id is not reported, because it often holds a business number.
  */

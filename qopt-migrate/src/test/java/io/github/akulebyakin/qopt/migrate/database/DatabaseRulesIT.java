@@ -107,7 +107,7 @@ class DatabaseRulesIT extends AbstractMigratedDatabaseIT {
         return adminJdbc.queryForObject(sql, Timestamp.class, id);
     }
 
-    /** The same names as {@code EndpointKindTest} in qopt-service-commons (ADR 0084). */
+    /** The same names as {@code EndpointKindTest} in qopt-service-commons (ADR 0086). */
     @Test
     void endpointKindIsComputedFromTheName() {
         long project = setUpProject("endpoint-kind").project();

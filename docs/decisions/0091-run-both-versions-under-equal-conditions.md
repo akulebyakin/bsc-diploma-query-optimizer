@@ -48,7 +48,7 @@ flowchart LR
 - **Several scenarios, CI:** one call runs several documents against two images; the exit code fails a pipeline when
   one is worse. Scenarios are never averaged.
 - **Platform:** `--upload` sends the report without responses and rows to `POST /api/v1/ingest/version-tests` (project
-  key, table `version_test`, V41). The page Versions shows the newest test per scenario as "Verified in a test".
+  key, table `version_test`, V43). The page Versions shows the newest test per scenario as "Verified in a test".
 - **Not tested:** recorded work of the project that sends a changed statement (same fingerprint) and has no test.
 
 ## Measured

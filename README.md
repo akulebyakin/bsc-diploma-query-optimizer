@@ -53,6 +53,7 @@ Research side: [`docs/requirements/`](docs/requirements/backlog.md), [`docs/expe
 | `qopt-protocol` | 17 | event contract between collector and platform |
 | `qopt-collector-core` | 17 | framework-neutral collector: proxy, masking, queue, sender |
 | `qopt-spring-boot3-starter`, `qopt-spring-boot4-starter` | 17 | auto-configuration for target apps |
+| `qopt-temporal` | 17 | names the SQL of Temporal activities (ADR 0086) |
 | `qopt-verdict` | 17 | statistics and verdict (ADR 0006) |
 | `qopt-replay` | 17 | snapshot copy, parameter synthesis, replay, measurement (ADR 0005) |
 | `qopt-scenario` | 17 | verification scenario documents (ADR 0026) |

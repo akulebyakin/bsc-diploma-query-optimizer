@@ -1,6 +1,7 @@
 import type { ProblemDetail } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
-import { Chip, InfoTip, Table, tableStyles, type ChipTone, type IconName } from '@/shared/ui';
+import { Chip, Table, tableStyles, type ChipTone, type IconName } from '@/shared/ui';
+import { Section } from './Section';
 import styles from './ProblemDetails.module.css';
 
 type Trace = NonNullable<ProblemDetail['trace']>;
@@ -31,19 +32,18 @@ function Row({ name, m }: { name: string; m: Measure }) {
 
 /** Method T (ADR 0065): the endpoint's trace when the problem was found and in the newest later analysis. */
 export function TraceCompare({ trace, headingLevel }: { trace: Trace; headingLevel: 2 | 3 }) {
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const change = trace.change ? CHANGE[trace.change] : null;
   return (
-    <section className={styles.trace} aria-label="First and latest analysis">
-      <div className={styles.traceHead}>
-        <Heading className={styles.traceTitle}>First / latest analysis</Heading>
-        <InfoTip>
-          Measured by the analysis on this endpoint: first when the problem was found, then in the newest
-          later analysis. The traffic may differ, so a change does not prove a fix. Runs = executions of this
-          query; a JDBC batch counts once.
-        </InfoTip>
-        {change ? <Chip label={change.label} tone={change.tone} icon={change.icon} /> : null}
-      </div>
+    <Section
+      title="First / latest analysis"
+      info="Measured by the analysis on this endpoint: first when the problem was found, then in the newest later analysis. The traffic may differ, so a change does not prove a fix. Runs = executions of this query; a JDBC batch counts once."
+      level={headingLevel}
+    >
+      {change ? (
+        <span>
+          <Chip label={change.label} tone={change.tone} icon={change.icon} />
+        </span>
+      ) : null}
       <Table caption="First and latest analysis">
         <thead>
           <tr>
@@ -67,6 +67,6 @@ export function TraceCompare({ trace, headingLevel }: { trace: Trace; headingLev
           {trace.after ? <Row name="Latest" m={trace.after} /> : null}
         </tbody>
       </Table>
-    </section>
+    </Section>
   );
 }

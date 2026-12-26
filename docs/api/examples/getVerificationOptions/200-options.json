@@ -19,8 +19,9 @@
       "fileName" : "petclinic-2026-11-01.dump",
       "serverVersion" : "18.0",
       "sizeBytes" : 52428800,
-      "registeredAt" : "2027-01-03T22:46:07.883686Z",
-      "registeredBy" : "D. B."
+      "registeredAt" : "2026-11-07T18:25:23.461083Z",
+      "registeredBy" : "D. B.",
+      "uploaded" : false
     } ],
     "defaultRepetitions" : 10,
     "minRepetitions" : 10,

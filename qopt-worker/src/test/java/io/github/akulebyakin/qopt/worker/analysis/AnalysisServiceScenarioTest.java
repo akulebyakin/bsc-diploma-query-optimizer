@@ -153,7 +153,7 @@ class AnalysisServiceScenarioTest {
 
     private AnalysisService service(AnalysisDatabase database, AnalysisProperties properties, Clock clock) {
         // N+1 and full scan only: the checks of ADR 0050 are tested in the checks package
-        return new AnalysisService(repository, database, properties, new CheckProperties(false, 20, 1000), clock);
+        return new AnalysisService(repository, database, properties, CheckProperties.disabled(), clock);
     }
 
     private AnalysisService service(AnalysisDatabase database, AnalysisProperties properties) {

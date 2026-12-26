@@ -56,7 +56,8 @@ yet are named in the test with their reason (`notInContractYet`; empty since B1)
 | `GET /verifications/{id}` | SCR-08, polled every 5 s while active | signed in |
 | `PATCH /verifications/{id}` `{"status":"CANCELLED"}` | SCR-08 (C-03), queued jobs only | own (Developer, DBA) or any (Tech lead) |
 | `GET /verifications/{id}/result` | SCR-09 | signed in |
-| `GET`/`POST /projects/{id}/snapshots` | SCR-12 | signed in / DBA |
+| `GET`/`POST /projects/{id}/snapshots`, `DELETE /projects/{id}/snapshots/{id}` | SCR-12 | signed in / DBA, Administrator |
+| `POST /projects/{id}/snapshot-uploads`, `PUT .../{uploadId}?offset=` (8 MB parts, up to 3 retries), `POST .../complete`, `DELETE` | SCR-12 | DBA, Administrator |
 | `GET /users?size=200`, `POST /users`, `PATCH /users/{id}` `{"active":false}`, `GET /roles` | SCR-13 | Administrator |
 
 Not used by the client: `POST /projects/{id}/analyses` and `GET /projects/{id}/analyses/latest` (experiment scripts,

@@ -41,9 +41,10 @@ class VerificationMapperTest {
     void optionsAndListsKeepEveryField() {
         var options = VerificationMapper.toInfo(new VerificationOptions(
                 List.of(new WorkloadOption("GET /a|24h", "label", 5)),
-                List.of(new SnapshotOption(1, "a.dump", "18.0", 10, T, "T. L.")), 10, 10, 50));
+                List.of(new SnapshotOption(1, "a.dump", "18.0", 10, T, "T. L.", true)), 10, 10, 50));
         assertThat(options.workloads().getFirst().requests()).isEqualTo(5);
         assertThat(options.snapshots().getFirst().registeredBy()).isEqualTo("T. L.");
+        assertThat(options.snapshots().getFirst().uploaded()).isTrue();
         assertThat(options.maxRepetitions()).isEqualTo(50);
 
         var list = VerificationMapper.toInfo(new VerificationPage(List.of(new VerificationListItem(7, 3, "Index",
@@ -59,7 +60,7 @@ class VerificationMapperTest {
 
     @Test
     void theResultCarriesTheSuggestionAndTheEvidence() {
-        SuggestionView suggestion = new SuggestionView(3, 2, "Full scan of owners",
+        SuggestionView suggestion = new SuggestionView(3, 2, "Search without an index: owners",
                 RecommendationKind.CREATE_INDEX, RecommendationStatus.VERIFIED, "Index", VerdictCode.IMPROVES, 10.0,
                 7L, T, "CREATE INDEX ...", false, null, List.of(new StatusChangeView(RecommendationStatus.UNVERIFIED,
                 RecommendationStatus.VERIFIED, T, null, null)), List.of(2L, 5L), null);
@@ -74,7 +75,7 @@ class VerificationMapperTest {
         assertThat(info.suggestion().history()).hasSize(1);
         assertThat(info.suggestion().diff()).isNull();
         assertThat(info.workload()).isEqualTo("Recorded executions of the query, last 7 days");
-        assertThat(info.saving()).isEqualTo(new RunSavingInfo("JOB InvoiceJob.sendPending", "run", 900, 1200));
+        assertThat(info.saving()).isEqualTo(new RunSavingInfo("JOB InvoiceJob.sendPending", "RUN", 900, 1200));
         assertThat(info.conditions().requestsPerRun()).isEqualTo(4);
         assertThat(info.conditions().copyVersion()).isEqualTo("17.6");
         assertThat(info.conditions().notes()).containsExactly("a note");

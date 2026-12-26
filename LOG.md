@@ -2290,9 +2290,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `scripts/local/qopt-local.sh mcp` (local agent key + `claude mcp add` command). ADR 0080. Fixes #388.
 - Files: `qopt-api/.../agent/service/{AgentConfiguration,McpServer,tool/GetReportTool}.java`, `AgentMcpIT`,
   `scripts/local/qopt-local.sh`, `docs/agents/README.md`, `docs/run-locally.md`, `docs/decisions/0080-*.md`.
-- Next: owner tries it on the work project; report fixes of #366-#387 flow into the tool.
+- Next: owner tries it; report fixes of #366-#387 flow into the tool.
 
-## 2026-12-25 - coding role (findings of the system test on a private service)
+## 2026-12-25 - coding role (findings of the system test)
 - Done: 22 defects of the owner's system test recorded (#366-#387, DEF-27 to DEF-48) and fixed (#390). ADR 0074: verdict from
   the interval against the neutral zone, unknown share, evidence of mapping checks, replay on the version of the copy,
   time of one request, first administrator with all roles. Migration V32.
@@ -2300,7 +2300,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   on repeat 20/20 (19/20 before).
 - Known: cause of one failed first sign-in not found; lazy loads outside a transaction not listed.
 - Files: `qopt-{worker,verdict,replay,api,migrate,web}`, `docs/decisions/0074-*.md`, `docs/testing/qa/06-defect-log.md`.
-- Next: repeat the test on the private service; rerun Experiment 1.
+- Next: repeat the system test; rerun Experiment 1.
 
 ## 2026-12-25 - analysis role (third run of Experiment 1)
 - Done: Experiment 1 repeated on commit `0bf2607` after ADR 0074; protocol committed before the run. Precision 0.833
@@ -2316,16 +2316,60 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
 
+## 2026-12-25 - implementation role (upload of database copies)
+- Done: SCR-12 rebuilt from the approved mockup: upload in 8 MB parts up to 2 GB, continues after a break, server folder
+  with its real path, delete; administrators may add a copy too. ADR 0078, migration V37, volume `snapshot-uploads`,
+  five new API operations, mockup and comparison in `docs/ux/mockups/database-copies/`.
+- Decided: a deleted copy keeps its row, so results stay; a file of the server folder is never erased by the platform.
+- Known: uploads need the new compose file in production, not only new images; until then the page says "Upload is not
+  available on this server yet." (I-20).
+- Next: common release with the other four works of 2026-12-25; check on the site.
+
+## 2026-12-25 - coding role (catalogue of problem types)
+- Done: page "Problem types" (SCR-18, ADR 0084) with everything the platform can find, open to guests; `GET /problem-types`
+  from one file next to the checks, so a check without its card does not build; "New" mark, counts of the project, link to its
+  problems. The assistant explains a type (3 templates, conversation about a `problemType`).
+- Files: `qopt-service-commons/.../problem-types.json`, `qopt-api/.../problemtype/`, `qopt-web/src/pages/problem-types/`,
+  `docs/ux/mockups/problem-types/`, `docs/decisions/0084-problem-types-catalogue.md`.
+- Next: common release with the other pages of this day.
+- Open questions: none.
+
+## 2026-12-25 - front-end and API role (readable problem details)
+- Done: a problem opens as a wide panel beside a short list, with a headline in words, one picture of how bad it is, the
+  fixes beside their queries and "Ask AI" (ADR 0081). API: `topQueries`, `measure`, plainer titles; no migration. The
+  old "Explain with AI assistant" button and the inline chat are removed. Approved mockups are in the repository.
+- Files: `qopt-web/src/{pages/problems,widgets/problem-details,widgets/problems-table}`, `qopt-api/.../problem/`,
+  `docs/api/`, `docs/ux/mockups/problem-card/`, `docs/decisions/0081-*.md`.
+- Next: Figma frames of SCR-05 and SCR-06, PDF of the specification.
+- Open questions: none.
+
 ## 2026-12-25 - coding role (Live page: response times per endpoint)
 - Done: page Live (SCR-15) as in the approved mockup: average response and its database share, slowest and fastest
   endpoint, all endpoints for 5 minutes to all time, application or tests, links to problems and suggestions. The
   collector measures each request; hourly totals keep "all time" fast. ADR 0076, migration V34, `getEndpointAnalytics`.
-- Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/live-page/`.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/mockups/live-page/`.
 - Next: deploy the platform first, then the applications with the new collector.
+
+## 2026-12-26 - coding role (background work)
+- Done: scheduled jobs, message listeners, async methods and Temporal activities are collected as runs with an id and a
+  name, analysed like requests and verifiable (ADR 0086, DEF-49). Result rows are counted. Live page: filter by kind of
+  work, total database time, marks "New" and "longer". Migration V38, new module `qopt-temporal`.
+- Files: `qopt-{collector-core,temporal,protocol,ingest,migrate,api,worker,web}`, both starters, `docs/`.
+- Next: deploy the platform first, then the applications. Two checks: a connection held during a remote call, a job
+  that reads the same rows again.
+- Open questions: none.
+
+## 2026-12-26 - coding role (held connections, rows read again)
+- Done: two checks. C19 finds requests and runs that keep a database connection without SQL, C20 finds jobs that read the
+  rows of their previous run again and write nothing. The collector measures both; no value or hash leaves the
+  application. ADR 0087, migration V41.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,worker,api,web}`, `docs/`.
+- Next: deploy the platform first, then the applications.
+- Open questions: none.
 
 ## 2026-12-26 - coding role (compare two versions of the application, step 1)
 - Done: the collector sends the version of the application, each run keeps it, and the API compares two versions per
-  endpoint, job, activity and listener: statements, database time, whole time, verdict. ADR 0090, migration V40,
+  endpoint, job, activity and listener: statements, database time, whole time, verdict. ADR 0090, migration V43,
   `listVersions`, `compareVersions`. Marked as measured, not as proven.
 - Files: `qopt-{protocol,collector-core,ingest,migrate,verdict,api,web}`, both starters, `docs/api/`.
 - Next: a screen; then both versions started under equal conditions.
@@ -2344,7 +2388,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-compare/`, `docs/comparisons/`, `docs/decisions/0091-*.md`.
 
 ## 2026-12-26 - coding role (page Versions: verified in a test, not tested; steps 4 and 5)
-- Done: `--upload` sends a result to the platform (`POST /api/v1/ingest/version-tests`, table `version_test`, V41); the
+- Done: `--upload` sends a result to the platform (`POST /api/v1/ingest/version-tests`, table `version_test`, V43); the
   page Versions shows it as "Verified in a test" with the changed queries, and lists recorded work that sends a changed
   query but was not tested. Several scenarios in one call, images from the command line, examples for GitHub Actions
   and GitLab CI.

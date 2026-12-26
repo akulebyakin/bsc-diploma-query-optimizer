@@ -13,7 +13,7 @@ import { DecisionPanel } from './DecisionPanel';
 const shown: Suggestion = {
   id: 201,
   problemId: 101,
-  problemTitle: 'Visits loaded one pet at a time',
+  problemTitle: 'Same query repeated: visits',
   kind: 'N_PLUS_ONE_FIX',
   status: 'VERIFIED',
   title: 'Load visits in batches',

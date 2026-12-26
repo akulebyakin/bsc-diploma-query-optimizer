@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
+import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.LengthBucket;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
@@ -121,6 +122,10 @@ class BatchValidatorTest {
         assertThatThrownBy(() -> one.validate(requests(new RequestEvent("r1", "GET /vets", 0, 5, 6, 1))))
                 .isInstanceOf(InvalidBatchException.class)
                 .hasMessage("requests[0].databaseNanos is larger than durationNanos");
+        assertThatThrownBy(() -> one.validate(requests(new RequestEvent("r1", "GET /vets", 0, 5, 5, 1,
+                new ConnectionUse(5, 1, 6, 0)))))
+                .isInstanceOf(InvalidBatchException.class)
+                .hasMessage("requests[0].connection.databaseNanos or idleNanos is larger than heldNanos");
     }
 
     @Test

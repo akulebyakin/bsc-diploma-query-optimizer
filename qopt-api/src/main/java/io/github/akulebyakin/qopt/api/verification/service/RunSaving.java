@@ -6,7 +6,7 @@ import io.github.akulebyakin.qopt.api.verification.persistence.RunCost;
 import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 
 /**
- * Estimated time that one recorded request or background run saves (ADR 0084): its recorded time in the statement,
+ * Estimated time that one recorded request or background run saves (ADR 0086): its recorded time in the statement,
  * shortened by the measured ratio.
  *
  * @param endpoint   name of the endpoint or the background work

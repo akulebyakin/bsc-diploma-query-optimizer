@@ -20,8 +20,8 @@ flowchart LR
 
 ## Before you start
 - **Roles.** Each step needs a role ([Authentication](authentication.md), section 5): registering a project needs
-  ADMINISTRATOR, a database copy DBA, starting a verification DEVELOPER, TECH_LEAD or DBA, a decision TECH_LEAD. For
-  the tutorial, give the scripts account the roles ADMINISTRATOR, TECH_LEAD and DBA on the Administration page; in
+  ADMINISTRATOR, a database copy DBA or ADMINISTRATOR, starting a verification DEVELOPER, TECH_LEAD or DBA, a
+  decision TECH_LEAD. For the tutorial, give the scripts account the roles ADMINISTRATOR, TECH_LEAD and DBA on the Administration page; in
   real use these are different people.
 - **A token that is fresh.** Tokens live 5 minutes. A helper that fetches a new one for each call:
 
@@ -99,8 +99,25 @@ api GET "/projects/$PROJECT/connection" | jq '{state, queries, endpoints}'
 [example](../examples/getConnection/200-receiving.json)).
 
 ## Step 3: register a database copy
-A verification replays the load on a copy of the application's database. An operator puts a custom-format dump
-(`pg_dump -Fc`) into the server folder `QOPT_SNAPSHOT_DIR`; nothing is uploaded through the API. Then:
+A verification replays the load on a copy of the application's database. It is a custom-format dump
+(`pg_dump -Fc`). Upload it in parts of `partBytes`; the answer to each part names the next `offset`:
+
+```bash
+FILE=petclinic-2026-11-26.dump; SIZE=$(stat -c %s "$FILE")
+UPLOAD=$(api POST "/projects/$PROJECT/snapshot-uploads" \
+  "{\"fileName\":\"$FILE\",\"sizeBytes\":$SIZE,\"lastModified\":0}")
+ID=$(jq -r .id <<<"$UPLOAD"); PART=$(jq .partBytes <<<"$UPLOAD"); OFFSET=$(jq .offset <<<"$UPLOAD")
+while [ "$OFFSET" -lt "$SIZE" ]; do
+  OFFSET=$(tail -c +$((OFFSET + 1)) "$FILE" | head -c "$PART" | curl -sf -X PUT --data-binary @- \
+    -H "Authorization: Bearer $(token)" -H 'Content-Type: application/octet-stream' \
+    "$QOPT/projects/$PROJECT/snapshot-uploads/$ID?offset=$OFFSET" | jq .offset)
+done
+api POST "/projects/$PROJECT/snapshot-uploads/$ID/complete" | jq
+```
+
+After a broken connection repeat the first call: it finds the unfinished upload and its `offset`. A file over
+`upload.maxBytes` (2 GB) gives `422 SNAPSHOT_TOO_LARGE`; an operator puts it into the server folder instead
+(`folder.path` of `listSnapshots`), and then:
 
 ```bash
 api POST "/projects/$PROJECT/snapshots" '{"fileName":"petclinic-2026-11-26.dump"}' | jq
@@ -145,7 +162,7 @@ On the demo data ([example](../examples/listProblems/200-last-7-days.json)), the
 takes 89 % of the database time of its endpoint:
 
 ```json
-{ "id": 3, "type": "N_PLUS_ONE", "title": "Repeated queries on visits",
+{ "id": 3, "type": "N_PLUS_ONE", "title": "Same query repeated: visits",
   "endpoint": "GET /owners/{ownerId}", "shareOfTime": 0.8913 }
 ```
 

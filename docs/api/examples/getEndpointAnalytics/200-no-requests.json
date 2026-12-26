@@ -1,8 +1,8 @@
 {
   "summary" : "Nothing received yet",
   "value" : {
-    "from" : "2026-12-24T23:00:00Z",
-    "to" : "2026-12-25T23:23:38.895099675Z",
+    "startAt" : "2026-12-25T00:00:00Z",
+    "endAt" : "2026-12-26T00:04:32.401762269Z",
     "firstRequestAt" : null,
     "requests" : 0,
     "measuredRequests" : 0,

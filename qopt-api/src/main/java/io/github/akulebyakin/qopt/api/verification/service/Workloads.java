@@ -18,7 +18,7 @@ final class Workloads {
         return name(endpoint) + SEPARATOR + period.code();
     }
 
-    /** The replay takes the query wherever it ran, so the label names no endpoint (ADR 0084). */
+    /** The replay takes the query wherever it ran, so the label names no endpoint (ADR 0086). */
     static String label(WorkloadPeriod period) {
         return "Recorded executions of the query, " + period.label();
     }

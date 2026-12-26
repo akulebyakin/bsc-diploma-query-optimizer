@@ -32,6 +32,7 @@ final class StatementListener implements QueryExecutionListener {
     private static final String START_ID = UUID.randomUUID().toString().substring(0, 13);
 
     private final CodeLocator locator;
+    private final NormalizedSqlCache sqlCache = new NormalizedSqlCache();
     private final BiConsumer<StatementEvent, RowCounter> sink;
     private final double backgroundSampleRate;
 
@@ -79,7 +80,7 @@ final class StatementListener implements QueryExecutionListener {
             String requestId = request == null ? null : request.requestId;
             String endpoint = request == null ? null : request.endpoint;
             if (request == null && location != null && execInfo.getConnectionId() != null) {
-                // neither a request nor a named run: one use of a connection is the run (ADR 0084)
+                // neither a request nor a named run: one use of a connection is the run (ADR 0086)
                 requestId = START_ID + "-" + execInfo.getConnectionId();
                 if (!BackgroundRuns.sampled(requestId.hashCode(), backgroundSampleRate)) {
                     return;
@@ -91,7 +92,7 @@ final class StatementListener implements QueryExecutionListener {
                 List<List<ParameterSetOperation>> sets = query.getParametersList();
                 List<ParamShape> params = sets == null || sets.isEmpty() ? List.of() : ParamShapes.of(sets.get(0));
                 int batchSize = execInfo.isBatch() && sets != null && sets.size() > 1 ? sets.size() : 1;
-                String sql = SqlNormalizer.normalize(query.getQuery() == null ? "" : query.getQuery());
+                String sql = sqlCache.normalize(query.getQuery() == null ? "" : query.getQuery());
                 sink.accept(new StatementEvent(requestId, endpoint, startedAt, share, sql, params, location,
                         batchSize, execInfo.isSuccess()), rows);
             }

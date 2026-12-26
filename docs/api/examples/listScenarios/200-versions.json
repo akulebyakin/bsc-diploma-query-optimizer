@@ -13,7 +13,7 @@
           "ddl" : "CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name text_pattern_ops)",
           "kind" : "CREATE_INDEX",
           "statements" : [ {
-            "sql" : "select o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?",
+            "sql" : "select o1_0.id,o1_0.first_name,o1_0.last_name from owners o1_0 where o1_0.last_name like ? escape '\\'",
             "shapes" : [ {
               "index" : 1,
               "isNull" : false,
@@ -44,8 +44,8 @@
         },
         "schemaVersion" : 1
       },
-      "sha256" : "52aa669b1878ae8c7ffb717efc2cb32165ba649150c17efa0c5be6c98a14726a",
-      "createdAt" : "2026-12-25T23:23:42.404868Z",
+      "sha256" : "85126504daf9fb156903d457356e82fc44bb7d9b5dd82904b2d83f11c5110130",
+      "createdAt" : "2026-12-26T00:28:58.870091Z",
       "createdBy" : "D. D."
     } ]
   }

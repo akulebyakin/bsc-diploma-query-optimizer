@@ -731,7 +731,7 @@ export interface paths {
          *     (422 `NO_WORKLOAD`); `scenarioVersionId`, when given, is a stored version of this suggestion (422 `FORMAT`)
          *     that still passes the scenario rules (422 `INVALID_SCENARIO`); no other job of the suggestion is queued or
          *     running (409 `VERIFICATION_RUNNING`). The replay uses the parameter shapes recorded in the chosen
-         *     period (ADR 0084). With a scenario version, the measured runs, warm-up runs, seeds
+         *     period (ADR 0086). With a scenario version, the measured runs, warm-up runs, seeds
          *     and latency come from the version and `repetitions` is not used (ADR 0042).
          */
         post: operations["startVerification"];
@@ -829,20 +829,129 @@ export interface paths {
         };
         /**
          * List database copies
-         * @description Database copies of the project, newest first, and whether the server folder is configured (SCR-12).
+         * @description Database copies of the project, newest first, and, for a role that may add one, the ways to add it (SCR-12).
          */
         get: operations["listSnapshots"];
         put?: never;
         /**
          * Register a database copy
-         * @description Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010);
-         *     nothing is uploaded. The service checks the file name and the custom-format archive header, hashes the file
+         * @description Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010).
+         *     A file on the user's computer is uploaded with `createSnapshotUpload` instead. The service checks the file name and the custom-format archive header, hashes the file
          *     and stores its name, size, server version and SHA-256. Checks in order: project exists (404); folder
          *     configured, name `^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$` and a regular file in the folder (422
          *     `SNAPSHOT_NOT_IN_FOLDER`); custom-format archive (422 `SNAPSHOT_FORMAT`); PostgreSQL major version 9 to 18
          *     (422 `SNAPSHOT_VERSION`); the same content not yet registered in the project (409 `SNAPSHOT_EXISTS`).
          */
         post: operations["addSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshots/{snapshotId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the database copy */
+                snapshotId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a database copy
+         * @description The copy leaves the lists; the results of its verifications stay. The file of an uploaded copy is erased; a file
+         *     of the server folder stays there, since the folder is read-only for the platform (ADR 0078).
+         */
+        delete: operations["deleteSnapshot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshot-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or continue an upload
+         * @description Announces a pg_dump file that the client sends in parts (ADR 0078). The answer tells where to start: `offset` is 0
+         *     for a new upload, and the number of stored bytes when the caller has an unfinished upload of the same file (name,
+         *     size and time). An upload without a new part for 24 hours is removed. 404 when uploads are off on this server
+         *     (`SnapshotList.upload` is absent).
+         */
+        post: operations["createSnapshotUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshot-uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send the next part
+         * @description Appends at most `partBytes` bytes at `offset`, which must be the number of bytes stored so far. After a broken
+         *     connection the bytes that arrived stay; 409 tells the offset to continue from. The first part is checked for the
+         *     archive header, so a wrong file is refused before the rest is sent, and its upload is removed.
+         */
+        put: operations["uploadSnapshotPart"];
+        post?: never;
+        /**
+         * Cancel an upload
+         * @description Removes the unfinished upload with the bytes that have arrived.
+         */
+        delete: operations["cancelSnapshotUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/snapshot-uploads/{uploadId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish an upload
+         * @description Checks and hashes the whole file as `addSnapshot` does and registers it. Takes some seconds for a large file. A
+         *     refused file is removed.
+         */
+        post: operations["completeSnapshotUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -885,8 +994,8 @@ export interface paths {
         put?: never;
         /**
          * Start a conversation about a project
-         * @description Starts an empty conversation of the caller about the project, optionally pinned to one of its problems; the
-         *     pinned problem stays the conversation's subject for its whole life. Conversations live in Redis for 24 hours
+         * @description Starts an empty conversation of the caller about the project, optionally pinned to one of its problems or to
+         *     a kind of problem (`problemType`); that stays the conversation's subject for its whole life. Conversations live in Redis for 24 hours
          *     after the last message and keep the last 20 messages (configurable). Only the caller can read or continue it.
          *     404 for an unknown project, for a problem of another project, and while the assistant is off.
          */
@@ -1147,6 +1256,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/problem-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the kinds of problems the platform can find
+         * @description The catalogue of everything the platform can find, grouped, whether or not a project has it (ADR 0084). A new
+         *     check appears here with the release that adds it. Open to guests.
+         */
+        get: operations["listProblemTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -1190,7 +1320,7 @@ export interface components {
              *     | `NOT_FOUND` | 404 | Unknown id, a project the caller may not open, or no such resource yet |
              *     | `METHOD_NOT_ALLOWED` | 405 | Method not supported by the resource |
              *     | `NOT_ACCEPTABLE` | 406 | `Accept` excludes JSON |
-             *     | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not `application/json` |
+             *     | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not of the operation's media type, usually `application/json` |
              *     | `MALFORMED_REQUEST` | 400 | Body is not JSON |
              *     | `VALIDATION_FAILED` | 422 | Field errors, see `fieldErrors` |
              *     | `PROJECT_NAME_TAKEN` | 409 | Project name used in any letter case |
@@ -1199,6 +1329,8 @@ export interface components {
              *     | `VERIFICATION_NOT_CANCELLABLE` | 409 | The verification is no longer queued |
              *     | `SUGGESTION_MERGED` | 409 | The suggestion is a duplicate merged into another (`mergedIntoId`) |
              *     | `SNAPSHOT_EXISTS` | 409 | The same dump content is already registered |
+             *     | `SNAPSHOT_UPLOAD_OFFSET` | 409 | Not the next part of the upload (`offset`), or bytes are missing |
+             *     | `SNAPSHOT_IN_USE` | 409 | A queued or running verification uses the database copy |
              *     | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
              *     | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account or remove its ADMINISTRATOR role |
              *     | `NO_SNAPSHOT` | 422 | The project has no database copy |
@@ -1208,6 +1340,8 @@ export interface components {
              *     | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
              *     | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
              *     | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
+             *     | `SNAPSHOT_TOO_LARGE` | 422 | The file is larger than an upload may be (`maxBytes`) |
+             *     | `SNAPSHOT_NO_SPACE` | 422 | Not enough free disk space on the server |
              *     | `ASSISTANT_INPUT_REFUSED` | 422 | The assistant refused the message before any model saw it (prompt-injection pattern) |
              *     | `ASSISTANT_RATE_LIMITED` | 429 | Too many assistant messages this minute; see the `Retry-After` header |
              *     | `ASSISTANT_BUDGET_EXCEEDED` | 429 | The user's daily token budget of the assistant is spent; see `Retry-After` |
@@ -1215,7 +1349,7 @@ export interface components {
              *     | `INTERNAL` | 500 | Unexpected error; see `reference` |
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "INVALID_SCENARIO" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "ASSISTANT_INPUT_REFUSED" | "ASSISTANT_RATE_LIMITED" | "ASSISTANT_BUDGET_EXCEEDED" | "ASSISTANT_UNAVAILABLE" | "INTERNAL";
+            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "INVALID_SCENARIO" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "SNAPSHOT_TOO_LARGE" | "SNAPSHOT_NO_SPACE" | "SNAPSHOT_UPLOAD_OFFSET" | "SNAPSHOT_IN_USE" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "ASSISTANT_INPUT_REFUSED" | "ASSISTANT_RATE_LIMITED" | "ASSISTANT_BUDGET_EXCEEDED" | "ASSISTANT_UNAVAILABLE" | "INTERNAL";
             /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
             /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
@@ -1243,6 +1377,16 @@ export interface components {
             runningVerificationId?: number;
             /** @description With `INVALID_SCENARIO`, every message of the schema, the replay engine or the change comparison */
             scenarioErrors?: string[];
+            /**
+             * Format: int64
+             * @description With `SNAPSHOT_TOO_LARGE`: the largest file in bytes
+             */
+            maxBytes?: number;
+            /**
+             * Format: int64
+             * @description With `SNAPSHOT_UPLOAD_OFFSET`: where the next part starts
+             */
+            offset?: number;
             /** @description With `DECISION_CONFLICT`, masked name of the user who made the last status change */
             decidedBy?: string;
             /**
@@ -1714,12 +1858,12 @@ export interface components {
              * Format: date-time
              * @description Start of the period; whole hour when hourly totals are read
              */
-            from: string;
+            startAt: string;
             /**
              * Format: date-time
              * @description End of the period, the server time of the answer
              */
-            to: string;
+            endAt: string;
             /**
              * Format: date-time
              * @description Start of the earliest request of the project, whatever the filters; null before the first
@@ -1746,7 +1890,7 @@ export interface components {
              * Format: date-time
              * @description Start of the step
              */
-            at: string;
+            startAt: string;
             /** @description Requests of the step */
             requests: number;
             /** @description Mean response time; null when none was measured */
@@ -1756,8 +1900,13 @@ export interface components {
         };
         /** @description Request times and findings of one endpoint */
         EndpointTimes: {
-            /** @description HTTP method and route template, e.g. `GET /owners/{ownerId}` */
+            /** @description HTTP method and route template, e.g. `GET /owners/{ownerId}`, or kind and name of background work, e.g. `JOB InvoiceJob.sendPending`; a request is then one run (ADR 0086) */
             name: string;
+            /**
+             * @description Kind of work; OTHER = SQL outside a request and outside known background work
+             * @enum {string}
+             */
+            kind: "HTTP" | "ACTIVITY" | "JOB" | "LISTENER" | "ASYNC" | "OTHER";
             /** @description Requests of the endpoint in the period */
             requests: number;
             /** @description Those with a known response time */
@@ -1772,8 +1921,14 @@ export interface components {
             maxResponseMs?: number | null;
             /** @description Mean time of a request in the database */
             meanDatabaseMs: number;
+            /** @description Time of all requests of the period in the database */
+            totalDatabaseMs: number;
             /** @description Mean number of statements of a request, one decimal */
             queriesPerRequest: number;
+            /** @description Ran for the first time in the last 7 days, in a project with older requests */
+            isNew: boolean;
+            /** @description How many times longer a request is in the database in the last 24 hours than in the 7 days before; null below 2, for a difference under 10 ms and with fewer than 3 requests before */
+            databaseGrowth?: number | null;
             /** @description Open problems of the endpoint, the largest share of time first */
             problems: components["schemas"]["EndpointProblem"][];
             /** @description Suggestions for these problems, without rejected ones */
@@ -1874,10 +2029,40 @@ export interface components {
          */
         ConnectionState: "WAITING" | "LIVE" | "IDLE" | "SILENT" | "REJECTED";
         /**
-         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition. Mapping checks (ADR 0064) read the application's JPA mapping: EAGER_FETCH = an EAGER association whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render
+         * @description N_PLUS_ONE = one query repeated per row of an earlier result; FULL_SCAN = sequential scan of a large table. The other values are checks of the catalog (ADR 0050, docs/checks/README.md) whose evidence is in `facts`: REPEATED_QUERY = an identical SELECT runs more than once in one request; CHATTY_REQUEST = many statements per request of an endpoint; WRITE_ONE_BY_ONE = one write per row without JDBC batching; SEQUENCE_PER_ROW = one sequence call per generated id; PAGE_COUNT_SCAN = the count query of a paged endpoint scans a large table; UNBOUNDED_RESULT = a SELECT without LIMIT with many estimated rows; DUPLICATE_INDEX = two indexes with the same definition. Mapping checks (ADR 0064) read the application's JPA mapping: EAGER_FETCH = an EAGER association whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render. ADR 0087: HELD_CONNECTION = requests keep a connection for long with little SQL; ROWS_READ_AGAIN = every run of a job reads the rows of its previous run and writes nothing
          * @enum {string}
          */
-        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW";
+        ProblemType: "N_PLUS_ONE" | "FULL_SCAN" | "REPEATED_QUERY" | "CHATTY_REQUEST" | "WRITE_ONE_BY_ONE" | "SEQUENCE_PER_ROW" | "PAGE_COUNT_SCAN" | "UNBOUNDED_RESULT" | "DUPLICATE_INDEX" | "EAGER_FETCH" | "IN_MEMORY_PAGINATION" | "OPEN_SESSION_IN_VIEW" | "HELD_CONNECTION" | "ROWS_READ_AGAIN";
+        /** @description One kind of problem the platform can find, described without a project */
+        ProblemTypeInfo: {
+            /** @description Code of the kind, as in `ProblemSummary.type` */
+            type: components["schemas"]["ProblemType"];
+            /** @description Name for people, e.g. "Full table scan" */
+            name: string;
+            /** @description Heading the kind stands under, e.g. "Too many rows read" */
+            group: string;
+            /** @description One sentence on what happens */
+            description: string;
+            /** @description Example before the fix */
+            now: components["schemas"]["ProblemTypeExample"];
+            /** @description The same example after the fix */
+            afterFix: components["schemas"]["ProblemTypeExample"];
+            /** @description The rule of the check with its default threshold */
+            foundWhen: string;
+            /** @description The typical fix in one sentence */
+            fix: string;
+            /** @description Short example of the fix; null when there is no typical one */
+            fixCode: string | null;
+            /** @description How the platform checks that the fix helped */
+            fixCheck: string;
+        };
+        /** @description One side of the example of a kind of problem, drawn as bars */
+        ProblemTypeExample: {
+            /** @description What the bars show, e.g. "11 queries" */
+            label: string;
+            /** @description Relative lengths, one bar per query, trip or read */
+            bars: number[];
+        };
         /**
          * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
          * @enum {string}
@@ -1900,7 +2085,7 @@ export interface components {
             type: components["schemas"]["ProblemType"];
             /** @description Detection status */
             status: components["schemas"]["ProblemStatus"];
-            /** @description Built by the server, e.g. "Repeated queries on pets" or "Full scan of owners by city" */
+            /** @description Built by the server, e.g. "Same query repeated: pets" or "Search without an index: owners by city" */
             title: string;
             /** @description Built by the server, e.g. "11 repeated queries per request" */
             summary: string;
@@ -1924,8 +2109,20 @@ export interface components {
              * @description Findings of one query at one endpoint with the same status share this id: that of the finding closest to the cause (ADR 0074). The own id for a finding that stands alone or leads
              */
             leadProblemId: number;
+            /** @description How large the problem is; absent when its type has no such number */
+            measure?: components["schemas"]["ProblemMeasure"];
             /** @description Executions of the statement at its endpoint per part of the period, oldest first: 24 hours for 24h, 7 or 30 days for 7d and 30d; the last 24 hours in getProblem (ADR 0062) */
             activity: number[];
+        };
+        /** @description The one number that says how large a problem is in its latest detection (ADR 0081) */
+        ProblemMeasure: {
+            /** @description The number */
+            value: number;
+            /**
+             * @description QUERIES = median queries of one request (CHATTY_REQUEST); TIMES = largest number of executions of the statement in one request; ROWS = rows read, or estimated for UNBOUNDED_RESULT and PAGE_COUNT_SCAN; MILLISECONDS = median time a connection is held (HELD_CONNECTION)
+             * @enum {string}
+             */
+            unit: "QUERIES" | "TIMES" | "ROWS" | "MILLISECONDS";
         };
         /** @description One page of problems with the state of the project's data */
         ProblemList: {
@@ -1963,6 +2160,8 @@ export interface components {
             noSuggestionReason?: string | null;
             /** @description The other findings of the same query, the likely cause first (ADR 0074) */
             sameQuery: components["schemas"]["RelatedProblem"][];
+            /** @description The most repeated queries of a CHATTY_REQUEST problem, most executions first, at most 5 (ADR 0081); empty for other types */
+            topQueries: components["schemas"]["TopQuery"][];
             /** @description Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint */
             trace?: components["schemas"]["TraceComparison"];
         };
@@ -1979,6 +2178,17 @@ export interface components {
             title: string;
             /** @description True for the finding closest to the cause */
             likelyCause: boolean;
+        };
+        /** @description One of the most repeated queries of a chatty request with its own finding and fix (ADR 0081) */
+        TopQuery: {
+            /** @description Average executions per request of the endpoint */
+            perRequest: number;
+            /** @description Normalized SQL; cut to 120 characters when the cut text fits several queries of the endpoint */
+            query: string;
+            /** @description Finding of this query in the same analysis; absent when it has none or the cut text fits several queries */
+            problem?: components["schemas"]["RelatedProblem"];
+            /** @description Best suggestion for this query that is not rejected: proven faster first, then not tested; absent when there is none */
+            suggestion?: components["schemas"]["SuggestionSummary"];
         };
         /** @description The problem's endpoint in the first analysis that found the problem and in the newest later analysis that saw the endpoint (ADR 0065) */
         TraceComparison: {
@@ -2177,7 +2387,7 @@ export interface components {
             id: string;
             /** @description Display text, e.g. "Recorded executions of the query, last 24 hours" */
             label: string;
-            /** @description Recorded executions of the statement in the period, in requests and background runs (ADR 0084) */
+            /** @description Recorded executions of the statement in the period, in requests and background runs (ADR 0086) */
             requests: number;
         };
         /** @description Values for the Verify form */
@@ -2413,7 +2623,7 @@ export interface components {
             verification: components["schemas"]["Verification"];
             /** @description The suggestion; `diff` and `expectedEffect` are null here, verdict fields are those of its latest test */
             suggestion: components["schemas"]["Suggestion"];
-            /** @description The replayed period, e.g. "Recorded executions of the query, last 7 days"; null for results before ADR 0084 */
+            /** @description The replayed period, e.g. "Recorded executions of the query, last 7 days"; null for results before ADR 0086 */
             workload?: string | null;
             /** @description File name of the database copy used, without `.dump` */
             snapshotName: string;
@@ -2501,7 +2711,7 @@ export interface components {
             /** @description Estimated time one recorded request or run saves; null when the change does not improve the statement, for an N+1 fix and without recorded times */
             saving?: components["schemas"]["RunSaving"] | null;
         };
-        /** @description Estimate for the endpoint or background work that spends the most time in the statement: its recorded time in the statement per run, shortened by the measured ratio (ADR 0084) */
+        /** @description Estimate for the endpoint or background work that spends the most time in the statement: its recorded time in the statement per run, shortened by the measured ratio (ADR 0086) */
         RunSaving: {
             /** @description Endpoint or background work, e.g. `JOB InvoiceJob.sendPending` */
             endpoint: string;
@@ -2509,7 +2719,7 @@ export interface components {
              * @description What one execution of it is called
              * @enum {string}
              */
-            unit: "request" | "run";
+            unit: "REQUEST" | "RUN";
             /** @description Time saved per request or run in milliseconds */
             savedMs: number;
             /** @description Recorded mean time in the database per request or run in milliseconds */
@@ -2531,7 +2741,7 @@ export interface components {
              * @description Id of the database copy
              */
             id: number;
-            /** @description File name in the server folder */
+            /** @description File name of the dump */
             fileName: string;
             /** @description PostgreSQL version the dump came from, e.g. "18" or "9.6" */
             serverVersion: string;
@@ -2547,15 +2757,79 @@ export interface components {
             registeredAt: string;
             /** @description Masked name of the user who registered it */
             registeredBy?: string | null;
+            /** @description True for a file uploaded through the web interface, false for a file of the server folder */
+            uploaded: boolean;
         };
         /** @description Database copies of a project */
         SnapshotList: {
             /** @description Copies, newest first */
             items: components["schemas"]["Snapshot"][];
-            /** @description False when the server folder is not configured (I-10); no copy can be added */
+            /** @description False when the server folder is not configured (I-10) */
             folderConfigured: boolean;
-            /** @description Custom-format dumps of the folder that the project does not have yet, newest first, at most 100; empty for a user who may not add a copy */
+            /**
+             * @deprecated
+             * @description Use `folder.files`. Names of the same files
+             */
             files: string[];
+            /** @description The server folder; absent without one, and for a role that may not add a copy */
+            folder?: components["schemas"]["SnapshotFolder"];
+            /** @description Limits of an upload; absent when uploads are off, and for a role that may not add a copy */
+            upload?: components["schemas"]["SnapshotUploadLimits"];
+        };
+        /** @description The folder on the server where an operator puts pg_dump files */
+        SnapshotFolder: {
+            /** @description Path on the host, from `QOPT_SNAPSHOT_HOST_DIR` */
+            path: string;
+            /** @description Custom-format dumps that the project does not have yet, newest first, at most 100 */
+            files: components["schemas"]["SnapshotFolderFile"][];
+        };
+        /** @description A dump in the server folder */
+        SnapshotFolderFile: {
+            /** @description Name for `addSnapshot` */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description Size of the file
+             */
+            sizeBytes: number;
+        };
+        /** @description Limits of an upload */
+        SnapshotUploadLimits: {
+            /**
+             * Format: int64
+             * @description Largest file
+             */
+            maxBytes: number;
+            /**
+             * Format: int64
+             * @description Largest part
+             */
+            partBytes: number;
+        };
+        /** @description An unfinished upload of a pg_dump file */
+        SnapshotUpload: {
+            /**
+             * Format: uuid
+             * @description Id of the upload
+             */
+            id: string;
+            /** @description Name the copy will have */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description Size of the whole file
+             */
+            sizeBytes: number;
+            /**
+             * Format: int64
+             * @description Bytes stored so far; the next part starts here
+             */
+            offset: number;
+            /**
+             * Format: int64
+             * @description Largest part
+             */
+            partBytes: number;
         };
         /** @description A user account as shown to an administrator */
         User: {
@@ -2796,13 +3070,15 @@ export interface components {
             /** @description Technical detail (HTTP status and error type of the provider), never the key */
             detail: string | null;
         };
-        /** @description A new conversation, optionally pinned to a problem of the project */
+        /** @description A new conversation, optionally pinned to a problem of the project or to a kind of problem, not to both */
         CreateConversationRequest: {
             /**
              * Format: int64
              * @description Problem the conversation is about; it must belong to the project
              */
             problemId?: number | null;
+            /** @description Kind of problem the conversation is about, without a found problem */
+            problemType?: components["schemas"]["ProblemType"] | null;
         };
         /** @description Typed `text` or a `template`, not both */
         SendMessageRequest: {
@@ -2811,11 +3087,12 @@ export interface components {
             /**
              * @description A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE` and
              *     `EXPLAIN_CHECK` (the other problem types, ADR 0050) need a conversation pinned to a problem,
-             *     `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`,
+             *     `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`; `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
+             *     `PROBLEM_TYPE_FIX` (ADR 0084) need a conversation about a kind of problem,
              *     `INTERPRET_VERIFICATION` needs `verificationId`
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
             /**
              * Format: int64
              * @description With `EXPLAIN_SUGGESTION`, the suggestion to explain
@@ -2857,6 +3134,8 @@ export interface components {
              * @description The pinned problem; null when none
              */
             problemId: number | null;
+            /** @description The kind of problem the conversation is about; null when none */
+            problemType: components["schemas"]["ProblemType"] | null;
             /**
              * Format: date-time
              * @description When the conversation was started
@@ -2912,7 +3191,7 @@ export interface components {
              * @description Questions only; the template the text was built from
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
         };
         /** @description Where an answer came from */
         AnswerSources: {
@@ -3034,6 +3313,8 @@ export interface components {
         AssistantSlot: "primary" | "fallback";
         /** @description Id of the conversation (from `createConversation`) */
         ConversationId: string;
+        /** @description Id of the upload (from `createSnapshotUpload`) */
+        SnapshotUploadId: string;
         /** @description Id of the project */
         ProjectId: number;
         /** @description Id of the suggestion */
@@ -3408,6 +3689,8 @@ export interface operations {
                 period?: "5m" | "1h" | "24h" | "7d" | "all";
                 /** @description What the application ran for; ALL turns the filter off */
                 source?: "ALL" | "APPLICATION" | "TESTS";
+                /** @description Kind of work (ADR 0086); ALL turns the filter off */
+                kind?: "ALL" | "HTTP" | "ACTIVITY" | "JOB" | "LISTENER" | "ASYNC" | "OTHER";
                 /** @description Only this endpoint, compared exactly ("GET /owners"); blank means all */
                 endpoint?: string;
             };
@@ -4381,6 +4664,234 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    deleteSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the database copy */
+                snapshotId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description A queued or running verification uses the copy (code `SNAPSHOT_IN_USE`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSnapshotUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the file; characters outside `A-Za-z0-9._-` become `-` */
+                    fileName: string;
+                    /**
+                     * Format: int64
+                     * @description Size of the whole file
+                     */
+                    sizeBytes: number;
+                    /**
+                     * Format: int64
+                     * @description Time of the file in milliseconds since 1970, only to recognize the same file
+                     */
+                    lastModified: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The upload to send parts to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotUpload"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description Field errors, file over the limit (code `SNAPSHOT_TOO_LARGE`, with `maxBytes`) or not enough free disk space (code `SNAPSHOT_NO_SPACE`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    uploadSnapshotPart: {
+        parameters: {
+            query: {
+                /** @description Position of the first byte of the part in the file */
+                offset: number;
+            };
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored; `offset` is where the next part starts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotUpload"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description Not the next part, or another part is being written (code `SNAPSHOT_UPLOAD_OFFSET`, with `offset`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description Part too long, not a custom-format dump (code `SNAPSHOT_FORMAT`), unsupported server version (code `SNAPSHOT_VERSION`) or no disk space (code `SNAPSHOT_NO_SPACE`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelSnapshotUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    completeSnapshotUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Id of the upload (from `createSnapshotUpload`) */
+                uploadId: components["parameters"]["SnapshotUploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registered */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            /** @description Bytes are missing (code `SNAPSHOT_UPLOAD_OFFSET`, with `offset`), or the same content is already registered in the project (code `SNAPSHOT_EXISTS`, ERR-14) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a custom-format dump (code `SNAPSHOT_FORMAT`, V-12) or unsupported server version (code `SNAPSHOT_VERSION`, ERR-15) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
     getAssistant: {
         parameters: {
             query?: never;
@@ -4917,6 +5428,30 @@ export interface operations {
             };
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProblemTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kinds of problems; the ones of a group stand together */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemTypeInfo"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            406: components["responses"]["NotAcceptable"];
             500: components["responses"]["InternalError"];
         };
     };

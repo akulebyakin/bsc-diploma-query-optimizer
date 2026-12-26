@@ -46,10 +46,6 @@
   display: none;
 }
 
-.placeSubShown {
-  display: block;
-}
-
 /* Tablet (ADR 0061): place in code moves under the title, so type, title and share fit on one row. */
 @container table (width < 56rem) {
   .placeCol {
@@ -95,5 +91,85 @@
 
   .share::before {
     display: none;
+  }
+}
+
+/* The short list beside an open problem (ADR 0081). */
+.shortHead th {
+  height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.short td {
+  padding: 0.8125rem 0.875rem;
+  vertical-align: top;
+  font: 400 0.875rem/1.25rem var(--font-sans);
+}
+
+.shortSelected td {
+  background: var(--color-nav-active-bg);
+}
+
+.shortBody {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.shortIcon {
+  flex: none;
+  padding-top: 0.125rem;
+}
+
+.shortText {
+  flex: 1;
+  min-width: 0;
+}
+
+.shortTitle {
+  display: block;
+  color: var(--color-text-primary);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.shortTitle:hover {
+  text-decoration: underline;
+}
+
+.shortEndpoint {
+  display: block;
+  margin-top: 0.125rem;
+  font: 400 0.75rem/1.125rem var(--font-mono);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.shortValue {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A laptop: the number goes under the text, so the title keeps the width. */
+@container rail (width < 16rem) {
+  .shortBody {
+    flex-wrap: wrap;
+    row-gap: 0.125rem;
+  }
+
+  .shortText {
+    flex-basis: calc(100% - 1.75rem);
+  }
+
+  .shortValue {
+    margin-left: 1.625rem;
+  }
+}
+
+@media (--touch) {
+  .shortTitle {
+    min-height: var(--size-target-min);
   }
 }

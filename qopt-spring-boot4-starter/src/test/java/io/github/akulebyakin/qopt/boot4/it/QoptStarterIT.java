@@ -156,7 +156,7 @@ class QoptStarterIT {
                     .isLessThan(r.get("durationNanos").asLong());
         });
 
-        // statements of the start-up runner are outside a request: they get the name of their code (ADR 0084)
+        // statements of the start-up runner are outside a request: they get the name of their code (ADR 0086)
         List<JsonNode> outside = new ArrayList<>();
         for (StubCollectorServer.Received batch : collector.batches) {
             JsonNode root = MAPPER.readTree(batch.body());

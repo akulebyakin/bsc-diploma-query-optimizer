@@ -23,9 +23,11 @@ export {
   ANALYTICS_REFRESH_MS,
   analyticsPeriods,
   useEndpointAnalytics,
+  workKinds,
   type AnalyticsFilter,
   type AnalyticsPeriod,
   type AnalyticsSource,
+  type WorkKind,
 } from './api/analytics';
 export {
   useTestedVersions,

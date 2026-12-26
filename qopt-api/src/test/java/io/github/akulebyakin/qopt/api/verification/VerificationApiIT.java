@@ -475,7 +475,7 @@ class VerificationApiIT extends AbstractApiIT {
         assertThat(caches.getCache(CacheConfig.RECORDED_REQUESTS).get(suggestion.recommendationId())).isNotNull();
 
         assertStatementCount(mvc, statements, get("/api/v1/verifications/{id}/result", id)
-                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 12) // + problems (ADR 0034), membership (ADR 0073), saving (ADR 0084)
+                .with(SignedIn.as(otherDeveloper, PlatformRole.DEVELOPER)), 12) // + problems (ADR 0034), membership (ADR 0073), saving (ADR 0086)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verification.status").value("DONE"))
                 .andExpect(jsonPath("$.verification.verdict").value("IMPROVES"))
@@ -506,7 +506,7 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.suggestion.status").value("VERIFIED"))
                 .andExpect(jsonPath("$.suggestion.kind").value("CREATE_INDEX"))
                 // the same title as the suggestion and problem pages give this problem (ProblemTexts)
-                .andExpect(jsonPath("$.suggestion.problemTitle").value("Full scan of owners"))
+                .andExpect(jsonPath("$.suggestion.problemTitle").value("Search without an index: owners"))
                 .andExpect(jsonPath("$.suggestion.change")
                         .value("CREATE INDEX qopt_owners_last_name_idx ON public.owners (last_name)"))
                 .andExpect(jsonPath("$.suggestion.changesData").value(false))
@@ -548,7 +548,7 @@ class VerificationApiIT extends AbstractApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workload").value("Recorded executions of the query, last 7 days"))
                 .andExpect(jsonPath("$.saving.endpoint").value("JOB InvoiceJob.sendPending"))
-                .andExpect(jsonPath("$.saving.unit").value("run"))
+                .andExpect(jsonPath("$.saving.unit").value("RUN"))
                 .andExpect(jsonPath("$.saving.savedMs").value(org.hamcrest.Matchers.closeTo(16.2, 0.001)))
                 .andExpect(jsonPath("$.saving.databaseMs").value(24.0));
     }

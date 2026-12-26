@@ -1,0 +1,242 @@
+{
+  "summary" : "Everything the platform can find; no sign-in needed",
+  "value" : [ {
+    "type" : "N_PLUS_ONE",
+    "name" : "Repeated queries (N+1)",
+    "group" : "Repeated queries",
+    "description" : "One query loads a list, then one more query runs for every row of it.",
+    "now" : {
+      "label" : "11 queries",
+      "bars" : [ 14, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 ]
+    },
+    "afterFix" : {
+      "label" : "2 queries",
+      "bars" : [ 14, 14 ]
+    },
+    "foundWhen" : "The same query runs 10 or more times in one request.",
+    "fix" : "Load the related rows together.",
+    "fixCode" : "@BatchSize(size = 50)\nList<Visit> visits;",
+    "fixCheck" : "Replay on a copy of the database"
+  }, {
+    "type" : "REPEATED_QUERY",
+    "name" : "Same query repeated",
+    "group" : "Repeated queries",
+    "description" : "One request asks the database the same question again and gets the same answer.",
+    "now" : {
+      "label" : "3 queries",
+      "bars" : [ 24, 24, 24 ]
+    },
+    "afterFix" : {
+      "label" : "1 query",
+      "bars" : [ 24 ]
+    },
+    "foundWhen" : "An identical SELECT runs 2 or more times in one request.",
+    "fix" : "Keep the first result and reuse it.",
+    "fixCode" : "var types = petTypes.findAll();\n// pass types on, do not query again",
+    "fixCheck" : "Queries per request, before and after"
+  }, {
+    "type" : "CHATTY_REQUEST",
+    "name" : "Many queries per request",
+    "group" : "Repeated queries",
+    "description" : "One page or API call sends very many queries, even if each is fast.",
+    "now" : {
+      "label" : "24 queries",
+      "bars" : [ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 ]
+    },
+    "afterFix" : {
+      "label" : "5 queries",
+      "bars" : [ 6, 6, 6, 6, 6 ]
+    },
+    "foundWhen" : "A typical request of the endpoint runs 20 or more queries.",
+    "fix" : "Start with the queries that repeat most.",
+    "fixCode" : null,
+    "fixCheck" : "Queries per request, before and after"
+  }, {
+    "type" : "EAGER_FETCH",
+    "name" : "Eager association",
+    "group" : "Repeated queries",
+    "description" : "Related data is loaded every time, even when the page does not need it.",
+    "now" : {
+      "label" : "4 loads",
+      "bars" : [ 24, 24, 24, 24 ]
+    },
+    "afterFix" : {
+      "label" : "1 load",
+      "bars" : [ 24 ]
+    },
+    "foundWhen" : "An EAGER association causes a load in a traced request.",
+    "fix" : "Load it only where it is used.",
+    "fixCode" : "@ManyToOne(fetch = FetchType.LAZY)\nOwner owner;",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "FULL_SCAN",
+    "name" : "Full table scan",
+    "group" : "Too many rows read",
+    "description" : "The database reads the whole table to find a few rows.",
+    "now" : {
+      "label" : "40,000 rows read",
+      "bars" : [ 300 ]
+    },
+    "afterFix" : {
+      "label" : "12 rows read",
+      "bars" : [ 6 ]
+    },
+    "foundWhen" : "The query plan reads a table of more than 10,000 rows from start to end.",
+    "fix" : "Add an index on the searched column.",
+    "fixCode" : "CREATE INDEX ON owners (last_name);",
+    "fixCheck" : "Replay on a copy of the database"
+  }, {
+    "type" : "PAGE_COUNT_SCAN",
+    "name" : "Count query for every page",
+    "group" : "Too many rows read",
+    "description" : "To show “page 1 of 800”, the database counts the whole table each time.",
+    "now" : {
+      "label" : "Page + count",
+      "bars" : [ 14, 240 ]
+    },
+    "afterFix" : {
+      "label" : "Page only",
+      "bars" : [ 14 ]
+    },
+    "foundWhen" : "A paged endpoint also counts a table of more than 10,000 rows.",
+    "fix" : "Drop the total, or keep a next button only.",
+    "fixCode" : "Slice<Owner> findByLastName(\n    String lastName, Pageable page);",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "UNBOUNDED_RESULT",
+    "name" : "Query without a row limit",
+    "group" : "Too many rows read",
+    "description" : "The query may return as many rows as the table has, and the table grows.",
+    "now" : {
+      "label" : "1,000+ rows",
+      "bars" : [ 260 ]
+    },
+    "afterFix" : {
+      "label" : "20 rows",
+      "bars" : [ 6 ]
+    },
+    "foundWhen" : "A SELECT without LIMIT is expected to return 1,000 or more rows.",
+    "fix" : "Return the result in pages.",
+    "fixCode" : "Page<Owner> findAll(Pageable page);",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "IN_MEMORY_PAGINATION",
+    "name" : "Pagination in memory",
+    "group" : "Too many rows read",
+    "description" : "The application loads all rows and then cuts out one page itself.",
+    "now" : {
+      "label" : "All rows loaded",
+      "bars" : [ 280 ]
+    },
+    "afterFix" : {
+      "label" : "One page loaded",
+      "bars" : [ 14, 14 ]
+    },
+    "foundWhen" : "A paged endpoint reads an entity with its collection and sends no LIMIT.",
+    "fix" : "Take the ids of the page first, then the rows.",
+    "fixCode" : "var ids = owners.findPageIds(page);\nvar rows = owners.findWithPets(ids);",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "ROWS_READ_AGAIN",
+    "name" : "Same rows read again",
+    "group" : "Too many rows read",
+    "description" : "Every run of a job reads the rows of the run before and does nothing with them.",
+    "now" : {
+      "label" : "4 runs, same rows",
+      "bars" : [ 24, 24, 24, 24 ]
+    },
+    "afterFix" : {
+      "label" : "4 runs, new rows",
+      "bars" : [ 24, 6, 6, 6 ]
+    },
+    "foundWhen" : "In 3 or more runs a job reads 100 or more rows, 90% of them again, and writes nothing.",
+    "fix" : "Exclude or postpone rows that keep failing.",
+    "fixCode" : "select * from orders\nwhere status = 'NEW'\n  and next_attempt_at <= now()",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "WRITE_ONE_BY_ONE",
+    "name" : "Rows written one by one",
+    "group" : "Writes",
+    "description" : "Every row is saved with its own trip to the database.",
+    "now" : {
+      "label" : "12 trips",
+      "bars" : [ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 ]
+    },
+    "afterFix" : {
+      "label" : "1 trip",
+      "bars" : [ 40 ]
+    },
+    "foundWhen" : "The same write runs 10 or more times in one request, without batching.",
+    "fix" : "Send the rows as one batch.",
+    "fixCode" : "spring.jpa.properties.hibernate\n  .jdbc.batch_size=30",
+    "fixCheck" : "Replay (inserts), queries before and after"
+  }, {
+    "type" : "SEQUENCE_PER_ROW",
+    "name" : "One id fetch per row",
+    "group" : "Writes",
+    "description" : "Before each new row, the application asks the database for one id.",
+    "now" : {
+      "label" : "10 id fetches",
+      "bars" : [ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 ]
+    },
+    "afterFix" : {
+      "label" : "1 id fetch",
+      "bars" : [ 6 ]
+    },
+    "foundWhen" : "The next id is requested 10 or more times in one request.",
+    "fix" : "Take ids in blocks of 50.",
+    "fixCode" : "@SequenceGenerator(name = \"visit_seq\",\n    allocationSize = 50)",
+    "fixCheck" : "Queries per request, before and after"
+  }, {
+    "type" : "DUPLICATE_INDEX",
+    "name" : "Duplicate index",
+    "group" : "Database and settings",
+    "description" : "Two indexes do the same job, and every write updates both.",
+    "now" : {
+      "label" : "2 index updates",
+      "bars" : [ 40, 40 ]
+    },
+    "afterFix" : {
+      "label" : "1 index update",
+      "bars" : [ 40 ]
+    },
+    "foundWhen" : "Two indexes of a table have the same definition.",
+    "fix" : "Remove one of them.",
+    "fixCode" : "DROP INDEX owners_last_name_idx1;",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "OPEN_SESSION_IN_VIEW",
+    "name" : "Open Session in View",
+    "group" : "Database and settings",
+    "description" : "Queries can still run while the page is being drawn, where nobody expects them.",
+    "now" : {
+      "label" : "Service + view",
+      "bars" : [ 40, 6, 6, 6, 6, 6 ]
+    },
+    "afterFix" : {
+      "label" : "Service only",
+      "bars" : [ 40 ]
+    },
+    "foundWhen" : "The Spring setting is on, which is its default, and the application reads data.",
+    "fix" : "Turn it off and load the data in the service.",
+    "fixCode" : "spring.jpa.open-in-view=false",
+    "fixCheck" : "Next analysis no longer finds it"
+  }, {
+    "type" : "HELD_CONNECTION",
+    "name" : "Connection held without SQL",
+    "group" : "Database and settings",
+    "description" : "A connection stays taken while the application waits for something else, often another service.",
+    "now" : {
+      "label" : "Held during the call",
+      "bars" : [ 6, 60, 6 ]
+    },
+    "afterFix" : {
+      "label" : "Free during the call",
+      "bars" : [ 6, 6 ]
+    },
+    "foundWhen" : "A connection is held for 1 second or more, with less than 20% of it in SQL, in 3 or more requests.",
+    "fix" : "Move the call out of the transaction.",
+    "fixCode" : "var order = orders.load(id);\nvar rate = rates.fetch(order);\norders.saveRate(id, rate);",
+    "fixCheck" : "Next analysis no longer finds it"
+  } ]
+}

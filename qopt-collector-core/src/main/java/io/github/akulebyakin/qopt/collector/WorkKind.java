@@ -1,7 +1,7 @@
 package io.github.akulebyakin.qopt.collector;
 
 /**
- * Kind of background work; the first word of the name of its runs (ADR 0084). The platform derives the kind of an
+ * Kind of background work; the first word of the name of its runs (ADR 0086). The platform derives the kind of an
  * endpoint from this word (column {@code endpoint.kind}).
  */
 public enum WorkKind {

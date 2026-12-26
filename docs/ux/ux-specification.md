@@ -160,7 +160,7 @@ role, as UC2 requires an administrator account), DBA (adds database copies; chec
 |---|---|---|
 | **Left sidebar** (main menu) with 6 items: Problems, Suggestions, Verifications, Versions, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
 | **Project switcher** at the top of the sidebar | Every signed-in page | All data belong to one project; switching keeps the same section, so a user comparing projects does not lose their place |
-| **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work; "Open full page" shows SCR-06 alone | Problems on desktop and wider (from 1024 px, D23) and on an unfolded foldable; three panes (list, details, suggestions) on ultrawide screens | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
+| **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work | Problems on desktop and wider (from 1024 px, D23) and on an unfolded foldable; three panes (list, details, suggestions) on ultrawide screens | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
 | **List -> detail** by clicking a table row (the whole row is a link) | Suggestions, Verifications; Problems on phones and tablets (narrower than 1024 px) and at 200% zoom and more | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
 | **Breadcrumbs** above the page title | Detail pages | Shows where the user is and gives one-click return (e.g. Problems / Visits loaded one pet at a time / Verify) |
 | **Tabs** | Project settings (Connection, Database copies); Administration (Users, Projects) | Related settings without extra sidebar items |
@@ -185,10 +185,10 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | Projects on SCR-02 and everything in them (ADR 0073) | - | own and member | own and member | own and member | all |
 | Project settings > Connection (setup steps) | - | view, key hidden; own project: "Create new key" | as Developer | as Developer | yes, "Create new key" |
 | Project settings > Members (ADR 0073) | - | view; own project: "Add member", "Remove" | as Developer | as Developer | yes |
-| Project settings > Database copies | - | view | view | yes, "Add database copy" | view |
+| Project settings > Database copies | - | view | view | yes, upload and delete | yes, upload and delete |
 | "Register project" on SCR-02 | - | yes | yes | yes | yes |
 | Administration (sidebar item and pages) | - | hidden | hidden | hidden | yes |
-| "Explain with AI assistant", the hint on SCR-05 and the chat panel (only if the assistant is turned on, ADR 0046, ADR 0051) | - | yes | yes | yes | yes |
+| "Ask AI", "Explain the top problem" and the chat panel (only if the assistant is turned on, ADR 0046, ADR 0083) | - | yes | yes | yes | yes |
 
 Why hide instead of disable: an action a role can never do is hidden, so the screen stays short; an action that the
 role can do but that is blocked right now (e.g. "Accept" when the verdict is not "Improves") is shown disabled
@@ -280,7 +280,7 @@ database copy registered by a DBA. **Stories:** US5.1, US1.2, US2.1, US2.2, US3.
 Alternative and error flows:
 - **SC2-A1** no problems for the filter: empty state E-04 with "Clear filters".
 - **SC2-A2** no suggestion could be generated: I-05 with the reason; the developer continues manually (UC1 4a).
-- **SC2-E1** invalid form: V-07 to V-09; no database copy: ERR-05 with a link for a DBA.
+- **SC2-E1** invalid form: V-07 to V-09; no database copy: ERR-05 with a link for a DBA or an administrator.
 - **SC2-E2** already running for this suggestion: ERR-06 with a link to the running verification.
 - **SC2-A3** user cancels: confirmation C-03; status Cancelled; nothing changed.
 - **SC2-E3** verification failed: ERR-10 with the reason in plain words and "Try again"; the production database is untouched.
@@ -343,12 +343,13 @@ all states; the others are drawn in their filled and empty states.
 | SCR-09 | Verification result with decision panel | Verifications | Signed in; decide: Tech lead | SC2.5, SC3.2-SC3.4 | US4.2, US5.2, US5.3 | yes |
 | SCR-10 | Suggestions | Suggestions | Signed in | SC3.1 | US5.2 | - |
 | SCR-11 | Verifications | Verifications | Signed in | SC2.4, SC2.5 | US4.1 | - |
-| SCR-12 | Project settings > Database copies | Project settings | All; add: DBA | SC2-E1 | ADR 0005 | - |
+| SCR-12 | Project settings > Database copies | Project settings | All; add and delete: DBA, Administrator | SC2-E1 | ADR 0005 | - |
 | SCR-13 | Administration > Users | Administration | Administrator | - | US7.2 | - |
 | SCR-14 | System pages: Access denied, Not found, Something went wrong | - | Any | SC3-E3 | NFR5 | - |
 | SCR-15 | Live: response times per endpoint | Connection state in the project switcher; pill on Problems | Signed in | - | US6.1, ADR 0076 | - |
 | SCR-16 | Display settings: text size 90-150 %, theme (System, Light, Dark), density (Comfortable, Compact), motion (System, Reduce motion); applied at once, saved on the device | Account menu | Signed in | - | NFR7 (D23) | - |
 | SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
+| SCR-18 | Problem types | Problem types (sidebar, under the project sections; on a phone from Problems) | Any, also without sign-in; counts and assistant: signed in | - | ADR 0084 | - |
 | SCR-19 | Versions: two versions of the application compared | Versions | Signed in | - | ADR 0090 | - |
 
 Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
@@ -449,7 +450,7 @@ qopt.app-packages=org.springframework.samples.petclinic
 | Rows of one query | the finding closest to the cause first, the others below it with "Same query as above" (ADR 0074) | - |
 | Setup steps (until all are done) | Connect the application, Add a database copy, Test a suggestion | SCR-04, SCR-12, SCR-10 |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
-| Detail pane (when a problem is selected) | SCR-06 content in a 368 px pane right of the table; the selected row is highlighted; the table then shows Type, Problem (title with the place in code below it), Calls and Share of time, and the status moves into the pane header | "Close details" or Esc closes the pane and returns focus to the row; "Open full page" opens SCR-06; arrow keys Up and Down on a focused row select the previous or next problem |
+| Detail pane (when a problem is selected) | The table narrows to a short list (type icon, title, endpoint, one number), SCR-06 fills the rest; filters fold behind "Filters", the banners hide (D26, ADR 0081) | "Close details" or Esc closes the panel and returns focus to the row; arrow keys Up and Down on a focused row select the previous or next problem |
 
 Example rows: N+1 "Visits loaded one pet at a time", `OwnerController.processFindForm()`, 1,840 calls, 62%; Full table
 scan "Owners searched without an index", `OwnerRepository.findByLastNameStartingWith()`, 1,840 calls, 31%.
@@ -486,22 +487,23 @@ the exact value and does not rely on colour (D6).
 ### 5.6 SCR-06 Problem details
 **Purpose:** show the cause, the code and the possible fixes together (SC2.2).
 
-Shown as the detail pane of SCR-05 (default from 1280 px wide) or as a full page (direct link, narrower window,
-zoom 200% and more). Content and order are the same in both; the full page adds the breadcrumb and the `h1`.
+Shown as the wide panel of SCR-05 (from 1024 px) or as a full page (narrower window, zoom 200% and more, link with
+`view=full`). Content and order are the same; the full page adds "‹ Problems", "1 of 6" and the next problem (ADR 0081).
 
 | Block | Content (example) | Result of interaction |
 |---|---|---|
-| Header | Chip "N+1", title "Visits loaded one pet at a time", endpoint `GET /owners?lastName=?` | Breadcrumb "Problems" returns with filters kept |
-| Key numbers | 14 repeated queries; 21 queries in the request; detection threshold 10 | - |
-| Queries of one request | Strip of 21 squares in order, 14 marked as repeated (filled + pattern), legend "Repeated query (14)", "Other (7)" | Squares have a text alternative: "21 queries; queries 4-6, 8-10, 12-13, 15-17, 19-21 are the same repeated query" |
-| Repeated query | `select v.id, v.visit_date, v.description from visits v where v.pet_id = ?` | "Copy" |
-| Place in code | Call path: `OwnerController.processFindForm()` > `OwnerRepository.findByLastNameStartingWith()` > `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
-| Full table scan problems only | Table, approximate rows ("about 100,000 rows"), execution plan (collapsed) | "Show execution plan" expands the plan |
-| Same query | "Same query:" with links to the other findings of the query; the lead has "likely cause" (ADR 0074) | Opens that problem |
-| Suggestions panel | Cards: "Load visits in batches" (kind chip "Fix repeated queries", `@BatchSize(size = 20)` on `Pet.visits`, chip "Not tested", button "Verify"); "Fetch visits with a join" (kind chip "Rewrite query", button "Verify", secondary) | "Verify" opens SCR-07; on a tested card the chip shows the verdict and "Open result" opens SCR-09 |
-| AI assistant (only if turned on) | "Explain with AI assistant", text labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
+| Header | Chip "Repeated query", endpoint, headline in words: "The same query runs 14 times in one request" | "Ask AI" and "Close details" |
+| How bad is it | One picture per type: strip of the queries of one request, scale "up to 20 is normal", rows read against rows used; share of the database time where it says something | "i" explains the numbers |
+| Where the 21 come from (too many queries only) | One line per repeated query: name, count, bar, its fix and result | "Open fix" (SCR-09), "Test fix" (SCR-07) |
+| How to fix it | Card per suggestion: title, change, "4.6× faster" with bars Now and After, or "Not tested yet" | "Open fix" (SCR-09), "Test fix" (SCR-07) |
+| Where in the code | Call path from the endpoint to the mapping: `OwnerController.processFindForm()` └ `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
+| Same query | Links to the other findings of the query; the lead has "likely cause" (ADR 0074) | Opens that problem |
+| SQL and raw numbers (closed) | SQL, requests measured, runs in total, average database time per request, execution plan | "Copy" |
+| AI assistant (only if turned on) | "Ask AI" opens it beside the details in place of the list, on a phone in place of the content; answers labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
 
-Prevention: "Verify" is disabled with I-06 for a change of data, I-18 without the role, I-19 without a database copy; no suggestion: I-05.
+Mockups: [mockups/problem-card](mockups/problem-card/README.md). The Figma frames below show the design before D26.
+
+Prevention: "Test fix" is disabled with I-06 for a change of data, I-18 without the role, I-19 without a database copy; no suggestion: I-05.
 
 One index can address several problems (ADR 0034): its card appears under each of them and adds the line "Also addresses N other problems: Problem 8, Problem 11. One verification and one decision cover all of them." with links to those problems.
 
@@ -647,11 +649,12 @@ Dialogs:
 | SCR-10 Suggestions | filters Status, Kind, Verdict; columns Suggestion, Problem ("and N more" for a shared index, ADR 0034), Kind, Status, Verdict, Speedup, Last tested; row → SCR-09 (tested) or SCR-06 | E-06 |
 | SCR-11 Verifications | Suggestion, Status, Verdict, Requested by (masked "D. K."), Requested, Duration; running → SCR-08, finished → SCR-09 | E-07 |
 | Project report (ADR 0045) | period 24 h / 7 d / 30 d; totals of problems, suggestions, verdicts; tables of the period; "Download CSV" (column `section`), "Print"; lists cut at 200 items and the page says so | - |
-| SCR-12 Database copies | File, PostgreSQL version, Size, Registered, Registered by; DBA "Add database copy" (file chosen from the folder, typed when the list is empty; version, size, SHA-256 filled by the platform; O3, ADR 0010); V-12, V-16, ERR-14, ERR-15; no folder → I-10 | E-08 |
+| SCR-12 Database copies (ADR 0078, [mockup](mockups/database-copies/README.md)) | File, PostgreSQL, Size, Added; DBA and Administrator: "Choose file" or a drop (progress, "Upload interrupted." and continue, "Cancel"), "Add" for a file of the server folder, whose path is shown, the `pg_dump` command, "Delete" (asks once, in the row); V-12, V-16, ERR-14, ERR-15, ERR-20 to ERR-22, S-08, S-09; neither upload nor folder → I-10 | E-08 |
 | SCR-13 Users | Name, E-mail, Roles, Active, Last sign-in; "Add user" (V-01, V-02, ERR-16, V-13, V-14, V-15); "Deactivate" (C-05; own account I-09); "Change roles" (ADR 0038: V-14, I-14; own account keeps Administrator, I-13 / 409 `OWN_ACCOUNT`; toast "Roles changed.") | - |
 | First-visit tour (ADR 0057) | opens once per user and browser on the first signed-in page; highlights the project switcher, each section and the account menu; "Connect your project" lists the three connection steps and links to SCR-04; "Skip tour" / Esc closes; "Take the tour" in the account menu reopens | - |
-| SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); tiles Average response with its database share over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place. Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](live-page/README.md) |
+| SCR-15 Live | Period (5 min to All time) and Source (All, Application, Tests); with background work also Work (Requests, Activities, Jobs, Listeners, Async, Other) and the share of named queries (ADR 0086); tiles Average response with its database share over time, Slowest, Fastest, Now; endpoints with requests, average as a database and application bar, p95, total SQL time, marks "New" and "SQL 2.4× longer", links to problems and suggestions; a row opens the endpoint beside the list, on phones in its place. Before the first request: "No requests yet" with "Connect" (SCR-04). Mockup: [`live-page`](mockups/live-page/README.md) |
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
+| SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
 | SCR-19 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-20 or I-21; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-22 comes first when such a test exists (ADR 0091): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-23. [Mockup](mockups/versions/README.md) | E-10, E-11 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
@@ -684,7 +687,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-13 | SCR-13 Full name | Required, not only spaces, at most 200 characters | "Enter the user's full name." |
 | V-14 | SCR-13 Roles | At least one | "Select at least one role." |
 | V-15 | SCR-13 Temporary password | At least 7 characters, a Latin letter and a symbol | "Use at least 7 characters with a Latin letter and a symbol." |
-| V-16 | SCR-12 File name | File exists in the folder for database copies | "There is no file named {name} in the folder for database copies. Copy the file there first." |
+| V-16 | SCR-12 server folder | File is still in the folder | "{name} is no longer in the server folder." |
 | V-17 | SCR-17 E-mail | An active account has it | "No active account has this e-mail address. The person must sign up first." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
@@ -695,7 +698,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | ERR-02 | SCR-01 | Deactivated account (after a correct password) | "Your account is deactivated. Ask an administrator to activate it." |
 | ERR-03 | SCR-03, under the field | Name used (any letter case) | "A project named "Spring PetClinic" already exists. Choose another name." |
 | ERR-04 | SCR-03 | Clipboard blocked | "Could not copy automatically. Select the key and press Ctrl+C (Cmd+C on Mac)." |
-| ERR-05 | SCR-07 | No database copy in the project | "This project has no database copy, so the suggestion cannot be tested. Ask a DBA to add one in Project settings > Database copies." (DBA sees the button "Add database copy") |
+| ERR-05 | SCR-07 | No database copy in the project | "This project has no database copy, so the suggestion cannot be tested. Ask an administrator or a DBA to add one in Project settings > Database copies." (who may add one sees the button "Add database copy") |
 | ERR-06 | SCR-07 | Verification of this suggestion already queued or running | "This suggestion is already being verified." + link "Open the running verification" |
 | ERR-07 | SCR-07, under Workload | No recorded executions in the period | "This query was not recorded in the selected period. Choose a longer period." |
 | ERR-08 | SCR-07 | Role missing | "You do not have permission to start a verification. Ask an administrator for the Developer role." |
@@ -704,12 +707,15 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | ERR-11 | Lists | Server or network error on load | "Could not load the problems. Check your connection and try again." + "Try again" (the noun follows the page) |
 | ERR-12 | SCR-08 | Refused before start | "The verification did not start: {reason}." Example: "the database copy is no longer available." |
 | ERR-13 | Any page, top banner | Platform unreachable during polling or an action | "Connection to the platform lost. We will keep trying; your input is kept." |
-| ERR-14 | SCR-12 | Same file already registered | "This file is already registered as petclinic-copy on 29 Oct 2026." |
-| ERR-15 | SCR-12 | PostgreSQL version the platform cannot restore | "This copy was made with PostgreSQL {version}, which the platform cannot restore. Supported versions: {list}." |
+| ERR-14 | SCR-12 | Same file already registered | "This project already has this copy." |
+| ERR-15 | SCR-12 | PostgreSQL version the platform cannot restore | "The platform cannot restore a copy of this PostgreSQL version. Supported: 9.2 to 18." |
 | ERR-16 | SCR-13, under E-mail | E-mail used (any letter case) | "A user with this e-mail address already exists." |
 | ERR-17 | SCR-14 | 403 | "You do not have permission to open this page. Ask an administrator if you need access." |
 | ERR-18 | SCR-14 | 404 | "This page does not exist or was removed." |
 | ERR-19 | SCR-14 | 500 | "Something went wrong on our side. Try again in a minute. If it happens again, give your administrator this reference: 7F3A-21C9." |
+| ERR-20 | SCR-12 | Too little free disk space for the upload | "The server has not enough free space for this file." |
+| ERR-21 | SCR-12 | Delete while a verification uses the copy | "A verification uses this copy. Delete it when the verification has ended." |
+| ERR-22 | SCR-12 | File over the limit of an upload | "{name} is 6.4 GB, the limit is 2 GB" + "Choose another file, or do one of these:" (leave out data of log tables; the server folder) |
 
 **Information (I), success (S), empty (E), confirmation (C):**
 
@@ -717,7 +723,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 |---|---|---|
 | I-01 | SCR-01 | "Signed out" |
 | I-02 | SCR-01 | "Session expired" |
-| I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. A DBA can add one in Project settings > Database copies." |
+| I-03 | SCR-05 banner | "Full table scans are not checked because this project has no database copy. An administrator or a DBA can add one in Project settings > Database copies." |
 | I-04 | SCR-04 after 60 s | "No queries yet. Check: the access key in qopt.token; qopt.enabled=true; the collector address in qopt.collector-url is reachable from the application; the application was restarted. If the key is wrong, the application log shows a warning from the collector." |
 | I-05 | SCR-06 | "This fix cannot be tested automatically: {reason}." |
 | I-06 | SCR-06 | "Verification covers read queries in this release." (next to a disabled "Verify") |
@@ -726,7 +732,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-07 | SCR-08 | "Verification cancelled. Nothing was changed. You can start it again." |
 | I-08 | SCR-09 | "Only suggestions with the verdict "Improves" can be accepted." |
 | I-09 | SCR-13 | "You cannot deactivate your own account." |
-| I-10 | SCR-12 | "Adding database copies is not set up on this platform: the administrator sets the folder QOPT_SNAPSHOT_DIR." |
+| I-20 | SCR-12, uploads off | "Upload is not available on this server yet." |
+| I-10 | SCR-12 | "Adding database copies is off on this platform: set QOPT_SNAPSHOT_UPLOAD_DIR or QOPT_SNAPSHOT_DIR." |
 | I-11 | Any screen under 320 px (watch) | "Status only. Open on a larger screen to act." |
 | I-13 | SCR-13 "Change roles", own account | "Your own account keeps the role Administrator." |
 | I-14 | SCR-13 "Change roles" | "The user is signed out and signs in again with the new roles." |
@@ -745,13 +752,15 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | S-05 | SCR-09 toast | "Suggestion rejected. The reason is saved in the history." |
 | S-06 | SCR-17 toast | "Member added." |
 | S-07 | SCR-17 toast | "Member removed." |
+| S-08 | SCR-12 | "Copy added. Suggestions can be verified now." |
+| S-09 | SCR-12, screen readers | "Copy deleted." |
 | E-01 | SCR-02 | "No projects yet. Register a project to connect your first application." + "Register project" |
 | E-03 | SCR-05 | "No queries collected yet. Connect your application to start." + "Open connection steps" |
 | E-04 | SCR-05 | "No problems match these filters." + "Clear filters" |
 | E-05 | SCR-05 | "No problems found in the queries of the selected period." |
 | E-06 | SCR-10 | "No suggestions yet. Suggestions appear when problems are found." |
 | E-07 | SCR-11 | "No verifications yet. Start one from a suggestion." + "Go to suggestions" |
-| E-08 | SCR-12 | "No database copies. Suggestions cannot be tested without one." + DBA: "Add database copy" |
+| E-08 | SCR-12 | "No database copy" + "Ask an administrator or a DBA to upload one."; who may add one sees the drop zone instead |
 | E-09 | SCR-17 | "No members yet." |
 | E-10 | SCR-19 | "No versions yet" "Set qopt.app-version in the application and run it or its tests." |
 | E-11 | SCR-19 | "Only {version} has runs. The comparison appears with the next version." "No runs of this kind yet." "These versions have no runs to compare." |
@@ -951,7 +960,7 @@ never removed.
 | Chip | problem type (N+1, Full table scan), suggestion status (Not tested, Tested, Accepted, Rejected), verdict (Improves, No meaningful effect, Makes it worse, Inconclusive), verification status (Queued, Running, Finished, Failed, Not started, Cancelled) | Text + icon/colour; never colour only | Lists, details |
 | Code block | plain, diff (+ / - lines with sign and colour) | "Copy" button; horizontal scroll, no wrapping of code | SCR-03, 04, 06, 07 |
 | Metric row | before -> after; single value | Label left, "after" value right in `type.metric`, "before" muted after it ("from 14.2 ms"); units always written | SCR-09 |
-| Detail pane | with header actions "Open full page" and "Close details" | Opens next to the list; focus moves to the pane title; Esc closes it and returns focus to the row; `aria-label` names the problem | SCR-05 |
+| Detail pane | with header actions "Ask AI" and "Close details" | Opens next to the list; focus moves to the pane title; Esc closes it and returns focus to the row; `aria-label` names the problem | SCR-05 |
 | Charts | bars to the median with run dots | Text alternative or table; marks 3:1 contrast; no information by colour only (rows named Before and After) | SCR-09 |
 | Progress | step list; progress bar | Current step has icon + "In progress" text; `aria-live="polite"` on step change | SCR-08 |
 | Banner | info, success, warning, error | Icon + title + text + optional action; errors use `role="alert"` | All |
@@ -1170,6 +1179,7 @@ Problems found and changes made:
 | D23 | Adaptive layout for every device class (owner's brief for the Adaptive UI criterion, 24 Nov 2026; ADR 0014): shared breakpoints, bottom tab bar on phones, side rail on tablets, sidebar on desktop; 1, 2 or 3 panes; 44 px touch targets; SCR-16 Display settings. Supersedes D13 | The platform is also checked away from the desk (a running verification, a decision); one interface for every screen keeps the specification and the build in line | Desktop only with reflow (D13); a separate mobile application (two interfaces) |
 | D24 | First-visit tour over the real interface (owner's request, 21 Dec 2026; ADR 0057): highlights each section and ends with how to connect a project; once per user and browser, reopened from the account menu | New users did not know what the five sections hold and did not find the connection steps under "Project settings"; pointing at the real element works on every navigation pattern | A welcome page with text (does not show where things are); a third-party tour library (one more dependency, its own focus handling and styles) |
 | D25 | Verification result in one column: the fix, one large answer, the decision, evidence in tabs (owner's choice of three mockups, 22 Dec 2026; ADR 0069) | The verdict was told three times (tiles and two charts) while the fix and the next step were hard to find | Same two columns with one chart; before and after side by side with the plan |
+| D26 | A selected problem fills the window beside a short list; the headline says in words what happens; one number per problem; SQL and totals closed; the assistant opens with "Ask AI" (owner's choice of two mockups, 25 Dec 2026; ADR 0081) | The owner could not read the 368 px pane: "446 calls", "100% of time" and "48 max" had no meaning on their own | Separate page per problem: no list beside it |
 
 ### Open decisions (owner)
 | ID | Question | Proposal |

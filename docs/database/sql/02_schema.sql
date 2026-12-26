@@ -132,10 +132,19 @@ CREATE TABLE database_snapshot (
     server_version        varchar(20)  NOT NULL CHECK (server_version ~ '^[0-9]+(\.[0-9]+)?$'),
     registered_at         timestamptz  NOT NULL DEFAULT now(),
     registered_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL,
-    CONSTRAINT database_snapshot_file_uq UNIQUE (project_id, file_sha256),
+    stored_name           varchar(60)  CHECK (stored_name ~ '^[0-9a-f-]{36}\.dump$'),
+    file_deleted_at       timestamptz,
     CONSTRAINT database_snapshot_id_project_uq UNIQUE (id, project_id)
 );
+-- the same file once per project; a deleted copy may be added again (ADR 0078)
+CREATE UNIQUE INDEX database_snapshot_file_uq ON database_snapshot (project_id, file_sha256)
+    WHERE file_deleted_at IS NULL;
+CREATE INDEX database_snapshot_project_idx ON database_snapshot (project_id);
 COMMENT ON TABLE database_snapshot IS 'A pg_dump file of the target database registered for analysis and replay (ADR 0005)';
+COMMENT ON COLUMN database_snapshot.stored_name IS
+    'Name of an uploaded file in the upload folder; NULL for a file of the server folder (ADR 0078)';
+COMMENT ON COLUMN database_snapshot.file_deleted_at IS
+    'When the copy was deleted; the row stays for the results of its verifications. NULL = usable';
 
 -- =====================================================================================================
 -- Block 4. Collected workload (US1.1, US1.2, US1.4)
@@ -200,7 +209,7 @@ CREATE TABLE endpoint (
     project_id bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
     name       varchar(500) NOT NULL CHECK (btrim(name) <> ''),  -- HTTP method and route, e.g. 'GET /owners/{id}',
                                                                   -- or background work, e.g. 'JOB InvoiceJob.send'
-    -- "OTHER /route" and "OTHER [unmatched]" are requests with an unusual HTTP method (V38, ADR 0084)
+    -- "OTHER /route" and "OTHER [unmatched]" are requests with an unusual HTTP method (V38, ADR 0086)
     kind       varchar(10)  NOT NULL GENERATED ALWAYS AS (
         CASE WHEN split_part(name, ' ', 1) IN ('ACTIVITY', 'JOB', 'ASYNC') THEN split_part(name, ' ', 1)
              WHEN split_part(name, ' ', 1) IN ('KAFKA', 'RABBIT', 'JMS') THEN 'LISTENER'
@@ -210,7 +219,7 @@ CREATE TABLE endpoint (
     CONSTRAINT endpoint_id_project_uq UNIQUE (id, project_id)
 );
 COMMENT ON COLUMN endpoint.kind IS
-    'Kind of work: HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER; computed from the first word of the name (ADR 0084)';
+    'Kind of work: HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER; computed from the first word of the name (ADR 0086)';
 
 CREATE TABLE code_location (
     id          bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -263,6 +272,9 @@ CREATE TABLE statement_event (
     batch_size        integer      NOT NULL DEFAULT 1 CHECK (batch_size >= 1),
     success           boolean      NOT NULL,
     rows_read         bigint       CHECK (rows_read >= 0),
+    rows_repeated     bigint,
+    CONSTRAINT statement_event_rows_repeated_ck CHECK (
+        rows_repeated IS NULL OR (rows_read IS NOT NULL AND rows_repeated BETWEEN 0 AND rows_read)),  -- V41, ADR 0087
     CONSTRAINT statement_event_batch_fk FOREIGN KEY (batch_id, project_id)
         REFERENCES ingest_batch (id, project_id) ON DELETE CASCADE,
     CONSTRAINT statement_event_text_fk FOREIGN KEY (statement_text_id, project_id)
@@ -284,7 +296,9 @@ CREATE INDEX statement_event_location_idx ON statement_event (code_location_id);
 CREATE INDEX statement_event_started_brin ON statement_event USING brin (started_at);
 COMMENT ON TABLE statement_event IS 'One executed SQL statement reported by the collector';
 COMMENT ON COLUMN statement_event.rows_read IS
-    'Result rows the application read; NULL when the collector did not count them (ADR 0084)';
+    'Result rows the application read; NULL when the collector did not count them (ADR 0086)';
+COMMENT ON COLUMN statement_event.rows_repeated IS
+    'How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087)';
 
 -- =====================================================================================================
 -- Block 5. Analysis and problems (US2.1-US2.4, US5.1)
@@ -613,7 +627,7 @@ CREATE TABLE verification_run (
     evidence             jsonb        NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(evidence) = 'object'),
     -- stored scenario the job ran (V23, ADR 0042); NULL for a job with the defaults
     scenario_version_id  bigint,
-    workload_period      varchar(3)   CHECK (workload_period IN ('24h', '7d', '30d')),  -- V38, ADR 0084
+    workload_period      varchar(3)   CHECK (workload_period IN ('24h', '7d', '30d')),  -- V38, ADR 0086
     CONSTRAINT verification_run_id_project_uq UNIQUE (id, project_id),
     CONSTRAINT verification_run_recommendation_fk FOREIGN KEY (recommendation_id, project_id)
         REFERENCES recommendation (id, project_id) ON DELETE CASCADE,
@@ -628,7 +642,7 @@ CREATE TABLE verification_run (
     CHECK (status <> 'RUNNING' OR started_at IS NOT NULL)
 );
 COMMENT ON COLUMN verification_run.workload_period IS
-    'Period before requested_at whose recorded executions are replayed; NULL = all (jobs before ADR 0084)';
+    'Period before requested_at whose recorded executions are replayed; NULL = all (jobs before ADR 0086)';
 -- business rule: at most one waiting or running verification per recommendation
 CREATE UNIQUE INDEX verification_run_one_active_uq ON verification_run (recommendation_id)
     WHERE status IN ('QUEUED', 'RUNNING');
@@ -773,20 +787,35 @@ CREATE TABLE request_event (
     duration_ns     bigint       CHECK (duration_ns >= 0),  -- NULL = not measured (collector before ADR 0076)
     database_ns     bigint       NOT NULL CHECK (database_ns >= 0),
     statement_count integer      NOT NULL CHECK (statement_count >= 0),
-    app_version     varchar(100) CHECK (btrim(app_version) <> ''),  -- NULL = not sent (V40, ADR 0090)
+    -- use of a connection (V41, ADR 0087)
+    connection_ns          bigint,
+    connection_database_ns bigint,
+    idle_ns                bigint,
+    idle_since             timestamptz,
+    CONSTRAINT request_event_connection_ck CHECK (
+        num_nonnulls(connection_ns, connection_database_ns, idle_ns, idle_since) IN (0, 4)
+        AND connection_database_ns >= 0 AND idle_ns >= 0
+        AND connection_database_ns <= connection_ns AND idle_ns <= connection_ns),
+    app_version     varchar(100) CHECK (btrim(app_version) <> ''),  -- NULL = not sent (V43, ADR 0090)
     PRIMARY KEY (project_id, request_id),
     CONSTRAINT request_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
         REFERENCES endpoint (id, project_id)
 );
 CREATE INDEX request_event_project_started_idx ON request_event (project_id, started_at);
--- the last runs of one endpoint (V38, ADR 0084)
+-- the last runs of one endpoint (V38, ADR 0086)
 CREATE INDEX request_event_endpoint_started_idx ON request_event (endpoint_id, started_at DESC);
--- the runs of one version, per endpoint (V40, ADR 0090)
+-- the runs of one version, per endpoint (V43, ADR 0090)
 CREATE INDEX request_event_version_idx ON request_event (project_id, app_version, endpoint_id)
     WHERE app_version IS NOT NULL;
 COMMENT ON TABLE request_event IS 'One HTTP request of the application with its time in the database (ADR 0076)';
 COMMENT ON COLUMN request_event.duration_ns IS
     'Time of the whole request; NULL when the collector did not measure it (before ADR 0076)';
+COMMENT ON COLUMN request_event.connection_ns IS
+    'Time the request kept a connection, the use with the most time without SQL; NULL below 0.1 s or if not measured (ADR 0087)';
+COMMENT ON COLUMN request_event.connection_database_ns IS
+    'Time in SQL, commit and rollback during connection_ns (ADR 0087)';
+COMMENT ON COLUMN request_event.idle_ns IS 'Longest time without SQL in a row during connection_ns (ADR 0087)';
+COMMENT ON COLUMN request_event.idle_since IS 'When idle_ns began, application clock (ADR 0087)';
 COMMENT ON COLUMN request_event.app_version IS
     'Version of the application that served the request; NULL when the collector did not send one (ADR 0090)';
 

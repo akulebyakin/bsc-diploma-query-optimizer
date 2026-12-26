@@ -112,13 +112,14 @@ public interface VerificationRunRepository extends Repository<VerificationRunEnt
             order by h.changedAt, h.id""")
     List<HistoryRow> findHistory(@Param("recommendationId") long recommendationId);
 
-    /** Database copies of the project, newest first, with the masked name of who registered them. */
+    /** Usable database copies of the project, newest first, with the masked name of who registered them. */
     @Query("""
             select new io.github.akulebyakin.qopt.api.verification.persistence.SnapshotRow(
-                s.id, s.fileName, s.serverVersion, s.sizeBytes, s.registeredAt, u.fullNameMasked)
+                s.id, s.fileName, s.serverVersion, s.sizeBytes, s.registeredAt, u.fullNameMasked,
+                case when s.storedName is not null then true else false end)
             from SnapshotEntity s
             left join UserAccountMaskedView u on u.id = s.registeredBy.id
-            where s.project.id = :projectId
+            where s.project.id = :projectId and s.fileDeletedAt is null
             order by s.registeredAt desc, s.id desc""")
     List<SnapshotRow> findSnapshots(@Param("projectId") long projectId);
 

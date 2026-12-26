@@ -137,6 +137,7 @@ flowchart LR
         core["qopt-collector-core"]
         s3["qopt-spring-boot3-starter"]
         s4["qopt-spring-boot4-starter"]
+        temporal["qopt-temporal"]
         verdict["qopt-verdict"]
         replayLib["qopt-replay"]
     end
@@ -149,6 +150,7 @@ flowchart LR
     end
     s3 --> core --> protocol
     s4 --> core
+    temporal --> core
     ingestM --> protocol
     ingestM --> commons
     workerM --> commons

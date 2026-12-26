@@ -268,22 +268,27 @@ Indexes (besides primary key and unique constraints):
 
 **Purpose.** A pg_dump file of the target database, registered for execution plans and replay.
 
-**Data quality.** The same file (by SHA-256) is registered once per project; size positive; server version like 18 or 18.1.
+**Data quality.** The same file (by SHA-256) is registered once per project among the copies that are not deleted; an uploaded file has a stored_name, a file of the server folder has none; size positive; server version like 18 or 18.1.
 
 | Column | Type | NN | Keys | Default | Checks | Description |
 |---|---|---|---|---|---|---|
 | `id` | bigint | yes | PK, UQ | `identity` |  | Surrogate primary key (identity) |
 | `project_id` | bigint | yes | FK → project(id), UQ |  |  | Owning project |
 | `file_name` | character varying(255) | yes |  |  | `((btrim((file_name)::text) <> ''::text))` | File name of the dump |
-| `file_sha256` | character(64) | yes | UQ |  | `((file_sha256 ~ '^[0-9a-f]{64}$'::text))` | SHA-256 of the dump file (evidence of which data were used) |
+| `file_sha256` | character(64) | yes |  |  | `((file_sha256 ~ '^[0-9a-f]{64}$'::text))` | SHA-256 of the dump file (evidence of which data were used) |
 | `size_bytes` | bigint | yes |  |  | `((size_bytes > 0))` | Size of the dump file |
 | `server_version` | character varying(20) | yes |  |  | `(((server_version)::text ~ '^[0-9]+(\.[0-9]+)?$'::text))` | PostgreSQL major or major.minor version of the dump |
 | `registered_at` | timestamp with time zone | yes |  | `now()` |  | When it was registered |
 | `registered_by_user_id` | bigint |  | FK → user_account(id) |  |  | User (usually DBA) who registered it |
+| `stored_name` | character varying(60) |  |  |  | `(((stored_name)::text ~ '^[0-9a-f-]{36}\.dump$'::text))` | Name of an uploaded file in the upload folder; NULL = a file of the server folder (ADR 0078) |
+| `file_deleted_at` | timestamp with time zone |  |  |  |  | When the copy was deleted; the row stays for the results of its verifications |
 
 Table constraints:
-- `database_snapshot_file_uq`: `UNIQUE (project_id, file_sha256)`
 - `database_snapshot_id_project_uq`: `UNIQUE (id, project_id)`
+
+Indexes (besides primary key and unique constraints):
+- `UNIQUE INDEX database_snapshot_file_uq ON database_snapshot USING btree (project_id, file_sha256) WHERE (file_deleted_at IS NULL)`
+- `INDEX database_snapshot_project_idx ON database_snapshot USING btree (project_id)`
 
 Triggers: `database_snapshot_audit`
 
@@ -317,7 +322,7 @@ Indexes (besides primary key and unique constraints):
 
 ### endpoint
 
-**Purpose.** HTTP method and route of the application, e.g. GET /owners/{id}, or background work, e.g. JOB InvoiceJob.send (ADR 0084).
+**Purpose.** HTTP method and route of the application, e.g. GET /owners/{id}, or background work, e.g. JOB InvoiceJob.send (ADR 0086).
 
 **Data quality.** Unique per project; route templates, not concrete URLs (no ids or personal data in the name).
 
@@ -326,7 +331,7 @@ Indexes (besides primary key and unique constraints):
 | `id` | bigint | yes | PK, UQ | `identity` |  | Surrogate primary key (identity) |
 | `project_id` | bigint | yes | FK → project(id), UQ |  |  | Owning project |
 | `name` | character varying(500) | yes | UQ |  | `((btrim((name)::text) <> ''::text))` | HTTP method and route template, e.g. GET /owners/{ownerId}, or kind, class and method of background work |
-| `kind` | character varying(10) | yes |  | `CASE WHEN (split_part((name)::text, ' '::text, 1) = ANY (ARRAY['ACTIVITY'::text, 'JOB'::text, 'ASYNC'::text])) THEN split_part((name)::text, ' '::text, 1) WHEN (split_part((name)::text, ' '::text, 1) = ANY (ARRAY['KAFKA'::text, 'RABBIT'::text, 'JMS'::text])) THEN 'LISTENER'::text WHEN ((name)::text ~ '^OTHER [^/\[]'::text) THEN 'OTHER'::text ELSE 'HTTP'::text END` |  | HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER, computed from the first word of name (ADR 0084) |
+| `kind` | character varying(10) | yes |  | `CASE WHEN (split_part((name)::text, ' '::text, 1) = ANY (ARRAY['ACTIVITY'::text, 'JOB'::text, 'ASYNC'::text])) THEN split_part((name)::text, ' '::text, 1) WHEN (split_part((name)::text, ' '::text, 1) = ANY (ARRAY['KAFKA'::text, 'RABBIT'::text, 'JMS'::text])) THEN 'LISTENER'::text WHEN ((name)::text ~ '^OTHER [^/\[]'::text) THEN 'OTHER'::text ELSE 'HTTP'::text END` |  | HTTP, ACTIVITY, JOB, LISTENER, ASYNC or OTHER, computed from the first word of name (ADR 0086) |
 
 Table constraints:
 - `endpoint_id_project_uq`: `UNIQUE (id, project_id)`
@@ -410,9 +415,11 @@ Indexes (besides primary key and unique constraints):
 | `params` | jsonb | yes |  | `'[]'::jsonb` | `((jsonb_typeof(params) = 'array'::text))` | JSON array of parameter shapes (type, length bucket, prefix pattern), never values |
 | `batch_size` | integer | yes |  | `1` | `((batch_size >= 1))` | Rows in a JDBC batch (1 = single statement) |
 | `success` | boolean | yes |  |  |  | False if the statement raised an error |
-| `rows_read` | bigint |  |  |  | `((rows_read >= 0))` | Result rows the application read; NULL when the collector did not count them (ADR 0084) |
+| `rows_read` | bigint |  |  |  | `((rows_read >= 0))` | Result rows the application read; NULL when the collector did not count them (ADR 0086) |
+| `rows_repeated` | bigint |  |  |  |  | How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087) |
 
 Table constraints:
+- `statement_event_rows_repeated_ck`: `CHECK (((rows_repeated IS NULL) OR ((rows_read IS NOT NULL) AND ((rows_repeated >= 0) AND (rows_repeated <= rows_read)))))`
 - `statement_event_batch_fk`: `FOREIGN KEY (batch_id, project_id) REFERENCES ingest_batch(id, project_id) ON DELETE CASCADE`
 - `statement_event_endpoint_fk`: `FOREIGN KEY (endpoint_id, project_id) REFERENCES endpoint(id, project_id)`
 - `statement_event_location_fk`: `FOREIGN KEY (code_location_id, project_id) REFERENCES code_location(id, project_id)`
@@ -428,7 +435,7 @@ Indexes (besides primary key and unique constraints):
 
 ### request_event
 
-**Purpose.** One HTTP request or run of background work (ADR 0084) with its total time and its time in the database, reported by the collector (ADR 0076); also requests without SQL.
+**Purpose.** One HTTP request or run of background work (ADR 0086) with its total time and its time in the database, reported by the collector (ADR 0076); also requests without SQL.
 
 **Data quality.** One row per request id and project; duration NULL when the collector did not measure it (before ADR 0076); no URL, parameter or user.
 
@@ -442,9 +449,14 @@ Indexes (besides primary key and unique constraints):
 | `duration_ns` | bigint |  |  |  | `((duration_ns >= 0))` | Time of the whole request in nanoseconds; NULL if not measured |
 | `database_ns` | bigint | yes |  |  | `((database_ns >= 0))` | Time in JDBC calls on the request thread, part of duration_ns |
 | `statement_count` | integer | yes |  |  | `((statement_count >= 0))` | SQL statements of the request |
+| `connection_ns` | bigint |  |  |  |  | Time the request kept a connection, the use with the most time without SQL; NULL below 0.1 s or if not measured (ADR 0087) |
+| `connection_database_ns` | bigint |  |  |  |  | Time in SQL, commit and rollback during connection_ns |
+| `idle_ns` | bigint |  |  |  |  | Longest time without SQL in a row during connection_ns |
+| `idle_since` | timestamp with time zone |  |  |  |  | When idle_ns began (application clock) |
 | `app_version` | character varying(100) |  |  |  | `((btrim((app_version)::text) <> ''::text))` | Version of the application, sent by the collector (ADR 0090); NULL if not sent |
 
 Table constraints:
+- `request_event_connection_ck`: `CHECK (((num_nonnulls(connection_ns, connection_database_ns, idle_ns, idle_since) = ANY (ARRAY[0, 4])) AND (connection_database_ns >= 0) AND (idle_ns >= 0) AND (connection_database_ns <= connection_ns) AND (idle_ns <= connection_ns)))`
 - `request_event_endpoint_fk`: `FOREIGN KEY (endpoint_id, project_id) REFERENCES endpoint(id, project_id)`
 
 Indexes (besides primary key and unique constraints):
@@ -952,7 +964,7 @@ Table constraints:
 | `failure_reason` | text |  |  |  |  | Error or precondition that stopped the job |
 | `evidence` | jsonb | yes |  | `'{}'::jsonb` | `((jsonb_typeof(evidence) = 'object'::text))` | JSON object with the rest of the replay evidence: serverSettings, statements (sql, bindings, notes, valuesDigest), workload statistics |
 | `scenario_version_id` | bigint |  | FK → scenario_version(id, recommendation_id) |  |  | Stored scenario the job ran (ADR 0042); NULL for a job with the defaults |
-| `workload_period` | character varying(3) |  |  |  | `(((workload_period)::text = ANY ((ARRAY['24h'::character varying, '7d'::character varying, '30d'::character varying])::text[])))` | Period before the start whose recorded executions are replayed (ADR 0084); NULL = all, for older jobs |
+| `workload_period` | character varying(3) |  |  |  | `(((workload_period)::text = ANY ((ARRAY['24h'::character varying, '7d'::character varying, '30d'::character varying])::text[])))` | Period before the start whose recorded executions are replayed (ADR 0086); NULL = all, for older jobs |
 
 Table constraints:
 - `verification_run_check`: `CHECK (((started_at IS NULL) OR (started_at >= requested_at)))`

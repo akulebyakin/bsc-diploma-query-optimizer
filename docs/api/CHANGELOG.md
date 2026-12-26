@@ -5,7 +5,7 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 
 ## 0.10.0 - unreleased
 ### Changed
-- SQL of background work (ADR 0084, #393):
+- SQL of background work (ADR 0086, #393):
   - `Workload.requests` counts recorded executions of the statement in every request and background run. Before, it
     counted requests of the main finding's endpoint, so SQL of a job could not be verified.
   - The replay uses the chosen period; `VerificationResult.workload` names it. Before, it was always null.
@@ -20,6 +20,7 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Projects are open to their owner, members and administrators only (ADR 0073): `listProjects` returns those, and every
   operation on another project or its problems, suggestions and verifications answers 404. `listSuggestions` and
   `listVerifications` answer 404 for an unknown project instead of an empty page.
+- `addSnapshot` is open to ADMINISTRATOR too (ADR 0078).
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
@@ -31,18 +32,35 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   (`GET /projects/{projectId}/version-comparison`); schemas `VersionList`, `ApplicationVersion`, `VersionComparison`,
   `ComparedVersion`, `ComparedWork`, `WorkFigures`, `TimeRatio`: the recorded runs of two versions of the application,
   per kind of work (ADR 0090). Additive.
-- `VerificationResult.saving` (schema `RunSaving`): estimated time saved per request or background run (ADR 0084).
+- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
   Additive.
+- `VerificationResult.saving` (schema `RunSaving`): estimated time saved per request or background run (ADR 0086).
+  Additive.
+- Database copies uploaded in parts and deleted (ADR 0078), DBA or ADMINISTRATOR: `createSnapshotUpload`,
+  `uploadSnapshotPart`, `completeSnapshotUpload`, `cancelSnapshotUpload` (`/projects/{projectId}/snapshot-uploads`) and
+  `deleteSnapshot`; `SnapshotList.folder` and `SnapshotList.upload`; `Snapshot.uploaded`; codes `SNAPSHOT_TOO_LARGE`,
+  `SNAPSHOT_NO_SPACE`, `SNAPSHOT_UPLOAD_OFFSET`, `SNAPSHOT_IN_USE`. Additive. `SnapshotList.files` is deprecated: use
+  `folder.files`.
 - `getEndpointAnalytics` (`GET /projects/{projectId}/live/analytics`; schemas `EndpointAnalytics`,
   `EndpointAnalyticsPoint`, `EndpointTimes`, `EndpointProblem`, `EndpointSuggestion`): request times per endpoint for a
   period from 5 minutes to all time, with the endpoint's problems and suggestions; `LiveIngest.requestsPerSecond`
   (ADR 0076). Additive.
+- `getEndpointAnalytics`: parameter `kind`, and `kind`, `totalDatabaseMs`, `isNew` and `databaseGrowth` per endpoint
+  (ADR 0086). Additive.
+- `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the
+  catalogue of everything the platform can find (ADR 0084). `CreateConversationRequest.problemType`,
+  `AssistantConversation.problemType` and the templates `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
+  `PROBLEM_TYPE_FIX` let the assistant explain a kind of problem. Additive.
 - Members of a project (ADR 0073): `listMembers`, `addMember` (`GET`, `POST /projects/{projectId}/members`) and
   `removeMember` (`DELETE /projects/{projectId}/members/{userId}`); schemas `ProjectMember`, `AddMemberRequest`;
   `ProjectSummary.canManage`.
 - System test of 2026-12-25 (ADR 0074): `ProblemSummary.leadProblemId`, `ProblemDetail.sameQuery` (schema
   `RelatedProblem`), `SnapshotList.files`, and in the conditions of a result `requestsPerRun`, `copyVersion`,
   `serverVersion`, `emptyQueryMs` and `notes`. Additive.
+- Repeated queries of a chatty request (ADR 0081): `ProblemDetail.topQueries` (schema `TopQuery`) links each of them
+  to its own finding and best suggestion, and `ProblemSummary.measure` (schema `ProblemMeasure`) holds the one number
+  that says how large a problem is. Additive. The titles of three types are plainer: "Same query repeated: visits",
+  "Search without an index: owners by city", "Too many queries per request" ("per run" for background work, ADR 0086).
 - `getLiveIngest` (`GET /projects/{projectId}/live`, schemas `LiveIngest`, `LiveIngestWindow`) and
   `streamLiveIngest` (`GET /projects/{projectId}/live/stream`, `text/event-stream`): live ingest telemetry of a
   project (cumulative counts, newest batch time, one- and five-minute windows) as a snapshot and as Server-Sent

@@ -26,7 +26,9 @@ default passwords); **opt** = optional with the default shown; **fixed** = set i
 | `KC_HTTP_PORT` | opt, `8180` | `keycloak` (local) | loopback port of Keycloak |
 | `QOPT_DEBUG_PORT` | opt, `5005` | `docker-compose.debug.yml` | loopback port of the JDWP agent of `qopt-api` |
 | `PROMETHEUS_PORT`, `ALERTMANAGER_PORT`, `GRAFANA_PORT` | opt, `9090`, `9093`, `3000` | observability (local) | loopback ports |
-| `QOPT_SNAPSHOT_HOST_DIR` | opt: `./docker/snapshots` locally, `/srv/qopt/snapshots` in prod | `qopt-api`, `qopt-worker` | host folder with the database copies, mounted read-only |
+| `QOPT_SNAPSHOT_HOST_DIR` | opt: `./docker/snapshots` locally, `/srv/qopt/snapshots` in prod | `qopt-api`, `qopt-worker` | host folder with the database copies, mounted read-only; `qopt-api` shows this path on the page Database copies |
+| `QOPT_SNAPSHOT_MAX_UPLOAD_SIZE` | opt, `2GB` | `qopt-api` | largest upload of a database copy (ADR 0078) |
+| `QOPT_SNAPSHOT_MIN_FREE_SPACE` | opt: `5GB` locally, `10GB` in prod | `qopt-api` | an upload that would leave less free disk space is refused |
 | `DOCKER_GID` | req | `qopt-worker` | group id of the Docker socket, joined through `group_add` |
 | `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME` | opt | Docker Compose | file selection (e.g. with observability), project name (default `qopt`) |
 
@@ -83,6 +85,7 @@ All fixed in the compose file (`KAFKA_NODE_ID`, `KAFKA_PROCESS_ROLES`, listeners
 | `QOPT_SCRIPTS_ACCOUNT_EMAIL` | opt, empty | platform account of the client `qopt-scripts` |
 | `QOPT_VIRTUAL_THREADS` ← `QOPT_API_VIRTUAL_THREADS` | opt `true` (local file only) | ADR 0020; `false` only for the load-test comparison |
 | `QOPT_SNAPSHOT_DIR` | fixed `/srv/qopt/snapshots` | mount point of the snapshot folder |
+| `QOPT_SNAPSHOT_UPLOAD_DIR` | fixed `/srv/qopt/snapshot-uploads` | volume `snapshot-uploads`; empty = no uploads |
 | `JAVA_TOOL_OPTIONS` | image default `-XX:MaxRAMPercentage=50.0 -XX:+ExitOnOutOfMemoryError` | overridden only by `docker-compose.debug.yml` (adds JDWP) |
 | `QOPT_ASSISTANT_*` (chat switch, provider URL, model, API key, prices, fallback provider, rate limit, token budget) | opt, off by default (`QOPT_ASSISTANT_CHAT_ENABLED=false`); keys secret | query tuning assistant, ADR 0046; set in `deploy/compose.prod.yml` only, list in `.env.example` and `docs/ai-assistant/deployment.md` |
 | further optional settings | opt | session timeout, cookie flag, cache lifetimes, collector URL: `.env.example`, section Keycloak |
@@ -97,7 +100,7 @@ All fixed in the compose file (`KAFKA_NODE_ID`, `KAFKA_PROCESS_ROLES`, listeners
 |---|---|---|
 | `QOPT_DB_URL` (fixed), `QOPT_DB_WORKER_PASSWORD` | req, secret | role `qopt_worker` |
 | `QOPT_KAFKA_BOOTSTRAP_SERVERS` | fixed `kafka:9092` | |
-| `QOPT_SNAPSHOT_DIR` | fixed | mount point of the snapshot folder |
+| `QOPT_SNAPSHOT_DIR`, `QOPT_SNAPSHOT_UPLOAD_DIR` | fixed | snapshot folder and uploaded copies, both mounted read-only |
 | `QOPT_REPLAY_MEMORY`, `QOPT_REPLAY_CPUS` | opt `1GB`, `2.0` locally; fixed in prod | limits of each replay container, recorded with every result (ADR 0005) |
 | analysis settings | opt | `QOPT_ANALYSIS_*`, `QOPT_VERIFICATION_WORKER_ENABLED`, `QOPT_ENDPOINT_STATS_REFRESH_*`: `.env.example`, last section |
 

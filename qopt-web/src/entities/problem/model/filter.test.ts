@@ -27,7 +27,7 @@ const row = (p: Partial<ProblemSummary> & { id: number }): ProblemSummary => ({
 const rows = [
   row({
     id: 1,
-    title: 'Visits loaded one pet at a time',
+    title: 'Same query repeated: visits',
     placeInCode: 'OwnerController.processFindForm()',
     calls: 1840,
     shareOfTime: 0.62,
@@ -35,7 +35,7 @@ const rows = [
   row({
     id: 2,
     type: 'FULL_SCAN',
-    title: 'Owners searched without an index',
+    title: 'Search without an index: owners',
     placeInCode: 'OwnerRepository.findByLastNameStartingWith()',
     calls: 1840,
     shareOfTime: 0.31,
@@ -43,7 +43,7 @@ const rows = [
   row({
     id: 3,
     endpoint: 'GET /vets.html',
-    title: 'Specialties loaded one vet at a time',
+    title: 'Same query repeated: specialties',
     calls: 420,
     shareOfTime: 0.48,
   }),
@@ -51,7 +51,7 @@ const rows = [
     id: 4,
     status: 'NOT_DETECTED',
     type: 'FULL_SCAN',
-    title: 'Pet types listed without an index',
+    title: 'Search without an index: types',
     calls: 12,
     shareOfTime: 0.04,
   }),

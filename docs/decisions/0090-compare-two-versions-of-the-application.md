@@ -22,7 +22,7 @@ conditions is a later step with its own ADR.
 | Name of the evidence | `MEASURED_IN_USE` or `TWO_TEST_RUNS` | "Verified": data, load and machine can differ between the versions |
 
 ## Decision
-- Protocol: optional `EventBatch.appVersion`, at most 100 characters; the protocol version stays 1. Storage (V40):
+- Protocol: optional `EventBatch.appVersion`, at most 100 characters; the protocol version stays 1. Storage (V43):
   `request_event.app_version`, empty for older collectors.
 - API: `listVersions` and `compareVersions`. Statements, database time and whole time per run, each with its ratio.
 - A verdict needs 20 runs in each version; with fewer there are figures and no verdict. The newest 1,000 runs count.

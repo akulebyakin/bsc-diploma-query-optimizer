@@ -25,7 +25,7 @@ Spring Boot 4 (ADR 0020). No public web endpoint: the embedded server serves onl
 ## Analysis copy (ADR 0005, amendment "wave 3")
 | Case | Behaviour |
 |---|---|
-| Default | restore the project's latest snapshot from `QOPT_SNAPSHOT_DIR` (read-only mount) into a fresh container (`SnapshotDatabase`), plan the statements with the read-only role, record `analysis_run.snapshot_id`, remove the container |
+| Default | restore the project's latest snapshot from `QOPT_SNAPSHOT_DIR` or, when uploaded, `QOPT_SNAPSHOT_UPLOAD_DIR` (read-only mounts) into a fresh container (`SnapshotDatabase`), plan the statements with the read-only role, record `analysis_run.snapshot_id`, remove the container |
 | No snapshot, folder or file | N+1 findings stored; full-scan step SKIPPED with the reason |
 | `QOPT_ANALYSIS_JDBC_URL` set | overrides the restore for every project (tests) |
 | Container limits | `QOPT_REPLAY_CPUS`, `QOPT_REPLAY_MEMORY` (1 GB in production), `QOPT_REPLAY_SHARED_BUFFERS`, `QOPT_REPLAY_RESTORE_TIMEOUT`; recorded with every result |

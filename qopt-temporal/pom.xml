@@ -10,7 +10,7 @@
   </parent>
   <artifactId>qopt-temporal</artifactId>
   <name>qopt-temporal</name>
-  <description>Names the SQL of Temporal activities in the collector; optional, Spring Boot 3 and 4 (ADR 0084)</description>
+  <description>Names the SQL of Temporal activities in the collector; optional, Spring Boot 3 and 4 (ADR 0086)</description>
 
   <properties>
     <!-- library: runs inside target applications or is used by the services; Java 17 (ADR 0020) -->

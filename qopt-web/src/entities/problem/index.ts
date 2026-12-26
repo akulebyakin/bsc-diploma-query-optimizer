@@ -1,4 +1,4 @@
-export { problemKeys, useEndpoints, useProblem, useProblems } from './api/problems';
+export { problemKeys, useEndpoints, useProblem, useProblems, useProblemTypes } from './api/problems';
 export {
   applyProblemFilters,
   defaultProblemFilters,
@@ -10,3 +10,4 @@ export {
 export { problemStatuses, problemTypes, problemTypeValues } from './model/labels';
 export { ProblemStatusChip, ProblemTypeChip } from './ui/chips';
 export { ShareBar } from './ui/ShareBar';
+export { MeasureValue } from './ui/MeasureValue';

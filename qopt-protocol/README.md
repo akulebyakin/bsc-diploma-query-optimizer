@@ -12,7 +12,8 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
 - `droppedEvents`: events dropped since the previous batch: queue overflow or failed send; requests not sampled are not counted.
 - `requests` and `source` are optional (ADR 0076): finished requests with their times, and `APPLICATION` or `TESTS`. An ingest service older than them answers `400`.
 - `appVersion` is optional (ADR 0090): the version of the application, at most 100 characters. An ingest service older than it answers `400`.
-- `rowsRead` is optional (ADR 0084): result rows the application read; absent when the result was still open at sending or is not counted.
+- `rowsRead` is optional (ADR 0086): result rows the application read; absent when the result was still open at sending or is not counted.
+- `rowsRepeated` and `connection` are optional (ADR 0087). `rowsRepeated`: how many of `rowsRead` the previous run of the same job or activity read as well; the rows are compared inside the application. `connection`: the use of a connection with the most time without SQL, for uses of 0.1 s or more.
 
 ## Privacy (US1.4, NFR4)
 `sql` has inline literals replaced by `?`. Bind values are never sent; each parameter is described only by `ParamShape`. Adding a field that carries a value requires a new ADR.
@@ -46,7 +47,9 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
   "source": "APPLICATION",
   "requests": [
     { "requestId": "6f1c2a", "endpoint": "GET /owners", "startedAtEpochMillis": 1793567999100,
-      "durationNanos": 41200000, "databaseNanos": 35600000, "statements": 21 }
+      "durationNanos": 1741200000, "databaseNanos": 35600000, "statements": 21,
+      "connection": { "heldNanos": 1700000000, "databaseNanos": 35600000, "idleNanos": 1500000000,
+                      "idleSinceEpochMillis": 1793567999160 } }
   ]
 }
 ```

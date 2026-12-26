@@ -4,6 +4,8 @@ import { paths } from '@/shared/config/routes';
 import type { TourTarget } from '@/features/product-tour';
 import type { IconName } from '@/shared/ui';
 
+export type NavCount = 'problems' | 'suggestions' | 'verifications' | 'problemTypes';
+
 export interface NavItem {
   to: string;
   /** Section name: the same word in the sidebar, page title and breadcrumbs (3.2); the accessible name. */
@@ -14,8 +16,20 @@ export interface NavItem {
   /** What the first-visit tour highlights for this section (ADR 0057). */
   tour?: TourTarget;
   /** Which count of useNavCounts the item shows (ADR 0061). */
-  count?: 'problems' | 'suggestions' | 'verifications';
+  count?: NavCount;
 }
+
+/**
+ * The catalogue of problem types (ADR 0084). It belongs to no project, so it stands apart in the sidebar; a phone has
+ * no sixth tab for it and opens it from Problems.
+ */
+export const problemTypesItem: NavItem = {
+  to: paths.problemTypes,
+  label: 'Problem types',
+  shortLabel: 'Types',
+  icon: 'list',
+  count: 'problemTypes',
+};
 
 /**
  * The six destinations of the main navigation (3.2), the same on every device class (ADR 0014). Administration

@@ -20,13 +20,13 @@ class ProblemTextsTest {
     @Test
     void titleNamesTheTableOfTheEvidenceOrOfTheQuery() {
         assertThat(title(ProblemType.N_PLUS_ONE, "select v.id from visits v where v.pet_id = ?", null, null, null))
-                .isEqualTo("Repeated queries on visits");
+                .isEqualTo("Same query repeated: visits");
         assertThat(title(ProblemType.FULL_SCAN, "select 1 from owners", "public_owners", null, null))
-                .isEqualTo("Full scan of public_owners");
+                .isEqualTo("Search without an index: public_owners");
         assertThat(title(ProblemType.FULL_SCAN, "SELECT * FROM app.owners o", null, null, null))
-                .isEqualTo("Full scan of app.owners");
-        assertThat(title(ProblemType.N_PLUS_ONE, "select 1", null, null, null)).isEqualTo("Repeated queries");
-        assertThat(title(ProblemType.FULL_SCAN, null, null, null, null)).isEqualTo("Full table scan");
+                .isEqualTo("Search without an index: app.owners");
+        assertThat(title(ProblemType.N_PLUS_ONE, "select 1", null, null, null)).isEqualTo("Same query repeated");
+        assertThat(title(ProblemType.FULL_SCAN, null, null, null, null)).isEqualTo("Search without an index");
     }
 
     /** DEF-34 (#373): the title named the first table of the query, the evidence another one. */
@@ -44,15 +44,15 @@ class ProblemTextsTest {
         assertThat(title(ProblemType.EAGER_FETCH, sql, null, null, null)).isEqualTo("Eager association");
     }
 
-    /** DEF-40 (#379): four findings had the title "Full scan of orders". */
+    /** DEF-40 (#379): four findings had the title "Search without an index: orders". */
     @Test
     void titleOfAFullScanNamesTheFilterAndTheCountQuery() {
         assertThat(title(ProblemType.FULL_SCAN, "select o.id from orders o", "orders", "((status)::text = $1)", null))
-                .isEqualTo("Full scan of orders by status");
+                .isEqualTo("Search without an index: orders by status");
         assertThat(title(ProblemType.FULL_SCAN, "select count(o.id) from orders o", "orders", "(status = $1)", null))
-                .isEqualTo("Full scan of orders by status (count)");
+                .isEqualTo("Search without an index: orders by status (count)");
         assertThat(title(ProblemType.FULL_SCAN, "select 1", "orders", "((a = 1) AND (b = 2) AND (c = 3))", null))
-                .isEqualTo("Full scan of orders by a, b, ...");
+                .isEqualTo("Search without an index: orders by a, b, ...");
     }
 
     @ParameterizedTest

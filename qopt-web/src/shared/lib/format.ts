@@ -1,5 +1,6 @@
 const numberFormat = new Intl.NumberFormat('en-US');
 const queriesFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const dateTime = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -18,8 +19,22 @@ const timeWithSeconds = new Intl.DateTimeFormat('en-GB', {
 
 /** 1840 -> "1,840" (spec examples use a comma as thousands separator). */
 export const formatCount = (n: number): string => numberFormat.format(n);
+/** 100000 -> "100k", 1250000 -> "1.3m": the short number of a list row. */
+export const formatCompact = (n: number): string => compactFormat.format(n).toLowerCase();
 /** 0.62 -> "62%" */
 export const formatShare = (share: number): string => `${Math.round(share * 100)}%`;
+/** A share in words where a word is enough: 0.51 -> "Half", 0.97 -> "Almost all", 0.62 -> "62%". */
+export function describeShare(share: number): string {
+  if (share >= 0.95) return 'Almost all';
+  const words: [number, string][] = [
+    [1 / 4, 'A quarter'],
+    [1 / 3, 'A third'],
+    [1 / 2, 'Half'],
+    [2 / 3, 'Two thirds'],
+    [3 / 4, 'Three quarters'],
+  ];
+  return words.find(([value]) => Math.abs(share - value) <= 0.02)?.[1] ?? formatShare(share);
+}
 /** 14.234 -> "14.2", 1.7 -> "1.70", 0.113 -> "0.113": three figures for the short times of one request. */
 export const formatDuration = (ms: number): string => ms.toFixed(ms < 1 ? 3 : ms < 10 ? 2 : 1);
 /** 14.234 -> "14.2 ms" */
@@ -56,6 +71,13 @@ export function formatBytes(bytes: number): string {
     unit += 1;
   }
   return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit] ?? 'B'}`;
+}
+/** Size of a file as people name it: 1288490189 -> "1.2 GB", 2147483648 -> "2 GB", 671088640 -> "640 MB" */
+export function formatFileSize(bytes: number): string {
+  const mb = bytes / 1024 ** 2;
+  if (bytes < 1024 ** 2) return formatBytes(bytes).replace('.0 ', ' ');
+  if (Math.round(mb) < 1024) return `${Math.round(mb)} MB`;
+  return `${(mb / 1024).toFixed(1).replace(/\.0$/, '')} GB`;
 }
 /** 42 -> "0:42", 135 -> "2:15" */
 export function formatElapsed(seconds: number): string {

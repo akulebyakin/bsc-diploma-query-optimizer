@@ -10,6 +10,7 @@
 | `listProjects` | no | - | - | name ignoring case, then id |
 | `listEndpoints` | no | - | - | name |
 | `listSnapshots` | no | - | - | newest first |
+| `listProblemTypes` | no | - | - | by group, in the order of the catalogue |
 | `listRoles` | no | - | - | DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR |
 
 The unpaged lists are short by nature (projects of one installation, endpoints of one application, database copies,
@@ -23,7 +24,7 @@ same order and pages do not overlap while the data does not change.
 
 ```json
 {
-  "items": [ { "id": 3, "title": "Repeated queries on visits", "...": "..." } ],
+  "items": [ { "id": 3, "title": "Same query repeated: visits", "...": "..." } ],
   "page": { "number": 0, "size": 50, "totalElements": 2, "totalPages": 1 }
 }
 ```

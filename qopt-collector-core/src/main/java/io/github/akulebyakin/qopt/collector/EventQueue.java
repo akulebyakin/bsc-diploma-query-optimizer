@@ -69,8 +69,13 @@ final class EventQueue {
     record Queued(StatementEvent statement, RequestEvent request, RowCounter rows) {
 
         /** The statement with the rows read so far; null for a request. */
-        StatementEvent countedStatement() {
-            return statement == null || rows == null ? statement : statement.withRowsRead(rows.total());
+        StatementEvent countedStatement(RepeatedRows repeatedRows) {
+            if (statement == null || rows == null) {
+                return statement;
+            }
+            Long total = rows.total();
+            return statement.withRows(total, total == null ? null
+                    : repeatedRows.compare(statement, total, rows.sketch()));
         }
     }
 }

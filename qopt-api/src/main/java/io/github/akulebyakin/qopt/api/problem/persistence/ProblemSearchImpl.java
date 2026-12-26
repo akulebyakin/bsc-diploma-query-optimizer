@@ -81,6 +81,35 @@ class ProblemSearchImpl implements ProblemSearch {
              ORDER BY p.id, x.bucket
             """;
 
+    /**
+     * The worker stores the text of a top statement on one line and cut to 120 characters (SqlShapes.shorten), so the
+     * same is done to the recorded texts here. The event check keeps a query of another endpoint with the same first
+     * characters out; a finding is enough when the events have been deleted since.
+     */
+    private static final String TOP_STATEMENTS_SQL = """
+            WITH target AS (SELECT project_id, endpoint_id FROM problem WHERE id = :problemId),
+                 text AS (SELECT t.id, t.fingerprint_id, t.project_id, t.normalized_sql,
+                                 btrim(regexp_replace(t.normalized_sql, '\\s+', ' ', 'g')) AS flat
+                            FROM statement_text t
+                            JOIN target ON target.project_id = t.project_id),
+                 short AS (SELECT id, fingerprint_id, project_id, normalized_sql,
+                                  CASE WHEN length(flat) <= 120 THEN flat ELSE left(flat, 119) || '…' END AS sql
+                             FROM text)
+            SELECT DISTINCT s.sql, s.normalized_sql, s.fingerprint_id, p.id
+              FROM short s
+             CROSS JOIN target
+              LEFT JOIN problem p ON p.fingerprint_id = s.fingerprint_id AND p.project_id = s.project_id
+                                 AND p.endpoint_id = target.endpoint_id AND p.type <> 'CHATTY_REQUEST'
+                                 AND EXISTS (SELECT 1 FROM problem_detection d
+                                              WHERE d.problem_id = p.id AND d.analysis_run_id = :analysisRunId)
+             WHERE s.sql IN (:texts)
+               AND (p.id IS NOT NULL
+                    OR EXISTS (SELECT 1 FROM statement_event e
+                                WHERE e.statement_text_id = s.id AND e.project_id = s.project_id
+                                  AND e.endpoint_id = target.endpoint_id))
+             ORDER BY s.sql, s.fingerprint_id, s.normalized_sql, p.id
+            """;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -127,6 +156,59 @@ class ProblemSearchImpl implements ProblemSearch {
                         ProblemRow.class)
                 .setParameter("lead", leadProblemId)
                 .getResultList();
+    }
+
+    @Override
+    public List<ProblemRow> findRows(Collection<Long> problemIds) {
+        if (problemIds.isEmpty()) {
+            return List.of();
+        }
+        return entityManager.createQuery(SELECT_ROW + FROM + " where v.problemId in :ids order by v.problemId",
+                        ProblemRow.class)
+                .setParameter("ids", problemIds)
+                .getResultList();
+    }
+
+    @Override
+    public List<TopStatementRow> topStatements(long problemId, long analysisRunId, Collection<String> texts) {
+        if (texts.isEmpty()) {
+            return List.of();
+        }
+        Query query = entityManager.createNativeQuery(TOP_STATEMENTS_SQL)
+                .setParameter("problemId", problemId)
+                .setParameter("analysisRunId", analysisRunId)
+                .setParameter("texts", texts);
+        List<TopStatementRow> rows = new ArrayList<>();
+        for (Object result : query.getResultList()) {
+            Object[] row = (Object[]) result;
+            rows.add(new TopStatementRow((String) row[0], (String) row[1], ((Number) row[2]).longValue(),
+                    row[3] == null ? null : ((Number) row[3]).longValue()));
+        }
+        return rows;
+    }
+
+    @Override
+    public Map<Long, Map<String, String>> latestFacts(Collection<Long> problemIds, Collection<String> names) {
+        if (problemIds.isEmpty()) {
+            return Map.of();
+        }
+        // the run is the one v_problem_list calls the latest: by start, then by id
+        Query query = entityManager.createNativeQuery("""
+                        SELECT f.problem_id, f.name, f.value FROM problem_fact f
+                         WHERE f.problem_id IN (:problemIds) AND f.name IN (:names)
+                           AND f.analysis_run_id = (SELECT r.id FROM problem_detection d
+                                                      JOIN analysis_run r ON r.id = d.analysis_run_id
+                                                     WHERE d.problem_id = f.problem_id
+                                                     ORDER BY r.started_at DESC, r.id DESC LIMIT 1)""")
+                .setParameter("problemIds", problemIds)
+                .setParameter("names", names);
+        Map<Long, Map<String, String>> facts = new LinkedHashMap<>();
+        for (Object result : query.getResultList()) {
+            Object[] row = (Object[]) result;
+            facts.computeIfAbsent(((Number) row[0]).longValue(), id -> new LinkedHashMap<>())
+                    .put((String) row[1], (String) row[2]);
+        }
+        return facts;
     }
 
     @Override

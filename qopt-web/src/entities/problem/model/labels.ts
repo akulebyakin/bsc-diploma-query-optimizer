@@ -5,7 +5,7 @@ export const problemTypes: Record<
   ProblemType,
   { label: string; long: string; tone: ChipTone; icon: IconName }
 > = {
-  N_PLUS_ONE: { label: 'N+1', long: 'Repeated queries (N+1)', tone: 'nplusone', icon: 'repeat' },
+  N_PLUS_ONE: { label: 'Repeated query', long: 'Repeated queries (N+1)', tone: 'nplusone', icon: 'repeat' },
   FULL_SCAN: { label: 'Full table scan', long: 'Full table scan', tone: 'fullscan', icon: 'table' },
   REPEATED_QUERY: { label: 'Same query again', long: 'Same query repeated', tone: 'nplusone', icon: 'copy' },
   CHATTY_REQUEST: {
@@ -46,6 +46,18 @@ export const problemTypes: Record<
     long: 'Open Session in View',
     tone: 'info',
     icon: 'database',
+  },
+  HELD_CONNECTION: {
+    label: 'Held connection',
+    long: 'Connection held without SQL',
+    tone: 'warning',
+    icon: 'database',
+  },
+  ROWS_READ_AGAIN: {
+    label: 'Same rows again',
+    long: 'Same rows read again',
+    tone: 'fullscan',
+    icon: 'repeat',
   },
 };
 

@@ -51,7 +51,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class ProjectAccessIT extends AbstractApiIT {
 
     /** Path variables that do not name a part of a project; a new one needs a decision here and in the interceptor. */
-    static final Set<String> NOT_A_PROJECT_PART = Set.of("conversationId", "messageId", "keyId", "userId", "slotId");
+    static final Set<String> NOT_A_PROJECT_PART = Set.of("conversationId", "messageId", "keyId", "userId", "slotId",
+            "snapshotId", "uploadId");
     static final Pattern VARIABLE = Pattern.compile("\\{(\\w+)}");
     static final PlatformRole[] ENGINEER = {PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA};
 
@@ -287,7 +288,10 @@ class ProjectAccessIT extends AbstractApiIT {
             request.param("before", "1.0").param("after", "2.0"); // required by the comparisons of two versions
         }
         if (operation.method() != HttpMethod.GET) {
-            request.with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON).content("{}");
+            // the parts of an upload are the only body that is not JSON
+            boolean part = operation.path().endsWith("/snapshot-uploads/{uploadId}");
+            request.with(SignedIn.csrfToken()).content("{}")
+                    .contentType(part ? MediaType.APPLICATION_OCTET_STREAM : MediaType.APPLICATION_JSON);
         }
         return request;
     }

@@ -22,6 +22,29 @@ export const applicationOf = (m: Means): number =>
 
 export const ms = formatWholeMs;
 
+/** A sum of many requests: "840 ms", "12.4 s", "5.2 min", "4.8 h". */
+export const totalTime = (value: number): string => {
+  if (value < 1000) return ms(value);
+  for (const [unit, size, next] of [
+    ['s', 1000, 60_000],
+    ['min', 60_000, 3_600_000],
+  ] as const)
+    if (value < next) return `${Number((value / size).toFixed(1))} ${unit}`;
+  return `${formatCount(Number((value / 3_600_000).toFixed(1)))} h`;
+};
+
+/** Jobs, activities, listeners and other work outside HTTP requests (ADR 0086). */
+export const hasBackground = (endpoints: readonly EndpointTimes[]): boolean =>
+  endpoints.some((e) => e.kind !== 'HTTP');
+
+/** Share of the SQL statements that ran in work the collector can name; null without statements. */
+export function namedShare(endpoints: readonly EndpointTimes[]): number | null {
+  const count = (list: readonly EndpointTimes[]) =>
+    list.reduce((sum, e) => sum + e.requests * e.queriesPerRequest, 0);
+  const all = count(endpoints);
+  return all === 0 ? null : 1 - count(endpoints.filter((e) => e.kind === 'OTHER')) / all;
+}
+
 export const databaseShare = (m: Means): string | null =>
   m.response === null || m.response === 0
     ? null
@@ -34,13 +57,14 @@ export const splitText = (m: Means): string =>
 
 export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-export type SortKey = 'requests' | 'average' | 'p95';
+export type SortKey = 'requests' | 'average' | 'p95' | 'database';
 export type SortOrder = 'asc' | 'desc';
 
 const sortValue: Record<SortKey, (e: EndpointTimes) => number | null> = {
   requests: (e) => e.requests,
   average: averageOf,
   p95: (e) => e.p95ResponseMs ?? null,
+  database: (e) => e.totalDatabaseMs,
 };
 
 /** Endpoints that match the search, sorted; a time that was not measured comes last in both directions. */
@@ -78,12 +102,12 @@ export interface ChartPoint {
 
 /** Points of the series on the time axis; steps without requests are bridged by the line. */
 export function chartPoints(
-  a: Pick<EndpointAnalytics, 'from' | 'to' | 'stepSeconds' | 'series'>,
+  a: Pick<EndpointAnalytics, 'startAt' | 'endAt' | 'stepSeconds' | 'series'>,
 ): ChartPoint[] {
-  const start = Date.parse(a.from);
-  const steps = Math.max(1, Math.ceil((Date.parse(a.to) - start) / (a.stepSeconds * 1000)));
+  const start = Date.parse(a.startAt);
+  const steps = Math.max(1, Math.ceil((Date.parse(a.endAt) - start) / (a.stepSeconds * 1000)));
   return a.series.map((point) => {
-    const step = Math.round((Date.parse(point.at) - start) / (a.stepSeconds * 1000));
+    const step = Math.round((Date.parse(point.startAt) - start) / (a.stepSeconds * 1000));
     return {
       x: steps === 1 ? 0 : Math.min(1, step / (steps - 1)),
       point,

@@ -23,8 +23,8 @@ import java.util.Objects;
  *                          an empty batch tells the platform that the application is running (ADR 0060)
  * @param source         what the application runs for (ADR 0076); null to find out from the call stack: a collector
  *                       started by a test framework reports {@link TrafficSource#TESTS}
- * @param backgroundSampleRate share of the runs of background work that are collected, from 0 to 1 (ADR 0084)
- * @param countRows      counts the rows that the application reads from each result (ADR 0084)
+ * @param backgroundSampleRate share of the runs of background work that are collected, from 0 to 1 (ADR 0086)
+ * @param countRows      counts the rows that the application reads from each result (ADR 0086)
  * @param appVersion     version of the application, by which two versions are compared (ADR 0090); null if unknown
  */
 public record CollectorConfig(

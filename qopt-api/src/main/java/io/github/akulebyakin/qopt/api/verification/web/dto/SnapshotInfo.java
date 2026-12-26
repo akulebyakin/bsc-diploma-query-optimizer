@@ -12,5 +12,6 @@ public record SnapshotInfo(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String serverVersion,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long sizeBytes,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant registeredAt,
-        @Schema(types = {"string", "null"}) String registeredBy) {
+        @Schema(types = {"string", "null"}) String registeredBy,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean uploaded) {
 }

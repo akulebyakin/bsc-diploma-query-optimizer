@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.RequestEvent;
+import java.util.HexFormat;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -8,7 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
- * Per-thread holder of the current HTTP request or run of background work (ADR 0084): a random id, the endpoint or
+ * Per-thread holder of the current HTTP request or run of background work (ADR 0086): a random id, the endpoint or
  * name of the work, and the sampling decision.
  *
  * <p>The web integration of a starter calls {@link #begin} when a request enters, {@link #setRoutePattern} once the
@@ -50,7 +51,7 @@ public final class RequestContext {
     }
 
     /**
-     * Starts a run of background work on the current thread, e.g. {@code JOB InvoiceJob.sendPending} (ADR 0084).
+     * Starts a run of background work on the current thread, e.g. {@code JOB InvoiceJob.sendPending} (ADR 0086).
      * A run inside a request or another run belongs to that one.
      *
      * @return true if the run was started; only that caller may end it
@@ -127,7 +128,8 @@ public final class RequestContext {
 
     private static String newRequestId() {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        return String.format("%016x%016x", random.nextLong(), random.nextLong());
+        HexFormat hex = HexFormat.of();
+        return hex.toHexDigits(random.nextLong()) + hex.toHexDigits(random.nextLong());
     }
 
     /** State of one request; the endpoint changes once the route pattern is known. */
@@ -139,6 +141,7 @@ public final class RequestContext {
         final long startNanos = System.nanoTime();
         final AtomicLong databaseNanos = new AtomicLong();
         final AtomicInteger statements = new AtomicInteger();
+        final HeldConnections connections = new HeldConnections();
         volatile String endpoint;
         volatile boolean staticResource;
 
@@ -152,6 +155,7 @@ public final class RequestContext {
         void addDatabaseTime(long nanos, int executed) {
             databaseNanos.addAndGet(nanos);
             statements.addAndGet(executed);
+            connections.worked(nanos);
         }
 
         RequestEvent measure() {
@@ -162,7 +166,7 @@ public final class RequestContext {
                 }
                 long duration = Math.max(0, System.nanoTime() - startNanos);
                 return new RequestEvent(requestId, endpoint, startedAtMillis, duration,
-                        Math.min(duration, databaseNanos.get()), statements.get());
+                        Math.min(duration, databaseNanos.get()), statements.get(), connections.mostIdle());
             } catch (RuntimeException e) {
                 CollectorDiagnostics.internalError(e);
                 return null;

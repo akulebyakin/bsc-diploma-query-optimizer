@@ -6,7 +6,7 @@ import java.util.Optional;
 /**
  * Periods of recorded executions that a verification can replay (SCR-07). The workload ID of the contract is
  * {@code <endpoint>|<code>}, e.g. {@code GET /owners|24h}; the worker replays the suggestion's statement with the
- * parameter shapes recorded for it in this period before the start (ADR 0084).
+ * parameter shapes recorded for it in this period before the start (ADR 0086).
  */
 public enum WorkloadPeriod {
 

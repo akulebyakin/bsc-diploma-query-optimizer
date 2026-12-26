@@ -15,11 +15,12 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param fullScan    evidence of a full scan, null for other types
  * @param facts       evidence of a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan
  * @param sameQuery   the other findings of the same query, the likely cause first (ADR 0074)
+ * @param topQueries  the most repeated queries of a CHATTY_REQUEST finding (ADR 0081); empty for other types
  * @param trace       the trace before and after (ADR 0065); null before the first measured analysis
  */
 public record ProblemDetails(ProblemItem summary, long projectId, String query, boolean readQuery,
         List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan, List<Fact> facts, Trace trace,
-        List<RelatedProblem> sameQuery) {
+        List<RelatedProblem> sameQuery, List<TopQuery> topQueries) {
 
     /** Name of the fact that says why a check of the catalog stores no suggestion. */
     public static final String NO_SUGGESTION_REASON = "no_suggestion_reason";
@@ -28,12 +29,13 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
         callPath = List.copyOf(callPath);
         facts = List.copyOf(facts);
         sameQuery = List.copyOf(sameQuery);
+        topQueries = List.copyOf(topQueries);
     }
 
     /** Without a trace comparison and other findings. */
     public ProblemDetails(ProblemItem summary, long projectId, String query, boolean readQuery,
             List<String> callPath, NPlusOneFacts nPlusOne, FullScanFacts fullScan, List<Fact> facts) {
-        this(summary, projectId, query, readQuery, callPath, nPlusOne, fullScan, facts, null, List.of());
+        this(summary, projectId, query, readQuery, callPath, nPlusOne, fullScan, facts, null, List.of(), List.of());
     }
 
     /** Without facts (N+1 and full scan). */
@@ -49,6 +51,21 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
 
     /** Another finding of the same query; {@code likelyCause} marks the one that leads. */
     public record RelatedProblem(long id, ProblemType type, String title, boolean likelyCause) {
+    }
+
+    /**
+     * One of the most repeated queries of a chatty request.
+     *
+     * @param perRequest average executions per request
+     * @param query      normalized SQL; cut to 120 characters when the cut text fits several queries
+     * @param findings   other findings of this query in the same analysis, the likely cause first; empty when it has
+     *                   none or the cut text fits several queries
+     */
+    public record TopQuery(double perRequest, String query, List<RelatedProblem> findings) {
+
+        public TopQuery {
+            findings = List.copyOf(findings);
+        }
     }
 
     /** One named fact of a check of the catalog; {@code unit} null without one. */

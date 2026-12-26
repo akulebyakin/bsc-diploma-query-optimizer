@@ -46,18 +46,19 @@ export type IconName =
   | 'panel-left-close'
   | 'mic'
   | 'file-chart-column'
-  | 'history'
-  | 'square-pen'
-  | 'list'
   | 'chevron-left'
-  | 'thumbs-up'
+  | 'history'
+  | 'list'
+  | 'square-pen'
   | 'thumbs-down'
+  | 'thumbs-up'
   | 'square-split-horizontal'
-  | 'clock';
+  | 'clock'
+  | 'upload';
 
 interface IconProps {
   name: IconName;
-  size?: 16 | 20;
+  size?: 16 | 20 | 28;
   className?: string;
   /** Icons are decorative by default; pass a label only when the icon is the only content. */
   label?: string;
@@ -70,6 +71,7 @@ export function Icon({ name, size = 16, className, label }: IconProps) {
       className={cx(
         styles.icon,
         size === 20 && styles.large,
+        size === 28 && styles.extraLarge,
         name === 'loader-circle' && styles.spin,
         className,
       )}

@@ -11,7 +11,7 @@ import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
  * @param planBefore {@code EXPLAIN (FORMAT JSON)} of the statement before the change, if recorded
  * @param planAfter  the same after the change, if recorded
  * @param plans      every recorded plan before with the one at the same position after (ADR 0043)
- * @param workload   label of the replayed period; null for results before ADR 0084
+ * @param workload   label of the replayed period; null for results before ADR 0086
  * @param saving     estimated time one recorded request or run saves; null when the change does not help
  */
 public record VerificationResultView(VerificationView verification, SuggestionView suggestion, String snapshotName,

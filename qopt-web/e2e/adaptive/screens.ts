@@ -26,7 +26,7 @@ export const screens: Screen[] = [
     name: 'SCR-06 Problem details',
     account: 'developer',
     path: '/projects/1/problems/101',
-    ready: 'Visits loaded one pet at a time',
+    ready: 'The same query runs 14 times in one request',
   },
   {
     id: 'scr-07',
@@ -58,11 +58,32 @@ export const screens: Screen[] = [
     ready: 'Project settings',
   },
   {
+    id: 'scr-12',
+    name: 'SCR-12 Database copies',
+    account: 'dba',
+    path: '/projects/2/settings/database-copies',
+    ready: 'Drop a database copy here',
+  },
+  {
+    id: 'scr-12-list',
+    name: 'SCR-12 Database copies, list',
+    account: 'dba',
+    path: '/projects/1/settings/database-copies',
+    ready: 'Project settings',
+  },
+  {
     id: 'scr-15',
     name: 'SCR-15 Live',
     account: 'developer',
     path: '/projects/1/live',
     ready: 'Live',
+  },
+  {
+    id: 'scr-18',
+    name: 'SCR-18 Problem types',
+    account: 'developer',
+    path: '/problem-types/N_PLUS_ONE',
+    ready: 'Repeated queries (N+1)',
   },
   {
     id: 'scr-19',

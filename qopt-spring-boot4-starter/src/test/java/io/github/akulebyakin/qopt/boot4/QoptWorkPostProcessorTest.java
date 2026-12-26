@@ -46,7 +46,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Names of background work in a Spring application (ADR 0084): jobs, listeners and asynchronous methods, with
+ * Names of background work in a Spring application (ADR 0086): jobs, listeners and asynchronous methods, with
  * transactions around them, and classes that must not get a proxy. H2 instead of PostgreSQL; the listener methods are
  * called directly, without a broker.
  */

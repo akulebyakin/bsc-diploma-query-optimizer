@@ -41,23 +41,23 @@ For 10 minutes, leave out steps 2 and 4.
 0. **What it is.** It explains, in English or Russian, the problems the platform found and the verification results.
    It reads the platform's data with five read-only tools. It writes no suggestion and starts no verification
    (ADR 0046), so it cannot weaken the measured part of the work.
-1. **Full scan, prepared question.** On the hint click **Explain the top problem**, or open "Full scan of owners" and
-   click **Explain with AI assistant** under the title. In the detail pane the chat replaces the details. Expected:
+1. **Full scan, prepared question.** On the hint click **Explain the top problem**, or open "Search without an index: owners" and
+   click **Ask AI**, then **Explain this problem**. The chat opens beside the details. Expected:
    table `owners`, about 100 010 rows read and 500 returned, prefix `LIKE` without an index, suggestion 2
    (`text_pattern_ops` index), verdict IMPROVES, speedup about 8.1. Under the answer: "Generated, not tested",
    **Read:** `problem:1`, `suggestion:2`, **Tools:** `get_problem`, **Model:** `gemini-3.5-flash-lite`. Say: the
    numbers come from the platform, here is the same problem card.
 2. **Follow-up (history).** `Has the suggested index been verified, and what should I do next?` The answer builds
-   on the first one. History: Redis, 24 hours, last 20 messages. Then **Back to the problem**, open another problem
+   on the first one. History: Redis, 24 hours, last 20 messages. Then close the chat, open another problem
    and come back: the conversation continues. **History (N)** lists the conversations of this project (kept in this
    browser, ADR 0052).
 3. **Verification, two tools.** `Interpret verification 2: what does the verdict mean, how large is the change and
    what changed in the plan?` Expected: `get_verification_result` and `summarize_plan_change`; ratio 0.123, 95 %
    interval [0.118, 0.128] against the neutral zone [0.95, 1.05], CV 0.04 under 0.1, Seq Scan → Index Scan, median
    97.4 → 11.75 ms.
-4. **Russian and N+1.** "Repeated queries on visits" → **Explain with AI assistant** → type
+4. **Russian and N+1.** "Same query repeated: visits" → **Ask AI** → type
    `Почему этот запрос выполняется так много раз и как это исправить?` Expected: Russian answer, lazy loading of
-   `Pet.visits`, about 12 repeats, `@BatchSize` (suggestion 1, INCONCLUSIVE). The offered questions under the title
+   `Pet.visits`, about 12 repeats, `@BatchSize` (suggestion 1, INCONCLUSIVE). The offered questions above the field
    ("Why is it slow?", "How do I fix it?", "Where is it in the code?") are sent as typed text and work the same way.
    Dictation, in Chrome: click **Dictate**, say the question, **Stop dictation**, then **Send**. Say: the browser
    recognizes speech (Web Speech API, ADR 0053), the text can be corrected before sending, and the platform never
@@ -87,7 +87,7 @@ For 10 minutes, leave out steps 2 and 4.
 ## If something goes wrong
 | What you see | Cause | What to do |
 |---|---|---|
-| No hint and no "Explain with AI assistant" | assistant off, or the session expired | sign in again; else show [dialogs/](dialogs/README.md) |
+| No "Ask AI" button | assistant off, or the session expired | sign in again; else show [dialogs/](dialogs/README.md) |
 | No "Dictate" button | Firefox, or the deployment with PR 304 not finished | type the question instead |
 | Problem list empty | demo dates older than 24 hours | "Show the last 30 days", or the refresh script |
 | "You have sent many messages in a short time…" | more than 10 messages a minute | wait the seconds shown: a live demonstration of the rate limit |

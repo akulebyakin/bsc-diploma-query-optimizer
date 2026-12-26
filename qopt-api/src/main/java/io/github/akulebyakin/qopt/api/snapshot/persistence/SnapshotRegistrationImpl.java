@@ -13,11 +13,11 @@ class SnapshotRegistrationImpl implements SnapshotRegistration {
 
     @Override
     public long register(long projectId, String fileName, String fileSha256, long sizeBytes, String serverVersion,
-            Long registeredByUserId) {
+            String storedName, Long registeredByUserId) {
         UserAccountEntity registeredBy = registeredByUserId == null ? null
                 : entityManager.getReference(UserAccountEntity.class, registeredByUserId);
         SnapshotEntity snapshot = new SnapshotEntity(entityManager.getReference(ProjectEntity.class, projectId),
-                fileName, fileSha256, sizeBytes, serverVersion, registeredBy);
+                fileName, fileSha256, sizeBytes, serverVersion, storedName, registeredBy);
         entityManager.persist(snapshot);
         entityManager.flush();
         return snapshot.getId();

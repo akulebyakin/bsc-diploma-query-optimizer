@@ -50,9 +50,20 @@ class DumpFileTest {
         Files.writeString(folder.resolve("notes.txt"), "not a dump");
         Files.createSymbolicLink(folder.resolve("link.dump"), old);
 
-        assertThat(DumpFile.names(Optional.of(folder))).containsExactly("new.dump", "old.dump");
-        assertThat(DumpFile.names(Optional.empty())).isEmpty();
-        assertThat(DumpFile.names(Optional.of(folder.resolve("missing")))).isEmpty();
+        assertThat(DumpFile.files(Optional.of(folder))).extracting(SnapshotCatalog.FolderFile::fileName)
+                .containsExactly("new.dump", "old.dump");
+        assertThat(DumpFile.files(Optional.of(folder)).getLast().sizeBytes()).isEqualTo(Files.size(old));
+        assertThat(DumpFile.files(Optional.empty())).isEmpty();
+        assertThat(DumpFile.files(Optional.of(folder.resolve("missing")))).isEmpty();
+    }
+
+    @Test
+    void anUploadedFileIsShownWithANameAScenarioCanUse() {
+        assertThat(DumpFile.displayName("shop.dump")).isEqualTo("shop.dump");
+        assertThat(DumpFile.displayName(" C:\\copies\\my shop (1).dump ")).isEqualTo("my-shop-1-.dump");
+        assertThat(DumpFile.displayName("../../.hidden.dump")).isEqualTo("hidden.dump");
+        assertThat(DumpFile.displayName("копия.dump")).isEqualTo("copy.dump");
+        assertThat(DumpFile.displayName("x".repeat(250) + ".dump")).hasSize(200).endsWith("x.dump");
     }
 
     @Test

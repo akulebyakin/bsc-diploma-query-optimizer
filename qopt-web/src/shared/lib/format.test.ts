@@ -6,6 +6,7 @@ import {
   formatCount,
   formatDay,
   formatElapsed,
+  formatFileSize,
   formatMs,
   formatQueries,
   formatShare,
@@ -26,6 +27,13 @@ describe('format helpers (spec examples)', () => {
     const now = new Date(2026, 10, 26, 18, 0);
     expect(formatDay(new Date(2026, 10, 26, 14, 5).toISOString(), now)).toBe('today 14:05');
     expect(formatDay(new Date(2026, 10, 25, 14, 5).toISOString(), now)).toBe('25 Nov');
+  });
+
+  it('names the size of a file without needless decimals', () => {
+    expect(formatFileSize(500)).toBe('500 B');
+    expect(formatFileSize(640 * 1024 ** 2)).toBe('640 MB');
+    expect(formatFileSize(1.2 * 1024 ** 3)).toBe('1.2 GB');
+    expect(formatFileSize(2 * 1024 ** 3)).toBe('2 GB');
   });
 
   it('shows queries per request with at most one decimal', () => {

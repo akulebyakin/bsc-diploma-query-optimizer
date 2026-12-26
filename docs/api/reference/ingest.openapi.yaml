@@ -252,6 +252,76 @@ components:
           type: array
           description: The recorded statements; at most `QOPT_INGEST_MAX_STATEMENTS` (default 5000); may be empty
           items: { $ref: '#/components/schemas/StatementEvent' }
+        source:
+          type: [string, 'null']
+          enum: [APPLICATION, TESTS, null]
+          description: 'What the application ran for (ADR 0076); absent or null counts as APPLICATION'
+        requests:
+          type: [array, 'null']
+          description: 'Finished requests and background runs (ADR 0076); absent or null from an older collector'
+          items: { $ref: '#/components/schemas/RequestEvent' }
+    RequestEvent:
+      type: object
+      description: One finished request or background run
+      required: [requestId, endpoint, startedAtEpochMillis, durationNanos, databaseNanos, statements]
+      additionalProperties: false
+      properties:
+        requestId:
+          type: string
+          maxLength: 100
+          description: 'Id of the request, the same as in its statements'
+        endpoint:
+          type: string
+          maxLength: 500
+          description: 'HTTP method and route pattern, or kind and name of background work'
+        startedAtEpochMillis:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Start time, epoch milliseconds'
+        durationNanos:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Time of the whole request in nanoseconds'
+        databaseNanos:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Time in JDBC calls; not above `durationNanos`'
+        statements:
+          type: integer
+          minimum: 0
+          description: 'SQL statements of the request'
+        connection:
+          $ref: '#/components/schemas/ConnectionUse'
+          description: 'Use of a database connection (ADR 0087); absent or null when none lasted 0.1 s'
+    ConnectionUse:
+      type: [object, 'null']
+      description: The use of a connection with the most time without SQL
+      required: [heldNanos, databaseNanos, idleNanos, idleSinceEpochMillis]
+      additionalProperties: false
+      properties:
+        heldNanos:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Time from getting the connection to giving it back'
+        databaseNanos:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Time in SQL, commit and rollback meanwhile; not above `heldNanos`'
+        idleNanos:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Longest time without SQL in a row; not above `heldNanos`'
+        idleSinceEpochMillis:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'When that time began, epoch milliseconds'
     StatementEvent:
       type: object
       description: One executed SQL statement
@@ -296,6 +366,13 @@ components:
           format: int64
           minimum: 0
           description: 'Result rows the application read; absent or null when they were not counted'
+        rowsRepeated:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: |
+            How many of `rowsRead` the previous run of the same job or activity read as well, with the same values
+            (ADR 0087); an estimate above 128 rows. Not above `rowsRead`; absent or null when nothing was compared
     ParamShape:
       type: object
       description: Shape of one bind parameter; never its value
