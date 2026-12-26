@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.boot4;
 import io.github.akulebyakin.qopt.collector.BackgroundRuns;
 import io.github.akulebyakin.qopt.collector.Collector;
 import io.github.akulebyakin.qopt.collector.CollectorConfig;
+import io.github.akulebyakin.qopt.collector.Once;
 import io.github.akulebyakin.qopt.collector.Sampler;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -121,7 +122,7 @@ public class QoptAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public BackgroundRuns qoptBackgroundRuns(ObjectProvider<Collector> collector) {
-        return new BackgroundRuns(collector::getIfAvailable);
+        return new BackgroundRuns(new Once<>(collector::getIfAvailable));
     }
 
     /** Names the runs of jobs, listeners and asynchronous methods; off with {@code qopt.background-runs=false}. */
@@ -153,7 +154,7 @@ public class QoptAutoConfiguration {
 
         @Bean
         QoptRequestFilter qoptRequestFilter(Sampler sampler, ObjectProvider<Collector> collector) {
-            return new QoptRequestFilter(sampler, collector::getIfAvailable);
+            return new QoptRequestFilter(sampler, new Once<>(collector::getIfAvailable));
         }
 
         @Configuration(proxyBeanMethods = false)
