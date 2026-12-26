@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "Visit reminders",
+  "before": {"image": "petclinic:1.4"},
+  "after": {"image": "petclinic:1.5"},
+  "snapshotFile": "petclinic.dump",
+  "trigger": {"type": "schedule"},
+  "measure": "JOB VisitReminders.send",
+  "ignoreFields": ["created_at"],
+  "application": {
+    "environment": {
+      "REMINDERS_INTERVAL": "3000",
+      "MAIL_URL": "${services.url}"
+    }
+  },
+  "services": [{"method": "POST", "path": "/mail", "status": 202, "delayMs": 30}]
+}

@@ -22,7 +22,7 @@ State on 2026-12-07 (CI and deployment as recorded in [`docs/cicd/README.md`](..
 | Automatic deployment from the latest commit | `deploy.yml` after a green `ci` on `main`; `rollback.yml` | deploy 77 (47778424212): images, Coolify, smoke check green | done, CI; rollback never run |
 | No hand-rolled crypto or JWT | Keycloak (Argon2, brute-force detection), Spring Security OAuth2; project keys: `SecureRandom` + SHA-256 | `BrowserSignInIT`, `BearerTokenIT`, realm check script | done, CI |
 | No stubs, every endpoint on the real database | 36 of 36 operations (`setUserRoles`: ADR 0038; scenarios: ADR 0042; live telemetry: `docs/realtime/`), integration tests on Testcontainers PostgreSQL | `OpenApiContractIT` (missing-operations list empty); job `system` (7 of 7 Playwright tests on the compose stack) | done, CI |
-| Modular code | 7 libraries (Java 17, `qopt-scenario` included) and 5 service-side modules (Java 25) | `check-class-versions.py` in job `java`; job `libraries-jdk17` | done, CI |
+| Modular code | 9 libraries (Java 17, `qopt-scenario` and `qopt-compare` included) and 5 service-side modules (Java 25) | `check-class-versions.py` in job `java`; job `libraries-jdk17` | done, CI |
 
 ## 2. Maximum
 | Requirement | Implementation | Evidence | State |

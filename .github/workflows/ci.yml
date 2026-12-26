@@ -273,7 +273,7 @@ jobs:
       - name: Build and test the Java 17 libraries on JDK 17
         run: >-
           ./mvnw -B -ntp -Dqopt.build.jdk='[17,)'
-          -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-temporal,qopt-verdict,qopt-replay,qopt-scenario
+          -pl qopt-protocol,qopt-collector-core,qopt-spring-boot3-starter,qopt-spring-boot4-starter,qopt-temporal,qopt-verdict,qopt-replay,qopt-scenario,qopt-compare
           -am verify
       - name: Class-file level of the libraries (Java 17)
         run: python3 scripts/checks/check-class-versions.py

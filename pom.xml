@@ -20,6 +20,7 @@
     <module>qopt-verdict</module>
     <module>qopt-replay</module>
     <module>qopt-scenario</module>
+    <module>qopt-compare</module>
     <module>qopt-service-commons</module>
     <module>qopt-migrate</module>
     <module>qopt-ingest</module>
@@ -87,7 +88,7 @@
     <sonar.cpd.exclusions>**/qopt/boot3/**</sonar.cpd.exclusions>
     <!-- Findings accepted after review, one entry per rule and file, each with its reason (docs/testing/strategy.md
          section 13). Every other bug or vulnerability fails the quality gate. -->
-    <sonar.issue.ignore.multicriteria>sql1,sql2,sql3,sql4,sql5,sql6,csrf,enum,csrfapi,xsrfcookie,nullcol,nullapi1,nullapi2,div1,div2,interrupt,container,migration,testlambda,testequals</sonar.issue.ignore.multicriteria>
+    <sonar.issue.ignore.multicriteria>sql1,sql2,sql3,sql4,sql5,sql6,sql7,csrf,enum,csrfapi,xsrfcookie,nullcol,nullapi1,nullapi2,div1,div2,interrupt,container,migration,testlambda,testequals</sonar.issue.ignore.multicriteria>
     <!-- by design: EXPLAIN and replay of the captured application SQL (the purpose of the product), on a read-only or disposable connection; identifiers are quoted or matched against a fixed pattern, values are bound, ORDER BY comes from an enum -->
     <sonar.issue.ignore.multicriteria.sql1.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql1.ruleKey>
     <sonar.issue.ignore.multicriteria.sql1.resourceKey>**/ParameterSynthesizer.java</sonar.issue.ignore.multicriteria.sql1.resourceKey>
@@ -97,6 +98,9 @@
     <sonar.issue.ignore.multicriteria.sql3.resourceKey>**/FocusedWorkload.java</sonar.issue.ignore.multicriteria.sql3.resourceKey>
     <sonar.issue.ignore.multicriteria.sql4.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql4.ruleKey>
     <sonar.issue.ignore.multicriteria.sql4.resourceKey>**/JdbcAnalysisDatabase.java</sonar.issue.ignore.multicriteria.sql4.resourceKey>
+    <!-- table and column names come from the catalog of the disposable copy and are double-quoted (ADR 0091) -->
+    <sonar.issue.ignore.multicriteria.sql7.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql7.ruleKey>
+    <sonar.issue.ignore.multicriteria.sql7.resourceKey>**/DatabaseState.java</sonar.issue.ignore.multicriteria.sql7.resourceKey>
     <!-- qopt-ingest is a stateless machine-to-machine API authenticated by an API key header; no cookie or session exists, so CSRF does not apply (ADR 0017) -->
     <sonar.issue.ignore.multicriteria.csrf.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.csrf.ruleKey>
     <sonar.issue.ignore.multicriteria.csrf.resourceKey>**/ingest/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.csrf.resourceKey>
@@ -190,6 +194,11 @@
       <dependency>
         <groupId>io.github.akulebyakin.qopt</groupId>
         <artifactId>qopt-scenario</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.akulebyakin.qopt</groupId>
+        <artifactId>qopt-compare</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
