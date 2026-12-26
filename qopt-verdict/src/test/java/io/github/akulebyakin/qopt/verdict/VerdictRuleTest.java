@@ -39,13 +39,13 @@ class VerdictRuleTest {
         assertThat(decide(0.90, 1.10)).isEqualTo(Verdict.INCONCLUSIVE);
     }
 
-    /** DEF-31 (#370): six checks of an index without a real effect; one was DEGRADES and one had to be NEUTRAL. */
+    /** DEF-31 (#370): an index without a real effect is never DEGRADES, and NEUTRAL once the interval is narrow. */
     @Test
-    void intervalsOfTheSystemTestOf20261225() {
-        assertThat(decide(1.018, 1.133)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(0.950, 1.041)).isEqualTo(Verdict.NEUTRAL);
-        assertThat(decide(0.904, 1.086)).isEqualTo(Verdict.INCONCLUSIVE);
-        assertThat(decide(0.947, 1.045)).isEqualTo(Verdict.INCONCLUSIVE);
+    void changeWithoutRealEffect() {
+        assertThat(decide(1.02, 1.13)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.95, 1.04)).isEqualTo(Verdict.NEUTRAL);
+        assertThat(decide(0.90, 1.09)).isEqualTo(Verdict.INCONCLUSIVE);
+        assertThat(decide(0.94, 1.04)).isEqualTo(Verdict.INCONCLUSIVE);
     }
 
     @Test
