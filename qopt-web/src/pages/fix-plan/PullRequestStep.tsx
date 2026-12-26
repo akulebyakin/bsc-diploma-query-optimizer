@@ -56,7 +56,10 @@ export function PullRequestStep({ pullRequest }: { pullRequest: PullRequest }) {
     >
       <p className={styles.live}>
         {checks ? <Icon name={checks.icon} /> : null}
-        <span>{checks ? `${checks.text}. ` : null}Review and merge it in GitHub.</span>
+        <span>
+          {checks ? `${checks.text}. ` : null}
+          {pullRequest.checks === 'FAILED' ? 'See why in GitHub.' : 'Review and merge it in GitHub.'}
+        </span>
       </p>
     </Step>
   );
