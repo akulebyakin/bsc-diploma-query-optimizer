@@ -42,7 +42,8 @@ for (const z of zooms) {
         );
         if ((await action.count()) > 0) {
           const first = action.first();
-          await first.scrollIntoViewIfNeeded();
+          // scrollIntoViewIfNeeded() leaves a button that lies behind the bottom bar where it is
+          await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
           const box = (await first.boundingBox())!;
           const hit = await page.evaluate(
             ({ x, y }) => document.elementFromPoint(x, y)?.closest('button, a')?.textContent ?? '',

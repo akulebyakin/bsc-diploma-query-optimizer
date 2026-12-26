@@ -185,6 +185,12 @@ SQL
     printf '# agent key of the local project (scripts/local/qopt-local.sh mcp)\nQOPT_LOCAL_AGENT_KEY=%s\n' "$key" >> "$ENV_FILE"
     log "new agent key written to .env"
   fi
+  # only a member opens a project (ADR 0073); outside the branch above, so that an older key starts to work too
+  api_sql -qtA -v id="$id" >/dev/null <<'SQL'
+INSERT INTO project_member (project_id, user_id)
+SELECT :id, id FROM user_account WHERE lower(email) = 'local-agent@qopt.local'
+ON CONFLICT DO NOTHING;
+SQL
   url="${QOPT_PUBLIC_URL:-http://localhost:${QOPT_HTTP_PORT:-8088}}/api/v1/mcp"
   cat <<INFO
 Add qopt to Claude Code (run in the folder of your project):

@@ -2367,3 +2367,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/checks/README.md`, `docs/decisions/0085-*.md`, `docs/testing/qa/`.
 - Next: rerun Experiment 1.
 - Open questions: none.
+
+## 2026-12-26 - release role (release 0.10.0)
+- Done: release notes with the upgrade order, screenshots of the changed pages. Before the deployment: the integration
+  tests of the previous version pass on the schema with V34-V39, and the migrations leave the existing demo data
+  unchanged. No database dump was taken on the server.
+- Files: `docs/releases/0.10.0.md`, `docs/api/CHANGELOG.md`, `qopt-web/e2e/`.
+- Next: a regular automatic dump of the production database; full measurement of the collector's overhead.
