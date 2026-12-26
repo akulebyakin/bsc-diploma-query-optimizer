@@ -27,7 +27,7 @@ public interface ProblemSearch {
     /** Every open problem of a project that belongs to an endpoint, the largest share of time first (one statement). */
     List<ProblemRow> findOpenAtEndpoints(long projectId);
 
-    /** Every finding of the query that {@code leadProblemId} leads, the lead included, by id (ADR 0074). */
+    /** Every finding that {@code leadProblemId} leads, the lead included, by id (ADR 0074, 0085). */
     List<ProblemRow> findSameQuery(long leadProblemId);
 
     /** The given problems with their evidence, by id; one statement (none for an empty list). */

@@ -384,6 +384,49 @@ class DatabaseRulesIT extends AbstractMigratedDatabaseIT {
                 .as("not measured ranks after 50%").isEqualTo(2L);
     }
 
+    @Test
+    void findingsThatOneMissingIndexExplainsShareTheLeadOfItsMainProblem() {
+        Ids ids = setUpProject("petclinic-one-index");
+        long project = ids.project();
+        long endpoint = ingestJdbc.queryForObject(
+                "INSERT INTO endpoint (project_id, name) VALUES (?, 'GET /visits') RETURNING id", Long.class, project);
+        long fingerprint = ingestJdbc.queryForObject("""
+                INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql)
+                VALUES (?, repeat('d', 64), 'select count(*) from owners') RETURNING id""", Long.class, project);
+        String insert = """
+                INSERT INTO problem (project_id, problem_key, type, fingerprint_id, endpoint_id)
+                VALUES (?, repeat(?, 64), ?, ?, ?) RETURNING id""";
+        long count = workerJdbc.queryForObject(insert, Long.class, project, "1", "PAGE_COUNT_SCAN", fingerprint,
+                endpoint);
+        long countScan = workerJdbc.queryForObject(insert, Long.class, project, "2", "FULL_SCAN", fingerprint,
+                endpoint);
+        long wrongIndex = workerJdbc.queryForObject(insert, Long.class, project, "3", "DUPLICATE_INDEX", fingerprint,
+                null);
+        long mainQuery = apiJdbc.queryForObject("SELECT fingerprint_id FROM problem WHERE id = ?", Long.class,
+                ids.problem());
+        long unbounded = workerJdbc.queryForObject(insert, Long.class, project, "4", "UNBOUNDED_RESULT", mainQuery,
+                endpoint);
+        long unboundedScan = workerJdbc.queryForObject(insert, Long.class, project, "5", "FULL_SCAN", mainQuery,
+                endpoint);
+        for (long linked : new long[] {countScan, wrongIndex, unboundedScan}) {
+            workerJdbc.update("INSERT INTO recommendation_problem (recommendation_id, problem_id, project_id)"
+                    + " VALUES (?, ?, ?)", ids.recommendation(), linked, project);
+        }
+        runDetecting(project, 1, ids.problem(), count, countScan, wrongIndex, unbounded, unboundedScan);
+
+        String lead = "SELECT lead_problem_id FROM v_problem_list WHERE problem_id = ?";
+        for (long problem : new long[] {ids.problem(), count, countScan, wrongIndex}) {
+            assertThat(apiJdbc.queryForObject(lead, Long.class, problem)).isEqualTo(ids.problem());
+        }
+        for (long problem : new long[] {unbounded, unboundedScan}) {
+            assertThat(apiJdbc.queryForObject(lead, Long.class, problem))
+                    .as("an index does not bound a result").isEqualTo(unbounded);
+        }
+        assertThat(apiJdbc.queryForObject("""
+                SELECT count(*) FROM v_problem_list v JOIN v_problem_list l ON l.problem_id = v.lead_problem_id
+                WHERE l.lead_problem_id <> l.problem_id""", Long.class)).as("a lead leads itself").isZero();
+    }
+
     static Stream<Arguments> userAccountColumns() {
         return Stream.of(
                 Arguments.of("id", true),

@@ -172,13 +172,12 @@ test('projects and problems show the analysed data', async () => {
     await expect(problems.rows).toHaveCount(2);
     await problems.filter('Type', 'All');
   }
-  // the rows show the place in code, not the summary (ADR 0061): the repeat count is in the detail pane
-  await problems.openProblem('Same query repeated: visits');
-  const repeat = page
-    .getByRole('term')
-    .filter({ hasText: /^repeat$/ })
-    .locator('xpath=following-sibling::dd[1]');
-  await expect(repeat).toHaveText(/^17\b/);
+  // the rows show the place in code, not the summary (ADR 0061): the headline of the pane has the repeat count (ADR 0081)
+  const title = 'Same query repeated: visits';
+  await problems.openProblem(title);
+  await expect(ProblemDetails.pane(page, title).title).toHaveText(
+    'The same query runs 17 times in one request',
+  );
 });
 
 test('the N+1 suggestion written by the worker opens and can be verified', async () => {

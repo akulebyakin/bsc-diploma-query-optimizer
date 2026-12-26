@@ -128,7 +128,7 @@ describe('ProblemsTable (SCR-05)', () => {
     });
     const [first, second] = bodyRows();
     expect(first).toHaveTextContent(lead.endpoint!);
-    expect(second).toHaveTextContent('Same query as above');
+    expect(second).toHaveTextContent('Same cause as above');
     expect(screen.getAllByText('Not measured')).toHaveLength(2);
     expect(screen.queryByText('0%')).toBeNull();
   });

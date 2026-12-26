@@ -7,12 +7,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Index;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.IndexEntry;
+import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.FingerprintGroup;
+import io.github.akulebyakin.qopt.worker.analysis.IndexAdvisor;
 import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 
 /**
@@ -25,6 +29,9 @@ import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 public final class DuplicateIndexCheck implements CatalogCheck {
 
     public static final String TYPE = "DUPLICATE_INDEX";
+
+    /** Fact with the {@code CREATE INDEX} of the table the duplicate was meant for (ADR 0085). */
+    public static final String MISSING_INDEX = "missing_index";
 
     private static final Comparator<IndexEntry> KEEP_FIRST = Comparator
             .comparing((IndexEntry i) -> !i.primary())
@@ -68,12 +75,16 @@ public final class DuplicateIndexCheck implements CatalogCheck {
                 if (other != null) {
                     facts.add(Fact.of("named_after", "Named after another table", other));
                 }
+                Optional<String> missing = other == null ? Optional.empty() : missingOn(session, duplicate, other);
+                missing.ifPresent(ddl -> facts.add(Fact.of(MISSING_INDEX, "Missing index", ddl)));
                 facts.addAll(List.of(
                         Fact.of("advice", "Fix", "DROP INDEX " + qualified + "; then find what creates it (for"
                                 + " example a schema script without index names that runs on every start,"
                                 + " spring.sql.init.mode=always) so it does not come back."
                                 + (other == null ? "" : " Its name starts with \"" + other + "\", so it was probably"
-                                        + " meant for that table: check whether " + other + " lacks this index.")),
+                                        + " meant for that table" + missing.map(ddl -> ", which has no such index:"
+                                                + " create it there.").orElse(", which already has this index or has no such"
+                                                        + " column."))),
                         Fact.of("no_suggestion_reason", "Why no verified suggestion",
                                 "A duplicate index costs time on every write and disk space; the replay measures"
                                         + " reads only, so it can show that reads do not get slower, not the gain.")));
@@ -82,6 +93,29 @@ public final class DuplicateIndexCheck implements CatalogCheck {
             }
         }
         return findings;
+    }
+
+    /**
+     * {@code CREATE INDEX} for the same columns on {@code tableName}; empty when that table lacks one of the columns or
+     * already has an index that starts with them, and for an index on expressions.
+     */
+    private static Optional<String> missingOn(AnalysisDatabase.Session session, IndexEntry wrong, String tableName) {
+        Optional<Index> index = session.table(wrong.schema(), wrong.table()).stream()
+                .flatMap(t -> session.indexes(t.oid()).stream()).filter(i -> i.name().equals(wrong.name())).findFirst();
+        Optional<Table> target = session.table(wrong.schema(), tableName);
+        if (index.isEmpty() || target.isEmpty() || index.get().partial() || index.get().columns().stream().anyMatch(Objects::isNull)) {
+            return Optional.empty();
+        }
+        List<String> columns = index.get().columns();
+        long oid = target.get().oid();
+        if (columns.isEmpty() || !session.columns(oid).keySet().containsAll(columns)
+                || session.indexes(oid).stream().anyMatch(i -> i.valid() && !i.partial()
+                        && i.columns().size() >= columns.size()
+                        && i.columns().subList(0, columns.size()).equals(columns))) {
+            return Optional.empty();
+        }
+        return Optional.of(IndexAdvisor.ddl(target.get(),
+                columns.stream().map(c -> new IndexAdvisor.IndexColumn(c, null)).toList()));
     }
 
     /**

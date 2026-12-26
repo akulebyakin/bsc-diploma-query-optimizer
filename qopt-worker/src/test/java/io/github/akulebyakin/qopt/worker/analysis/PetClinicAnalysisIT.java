@@ -214,6 +214,46 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
     }
 
     @Test
+    void aJoinWithoutAnIndexOnItsColumnGetsThatIndexAndThePlanUsesIt() throws Exception {
+        long projectId = fixtures.project("petclinic");
+        String sql = "select v1_0.id from pets p1_0 join visits v1_0 on p1_0.id=v1_0.pet_id where p1_0.owner_id=?";
+        fixtures.batch(projectId, new io.github.akulebyakin.qopt.protocol.EventBatch(
+                io.github.akulebyakin.qopt.protocol.Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
+                List.of(new io.github.akulebyakin.qopt.protocol.StatementEvent("req-join", "GET /visits",
+                        1793567999000L, 700_000, sql, List.of(new io.github.akulebyakin.qopt.protocol.ParamShape(1,
+                                "INTEGER", false,
+                                io.github.akulebyakin.qopt.protocol.LengthBucket.UP_TO_8, false, false)), SpikeBatches.FIND_FORM, 1, true))));
+        try (Connection c = DriverManager.getConnection(ANALYSIS_URL, databaseUser(), databasePassword());
+             Statement s = c.createStatement()) {
+            List<String> dropped = new java.util.ArrayList<>();
+            try (var rs = s.executeQuery("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'visits'"
+                    + " AND indexdef LIKE '%(pet_id)'")) {
+                while (rs.next()) {
+                    dropped.add(rs.getString(1));
+                    dropped.add(rs.getString(2));
+                }
+            }
+            for (int i = 0; i < dropped.size(); i += 2) {
+                s.execute("DROP INDEX " + dropped.get(i));
+            }
+            try {
+                assertThat(analyze(projectId).fullScanProblems()).isEqualTo(1);
+                String ddl = jdbc.queryForObject("SELECT index_ddl FROM index_recommendation", String.class);
+                assertThat(ddl).isEqualTo(
+                        "CREATE INDEX \"qopt_visits_pet_id_idx\" ON \"public\".\"visits\" (\"pet_id\")");
+                s.execute(ddl);
+                assertThat(plan(s, "EXPLAIN (FORMAT JSON) " + sql.replace("?", "1")))
+                        .contains("qopt_visits_pet_id_idx");
+                s.execute("DROP INDEX qopt_visits_pet_id_idx");
+            } finally {
+                for (int i = 1; i < dropped.size(); i += 2) {
+                    s.execute(dropped.get(i));
+                }
+            }
+        }
+    }
+
+    @Test
     void aFixedNPlusOneIsNotDetectedOnceItsStatementsLeaveTheAnalysisWindow() {
         // ADR 0036: the analysis reads the 24 h before the newest statement. Before the window, an N+1 that the
         // application no longer sends stayed in the old statements and was detected by every later analysis.
@@ -394,6 +434,27 @@ class PetClinicAnalysisIT extends AbstractWorkerIT {
                 + " ORDER BY problem_id", Long.class, id))
                 .containsExactlyInAnyOrder(visitsProblem, ownersProblem);
         assertThat(readModelAsOwner().recommendations(projectId, null, Recommendation.CREATE_INDEX, null)).hasSize(1);
+    }
+
+    /** ADR 0085: the finding of an index on the wrong table never becomes the problem that a verification replays. */
+    @Test
+    void aFullScanStaysThePrimaryProblemOfAnIndexThatAWrongIndexNames() {
+        long projectId = fixtures.project("petclinic");
+        fixtures.batch(projectId, TestBatches.twoStatements());
+        String ddl = "CREATE INDEX \"qopt_visits_pet_id_idx\" ON \"public\".\"visits\" (\"pet_id\")";
+        AnalysisRepository.ProblemDraft scan = indexDraft(TestBatches.VISITS_SQL, 100, ddl);
+        AnalysisRepository.ProblemDraft wrongIndex = new AnalysisRepository.ProblemDraft(new Problem(null,
+                "DUPLICATE_INDEX", Problem.OPEN, null, StatementFingerprint.of(TestBatches.OWNERS_SQL),
+                TestBatches.OWNERS_SQL, 10, 900_000, null, StatementRow.Location.UNKNOWN, null, null,
+                new Problem.Generic("public.visits_pet_id_idx", List.of(Problem.Fact.of("missing_index",
+                        "Missing index", ddl)))), scan.recommendations());
+
+        repository.saveRun(run(projectId), List.of(wrongIndex, scan));
+
+        assertThat(jdbc.queryForObject("SELECT problem_id FROM recommendation", Long.class))
+                .isEqualTo(problemIdOf(TestBatches.VISITS_SQL));
+        assertThat(jdbc.queryForObject("SELECT problem_id FROM recommendation_problem", Long.class))
+                .isEqualTo(problemIdOf(TestBatches.OWNERS_SQL));
     }
 
     private static AnalysisRun run(long projectId) {

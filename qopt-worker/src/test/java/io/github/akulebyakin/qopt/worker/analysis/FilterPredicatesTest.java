@@ -84,4 +84,20 @@ class FilterPredicatesTest {
         assertThat(FilterPredicates.parse("(status = ($1)::order_status)", "o")).singleElement()
                 .satisfies(p -> assertThat(p.castType()).isNull());
     }
+
+    @Test
+    void joinConditionsGiveTheColumnOfTheScannedTable() {
+        assertThat(FilterPredicates.joinColumns("(v.pet_id = p.id)", "v"))
+                .containsExactly(new Predicate("pet_id", Kind.EQUALITY, 0));
+        assertThat(FilterPredicates.joinColumns("((p.id = v.pet_id) AND ((v.code)::text = (p.code)::text))", "v"))
+                .containsExactly(new Predicate("pet_id", Kind.EQUALITY, 0),
+                        new Predicate("code", Kind.EQUALITY, 0, null, "text"));
+        assertThat(FilterPredicates.joinColumns("(\"order\".id = l.\"Order\")", "l"))
+                .containsExactly(new Predicate("Order", Kind.EQUALITY, 0));
+        for (String other : new String[] {"(a.id = b.id)", "(v.pet_id > p.id)", "(v.id = v.pet_id)", "(v.id = $1)",
+                "((v.pet_id = p.id) OR (v.id = p.id))", "(v.pet_id = max(p.id))"}) {
+            assertThat(FilterPredicates.joinColumns(other, "v")).as(other).isEmpty();
+        }
+        assertThat(FilterPredicates.joinColumns(null, "v")).isEmpty();
+    }
 }

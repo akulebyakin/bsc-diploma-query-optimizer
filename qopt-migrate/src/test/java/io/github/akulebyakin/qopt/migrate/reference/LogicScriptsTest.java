@@ -70,16 +70,16 @@ class LogicScriptsTest {
 
     /**
      * 04 = the body of V11, with three views replaced by their later redefinitions: {@code v_recommendation_overview}
-     * of V20 (ADR 0034), {@code v_problem_list} and {@code v_verification_summary} of V32 (ADR 0074). The migrations
-     * write {@code CREATE OR REPLACE VIEW}, 04 creates them.
+     * of V20 (ADR 0034), {@code v_verification_summary} of V32 (ADR 0074), {@code v_problem_list} of V39
+     * (ADR 0085). The migrations write {@code CREATE OR REPLACE VIEW}, 04 creates them.
      */
     @Test
-    void viewsScriptHoldsTheBodyOfV11WithTheViewsOfV20AndV32() throws IOException {
+    void viewsScriptHoldsTheBodyOfV11WithTheViewsOfV20V32AndV39() throws IOException {
         List<String> documented = docs("04_views.sql");
         assertThat(documented).isNotEmpty().noneMatch(l -> l.matches("^(GRANT|REVOKE) .*"));
         List<String> expected = parts("V11__views_and_masking.sql").body();
         expected = redefined(expected, "V20__one_index_recommendation_per_ddl.sql", "v_recommendation_overview");
-        expected = redefined(expected, "V32__unknown_share_and_request_times.sql", "v_problem_list");
+        expected = redefined(expected, "V39__one_missing_index_one_cause.sql", "v_problem_list");
         expected = redefined(expected, "V32__unknown_share_and_request_times.sql", "v_verification_summary");
         assertThat(documented).isEqualTo(expected);
     }

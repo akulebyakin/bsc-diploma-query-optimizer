@@ -25,7 +25,6 @@
     <module>qopt-ingest</module>
     <module>qopt-api</module>
     <module>qopt-worker</module>
-    <module>qopt-coverage</module>
   </modules>
 
   <properties>
@@ -599,4 +598,19 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- the aggregate report needs the JaCoCo data of every module; a build of some modules skips JaCoCo and this one -->
+    <profile>
+      <id>coverage-report</id>
+      <activation>
+        <property>
+          <name>!jacoco.skip</name>
+        </property>
+      </activation>
+      <modules>
+        <module>qopt-coverage</module>
+      </modules>
+    </profile>
+  </profiles>
 </project>
