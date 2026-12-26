@@ -53,6 +53,9 @@ public class QoptProperties {
     /** What the application runs for: application or tests; by default found out at start (ADR 0076). */
     private TrafficSource source;
 
+    /** Share of the HTTP requests that are collected, from 0 to 1 (ADR 0094). */
+    private double sampleRate = 1;
+
     /** Names the runs of scheduled jobs, message listeners and asynchronous methods (ADR 0086). */
     private boolean backgroundRuns = true;
 
@@ -178,6 +181,14 @@ public class QoptProperties {
 
     public void setSource(TrafficSource source) {
         this.source = source;
+    }
+
+    public double getSampleRate() {
+        return sampleRate;
+    }
+
+    public void setSampleRate(double sampleRate) {
+        this.sampleRate = sampleRate;
     }
 
     public boolean isBackgroundRuns() {

@@ -73,7 +73,10 @@ public final class ParamShapes {
                 }
                 index = nextNamed;
             }
-            byIndex.put(index, shape(index, op.getMethod().getName(), op.getArgs()));
+            Object[] args = op.getArgs();
+            boolean setNull = "setNull".equals(op.getMethod().getName());
+            byIndex.put(index, shape(index, op.getMethod().getName(), !setNull && args.length > 1 ? args[1] : null,
+                    setNull ? args.length > 1 ? args[1] : null : args.length > 2 ? args[2] : null));
         }
         return new ArrayList<>(byIndex.values());
     }
@@ -83,17 +86,17 @@ public final class ParamShapes {
      *
      * @param index  1-based parameter index
      * @param setter JDBC setter name, e.g. {@code setString}
-     * @param args   setter arguments: index or name, value, then optional type or length arguments
+     * @param value  the bound value; null for {@code setNull}
+     * @param type   JDBC type of {@code setNull} and {@code setObject}; null if there is none
      */
-    static ParamShape shape(int index, String setter, Object[] args) {
+    static ParamShape shape(int index, String setter, Object value, Object type) {
         if ("setNull".equals(setter)) {
-            return new ParamShape(index, args.length > 1 ? typeName(args[1]) : "NULL", true,
+            return new ParamShape(index, type != null ? typeName(type) : "NULL", true,
                     LengthBucket.NOT_APPLICABLE, false, false);
         }
-        Object value = args.length > 1 ? args[1] : null;
         String jdbcType;
         if ("setObject".equals(setter)) {
-            jdbcType = args.length > 2 ? typeName(args[2]) : value == null ? "OTHER" : value.getClass().getName();
+            jdbcType = type != null ? typeName(type) : value == null ? "OTHER" : value.getClass().getName();
         } else {
             jdbcType = SETTER_TYPES.getOrDefault(setter, setter);
         }

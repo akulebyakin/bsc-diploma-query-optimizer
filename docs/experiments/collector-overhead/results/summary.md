@@ -56,6 +56,49 @@ Runs: 8 without, 4 before, 8 after; events dropped: 0; errors in the application
 | 2 | answers 500 | 0 | 30.9 | 44.5 | 9.45 | 731 | 0 | 2 |
 | 2 | never answers | 0 | 37.7 | 49.5 | 9.48 | 812 | 0 | 2 |
 
+## Second series: after ADR 0094
+
+| Part, measure | Without (median) | All requests | Change | One in five | Change |
+|---|---|---|---|---|---|
+| A, p50 latency, ms | 12.10 | 12.53 | +5.5% [+2.4; +8.7] | 12.13 | +4.6% [+0.8; +8.5] |
+| A, p95 latency, ms | 23.54 | 25.21 | +7.6% [+3.4; +12.0] | 25.50 | +9.7% [+2.8; +17.1] |
+| A, p99 latency, ms | 34.25 | 38.80 | +11.8% [+4.2; +20.0] | 43.05 | +48.6% [+2.4; +115.7] |
+| A, CPU per request, ms | 7.68 | 7.85 | +4.5% [+2.8; +6.3] | 7.71 | +4.1% [+0.9; +7.4] |
+| B, p50 latency, ms | 23.48 | 26.02 | +11.0% [+9.2; +12.9] | 23.84 | +2.1% [+0.8; +3.4] |
+| B, p95 latency, ms | 30.67 | 36.05 | +14.1% [+10.3; +18.0] | 31.52 | +4.9% [+1.1; +8.9] |
+| B, p99 latency, ms | 38.80 | 43.07 | +10.8% [+4.3; +17.6] | 38.20 | +4.5% [-1.6; +11.1] |
+| B, CPU per request, ms | 8.33 | 10.60 | +27.0% [+24.8; +29.2] | 8.95 | +8.0% [+7.0; +9.0] |
+
+- NFR1, all requests: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 45 µs of CPU per statement.
+- NFR1, one in five: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 13 µs of CPU per statement.
+
+## Third series: longer warm-up, all requests
+
+| Part, measure | Without (median) | With (median) | Change |
+|---|---|---|---|
+| A, p50 latency, ms | 7.31 | 7.61 | +3.5% [+1.3; +5.8] |
+| A, p95 latency, ms | 12.78 | 13.09 | +5.6% [+1.1; +10.2] |
+| A, p99 latency, ms | 16.52 | 18.99 | +8.1% [-0.3; +17.2] |
+| A, CPU per request, ms | 5.18 | 5.40 | +4.7% [+1.8; +7.7] |
+| B, p50 latency, ms | 11.62 | 12.99 | +7.1% [+4.2; +10.1] |
+| B, p95 latency, ms | 23.23 | 22.69 | +4.7% [-1.9; +11.9] |
+| B, p99 latency, ms | 28.44 | 27.25 | -1.0% [-8.9; +7.5] |
+| B, CPU per request, ms | 5.56 | 6.46 | +18.2% [+15.0; +21.6] |
+
+NFR1: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 20 µs of CPU per statement.
+
+Background work, everything collected:
+
+| Kind | CPU without, µs | CPU with, µs | CPU added, µs | Time change |
+|---|---|---|---|---|
+| async | 248 | 488 | 267 | +29.4% [+16.1; +44.3] |
+| scheduled | 388 | 498 | 109 | +2.7% [-7.1; +13.6] |
+| kafka | 482 | 587 | 98 | +10.0% [-10.0; +34.3] |
+| temporal | 15200 | 15413 | 330 | +5.3% [-3.7; +15.2] |
+| unnamed | 223 | 728 | 485 | +49.6% [+34.1; +67.0] |
+
+Events dropped: 0; errors in the application log: 0.
+
 ## Checks
 
 - A and B: every request succeeded, every event arrived, none was dropped

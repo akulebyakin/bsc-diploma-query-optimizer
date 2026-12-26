@@ -144,6 +144,7 @@ public final class RequestContext {
         final HeldConnections connections = new HeldConnections();
         volatile String endpoint;
         volatile boolean staticResource;
+        volatile KnownLocations.Step lastStep;
 
         Info(String requestId, String method, String endpoint, boolean sampled) {
             this.requestId = requestId;

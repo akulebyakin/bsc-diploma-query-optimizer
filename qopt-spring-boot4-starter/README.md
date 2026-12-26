@@ -15,6 +15,7 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` and se
 | `qopt.app-name` | `spring.application.name` | Application name in batches. |
 | `qopt.app-version` | `spring.application.version` | Version in batches, at most 100 characters, for comparing two versions (ADR 0090). Not sent when neither is set. |
 | `qopt.source` | found from the call stack at start | `application` or `tests`: what the Live page counts the requests as (ADR 0076). Set `tests` when the application runs in a container for its tests. |
+| `qopt.sample-rate` | `1` | Share of HTTP requests that are collected, 0 to 1, chosen at random per request (ADR 0094). The others cost next to nothing. Counts on the platform are those of the collected requests. |
 | `qopt.mapping-report` | `true` | Sends the JPA mapping once after start (ADR 0064). |
 | `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086). |
 | `qopt.background-sample-rate` | `1` | Share of background runs that are collected, 0 to 1. |

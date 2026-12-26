@@ -176,6 +176,19 @@ class QoptAutoConfigurationTest {
     }
 
     @Test
+    void sampleRateIsReadAndAWrongOneTurnsCollectionOff() {
+        runner.withPropertyValues(VALID).withPropertyValues("qopt.sample-rate=0")
+                .run(context -> assertThat(context.getBean(Collector.class).samplesRequest()).isFalse());
+        runner.withPropertyValues(VALID)
+                .run(context -> assertThat(context.getBean(Collector.class).samplesRequest()).isTrue());
+        runner.withPropertyValues(VALID).withPropertyValues("qopt.sample-rate=1.5")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeanProvider(Collector.class).getIfAvailable()).isNull();
+                });
+    }
+
+    @Test
     void userSamplerReplacesTheDefault() {
         Sampler none = (method, uri) -> false;
         runner.withPropertyValues(VALID).withBean(Sampler.class, () -> none)
