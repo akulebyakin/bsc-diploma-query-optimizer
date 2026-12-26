@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMarkCodeChanged } from '@/entities/fix-plan';
 import { useProject } from '@/entities/project';
@@ -7,31 +7,12 @@ import { useAcceptFixes, useTestFixes, type FixFailure } from '@/features/plan-f
 import { ERR, I, S } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { copyText } from '@/shared/lib/clipboard';
-import { Banner, Button, CodeBlock, Icon, InfoTip, SegmentedControl, toast } from '@/shared/ui';
+import { Banner, Button, CodeBlock, Icon, SegmentedControl, toast } from '@/shared/ui';
+import type { PlannedFix, PullRequest } from '@/shared/api';
 import { fixCount, round, type PlanSteps } from './model';
+import { AboutPullRequest, CreatePullRequest, PullRequestProblem, PullRequestStep } from './PullRequestStep';
+import { Step } from './Step';
 import styles from './FixPlanPage.module.css';
-
-interface StepProps {
-  title: string;
-  info?: string;
-  action?: ReactNode;
-  children?: ReactNode;
-}
-
-function Step({ title, info, action, children }: StepProps) {
-  return (
-    <section className={styles.next} aria-label={title}>
-      <div className={styles.nextHead}>
-        <h2>
-          {title}
-          {info ? <InfoTip>{info}</InfoTip> : null}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 async function copy(text: string) {
   if (await copyText(text)) toast.success(S.S02);
@@ -46,12 +27,20 @@ export function NextSteps({
   projectId,
   steps,
   instructions,
+  repository,
+  pullRequest,
 }: {
   projectId: number;
   steps: PlanSteps;
   instructions: string | null;
+  repository: string | null;
+  pullRequest: PullRequest | null;
 }) {
   const { test, testing, accept, change, check, done } = steps;
+  const busy = pullRequest?.status === 'RUNNING' || pullRequest?.status === 'OPEN';
+  const tried = change.filter((f) => pullRequest?.fixIds.includes(f.id));
+  // Fixes in an unfinished pull request wait for its merge; the others can still go another way.
+  const toChange = busy ? change.filter((f) => !tried.includes(f)) : change;
   const [failures, setFailures] = useState<FixFailure[]>([]);
   const user = useCurrentUser();
   const mayChange = can(user, 'verify');
@@ -78,13 +67,19 @@ export function NextSteps({
         <TestStep projectId={projectId} steps={steps} mayChange={mayChange} onDone={setFailures} />
       ) : null}
       {accept.length ? <AcceptStep steps={steps} onDone={setFailures} /> : null}
-      {change.length ? (
+      {pullRequest && busy ? <PullRequestStep pullRequest={pullRequest} /> : null}
+      {pullRequest && !busy && pullRequest.status !== 'MERGED' && tried.length ? (
+        <PullRequestProblem projectId={projectId} pullRequest={pullRequest} />
+      ) : null}
+      {toChange.length ? (
         <CodeStep
           projectId={projectId}
-          steps={steps}
+          change={toChange}
           instructions={instructions}
+          repository={repository}
+          busy={busy}
           mayChange={mayChange}
-          key={change.map((f) => f.id).join()}
+          key={toChange.map((f) => f.id).join()}
         />
       ) : null}
       {check.length ? <LiveStep steps={steps} /> : null}
@@ -189,23 +184,34 @@ function AcceptStep({
 
 function CodeStep({
   projectId,
-  steps: { change },
+  change,
   instructions,
+  repository,
+  busy,
   mayChange,
 }: {
   projectId: number;
-  steps: PlanSteps;
+  change: PlannedFix[];
   instructions: string | null;
+  repository: string | null;
+  busy: boolean;
   mayChange: boolean;
 }) {
-  const [how, setHow] = useState<'agent' | 'hand'>('agent');
+  const [how, setHow] = useState<'pr' | 'agent' | 'hand'>(repository && !busy ? 'pr' : 'agent');
   const changed = useMarkCodeChanged(projectId);
   return (
     <Step
       title="Change the code"
       info="Claude Code can also read this plan itself and mark it as done: connect it once in your profile."
       action={
-        mayChange ? (
+        !mayChange ? null : how === 'pr' ? (
+          <CreatePullRequest
+            projectId={projectId}
+            fixIds={change.map((f) => f.id)}
+            repository={repository}
+            busy={busy}
+          />
+        ) : (
           <Button
             variant="primary"
             loading={changed.isPending}
@@ -213,7 +219,7 @@ function CodeStep({
           >
             Code is changed
           </Button>
-        ) : null
+        )
       }
     >
       <SegmentedControl
@@ -222,12 +228,15 @@ function CodeStep({
         name="fix-plan-how"
         value={how}
         options={[
+          { value: 'pr', label: 'Pull request' },
           { value: 'agent', label: 'Claude Code' },
           { value: 'hand', label: 'By hand' },
         ]}
         onChange={setHow}
       />
-      {how === 'agent' && instructions ? (
+      {how === 'pr' ? (
+        <AboutPullRequest projectId={projectId} repository={repository} busy={busy} />
+      ) : how === 'agent' && instructions ? (
         <div className={styles.agent}>
           {/* Focusable so keyboard users can scroll it (axe scrollable-region-focusable). */}
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- see the line above */}

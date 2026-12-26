@@ -62,6 +62,7 @@ public abstract class AbstractApiIT {
         registry.add("qopt.security.scripts.account-email", () -> SCRIPTS_ACCOUNT_EMAIL);
         registry.add("qopt.security.bootstrap.username", () -> AdminBootstrapSettings.USERNAME);
         registry.add("qopt.security.bootstrap.password", () -> AdminBootstrapSettings.PASSWORD);
+        registry.add("qopt.github.api-url", GitHubStub::url);
         registry.add("qopt.snapshots.dir", SnapshotFolder::path);
         registry.add("qopt.snapshots.host-dir", () -> "/srv/qopt/snapshots");
         registry.add("qopt.snapshots.upload-dir", SnapshotFolder::uploadPath);

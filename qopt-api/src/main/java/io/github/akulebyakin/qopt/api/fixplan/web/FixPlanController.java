@@ -6,8 +6,10 @@ import io.github.akulebyakin.qopt.api.ApiPaths;
 import io.github.akulebyakin.qopt.api.ApiResponseTexts;
 import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanService;
+import io.github.akulebyakin.qopt.api.fixplan.service.PullRequestService;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.AddPlannedFixRequest;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.CodeChangedRequest;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.CreatePullRequestRequest;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.FixPlan;
 import io.github.akulebyakin.qopt.api.security.Action;
 import io.github.akulebyakin.qopt.api.security.Allowed;
@@ -30,8 +32,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The fix plan of a project (SCR-19, ADR 0091): {@code getFixPlan}, {@code addPlannedFix}, {@code removePlannedFix}
- * and {@code markCodeChanged}. Every change answers with the whole plan.
+ * The fix plan of a project (SCR-19, ADR 0091): {@code getFixPlan}, {@code addPlannedFix}, {@code removePlannedFix},
+ * {@code markCodeChanged} and {@code createPullRequest} (ADR 0092). Every change answers with the whole plan.
  */
 @RestController
 @RequestMapping(ApiPaths.V1)
@@ -41,9 +43,11 @@ public class FixPlanController {
     static final String PATH = "/projects/{projectId}/fix-plan";
 
     private final FixPlanService plan;
+    private final PullRequestService pullRequests;
 
-    public FixPlanController(FixPlanService plan) {
+    public FixPlanController(FixPlanService plan, PullRequestService pullRequests) {
         this.plan = plan;
+        this.pullRequests = pullRequests;
     }
 
     @Operation(operationId = "getFixPlan", summary = "The fix plan of the project (SCR-19)")
@@ -56,7 +60,7 @@ public class FixPlanController {
     @Allowed(Action.VIEW)
     @GetMapping(path = PATH, produces = MediaType.APPLICATION_JSON_VALUE)
     public FixPlan getFixPlan(@PathVariable long projectId) {
-        return FixPlanMapper.toPlan(plan.plan(projectId));
+        return FixPlanMapper.toPlan(pullRequests.plan(projectId));
     }
 
     @Operation(operationId = "addPlannedFix", summary = "Add a fix to the plan",
@@ -121,5 +125,26 @@ public class FixPlanController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public FixPlan markCodeChanged(@PathVariable long projectId, @Valid @RequestBody CodeChangedRequest request) {
         return FixPlanMapper.toPlan(plan.codeChanged(projectId, Set.copyOf(request.fixIds())));
+    }
+
+    @Operation(operationId = "createPullRequest", summary = "Let Claude Code change the code and open a pull request",
+            description = "Starts the workflow qopt-fix.yml in the connected repository. Starts nothing while another "
+                    + "change is running or its pull request is open. A failure is in the pull request of the plan.")
+    @ApiResponse(responseCode = "200", description = "The plan with the started change", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = FixPlan.class)))
+    @ApiResponse(responseCode = "401", description = ApiResponseTexts.UNAUTHORIZED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "403", description = ApiResponseTexts.FORBIDDEN, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "404", description = ApiResponseTexts.NOT_FOUND, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @ApiResponse(responseCode = "422", description = ApiResponseTexts.VALIDATION_FAILED, content = @Content(
+            mediaType = ApiResponseTexts.PROBLEM_JSON, schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
+    @Allowed(Action.EDIT_FIX_PLAN)
+    @PostMapping(path = PATH + "/pull-request", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public FixPlan createPullRequest(@PathVariable long projectId,
+            @Valid @RequestBody CreatePullRequestRequest request) {
+        return FixPlanMapper.toPlan(pullRequests.create(projectId, Set.copyOf(request.fixIds())));
     }
 }

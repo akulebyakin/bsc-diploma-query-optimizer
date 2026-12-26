@@ -18,7 +18,7 @@
         "beforeMedianMs" : 89.75,
         "afterMedianMs" : 71.5,
         "lastVerificationId" : 1,
-        "lastTestedAt" : "2027-01-24T02:29:22.800908Z",
+        "lastTestedAt" : "2027-01-24T03:42:17.836259Z",
         "problemIds" : [ 3 ]
       },
       "step" : "NO_EFFECT",
@@ -26,7 +26,7 @@
       "endpoint" : "GET /owners/{ownerId}",
       "placeInCode" : "OwnerController.showOwner()",
       "runningVerificationId" : null,
-      "addedAt" : "2026-12-26T01:15:22.118658Z",
+      "addedAt" : "2026-12-26T01:51:42.101587Z",
       "codeChangedAt" : null,
       "before" : {
         "requests" : 30,
@@ -37,6 +37,8 @@
       "after" : null,
       "live" : "WAITING"
     } ],
-    "instructions" : null
+    "instructions" : null,
+    "repository" : null,
+    "pullRequest" : null
   }
 }

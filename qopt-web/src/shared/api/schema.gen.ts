@@ -594,6 +594,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/fix-plan/pull-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Claude Code change the code and open a pull request
+         * @description Starts the workflow `qopt-fix.yml` in the connected GitHub repository (ADR 0092). When its run has succeeded,
+         *     the platform opens the pull request; `getFixPlan` shows its state. A merged one counts as `markCodeChanged` for
+         *     its fixes. Starts nothing while another change runs or its pull request is open. When GitHub refuses the
+         *     start, `pullRequest.status` is `FAILED`. 422 `VALIDATION_FAILED` without a connected repository or for a fix
+         *     that may not go into the code yet.
+         */
+        post: operations["createPullRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the GitHub repository of the project
+         * @description The repository in which the platform opens pull requests (ADR 0092), never its token.
+         */
+        get: operations["getRepository"];
+        /**
+         * Connect a GitHub repository
+         * @description Owner of the project or ADMINISTRATOR. GitHub is asked first: 422 `OUT_OF_RANGE` on `token` when it refuses the
+         *     token or the token may not write, on `repository` when the token does not see the repository. The token is stored
+         *     encrypted and never returned. Replaces an earlier repository.
+         */
+        put: operations["connectRepository"];
+        post?: never;
+        /**
+         * Disconnect the GitHub repository
+         * @description Owner of the project or ADMINISTRATOR. Deletes the token. An open pull request stays in GitHub, but the platform
+         *     does not follow it any more.
+         */
+        delete: operations["disconnectRepository"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suggestions/{suggestionId}": {
         parameters: {
             query?: never;
@@ -1345,10 +1406,11 @@ export interface components {
              *     | `ASSISTANT_RATE_LIMITED` | 429 | Too many assistant messages this minute; see the `Retry-After` header |
              *     | `ASSISTANT_BUDGET_EXCEEDED` | 429 | The user's daily token budget of the assistant is spent; see `Retry-After` |
              *     | `ASSISTANT_UNAVAILABLE` | 503 | No model answered (primary after one retry, then the fallback) |
+             *     | `GITHUB_UNAVAILABLE` | 503 | GitHub did not answer, or no secret to encrypt a token is configured |
              *     | `INTERNAL` | 500 | Unexpected error; see `reference` |
              * @enum {string}
              */
-            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "INVALID_SCENARIO" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "SNAPSHOT_TOO_LARGE" | "SNAPSHOT_NO_SPACE" | "SNAPSHOT_UPLOAD_OFFSET" | "SNAPSHOT_IN_USE" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "ASSISTANT_INPUT_REFUSED" | "ASSISTANT_RATE_LIMITED" | "ASSISTANT_BUDGET_EXCEEDED" | "ASSISTANT_UNAVAILABLE" | "INTERNAL";
+            code: "UNAUTHENTICATED" | "ACCOUNT_DEACTIVATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "UNSUPPORTED_MEDIA_TYPE" | "PROJECT_NAME_TAKEN" | "DECISION_CONFLICT" | "VERIFICATION_RUNNING" | "VERIFICATION_NOT_CANCELLABLE" | "SUGGESTION_MERGED" | "NO_SNAPSHOT" | "NO_WORKLOAD" | "STATEMENT_CHANGES_DATA" | "INVALID_SCENARIO" | "SNAPSHOT_EXISTS" | "SNAPSHOT_NOT_IN_FOLDER" | "SNAPSHOT_FORMAT" | "SNAPSHOT_VERSION" | "SNAPSHOT_TOO_LARGE" | "SNAPSHOT_NO_SPACE" | "SNAPSHOT_UPLOAD_OFFSET" | "SNAPSHOT_IN_USE" | "EMAIL_TAKEN" | "OWN_ACCOUNT" | "ASSISTANT_INPUT_REFUSED" | "ASSISTANT_RATE_LIMITED" | "ASSISTANT_BUDGET_EXCEEDED" | "ASSISTANT_UNAVAILABLE" | "GITHUB_UNAVAILABLE" | "INTERNAL";
             /** @description Optional short technical text for developers; never interface text or personal data */
             detail?: string;
             /** @description RFC 9457 member; the path of the request, e.g. `/api/v1/projects/999999` */
@@ -2195,6 +2257,79 @@ export interface components {
             fixes: components["schemas"]["PlannedFix"][];
             /** @description Text for an AI agent or a person that changes the code: every fix that is ready for it, with the place, the query and the change. Null when none is */
             instructions?: string | null;
+            /** @description Connected GitHub repository, owner/name; null when not connected */
+            repository?: string | null;
+            /** @description The newest change started with `createPullRequest`; null before the first */
+            pullRequest?: components["schemas"]["PullRequest"] | null;
+        };
+        /** @description A change of the code by Claude Code in GitHub Actions and its pull request (ADR 0092) */
+        PullRequest: {
+            /** @description Where it stands */
+            status: components["schemas"]["PullRequestStatus"];
+            /** @description Why there is no pull request; only for FAILED */
+            failure?: components["schemas"]["PullRequestFailure"] | null;
+            /** @description Workflow runs of its newest commit */
+            checks: components["schemas"]["PullRequestChecks"];
+            /**
+             * Format: int32
+             * @description Number in GitHub; null before it is open
+             */
+            number?: number | null;
+            /**
+             * Format: uri
+             * @description The pull request, or the workflow run before there is one
+             */
+            url?: string | null;
+            /**
+             * Format: date-time
+             * @description When it was started
+             */
+            startedAt: string;
+            /** @description Fixes of the plan in it */
+            fixIds: number[];
+        };
+        /**
+         * @description RUNNING = Claude Code changes the code; OPEN, MERGED, CLOSED = state of the pull request; FAILED = there is
+         *     none, or the platform cannot follow it any more
+         * @enum {string}
+         */
+        PullRequestStatus: "RUNNING" | "OPEN" | "MERGED" | "CLOSED" | "FAILED";
+        /**
+         * @description NO_ACCESS = GitHub refused the token, or the repository was disconnected; WORKFLOW_MISSING; RUN_FAILED = the
+         *     workflow run failed; NOT_OPENED = GitHub refused to open the pull request; GITHUB_UNAVAILABLE
+         * @enum {string}
+         */
+        PullRequestFailure: "NO_ACCESS" | "WORKFLOW_MISSING" | "RUN_FAILED" | "NOT_OPENED" | "GITHUB_UNAVAILABLE";
+        /**
+         * @description NONE = no workflow runs for the commit
+         * @enum {string}
+         */
+        PullRequestChecks: "NONE" | "RUNNING" | "PASSED" | "FAILED";
+        /** @description Fixes that Claude Code puts into the code */
+        CreatePullRequestRequest: {
+            /** @description Ids in the plan */
+            fixIds: number[];
+        };
+        /** @description The GitHub repository of a project (ADR 0092) */
+        ProjectRepository: {
+            /** @description owner/name; null when not connected */
+            repository?: string | null;
+            /** @description Default branch; pull requests go into it */
+            baseBranch?: string | null;
+            /** @description The default branch has `.github/workflows/qopt-fix.yml` */
+            workflowFound: boolean;
+            /** @description False when the deployment has no secret to encrypt a token */
+            canBeConnected: boolean;
+        };
+        /** @description A repository and a GitHub token that is limited to it */
+        ConnectRepositoryRequest: {
+            /** @description owner/name */
+            repository: string;
+            /**
+             * Format: password
+             * @description Fine-grained personal access token: Actions and Pull requests read and write, Contents read and write
+             */
+            token: string;
         };
         /** @description One fix of the plan and what is left to do for it */
         PlannedFix: {
@@ -4104,6 +4239,143 @@ export interface operations {
             404: components["responses"]["NotFound"];
             406: components["responses"]["NotAcceptable"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPullRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The fixes for the pull request */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePullRequestRequest"];
+            };
+        };
+        responses: {
+            /** @description The plan with the started change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPlan"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repository */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRepository"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    connectRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The repository and a token for it */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Connected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRepository"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+            /** @description GitHub did not answer, or no secret to encrypt the token is configured (code `GITHUB_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnectRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not connected any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };

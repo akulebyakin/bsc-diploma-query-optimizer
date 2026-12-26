@@ -15,6 +15,8 @@ import io.github.akulebyakin.qopt.api.error.ApiException;
 import io.github.akulebyakin.qopt.api.fixplan.persistence.EndpointLoad;
 import io.github.akulebyakin.qopt.api.fixplan.persistence.FixPlanRow;
 import io.github.akulebyakin.qopt.api.fixplan.persistence.FixPlanRows;
+import io.github.akulebyakin.qopt.api.fixplan.persistence.PullRequestRows;
+import io.github.akulebyakin.qopt.api.fixplan.persistence.RepositoryConnection;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemTexts;
 import io.github.akulebyakin.qopt.api.security.CurrentUser;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
@@ -37,12 +39,15 @@ public class FixPlanService {
     static final String NO_ADVICE = "No ready change: work it out from the query and the place in the code.";
 
     private final FixPlanRows rows;
+    private final PullRequestRows pullRequests;
     private final SuggestionService suggestions;
     private final CurrentUser currentUser;
     private final Clock clock;
 
-    public FixPlanService(FixPlanRows rows, SuggestionService suggestions, CurrentUser currentUser, Clock clock) {
+    public FixPlanService(FixPlanRows rows, PullRequestRows pullRequests, SuggestionService suggestions,
+            CurrentUser currentUser, Clock clock) {
         this.rows = rows;
+        this.pullRequests = pullRequests;
         this.suggestions = suggestions;
         this.currentUser = currentUser;
         this.clock = clock;
@@ -101,22 +106,42 @@ public class FixPlanService {
      */
     @Transactional
     public FixPlanView codeChanged(long projectId, Set<Long> fixIds) {
-        Set<Long> refused = new TreeSet<>(fixIds);
-        read(projectId).fixes().stream()
-                .filter(f -> mayGoIntoCode(f.suggestion()))
-                .forEach(f -> refused.remove(f.id()));
-        if (!refused.isEmpty() || fixIds.isEmpty()) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED,
-                    "not a fix of the plan that may go into the code: " + refused);
-        }
+        readyForCode(projectId, fixIds);
         rows.codeChanged(projectId, fixIds, currentUser.id().orElse(null), clock.instant());
         return read(projectId);
     }
 
+    /**
+     * Fixes of the plan that may go into the code.
+     *
+     * @throws ApiException {@code VALIDATION_FAILED} when one is not in the plan, or neither accepted nor impossible
+     *                      to test
+     */
+    List<PlannedFix> readyForCode(long projectId, Set<Long> fixIds) {
+        List<PlannedFix> ready = read(projectId).fixes().stream()
+                .filter(f -> fixIds.contains(f.id()) && mayGoIntoCode(f.suggestion())).toList();
+        if (fixIds.isEmpty() || ready.size() < fixIds.size()) {
+            Set<Long> refused = new TreeSet<>(fixIds);
+            ready.forEach(f -> refused.remove(f.id()));
+            throw new ApiException(ErrorCode.VALIDATION_FAILED,
+                    "not a fix of the plan that may go into the code: " + refused);
+        }
+        return ready;
+    }
+
+    /** The pull request with these fixes was merged (ADR 0092). */
+    void merged(long projectId, List<Long> fixIds, Long userId, Instant at) {
+        if (!fixIds.isEmpty()) {
+            rows.codeChanged(projectId, fixIds, userId, at);
+        }
+    }
+
     private FixPlanView read(long projectId) {
         List<FixPlanRow> planned = rows.rows(projectId);
+        String repository = pullRequests.connection(projectId).map(RepositoryConnection::repository).orElse(null);
+        PullRequestView pullRequest = pullRequests.latest(projectId).map(PullRequestView::of).orElse(null);
         if (planned.isEmpty()) {
-            return new FixPlanView(List.of(), null);
+            return new FixPlanView(List.of(), null, repository, pullRequest);
         }
         Map<Long, SuggestionDetails> details = suggestions
                 .ofProject(projectId, planned.stream().map(FixPlanRow::suggestionId).filter(Objects::nonNull).toList())
@@ -129,7 +154,7 @@ public class FixPlanService {
             }
         }
         return new FixPlanView(fixes, FixInstructions.of(fixes.stream()
-                .filter(f -> f.step() == FixStep.CHANGE_CODE || f.step() == FixStep.CANNOT_TEST).toList()));
+                .filter(f -> f.step() == FixStep.CHANGE_CODE || f.step() == FixStep.CANNOT_TEST).toList()), repository, pullRequest);
     }
 
     /**
@@ -154,7 +179,7 @@ public class FixPlanService {
         LiveCheck live = LiveCheck.of(suggestion == null ? null : suggestion.summary().kind(), row.before(), since,
                 after);
         String problemTitle = ProblemTexts.title(row.type(), row.statement(),
-                new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject()));
+                new ProblemTexts.Evidence(row.scannedTable(), row.scanFilter(), row.subject(), row.endpoint()));
         return new PlannedFix(row.id(), row.problemId(), problemTitle,
                 suggestion == null ? problemTitle : suggestion.summary().title(), suggestion,
                 suggestion != null ? suggestion.change() : row.advice() != null ? row.advice() : NO_ADVICE,

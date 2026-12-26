@@ -9,7 +9,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record FixPlan(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<PlannedFix> fixes,
         @Schema(types = {"string", "null"}, description = "Text for an AI agent or a person that changes the code; "
-                + "null when no fix waits for it") String instructions) {
+                + "null when no fix waits for it") String instructions,
+        @Schema(types = {"string", "null"}, description = "Connected GitHub repository, owner/name") String repository,
+        @Schema(ref = "#/components/schemas/NullablePullRequest") PullRequest pullRequest) {
 
     public FixPlan {
         fixes = List.copyOf(fixes);

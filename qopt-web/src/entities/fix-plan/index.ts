@@ -1,6 +1,7 @@
 export {
   fixPlanKey,
   useAddPlannedFix,
+  useCreatePullRequest,
   useFixPlan,
   useMarkCodeChanged,
   useRemovePlannedFix,

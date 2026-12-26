@@ -24,6 +24,7 @@ export const paths = {
   connection: (projectId: number | string) => `/projects/${projectId}/settings/connection`,
   snapshots: (projectId: number | string) => `/projects/${projectId}/settings/database-copies`,
   members: (projectId: number | string) => `/projects/${projectId}/settings/members`,
+  repository: (projectId: number | string) => `/projects/${projectId}/settings/repository`,
   displaySettings: '/settings/display',
   /** The own account: name, e-mail, roles; the name can be changed (ADR 0056). */
   profile: '/profile',

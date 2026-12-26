@@ -38,6 +38,9 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix` (`/projects/{projectId}/fix-plan/fixes`),
   `removePlannedFix` (`.../{fixId}`) and `markCodeChanged` (`/projects/{projectId}/fix-plan/code-changed`); schemas
   `FixPlan`, `PlannedFix`, `FixStep`, `LiveResult`, `EndpointLoad`, `AddPlannedFixRequest`, `CodeChangedRequest`. Additive.
+- Pull requests from the fix plan (ADR 0092): `createPullRequest` (`/projects/{projectId}/fix-plan/pull-request`),
+  `getRepository`, `connectRepository` and `disconnectRepository` (`/projects/{projectId}/repository`);
+  `FixPlan.repository`, `FixPlan.pullRequest`; code `GITHUB_UNAVAILABLE`. Additive.
 - `getEndpointAnalytics`: parameter `kind`, and `kind`, `totalDatabaseMs`, `isNew` and `databaseGrowth` per endpoint
   (ADR 0086). Additive.
 - `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the

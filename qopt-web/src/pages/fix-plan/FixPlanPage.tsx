@@ -51,7 +51,13 @@ export function FixPlanPage() {
       ) : (
         <>
           <Steps current={steps.current} />
-          <NextSteps projectId={projectId} steps={steps} instructions={plan.data.instructions ?? null} />
+          <NextSteps
+            projectId={projectId}
+            steps={steps}
+            instructions={plan.data.instructions ?? null}
+            repository={plan.data.repository ?? null}
+            pullRequest={plan.data.pullRequest ?? null}
+          />
           <div className={styles.columns}>
             <ul className={styles.fixes} aria-label="Fixes">
               {fixes.map((fix) => (

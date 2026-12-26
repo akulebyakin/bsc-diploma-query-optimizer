@@ -1,0 +1,9 @@
+{
+  "summary" : "The repository, without the token",
+  "value" : {
+    "repository" : "example/petclinic",
+    "baseBranch" : "main",
+    "workflowFound" : true,
+    "canBeConnected" : true
+  }
+}

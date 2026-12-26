@@ -4,7 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { db } from '@/mocks/db';
 import { server } from '@/mocks/server';
-import { E, ERR, I } from '@/shared/config/messages';
+import type { PullRequest } from '@/shared/api';
+import { E, ERR, I, PR } from '@/shared/config/messages';
 import { renderApp } from '@/test/render';
 
 const LEAD = 'tech.lead@example.org';
@@ -130,5 +131,87 @@ describe('FixPlanPage (SCR-19, ADR 0091)', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove from plan: Load visits in batches' }));
     await waitFor(() => expect(db.fixPlan).toHaveLength(0));
     expect(await screen.findByText(E.E10)).toBeInTheDocument();
+  });
+
+  describe('pull request (ADR 0092)', () => {
+    const connected = () => {
+      db.repositories[1] = {
+        repository: 'example/petclinic',
+        baseBranch: 'main',
+        workflowFound: true,
+        canBeConnected: true,
+      };
+    };
+    const pullRequest = (change: Partial<PullRequest>) => {
+      db.pullRequests[1] = {
+        looks: -100,
+        pullRequest: {
+          status: 'OPEN',
+          failure: null,
+          checks: 'PASSED',
+          number: 12,
+          url: 'https://github.com/example/petclinic/pull/12',
+          startedAt: new Date().toISOString(),
+          fixIds: [1204],
+          ...change,
+        },
+      };
+    };
+
+    it('starts Claude Code in GitHub for the accepted fixes', async () => {
+      const user = userEvent.setup();
+      connected();
+      plan(204);
+      renderApp('/projects/1/fix-plan', { as: DEVELOPER });
+      const code = await next('Change the code');
+      expect(within(code).getByText('example/petclinic')).toBeInTheDocument();
+      await user.click(within(code).getByRole('button', { name: 'Create pull request' }));
+      const running = await next('Claude Code changes the code for 1 fix');
+      expect(within(running).getByRole('link', { name: 'Open in GitHub' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Change the code' })).not.toBeInTheDocument();
+      expect(db.pullRequests[1]!.pullRequest.fixIds).toEqual([1204]);
+    });
+
+    it('leads the owner to the settings while no repository is connected', async () => {
+      const user = userEvent.setup();
+      plan(204);
+      renderApp('/projects/1/fix-plan', { as: DEVELOPER });
+      const code = await next('Change the code');
+      await user.click(within(code).getByRole('radio', { name: 'Pull request' }));
+      expect(await within(code).findByText(PR.ASK_OWNER)).toBeInTheDocument();
+      expect(within(code).queryByRole('button', { name: 'Create pull request' })).not.toBeInTheDocument();
+      expect(within(code).queryByRole('button', { name: 'Code is changed' })).not.toBeInTheDocument();
+    });
+
+    it('shows the open pull request and its checks', async () => {
+      connected();
+      plan(204);
+      pullRequest({});
+      renderApp('/projects/1/fix-plan', { as: DEVELOPER });
+      const open = await next('Pull request #12 with 1 fix');
+      expect(open).toHaveTextContent('Checks passed');
+      expect(within(open).getByRole('link', { name: 'Open in GitHub' })).toHaveAttribute(
+        'href',
+        'https://github.com/example/petclinic/pull/12',
+      );
+    });
+
+    it('says why it failed and lets the user try again', async () => {
+      connected();
+      plan(204);
+      pullRequest({ status: 'FAILED', failure: 'RUN_FAILED', number: null });
+      renderApp('/projects/1/fix-plan', { as: DEVELOPER });
+      expect(await screen.findByText(PR.FAILURE.RUN_FAILED)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create pull request' })).toBeEnabled();
+    });
+
+    it('offers the fixes again after the pull request was closed', async () => {
+      connected();
+      plan(204);
+      pullRequest({ status: 'CLOSED' });
+      renderApp('/projects/1/fix-plan', { as: DEVELOPER });
+      expect(await screen.findByText(PR.CLOSED(12))).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create pull request' })).toBeEnabled();
+    });
   });
 });

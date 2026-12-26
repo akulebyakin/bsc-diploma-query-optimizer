@@ -8,10 +8,10 @@ import java.util.Map;
 import io.github.akulebyakin.qopt.api.agent.service.AgentPrincipal;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.ToolSpec;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ToolResult;
-import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanService;
 import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanView;
 import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck;
 import io.github.akulebyakin.qopt.api.fixplan.service.PlannedFix;
+import io.github.akulebyakin.qopt.api.fixplan.service.PullRequestService;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionDetails;
 import io.github.akulebyakin.qopt.api.security.Action;
 import tools.jackson.databind.JsonNode;
@@ -19,9 +19,9 @@ import tools.jackson.databind.JsonNode;
 /** {@code get_fix_plan} (ADR 0091): the fixes the team chose, with what is left to do for each and how to change the code. */
 public class GetFixPlanTool implements AgentTool {
 
-    private final FixPlanService plan;
+    private final PullRequestService plan;
 
-    public GetFixPlanTool(FixPlanService plan) {
+    public GetFixPlanTool(PullRequestService plan) {
         this.plan = plan;
     }
 

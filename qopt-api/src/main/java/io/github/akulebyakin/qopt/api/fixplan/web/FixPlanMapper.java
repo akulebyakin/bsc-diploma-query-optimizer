@@ -2,9 +2,11 @@ package io.github.akulebyakin.qopt.api.fixplan.web;
 
 import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanView;
 import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck;
+import io.github.akulebyakin.qopt.api.fixplan.service.PullRequestView;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.EndpointLoad;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.FixPlan;
 import io.github.akulebyakin.qopt.api.fixplan.web.dto.PlannedFix;
+import io.github.akulebyakin.qopt.api.fixplan.web.dto.PullRequest;
 import io.github.akulebyakin.qopt.api.suggestion.web.SuggestionMapper;
 
 /** Maps the fix plan to the contract's DTOs (hand-written, ADR 0021). */
@@ -14,7 +16,13 @@ final class FixPlanMapper {
     }
 
     static FixPlan toPlan(FixPlanView view) {
-        return new FixPlan(view.fixes().stream().map(FixPlanMapper::toFix).toList(), view.instructions());
+        return new FixPlan(view.fixes().stream().map(FixPlanMapper::toFix).toList(), view.instructions(),
+                view.repository(), toPullRequest(view.pullRequest()));
+    }
+
+    private static PullRequest toPullRequest(PullRequestView p) {
+        return p == null ? null : new PullRequest(p.status(), p.failure(), p.checks(), p.number(), p.url(), p.startedAt(),
+                p.fixIds());
     }
 
     private static PlannedFix toFix(io.github.akulebyakin.qopt.api.fixplan.service.PlannedFix fix) {

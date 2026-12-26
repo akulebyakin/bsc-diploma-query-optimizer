@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.api.assistant.service.settings;
+package io.github.akulebyakin.qopt.api.security;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -12,27 +12,33 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Encrypts the provider keys of {@code assistant_model_setting} (ADR 0054): AES-256-GCM with a random 96-bit nonce
- * per value, stored as nonce followed by ciphertext and tag. The AES key is derived with HKDF-SHA256 (RFC 5869) from
+ * Encrypts secrets that people enter in the web interface, such as the provider keys of {@code assistant_model_setting}
+ * (ADR 0054) and the GitHub token of {@code repository_connection} (ADR 0092): AES-256-GCM with a random 96-bit nonce
+ * per value, stored as nonce followed by ciphertext and tag. Every purpose has its own key, so a value of one table
+ * cannot be read as one of the other. The AES key is derived with HKDF-SHA256 (RFC 5869) from
  * a secret in the environment of qopt-api ({@code QOPT_ASSISTANT_SETTINGS_SECRET}, else the API's Keycloak client
  * secret), so a copy of the database alone does not reveal a key. Without a secret of at least
  * {@link #MIN_SECRET_LENGTH} characters no key can be stored. A changed secret makes the stored keys unreadable: the
- * administrator enters them again.
+ * person enters them again.
  */
 public final class SecretCipher {
 
     public static final int MIN_SECRET_LENGTH = 16;
 
-    private static final String INFO = "qopt assistant model settings v1";
+    /** Purpose of the assistant's provider keys. */
+    public static final String ASSISTANT_KEYS = "qopt assistant model settings v1";
+    /** Purpose of the GitHub tokens. */
+    public static final String REPOSITORY_TOKENS = "qopt repository tokens v1";
+
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
 
     private final SecretKeySpec key;
     private final SecureRandom random = new SecureRandom();
 
-    public SecretCipher(String secret) {
+    public SecretCipher(String secret, String purpose) {
         this.key = secret == null || secret.strip().length() < MIN_SECRET_LENGTH ? null
-                : new SecretKeySpec(hkdf(secret.strip().getBytes(StandardCharsets.UTF_8)), "AES");
+                : new SecretKeySpec(hkdf(secret.strip().getBytes(StandardCharsets.UTF_8), purpose), "AES");
     }
 
     /** True when keys can be stored and read. */
@@ -77,19 +83,19 @@ public final class SecretCipher {
 
     private void requireKey() {
         if (key == null) {
-            throw new IllegalStateException("no secret to encrypt assistant keys (QOPT_ASSISTANT_SETTINGS_SECRET)");
+            throw new IllegalStateException("no secret to encrypt keys (QOPT_ASSISTANT_SETTINGS_SECRET)");
         }
     }
 
-    /** HKDF-SHA256 with an all-zero salt and a fixed info, 32 bytes of output (one block). */
-    static byte[] hkdf(byte[] secret) {
+    /** HKDF-SHA256 with an all-zero salt and the purpose as info, 32 bytes of output (one block). */
+    static byte[] hkdf(byte[] secret, String info) {
         try {
             Mac extract = Mac.getInstance("HmacSHA256");
             extract.init(new SecretKeySpec(new byte[32], "HmacSHA256"));
             byte[] prk = extract.doFinal(secret);
             Mac expand = Mac.getInstance("HmacSHA256");
             expand.init(new SecretKeySpec(prk, "HmacSHA256"));
-            expand.update(INFO.getBytes(StandardCharsets.US_ASCII));
+            expand.update(info.getBytes(StandardCharsets.US_ASCII));
             expand.update((byte) 1);
             return expand.doFinal();
         } catch (GeneralSecurityException e) {

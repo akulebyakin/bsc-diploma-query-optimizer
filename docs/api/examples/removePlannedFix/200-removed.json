@@ -2,6 +2,8 @@
   "summary" : "The plan is empty",
   "value" : {
     "fixes" : [ ],
-    "instructions" : null
+    "instructions" : null,
+    "repository" : null,
+    "pullRequest" : null
   }
 }

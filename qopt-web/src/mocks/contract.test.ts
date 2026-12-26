@@ -342,6 +342,61 @@ const cases: Case[] = [
     body: { fixIds: [999] },
     status: 422,
   },
+  {
+    operationId: 'createPullRequest',
+    path: '/projects/1/fix-plan/pull-request',
+    as: 'developer',
+    body: { fixIds: [1] },
+    before: [
+      {
+        operationId: 'connectRepository',
+        path: '/projects/1/repository',
+        as: 'admin',
+        body: { repository: 'example/petclinic', token: 'github_pat_1' },
+        status: 200,
+      },
+      {
+        operationId: 'addPlannedFix',
+        path: '/projects/1/fix-plan/fixes',
+        as: 'developer',
+        body: { suggestionId: 204 },
+        status: 200,
+      },
+    ],
+    status: 200,
+  },
+  {
+    operationId: 'createPullRequest',
+    path: '/projects/1/fix-plan/pull-request',
+    as: 'developer',
+    body: { fixIds: [1] },
+    status: 422,
+  },
+  // repository
+  { operationId: 'getRepository', path: '/projects/1/repository', as: 'developer', status: 200 },
+  { operationId: 'getRepository', path: '/projects/99/repository', as: 'developer', status: 404 },
+  {
+    operationId: 'connectRepository',
+    path: '/projects/1/repository',
+    as: 'admin',
+    body: { repository: 'example/petclinic', token: 'github_pat_1' },
+    status: 200,
+  },
+  {
+    operationId: 'connectRepository',
+    path: '/projects/1/repository',
+    as: 'admin',
+    body: { repository: 'example/petclinic' },
+    status: 422,
+  },
+  {
+    operationId: 'connectRepository',
+    path: '/projects/1/repository',
+    as: 'developer',
+    body: { repository: 'example/petclinic', token: 'github_pat_1' },
+    status: 403,
+  },
+  { operationId: 'disconnectRepository', path: '/projects/1/repository', as: 'admin', status: 204 },
   // verifications
   {
     operationId: 'getVerificationOptions',

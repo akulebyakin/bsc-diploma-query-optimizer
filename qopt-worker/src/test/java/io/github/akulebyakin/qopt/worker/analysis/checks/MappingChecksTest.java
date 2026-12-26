@@ -217,7 +217,7 @@ class MappingChecksTest {
 
     @Test
     void theCauseKeepsTheSuggestionAndReplacesOnlyTheAdvice() {
-        Recommendation suggestion = Recommendation.batchWrite("insert into visits (id) values (?)", 15);
+        Recommendation suggestion = Recommendation.batchWrite("insert into visits (id) values (?)", 15, "request");
         CheckFinding finding = new CheckFinding(WriteOneByOneCheck.TYPE, "POST /visits", "f",
                 "insert into visits (id) values (?)", 15, 1, 1.0, StatementRow.Location.UNKNOWN, null,
                 List.of(Fact.of("statement_kind", "Statement", "INSERT"), Fact.of("table", "Table", "visits"),

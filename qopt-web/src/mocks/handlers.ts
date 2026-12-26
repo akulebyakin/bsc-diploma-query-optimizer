@@ -20,9 +20,13 @@ import type {
   ProfileUpdate,
   AddPlannedFixRequest,
   CodeChangedRequest,
+  ConnectRepositoryRequest,
+  CreatePullRequestRequest,
   DecisionRequest,
   FixPlan,
   PlannedFix,
+  ProjectRepository,
+  PullRequest,
   LiveIngest,
   ProblemDetail,
   ProblemSummary,
@@ -375,7 +379,43 @@ function toFixPlan(projectId: number): FixPlan {
           ...ready.map((f) => `\n## Fix ${f.id}: ${f.title}\n- Change: ${f.change}`),
         ].join('\n')
       : null,
+    repository: db.repositories[projectId]?.repository ?? null,
+    pullRequest: pullRequestOf(projectId),
   };
+}
+
+const NOT_CONNECTED: ProjectRepository = {
+  repository: null,
+  baseBranch: null,
+  workflowFound: false,
+  canBeConnected: true,
+};
+
+function pullRequestOf(projectId: number): PullRequest | null {
+  const row = db.pullRequests[projectId];
+  return row ? row.pullRequest : null;
+}
+
+/** The demo merges by itself: run, open with checks, merged, two looks each. */
+function movePullRequest(projectId: number) {
+  const row = db.pullRequests[projectId];
+  if (!row || (row.pullRequest.status !== 'RUNNING' && row.pullRequest.status !== 'OPEN')) return;
+  const pr = row.pullRequest;
+  row.looks += 1;
+  if (row.looks < 3) return;
+  row.looks = 0;
+  if (pr.status === 'RUNNING')
+    Object.assign(pr, {
+      status: 'OPEN',
+      checks: 'RUNNING',
+      number: 12,
+      url: `https://github.com/${db.repositories[projectId]?.repository}/pull/12`,
+    });
+  else if (pr.checks === 'RUNNING') pr.checks = 'PASSED';
+  else {
+    pr.status = 'MERGED';
+    for (const x of db.fixPlan) if (pr.fixIds.includes(x.id)) x.codeChangedAt = new Date().toISOString();
+  }
 }
 
 function stepOf(s: Suggestion | undefined, codeChangedAt: string | null): PlannedFix['step'] {
@@ -1108,6 +1148,7 @@ export const handlers = [
       (v) => planned.has(v.suggestionId) && (v.status === 'QUEUED' || v.status === 'RUNNING'),
     );
     if (next) for (let i = 0; i < 12; i += 1) advance(next);
+    movePullRequest(Number(params.projectId));
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
   }),
   http.post(api('/projects/:projectId/fix-plan/fixes'), async ({ params, request }) => {
@@ -1153,6 +1194,71 @@ export const handlers = [
       return problem(422, { code: 'VALIDATION_FAILED' });
     for (const x of db.fixPlan) if (fixIds.includes(x.id)) x.codeChangedAt = new Date().toISOString();
     return HttpResponse.json(toFixPlan(Number(params.projectId)));
+  }),
+  http.post(api('/projects/:projectId/fix-plan/pull-request'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DEVELOPER', 'TECH_LEAD', 'DBA');
+    if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    const projectId = Number(params.projectId);
+    const repository = db.repositories[projectId]?.repository;
+    const { fixIds } = (await request.json()) as CreatePullRequestRequest;
+    const ready = toFixPlan(projectId)
+      .fixes.filter((f) => f.step === 'CHANGE_CODE' || f.step === 'CANNOT_TEST')
+      .map((f) => f.id);
+    if (!repository || !fixIds.length || fixIds.some((id) => !ready.includes(id)))
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    const active = db.pullRequests[projectId]?.pullRequest.status;
+    if (active !== 'RUNNING' && active !== 'OPEN')
+      db.pullRequests[projectId] = {
+        looks: 0,
+        pullRequest: {
+          status: 'RUNNING',
+          failure: null,
+          checks: 'NONE',
+          number: null,
+          url: `https://github.com/${repository}/actions/runs/1`,
+          startedAt: new Date().toISOString(),
+          fixIds,
+        },
+      };
+    return HttpResponse.json(toFixPlan(projectId));
+  }),
+  http.get(api('/projects/:projectId/repository'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json(db.repositories[Number(params.projectId)] ?? NOT_CONNECTED);
+  }),
+  http.put(api('/projects/:projectId/repository'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
+    const { repository, token } = ((await readJson(request)) ?? {}) as Partial<ConnectRepositoryRequest>;
+    const field = !/^[\w-]+\/[\w.-]+$/.test(repository ?? '') ? 'repository' : !token ? 'token' : null;
+    if (field) return problem(422, { code: 'VALIDATION_FAILED', fieldErrors: [{ field, code: 'FORMAT' }] });
+    const connected = {
+      repository: repository!,
+      baseBranch: 'main',
+      workflowFound: true,
+      canBeConnected: true,
+    };
+    db.repositories[p.id] = connected;
+    return HttpResponse.json(connected);
+  }),
+  http.delete(api('/projects/:projectId/repository'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
+    db.repositories[p.id] = NOT_CONNECTED;
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // ---- verifications ----

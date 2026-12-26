@@ -65,7 +65,7 @@ class FixPlanApiIT extends AbstractApiIT {
         accept();
         plan().andExpect(jsonPath("$.fixes[0].step").value("CHANGE_CODE"))
                 .andExpect(jsonPath("$.instructions").value(containsString("## Fix " + fixId(fix) + ": Load visits in batches")))
-                .andExpect(jsonPath("$.instructions").value(containsString("+CREATE INDEX visits_pet_id_idx")))
+                .andExpect(jsonPath("$.instructions").value(containsString("Change: @BatchSize(size = 20) on Pet.visits")))
                 .andExpect(jsonPath("$.instructions").value(containsString("fixIds [" + fixId(fix) + "]")));
 
         codeChanged(fix).andExpect(status().isOk())

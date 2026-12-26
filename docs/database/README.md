@@ -1,7 +1,7 @@
 # Platform database (Stage 3: database design, OLTP)
 
 Database of the platform "Web Platform for Automated Detection and Empirically Verified Optimization of Inefficient
-Database Queries in Java Applications". Type: relational, transactional (OLTP), PostgreSQL. 47 tables in 9 blocks:
+Database Queries in Java Applications". Type: relational, transactional (OLTP), PostgreSQL. 50 tables in 9 blocks:
 reference data, users and roles, projects and snapshots, collected workload, analysis and problems,
 recommendations, verification by replay, audit, platform settings.
 

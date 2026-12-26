@@ -21,6 +21,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListSuggestionsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.SummarizePlanChangeTool;
 import io.github.akulebyakin.qopt.api.fixplan.service.FixPlanService;
+import io.github.akulebyakin.qopt.api.fixplan.service.PullRequestService;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.project.service.ProjectService;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
@@ -46,7 +47,7 @@ public class AgentConfiguration {
             ListProblemsTool listProblems, GetProblemTool getProblem, ListSuggestionsTool listSuggestions,
             GetSuggestionTool getSuggestion, GetVerificationResultTool getVerificationResult,
             SummarizePlanChangeTool summarizePlanChange, ProblemService problems, SuggestionService suggestions,
-            FixPlanService fixPlan, JsonMapper json, MeterRegistry meters, Clock clock,
+            FixPlanService fixPlan, PullRequestService pullRequests, JsonMapper json, MeterRegistry meters, Clock clock,
             @Value("${qopt.agents.tool-calls-per-minute:60}") int perMinute,
             @Value("${qopt.agents.max-result-chars:60000}") int maxResultChars, AgentKeyRepository reads) {
         ProjectOf projectOf = new ProjectOf(reads);
@@ -62,7 +63,7 @@ public class AgentConfiguration {
                 new AssistantToolAdapter(getVerificationResult),
                 new AssistantToolAdapter(summarizePlanChange),
                 new CancelVerificationTool(verifications, projectOf),
-                new GetFixPlanTool(fixPlan),
+                new GetFixPlanTool(pullRequests),
                 new MarkCodeChangedTool(fixPlan));
         return new McpServer(tools, new ToolCallLimit(perMinute, clock), maxResultChars, json, meters);
     }

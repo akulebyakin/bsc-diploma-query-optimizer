@@ -916,6 +916,124 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /projects/{projectId}/fix-plan/pull-request:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [suggestions]
+      operationId: createPullRequest
+      summary: Let Claude Code change the code and open a pull request
+      description: |
+        Starts the workflow `qopt-fix.yml` in the connected GitHub repository (ADR 0092). When its run has succeeded,
+        the platform opens the pull request; `getFixPlan` shows its state. A merged one counts as `markCodeChanged` for
+        its fixes. Starts nothing while another change runs or its pull request is open. When GitHub refuses the
+        start, `pullRequest.status` is `FAILED`. 422 `VALIDATION_FAILED` without a connected repository or for a fix
+        that may not go into the code yet.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA]
+      requestBody:
+        required: true
+        description: The fixes for the pull request
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePullRequestRequest' }
+            examples:
+              fixes: { $ref: ./examples/createPullRequest/request-fixes.json }
+      responses:
+        '200':
+          description: The plan with the started change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixPlan' }
+              examples:
+                200-started: { $ref: ./examples/createPullRequest/200-started.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/repository:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: getRepository
+      summary: Get the GitHub repository of the project
+      description: The repository in which the platform opens pull requests (ADR 0092), never its token.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: The repository
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectRepository' }
+              examples:
+                200-connected: { $ref: ./examples/getRepository/200-connected.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [projects]
+      operationId: connectRepository
+      summary: Connect a GitHub repository
+      description: |
+        Owner of the project or ADMINISTRATOR. GitHub is asked first: 422 `OUT_OF_RANGE` on `token` when it refuses the
+        token or the token may not write, on `repository` when the token does not see the repository. The token is stored
+        encrypted and never returned. Replaces an earlier repository.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        description: The repository and a token for it
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectRepositoryRequest' }
+            examples:
+              connect: { $ref: ./examples/connectRepository/request-connect.json }
+      responses:
+        '200':
+          description: Connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectRepository' }
+              examples:
+                200-connected: { $ref: ./examples/connectRepository/200-connected.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: GitHub did not answer, or no secret to encrypt the token is configured (code `GITHUB_UNAVAILABLE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                503-no-answer: { $ref: ./examples/connectRepository/503-no-answer.json }
+    delete:
+      tags: [projects]
+      operationId: disconnectRepository
+      summary: Disconnect the GitHub repository
+      description: |
+        Owner of the project or ADMINISTRATOR. Deletes the token. An open pull request stays in GitHub, but the platform
+        does not follow it any more.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '204':
+          description: Not connected any more
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /suggestions/{suggestionId}:
     parameters: [{ $ref: '#/components/parameters/SuggestionId' }]
     get:
@@ -2347,6 +2465,7 @@ components:
             | `ASSISTANT_RATE_LIMITED` | 429 | Too many assistant messages this minute; see the `Retry-After` header |
             | `ASSISTANT_BUDGET_EXCEEDED` | 429 | The user's daily token budget of the assistant is spent; see `Retry-After` |
             | `ASSISTANT_UNAVAILABLE` | 503 | No model answered (primary after one retry, then the fallback) |
+            | `GITHUB_UNAVAILABLE` | 503 | GitHub did not answer, or no secret to encrypt a token is configured |
             | `INTERNAL` | 500 | Unexpected error; see `reference` |
           enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
                 METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN, DECISION_CONFLICT,
@@ -2354,7 +2473,7 @@ components:
                 INVALID_SCENARIO, SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, SNAPSHOT_TOO_LARGE,
                 SNAPSHOT_NO_SPACE, SNAPSHOT_UPLOAD_OFFSET, SNAPSHOT_IN_USE, EMAIL_TAKEN, OWN_ACCOUNT,
                 ASSISTANT_INPUT_REFUSED, ASSISTANT_RATE_LIMITED, ASSISTANT_BUDGET_EXCEEDED, ASSISTANT_UNAVAILABLE,
-                INTERNAL]
+                GITHUB_UNAVAILABLE, INTERNAL]
         detail:
           type: string
           description: Optional short technical text for developers; never interface text or personal data
@@ -3528,6 +3647,103 @@ components:
           description: >-
             Text for an AI agent or a person that changes the code: every fix that is ready for it, with the place, the
             query and the change. Null when none is
+        repository:
+          type: [string, 'null']
+          description: 'Connected GitHub repository, owner/name; null when not connected'
+        pullRequest:
+          description: 'The newest change started with `createPullRequest`; null before the first'
+          oneOf: [{ $ref: '#/components/schemas/PullRequest' }, { type: 'null' }]
+    PullRequest:
+      type: object
+      description: A change of the code by Claude Code in GitHub Actions and its pull request (ADR 0092)
+      required: [status, checks, startedAt, fixIds]
+      properties:
+        status:
+          $ref: '#/components/schemas/PullRequestStatus'
+          description: 'Where it stands'
+        failure:
+          description: 'Why there is no pull request; only for FAILED'
+          oneOf: [{ $ref: '#/components/schemas/PullRequestFailure' }, { type: 'null' }]
+        checks:
+          $ref: '#/components/schemas/PullRequestChecks'
+          description: 'Workflow runs of its newest commit'
+        number:
+          type: [integer, 'null']
+          format: int32
+          description: 'Number in GitHub; null before it is open'
+        url:
+          type: [string, 'null']
+          format: uri
+          description: 'The pull request, or the workflow run before there is one'
+        startedAt:
+          type: string
+          format: date-time
+          description: 'When it was started'
+        fixIds:
+          type: array
+          description: 'Fixes of the plan in it'
+          items: { type: integer, format: int64 }
+    PullRequestStatus:
+      type: string
+      description: |
+        RUNNING = Claude Code changes the code; OPEN, MERGED, CLOSED = state of the pull request; FAILED = there is
+        none, or the platform cannot follow it any more
+      enum: [RUNNING, OPEN, MERGED, CLOSED, FAILED]
+    PullRequestFailure:
+      type: string
+      description: |
+        NO_ACCESS = GitHub refused the token, or the repository was disconnected; WORKFLOW_MISSING; RUN_FAILED = the
+        workflow run failed; NOT_OPENED = GitHub refused to open the pull request; GITHUB_UNAVAILABLE
+      enum: [NO_ACCESS, WORKFLOW_MISSING, RUN_FAILED, NOT_OPENED, GITHUB_UNAVAILABLE]
+    PullRequestChecks:
+      type: string
+      description: NONE = no workflow runs for the commit
+      enum: [NONE, RUNNING, PASSED, FAILED]
+    CreatePullRequestRequest:
+      type: object
+      description: Fixes that Claude Code puts into the code
+      required: [fixIds]
+      properties:
+        fixIds:
+          type: array
+          description: 'Ids in the plan'
+          minItems: 1
+          maxItems: 100
+          items: { type: integer, format: int64 }
+    ProjectRepository:
+      type: object
+      description: The GitHub repository of a project (ADR 0092)
+      required: [workflowFound, canBeConnected]
+      properties:
+        repository:
+          type: [string, 'null']
+          description: 'owner/name; null when not connected'
+        baseBranch:
+          type: [string, 'null']
+          description: 'Default branch; pull requests go into it'
+        workflowFound:
+          type: boolean
+          description: 'The default branch has `.github/workflows/qopt-fix.yml`'
+        canBeConnected:
+          type: boolean
+          description: 'False when the deployment has no secret to encrypt a token'
+    ConnectRepositoryRequest:
+      type: object
+      description: A repository and a GitHub token that is limited to it
+      required: [repository, token]
+      properties:
+        repository:
+          type: string
+          maxLength: 140
+          pattern: '^[A-Za-z0-9-]+/(?!\.{1,2}$)[A-Za-z0-9._-]+$'
+          description: 'owner/name'
+        token:
+          type: string
+          format: password
+          writeOnly: true
+          maxLength: 255
+          pattern: '^[A-Za-z0-9_]+$'
+          description: 'Fine-grained personal access token: Actions and Pull requests read and write, Contents read and write'
     PlannedFix:
       type: object
       description: One fix of the plan and what is left to do for it
