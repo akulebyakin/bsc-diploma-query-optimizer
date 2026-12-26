@@ -54,17 +54,18 @@ class LogicScriptsTest {
 
     /**
      * 03 = the functions and triggers of V10, then the refresh function of V15, then the detail-type trigger of V30
-     * (ADR 0066); 03 grants nothing.
+     * (ADR 0066) and the functions of V34 (ADR 0076); 03 grants nothing.
      */
     @Test
-    void functionsScriptHoldsTheBodiesOfV10AndV15AndTheTriggerOfV30() throws IOException {
+    void functionsScriptHoldsTheBodiesOfV10AndV15AndTheTriggerOfV30AndTheFunctionsOfV34() throws IOException {
         List<String> documented = docs("03_functions_triggers.sql");
         assertThat(documented).isNotEmpty().noneMatch(l -> l.matches("^(GRANT|REVOKE) .*"));
         assertThat(documented).isEqualTo(concat(parts("V10__functions_and_triggers.sql").body(),
                 parts("V15__refresh_function.sql").body(),
                 statement(parts("V30__batch_write_recommendation.sql").body(),
                         "CREATE TRIGGER batch_write_recommendation_kind BEFORE INSERT OR UPDATE ON"
-                                + " batch_write_recommendation")));
+                                + " batch_write_recommendation"),
+                functions(parts("V34__request_times.sql").body())));
     }
 
     /**
@@ -81,6 +82,19 @@ class LogicScriptsTest {
         expected = redefined(expected, "V32__unknown_share_and_request_times.sql", "v_problem_list");
         expected = redefined(expected, "V32__unknown_share_and_request_times.sql", "v_verification_summary");
         assertThat(documented).isEqualTo(expected);
+    }
+
+    /** The function section of a migration: from its first function to the backfill that follows. */
+    private static List<String> functions(List<String> body) {
+        int from = 0;
+        while (!body.get(from).startsWith("CREATE FUNCTION ")) {
+            from++;
+        }
+        int to = from;
+        while (!body.get(to).startsWith("INSERT INTO request_event ")) {
+            to++;
+        }
+        return body.subList(from, to);
     }
 
     private static List<String> redefined(List<String> views, String migration, String view) throws IOException {
@@ -109,8 +123,8 @@ class LogicScriptsTest {
      * (refresh function), V16 (identity provider subject) and V20 (recommendation links, ADR 0034),
      * V22 (assistant answers), V23 (scenario versions), V24 (problem facts, ADR 0050), V25 (assistant model
      * settings, ADR 0054), V26 (collector contact, ADR 0060), V27 (mapping reports, ADR 0064), V29 (trace measures,
-     * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063) and V33 (project members, ADR 0073), in this
-     * order.
+     * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063), V33 (project members, ADR 0073), V34
+     * (request times, ADR 0076) and V37 (uploaded copies, ADR 0078), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -126,6 +140,8 @@ class LogicScriptsTest {
                 parts("V29__problem_trace_measure.sql").grants(),
                 parts("V30__batch_write_recommendation.sql").grants(),
                 parts("V31__agent_keys.sql").grants(), parts("V33__project_members.sql").grants(),
+                parts("V34__request_times.sql").grants(),
+                parts("V37__uploaded_database_copies.sql").grants(),
                 parts("V41__fix_plan.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());

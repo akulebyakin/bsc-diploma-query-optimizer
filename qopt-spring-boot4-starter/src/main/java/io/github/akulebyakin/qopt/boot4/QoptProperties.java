@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.boot4;
 
 import io.github.akulebyakin.qopt.collector.CollectorConfig;
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,9 @@ public class QoptProperties {
 
     /** Longest time without a request to the platform; then an empty batch shows that the application runs. */
     private Duration heartbeatInterval = CollectorConfig.DEFAULT_HEARTBEAT_INTERVAL;
+
+    /** What the application runs for: application or tests; by default found out at start (ADR 0076). */
+    private TrafficSource source;
 
     public boolean isEnabled() {
         return enabled;
@@ -143,5 +147,13 @@ public class QoptProperties {
 
     public void setHeartbeatInterval(Duration heartbeatInterval) {
         this.heartbeatInterval = heartbeatInterval;
+    }
+
+    public TrafficSource getSource() {
+        return source;
+    }
+
+    public void setSource(TrafficSource source) {
+        this.source = source;
     }
 }

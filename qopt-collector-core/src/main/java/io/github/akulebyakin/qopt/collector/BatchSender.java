@@ -2,9 +2,10 @@ package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.Protocol;
-import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import io.github.akulebyakin.qopt.protocol.TrafficSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -19,6 +20,7 @@ final class BatchSender implements Runnable {
     private final BatchTransport transport;
     private final String appName;
     private final String collectorVersion;
+    private final TrafficSource source;
     private final int batchSize;
     private final long flushNanos;
     private final long heartbeatNanos;
@@ -38,6 +40,7 @@ final class BatchSender implements Runnable {
         this.transport = transport;
         this.appName = config.appName();
         this.collectorVersion = collectorVersion;
+        this.source = config.source();
         this.batchSize = config.batchSize();
         this.flushNanos = config.flushInterval().toNanos();
         this.heartbeatNanos = config.heartbeatInterval().toNanos();
@@ -66,7 +69,7 @@ final class BatchSender implements Runnable {
 
     @Override
     public void run() {
-        List<StatementEvent> batch = new ArrayList<>(batchSize);
+        List<EventQueue.Queued> batch = new ArrayList<>(batchSize);
         long deadline = 0;
         while (running) {
             try {
@@ -76,7 +79,7 @@ final class BatchSender implements Runnable {
                         heartbeat();
                         continue;
                     }
-                    StatementEvent first = queue.poll(Math.min(flushNanos, untilHeartbeat));
+                    EventQueue.Queued first = queue.poll(Math.min(flushNanos, untilHeartbeat));
                     if (first == null) {
                         continue;
                     }
@@ -90,7 +93,7 @@ final class BatchSender implements Runnable {
                     batch = new ArrayList<>(batchSize);
                     continue;
                 }
-                StatementEvent next = queue.poll(remaining);
+                EventQueue.Queued next = queue.poll(remaining);
                 if (next != null) {
                     batch.add(next);
                 }
@@ -121,16 +124,14 @@ final class BatchSender implements Runnable {
     }
 
     /** Sends one batch; never throws except for JVM errors. */
-    void send(List<StatementEvent> events) {
+    void send(List<EventQueue.Queued> events) {
         if (events.isEmpty()) {
             return;
         }
         lastSendNanos = System.nanoTime();
         long dropped = queue.takeDropped();
         try {
-            EventBatch batch = new EventBatch(Protocol.VERSION, appName, collectorVersion,
-                    System.currentTimeMillis(), dropped, events);
-            transport.send(JsonWriter.write(batch));
+            transport.send(JsonWriter.write(batch(dropped, events)));
             sentBatches.incrementAndGet();
             sentEvents.addAndGet(events.size());
         } catch (VirtualMachineError e) {
@@ -160,8 +161,7 @@ final class BatchSender implements Runnable {
         lastSendNanos = System.nanoTime();
         long dropped = queue.takeDropped();
         try {
-            transport.send(JsonWriter.write(new EventBatch(Protocol.VERSION, appName, collectorVersion,
-                    System.currentTimeMillis(), dropped, List.of())));
+            transport.send(JsonWriter.write(batch(dropped, List.of())));
             sentHeartbeats.incrementAndGet();
         } catch (VirtualMachineError e) {
             throw e;
@@ -172,6 +172,12 @@ final class BatchSender implements Runnable {
             queue.addDropped(dropped);
             CollectorDiagnostics.debug("qopt collector could not send a heartbeat (" + t.getClass().getName() + ")");
         }
+    }
+
+    private EventBatch batch(long dropped, List<EventQueue.Queued> events) {
+        return new EventBatch(Protocol.VERSION, appName, collectorVersion, System.currentTimeMillis(), dropped,
+                events.stream().map(EventQueue.Queued::statement).filter(Objects::nonNull).toList(), source,
+                events.stream().map(EventQueue.Queued::request).filter(Objects::nonNull).toList());
     }
 
     private void failed(int events) {

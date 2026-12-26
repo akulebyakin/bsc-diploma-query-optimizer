@@ -1,4 +1,4 @@
-import type { AgentKey, AnalysisSummary, ScenarioVersion } from '@/shared/api/types';
+import type { AgentKey, AnalysisSummary, ScenarioVersion, SnapshotUpload } from '@/shared/api/types';
 import {
   initialProblems,
   initialProjects,
@@ -26,6 +26,8 @@ function fresh() {
     scenarios: {} as Record<number, ScenarioVersion[]>,
     /** agent keys of the profile page (ADR 0063) with their owner; the key itself is never kept. */
     agentKeys: [] as (AgentKey & { userId: number })[],
+    /** unfinished uploads of database copies; only the bytes are counted, the file is not kept. */
+    uploads: [] as (SnapshotUpload & { projectId: number })[],
     /** Fix plan (ADR 0091), oldest first. */
     fixPlan: [] as {
       projectId: number;

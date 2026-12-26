@@ -42,6 +42,7 @@ for f in 02_schema.sql 03_functions_triggers.sql 04_views.sql 05_grants.sql 10_r
 done
 echo "== 20_test_data.sql (app_admin, as Flyway loads it with the demo profile)"; as_admin -f 20_test_data.sql > /dev/null
 echo "== 21_test_data_checks.sql (app_admin, examples of the check catalog)"; as_admin -f 21_test_data_checks.sql > /dev/null
+echo "== 22_test_data_requests.sql (app_admin, request times of the demo projects)"; as_admin -f 22_test_data_requests.sql > /dev/null
 echo "== 90 constraint checks (app_admin)";  as_admin -f 90_check_constraints.sql 2>&1 | grep -E 'ok |ERROR' | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  //'
 echo "== 91 read-only role checks (qopt_report)"; as_report -f 91_check_read_role.sql 2>&1 | grep -E 'ok |ERROR' | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  //'
 echo "== 92 superuser and default privilege checks (app_admin)"; as_admin -f 92_check_admin_and_superuser.sql 2>&1 | grep -E 'ok |ERROR' | sed 's/^psql:[^:]*:[0-9]*: NOTICE:  //'

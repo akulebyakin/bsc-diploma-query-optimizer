@@ -82,7 +82,7 @@ flowchart LR
 | No secrets in images or commits, no default passwords | section 1; run-time variables only; proxy CA as a BuildKit secret mount | yes |
 | Layers ordered by change frequency | runtime: Spring Boot layers, `application` last; web: `package*.json` and `npm ci` before the sources | partly: the Java build stage copies the whole context before Maven (section 6) |
 | Settings through `ENV`, nothing hardcoded | `env-vars.md` | yes |
-| Volumes for persistent data | `qopt-metadata`, `kafka-data`, five observability volumes | yes; no upload volume (no file upload exists; database copies come from a read-only host folder) |
+| Volumes for persistent data | `qopt-metadata`, `kafka-data`, `snapshot-uploads` (ADR 0078), five observability volumes | yes |
 | `EXPOSE` | 8080 and 8081 (Java), 8080 (web) | yes |
 | Size below 1 GB (backend), 500 MB (frontend) | 356-549 MB; 42.3 MB | yes |
 | Multi-stage, no package cache, no build tools | both Dockerfiles; `apk upgrade --no-cache`; Maven and npm caches as BuildKit cache mounts; JRE and nginx only | yes |

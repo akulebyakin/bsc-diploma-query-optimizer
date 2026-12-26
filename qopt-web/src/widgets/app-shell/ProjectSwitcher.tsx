@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
-import { ConnectionBadge, useProjects } from '@/entities/project';
+import { Link, NavLink, useLocation } from 'react-router';
+import { CONNECTION, ConnectionBadge, useProjects } from '@/entities/project';
 import { paths } from '@/shared/config/routes';
 import { useEscape } from '@/shared/lib/use-escape';
 import { Icon } from '@/shared/ui';
@@ -39,21 +39,32 @@ export function ProjectSwitcher({ projectId }: { projectId: number | null }) {
 
   return (
     <div ref={root} className={styles.switcher} data-tour="project">
-      <button
-        ref={button}
-        type="button"
-        className={styles.trigger}
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className={styles.text}>
-          <small>Project</small>
-          <span className={styles.name}>{current?.name ?? 'Choose a project'}</span>
-          {current ? <ConnectionBadge state={current.connection} className={styles.status} /> : null}
-        </span>
-        <Icon name="chevron-down" />
-      </button>
+      <div className={styles.box}>
+        <button
+          ref={button}
+          type="button"
+          className={styles.trigger}
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className={styles.text}>
+            <small>Project</small>
+            <span className={styles.name}>{current?.name ?? 'Choose a project'}</span>
+          </span>
+          <Icon name="chevron-down" />
+        </button>
+        {current ? (
+          <NavLink
+            to={paths.live(current.id)}
+            className={styles.live}
+            title="Live page"
+            aria-label={`${CONNECTION[current.connection].label}, open the Live page`}
+          >
+            <ConnectionBadge state={current.connection} />
+          </NavLink>
+        ) : null}
+      </div>
       {open ? (
         <div id={listId} className={styles.menu}>
           {(projects?.length ?? 0) > 4 ? (

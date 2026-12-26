@@ -63,6 +63,9 @@ public abstract class AbstractApiIT {
         registry.add("qopt.security.bootstrap.username", () -> AdminBootstrapSettings.USERNAME);
         registry.add("qopt.security.bootstrap.password", () -> AdminBootstrapSettings.PASSWORD);
         registry.add("qopt.snapshots.dir", SnapshotFolder::path);
+        registry.add("qopt.snapshots.host-dir", () -> "/srv/qopt/snapshots");
+        registry.add("qopt.snapshots.upload-dir", SnapshotFolder::uploadPath);
+        registry.add("qopt.snapshots.min-free-space", () -> "1MB");
     }
 
     /** First-administrator settings of the test context (used only when no active administrator exists). */

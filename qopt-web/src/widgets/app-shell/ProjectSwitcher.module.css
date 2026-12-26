@@ -3,16 +3,25 @@
   width: 100%;
 }
 
+.box {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+}
+
 .trigger {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: var(--size-target-min);
   display: flex;
   align-items: center;
   gap: var(--spacing-8);
   padding: var(--spacing-4) var(--spacing-8);
-  border: 1px solid var(--color-border-control);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-bg-surface);
+  background: transparent;
   text-align: left;
   cursor: pointer;
 }
@@ -34,6 +43,44 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The connection state opens the Live page (ADR 0076): under the name in the sidebar, beside it in the top bar. */
+.live {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: max(1.75rem, var(--size-target-min));
+  padding: 0 var(--spacing-8);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+
+.live:hover {
+  background: var(--color-bg-subtle);
+}
+
+.live:global(.active) {
+  background: var(--color-nav-active-bg);
+}
+
+@container nav (width > 0) {
+  .box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (--watch) {
+  .live {
+    min-width: var(--size-target-min);
+    justify-content: center;
+    padding: 0;
+  }
+
+  .live > span {
+    font-size: 0;
+  }
 }
 
 .menu {
@@ -77,10 +124,6 @@
   text-decoration: none;
 }
 
-.status {
-  margin-top: 2px;
-}
-
 .itemName {
   flex: 1;
   min-width: 0;
@@ -118,7 +161,17 @@
 
   .trigger {
     justify-content: center;
-    width: max(2.5rem, var(--size-target-min));
     padding: var(--spacing-4);
+  }
+
+  /* Only the dot is left of the state; its word stays the accessible name. */
+  .live {
+    justify-content: center;
+    min-height: max(1.5rem, var(--size-target-min));
+    padding: 0;
+  }
+
+  .live > span {
+    font-size: 0;
   }
 }

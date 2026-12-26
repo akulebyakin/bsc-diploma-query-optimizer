@@ -1,11 +1,13 @@
 package io.github.akulebyakin.qopt.collector;
 
+import java.util.List;
 import java.util.Map;
 
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 
 /**
@@ -38,8 +40,38 @@ public final class JsonWriter {
             first = false;
             statement(sb, e);
         }
-        sb.append("]}");
-        return sb.toString();
+        sb.append("],");
+        field(sb, "source");
+        string(sb, batch.source().name()).append(',');
+        field(sb, "requests");
+        requests(sb, batch.requests());
+        return sb.append('}').toString();
+    }
+
+    private static void requests(StringBuilder sb, List<RequestEvent> requests) {
+        if (requests == null) {
+            sb.append("null");
+            return;
+        }
+        sb.append('[');
+        boolean first = true;
+        for (RequestEvent r : requests) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            sb.append('{');
+            field(sb, "requestId");
+            string(sb, r.requestId()).append(',');
+            field(sb, "endpoint");
+            string(sb, r.endpoint()).append(',');
+            field(sb, "startedAtEpochMillis").append(r.startedAtEpochMillis()).append(',');
+            field(sb, "durationNanos").append(r.durationNanos()).append(',');
+            field(sb, "databaseNanos").append(r.databaseNanos()).append(',');
+            field(sb, "statements").append(r.statements());
+            sb.append('}');
+        }
+        sb.append(']');
     }
 
     /** The mapping report (ADR 0064); same rules as a batch: record component names, nulls written as null. */

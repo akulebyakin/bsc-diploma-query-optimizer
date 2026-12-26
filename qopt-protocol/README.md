@@ -9,6 +9,7 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
 - Responses: `202` accepted; `400` malformed, unknown field or unknown `protocolVersion`, or over a platform limit; `401` missing or invalid token (nothing stored); `415` content type other than `application/json`.
 - The collector never retries in a way that blocks the application; a failed batch is dropped and counted (NFR6).
 - `droppedEvents`: events dropped since the previous batch: queue overflow or failed send; requests not sampled are not counted.
+- `requests` and `source` are optional (ADR 0076): finished requests with their times, and `APPLICATION` or `TESTS`. An ingest service older than them answers `400`.
 
 ## Privacy (US1.4, NFR4)
 `sql` has inline literals replaced by `?`. Bind values are never sent; each parameter is described only by `ParamShape`. Adding a field that carries a value requires a new ADR.
@@ -37,6 +38,11 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
       "batchSize": 1,
       "success": true
     }
+  ],
+  "source": "APPLICATION",
+  "requests": [
+    { "requestId": "6f1c2a", "endpoint": "GET /owners", "startedAtEpochMillis": 1793567999100,
+      "durationNanos": 41200000, "databaseNanos": 35600000, "statements": 21 }
   ]
 }
 ```

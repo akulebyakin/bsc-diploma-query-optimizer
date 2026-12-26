@@ -39,8 +39,8 @@ public enum Action {
      */
     MANAGE_PROJECT(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA,
             PlatformRole.ADMINISTRATOR)),
-    /** "Add database copy" ({@code addSnapshot}). */
-    ADD_SNAPSHOT(roles(PlatformRole.DBA)),
+    /** Upload, add and delete a database copy ({@code addSnapshot}, {@code createSnapshotUpload}, ...; ADR 0078). */
+    ADD_SNAPSHOT(roles(PlatformRole.DBA, PlatformRole.ADMINISTRATOR)),
     /** "Register project" ({@code registerProject}): the caller becomes the owner (ADR 0073). */
     REGISTER_PROJECT(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA,
             PlatformRole.ADMINISTRATOR)),

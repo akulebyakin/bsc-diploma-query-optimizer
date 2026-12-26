@@ -9,6 +9,7 @@ import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { db } from './db';
 import { handlers } from './handlers';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -90,6 +91,7 @@ interface Case {
   /** Concrete path under /api/v1. */
   path: string;
   as?: 'developer' | 'tech.lead' | 'dba' | 'admin' | null;
+  /** An object goes as JSON, a string as the bytes of a file. */
   body?: unknown;
   status: number;
   /** Requests to send first (e.g. polls), whose answers are validated too; same operation unless named. */
@@ -201,6 +203,14 @@ const cases: Case[] = [
   { operationId: 'removeMember', path: '/projects/1/members/1', as: 'developer', status: 403 },
   { operationId: 'getLiveIngest', path: '/projects/1/live', as: 'developer', status: 200 },
   { operationId: 'getLiveIngest', path: '/projects/99/live', as: 'developer', status: 404 },
+  { operationId: 'getEndpointAnalytics', path: '/projects/1/live/analytics', as: 'developer', status: 200 },
+  {
+    operationId: 'getEndpointAnalytics',
+    path: '/projects/2/live/analytics?period=24h&source=TESTS',
+    as: 'developer',
+    status: 200,
+  },
+  { operationId: 'getEndpointAnalytics', path: '/projects/99/live/analytics', as: 'developer', status: 404 },
   { operationId: 'streamLiveIngest', path: '/projects/1/live/stream', as: 'developer', status: 200 },
   { operationId: 'streamLiveIngest', path: '/projects/99/live/stream', as: 'developer', status: 404 },
   { operationId: 'createAccessKey', path: '/projects/1/access-key', as: 'tech.lead', status: 403 },
@@ -458,6 +468,77 @@ const cases: Case[] = [
     body: { fileName: 'copy.sql' },
     status: 422,
   },
+  { operationId: 'listSnapshots', path: '/projects/1/snapshots', as: 'admin', status: 200 },
+  { operationId: 'deleteSnapshot', path: '/projects/1/snapshots/1', as: 'admin', status: 204 },
+  { operationId: 'deleteSnapshot', path: '/projects/1/snapshots/1', as: 'developer', status: 403 },
+  { operationId: 'deleteSnapshot', path: '/projects/1/snapshots/99', as: 'dba', status: 404 },
+  {
+    operationId: 'createSnapshotUpload',
+    path: '/projects/2/snapshot-uploads',
+    as: 'admin',
+    body: { fileName: 'visits.dump', sizeBytes: 5, lastModified: 0 },
+    status: 200,
+  },
+  {
+    operationId: 'createSnapshotUpload',
+    path: '/projects/2/snapshot-uploads',
+    as: 'dba',
+    body: { fileName: 'visits.dump', sizeBytes: 3 * 1024 ** 3, lastModified: 0 },
+    status: 422,
+  },
+  {
+    operationId: 'uploadSnapshotPart',
+    path: '/projects/2/snapshot-uploads/{uploadId}?offset=1',
+    as: 'dba',
+    body: 'PGDMP',
+    status: 409,
+    before: [
+      {
+        operationId: 'createSnapshotUpload',
+        path: '/projects/2/snapshot-uploads',
+        as: 'dba',
+        body: { fileName: 'visits.dump', sizeBytes: 5, lastModified: 0 },
+        status: 200,
+      },
+    ],
+  },
+  {
+    operationId: 'completeSnapshotUpload',
+    path: '/projects/2/snapshot-uploads/{uploadId}/complete',
+    as: 'dba',
+    status: 201,
+    before: [
+      {
+        operationId: 'createSnapshotUpload',
+        path: '/projects/2/snapshot-uploads',
+        as: 'dba',
+        body: { fileName: 'visits.dump', sizeBytes: 5, lastModified: 0 },
+        status: 200,
+      },
+      {
+        operationId: 'uploadSnapshotPart',
+        path: '/projects/2/snapshot-uploads/{uploadId}?offset=0',
+        body: 'PGDMP',
+        status: 200,
+      },
+    ],
+  },
+  {
+    operationId: 'cancelSnapshotUpload',
+    path: '/projects/2/snapshot-uploads/{uploadId}',
+    as: 'dba',
+    status: 204,
+    before: [
+      {
+        operationId: 'createSnapshotUpload',
+        path: '/projects/2/snapshot-uploads',
+        as: 'dba',
+        body: { fileName: 'visits.dump', sizeBytes: 5, lastModified: 0 },
+        status: 200,
+      },
+    ],
+  },
+  { operationId: 'cancelSnapshotUpload', path: '/projects/2/snapshot-uploads/none', as: 'dba', status: 404 },
   // users
   { operationId: 'listUsers', path: '/users', as: 'admin', status: 200 },
   { operationId: 'listUsers', path: '/users', as: 'developer', status: 403 },
@@ -685,10 +766,16 @@ async function send(operationId: string, c: Omit<Case, 'operationId' | 'before'>
   if (!target) throw new Error(`Operation ${operationId} is not in the contract`);
   if (c.as === null) sessionStorage.removeItem('qopt.mock.session');
   else if (c.as) sessionStorage.setItem('qopt.mock.session', String(users[c.as]));
-  const response = await fetch(`${location.origin}/api/v1${c.path}`, {
+  // the id of the upload that an earlier step started
+  const path = c.path.replace('{uploadId}', db.uploads[0]?.id ?? '');
+  const binary = typeof c.body === 'string';
+  const response = await fetch(`${location.origin}/api/v1${path}`, {
     method: target.method.toUpperCase(),
-    headers: c.body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: c.body === undefined ? null : JSON.stringify(c.body),
+    headers:
+      c.body === undefined
+        ? {}
+        : { 'Content-Type': binary ? 'application/octet-stream' : 'application/json' },
+    body: c.body === undefined ? null : binary ? (c.body as string) : JSON.stringify(c.body),
   });
   expect(response.status, `${operationId} ${c.path}`).toBe(c.status);
   const documented = documentedResponse(target.op, response.status);

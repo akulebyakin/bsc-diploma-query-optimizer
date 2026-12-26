@@ -61,6 +61,10 @@ export const routes: RouteObject[] = [
             ],
           },
           {
+            path: 'live',
+            lazy: () => import('@/pages/live').then((m) => ({ Component: m.LivePage })),
+          },
+          {
             path: 'suggestions',
             lazy: () => import('@/pages/suggestions').then((m) => ({ Component: m.SuggestionsPage })),
           },

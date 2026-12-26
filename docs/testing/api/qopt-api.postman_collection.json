@@ -425,7 +425,7 @@
     },
     {
       "name": "Snapshots",
-      "description": "Database copy registration (addSnapshot as DBA; V-16, ERR-14)",
+      "description": "Database copies: server folder (addSnapshot as DBA; V-16, ERR-14) and upload (ADR 0078)",
       "item": [
         {
           "name": "Register the database copy",
@@ -561,6 +561,150 @@
                   "pm.test('415 media type: status 415', () => pm.response.to.have.status(415));",
                   "pm.test('415 media type: application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
                   "pm.test('415 media type: code UNSUPPORTED_MEDIA_TYPE', () => pm.expect(pm.response.json().code).to.eql('UNSUPPORTED_MEDIA_TYPE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload over the limit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/snapshot-uploads",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fileName\": \"large.dump\", \"sizeBytes\": 1099511627776, \"lastModified\": 0}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 too large: status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('422 too large: application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test('422 too large: code SNAPSHOT_TOO_LARGE', () => pm.expect(pm.response.json().code).to.eql('SNAPSHOT_TOO_LARGE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start an upload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/snapshot-uploads",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fileName\": \"small.dump\", \"sizeBytes\": 100, \"lastModified\": 0}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('upload: status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('upload: starts at byte 0', () => pm.expect(pm.response.json().offset).to.eql(0));",
+                  "pm.collectionVariables.set('uploadId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Finish an upload without its bytes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/snapshot-uploads/{{uploadId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 bytes missing: status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('409 bytes missing: application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test('409 bytes missing: code SNAPSHOT_UPLOAD_OFFSET', () => pm.expect(pm.response.json().code).to.eql('SNAPSHOT_UPLOAD_OFFSET'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel the upload",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/snapshot-uploads/{{uploadId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cancel: status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete an unknown copy",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/projects/{{projectId}}/snapshots/999999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 copy: status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('404 copy: application/problem+json', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+                  "pm.test('404 copy: code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
                 ]
               }
             }

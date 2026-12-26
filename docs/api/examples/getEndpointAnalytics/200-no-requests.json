@@ -1,0 +1,15 @@
+{
+  "summary" : "Nothing received yet",
+  "value" : {
+    "startAt" : "2026-12-25T00:00:00Z",
+    "endAt" : "2026-12-26T00:04:32.401762269Z",
+    "firstRequestAt" : null,
+    "requests" : 0,
+    "measuredRequests" : 0,
+    "meanResponseMs" : null,
+    "meanDatabaseMs" : null,
+    "stepSeconds" : 7200,
+    "series" : [ ],
+    "endpoints" : [ ]
+  }
+}

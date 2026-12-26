@@ -1,4 +1,4 @@
-package io.github.akulebyakin.qopt.api.problem.web;
+package io.github.akulebyakin.qopt.api;
 
 import java.util.List;
 import java.util.Map;
@@ -13,13 +13,13 @@ import io.github.akulebyakin.qopt.commons.error.ErrorCode;
  * than with {@code @Pattern}, so that the generated document shows the contract's enum and not a pattern; a wrong value
  * gives 422 {@code VALIDATION_FAILED} with {@code FORMAT}, like a wrong enum value.
  */
-final class QueryValues {
+public final class QueryValues {
 
     private QueryValues() {
     }
 
     /** The value if it is one of the allowed ones, otherwise a 422 for the parameter. */
-    static String oneOf(String parameter, String value, List<String> allowed) {
+    public static String oneOf(String parameter, String value, List<String> allowed) {
         if (!allowed.contains(value)) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, null, Map.of(ProblemFactory.FIELD_ERRORS,
                     List.of(new ProblemFactory.FieldErrorItem(parameter, FieldErrorCode.FORMAT))));
@@ -28,7 +28,7 @@ final class QueryValues {
     }
 
     /** Null for an empty or blank text (an empty filter field means "all"). */
-    static String blankToNull(String value) {
+    public static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
 }

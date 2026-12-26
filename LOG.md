@@ -2290,9 +2290,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `scripts/local/qopt-local.sh mcp` (local agent key + `claude mcp add` command). ADR 0080. Fixes #388.
 - Files: `qopt-api/.../agent/service/{AgentConfiguration,McpServer,tool/GetReportTool}.java`, `AgentMcpIT`,
   `scripts/local/qopt-local.sh`, `docs/agents/README.md`, `docs/run-locally.md`, `docs/decisions/0080-*.md`.
-- Next: owner tries it on the work project; report fixes of #366-#387 flow into the tool.
+- Next: owner tries it; report fixes of #366-#387 flow into the tool.
 
-## 2026-12-25 - coding role (findings of the system test on a private service)
+## 2026-12-25 - coding role (findings of the system test)
 - Done: 22 defects of the owner's system test recorded (#366-#387, DEF-27 to DEF-48) and fixed (#390). ADR 0074: verdict from
   the interval against the neutral zone, unknown share, evidence of mapping checks, replay on the version of the copy,
   time of one request, first administrator with all roles. Migration V32.
@@ -2300,7 +2300,7 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   on repeat 20/20 (19/20 before).
 - Known: cause of one failed first sign-in not found; lazy loads outside a transaction not listed.
 - Files: `qopt-{worker,verdict,replay,api,migrate,web}`, `docs/decisions/0074-*.md`, `docs/testing/qa/06-defect-log.md`.
-- Next: repeat the test on the private service; rerun Experiment 1.
+- Next: repeat the system test; rerun Experiment 1.
 
 ## 2026-12-25 - analysis role (third run of Experiment 1)
 - Done: Experiment 1 repeated on commit `0bf2607` after ADR 0074; protocol committed before the run. Precision 0.833
@@ -2315,6 +2315,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/features/ask-assistant/`, `qopt-web/src/shared/ui/Dialog.*`, `docs/decisions/0083-ask-ai-beside-a-description.md`.
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
+
+## 2026-12-25 - implementation role (upload of database copies)
+- Done: SCR-12 rebuilt from the approved mockup: upload in 8 MB parts up to 2 GB, continues after a break, server folder
+  with its real path, delete; administrators may add a copy too. ADR 0078, migration V37, volume `snapshot-uploads`,
+  five new API operations, mockup and comparison in `docs/ux/mockups/database-copies/`.
+- Decided: a deleted copy keeps its row, so results stay; a file of the server folder is never erased by the platform.
+- Known: uploads need the new compose file in production, not only new images; until then the page says "Upload is not
+  available on this server yet." (I-20).
+- Next: common release with the other four works of 2026-12-25; check on the site.
 
 ## 2026-12-25 - coding role (catalogue of problem types)
 - Done: page "Problem types" (SCR-18, ADR 0084) with everything the platform can find, open to guests; `GET /problem-types`
@@ -2333,3 +2342,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/api/`, `docs/ux/mockups/problem-card/`, `docs/decisions/0081-*.md`.
 - Next: Figma frames of SCR-05 and SCR-06, PDF of the specification.
 - Open questions: none.
+
+## 2026-12-25 - coding role (Live page: response times per endpoint)
+- Done: page Live (SCR-15) as in the approved mockup: average response and its database share, slowest and fastest
+  endpoint, all endpoints for 5 minutes to all time, application or tests, links to problems and suggestions. The
+  collector measures each request; hourly totals keep "all time" fast. ADR 0076, migration V34, `getEndpointAnalytics`.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/mockups/live-page/`.
+- Next: deploy the platform first, then the applications with the new collector.

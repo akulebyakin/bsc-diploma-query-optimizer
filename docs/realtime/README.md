@@ -2,11 +2,11 @@
 
 Material for the EHU criterion "Real-time analytics".
 
-**Claim.** When a monitored application sends a batch of executed SQL statements, the project's Connection page
-shows the new counts, rates and the statement execution time per endpoint (mean and p95) without a reload.
+**Claim.** When a monitored application sends a batch of executed SQL statements, the project's Live page
+shows the current request rate and the new response times per endpoint (mean and p95) without a reload.
 
-**See it in one minute.** Sign in at https://qopt.kulebiakin.com, choose the project `live-demo`, open
-**Project settings > Connection**. The card "Live ingest" changes about every 10 seconds. The batches of this
+**See it in one minute.** Sign in at https://qopt.kulebiakin.com, choose the project `live-demo`, click the
+connection state under its name. The Live page changes about every 10 seconds. The batches of this
 project are synthetic ([section 7](#7-live-demonstration-in-production)).
 
 | Status on 2026-12-08 | |
@@ -14,8 +14,8 @@ project are synthetic ([section 7](#7-live-demonstration-in-production)).
 | Code | on `main` (pull requests 262 and 276), deployed at `https://qopt.kulebiakin.com` |
 | Checked in production | signed in: stream `200`, card and table change without a reload (section 7); without a sign-in: `401` |
 | Latency | local stack: median 26 ms, p95 40 ms, n = 250 ([section 5](#5-latency)). Production: server side only, 14 events |
-| Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), status **proposed** |
-| Not done | delay to the browser in production; two `qopt-api` replicas; a chart over time; a monitored application with real statements in production |
+| Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), status **proposed**; page and response times: [ADR 0076](../decisions/0076-response-times-per-endpoint-on-the-live-page.md) |
+| Not done | delay to the browser in production; two `qopt-api` replicas; a monitored application with real statements in production |
 
 ## 1. Criterion map: where and how to verify
 `live/` is `qopt-api/src/main/java/io/github/akulebyakin/qopt/api/live/`; the tests `LiveIngestApiIT` and
@@ -31,26 +31,30 @@ project are synthetic ([section 7](#7-live-demonstration-in-production)).
 | Backend: events processed as they arrive | `live/service/LiveIngestListener`, `LiveIngestService`, `LiveWindow` | `LiveIngestApiIT`, `LiveWindowTest` |
 | Backend: endpoint with the current state | `GET /api/v1/projects/{id}/live` (`getLiveIngest`, `docs/api/openapi.yaml`) | `LiveIngestApiIT.theSnapshotCountsTheStoredBatches`, `OpenApiContractIT` |
 | Backend: processing isolated | package `live/`; own consumer group `qopt-api-live` | `LiveIngestApiIT.theLiveListenerHasItsOwnConsumerGroup` |
-| Frontend: updates without reload | `qopt-web/src/widgets/live-ingest/`, `entities/project/api/live.ts` | section 7; `npx vitest run src/widgets/live-ingest` |
-| Frontend: message when the connection is lost | `LiveIngestCard` (banner I-16/I-17 of `docs/ux/ux-specification.md`) | section 6, step 5; screenshots 3 and 4 |
+| Frontend: updates without reload | `qopt-web/src/pages/live/`, `entities/project/api/{live,analytics}.ts` | section 7; `npx vitest run src/pages/live src/entities/project` |
+| Frontend: message when the connection is lost | `LivePage` (banner I-16/I-17 of `docs/ux/ux-specification.md`) | section 6, step 5; screenshots 3 and 4 |
 | Layers, technology choice, scaling, security | section 4; ADR 0047 compares the options | read |
 | Windowed aggregates | `LiveWindow` (Redis sorted set, 1 and 5 min) | `LiveWindowTest`; rows "Last minute", "Last 5 minutes" |
-| Execution time and p95 per endpoint | `LiveIngestReads.endpointLatency`, `LiveIngest.slowestEndpoints`; table of the card | `LiveIngestApiIT.theSnapshotRanksEndpointsByTheP95OfTheirStatementTime` (1 to 20 ms: mean 10.5, p95 19.05) |
+| Execution time and p95 per endpoint | `LiveIngestReads.endpointLatency`, `LiveIngest.slowestEndpoints` (statement time); `EndpointAnalyticsService` (response time, Live page) | `LiveIngestApiIT.theSnapshotRanksEndpointsByTheP95OfTheirStatementTime` (1 to 20 ms: mean 10.5, p95 19.05); `EndpointAnalyticsIT` |
 | Low latency, several clients | `LiveFanOut` (Redis publish/subscribe) | `scripts/testing/realtime/measure.sh`, 5 parallel streams (section 5). Two replicas: **not tested** |
-| Fault tolerance: reconnect, errors | `useLiveIngest`: backoff 1 s to 30 s with jitter, fallback poll every 5 s | section 6, step 5; `LiveIngestCard.test.tsx` |
+| Fault tolerance: reconnect, errors | `useLiveIngest`: backoff 1 s to 30 s with jitter, fallback poll every 5 s | section 6, step 5; `live.test.ts` |
 | Authentication and authorization | `@Allowed(VIEW)` on both operations, `SecurityConfig` | `LiveIngestApiIT.theStreamNeedsASignIn`, `anUnknownProjectHasNoStream`, `ProjectAndUserRoleMatrixIT` |
 | Masking of sensitive data | collector `SqlNormalizer`; the payload has counts, times and route templates only | `LiveIngestApiIT.aStoredBatchReachesTheOpenStream` checks the stream body |
 | Proxy does not buffer | Traefik router `qopt-api-live` with `flushinterval: -1` | the first `snapshot` arrives at once |
 | Latency measured | `scripts/testing/realtime/`, `results/2026-12-03T162437Z/` | section 5 |
 
 ## 2. What is live and what is not
-**Live**, per project, on the Connection page:
+**Live**, per project, on the Live page:
+- requests per second over the last minute and the time of the last batch;
+- response times per endpoint for 5 minutes to all time, read again at most every 5 s when batches arrive (ADR 0076).
+
+**In the live payload** (`LiveIngest`) as well:
 - cumulative statements, batches and endpoints; time of the last batch;
 - batches, statements and statements per second in sliding windows of 1 and 5 minutes;
 - per endpoint over the last 5 minutes: statements, distinct requests, mean and p95 of the execution time of one
   SQL statement; the five endpoints with the highest p95.
 
-The time is the duration of a statement as the collector measured it in the application, not the response time of
+The time in `slowestEndpoints` is the duration of a statement as the collector measured it in the application, not the response time of
 the HTTP request. The percentile is `percentile_cont(0.95)`, as in the daily statistics. Statements outside an HTTP
 request have no endpoint and are not listed.
 
@@ -64,8 +68,7 @@ request have no endpoint and are not listed.
 | Trend per endpoint and day | 15 min | materialized view refreshed by the worker |
 
 **Relation to the diploma application.** The application and story US6.1 name live execution time, frequency and
-p95 per endpoint. All three are delivered, with these limits: five endpoints, one fixed window of five minutes, no
-chart of the values over time.
+p95 per endpoint. All three are delivered, for every endpoint, with a choice of period and a chart over time.
 
 ## 3. Event path, source and formats
 ```mermaid
@@ -79,7 +82,7 @@ flowchart LR
     pg -.->|"batch, totals,<br/>time per endpoint"| live
     live -->|"window 1 and 5 min"| redis[("Redis<br/>sorted set + pub/sub")]
     redis -->|"every replica"| sse["qopt-api LiveStreams<br/>SSE via Traefik"]
-    sse -->|"snapshot / batch / reconnect"| ui["SPA: Live ingest card"]
+    sse -->|"snapshot / batch / reconnect"| ui["SPA: Live page"]
     ui -.->|"stream down:<br/>GET /live every 5 s"| sse
 ```
 
@@ -97,7 +100,8 @@ flowchart LR
  "lastMinute": {"seconds": 60, "batches": 1, "statements": 40, "statementsPerSecond": 0.67},
  "lastFiveMinutes": {"seconds": 300, "batches": 3, "statements": 120, "statementsPerSecond": 0.4},
  "slowestEndpoints": [
-   {"name": "GET /owners", "statements": 100, "requests": 20, "meanDurationMs": 4.2, "p95DurationMs": 19.05}]}
+   {"name": "GET /owners", "statements": 100, "requests": 20, "meanDurationMs": 4.2, "p95DurationMs": 19.05}],
+ "requestsPerSecond": 3.2}
 ```
 
 | Stream event | When | `data` |
@@ -113,7 +117,7 @@ flowchart LR
 | Processing | `qopt-api` `live/service` | per event three reads (batch, totals, time per endpoint) and an update of the windows; idempotent per batch id |
 | Storage | PostgreSQL (source of truth); Redis sorted set (derived window) | Redis is already in the stack (ADR 0022); a lost window is re-seeded from the database |
 | Serving | `qopt-api` `live/web`; Redis publish/subscribe | SSE: one direction is enough, the session cookie works as for REST, the browser reconnects. Pub/sub so that any replica serves any stream |
-| Presentation | `qopt-web` `useLiveIngest`, `LiveIngestCard` | `EventSource`; backoff and fallback poll while the stream is down |
+| Presentation | `qopt-web` `useLiveIngest`, `useEndpointAnalytics`, `LivePage` | `EventSource`; backoff and fallback poll while the stream is down |
 
 **Scaling** (design; one replica was run). Kafka keeps the order per project; one consumer per partition is active
 in the group `qopt-api-live`. Every replica subscribes to the Redis channel, so a snapshot published once reaches
@@ -127,7 +131,6 @@ the streams on all replicas. A stream holds no thread.
 
 | Limitation | |
 |---|---|
-| Scope | five endpoints, one 5-minute window, no chart over time |
 | Cost | every event and 15 s refresh repeats the reads (not cached); **not measured** under load |
 | Streams | no limit per user |
 | Failed event | logged, not retried; the next `snapshot` (≤ 15 s) corrects a missed `batch` |
@@ -155,21 +158,21 @@ many projects, high batch rates.
 Local stack; needs JDK 25, Docker and Node.js 20.19+ (`docs/run-locally.md`). About 5 minutes.
 
 1. `docker compose up -d`; sign in at `http://localhost:8088`; register a project; copy its key and ID.
-2. Open **Project settings > Connection**. The card "Live ingest" shows "Live".
+2. Click the connection state under the project's name: the Live page says "No requests yet".
 3. Send one batch (no real data):
 
 ```bash
 curl -sS -X POST http://localhost:8088/api/v1/ingest/batches -H "Authorization: Bearer $QOPT_KEY" -H 'Content-Type: application/json' --data '{"protocolVersion":1,"appName":"demo","collectorVersion":"0.1.0","sentAtEpochMillis":0,"droppedEvents":0,"statements":[{"requestId":"r1","endpoint":"GET /owners","startedAtEpochMillis":0,"durationNanos":1000000,"sql":"select o.id from owners o where o.id=?","params":[],"location":null,"batchSize":1,"success":true}]}'
 ```
 
-4. Within about a second "Statements received" grows by 1 and the table lists `GET /owners`.
-5. `docker compose stop qopt-api`: the card shows "Live data is unavailable. Reconnecting automatically."
-   `docker compose start qopt-api`: it returns to "Live" by itself.
+4. Within a few seconds the page lists `GET /owners` with its database time (this batch has no `requests`).
+5. `docker compose stop qopt-api`: the page shows "Live data is unavailable. Reconnecting automatically."
+   `docker compose start qopt-api`: the message goes away by itself.
 6. Raw stream with a script token (ADR 0037):
    `curl -N -H "Authorization: Bearer $TOKEN" http://localhost:8088/api/v1/projects/$PROJECT_ID/live/stream`
 7. Measurement: `scripts/testing/realtime/measure.sh` (writes a new folder under `results/`).
 
-Screenshots of steps 2 to 5, local stack, 2026-12-03 (they predate the table per endpoint):
+Screenshots of steps 2 to 5, local stack, 2026-12-03, with the Live ingest card that the Live page replaced:
 
 | | |
 |---|---|

@@ -108,6 +108,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("agent_key", Access.PERSONAL),
             // V33, ADR 0073: members of a project; account ids only, no personal data
             Map.entry("project_member", Access.READ_WRITE),
+            // V34, ADR 0076: request times and their hourly totals; route patterns and times, no personal data
+            Map.entry("request_event", Access.READ_WRITE),
+            Map.entry("endpoint_hourly", Access.READ_WRITE),
             // V41, ADR 0091: fix plan of a project; account ids and counts only, no personal data
             Map.entry("fix_plan_item", Access.READ_WRITE),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
@@ -162,7 +165,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("user_role", new Rights("SELECT INSERT DELETE", NONE, NONE)),
             Map.entry("project", new Rights("SELECT INSERT UPDATE", "SELECT(id,token_sha256)",
                     "SELECT(created_at,created_by_user_id,id,name,updated_at)")),
-            Map.entry("database_snapshot", new Rights("SELECT INSERT", NONE, READ)),
+            Map.entry("database_snapshot", new Rights("SELECT INSERT UPDATE(file_deleted_at)", NONE, READ)),
             Map.entry("ingest_batch", new Rights(READ, "SELECT INSERT", READ)),
             Map.entry("mapping_report", new Rights("SELECT(project_id,received_at)", "SELECT INSERT", READ)),
             Map.entry("endpoint", new Rights(READ, "SELECT INSERT", READ)),
@@ -190,6 +193,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("fix_plan_item", new Rights(
                     "SELECT INSERT DELETE UPDATE(code_changed_at,code_changed_by_user_id)", NONE, NONE)),
             Map.entry("project_member", new Rights("SELECT INSERT DELETE", NONE, NONE)),
+            Map.entry("request_event", new Rights(READ, "SELECT INSERT UPDATE(database_ns,statement_count)", NONE)),
+            Map.entry("endpoint_hourly", new Rights(READ, "SELECT INSERT UPDATE(database_ns,duration_ns,"
+                    + "max_duration_ns,min_duration_ns,requests,statement_count)", NONE)),
             Map.entry("index_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("orm_fix_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
             Map.entry("rewrite_recommendation", new Rights(READ, NONE, "SELECT INSERT UPDATE")),
@@ -211,8 +217,9 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
 
     /** Functions and procedures each service group may execute; every other routine is denied to all three. */
     static final Map<String, Set<String>> SERVICE_ROUTINES = Map.of(
-            "svc_api", Set.of("mask_email(text)", "mask_full_name(text)", "current_platform_user_id()"),
-            "svc_ingest", Set.of(),
+            "svc_api", Set.of("mask_email(text)", "mask_full_name(text)", "current_platform_user_id()",
+                    "duration_bucket(bigint)"),
+            "svc_ingest", Set.of("duration_bucket(bigint)"),
             "svc_worker", Set.of("complete_analysis_run(bigint)", "refresh_endpoint_daily_stats()"));
 
     static final JdbcTemplate report = new JdbcTemplate(new SimpleDriverDataSource(new org.postgresql.Driver(),

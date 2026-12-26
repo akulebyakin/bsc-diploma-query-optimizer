@@ -31,7 +31,8 @@ class ProjectReadsImpl implements ProjectReads {
                    (SELECT count(*) FROM statement_event e
                      WHERE e.project_id = p.id AND e.started_at >= now() - interval '24 hours') AS queries,
                    (SELECT count(*) FROM problem pr WHERE pr.project_id = p.id AND pr.status = 'OPEN') AS open_problems,
-                   EXISTS (SELECT 1 FROM database_snapshot s WHERE s.project_id = p.id) AS has_snapshot,
+                   EXISTS (SELECT 1 FROM database_snapshot s
+                            WHERE s.project_id = p.id AND s.file_deleted_at IS NULL) AS has_snapshot,
                    coalesce(p.created_by_user_id = :user, false) AS owned,
             """ + CONTACT + """
               FROM project p

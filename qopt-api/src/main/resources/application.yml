@@ -73,8 +73,15 @@ qopt:
     # public base URL the collectors send batches to, shown in the settings of a new key (SCR-03)
     collector-url: ${QOPT_COLLECTOR_URL:}
   snapshots:
-    # folder with pg_dump -Fc files, mounted read-only (ADR 0010); empty = adding database copies is not set up
+    # folder with pg_dump -Fc files an operator puts there, mounted read-only (ADR 0010); empty = none
     dir: ${QOPT_SNAPSHOT_DIR:}
+    # the same folder on the host, shown on the page "Database copies"
+    host-dir: ${QOPT_SNAPSHOT_HOST_DIR:}
+    # writable folder for files uploaded through the web interface (ADR 0078); empty = uploads are off
+    upload-dir: ${QOPT_SNAPSHOT_UPLOAD_DIR:}
+    max-upload-size: ${QOPT_SNAPSHOT_MAX_UPLOAD_SIZE:2GB}
+    # disk space an upload must leave free
+    min-free-space: ${QOPT_SNAPSHOT_MIN_FREE_SPACE:5GB}
   security:
     sign-in-page: /sign-in                    # refusals go to /sign-in?error=<code>
     after-sign-in: /

@@ -30,6 +30,8 @@ import type {
   StartVerificationRequest,
   CreateScenarioRequest,
   ScenarioVersion,
+  Snapshot,
+  SnapshotUpload,
   Suggestion,
   TopQuery,
   SuggestionSummary,
@@ -52,6 +54,7 @@ import {
   type MockUser,
   type MockVerification,
 } from './data';
+import { analyticsOf, isPeriod, isSource } from './analytics';
 import problemTypes from './problem-types.json';
 import { db, nextId, SESSION_KEY } from './db';
 
@@ -149,6 +152,28 @@ function requireUser(...roles: Role[]): Guard {
     return { error: problem(403, { code: 'FORBIDDEN' }) };
   return { user };
 }
+
+// Database copies (ADR 0078): the limits of the API and the dumps an operator put into the server folder.
+const MAX_UPLOAD_BYTES = 2 * 1024 ** 3;
+const PART_BYTES = 8 * 1024 ** 2;
+const serverFolderFiles = [
+  { fileName: 'visits-copy.dump', sizeBytes: 412_000_000 },
+  { fileName: 'petclinic-copy.dump', sizeBytes: 858_993_459 },
+];
+
+function addSnapshot(projectId: number, snapshot: Snapshot) {
+  db.snapshots[projectId] = [snapshot, ...(db.snapshots[projectId] ?? [])];
+  const project = db.projects.find((p) => p.id === projectId);
+  if (project) project.hasSnapshot = true;
+}
+
+const uploadBody = ({ id, fileName, sizeBytes, offset, partBytes }: SnapshotUpload): SnapshotUpload => ({
+  id,
+  fileName,
+  sizeBytes,
+  offset,
+  partBytes,
+});
 
 /**
  * Optional `page` and `size` of the growing lists (ADR 0021): page from 0, size 1 to 200, default 50. Answers the
@@ -738,6 +763,18 @@ export const handlers = [
     const p = openProject(g.user, params.projectId);
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     return HttpResponse.json(liveIngestOf(p));
+  }),
+  http.get(api('/projects/:projectId/live/analytics'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const period = query.get('period') ?? 'all';
+    const source = query.get('source') ?? 'ALL';
+    if (!isPeriod(period) || !isSource(source)) return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(analyticsOf(p, period, source, query.get('endpoint')));
   }),
   // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {
@@ -1354,20 +1391,23 @@ export const handlers = [
     if (g.error) return g.error;
     if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
     const items = db.snapshots[Number(params.projectId)] ?? [];
-    // Files not added yet; the API sends them only to a user who may add one.
-    const folder = ['petclinic-copy.dump', 'visits-copy.dump'].filter(
-      (name) => !items.some((s) => s.fileName === name),
-    );
-    const files = g.user.roles.includes('DBA') ? folder : [];
+    // Files not added yet; the API tells how to add a copy only to a user who may add one.
+    const files = g.user.roles.some((r) => r === 'DBA' || r === 'ADMINISTRATOR')
+      ? serverFolderFiles.filter((f) => !items.some((s) => s.fileName === f.fileName))
+      : undefined;
     return HttpResponse.json({
       items,
       folderConfigured: true,
-      files,
+      files: files?.map((f) => f.fileName) ?? [],
+      ...(files && {
+        folder: { path: '/srv/qopt/snapshots', files },
+        upload: { maxBytes: MAX_UPLOAD_BYTES, partBytes: PART_BYTES },
+      }),
     });
   }),
   http.post(api('/projects/:projectId/snapshots'), async ({ params, request }) => {
     await latency();
-    const g = requireUser('DBA');
+    const g = requireUser('DBA', 'ADMINISTRATOR');
     if (g.error) return g.error;
     const projectId = Number(params.projectId);
     if (!openProject(g.user, projectId)) return problem(404, { code: 'NOT_FOUND' });
@@ -1388,11 +1428,92 @@ export const handlers = [
       sizeBytes: 412_000_000,
       registeredAt: new Date().toISOString(),
       registeredBy: g.user.displayName,
+      uploaded: false,
     };
-    db.snapshots[projectId] = [...list, snapshot];
-    const p = openProject(g.user, projectId);
-    if (p) p.hasSnapshot = true;
+    addSnapshot(projectId, snapshot);
     return HttpResponse.json(snapshot, { status: 201 });
+  }),
+  http.delete(api('/projects/:projectId/snapshots/:snapshotId'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    const project = openProject(g.user, projectId);
+    const list = db.snapshots[projectId] ?? [];
+    if (!project || !list.some((s) => s.id === Number(params.snapshotId)))
+      return problem(404, { code: 'NOT_FOUND' });
+    db.snapshots[projectId] = list.filter((s) => s.id !== Number(params.snapshotId));
+    project.hasSnapshot = db.snapshots[projectId].length > 0;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(api('/projects/:projectId/snapshot-uploads'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    if (!openProject(g.user, projectId)) return problem(404, { code: 'NOT_FOUND' });
+    const { fileName, sizeBytes } = (await request.json()) as Pick<SnapshotUpload, 'fileName' | 'sizeBytes'>;
+    if (sizeBytes > MAX_UPLOAD_BYTES)
+      return problem(422, { code: 'SNAPSHOT_TOO_LARGE', maxBytes: MAX_UPLOAD_BYTES });
+    const same = db.uploads.find(
+      (u) => u.projectId === projectId && u.fileName === fileName && u.sizeBytes === sizeBytes,
+    );
+    const upload = same ?? {
+      id: crypto.randomUUID(),
+      projectId,
+      fileName,
+      sizeBytes,
+      offset: 0,
+      partBytes: PART_BYTES,
+    };
+    if (!same) db.uploads.push(upload);
+    return HttpResponse.json(uploadBody(upload));
+  }),
+  http.put(api('/projects/:projectId/snapshot-uploads/:uploadId'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const upload = db.uploads.find((u) => u.id === params.uploadId);
+    if (!upload) return problem(404, { code: 'NOT_FOUND' });
+    if (Number(new URL(request.url).searchParams.get('offset')) !== upload.offset)
+      return problem(409, { code: 'SNAPSHOT_UPLOAD_OFFSET', offset: upload.offset });
+    const part = await request.arrayBuffer();
+    if (upload.offset === 0 && new TextDecoder().decode(part.slice(0, 5)) !== 'PGDMP') {
+      db.uploads = db.uploads.filter((u) => u !== upload);
+      return problem(422, { code: 'SNAPSHOT_FORMAT' });
+    }
+    upload.offset += part.byteLength;
+    return HttpResponse.json(uploadBody(upload));
+  }),
+  http.post(api('/projects/:projectId/snapshot-uploads/:uploadId/complete'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    const projectId = Number(params.projectId);
+    const upload = db.uploads.find((u) => u.id === params.uploadId);
+    if (!upload) return problem(404, { code: 'NOT_FOUND' });
+    if (upload.offset !== upload.sizeBytes)
+      return problem(409, { code: 'SNAPSHOT_UPLOAD_OFFSET', offset: upload.offset });
+    db.uploads = db.uploads.filter((u) => u !== upload);
+    const snapshot = {
+      id: nextId(),
+      fileName: upload.fileName,
+      serverVersion: '18.0',
+      sizeBytes: upload.sizeBytes,
+      registeredAt: new Date().toISOString(),
+      registeredBy: g.user.displayName,
+      uploaded: true,
+    };
+    addSnapshot(projectId, snapshot);
+    return HttpResponse.json(snapshot, { status: 201 });
+  }),
+  http.delete(api('/projects/:projectId/snapshot-uploads/:uploadId'), async ({ params }) => {
+    await latency();
+    const g = requireUser('DBA', 'ADMINISTRATOR');
+    if (g.error) return g.error;
+    if (!db.uploads.some((u) => u.id === params.uploadId)) return problem(404, { code: 'NOT_FOUND' });
+    db.uploads = db.uploads.filter((u) => u.id !== params.uploadId);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // ---- users ----
@@ -1543,7 +1664,7 @@ export const handlers = [
 
 /**
  * Live telemetry of a mock project. The demo receives no batches, so the windows are empty; the totals are the
- * project's figures, one batch per 100 statements (the collector's default batch size is larger; any split will do).
+ * project's figures, one batch per 63 statements (any split will do).
  */
 function liveIngestOf(p: (typeof db.projects)[number]): LiveIngest {
   const window = (seconds: number) => ({ seconds, batches: 0, statements: 0, statementsPerSecond: 0 });
@@ -1551,12 +1672,13 @@ function liveIngestOf(p: (typeof db.projects)[number]): LiveIngest {
     projectId: p.id,
     generatedAt: new Date().toISOString(),
     totalStatements: p.queries,
-    totalBatches: Math.ceil(p.queries / 100),
+    totalBatches: Math.ceil(p.queries / 63),
     endpoints: p.endpoints,
-    lastReceivedAt: p.firstQueryAt,
+    lastReceivedAt: connectionOf(p).lastDataAt ?? null,
     lastBatchId: null,
     lastMinute: window(60),
     lastFiveMinutes: window(300),
     slowestEndpoints: [],
+    requestsPerSecond: p.streaming ? 3.2 : 0,
   };
 }

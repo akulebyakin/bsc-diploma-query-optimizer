@@ -10,6 +10,7 @@ const pages = [
   },
   { name: 'Verification result', path: '/projects/1/verifications/301', ready: 'Load visits in batches' },
   { name: 'Connection', path: '/projects/1/settings/connection', ready: 'Project settings' },
+  { name: 'Live with an open endpoint', path: '/projects/1/live?endpoint=GET+%2Fowners', ready: 'Live' },
   { name: 'Suggestions', path: '/projects/1/suggestions', ready: 'Suggestions' },
 ];
 

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One batch of collected statements sent by the collector.
+ * One batch of collected statements and requests sent by the collector.
  *
  * @param protocolVersion {@link Protocol#VERSION} of the sender
  * @param appName         name of the target application ({@code spring.application.name} or configured)
@@ -13,6 +13,9 @@ import java.util.Objects;
  * @param droppedEvents   events dropped since the previous batch: queue overflow or failed send; requests not sampled
  *                        are not counted
  * @param statements      collected statements, in execution order within each request
+ * @param source          what the application was running for; {@link TrafficSource#APPLICATION} if the sender does
+ *                        not say (collector before ADR 0076)
+ * @param requests        finished requests; null if the sender does not measure them (collector before ADR 0076)
  */
 public record EventBatch(
         int protocolVersion,
@@ -20,7 +23,9 @@ public record EventBatch(
         String collectorVersion,
         long sentAtEpochMillis,
         long droppedEvents,
-        List<StatementEvent> statements) {
+        List<StatementEvent> statements,
+        TrafficSource source,
+        List<RequestEvent> requests) {
 
     public EventBatch {
         Objects.requireNonNull(appName, "appName");
@@ -29,5 +34,18 @@ public record EventBatch(
             throw new IllegalArgumentException("droppedEvents must not be negative");
         }
         statements = List.copyOf(statements);
+        source = source == null ? TrafficSource.APPLICATION : source;
+        requests = requests == null ? null : List.copyOf(requests);
+    }
+
+    /** False for a heartbeat: neither statements nor requests. */
+    public boolean hasData() {
+        return !statements.isEmpty() || (requests != null && !requests.isEmpty());
+    }
+
+    /** A batch of a collector that does not measure requests. */
+    public EventBatch(int protocolVersion, String appName, String collectorVersion, long sentAtEpochMillis,
+                      long droppedEvents, List<StatementEvent> statements) {
+        this(protocolVersion, appName, collectorVersion, sentAtEpochMillis, droppedEvents, statements, null, null);
     }
 }

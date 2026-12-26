@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.collector;
 
+import io.github.akulebyakin.qopt.protocol.RequestEvent;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -12,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 final class EventQueue {
 
-    private final ArrayBlockingQueue<StatementEvent> queue;
+    private final ArrayBlockingQueue<Queued> queue;
     private final AtomicLong dropped = new AtomicLong();
     private final AtomicLong overflowTotal = new AtomicLong();
 
@@ -21,6 +22,14 @@ final class EventQueue {
     }
 
     void offer(StatementEvent event) {
+        offer(new Queued(event, null));
+    }
+
+    void offer(RequestEvent event) {
+        offer(new Queued(null, event));
+    }
+
+    private void offer(Queued event) {
         if (!queue.offer(event)) {
             dropped.incrementAndGet();
             overflowTotal.incrementAndGet();
@@ -28,11 +37,11 @@ final class EventQueue {
     }
 
     /** Waits up to {@code timeoutNanos} for one event; null on timeout. */
-    StatementEvent poll(long timeoutNanos) throws InterruptedException {
+    Queued poll(long timeoutNanos) throws InterruptedException {
         return queue.poll(timeoutNanos, TimeUnit.NANOSECONDS);
     }
 
-    int drainTo(List<StatementEvent> target, int max) {
+    int drainTo(List<Queued> target, int max) {
         return queue.drainTo(target, max);
     }
 
@@ -53,5 +62,9 @@ final class EventQueue {
     /** Events dropped because the queue was full, since start. */
     long overflowTotal() {
         return overflowTotal.get();
+    }
+
+    /** One queued event of either kind; exactly one component is set. */
+    record Queued(StatementEvent statement, RequestEvent request) {
     }
 }

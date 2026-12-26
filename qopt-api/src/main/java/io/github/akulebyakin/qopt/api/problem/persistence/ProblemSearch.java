@@ -24,6 +24,9 @@ public interface ProblemSearch {
     /** One problem with the evidence of its latest detection; empty when unknown or never detected. */
     Optional<ProblemRow> findRow(long problemId);
 
+    /** Every open problem of a project that belongs to an endpoint, the largest share of time first (one statement). */
+    List<ProblemRow> findOpenAtEndpoints(long projectId);
+
     /** Every finding of the query that {@code leadProblemId} leads, the lead included, by id (ADR 0074). */
     List<ProblemRow> findSameQuery(long leadProblemId);
 

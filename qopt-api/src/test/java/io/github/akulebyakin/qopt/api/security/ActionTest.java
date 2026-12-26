@@ -35,7 +35,7 @@ class ActionTest {
             // Connection "Create new key" and Members: every role, of an own project (ADR 0073)
             Map.entry(Action.MANAGE_PROJECT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // Database copies: "Add database copy" for the DBA only
-            Map.entry(Action.ADD_SNAPSHOT, EnumSet.of(DBA)),
+            Map.entry(Action.ADD_SNAPSHOT, EnumSet.of(DBA, ADMINISTRATOR)),
             // "Register project": every role (ADR 0073)
             Map.entry(Action.REGISTER_PROJECT, EnumSet.of(DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR)),
             // Administration: administrator only

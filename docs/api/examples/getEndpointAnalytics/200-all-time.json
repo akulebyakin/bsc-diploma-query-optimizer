@@ -1,0 +1,90 @@
+{
+  "summary" : "Request times of the demo project since its first request, with the findings of each endpoint",
+  "value" : {
+    "startAt" : "2026-12-19T09:00:00Z",
+    "endAt" : "2026-12-26T00:04:32.312980824Z",
+    "firstRequestAt" : "2026-12-19T09:59:05.232918Z",
+    "requests" : 74,
+    "measuredRequests" : 74,
+    "meanResponseMs" : 25.743,
+    "meanDatabaseMs" : 12.229,
+    "stepSeconds" : 25200,
+    "series" : [ {
+      "startAt" : "2026-12-19T09:00:00Z",
+      "requests" : 74,
+      "meanResponseMs" : 25.743,
+      "meanDatabaseMs" : 12.229
+    } ],
+    "endpoints" : [ {
+      "name" : "GET /owners",
+      "requests" : 40,
+      "measuredRequests" : 40,
+      "meanResponseMs" : 33.977,
+      "p95ResponseMs" : 44.44,
+      "minResponseMs" : 22.765,
+      "maxResponseMs" : 45.82,
+      "meanDatabaseMs" : 20.502,
+      "queriesPerRequest" : 16.0,
+      "problems" : [ {
+        "id" : 1,
+        "type" : "FULL_SCAN",
+        "title" : "Search without an index: owners by last_name"
+      } ],
+      "suggestions" : [ {
+        "id" : 2,
+        "problemId" : 1,
+        "title" : "Index on owners(last_name) for prefix search",
+        "verdict" : "IMPROVES",
+        "speedup" : 8.123476848090982,
+        "lastVerificationId" : 2
+      } ]
+    }, {
+      "name" : "GET /owners/{ownerId}",
+      "requests" : 30,
+      "measuredRequests" : 30,
+      "meanResponseMs" : 16.078,
+      "p95ResponseMs" : 26.88,
+      "minResponseMs" : 4.7,
+      "maxResponseMs" : 27.8,
+      "meanDatabaseMs" : 2.778,
+      "queriesPerRequest" : 12.7,
+      "problems" : [ {
+        "id" : 3,
+        "type" : "N_PLUS_ONE",
+        "title" : "Same query repeated: visits"
+      } ],
+      "suggestions" : [ {
+        "id" : 1,
+        "problemId" : 3,
+        "title" : "Batch fetching for Pet.visits",
+        "verdict" : "INCONCLUSIVE",
+        "speedup" : 1.124859392575928,
+        "lastVerificationId" : 1
+      } ]
+    }, {
+      "name" : "POST /owners/new",
+      "requests" : 2,
+      "measuredRequests" : 2,
+      "meanResponseMs" : 15.95,
+      "p95ResponseMs" : 24.9,
+      "minResponseMs" : 7.0,
+      "maxResponseMs" : 24.9,
+      "meanDatabaseMs" : 0.45,
+      "queriesPerRequest" : 1.0,
+      "problems" : [ ],
+      "suggestions" : [ ]
+    }, {
+      "name" : "GET /vets.html",
+      "requests" : 2,
+      "measuredRequests" : 2,
+      "meanResponseMs" : 15.825,
+      "p95ResponseMs" : 24.52,
+      "minResponseMs" : 7.13,
+      "maxResponseMs" : 24.52,
+      "meanDatabaseMs" : 0.325,
+      "queriesPerRequest" : 1.5,
+      "problems" : [ ],
+      "suggestions" : [ ]
+    } ]
+  }
+}

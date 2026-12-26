@@ -11,6 +11,12 @@
   min-height: 100dvh;
 }
 
+/* The top bar keeps its height on a page shorter than the screen. */
+.shell[data-navigation='tab-bar'],
+.shell[data-navigation='icon-row'] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
 /* Two soft glows and, in Dark, a faint grid at the top of the page (ADR 0061); decoration only, behind everything. */
 .glow {
   position: absolute;
