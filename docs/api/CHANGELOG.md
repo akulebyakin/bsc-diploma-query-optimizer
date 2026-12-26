@@ -3,6 +3,15 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.11.0 - 2026-12-26
+### Added
+- The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix` (`/projects/{projectId}/fix-plan/fixes`),
+  `removePlannedFix` (`.../{fixId}`) and `markCodeChanged` (`/projects/{projectId}/fix-plan/code-changed`); schemas
+  `FixPlan`, `PlannedFix`, `FixStep`, `LiveResult`, `EndpointLoad`, `AddPlannedFixRequest`, `CodeChangedRequest`. Additive.
+- Pull requests from the fix plan (ADR 0092): `createPullRequest` (`/projects/{projectId}/fix-plan/pull-request`),
+  `getRepository`, `connectRepository` and `disconnectRepository` (`/projects/{projectId}/repository`);
+  `FixPlan.repository`, `FixPlan.pullRequest`; code `GITHUB_UNAVAILABLE`. Additive.
+
 ## 0.10.0 - 2026-12-26
 ### Changed
 - SQL of background work (ADR 0086, #393):
@@ -37,12 +46,6 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
   `EndpointAnalyticsPoint`, `EndpointTimes`, `EndpointProblem`, `EndpointSuggestion`): request times per endpoint for a
   period from 5 minutes to all time, with the endpoint's problems and suggestions; `LiveIngest.requestsPerSecond`
   (ADR 0076). Additive.
-- The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix` (`/projects/{projectId}/fix-plan/fixes`),
-  `removePlannedFix` (`.../{fixId}`) and `markCodeChanged` (`/projects/{projectId}/fix-plan/code-changed`); schemas
-  `FixPlan`, `PlannedFix`, `FixStep`, `LiveResult`, `EndpointLoad`, `AddPlannedFixRequest`, `CodeChangedRequest`. Additive.
-- Pull requests from the fix plan (ADR 0092): `createPullRequest` (`/projects/{projectId}/fix-plan/pull-request`),
-  `getRepository`, `connectRepository` and `disconnectRepository` (`/projects/{projectId}/repository`);
-  `FixPlan.repository`, `FixPlan.pullRequest`; code `GITHUB_UNAVAILABLE`. Additive.
 - `getEndpointAnalytics`: parameter `kind`, and `kind`, `totalDatabaseMs`, `isNew` and `databaseGrowth` per endpoint
   (ADR 0086). Additive.
 - `listProblemTypes` (`GET /problem-types`, open to guests; schemas `ProblemTypeInfo`, `ProblemTypeExample`): the
