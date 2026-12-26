@@ -100,6 +100,20 @@ class PlanAndCatalogChecksTest {
                 Map.of(), Map.of())).isEmpty();
     }
 
+    @Test
+    void aFilterThatDependsOnAConstantGivesNoUnboundedResult() {
+        // Hibernate writes (1=0) for an empty IN list; the collector stores ? = ?
+        for (String where : List.of("?=?", "v.id>? and (?=?)", "(v.id>? and ( ? = ? ))", "v.pet_id=? and false")) {
+            assertThat(new UnboundedResultCheck(1000).check(List.of(group("GET /visits", ALL_VISITS + " where " + where,
+                    1)), rootPlan(50_000), new StubSession(), Map.of(), Map.of())).as(where).isEmpty();
+        }
+        for (String where : List.of("v.id>?", "v.pet_id=? or ?=?", "(v.pet_id=? or ?=?) and v.id>?",
+                "v.id between ? and ?", "v.id in (select p.id from pets p where ?=?)")) {
+            assertThat(new UnboundedResultCheck(1000).check(List.of(group("GET /visits", ALL_VISITS + " where " + where,
+                    1)), rootPlan(50_000), new StubSession(), Map.of(), Map.of())).as(where).hasSize(1);
+        }
+    }
+
     // C09
 
     @Test
@@ -159,7 +173,28 @@ class PlanAndCatalogChecksTest {
                 .satisfies(f -> {
                     assertThat(f.shareOfEndpointTime()).isNull();
                     assertThat(Trace.fact(f, "named_after")).isEqualTo("pets");
-                    assertThat(Trace.fact(f, "advice")).endsWith("check whether pets lacks this index.");
+                    assertThat(Trace.fact(f, "advice")).endsWith("which already has this index or has no such column.");
                 });
+    }
+
+    @Test
+    void aDuplicateOnTheWrongTableNamesTheIndexThatIsMissing() {
+        StubSession session = new StubSession().table("owners", 10).table("pets", 10)
+                .index("owners", "owners_city_idx", false, false, false, "city")
+                .index("owners", "pets_city_idx", false, false, false, "city")
+                .index("pets", "pets_pkey", true, true, true, "id");
+        session.columns.add("city");
+        List<FingerprintGroup> groups = List.of(group("GET /owners", PAGE, 1));
+
+        assertThat(new DuplicateIndexCheck().check(session, groups)).singleElement().satisfies(f -> {
+            assertThat(f.subject()).isEqualTo("public.pets_city_idx");
+            assertThat(Trace.fact(f, DuplicateIndexCheck.MISSING_INDEX))
+                    .isEqualTo("CREATE INDEX \"qopt_pets_city_idx\" ON \"public\".\"pets\" (\"city\")");
+            assertThat(Trace.fact(f, "advice")).endsWith("which has no such index: create it there.");
+        });
+
+        session.columns.clear(); // the other table has no such column
+        assertThat(new DuplicateIndexCheck().check(session, groups).getFirst().facts())
+                .noneMatch(f -> f.name().equals(DuplicateIndexCheck.MISSING_INDEX));
     }
 }

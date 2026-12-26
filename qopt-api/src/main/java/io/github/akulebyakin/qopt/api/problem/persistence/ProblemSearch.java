@@ -24,7 +24,7 @@ public interface ProblemSearch {
     /** One problem with the evidence of its latest detection; empty when unknown or never detected. */
     Optional<ProblemRow> findRow(long problemId);
 
-    /** Every finding of the query that {@code leadProblemId} leads, the lead included, by id (ADR 0074). */
+    /** Every finding that {@code leadProblemId} leads, the lead included, by id (ADR 0074, 0085). */
     List<ProblemRow> findSameQuery(long leadProblemId);
 
     /** The given problems with their evidence, by id; one statement (none for an empty list). */

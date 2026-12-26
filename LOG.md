@@ -2333,3 +2333,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/api/`, `docs/ux/mockups/problem-card/`, `docs/decisions/0081-*.md`.
 - Next: Figma frames of SCR-05 and SCR-06, PDF of the specification.
 - Open questions: none.
+
+## 2026-12-25 - coding role (join indexes, one cause, stricter evidence)
+- Done: DEF-50 to DEF-54 of the system test (#399-#403), ADR 0085. Index from join conditions and correlated subqueries;
+  findings of one missing index have one lead (V39); an index on the wrong table shares the suggestion of the missing one;
+  eager associations only with extra queries; no unbounded result for a constant condition.
+- Files: `qopt-worker/.../analysis/`, `qopt-migrate/.../V39__one_missing_index_one_cause.sql`, `qopt-api`, `qopt-web`,
+  `docs/checks/README.md`, `docs/decisions/0085-*.md`, `docs/testing/qa/`.
+- Next: rerun Experiment 1; use the number of read rows in `UNBOUNDED_RESULT` when the collector sends it.
+- Open questions: none.

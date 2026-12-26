@@ -93,7 +93,7 @@ public class GetProblemTool implements AssistantTool {
             data.put("facts", facts);
         }
         if (!p.sameQuery().isEmpty()) {
-            data.put("sameQuery", p.sameQuery().stream().map(r -> Map.of("problemId", r.id(), "title", r.title(),
+            data.put("sameCause", p.sameQuery().stream().map(r -> Map.of("problemId", r.id(), "title", r.title(),
                     "likelyCause", r.likelyCause())).toList());
         }
         List<Map<String, Object>> list = new ArrayList<>();

@@ -42,6 +42,10 @@ public final class FilterPredicates {
     private static final Pattern TERM = Pattern.compile(
             "^\\(?(?:(\\w+)\\.)?(\\w+|\"(?:[^\"]|\"\")++\")\\)?"
             + "(?:::([a-z][a-z0-9_ ]*(?:\\(\\d+(?:,\\d+)?\\))?(?:\\[\\])?))?\\s+(=|<=|>=|<|>|~~)\\s+(.+)$");
+    // both sides of a join condition: (alias.)column, optionally converted
+    private static final String COLUMN = "\\(?(\\w+|\"(?:[^\"]|\"\")++\")\\.(\\w+|\"(?:[^\"]|\"\")++\")\\)?"
+            + "(?:::([a-z][a-z0-9_ ]*(?:\\(\\d+(?:,\\d+)?\\))?))?";
+    private static final Pattern EQUAL_COLUMNS = Pattern.compile("^" + COLUMN + "\\s+=\\s+" + COLUMN + "$");
     private static final Pattern PARAM = Pattern.compile("\\$(\\d+)");
     private static final Pattern CONSTANT = Pattern.compile(
             "^(?:'((?:[^']|'')*+)'|(-?\\d+(?:\\.\\d+)?))(?:::[a-z][a-z0-9_ ]*)?$");
@@ -86,6 +90,29 @@ public final class FilterPredicates {
                     m.group(3)));
         }
         return predicates;
+    }
+
+    /**
+     * Columns of {@code alias} that the condition compares for equality with a column of another table, e.g. of
+     * {@code (v.pet_id = p.id)}; empty if the condition is null or contains OR.
+     */
+    static List<Predicate> joinColumns(String condition, String alias) {
+        if (condition == null || alias == null) {
+            return List.of();
+        }
+        List<Predicate> columns = new ArrayList<>();
+        for (String term : conjuncts(stripParens(condition.strip())).orElse(List.of())) {
+            Matcher m = EQUAL_COLUMNS.matcher(stripParens(term));
+            if (!m.matches()) {
+                continue;
+            }
+            boolean left = unquote(m.group(1)).equals(alias);
+            if (left != unquote(m.group(4)).equals(alias)) { // exactly one side is this table
+                columns.add(new Predicate(unquote(m.group(left ? 2 : 5)), Kind.EQUALITY, 0, null,
+                        m.group(left ? 3 : 6)));
+            }
+        }
+        return columns;
     }
 
     /** Splits on top-level AND; empty if a top-level or nested OR is present. */

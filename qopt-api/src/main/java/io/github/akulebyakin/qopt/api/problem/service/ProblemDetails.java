@@ -14,7 +14,7 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * @param nPlusOne    evidence of an N+1 problem, null for other types
  * @param fullScan    evidence of a full scan, null for other types
  * @param facts       evidence of a check of the catalog (ADR 0050) in display order; empty for N+1 and full scan
- * @param sameQuery   the other findings of the same query, the likely cause first (ADR 0074)
+ * @param sameQuery   the other findings of the same query or the same missing index, the likely cause first (ADR 0074, 0085)
  * @param topQueries  the most repeated queries of a CHATTY_REQUEST finding (ADR 0081); empty for other types
  * @param trace       the trace before and after (ADR 0065); null before the first measured analysis
  */
@@ -49,7 +49,7 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
         return facts.stream().filter(f -> f.name().equals(name)).map(Fact::value).findFirst().orElse(null);
     }
 
-    /** Another finding of the same query; {@code likelyCause} marks the one that leads. */
+    /** Another finding with the same cause; {@code likelyCause} marks the one that leads. */
     public record RelatedProblem(long id, ProblemType type, String title, boolean likelyCause) {
     }
 

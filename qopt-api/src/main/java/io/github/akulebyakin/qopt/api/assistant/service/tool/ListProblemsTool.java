@@ -65,7 +65,7 @@ public class ListProblemsTool implements AssistantTool {
             item.put("placeInCode", p.placeInCode());
             item.put("calls", p.calls());
             item.put("shareOfEndpointTime", share(p.shareOfTime()));
-            item.put("sameQueryAsProblemId", p.leadProblemId() == p.id() ? null : p.leadProblemId());
+            item.put("sameCauseAsProblemId", p.leadProblemId() == p.id() ? null : p.leadProblemId());
             item.put("totalDurationMs", Math.round(p.totalDurationMs() * 10) / 10d);
             items.add(item);
             refs.add("problem:" + p.id());

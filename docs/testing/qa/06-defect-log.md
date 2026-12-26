@@ -2,7 +2,7 @@
 
 Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-27/README.md#6-defects-and-observations)),
 [`strategy.md` §9](../strategy.md#9-real-defects-found-by-the-tests), cycle 1 (2026-12-03), the owner's system test
-(2026-12-25, commit `9503a02`, DEF-27 to DEF-48; retested by automated tests only). Every row has evidence.
+(2026-12-25, commit `9503a02`, DEF-27 to DEF-48 and DEF-50 to DEF-54; retested by automated tests only). Every row has evidence.
 `scripts/testing/qa-metrics.py` reads the log table: keep its columns.
 
 ## Fields
@@ -66,8 +66,13 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-46 | The headless runner and the UI give different speedups for the same index ([#385](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/385)) | Minor | product | R03 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `RoundTripNoteTest`, `ReplayIT`) |
 | DEF-47 | A check cannot be repeated from the UI because the seed is rounded ([#386](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/386)) | Minor | product | R03 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `npm test`, `VerificationIT`) |
 | DEF-48 | Smaller points of a check: name of the copy file, rounded range, hidden note ([#387](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/387)) | Minor | product | R12 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 390](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/390), ADR 0074 | PASS (automated: `DumpFileTest`, `SnapshotsPage.test.tsx`) |
+| DEF-50 | No index is suggested for a table that is read because of a join ([#399](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/399)) | Major | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | PRLINK, ADR 0085 | PASS (automated: `AnalysisServiceScenarioTest`, `PetClinicAnalysisIT`) |
+| DEF-51 | One missing index is reported as several unrelated findings ([#400](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/400)) | Minor | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | PRLINK, ADR 0085 | PASS (automated: `DatabaseRulesIT`) |
+| DEF-52 | An index on the wrong table is not connected with the missing index ([#401](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/401)) | Minor | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | PRLINK, ADR 0085 | PASS (automated: `AnalysisServiceScenarioTest`, `PlanAndCatalogChecksTest`) |
+| DEF-53 | An eager association that is only joined is reported as a problem ([#402](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/402)) | Minor | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | PRLINK, ADR 0085 | PASS (automated: `MappingChecksTest`) |
+| DEF-54 | An unbounded result is reported for a query with a constant condition ([#403](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/403)) | Minor | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | PRLINK, ADR 0085 | PASS (automated: `PlanAndCatalogChecksTest`) |
 
-## Details of the defects DEF-18 to DEF-48
+## Details of the defects DEF-18 to DEF-54
 | Id | Cause | Fix / state |
 |---|---|---|
 | DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
@@ -101,6 +106,11 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-46 | two PostgreSQL versions and a round trip that was not shown | same image rule in both; time of an empty query and a note |
 | DEF-47 | a 64-bit seed does not fit into a JavaScript number | seeds below 2^53 |
 | DEF-48 | several small ones | file list, two decimals near 1x, visible note |
+| DEF-50 | only the filter of the scan was read | the nearest join condition gives the index columns when the join needs a small part of the table |
+| DEF-51 | findings were grouped by query only | findings of the same missing index have one lead (V39) |
+| DEF-52 | the check looked only at the table that has the index | the finding names the missing index and shares its suggestion |
+| DEF-53 | a join from the owner counted as evidence | only a separate read right after the owner counts |
+| DEF-54 | the planner's estimate was trusted although the condition is a constant | such a query is left out |
 
 For DEF-18 to DEF-26 the log keeps the state of cycle 2; later updates are in the last column here.
 
@@ -116,6 +126,6 @@ Defined per stage as the share of defects of a type that the stage was meant to 
 
 `leakage(pre-merge) = product defects found post-merge or in the system test / all product defects`
 
-With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (39 product
-defects, 22 of them from one system test), so a single test moves the figure a lot; the
+With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (44 product
+defects, 27 of them from one system test), so a single test moves the figure a lot; the
 value describes this project, not a rate to compare with other projects.

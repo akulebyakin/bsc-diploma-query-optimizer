@@ -14,7 +14,8 @@ import io.github.akulebyakin.qopt.worker.analysis.Problem.Fact;
 /**
  * C08 {@code UNBOUNDED_RESULT} ({@code docs/checks/README.md}): a SELECT without {@code LIMIT}, {@code OFFSET} or
  * {@code FETCH} whose generic plan estimates at least {@code minRows} result rows. A generic plan does not know the
- * parameter values, so the number is an estimate; it also catches a collection fetch that Hibernate paginates in
+ * parameter values, so the number is an estimate; it says nothing about a query whose filter depends on a constant
+ * ({@link SqlShapes#constantCondition}), which is left out. The check also catches a collection fetch that Hibernate paginates in
  * memory (the SQL then has no {@code LIMIT}, HHH000104/HHH90003004).
  */
 public final class UnboundedResultCheck implements PlanCheck {
@@ -34,7 +35,8 @@ public final class UnboundedResultCheck implements PlanCheck {
     public List<CheckFinding> check(List<FingerprintGroup> groups, String planJson, AnalysisDatabase.Session session,
                                     Map<String, List<FingerprintGroup>> byEndpoint, Map<String, Long> endpointTotals) {
         String sql = groups.get(0).sql();
-        if (!Fingerprints.isQuery(sql) || SqlShapes.paged(sql) || SqlShapes.count(sql)) {
+        if (!Fingerprints.isQuery(sql) || SqlShapes.paged(sql) || SqlShapes.count(sql)
+                || SqlShapes.constantCondition(sql)) {
             return List.of();
         }
         double rows = PlanParser.rootRows(planJson);

@@ -61,6 +61,7 @@ class AnalysisServiceScenarioTest {
         final Map<String, String> foreignKeys = new HashMap<>();
         final List<String> failingTables = new ArrayList<>();
         final List<String> explained = new ArrayList<>();
+        final List<IndexEntry> catalog = new ArrayList<>();
 
         Catalog table(Table table, Column... cols) {
             tables.put(table.name(), table);
@@ -110,7 +111,14 @@ class AnalysisServiceScenarioTest {
 
                 @Override
                 public List<Index> indexes(long tableOid) {
-                    return List.of();
+                    return catalog.stream().filter(i -> i.table().equals(byOid(tableOid).name()))
+                            .map(i -> new Index(i.name(), "btree", true, false, List.of(i.signature()),
+                                    List.of("text_ops"))).toList();
+                }
+
+                @Override
+                public List<IndexEntry> indexCatalog() {
+                    return catalog;
                 }
 
                 @Override
@@ -232,6 +240,93 @@ class AnalysisServiceScenarioTest {
             assertThat(d.problem().shareOfEndpointTime()).isZero();
             assertThat(d.recommendations()).isEmpty();
         });
+    }
+
+    private static final String VISITS_OF_A_CITY =
+            "select v.id from visits v join pets p on p.id = v.pet_id where p.city = ?";
+
+    /** Hash join of a few pets with the whole table of visits, which has no condition of its own. */
+    private static String joinPlan(long pets, long rows, String condition) {
+        return """
+                [{"Plan": {"Node Type": "Hash Join", "Join Type": "Inner", "Plan Rows": %d, "Hash Cond": "%s", "Plans": [
+                   {"Node Type": "Seq Scan", "Parent Relationship": "Outer", "Relation Name": "visits",
+                    "Schema": "public", "Alias": "v", "Plan Rows": 100000},
+                   {"Node Type": "Hash", "Parent Relationship": "Inner", "Plan Rows": %d, "Plans": [
+                     {"Node Type": "Index Scan", "Parent Relationship": "Outer", "Relation Name": "pets",
+                      "Schema": "public", "Alias": "p", "Plan Rows": %d}]}]}}]""".formatted(rows, condition, pets, pets);
+    }
+
+    private List<ProblemDraft> scanInAJoin(String plan) {
+        project(List.of(), group(VISITS_OF_A_CITY, 250_000));
+        Catalog db = new Catalog().table(new Table(6, "public", "visits", 100_000), int4("id"), int4("pet_id"));
+        db.plan = plan;
+        service(db, properties(10_000, Duration.ofSeconds(60))).analyze(1);
+        return savedDrafts();
+    }
+
+    @Test
+    void aJoinWithFewRowsGetsAnIndexOnTheJoinColumn() {
+        assertThat(scanInAJoin(joinPlan(20, 200, "(v.pet_id = p.id)"))).singleElement().satisfies(d ->
+                assertThat(d.recommendations()).singleElement().satisfies(r -> {
+                    assertThat(r.indexDdl()).isEqualTo(
+                            "CREATE INDEX \"qopt_visits_pet_id_idx\" ON \"public\".\"visits\" (\"pet_id\")");
+                    assertThat(r.summary()).isEqualTo("Add an index on visits.pet_id");
+                }));
+    }
+
+    @Test
+    void aJoinThatNeedsALargePartOfTheTableGetsNoIndex() {
+        assertThat(scanInAJoin(joinPlan(20, 40_000, "(v.pet_id = p.id)"))).singleElement().satisfies(d -> {
+            assertThat(d.recommendations()).isEmpty();
+            assertThat(d.problem().fullScan().noSuggestionReason()).isEqualTo("the join needs about 40% of the table,"
+                    + " so an index on pet_id would not be faster than reading the table");
+        });
+    }
+
+    @Test
+    void manyLookupsWithFewResultsGetNoIndexEither() {
+        assertThat(scanInAJoin(joinPlan(50_000, 10, "(v.pet_id = p.id)"))).singleElement().satisfies(d ->
+                assertThat(d.problem().fullScan().noSuggestionReason()).contains("about 50% of the table"));
+    }
+
+    @Test
+    void aJoinThatConvertsTheColumnSaysSo() {
+        assertThat(scanInAJoin(joinPlan(20, 200, "((v.pet_id)::text = p.code)"))).singleElement().satisfies(d -> {
+            assertThat(d.recommendations()).isEmpty();
+            assertThat(d.problem().fullScan().noSuggestionReason()).startsWith("the join converts pet_id from int4");
+        });
+    }
+
+    @Test
+    void aCorrelatedSubqueryGetsAnIndexOnItsColumn() {
+        assertThat(scanInAJoin("""
+                [{"Plan": {"Node Type": "Seq Scan", "Relation Name": "pets", "Schema": "public", "Alias": "p",
+                  "Plan Rows": 5, "Plans": [{"Node Type": "Seq Scan", "Parent Relationship": "SubPlan",
+                    "Relation Name": "visits", "Schema": "public", "Alias": "v", "Plan Rows": 3,
+                    "Filter": "(v.pet_id = p.id)"}]}}]""")).singleElement().satisfies(d ->
+                assertThat(d.recommendations()).singleElement().satisfies(r ->
+                        assertThat(r.indexDdl()).endsWith("(\"pet_id\")")));
+    }
+
+    @Test
+    void anIndexOnTheWrongTableIsLinkedWithTheScanThatNeedsIt() {
+        project(List.of(), group(FIND_BY_CITY, 250_000), group("select v.id from vets v where v.id = ?", 1_000));
+        Catalog db = new Catalog().table(new Table(5, "public", "owners", 50_000), int4("id"), text("city"))
+                .table(new Table(6, "public", "vets", 10), int4("id"), text("city"));
+        db.catalog.add(new AnalysisDatabase.IndexEntry("public", "owners", "owners_pkey", true, true, true, "", "id"));
+        for (String name : List.of("vets_city_idx", "owners_city_idx")) { // the second one was meant for owners
+            db.catalog.add(new AnalysisDatabase.IndexEntry("public", "vets", name, false, false, false, "", "city"));
+        }
+
+        new AnalysisService(repository, db, properties(10_000, Duration.ofSeconds(60)),
+                new CheckProperties(true, 20, 1000), Clock.fixed(START, ZoneOffset.UTC)).analyze(1);
+
+        List<ProblemDraft> drafts = savedDrafts();
+        ProblemDraft wrong = drafts.stream().filter(d -> d.problem().type().equals("DUPLICATE_INDEX")).findFirst()
+                .orElseThrow();
+        assertThat(wrong.problem().generic().subject()).isEqualTo("public.owners_city_idx");
+        ProblemDraft scan = drafts.stream().filter(d -> d.problem().fullScan() != null).findFirst().orElseThrow();
+        assertThat(wrong.recommendations()).isNotEmpty().isEqualTo(scan.recommendations());
     }
 
     @Test

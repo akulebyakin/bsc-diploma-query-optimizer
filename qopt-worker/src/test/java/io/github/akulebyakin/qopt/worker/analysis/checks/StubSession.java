@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase;
 
@@ -12,6 +13,8 @@ final class StubSession implements AnalysisDatabase.Session {
 
     final List<AnalysisDatabase.Table> tables = new ArrayList<>();
     final List<AnalysisDatabase.IndexEntry> indexes = new ArrayList<>();
+    /** Columns of every table, as text. */
+    final List<String> columns = new ArrayList<>();
 
     StubSession table(String name, double rows) {
         tables.add(new AnalysisDatabase.Table(tables.size() + 1, "public", name, rows));
@@ -42,12 +45,15 @@ final class StubSession implements AnalysisDatabase.Session {
 
     @Override
     public Map<String, AnalysisDatabase.Column> columns(long tableOid) {
-        return Map.of();
+        return columns.stream().collect(Collectors.toMap(c -> c,
+                c -> new AnalysisDatabase.Column(c, "text", "c", "C", false)));
     }
 
     @Override
     public List<AnalysisDatabase.Index> indexes(long tableOid) {
-        return List.of();
+        String name = tables.stream().filter(t -> t.oid() == tableOid).findFirst().orElseThrow().name();
+        return indexes.stream().filter(i -> i.table().equals(name)).map(i -> new AnalysisDatabase.Index(i.name(),
+                "btree", true, false, List.of(i.signature()), List.of("text_ops"))).toList();
     }
 
     @Override

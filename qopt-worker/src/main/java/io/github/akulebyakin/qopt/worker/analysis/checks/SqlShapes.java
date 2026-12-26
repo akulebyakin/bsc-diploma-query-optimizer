@@ -23,13 +23,16 @@ public final class SqlShapes {
 
     private static final Pattern DERIVED = Pattern.compile("^\\s*select\\s+count\\s*\\([^()]*\\)[^()]*\\bfrom\\s*\\(",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern FROM_START = Pattern.compile("from\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHERE_START = Pattern.compile("where\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHERE_END = Pattern.compile(
             "(group\\s+by|having|window|order\\s+by|limit|offset|fetch|for|union|intersect|except)\\b",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern ID_LIST = Pattern.compile(
             "(^|[\\s(])\"?(\\w+_)?id\"?(\\s*in\\((?!select)|=any\\()");
+
+    private static final Pattern AND_START = Pattern.compile("and\\b");
+    private static final Pattern OR_START = Pattern.compile("or\\b");
+    private static final Pattern CONSTANTS = Pattern.compile("(\\?|\\d+)(=|<>|!=)(\\?|\\d+)|false");
 
     private SqlShapes() {
     }
@@ -81,6 +84,40 @@ public final class SqlShapes {
         return ID_LIST.matcher(filter(sql)).find();
     }
 
+    /**
+     * True if the whole outermost filter depends on a comparison of two constants, such as {@code 1 = 0}, which
+     * Hibernate writes for an empty {@code IN} list and the collector stores as {@code ? = ?}. The values are not
+     * known, so the statement may return no row at all and the planner's estimate means nothing.
+     */
+    public static boolean constantCondition(String sql) {
+        return constantTerm(filter(sql));
+    }
+
+    private static boolean constantTerm(String condition) {
+        String term = condition.strip();
+        while (term.startsWith("(") && closing(term) == term.length() - 1) {
+            term = term.substring(1, term.length() - 1).strip();
+        }
+        if (topLevel(term, 0, OR_START) >= 0) {
+            return false;
+        }
+        int and = topLevel(term, 0, AND_START);
+        return and < 0 ? CONSTANTS.matcher(term).matches()
+                : constantTerm(term.substring(0, and)) || constantTerm(term.substring(and + "and".length()));
+    }
+
+    /** Index of the parenthesis that closes the one at the start, or -1. */
+    private static int closing(String term) {
+        int depth = 0;
+        for (int i = 0; i < term.length(); i++) {
+            depth += term.charAt(i) == '(' ? 1 : term.charAt(i) == ')' ? -1 : 0;
+            if (depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** Start of the first match of {@code keyword} outside parentheses and quotes, or -1. */
     private static int topLevel(String sql, int from, Pattern keyword) {
         Matcher m = keyword.matcher(sql);
@@ -102,28 +139,6 @@ public final class SqlShapes {
             }
         }
         return -1;
-    }
-
-    /**
-     * True if the statement joins {@code table} (without schema) and selects columns of it, as a fetch does; a join
-     * that only filters does not load the table's rows.
-     */
-    public static boolean fetchesTable(String sql, String table) {
-        int from = topLevel(sql, 0, FROM_START);
-        if (from < 0) {
-            return false;
-        }
-        String columns = sql.substring(0, from);
-        Matcher join = Pattern.compile("\\bjoin\\s+(?:\"?[\\w$]+\"?\\.)?\"?" + Pattern.quote(table)
-                + "\"?\\s+(?:as\\s+)?\"?([\\w$]+)", Pattern.CASE_INSENSITIVE).matcher(sql);
-        while (join.find()) {
-            String alias = "on".equalsIgnoreCase(join.group(1)) ? table : join.group(1);
-            if (Pattern.compile("(^|[\\s,(])\"?" + Pattern.quote(alias) + "\"?\\.", Pattern.CASE_INSENSITIVE)
-                    .matcher(columns).find()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** True if the statement limits its rows: {@code LIMIT}, {@code OFFSET} or {@code FETCH FIRST/NEXT}. */

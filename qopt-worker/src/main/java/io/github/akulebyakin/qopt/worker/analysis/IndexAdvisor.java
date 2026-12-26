@@ -27,7 +27,8 @@ import io.github.akulebyakin.qopt.worker.analysis.FilterPredicates.Predicate;
  * patterns are not indexable by a btree and are left out. A column that the filter converts to another type
  * ({@code (status)::text = $1}) is left out too, with a reason: an index on the plain column cannot serve it. No index
  * is proposed when equality predicates alone keep a large part of the table ({@link #MAX_MATCHING_PART}), nor when an
- * existing valid, non-partial btree index already covers the columns.
+ * existing valid, non-partial btree index already covers the columns. A scan whose filter gives no index is judged by
+ * the join above it ({@link #adviseJoin}).
  */
 public final class IndexAdvisor {
 
@@ -152,6 +153,30 @@ public final class IndexAdvisor {
                 ddl(table, indexColumns))), skipped);
     }
 
+    /**
+     * An index on the columns a join compares, so that the planner can look up the rows of the scanned table for each
+     * row of the other input. It is proposed only when both the lookups and the joined rows are a small part of the
+     * table ({@link #MAX_MATCHING_PART}); otherwise reading the table once is the better plan.
+     */
+    static Advice adviseJoin(Table table, PlanParser.Join join, Map<String, Column> columns, List<Index> existing) {
+        for (Predicate p : join.columns()) {
+            Column column = columns.get(p.column());
+            if (column != null && !column.indexableAs(p.castType())) {
+                return Advice.none("the join converts " + p.column() + " from " + column.baseType() + " to "
+                        + p.castType() + ", so an index on it cannot be used. Give both columns of the join the same"
+                        + " type");
+            }
+        }
+        Advice advice = advise(table, join.columns(), columns, new LikeShapes(Map.of()), existing, 0);
+        double part = table.estimatedRows() > 0 ? Math.max(join.otherRows(), join.rows()) / table.estimatedRows() : 0;
+        if (advice.candidate().isEmpty() || part < MAX_MATCHING_PART) {
+            return advice;
+        }
+        return Advice.none("the join needs about " + Math.round(Math.min(1, part) * 100) + "% of the table, so an index"
+                + " on " + String.join(", ", advice.candidate().get().columns().stream().map(IndexColumn::name)
+                        .toList()) + " would not be faster than reading the table");
+    }
+
     /** Why a converted column gets no index, and what makes the condition usable for one. */
     private static String castReason(Predicate p, Column column, List<Index> existing) {
         String name = p.column();
@@ -215,7 +240,7 @@ public final class IndexAdvisor {
      * {@code CREATE INDEX} with all identifiers quoted (reserved words such as {@code order} stay valid). A name over
      * 63 characters is cut and ends with a hash of the full name, so that different long names stay different.
      */
-    static String ddl(Table table, List<IndexColumn> columns) {
+    public static String ddl(Table table, List<IndexColumn> columns) {
         StringBuilder name = new StringBuilder("qopt_").append(table.name());
         List<String> parts = new ArrayList<>();
         for (IndexColumn c : columns) {

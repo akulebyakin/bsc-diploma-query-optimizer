@@ -73,7 +73,7 @@ public class ProblemListView {
     @Column(name = "last_detected_at")
     private Instant lastDetectedAt;
 
-    /** The finding of the same query closest to the cause; its own id for the lead and without an endpoint. */
+    /** The finding closest to the cause of the same query or missing index (ADR 0085); its own id for the lead. */
     @Column(name = "lead_problem_id")
     private Long leadProblemId;
 

@@ -1554,7 +1554,7 @@ export interface components {
             lastDetectedAt: string;
             /**
              * Format: int64
-             * @description Findings of one query at one endpoint with the same status share this id: that of the finding closest to the cause (ADR 0074). The own id for a finding that stands alone or leads
+             * @description Findings with one cause and the same status share this id: that of the finding closest to the cause. One cause is one query at one endpoint (ADR 0074) or one missing index (ADR 0085). The own id for a finding that stands alone or leads
              */
             leadProblemId: number;
             /** @description How large the problem is; absent when its type has no such number */
@@ -1606,7 +1606,7 @@ export interface components {
             suggestions: components["schemas"]["Suggestion"][];
             /** @description Why the analysis proposed no index for a full scan without any suggestion, from its latest detection (for example a LIKE pattern with a leading wildcard), or why a check of the catalog stores no suggestion (the fact no_suggestion_reason); null when the problem has a suggestion, for N+1 problems, and for detections stored before this field was filled */
             noSuggestionReason?: string | null;
-            /** @description The other findings of the same query, the likely cause first (ADR 0074) */
+            /** @description The other findings of the same query or the same missing index, the likely cause first (ADR 0074, 0085) */
             sameQuery: components["schemas"]["RelatedProblem"][];
             /** @description The most repeated queries of a CHATTY_REQUEST problem, most executions first, at most 5 (ADR 0081); empty for other types */
             topQueries: components["schemas"]["TopQuery"][];
