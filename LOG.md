@@ -2367,3 +2367,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/checks/README.md`, `docs/decisions/0085-*.md`, `docs/testing/qa/`.
 - Next: rerun Experiment 1.
 - Open questions: none.
+
+## 2026-12-26 - analysis role (fourth run of Experiment 1)
+- Done: Experiment 1 repeated on commit `71a3067` after ADR 0085; protocol committed before the run. Precision 0.867
+  (65/75), recall 44/44, F1 0.929; B1 unchanged. Three false positives gone: two eager joins (ADR 0085), one unbounded
+  result (counted rows, ADR 0086). The same 21 suggestions, so Experiments 2 and 3 stay those of the second run.
+- Files: `docs/experiments/evaluation/` (protocol, report, results), `PLAN.md`, ADR 0085.
