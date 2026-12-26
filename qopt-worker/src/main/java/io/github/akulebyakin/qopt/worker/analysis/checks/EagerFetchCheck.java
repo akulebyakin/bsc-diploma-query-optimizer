@@ -22,17 +22,15 @@ import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 /**
  * A01 {@code EAGER_FETCH} ({@code docs/checks/README.md}): an association that Hibernate loads together with its owner
  * every time ({@code FetchType.EAGER}, the JPA default of {@code @ManyToOne} and {@code @OneToOne}), and the trace
- * shows a load that the association caused. Eager loading cannot be switched off per query and is a frequent cause of
- * N+1 and of joins nobody needs.
+ * shows extra queries that the association caused. Eager loading cannot be switched off per query and is a frequent
+ * cause of N+1.
  *
- * <p>A SELECT that only reads the associated table proves nothing: it may be a direct find by id. Two shapes count:
- * <ul>
- *   <li>the SELECT starts from the owner's table and joins the associated table and selects its columns;</li>
- *   <li>the SELECT starts from the associated table and follows a read of the owner in the same request, with nothing
- *       but other such loads in between and from the same place in the code (Hibernate sends both inside one call of
- *       the application).</li>
- * </ul>
- * One finding per association, attached to the most expensive statement of that evidence. An eager mapping without
+ * <p>A SELECT that only reads the associated table proves nothing: it may be a direct find by id. It counts when it
+ * follows a read of the owner in the same request, with nothing but other such loads in between and from the same place
+ * in the code (Hibernate sends both inside one call of the application). A join in the query of the owner does not
+ * count: it costs no extra query, and the trace cannot tell whether the page needs the data (ADR 0085).
+ *
+ * <p>One finding per association, attached to the most expensive statement of that evidence. An eager mapping without
  * evidence gives no finding (ADR 0064).
  */
 public final class EagerFetchCheck implements MappingCheck {
@@ -88,17 +86,14 @@ public final class EagerFetchCheck implements MappingCheck {
             }
             Set<Load> loads = followed.getOrDefault(a, Set.of());
             List<FingerprintGroup> evidence = groups.stream()
-                    .filter(g -> loads.contains(new Load(g.fingerprint(), g.endpoint())) || joined(g.sql(),
-                            ownerTable.get(), table(a)))
+                    .filter(g -> loads.contains(new Load(g.fingerprint(), g.endpoint())))
                     .toList();
-            Mappings.costliest(evidence, g -> true).ifPresent(g -> findings.add(finding(a, g, evidence,
-                    !joined(g.sql(), ownerTable.get(), table(a)))));
+            Mappings.costliest(evidence, g -> true).ifPresent(g -> findings.add(finding(a, g, evidence)));
         }
         return findings;
     }
 
-    private static CheckFinding finding(AssociationMapping a, FingerprintGroup g, List<FingerprintGroup> evidence,
-                                        boolean separate) {
+    private static CheckFinding finding(AssociationMapping a, FingerprintGroup g, List<FingerprintGroup> evidence) {
         String name = Mappings.simple(a.entity()) + "." + a.attribute();
         long executions = evidence.stream().mapToLong(FingerprintGroup::calls).sum();
         Set<String> endpoints = evidence.stream().map(FingerprintGroup::endpoint).filter(Objects::nonNull)
@@ -114,8 +109,7 @@ public final class EagerFetchCheck implements MappingCheck {
                 Fact.of("kind", "Kind", a.kind()),
                 Fact.of("fetch", "Fetch", "EAGER" + (a.collection() ? "" : " (JPA default for to-one)")),
                 Fact.of("table", "Loaded table", table(a)),
-                Fact.of("evidence", "Seen as", separate ? "a separate query right after its owner"
-                        : "a join in the query of its owner"),
+                Fact.of("evidence", "Seen as", "a separate query right after its owner"),
                 Fact.of("statements", "Queries loading it", evidence.size()),
                 Fact.of("executions", "Their executions", executions)));
         if (!endpoints.isEmpty()) {
@@ -137,12 +131,6 @@ public final class EagerFetchCheck implements MappingCheck {
     private static Optional<String> ownerTable(MappingReport report, AssociationMapping a) {
         return report.entities().stream().filter(e -> e.name().equals(a.entity())).findFirst()
                 .map(EntityMapping::table);
-    }
-
-    private static boolean joined(String sql, String ownerTable, String table) {
-        return Mappings.read(sql) && !SqlShapes.count(sql)
-                && SqlShapes.firstTable(sql).filter(t -> same(t, ownerTable)).isPresent()
-                && SqlShapes.fetchesTable(sql, SqlShapes.bareName(SqlShapes.unquote(table)));
     }
 
     private static boolean same(String a, String b) {

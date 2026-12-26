@@ -15,6 +15,8 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
     `VerificationResult.cvLimit` no longer changes it.
   - Every time of a verification (`medianMs`, `p95Ms`, `durationMs`, `beforeMedianMs`, `afterMedianMs`) is the time of
     one request. Before, it was the time of a whole measured run.
+- `ProblemSummary.leadProblemId` and `ProblemDetail.sameQuery` also join findings that the same missing index explains
+  (ADR 0085).
 - `AddUserRequest.temporaryPassword`: `minLength` 7 instead of 12; it needs a Latin letter and a symbol, otherwise 422
   `FORMAT` (ADR 0072).
 - Projects are open to their owner, members and administrators only (ADR 0073): `listProjects` returns those, and every

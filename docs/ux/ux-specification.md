@@ -446,7 +446,7 @@ qopt.app-packages=org.springframework.samples.petclinic
 | Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status: Open / Not found in the latest analysis / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
 | Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%", or "Not measured"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
 | Row | "Visits loaded one pet at a time - 14 repeated queries per request"; the endpoint under the title | Whole row opens SCR-06; the title is the link for keyboard users |
-| Rows of one query | the finding closest to the cause first, the others below it with "Same query as above" (ADR 0074) | - |
+| Rows with one cause | the finding closest to the cause first, the others below it with "Same cause as above" (ADR 0074, 0085) | - |
 | Setup steps (until all are done) | Connect the application, Add a database copy, Test a suggestion | SCR-04, SCR-12, SCR-10 |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
 | Detail pane (when a problem is selected) | The table narrows to a short list (type icon, title, endpoint, one number), SCR-06 fills the rest; filters fold behind "Filters", the banners hide (D26, ADR 0081) | "Close details" or Esc closes the panel and returns focus to the row; arrow keys Up and Down on a focused row select the previous or next problem |
@@ -496,7 +496,7 @@ Shown as the wide panel of SCR-05 (from 1024 px) or as a full page (narrower win
 | Where the 21 come from (too many queries only) | One line per repeated query: name, count, bar, its fix and result | "Open fix" (SCR-09), "Test fix" (SCR-07) |
 | How to fix it | Card per suggestion: title, change, "4.6× faster" with bars Now and After, or "Not tested yet" | "Open fix" (SCR-09), "Test fix" (SCR-07) |
 | Where in the code | Call path from the endpoint to the mapping: `OwnerController.processFindForm()` └ `Pet.visits @OneToMany(fetch = EAGER)` | "Copy" |
-| Same query | Links to the other findings of the query; the lead has "likely cause" (ADR 0074) | Opens that problem |
+| Same cause | Links to the other findings of the query or of the missing index; the lead has "likely cause" (ADR 0074) | Opens that problem |
 | SQL and raw numbers (closed) | SQL, requests measured, runs in total, average database time per request, execution plan | "Copy" |
 | AI assistant (only if turned on) | "Ask AI" opens it beside the details in place of the list, on a phone in place of the content; answers labelled "Generated, not tested" | Output never becomes a suggestion without verification (US3.4) |
 

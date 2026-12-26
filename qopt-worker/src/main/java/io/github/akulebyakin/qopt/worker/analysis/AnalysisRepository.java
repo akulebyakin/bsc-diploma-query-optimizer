@@ -327,6 +327,10 @@ public class AnalysisRepository {
                 if (r.isIndex()) {
                     replayable.computeIfAbsent(draft, d -> replayable(projectId, r.beforeSql()));
                     primaryByDdl.merge(r.indexDdl(), draft, (a, b) -> {
+                        boolean sa = a.problem().fullScan() != null;
+                        if (sa != (b.problem().fullScan() != null)) {
+                            return sa ? a : b; // a full scan needs the index, a wrong index only names it (ADR 0085)
+                        }
                         boolean ra = replayable.get(a);
                         boolean rb = replayable.get(b);
                         if (ra != rb) {

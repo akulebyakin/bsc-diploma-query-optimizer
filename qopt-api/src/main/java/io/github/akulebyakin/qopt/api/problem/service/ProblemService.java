@@ -156,11 +156,8 @@ public class ProblemService {
                 .toList();
     }
 
-    /** The other findings of the problem's query, the likely cause first. */
+    /** The other findings with the problem's cause: the same query or the same missing index; the likely cause first. */
     private List<ProblemDetails.RelatedProblem> sameQuery(ProblemListView view) {
-        if (view.getEndpoint() == null) {
-            return List.of();
-        }
         long lead = view.getLeadProblemId();
         return problems.findSameQuery(lead).stream()
                 .filter(r -> !r.problem().getProblemId().equals(view.getProblemId()))
