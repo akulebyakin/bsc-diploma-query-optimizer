@@ -156,6 +156,7 @@ flowchart LR
     workerM --> commons
     workerM --> replayLib --> verdict
     apiM --> commons
+    apiM --> verdict
     apiM -.->|"test scope: migrations"| migrateM
     ingestM -.->|"test scope"| migrateM
     workerM -.->|"test scope"| migrateM

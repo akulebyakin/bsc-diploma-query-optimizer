@@ -5,11 +5,13 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
 ## Transport
 - `POST {qopt.collector-url}/api/v1/ingest/batches`, body `application/json`, one `EventBatch` per request.
 - `POST {qopt.collector-url}/api/v1/ingest/mappings`, one `MappingReport` once after start (ADR 0064): entity, table, attribute and sequence names, fetch, batch sizes, `openInView` and only the keys of `MappingReport.SETTINGS`; any other key is rejected (`400`).
+- `POST {url}/api/v1/ingest/version-tests`, one `VersionTestReport` per scenario that `qopt-compare` ran with two versions (ADR 0093): versions, times, names of the fields that differ and changed statements without values.
 - Header `Authorization: Bearer <project token>` (US7.1).
 - Responses: `202` accepted; `400` malformed, unknown field or unknown `protocolVersion`, or over a platform limit; `401` missing or invalid token (nothing stored); `415` content type other than `application/json`.
 - The collector never retries in a way that blocks the application; a failed batch is dropped and counted (NFR6).
 - `droppedEvents`: events dropped since the previous batch: queue overflow or failed send; requests not sampled are not counted.
 - `requests` and `source` are optional (ADR 0076): finished requests with their times, and `APPLICATION` or `TESTS`. An ingest service older than them answers `400`.
+- `appVersion` is optional (ADR 0090): the version of the application, at most 100 characters. An ingest service older than it answers `400`.
 - `rowsRead` is optional (ADR 0086): result rows the application read; absent when the result was still open at sending or is not counted.
 - `rowsRepeated` and `connection` are optional (ADR 0087). `rowsRepeated`: how many of `rowsRead` the previous run of the same job or activity read as well; the rows are compared inside the application. `connection`: the use of a connection with the most time without SQL, for uses of 0.1 s or more.
 

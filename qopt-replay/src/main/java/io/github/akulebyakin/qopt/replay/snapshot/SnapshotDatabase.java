@@ -319,6 +319,56 @@ public final class SnapshotDatabase implements AutoCloseable {
         }
     }
 
+    /**
+     * Ends logins that take longer. An application that is paused in the middle of a login otherwise holds up every
+     * {@code DROP DATABASE}, which waits for all server processes, for PostgreSQL's default of a minute (ADR 0093).
+     */
+    public void limitLogins(Duration timeout) throws SQLException {
+        try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+            st.execute("alter system set authentication_timeout = " + Math.max(1, timeout.toSeconds()));
+            st.execute("select pg_reload_conf()");
+        }
+    }
+
+    /**
+     * Turns a variant into a template of its own (ADR 0093): the copy after an application has migrated it. Ends its
+     * sessions first; afterwards it accepts no connections and {@link #recreateVariant} clones it.
+     */
+    public void freezeVariant(String variant, String template) throws SQLException {
+        requireName(variant);
+        requireName(template);
+        try (Connection c = adminConnection(container, variant); Statement st = c.createStatement()) {
+            st.execute("analyze");
+        }
+        try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+            st.execute("alter database " + variant + " with allow_connections false");
+            st.execute("select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = '" + variant + "'");
+            st.execute("alter database " + variant + " rename to " + template);
+            st.execute("alter database " + template + " with is_template true");
+        }
+    }
+
+    /** Replaces a variant by a new clone of a frozen template; open sessions on the old one are ended. */
+    public void recreateVariant(String name, String template) throws SQLException {
+        requireName(name);
+        requireName(template);
+        try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
+            st.execute("drop database if exists " + name + " with (force)");
+            st.execute("create database " + name + " template " + template + " strategy = file_copy");
+            st.execute("revoke connect on database " + name + " from public");
+        }
+    }
+
+    /** Administrator of this disposable container, for an application under test that needs its own login. */
+    public String username() {
+        return container.getUsername();
+    }
+
+    /** Random password of {@link #username()}, valid for this container only. */
+    public String password() {
+        return container.getPassword();
+    }
+
     /** Opens an administrator connection to a variant database. */
     public Connection connect(String database) throws SQLException {
         requireName(database);

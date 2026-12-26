@@ -58,6 +58,7 @@ Research side: [`docs/requirements/`](docs/requirements/backlog.md), [`docs/expe
 | `qopt-verdict` | 17 | statistics and verdict (ADR 0006) |
 | `qopt-replay` | 17 | snapshot copy, parameter synthesis, replay, measurement (ADR 0005) |
 | `qopt-scenario` | 17 | verification scenario documents (ADR 0026) |
+| `qopt-compare` | 17 | two versions of an application under equal conditions (ADR 0093) |
 | `qopt-service-commons` | 25 | codes, events, topics, fingerprint shared by the services |
 | `qopt-migrate` | 25 | Flyway migrations, run as `app_admin` |
 | `qopt-api` | 25 | JSON API (`docs/api/openapi.yaml`) |

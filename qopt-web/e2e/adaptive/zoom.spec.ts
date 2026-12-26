@@ -31,7 +31,7 @@ for (const z of zooms) {
         expect(await layoutProblems(page, { touch: false })).toEqual([]);
         // Every section of the main navigation is still reachable.
         const sections = page.getByRole('navigation', { name: 'Sections' });
-        for (const name of ['Problems', 'Suggestions', 'Verifications', 'Project settings']) {
+        for (const name of ['Problems', 'Suggestions', 'Verifications', 'Versions', 'Project settings']) {
           const link = sections.getByRole('link', { name });
           await link.scrollIntoViewIfNeeded();
           await expect(link).toBeVisible();

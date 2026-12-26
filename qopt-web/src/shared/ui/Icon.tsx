@@ -53,6 +53,8 @@ export type IconName =
   | 'square-pen'
   | 'thumbs-down'
   | 'thumbs-up'
+  | 'square-split-horizontal'
+  | 'clock'
   | 'upload';
 
 interface IconProps {

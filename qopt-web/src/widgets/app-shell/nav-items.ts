@@ -21,7 +21,7 @@ export interface NavItem {
 
 /**
  * The catalogue of problem types (ADR 0084). It belongs to no project, so it stands apart in the sidebar; a phone has
- * no sixth tab for it and opens it from Problems.
+ * no tab for it and opens it from Problems.
  */
 export const problemTypesItem: NavItem = {
   to: paths.problemTypes,
@@ -74,6 +74,12 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
       count: 'verifications',
     },
     {
+      to: inProject(paths.versions),
+      label: 'Versions',
+      shortLabel: 'Versions',
+      icon: 'square-split-horizontal',
+    },
+    {
       to: inProject((id) => `/projects/${id}/settings`),
       label: 'Project settings',
       shortLabel: 'Settings',
@@ -86,9 +92,9 @@ export function useNavItems(): { items: NavItem[]; projectId: number | null } {
   return { items, projectId };
 }
 
-/** At most five tabs fit on a phone or a watch: an administrator opens the fix plan from a problem there. */
+/** At most six tabs fit on a phone or a watch: an administrator opens the fix plan from a problem there. */
 export function tabItems(items: NavItem[]): NavItem[] {
-  return items.length > 5 ? items.filter((item) => item.count !== 'fixPlan') : items;
+  return items.length > 6 ? items.filter((item) => item.count !== 'fixPlan') : items;
 }
 
 /**

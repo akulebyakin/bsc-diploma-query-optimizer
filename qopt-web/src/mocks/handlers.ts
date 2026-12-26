@@ -15,6 +15,8 @@ import type {
   AssistantSettings,
   ConnectionState,
   ConnectionStatus,
+  VersionList,
+  VersionTestList,
   CurrentUser,
   Profile,
   ProfileUpdate,
@@ -61,6 +63,7 @@ import {
 } from './data';
 import { analyticsOf, isKind, isPeriod, isSource } from './analytics';
 import problemTypes from './problem-types.json';
+import { comparisonOf, testedVersionsOf, versionsOf, versionTestsOf } from './versions';
 import { db, nextId, SESSION_KEY } from './db';
 
 /** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
@@ -823,6 +826,49 @@ export const handlers = [
     if (!isPeriod(period) || !isSource(source) || !isKind(kind))
       return problem(422, { code: 'VALIDATION_FAILED' });
     return HttpResponse.json(analyticsOf(p, period, source, kind, query.get('endpoint')));
+  }),
+  http.get(api('/projects/:projectId/versions'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json({ items: versionsOf(p) } satisfies VersionList);
+  }),
+  http.get(api('/projects/:projectId/version-comparison'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const before = query.get('before');
+    const after = query.get('after');
+    const source = query.get('source') ?? 'APPLICATION';
+    if (!before || !after || (source !== 'APPLICATION' && source !== 'TESTS')) {
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    }
+    return HttpResponse.json(comparisonOf(p, before, after, source));
+  }),
+  http.get(api('/projects/:projectId/version-tests'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json({ items: testedVersionsOf(p) } satisfies VersionTestList);
+  }),
+  http.get(api('/projects/:projectId/version-tests/result'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const before = query.get('before');
+    const after = query.get('after');
+    if (!before || !after) return problem(422, { code: 'VALIDATION_FAILED' });
+    return HttpResponse.json(versionTestsOf(p, before, after));
   }),
   // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {

@@ -13,6 +13,7 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` and se
 | `qopt.collector-url` | none | Base URL of the platform, e.g. `http://localhost:8080`. |
 | `qopt.app-packages` | auto-configuration packages (package of `@SpringBootApplication`) | Packages used for code location (US1.2). |
 | `qopt.app-name` | `spring.application.name` | Application name in batches. |
+| `qopt.app-version` | `spring.application.version` | Version in batches, at most 100 characters, for comparing two versions (ADR 0090). Not sent when neither is set. |
 | `qopt.source` | found from the call stack at start | `application` or `tests`: what the Live page counts the requests as (ADR 0076). Set `tests` when the application runs in a container for its tests. |
 | `qopt.mapping-report` | `true` | Sends the JPA mapping once after start (ADR 0064). |
 | `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086). |

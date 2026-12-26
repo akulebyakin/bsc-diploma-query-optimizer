@@ -69,6 +69,14 @@ class JsonWriterTest {
     }
 
     @Test
+    void writesTheApplicationVersion() throws Exception {
+        EventBatch batch = new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 5, 0, List.of(), TrafficSource.TESTS,
+                List.of(), "1.5.0-\"rc\"");
+
+        assertThat(MAPPER.readValue(JsonWriter.write(batch), EventBatch.class)).isEqualTo(batch);
+    }
+
+    @Test
     void writesNullsOutsideARequest() throws Exception {
         StatementEvent event = new StatementEvent(null, null, 0, 0, "select ?", List.of(), null, 1, false);
         JsonNode s = MAPPER.readTree(JsonWriter.write(

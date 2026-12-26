@@ -181,6 +181,29 @@ COMMENT ON TABLE mapping_report IS
     'JPA mapping and selected Hibernate settings of an application, sent by the collector after start (ADR 0064)';
 COMMENT ON COLUMN mapping_report.report IS 'The MappingReport of qopt-protocol as received; names and settings only';
 
+-- ADR 0093: two versions of the application under equal conditions, sent by qopt-compare
+CREATE TABLE version_test (
+    id                   bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id           bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
+    received_at          timestamptz  NOT NULL DEFAULT now(),
+    tested_at            timestamptz  NOT NULL,
+    before_version       varchar(100) NOT NULL CHECK (btrim(before_version) <> ''),
+    after_version        varchar(100) NOT NULL CHECK (btrim(after_version) <> ''),
+    measure              varchar(500) NOT NULL CHECK (btrim(measure) <> ''),
+    scenario             varchar(200) CHECK (btrim(scenario) <> ''),
+    outcome              varchar(20)  NOT NULL CHECK (outcome IN
+        ('DIFFERENT_RESULT', 'TOO_NOISY', 'SLOWER', 'FASTER', 'NO_DIFFERENCE', 'INCONCLUSIVE')),
+    changed_fingerprints text[]       NOT NULL,
+    report               jsonb        NOT NULL CHECK (jsonb_typeof(report) = 'object')
+);
+CREATE INDEX version_test_versions_idx ON version_test (project_id, before_version, after_version, tested_at);
+COMMENT ON TABLE version_test IS
+    'One scenario that two versions of an application ran under equal conditions, sent by qopt-compare (ADR 0093)';
+COMMENT ON COLUMN version_test.measure IS 'Name of the measured work, as endpoint.name';
+COMMENT ON COLUMN version_test.changed_fingerprints IS
+    'query_fingerprint.fingerprint of the statements that one version sends more often than the other';
+COMMENT ON COLUMN version_test.report IS 'The VersionTestReport of qopt-protocol as received; no result and no value';
+
 CREATE TABLE endpoint (
     id         bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
@@ -773,6 +796,7 @@ CREATE TABLE request_event (
         num_nonnulls(connection_ns, connection_database_ns, idle_ns, idle_since) IN (0, 4)
         AND connection_database_ns >= 0 AND idle_ns >= 0
         AND connection_database_ns <= connection_ns AND idle_ns <= connection_ns),
+    app_version     varchar(100) CHECK (btrim(app_version) <> ''),  -- NULL = not sent (V43, ADR 0090)
     PRIMARY KEY (project_id, request_id),
     CONSTRAINT request_event_endpoint_fk FOREIGN KEY (endpoint_id, project_id)
         REFERENCES endpoint (id, project_id)
@@ -780,6 +804,9 @@ CREATE TABLE request_event (
 CREATE INDEX request_event_project_started_idx ON request_event (project_id, started_at);
 -- the last runs of one endpoint (V38, ADR 0086)
 CREATE INDEX request_event_endpoint_started_idx ON request_event (endpoint_id, started_at DESC);
+-- the runs of one version, per endpoint (V43, ADR 0090)
+CREATE INDEX request_event_version_idx ON request_event (project_id, app_version, endpoint_id)
+    WHERE app_version IS NOT NULL;
 COMMENT ON TABLE request_event IS 'One HTTP request of the application with its time in the database (ADR 0076)';
 COMMENT ON COLUMN request_event.duration_ns IS
     'Time of the whole request; NULL when the collector did not measure it (before ADR 0076)';
@@ -789,6 +816,8 @@ COMMENT ON COLUMN request_event.connection_database_ns IS
     'Time in SQL, commit and rollback during connection_ns (ADR 0087)';
 COMMENT ON COLUMN request_event.idle_ns IS 'Longest time without SQL in a row during connection_ns (ADR 0087)';
 COMMENT ON COLUMN request_event.idle_since IS 'When idle_ns began, application clock (ADR 0087)';
+COMMENT ON COLUMN request_event.app_version IS
+    'Version of the application that served the request; NULL when the collector did not send one (ADR 0090)';
 
 CREATE TABLE endpoint_hourly (
     project_id      bigint      NOT NULL REFERENCES project (id) ON DELETE CASCADE,

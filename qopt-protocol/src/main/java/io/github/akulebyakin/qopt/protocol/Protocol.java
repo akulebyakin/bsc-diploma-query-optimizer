@@ -12,6 +12,9 @@ public final class Protocol {
     /** Mapping endpoint; the collector POSTs one {@link MappingReport} as JSON after the application started. */
     public static final String MAPPING_PATH = "/api/v1/ingest/mappings";
 
+    /** Endpoint for test results; {@code qopt-compare} POSTs one {@link VersionTestReport} as JSON per scenario. */
+    public static final String VERSION_TEST_PATH = "/api/v1/ingest/version-tests";
+
     /** Project token is sent as {@code Authorization: Bearer <token>} (US7.1). */
     public static final String AUTHORIZATION_HEADER = "Authorization";
 

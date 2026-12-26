@@ -11,6 +11,7 @@ import java.util.Set;
 
 import io.github.akulebyakin.qopt.commons.events.ProjectKeyRotated;
 import io.github.akulebyakin.qopt.commons.events.Topics;
+import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.ingest.batch.TestBatches;
 import io.github.akulebyakin.qopt.ingest.testsupport.AbstractIngestIT;
 import io.github.akulebyakin.qopt.ingest.testsupport.EventProbe;
@@ -220,6 +221,27 @@ class IngestIT extends AbstractIngestIT {
         hourlyTotalsEqualTheRows(projectId);
     }
 
+    @Test
+    void requestsKeepTheVersionOfTheApplication() {
+        String key = newKey();
+        createProject("petclinic-versions", key);
+        RequestEvent before = new RequestEvent("r1", "GET /owners", 1793567999120L, 40_000_000, 20_000_000, 11);
+        RequestEvent after = new RequestEvent("r2", "GET /owners", 1793567999120L, 30_000_000, 10_000_000, 2);
+        RequestEvent unknown = new RequestEvent("r3", "GET /owners", 1793567999120L, 30_000_000, 10_000_000, 2);
+
+        assertThat(ingest(key, body(version("1.4.0", before))).statusCode()).isEqualTo(202);
+        assertThat(ingest(key, body(version("1.5.0", after))).statusCode()).isEqualTo(202);
+        assertThat(ingest(key, body(version(null, unknown))).statusCode()).isEqualTo(202);
+
+        assertThat(adminJdbc.queryForList("SELECT app_version FROM request_event ORDER BY request_id", String.class))
+                .containsExactly("1.4.0", "1.5.0", null);
+    }
+
+    private static EventBatch version(String version, RequestEvent request) {
+        return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(),
+                TrafficSource.TESTS, List.of(request), version);
+    }
+
     private static EventBatch batch(TrafficSource source, RequestEvent... requests) {
         return new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0, List.of(), source,
                 List.of(requests));
@@ -242,6 +264,46 @@ class IngestIT extends AbstractIngestIT {
                 .containsEntry("entity_count", 1)
                 .containsEntry("batch_size", "20")
                 .containsEntry("id_generation", "IDENTITY");
+    }
+
+    @Test
+    void versionTestIsStoredWithTheFingerprintsOfRecordedStatements() {
+        String key = newKey();
+        long projectId = createProject("petclinic-versions", key);
+
+        HttpResponse<String> response = post(Protocol.VERSION_TEST_PATH, key, body(TestBatches.versionTest()));
+
+        assertThat(response.statusCode()).isEqualTo(202);
+        assertThat(response.body()).startsWith("{\"versionTestId\":");
+        Map<String, Object> row = adminJdbc.queryForMap("""
+                SELECT project_id, before_version, after_version, measure, scenario, outcome,
+                       changed_fingerprints[1] AS fingerprint, report->'after'->>'statementsPerRun' AS statements
+                  FROM version_test""");
+        assertThat(row).containsEntry("project_id", projectId)
+                .containsEntry("before_version", "1.4.0")
+                .containsEntry("after_version", "1.5.0")
+                .containsEntry("measure", "GET /owners/{ownerId}")
+                .containsEntry("scenario", "Open an owner")
+                .containsEntry("outcome", "SLOWER")
+                // a list of another length is the same query
+                .containsEntry("fingerprint", StatementFingerprint.of("select * from visits where pet_id in (?)"))
+                .containsEntry("statements", "14.0");
+    }
+
+    @Test
+    void versionTestOutsideTheContractOrWithoutAKeyIsRefused() {
+        String key = newKey();
+        createProject("petclinic-versions-refused", key);
+        String valid = body(TestBatches.versionTest());
+
+        assertThat(post(Protocol.VERSION_TEST_PATH, newKey(), valid).statusCode()).isEqualTo(401);
+        // a field outside the contract could carry a value
+        assertThat(post(Protocol.VERSION_TEST_PATH, key, valid.replaceFirst("\\{", "{\"response\":\"x\",")).statusCode())
+                .isEqualTo(400);
+        assertThat(post(Protocol.VERSION_TEST_PATH, key, valid.replace("\"1.5.0\"", "\" \"")).body())
+                .contains("afterVersion is blank");
+        assertThat(post(Protocol.VERSION_TEST_PATH, key, "null").statusCode()).isEqualTo(400);
+        assertThat(count("version_test")).isZero();
     }
 
     @Test

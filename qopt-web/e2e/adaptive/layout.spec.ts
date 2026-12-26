@@ -28,6 +28,7 @@ test.describe('navigation of the device class (ADR 0014)', () => {
       'Fix plan',
       'Suggestions',
       'Verifications',
+      'Versions',
       'Project settings',
       ...catalogue,
     ]);
@@ -86,15 +87,16 @@ for (const screen of screens) {
 }
 
 test.describe('watch (ADR 0014, I-11)', () => {
-  test('fits the five sections of the Administrator in one row', async ({ page }, info) => {
+  test('fits the six sections of the Administrator in two rows of three', async ({ page }, info) => {
     test.skip(deviceOf(info).navigation !== 'icon-row', 'watch only');
     await SignInPage.as(page, 'admin', '/projects/1/problems');
     const tops = await page
       .getByRole('navigation', { name: 'Sections' })
       .getByRole('link')
       .evaluateAll((links) => links.map((a) => Math.round(a.getBoundingClientRect().top)));
-    expect(tops).toHaveLength(5);
-    expect(new Set(tops).size).toBe(1);
+    expect(tops).toHaveLength(6);
+    expect(tops.filter((top) => top === tops[0])).toHaveLength(3);
+    expect(new Set(tops).size).toBe(2);
   });
 
   test('shows the connection read-only, without "Create new key"', async ({ page }, info) => {

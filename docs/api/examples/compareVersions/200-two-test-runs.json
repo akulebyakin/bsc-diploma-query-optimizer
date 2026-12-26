@@ -1,0 +1,84 @@
+{
+  "summary" : "One page is faster, one slower, and the later version did not run the third",
+  "value" : {
+    "evidence" : "TWO_TEST_RUNS",
+    "before" : {
+      "version" : "1.4.0",
+      "runs" : 72,
+      "firstRunAt" : "2026-11-26T09:00:01Z",
+      "lastRunAt" : "2026-11-26T09:00:30Z"
+    },
+    "after" : {
+      "version" : "1.5.0",
+      "runs" : 60,
+      "firstRunAt" : "2026-11-26T10:00:01Z",
+      "lastRunAt" : "2026-11-26T10:00:30Z"
+    },
+    "minimumRuns" : 20,
+    "works" : [ {
+      "name" : "GET /owners/{ownerId}",
+      "before" : {
+        "runs" : 30,
+        "statementsPerRun" : 5.0,
+        "databaseMs" : 20.0,
+        "responseMs" : 40.0
+      },
+      "after" : {
+        "runs" : 30,
+        "statementsPerRun" : 14.0,
+        "databaseMs" : 48.0,
+        "responseMs" : 72.0
+      },
+      "statements" : "MORE",
+      "database" : {
+        "ratio" : 2.4,
+        "ciLower" : 2.3822,
+        "ciUpper" : 2.4179,
+        "verdict" : "DEGRADES"
+      },
+      "response" : {
+        "ratio" : 1.8,
+        "ciLower" : 1.7867,
+        "ciUpper" : 1.8134,
+        "verdict" : "DEGRADES"
+      },
+      "verdict" : "DEGRADES"
+    }, {
+      "name" : "GET /owners",
+      "before" : {
+        "runs" : 30,
+        "statementsPerRun" : 21.0,
+        "databaseMs" : 180.0,
+        "responseMs" : 240.0
+      },
+      "after" : {
+        "runs" : 30,
+        "statementsPerRun" : 2.0,
+        "databaseMs" : 60.0,
+        "responseMs" : 110.0
+      },
+      "statements" : "FEWER",
+      "database" : {
+        "ratio" : 0.3333,
+        "ciLower" : 0.3309,
+        "ciUpper" : 0.3358,
+        "verdict" : "IMPROVES"
+      },
+      "response" : {
+        "ratio" : 0.4583,
+        "ciLower" : 0.4549,
+        "ciUpper" : 0.4618,
+        "verdict" : "IMPROVES"
+      },
+      "verdict" : "IMPROVES"
+    }, {
+      "name" : "GET /vets.html",
+      "before" : {
+        "runs" : 12,
+        "statementsPerRun" : 3.0,
+        "databaseMs" : 9.0,
+        "responseMs" : 15.0
+      }
+    } ]
+  }
+}

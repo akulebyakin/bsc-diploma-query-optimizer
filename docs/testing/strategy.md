@@ -213,7 +213,7 @@ One rule on one file per entry in `pom.xml`; the same rule elsewhere still fails
 
 | Rule | Files | Reason |
 |---|---|---|
-| S2077 formatted SQL | `ParameterSynthesizer`, `SnapshotDatabase`, `FocusedWorkload`, `JdbcAnalysisDatabase` | replay and EXPLAIN of captured SQL on a read-only or disposable connection; identifiers quoted or checked, values bound |
+| S2077 formatted SQL | `ParameterSynthesizer`, `SnapshotDatabase`, `DatabaseState`, `FocusedWorkload`, `JdbcAnalysisDatabase` | replay and EXPLAIN of captured SQL on a read-only or disposable connection; identifiers quoted or checked, values bound |
 | S4502 CSRF, S5804 user enumeration | `qopt-ingest` `SecurityConfig` | stateless API-key service, no sessions or accounts (ADR 0017) |
 | S2077 formatted SQL | `ProblemSearchImpl`, `SuggestionSearchImpl` | JPQL from fixed fragments; values bound, ORDER BY from the enum `ProblemSort` |
 | S4502 CSRF, S3330 cookie without HttpOnly | `qopt-api` `SecurityConfig` | CSRF off only in the stateless bearer-token chain; `XSRF-TOKEN` must be readable by JavaScript (double-submit), Secure, SameSite=Lax |

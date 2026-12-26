@@ -56,6 +56,8 @@ public class QoptAutoConfiguration {
             }
             String appName = properties.getAppName() != null ? properties.getAppName()
                     : environment.getProperty("spring.application.name");
+            String appVersion = properties.getAppVersion() != null ? properties.getAppVersion()
+                    : environment.getProperty("spring.application.version");
             if (properties.getCollectorUrl() == null || properties.getCollectorUrl().isBlank()) {
                 throw new IllegalArgumentException("qopt.collector-url must be set");
             }
@@ -63,7 +65,7 @@ public class QoptAutoConfiguration {
                     properties.getToken(), appName, packages, properties.getQueueCapacity(),
                     properties.getBatchSize(), properties.getFlushInterval(), properties.getConnectTimeout(),
                     properties.getRequestTimeout(), properties.getHeartbeatInterval(), properties.getSource(),
-                    properties.getBackgroundSampleRate(), properties.isCountRows());
+                    properties.getBackgroundSampleRate(), properties.isCountRows(), appVersion);
             LOG.info("qopt collector enabled: " + config);
             return Collector.start(config);
         } catch (BindException e) {

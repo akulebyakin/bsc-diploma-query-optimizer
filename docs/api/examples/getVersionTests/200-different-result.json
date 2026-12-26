@@ -1,0 +1,66 @@
+{
+  "summary" : "One page returns something else, the other is slower; three pages with the changed queries were not tested",
+  "value" : {
+    "evidence" : "VERIFIED_IN_A_TEST",
+    "before" : "1.4.0",
+    "after" : "1.5.0",
+    "tests" : [ {
+      "measure" : "GET /owners/{ownerId}/pets/new",
+      "scenario" : "Open the form of a new pet",
+      "testedAt" : "2026-11-26T11:05:00Z",
+      "outcome" : "DIFFERENT_RESULT",
+      "before" : {
+        "runs" : 20,
+        "statementsPerRun" : 6.0,
+        "databaseMs" : 18.0,
+        "responseMs" : 40.0,
+        "rowsReadPerRun" : 21.0
+      },
+      "after" : {
+        "runs" : 20,
+        "statementsPerRun" : 2.0,
+        "databaseMs" : 7.2,
+        "responseMs" : 16.0
+      },
+      "time" : {
+        "ratio" : 0.4,
+        "ciLower" : 0.39,
+        "ciUpper" : 0.41
+      },
+      "differentFields" : [ "response types[].name" ],
+      "notCompared" : [ "response: generatedAt" ],
+      "changedStatements" : [ ]
+    }, {
+      "measure" : "GET /owners/{ownerId}",
+      "scenario" : "Open an owner with ten pets",
+      "testedAt" : "2026-11-26T11:05:00Z",
+      "outcome" : "SLOWER",
+      "before" : {
+        "runs" : 20,
+        "statementsPerRun" : 5.0,
+        "databaseMs" : 18.0,
+        "responseMs" : 40.0,
+        "rowsReadPerRun" : 21.0
+      },
+      "after" : {
+        "runs" : 20,
+        "statementsPerRun" : 14.0,
+        "databaseMs" : 32.4,
+        "responseMs" : 72.0
+      },
+      "time" : {
+        "ratio" : 1.8,
+        "ciLower" : 1.79,
+        "ciUpper" : 1.81
+      },
+      "differentFields" : [ ],
+      "notCompared" : [ "response: generatedAt" ],
+      "changedStatements" : [ {
+        "sql" : "select v.id, v.visit_date from visits v where v.pet_id = ?",
+        "before" : 1,
+        "after" : 10
+      } ]
+    } ],
+    "notTested" : [ "GET /owners", "GET /vets.html", "POST /owners/new" ]
+  }
+}

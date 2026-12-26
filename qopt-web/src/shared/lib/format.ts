@@ -8,6 +8,7 @@ const dateTime = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
 });
+const dayOnly = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const dateOnly = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const timeOnly = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 const timeWithSeconds = new Intl.DateTimeFormat('en-GB', {
@@ -37,6 +38,10 @@ export function describeShare(share: number): string {
 /** 14.234 -> "14.2", 1.7 -> "1.70", 0.113 -> "0.113": three figures for the short times of one request. */
 export const formatDuration = (ms: number): string => ms.toFixed(ms < 1 ? 3 : ms < 10 ? 2 : 1);
 /** 14.234 -> "14.2 ms" */
+/** 412.3 -> "412 ms", 4.13 -> "4.1 ms", 4 -> "4 ms": whole numbers, one decimal under 10 ms. */
+export const formatWholeMs = (value: number): string =>
+  `${value >= 9.95 ? formatCount(Math.round(value)) : Number(value.toFixed(value > 0 && value < 0.1 ? 2 : 1))} ms`;
+
 export const formatMs = (ms: number): string => `${formatDuration(ms)} ms`;
 /** 4.58 -> "4.6x"; near 1 two decimals, so that a small change does not read as none: 1.04 -> "1.04x" */
 const times = (factor: number): string => `${factor.toFixed(factor < 1.1 ? 2 : 1)}x`;
@@ -49,6 +54,11 @@ export const formatQueries = (n: number): string => queriesFormat.format(n);
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 export const formatDate = (iso: string): string => dateOnly.format(new Date(iso));
 export const formatTime = (iso: string): string => timeOnly.format(new Date(iso));
+/** "today 14:05", otherwise "26 Nov" */
+export function formatDay(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  return date.toDateString() === now.toDateString() ? `today ${timeOnly.format(date)}` : dayOnly.format(date);
+}
 /** "10:12:05" (live figures change within a minute) */
 export const formatTimeWithSeconds = (iso: string): string => timeWithSeconds.format(new Date(iso));
 /** 1.2e9 bytes -> "1.1 GB" */

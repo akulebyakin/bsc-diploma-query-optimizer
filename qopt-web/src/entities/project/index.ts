@@ -32,6 +32,13 @@ export {
   type AnalyticsSource,
   type WorkKind,
 } from './api/analytics';
+export {
+  useTestedVersions,
+  useVersionComparison,
+  useVersions,
+  useVersionTests,
+  type VersionSource,
+} from './api/versions';
 export { useProjectId } from './model/current';
 export { forgetProject, homePath, homeProject, lastProject, rememberProject } from './model/last-project';
 export { CONNECTION, needsAttention, type ConnectionTone } from './model/connection';

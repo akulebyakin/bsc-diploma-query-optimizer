@@ -11,6 +11,14 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - Pull requests from the fix plan (ADR 0092): `createPullRequest` (`/projects/{projectId}/fix-plan/pull-request`),
   `getRepository`, `connectRepository` and `disconnectRepository` (`/projects/{projectId}/repository`);
   `FixPlan.repository`, `FixPlan.pullRequest`; code `GITHUB_UNAVAILABLE`. Additive.
+- `listVersionTests` (`GET /projects/{projectId}/version-tests`) and `getVersionTests`
+  (`GET /projects/{projectId}/version-tests/result`); schemas `VersionTestList`, `TestedVersions`, `VersionTests`,
+  `VersionTest`, `VersionTestFigures`, `VersionTestRange`, `ChangedStatement`: versions tested under equal conditions
+  and the work that was not tested (ADR 0093). Additive.
+- `listVersions` (`GET /projects/{projectId}/versions`) and `compareVersions`
+  (`GET /projects/{projectId}/version-comparison`); schemas `VersionList`, `ApplicationVersion`, `VersionComparison`,
+  `ComparedVersion`, `ComparedWork`, `WorkFigures`, `TimeRatio`: the recorded runs of two versions of the application,
+  per kind of work (ADR 0090). Additive.
 - `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
   Additive.
 

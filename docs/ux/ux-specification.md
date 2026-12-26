@@ -158,7 +158,7 @@ role, as UC2 requires an administrator account), DBA (adds database copies; chec
 ### 3.2 Navigation patterns
 | Pattern | Where | Why |
 |---|---|---|
-| **Left sidebar** (main menu) with 5 items: Problems, Suggestions, Verifications, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
+| **Left sidebar** (main menu) with 7 items: Problems, Fix plan, Suggestions, Verifications, Versions, Project settings, Administration | Every signed-in page | Known from the analogs and developer tools (IN7); all sections one click away; the active item is marked by colour, a bar and `aria-current` |
 | **Project switcher** at the top of the sidebar | Every signed-in page | All data belong to one project; switching keeps the same section, so a user comparing projects does not lose their place |
 | **List with detail pane** by clicking a problem row: the details (SCR-06) open in a pane to the right of the list; the URL changes, so Back and shared links work | Problems on desktop and wider (from 1024 px, D23) and on an unfolded foldable; three panes (list, details, suggestions) on ultrawide screens | The developer reads the cause and the fixes without losing the list and can step through problems one after another (D2, D19); the row link has a visible name for keyboard and screen reader users |
 | **List -> detail** by clicking a table row (the whole row is a link) | Suggestions, Verifications; Problems on phones and tablets (narrower than 1024 px) and at 200% zoom and more | The fewest clicks to the evidence; the row link has a visible name for keyboard and screen reader users |
@@ -352,6 +352,7 @@ all states; the others are drawn in their filled and empty states.
 | SCR-18 | Problem types | Problem types (sidebar, under the project sections; on a phone from Problems) | Any, also without sign-in; counts and assistant: signed in | - | ADR 0084 | - |
 | SCR-19 | Fix plan | Fix plan (sidebar, after Problems); "Add to plan" on SCR-06 | Signed in; change: Developer, Tech lead, DBA; accept: Tech lead | - | US5.5, ADR 0091 | - |
 | SCR-20 | Project settings > GitHub | Project settings; "Connect GitHub" on SCR-19 | All; connect: owner of the project, Administrator | - | US5.5, ADR 0092 | - |
+| SCR-21 | Versions: two versions of the application compared | Versions | Signed in | - | ADR 0090 | - |
 
 Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
 tablets, bottom tab bar on phones, D23), the project switcher and the account menu; page header with breadcrumbs, title (one `h1`) and the main action on the right.
@@ -658,6 +659,7 @@ Dialogs:
 | SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
 | SCR-19 Fix plan ([mockup](mockups/fix-plan/README.md)) | Four steps with who does each; one card with the next step: "Test N fixes", "Accept N fixes", "Change the code" (Pull request, Claude Code, By hand), waiting for new requests; the fixes with number and state; queries per request before and after | E-10 |
 | SCR-20 GitHub | Not connected: Repository (V-18, V-19), Token (V-20, V-21), "Connect" (S-10), link to create a token; connected: repository, base branch, "Disconnect" (C-07); without the workflow: its file and links to add it | - |
+| SCR-21 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-21 or I-22; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-23 comes first when such a test exists (ADR 0093): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-24. [Mockup](mockups/versions/README.md) | E-11, E-12 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
 **Figma frames**
@@ -746,6 +748,10 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | I-15 | SCR-15, "i" of the average | "Mean time of a request, from its arrival to the response. Includes all endpoints of the period." Older collector: "Mean time a request spends in the database. A newer collector also measures the whole response." |
 | I-16 | SCR-15, stream down | Title "Live data is unavailable." Text: "Reconnecting automatically. The figures below are from {time}." |
 | I-17 | SCR-15, stream down before any figures | Title "Live data is unavailable." Text: "Reconnecting automatically." |
+| I-21 | SCR-21, "i" of "Two test runs" | "Runs of your tests, recorded one after the other. Machine and load may have differed, so this is not a proof." |
+| I-22 | SCR-21, "i" of "Measured in use" | "Normal runs of both versions. Data and load may have differed, so this is not a proof." |
+| I-23 | SCR-21, "i" of "Verified in a test" | "Both versions ran the same scenarios on one machine with the same data, in random order. The result was compared as well." |
+| I-24 | SCR-21, "i" of "Not tested" | "Recorded work that sends one of the changed queries, but no test ran it." |
 | I-12 | SCR-09 | "This suggestion was merged into another suggestion with the same index. Verify and decide that one." with the link "Open the current suggestion", in place of the decision panel (duplicates merged by migration V20, ADR 0034) |
 | S-01 | SCR-03 toast | "Access key copied." |
 | S-02 | Code blocks | "Copied." |
@@ -766,6 +772,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | E-08 | SCR-12 | "No database copy" + "Ask an administrator or a DBA to upload one."; who may add one sees the drop zone instead |
 | E-09 | SCR-17 | "No members yet." |
 | E-10 | SCR-19 | "The plan is empty. Add fixes from a problem." |
+| E-11 | SCR-21 | "No versions yet" "Set qopt.app-version in the application and run it or its tests." |
+| E-12 | SCR-21 | "Only {version} has runs. The comparison appears with the next version." "No runs of this kind yet." "These versions have no runs to compare." |
 | C-01 | SCR-03 | "Close without copying the key? You will need to create a new key, and the application will need the new one." "Go back" / "Close anyway" |
 | C-02 | SCR-04 | "Create a new access key? The current key stops working at once. Applications using it stop sending data until you update their settings." "Create new key" (danger) / "Cancel" |
 | C-03 | SCR-08 | "Cancel this verification? Measurements made so far are discarded." "Cancel verification" (danger) / "Keep running" |

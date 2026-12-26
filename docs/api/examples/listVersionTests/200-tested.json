@@ -1,0 +1,11 @@
+{
+  "summary" : "Two scenarios tested",
+  "value" : {
+    "items" : [ {
+      "before" : "1.4.0",
+      "after" : "1.5.0",
+      "scenarios" : 2,
+      "lastTestedAt" : "2026-11-26T11:05:00Z"
+    } ]
+  }
+}

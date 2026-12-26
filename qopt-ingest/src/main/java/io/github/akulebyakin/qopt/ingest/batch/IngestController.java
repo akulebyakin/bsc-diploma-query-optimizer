@@ -12,6 +12,7 @@ import io.github.akulebyakin.qopt.ingest.key.ProjectPrincipal;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.Protocol;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectReader;
@@ -43,6 +44,7 @@ class IngestController {
     private final BatchValidator validator;
     private final ObjectReader reader;
     private final ObjectReader mappingReader;
+    private final ObjectReader versionTestReader;
     private final int maxBodyBytes;
 
     IngestController(IngestService ingest, IngestMetrics metrics, JsonMapper json, IngestProperties properties) {
@@ -51,6 +53,7 @@ class IngestController {
         this.validator = new BatchValidator(properties.maxStatements());
         this.reader = strict(json.readerFor(EventBatch.class));
         this.mappingReader = strict(json.readerFor(MappingReport.class));
+        this.versionTestReader = strict(json.readerFor(VersionTestReport.class));
         this.maxBodyBytes = (int) properties.maxBodySize().toBytes();
     }
 
@@ -149,6 +152,39 @@ class IngestController {
                 reportId, report.entities().size(), report.associations().size());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Map.of("reportId", reportId, "entities", report.entities().size()));
+    }
+
+    /**
+     * The result of a test of two versions (ADR 0093), sent by the command line of {@code qopt-compare}. Same
+     * authentication, size limit and strict parsing as a batch; the platform itself runs nothing.
+     */
+    @PostMapping(path = Protocol.VERSION_TEST_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Map<String, Object>> versionTest(@AuthenticationPrincipal ProjectPrincipal project,
+                                                    HttpServletRequest request) throws IOException {
+        byte[] body = body(request);
+        if (body == null) {
+            return reject(project, "request body larger than " + maxBodyBytes + " bytes");
+        }
+        VersionTestReport report;
+        try {
+            report = versionTestReader.readValue(body);
+        } catch (JacksonException e) {
+            metrics.refused(Result.REJECTED);
+            log.info("Version test rejected: project={} malformed JSON ({})", project.projectId(),
+                    e.getClass().getSimpleName());
+            return ResponseEntity.badRequest().body(Map.of("error", "malformed JSON or contract violation"));
+        }
+        if (report == null) {
+            return reject(project, "empty report");
+        }
+        try {
+            validator.validate(report);
+        } catch (InvalidBatchException e) {
+            return reject(project, e.getMessage());
+        }
+        long testId = ingest.storeVersionTest(project.projectId(), report);
+        log.info("Version test stored: project={} test={} outcome={}", project.projectId(), testId, report.outcome());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("versionTestId", testId));
     }
 
     /**

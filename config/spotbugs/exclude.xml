@@ -30,6 +30,12 @@
     <Class name="io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase"/>
     <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
   </Match>
+  <!-- Table and column names come from the catalog and are double-quoted; there are no other parts. -->
+  <Match>
+    <Class name="io.github.akulebyakin.qopt.compare.DatabaseState"/>
+    <Method name="read"/>
+    <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
+  </Match>
   <!-- Table and column names come from the catalog and are double-quoted (ColumnRef.quotedTable, quotedColumn); the
        seed and the limit are bound parameters. -->
   <Match>

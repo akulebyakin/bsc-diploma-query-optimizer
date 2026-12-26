@@ -74,6 +74,11 @@
       </exclusions>
     </dependency>
     <dependency>
+      <!-- interval and verdict of the comparison of two versions (ADR 0090) -->
+      <groupId>io.github.akulebyakin.qopt</groupId>
+      <artifactId>qopt-verdict</artifactId>
+    </dependency>
+    <dependency>
       <!-- error codes, reference enums, logging and tracing auto-configuration (ADR 0017, 0023) -->
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-service-commons</artifactId>

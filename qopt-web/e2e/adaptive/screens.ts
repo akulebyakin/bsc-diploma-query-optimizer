@@ -100,6 +100,13 @@ export const screens: Screen[] = [
     ready: 'GitHub repository (beta)',
   },
   {
+    id: 'scr-21',
+    name: 'SCR-21 Versions',
+    account: 'developer',
+    path: '/projects/1/versions',
+    ready: 'Versions',
+  },
+  {
     id: 'scr-16',
     name: 'SCR-16 Display settings',
     account: 'developer',

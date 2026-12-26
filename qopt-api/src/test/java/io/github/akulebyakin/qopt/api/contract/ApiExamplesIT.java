@@ -729,6 +729,70 @@ class ApiExamplesIT extends AbstractApiIT {
                 .isEmpty();
     }
 
+    /** Last: the test runs of two versions that it adds would change the examples of the Live page. */
+    @Test
+    @Order(23)
+    void versions() throws Exception {
+        testRuns("1.4.0", "2026-11-26T09:00:00Z", "GET /owners", 30, 21, 180, 240);
+        testRuns("1.5.0", "2026-11-26T10:00:00Z", "GET /owners", 30, 2, 60, 110);
+        testRuns("1.4.0", "2026-11-26T09:00:00Z", "GET /owners/{ownerId}", 30, 5, 20, 40);
+        testRuns("1.5.0", "2026-11-26T10:00:00Z", "GET /owners/{ownerId}", 30, 14, 48, 72);
+        testRuns("1.4.0", "2026-11-26T09:00:00Z", "GET /vets.html", 12, 3, 9, 15);
+        capture("listVersions", "200", "200-versions", "Two versions, each with one run of the tests",
+                get("/api/v1/projects/" + petclinic + "/versions").with(asDeveloper()));
+        capture("compareVersions", "200", "200-two-test-runs",
+                "One page is faster, one slower, and the later version did not run the third",
+                get("/api/v1/projects/" + petclinic + "/version-comparison?before=1.4.0&after=1.5.0&source=TESTS")
+                        .with(asDeveloper()));
+    }
+
+    /** After {@link #versions()}, whose runs it reads the names of. */
+    @Test
+    @Order(24)
+    void versionTests() throws Exception {
+        String visits = "select v.id, v.visit_date from visits v where v.pet_id = ?";
+        versionTest("GET /owners/{ownerId}/pets/new", "Open the form of a new pet", "DIFFERENT_RESULT", 0.4, 6, 2,
+                "[\"response types[].name\"]", "[]");
+        versionTest("GET /owners/{ownerId}", "Open an owner with ten pets", "SLOWER", 1.8, 5, 14, "[]",
+                "[{\"sql\":\"" + visits + "\",\"before\":1,\"after\":10}]");
+        capture("listVersionTests", "200", "200-tested", "Two scenarios tested",
+                get("/api/v1/projects/" + petclinic + "/version-tests").with(asDeveloper()));
+        capture("getVersionTests", "200", "200-different-result",
+                "One page returns something else, the other is slower; three pages with the changed queries were not tested",
+                get("/api/v1/projects/" + petclinic + "/version-tests/result?before=1.4.0&after=1.5.0")
+                        .with(asDeveloper()));
+    }
+
+    private void versionTest(String measure, String scenario, String outcome, double ratio, int before, int after,
+            String differentFields, String changedStatements) {
+        db.update("""
+                INSERT INTO version_test (project_id, tested_at, before_version, after_version, measure, scenario,
+                                          outcome, changed_fingerprints, report)
+                VALUES (?, '2026-11-26T11:05:00Z', '1.4.0', '1.5.0', ?, ?, ?,
+                        (SELECT array_agg(fingerprint::text) FROM query_fingerprint WHERE project_id = ?), ?::jsonb)""",
+                petclinic, measure, scenario, outcome, petclinic, """
+                        {"time": {"ratio": %1$s, "ciLower": %2$s, "ciUpper": %3$s}, "differentFields": %4$s,
+                         "notCompared": ["response: generatedAt"],
+                         "before": {"runs": 20, "statementsPerRun": %5$d, "databaseMs": 18, "responseMs": 40,
+                                    "rowsReadPerRun": 21},
+                         "after": {"runs": 20, "statementsPerRun": %6$d, "databaseMs": %8$s, "responseMs": %7$s},
+                         "changedStatements": %9$s}""".formatted(ratio, ratio - 0.01, ratio + 0.01, differentFields,
+                        before, after, 40 * ratio, 18 * ratio, changedStatements));
+    }
+
+    private void testRuns(String version, String startedAt, String endpoint, int runs, int statements, int databaseMs,
+            int responseMs) {
+        db.update("INSERT INTO endpoint (project_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING", petclinic, endpoint);
+        db.update("""
+                INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
+                                           database_ns, statement_count, app_version)
+                SELECT e.project_id, ? || e.id || '-' || g, e.id, 'TESTS', ?::timestamptz + make_interval(secs => g),
+                       ? * (1000000 + (g % 5 - 2) * 10000), ? * (1000000 + (g % 5 - 2) * 10000), ?, ?
+                  FROM endpoint e CROSS JOIN generate_series(1, ?) AS g
+                 WHERE e.project_id = ? AND e.name = ?""", version + "-", startedAt, responseMs, databaseMs, statements,
+                version, runs, petclinic, endpoint);
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**

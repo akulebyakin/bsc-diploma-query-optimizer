@@ -6,8 +6,8 @@ import { tabItems, tabName, useNavItems } from './nav-items';
 import styles from './BottomTabBar.module.css';
 
 /**
- * Mobile navigation (ADR 0014): at most five destinations in the thumb zone at the bottom of the screen. Below
- * 360 px with five tabs only the current tab shows its label; every tab keeps its full accessible name.
+ * Mobile navigation (ADR 0014): at most six destinations in the thumb zone at the bottom of the screen. Below
+ * 448 px only the current tab shows its label; every tab keeps its full accessible name.
  */
 export function BottomTabBar() {
   const items = tabItems(useNavItems().items);

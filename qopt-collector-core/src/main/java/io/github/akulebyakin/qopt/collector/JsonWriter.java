@@ -46,6 +46,9 @@ public final class JsonWriter {
         string(sb, batch.source().name()).append(',');
         field(sb, "requests");
         requests(sb, batch.requests());
+        sb.append(',');
+        field(sb, "appVersion");
+        string(sb, batch.appVersion());
         return sb.append('}').toString();
     }
 

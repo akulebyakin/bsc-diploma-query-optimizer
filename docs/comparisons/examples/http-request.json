@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "Owner search",
+  "before": {"image": "petclinic:1.4"},
+  "after": {"image": "petclinic:1.5"},
+  "snapshotFile": "petclinic.dump",
+  "trigger": {"type": "http", "method": "GET", "path": "/owners?lastName=Da"},
+  "measure": "GET /owners"
+}

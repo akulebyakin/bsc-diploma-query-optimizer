@@ -149,6 +149,21 @@ export const C = {
   },
 } as const;
 
+/** Versions page (ADR 0090). */
+export const VERSIONS = {
+  EMPTY_TITLE: 'No versions yet',
+  EMPTY_TEXT: 'Set qopt.app-version in the application and run it or its tests.',
+  ONE_VERSION: (version: string) => `Only ${version} has runs. The comparison appears with the next version.`,
+  NO_RUNS: 'No runs of this kind yet.',
+  NO_WORK: 'These versions have no runs to compare.',
+  TWO_TEST_RUNS:
+    'Runs of your tests, recorded one after the other. Machine and load may have differed, so this is not a proof.',
+  VERIFIED_IN_A_TEST:
+    'Both versions ran the same scenarios on one machine with the same data, in random order. The result was compared as well.',
+  NOT_TESTED: 'Recorded work that sends one of the changed queries, but no test ran it.',
+  MEASURED_IN_USE: 'Normal runs of both versions. Data and load may have differed, so this is not a proof.',
+} as const;
+
 /** Live page (I-15 to I-17 of the UX specification; ADR 0076). */
 export const L = {
   AVERAGE: (measured: boolean) => (measured ? 'Average response' : 'Average DB time'),

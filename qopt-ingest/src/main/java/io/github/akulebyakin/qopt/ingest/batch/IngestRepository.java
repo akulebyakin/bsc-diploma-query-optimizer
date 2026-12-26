@@ -21,7 +21,7 @@ import io.github.akulebyakin.qopt.protocol.ConnectionUse;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
-import io.github.akulebyakin.qopt.protocol.TrafficSource;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -71,7 +71,7 @@ public class IngestRepository {
         List<StatementEvent> statements = batch.statements();
         Collection<RequestRow> requests = RequestRow.of(batch);
         Map<String, Long> endpoints = endpointIds(projectId, statements, requests);
-        storeRequests(projectId, batch.source(), requests, endpoints);
+        storeRequests(projectId, batch, requests, endpoints);
         if (statements.isEmpty()) {
             return batchId;
         }
@@ -113,12 +113,29 @@ public class IngestRepository {
     }
 
     /**
+     * Stores a validated version test (ADR 0093) as received and returns its id. The changed statements get the same
+     * fingerprints as recorded ones, so the work that also sends them can be found.
+     */
+    public long storeVersionTest(long projectId, VersionTestReport report, Instant receivedAt) {
+        String[] fingerprints = report.changedStatements().stream()
+                .map(s -> StatementFingerprint.of(s.sql())).distinct().sorted().toArray(String[]::new);
+        return Objects.requireNonNull(jdbc.queryForObject("""
+                INSERT INTO version_test (project_id, received_at, tested_at, before_version, after_version, measure,
+                                          scenario, outcome, changed_fingerprints, report)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) RETURNING id""", Long.class,
+                projectId, Timestamp.from(receivedAt), new Timestamp(report.finishedAtEpochMillis()),
+                report.beforeVersion(), report.afterVersion(), report.measure(), report.name(),
+                report.outcome().name(), array("text", (Object[]) fingerprints), json.writeValueAsString(report)),
+                "the insert into version_test returned no id");
+    }
+
+    /**
      * Stores the requests and adds them to the hourly totals in one statement (ADR 0076), so the totals always equal the
      * sum of the rows. A request id that is already stored is not counted again; only an old collector, which does not
      * measure requests, can split one over two batches, and then its database time is added. The totals are updated in
      * key order, so two parallel batches take their row locks in the same order.
      */
-    private void storeRequests(long projectId, TrafficSource source, Collection<RequestRow> requests,
+    private void storeRequests(long projectId, EventBatch batch, Collection<RequestRow> requests,
                                Map<String, Long> endpoints) {
         if (requests.isEmpty()) {
             return;
@@ -128,9 +145,9 @@ public class IngestRepository {
                 WITH stored AS (
                     INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
                                                database_ns, statement_count, connection_ns,
-                                               connection_database_ns, idle_ns, idle_since)
+                                               connection_database_ns, idle_ns, idle_since, app_version)
                     SELECT ?, k.r, k.e, ?, to_timestamp(k.s / 1000.0), k.d, k.b, k.n, k.ch, k.cd, k.ci,
-                           to_timestamp(k.cs / 1000.0)
+                           to_timestamp(k.cs / 1000.0), ?
                       FROM unnest(?::varchar[], ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[], ?::int[],
                                   ?::bigint[], ?::bigint[], ?::bigint[], ?::bigint[])
                            WITH ORDINALITY AS k (r, e, s, d, b, n, ch, cd, ci, cs, o)
@@ -160,7 +177,7 @@ public class IngestRepository {
                        statement_count = h.statement_count + EXCLUDED.statement_count,
                        min_duration_ns = least(h.min_duration_ns, EXCLUDED.min_duration_ns),
                        max_duration_ns = greatest(h.max_duration_ns, EXCLUDED.max_duration_ns)""",
-                projectId, source.name(),
+                projectId, batch.source().name(), batch.appVersion(),
                 array("varchar", rows.stream().map(RequestRow::requestId).toArray()),
                 array("int8", rows.stream().map(r -> endpoints.get(r.endpoint())).toArray()),
                 array("int8", rows.stream().map(RequestRow::startedAtEpochMillis).toArray()),

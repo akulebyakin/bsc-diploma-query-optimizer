@@ -161,3 +161,7 @@ GRANT SELECT (project_id, repository, base_branch, workflow_found, connected_at,
 GRANT SELECT, INSERT, UPDATE, DELETE ON repository_connection TO svc_api;
 GRANT SELECT, INSERT ON fix_pull_request, fix_pull_request_item TO svc_api;
 GRANT UPDATE (branch, status, failure, checks, run_id, number, url, looked_at, finished_at) ON fix_pull_request TO svc_api;
+
+-- versions tested under equal conditions (V43, ADR 0093)
+GRANT SELECT, INSERT ON version_test TO svc_ingest;
+GRANT SELECT ON version_test TO svc_api;

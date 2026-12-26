@@ -332,16 +332,16 @@ describe('App shell', () => {
         within(tabs)
           .getAllByRole('link')
           .map((a) => a.getAttribute('aria-label')),
-      ).toEqual(['Problems', 'Fix plan', 'Suggestions', 'Verifications', 'Project settings']);
+      ).toEqual(['Problems', 'Fix plan', 'Suggestions', 'Verifications', 'Versions', 'Project settings']);
       expect(within(tabs).getByRole('link', { name: 'Problems' })).toHaveAttribute('aria-current', 'page');
       expect(screen.queryByRole('complementary', { name: 'Main menu' })).not.toBeInTheDocument();
     });
 
-    it('gives the Administrator a fifth tab, Administration', async () => {
+    it('gives the Administrator one more tab, Administration', async () => {
       resize(390, 844);
       renderApp('/projects/1/problems', { as: 'admin@example.org' });
       const tabs = await screen.findByRole('navigation', { name: 'Sections' });
-      expect(within(tabs).getAllByRole('link')).toHaveLength(5);
+      expect(within(tabs).getAllByRole('link')).toHaveLength(6);
       expect(within(tabs).getByRole('link', { name: 'Admin, Administration' })).toHaveTextContent('Admin');
     });
 

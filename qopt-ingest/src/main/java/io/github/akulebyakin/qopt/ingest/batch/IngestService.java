@@ -6,6 +6,7 @@ import java.time.Instant;
 import io.github.akulebyakin.qopt.ingest.contact.CollectorContactRepository;
 import io.github.akulebyakin.qopt.protocol.EventBatch;
 import io.github.akulebyakin.qopt.protocol.MappingReport;
+import io.github.akulebyakin.qopt.protocol.VersionTestReport;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,12 @@ public class IngestService {
     @Transactional
     public long storeMapping(long projectId, MappingReport report) {
         return repository.storeMapping(projectId, report, clock.instant());
+    }
+
+    /** Stores the result of a version test (ADR 0093) and returns its id; no event, only the web API reads it. */
+    @Transactional
+    public long storeVersionTest(long projectId, VersionTestReport report) {
+        return repository.storeVersionTest(projectId, report, clock.instant());
     }
 
     /** Records a heartbeat: an accepted batch without statements. No batch row, no event. */

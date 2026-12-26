@@ -10,7 +10,7 @@ Common data types: `bigint` identity for surrogate keys; `timestamptz` (timestam
 - 1. Reference tables: [role](#role), [problem_type](#problem_type), [problem_status](#problem_status), [recommendation_kind](#recommendation_kind), [recommendation_status](#recommendation_status), [recommendation_status_transition](#recommendation_status_transition), [verification_status](#verification_status), [verdict](#verdict)
 - 2. Users and access: [user_account](#user_account), [user_role](#user_role), [agent_key](#agent_key)
 - 3. Projects and snapshots: [project](#project), [project_member](#project_member), [collector_contact](#collector_contact), [database_snapshot](#database_snapshot)
-- 4. Collected workload: [ingest_batch](#ingest_batch), [endpoint](#endpoint), [code_location](#code_location), [query_fingerprint](#query_fingerprint), [statement_text](#statement_text), [statement_event](#statement_event), [request_event](#request_event), [endpoint_hourly](#endpoint_hourly), [mapping_report](#mapping_report)
+- 4. Collected workload: [ingest_batch](#ingest_batch), [endpoint](#endpoint), [code_location](#code_location), [query_fingerprint](#query_fingerprint), [statement_text](#statement_text), [statement_event](#statement_event), [request_event](#request_event), [endpoint_hourly](#endpoint_hourly), [mapping_report](#mapping_report), [version_test](#version_test)
 - 5. Analysis and problems: [analysis_run](#analysis_run), [problem](#problem), [problem_detection](#problem_detection), [n_plus_one_evidence](#n_plus_one_evidence), [full_scan_evidence](#full_scan_evidence), [problem_fact](#problem_fact), [problem_trace_measure](#problem_trace_measure)
 - 6. Recommendations: [recommendation](#recommendation), [index_recommendation](#index_recommendation), [orm_fix_recommendation](#orm_fix_recommendation), [rewrite_recommendation](#rewrite_recommendation), [batch_write_recommendation](#batch_write_recommendation), [recommendation_problem](#recommendation_problem), [recommendation_status_history](#recommendation_status_history), [fix_plan_item](#fix_plan_item), [fix_pull_request](#fix_pull_request), [fix_pull_request_item](#fix_pull_request_item), [assistant_answer](#assistant_answer), [assistant_recommendation](#assistant_recommendation)
 - 7. Verification by replay: [scenario_version](#scenario_version), [verification_run](#verification_run), [verification_measurement](#verification_measurement), [verification_verdict](#verification_verdict)
@@ -453,6 +453,7 @@ Indexes (besides primary key and unique constraints):
 | `connection_database_ns` | bigint |  |  |  |  | Time in SQL, commit and rollback during connection_ns |
 | `idle_ns` | bigint |  |  |  |  | Longest time without SQL in a row during connection_ns |
 | `idle_since` | timestamp with time zone |  |  |  |  | When idle_ns began (application clock) |
+| `app_version` | character varying(100) |  |  |  | `((btrim((app_version)::text) <> ''::text))` | Version of the application, sent by the collector (ADR 0090); NULL if not sent |
 
 Table constraints:
 - `request_event_connection_ck`: `CHECK (((num_nonnulls(connection_ns, connection_database_ns, idle_ns, idle_since) = ANY (ARRAY[0, 4])) AND (connection_database_ns >= 0) AND (idle_ns >= 0) AND (connection_database_ns <= connection_ns) AND (idle_ns <= connection_ns)))`
@@ -461,6 +462,7 @@ Table constraints:
 Indexes (besides primary key and unique constraints):
 - `INDEX request_event_endpoint_started_idx ON request_event USING btree (endpoint_id, started_at DESC)`
 - `INDEX request_event_project_started_idx ON request_event USING btree (project_id, started_at)`
+- `INDEX request_event_version_idx ON request_event USING btree (project_id, app_version, endpoint_id) WHERE (app_version IS NOT NULL)`
 
 ### endpoint_hourly
 
@@ -506,6 +508,29 @@ Table constraints:
 
 Indexes (besides primary key and unique constraints):
 - `INDEX mapping_report_project_received_idx ON mapping_report USING btree (project_id, received_at)`
+
+### version_test
+
+**Purpose.** One scenario that two versions of an application ran under equal conditions, sent by `qopt-compare` (ADR 0093); the page Versions shows the newest per scenario.
+
+**Data quality.** Append-only; a repeated test adds a row. report is a JSON object (qopt-protocol VersionTestReport) without any result or value.
+
+| Column | Type | NN | Keys | Default | Checks | Description |
+|---|---|---|---|---|---|---|
+| `id` | bigint | yes | PK | `identity` |  | Surrogate primary key (identity) |
+| `project_id` | bigint | yes | FK → project(id) |  |  | Owning project |
+| `received_at` | timestamp with time zone | yes |  | `now()` |  | When the platform received the report |
+| `tested_at` | timestamp with time zone | yes |  |  |  | End of the test (clock of the machine that ran it) |
+| `before_version` | character varying(100) | yes |  |  | `((btrim((before_version)::text) <> ''::text))` | The version that is replaced |
+| `after_version` | character varying(100) | yes |  |  | `((btrim((after_version)::text) <> ''::text))` | The new version |
+| `measure` | character varying(500) | yes |  |  | `((btrim((measure)::text) <> ''::text))` | Name of the measured work, as endpoint.name |
+| `scenario` | character varying(200) |  |  |  | `((btrim((scenario)::text) <> ''::text))` | Name of the scenario; NULL when it has none |
+| `outcome` | character varying(20) | yes |  |  | `(((outcome)::text = ANY ((ARRAY['DIFFERENT_RESULT'::character varying, 'TOO_NOISY'::character varying, 'SLOWER'::character varying, 'FASTER'::character varying, 'NO_DIFFERENCE'::character varying, 'INCONCLUSIVE'::character varying])::text[])))` | The answer: DIFFERENT_RESULT, TOO_NOISY, SLOWER, FASTER, NO_DIFFERENCE or INCONCLUSIVE |
+| `changed_fingerprints` | text[] | yes |  |  |  | query_fingerprint.fingerprint of the statements that one version sends more often than the other |
+| `report` | jsonb | yes |  |  | `((jsonb_typeof(report) = 'object'::text))` | The report as received: figures of both versions, time ratio, names of different fields, changed statements |
+
+Indexes (besides primary key and unique constraints):
+- `INDEX version_test_versions_idx ON version_test USING btree (project_id, before_version, after_version, tested_at)`
 
 ## 5. Analysis and problems
 

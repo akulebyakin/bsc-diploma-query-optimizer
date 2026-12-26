@@ -76,6 +76,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("ingest_batch", Access.READ_WRITE),
             // V27, ADR 0064: JPA mapping reports; names and six fixed settings, no personal data
             Map.entry("mapping_report", Access.EVIDENCE),
+            // V43, ADR 0093: results of version tests; versions, names, figures and SQL without values
+            Map.entry("version_test", Access.EVIDENCE),
             Map.entry("endpoint", Access.READ_WRITE),
             Map.entry("code_location", Access.READ_WRITE),
             Map.entry("query_fingerprint", Access.READ_WRITE),
@@ -172,6 +174,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("database_snapshot", new Rights("SELECT INSERT UPDATE(file_deleted_at)", NONE, READ)),
             Map.entry("ingest_batch", new Rights(READ, "SELECT INSERT", READ)),
             Map.entry("mapping_report", new Rights("SELECT(project_id,received_at)", "SELECT INSERT", READ)),
+            Map.entry("version_test", new Rights(READ, "SELECT INSERT", NONE)),
             Map.entry("endpoint", new Rights(READ, "SELECT INSERT", READ)),
             Map.entry("code_location", new Rights(READ, "SELECT INSERT", READ)),
             Map.entry("query_fingerprint", new Rights(READ, "SELECT INSERT", READ)),
