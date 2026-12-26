@@ -12,7 +12,7 @@ import java.util.TreeMap;
 
 /**
  * A JSON text as field names with a digest of their values, e.g. {@code types[].name}. Values of a list keep their
- * order, because a changed order can be a defect; the values themselves are not kept (privacy, ADR 0091).
+ * order, because a changed order can be a defect; the values themselves are not kept (privacy, ADR 0093).
  */
 final class JsonFields {
 

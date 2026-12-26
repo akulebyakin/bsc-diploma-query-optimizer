@@ -181,7 +181,7 @@ COMMENT ON TABLE mapping_report IS
     'JPA mapping and selected Hibernate settings of an application, sent by the collector after start (ADR 0064)';
 COMMENT ON COLUMN mapping_report.report IS 'The MappingReport of qopt-protocol as received; names and settings only';
 
--- ADR 0091: two versions of the application under equal conditions, sent by qopt-compare
+-- ADR 0093: two versions of the application under equal conditions, sent by qopt-compare
 CREATE TABLE version_test (
     id                   bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     project_id           bigint       NOT NULL REFERENCES project (id) ON DELETE CASCADE,
@@ -198,7 +198,7 @@ CREATE TABLE version_test (
 );
 CREATE INDEX version_test_versions_idx ON version_test (project_id, before_version, after_version, tested_at);
 COMMENT ON TABLE version_test IS
-    'One scenario that two versions of an application ran under equal conditions, sent by qopt-compare (ADR 0091)';
+    'One scenario that two versions of an application ran under equal conditions, sent by qopt-compare (ADR 0093)';
 COMMENT ON COLUMN version_test.measure IS 'Name of the measured work, as endpoint.name';
 COMMENT ON COLUMN version_test.changed_fingerprints IS
     'query_fingerprint.fingerprint of the statements that one version sends more often than the other';

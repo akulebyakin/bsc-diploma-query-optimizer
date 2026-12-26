@@ -126,7 +126,7 @@ public class BatchValidator {
     }
 
     /**
-     * Checks the result of a version test (ADR 0091): version, lengths and counts.
+     * Checks the result of a version test (ADR 0093): version, lengths and counts.
      *
      * @throws InvalidBatchException with a message that contains field names and limits only
      */

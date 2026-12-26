@@ -321,7 +321,7 @@ public final class SnapshotDatabase implements AutoCloseable {
 
     /**
      * Ends logins that take longer. An application that is paused in the middle of a login otherwise holds up every
-     * {@code DROP DATABASE}, which waits for all server processes, for PostgreSQL's default of a minute (ADR 0091).
+     * {@code DROP DATABASE}, which waits for all server processes, for PostgreSQL's default of a minute (ADR 0093).
      */
     public void limitLogins(Duration timeout) throws SQLException {
         try (Connection c = adminConnection(container, ADMIN); Statement st = c.createStatement()) {
@@ -331,7 +331,7 @@ public final class SnapshotDatabase implements AutoCloseable {
     }
 
     /**
-     * Turns a variant into a template of its own (ADR 0091): the copy after an application has migrated it. Ends its
+     * Turns a variant into a template of its own (ADR 0093): the copy after an application has migrated it. Ends its
      * sessions first; afterwards it accepts no connections and {@link #recreateVariant} clones it.
      */
     public void freezeVariant(String variant, String template) throws SQLException {

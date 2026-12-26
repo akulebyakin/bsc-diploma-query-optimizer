@@ -125,7 +125,7 @@ class LogicScriptsTest {
      * settings, ADR 0054), V26 (collector contact, ADR 0060), V27 (mapping reports, ADR 0064), V29 (trace measures,
      * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063), V33 (project members, ADR 0073), V34
      * (request times, ADR 0076), V37 (uploaded copies, ADR 0078), V38 (background runs, ADR 0086) and V43 (versions,
-     * ADR 0091), in this order.
+     * ADR 0093), in this order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {

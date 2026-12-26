@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Operations {@code listVersions} and {@code compareVersions} (ADR 0090), {@code listVersionTests} and
- * {@code getVersionTests} (ADR 0091) of {@code docs/api/openapi.yaml}.
+ * {@code getVersionTests} (ADR 0093) of {@code docs/api/openapi.yaml}.
  */
 @RestController
 @RequestMapping(ApiPaths.V1)

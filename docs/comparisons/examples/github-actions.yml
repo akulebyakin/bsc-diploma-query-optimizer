@@ -1,4 +1,4 @@
-# Compares every pull request with the version it would replace (ADR 0091). Copy to .github/workflows/ of the
+# Compares every pull request with the version it would replace (ADR 0093). Copy to .github/workflows/ of the
 # application and adapt the three lines marked "adapt".
 name: Compare versions
 on:

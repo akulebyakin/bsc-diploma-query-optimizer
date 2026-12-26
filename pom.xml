@@ -97,7 +97,7 @@
     <sonar.issue.ignore.multicriteria.sql3.resourceKey>**/FocusedWorkload.java</sonar.issue.ignore.multicriteria.sql3.resourceKey>
     <sonar.issue.ignore.multicriteria.sql4.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql4.ruleKey>
     <sonar.issue.ignore.multicriteria.sql4.resourceKey>**/JdbcAnalysisDatabase.java</sonar.issue.ignore.multicriteria.sql4.resourceKey>
-    <!-- table and column names come from the catalog of the disposable copy and are double-quoted (ADR 0091) -->
+    <!-- table and column names come from the catalog of the disposable copy and are double-quoted (ADR 0093) -->
     <sonar.issue.ignore.multicriteria.sql7.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.sql7.ruleKey>
     <sonar.issue.ignore.multicriteria.sql7.resourceKey>**/DatabaseState.java</sonar.issue.ignore.multicriteria.sql7.resourceKey>
     <!-- qopt-ingest is a stateless machine-to-machine API authenticated by an API key header; no cookie or session exists, so CSRF does not apply (ADR 0017) -->

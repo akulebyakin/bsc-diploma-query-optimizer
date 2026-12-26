@@ -1,4 +1,4 @@
-# Compares every merge request with the version it would replace (ADR 0091). Needs a runner with access to Docker.
+# Compares every merge request with the version it would replace (ADR 0093). Needs a runner with access to Docker.
 # Earlier jobs have to push an image for each commit; adapt the two images and the database copy.
 compare-versions:
   image: eclipse-temurin:25-jdk

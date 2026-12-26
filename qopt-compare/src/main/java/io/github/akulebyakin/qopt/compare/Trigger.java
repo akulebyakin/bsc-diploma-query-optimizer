@@ -3,7 +3,7 @@ package io.github.akulebyakin.qopt.compare;
 import java.util.List;
 import java.util.Map;
 
-/** How a scenario is started (ADR 0091). */
+/** How a scenario is started (ADR 0093). */
 public sealed interface Trigger {
 
     /** Runs a command on this machine, e.g. an existing integration test. */

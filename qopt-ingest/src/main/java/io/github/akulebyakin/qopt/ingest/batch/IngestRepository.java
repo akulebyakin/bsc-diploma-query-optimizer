@@ -113,7 +113,7 @@ public class IngestRepository {
     }
 
     /**
-     * Stores a validated version test (ADR 0091) as received and returns its id. The changed statements get the same
+     * Stores a validated version test (ADR 0093) as received and returns its id. The changed statements get the same
      * fingerprints as recorded ones, so the work that also sends them can be found.
      */
     public long storeVersionTest(long projectId, VersionTestReport report, Instant receivedAt) {

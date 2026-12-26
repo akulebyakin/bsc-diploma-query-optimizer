@@ -15,7 +15,7 @@ import java.util.TreeSet;
 /**
  * Content of a database as sums of hashes: the number of rows of every table, one sum per column and one over whole
  * rows. The difference of two states says which columns the rows that were added, changed or deleted touched, without
- * reading a value into this process (ADR 0091). The order of rows does not matter.
+ * reading a value into this process (ADR 0093). The order of rows does not matter.
  */
 final class DatabaseState {
 

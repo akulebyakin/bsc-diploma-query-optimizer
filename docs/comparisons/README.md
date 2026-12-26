@@ -1,7 +1,7 @@
 # Compare two versions of an application
 
 Runs the old and the new version in turn, on the same data and limits, and says whether the new one is faster and still
-gives the same result ([ADR 0091](../decisions/0091-run-both-versions-under-equal-conditions.md)).
+gives the same result ([ADR 0093](../decisions/0093-run-both-versions-under-equal-conditions.md)).
 
 Needs Docker, an image of each version with the qopt starter, and an anonymized `pg_dump -Fc` copy of the database.
 

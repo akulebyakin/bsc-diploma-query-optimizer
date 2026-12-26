@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Reads the results of version tests, which ran outside the platform (ADR 0091). */
+/** Reads the results of version tests, which ran outside the platform (ADR 0093). */
 @Service
 public class VersionTestService {
 

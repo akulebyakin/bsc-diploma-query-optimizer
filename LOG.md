@@ -2406,9 +2406,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 ## 2026-12-26 - coding role (both versions under equal conditions, steps 2 and 3)
 - Done: module `qopt-compare` runs the images of two versions on copies of one database, in rounds of random order,
   without a way to real systems, and compares time, queries and result. HTTP request, scheduled job, Kafka listener and
-  Temporal activity covered by `ComparisonIT`. ADR 0091.
+  Temporal activity covered by `ComparisonIT`. ADR 0093.
 - Measured: one version compared with itself gives "No difference" 10 of 10 times (goal 9).
-- Files: `qopt-compare/`, `docs/comparisons/`, `docs/decisions/0091-*.md`.
+- Files: `qopt-compare/`, `docs/comparisons/`, `docs/decisions/0093-*.md`.
 
 ## 2026-12-26 - coding role (page Versions: verified in a test, not tested; steps 4 and 5)
 - Done: `--upload` sends a result to the platform (`POST /api/v1/ingest/version-tests`, table `version_test`, V43); the

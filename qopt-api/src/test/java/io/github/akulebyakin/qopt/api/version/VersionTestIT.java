@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Operations {@code listVersionTests} and {@code getVersionTests} on PostgreSQL (ADR 0091). */
+/** Operations {@code listVersionTests} and {@code getVersionTests} on PostgreSQL (ADR 0093). */
 class VersionTestIT extends AbstractApiIT {
 
     private static final String RESULT = "/version-tests/result?before=1.4.0&after=1.5.0";

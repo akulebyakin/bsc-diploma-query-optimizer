@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Command line of the comparison (ADR 0091), for a developer's machine or a CI job:
+ * Command line of the comparison (ADR 0093), for a developer's machine or a CI job:
  * <pre>
  *   java -jar qopt-compare-exec.jar validate comparison.json...
  *   java -jar qopt-compare-exec.jar run comparison.json... --snapshots dir [--before image] [--after image]

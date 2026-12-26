@@ -40,7 +40,7 @@ public class IngestService {
         return repository.storeMapping(projectId, report, clock.instant());
     }
 
-    /** Stores the result of a version test (ADR 0091) and returns its id; no event, only the web API reads it. */
+    /** Stores the result of a version test (ADR 0093) and returns its id; no event, only the web API reads it. */
     @Transactional
     public long storeVersionTest(long projectId, VersionTestReport report) {
         return repository.storeVersionTest(projectId, report, clock.instant());

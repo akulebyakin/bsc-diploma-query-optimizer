@@ -7,7 +7,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Schema {@code VersionTests}: two versions tested under equal conditions (ADR 0091). */
+/** Schema {@code VersionTests}: two versions tested under equal conditions (ADR 0093). */
 @Schema(name = "VersionTests")
 public record VersionTestResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = "VERIFIED_IN_A_TEST") String evidence,

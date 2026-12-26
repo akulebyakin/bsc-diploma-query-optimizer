@@ -8,7 +8,7 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `listVersionTests` (`GET /projects/{projectId}/version-tests`) and `getVersionTests`
   (`GET /projects/{projectId}/version-tests/result`); schemas `VersionTestList`, `TestedVersions`, `VersionTests`,
   `VersionTest`, `VersionTestFigures`, `VersionTestRange`, `ChangedStatement`: versions tested under equal conditions
-  and the work that was not tested (ADR 0091). Additive.
+  and the work that was not tested (ADR 0093). Additive.
 - `listVersions` (`GET /projects/{projectId}/versions`) and `compareVersions`
   (`GET /projects/{projectId}/version-comparison`); schemas `VersionList`, `ApplicationVersion`, `VersionComparison`,
   `ComparedVersion`, `ComparedWork`, `WorkFigures`, `TimeRatio`: the recorded runs of two versions of the application,

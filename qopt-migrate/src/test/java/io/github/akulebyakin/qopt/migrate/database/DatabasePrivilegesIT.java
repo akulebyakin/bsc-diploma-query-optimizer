@@ -76,7 +76,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("ingest_batch", Access.READ_WRITE),
             // V27, ADR 0064: JPA mapping reports; names and six fixed settings, no personal data
             Map.entry("mapping_report", Access.EVIDENCE),
-            // V43, ADR 0091: results of version tests; versions, names, figures and SQL without values
+            // V43, ADR 0093: results of version tests; versions, names, figures and SQL without values
             Map.entry("version_test", Access.EVIDENCE),
             Map.entry("endpoint", Access.READ_WRITE),
             Map.entry("code_location", Access.READ_WRITE),

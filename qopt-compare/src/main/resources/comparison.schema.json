@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/akulebyakin/bsc-diploma-query-optimizer/qopt-compare/comparison.schema.json",
-  "title": "Comparison of two versions of an application, version 1 (ADR 0091)",
+  "title": "Comparison of two versions of an application, version 1 (ADR 0093)",
   "type": "object",
   "required": ["schemaVersion", "before", "after", "snapshotFile", "trigger", "measure"],
   "additionalProperties": false,

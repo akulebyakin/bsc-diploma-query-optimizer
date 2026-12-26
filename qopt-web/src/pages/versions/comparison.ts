@@ -126,7 +126,7 @@ function measuredOutcome(
 
 const NAMED_FIELDS = 3;
 
-/** Outcome of a test under equal conditions: another result decides, whatever the speed (ADR 0091). */
+/** Outcome of a test under equal conditions: another result decides, whatever the speed (ADR 0093). */
 export function testOutcomeOf({ outcome, time, differentFields }: VersionTest): Outcome {
   switch (outcome) {
     case 'DIFFERENT_RESULT': {

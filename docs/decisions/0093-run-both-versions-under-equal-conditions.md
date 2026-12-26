@@ -1,4 +1,4 @@
-# ADR 0091: Run both versions under equal conditions
+# ADR 0093: Run both versions under equal conditions
 
 - Status: proposed
 - Date: 2026-12-26

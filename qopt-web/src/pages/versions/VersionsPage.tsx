@@ -42,7 +42,7 @@ interface View {
   notTested: readonly string[];
 }
 
-/** "Versions": what became slower or faster between two versions of the application (ADR 0090, ADR 0091). */
+/** "Versions": what became slower or faster between two versions of the application (ADR 0090, ADR 0093). */
 export function VersionsPage() {
   const projectId = useProjectId();
   const [params, setParams] = useSearchParams();

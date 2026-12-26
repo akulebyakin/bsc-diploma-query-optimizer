@@ -10,7 +10,7 @@
   </parent>
   <artifactId>qopt-compare</artifactId>
   <name>qopt-compare</name>
-  <description>Runs two versions of an application under equal conditions and compares time, queries and results (ADR 0091); a command line, no Spring</description>
+  <description>Runs two versions of an application under equal conditions and compares time, queries and results (ADR 0093); a command line, no Spring</description>
 
   <properties>
     <!-- library and command line next to qopt-replay; Java 17 like the other libraries (ADR 0020) -->

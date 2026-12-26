@@ -7,7 +7,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Results of version tests (ADR 0091) from {@code version_test}, which {@code qopt-ingest} writes. */
+/** Results of version tests (ADR 0093) from {@code version_test}, which {@code qopt-ingest} writes. */
 @Repository
 public class VersionTestReads {
 

@@ -334,7 +334,7 @@ export interface paths {
         /**
          * List the versions tested under equal conditions
          * @description Pairs of versions that `qopt-compare` ran with the same scenarios on the same machine and database copy
-         *     (ADR 0091), the last tested first, at most 100. The tests run outside the platform, for example in CI, and send
+         *     (ADR 0093), the last tested first, at most 100. The tests run outside the platform, for example in CI, and send
          *     their results with the access key of the project.
          */
         get: operations["listVersionTests"];
@@ -358,7 +358,7 @@ export interface paths {
         };
         /**
          * Get the tests of two versions
-         * @description The newest test of every scenario of two versions (ADR 0091). A result that differs decides, whatever the speed.
+         * @description The newest test of every scenario of two versions (ADR 0093). A result that differs decides, whatever the speed.
          *     `notTested` lists the recorded endpoints, jobs, activities and listeners that send one of the changed statements
          *     but were not tested. Versions without a test give empty lists.
          */

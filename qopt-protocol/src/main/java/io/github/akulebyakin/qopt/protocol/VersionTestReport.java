@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One scenario that two versions of an application ran under equal conditions (ADR 0091), sent by the command line of
+ * One scenario that two versions of an application ran under equal conditions (ADR 0093), sent by the command line of
  * {@code qopt-compare}. It carries no response, no row and no value: of the result only the names of the fields that
  * differ, of SQL the normalized text.
  *

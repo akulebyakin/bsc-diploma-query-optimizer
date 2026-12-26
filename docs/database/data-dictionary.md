@@ -511,7 +511,7 @@ Indexes (besides primary key and unique constraints):
 
 ### version_test
 
-**Purpose.** One scenario that two versions of an application ran under equal conditions, sent by `qopt-compare` (ADR 0091); the page Versions shows the newest per scenario.
+**Purpose.** One scenario that two versions of an application ran under equal conditions, sent by `qopt-compare` (ADR 0093); the page Versions shows the newest per scenario.
 
 **Data quality.** Append-only; a repeated test adds a row. report is a JSON object (qopt-protocol VersionTestReport) without any result or value.
 

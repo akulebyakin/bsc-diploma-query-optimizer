@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 import org.apache.kafka.common.TopicPartition;
 
 /**
- * Runs a comparison (ADR 0091): both versions and the second process of the old one do the same scenario in rounds, in
+ * Runs a comparison (ADR 0093): both versions and the second process of the old one do the same scenario in rounds, in
  * a random order within each round, each time from the same database. Needs Docker.
  */
 public final class ComparisonRunner {

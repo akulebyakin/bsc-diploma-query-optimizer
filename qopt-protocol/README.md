@@ -5,7 +5,7 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
 ## Transport
 - `POST {qopt.collector-url}/api/v1/ingest/batches`, body `application/json`, one `EventBatch` per request.
 - `POST {qopt.collector-url}/api/v1/ingest/mappings`, one `MappingReport` once after start (ADR 0064): entity, table, attribute and sequence names, fetch, batch sizes, `openInView` and only the keys of `MappingReport.SETTINGS`; any other key is rejected (`400`).
-- `POST {url}/api/v1/ingest/version-tests`, one `VersionTestReport` per scenario that `qopt-compare` ran with two versions (ADR 0091): versions, times, names of the fields that differ and changed statements without values.
+- `POST {url}/api/v1/ingest/version-tests`, one `VersionTestReport` per scenario that `qopt-compare` ran with two versions (ADR 0093): versions, times, names of the fields that differ and changed statements without values.
 - Header `Authorization: Bearer <project token>` (US7.1).
 - Responses: `202` accepted; `400` malformed, unknown field or unknown `protocolVersion`, or over a platform limit; `401` missing or invalid token (nothing stored); `415` content type other than `application/json`.
 - The collector never retries in a way that blocks the application; a failed batch is dropped and counted (NFR6).

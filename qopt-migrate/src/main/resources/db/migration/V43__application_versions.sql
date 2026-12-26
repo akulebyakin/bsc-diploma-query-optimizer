@@ -1,5 +1,5 @@
 -- ADR 0090: two versions of an application are compared by the version that the collector sends with each batch.
--- ADR 0091: results of tests that ran two versions of an application under equal conditions. The command line of
+-- ADR 0093: results of tests that ran two versions of an application under equal conditions. The command line of
 -- qopt-compare sends them; the page "Versions" shows them and lists the work that uses a changed query untested.
 -- Security checklist (docs/database/security.md section 3):
 --   1. app_version is written once with the request. version_test is append-only evidence: svc_ingest SELECT, INSERT;
@@ -33,7 +33,7 @@ CREATE TABLE version_test (
 );
 CREATE INDEX version_test_versions_idx ON version_test (project_id, before_version, after_version, tested_at);
 COMMENT ON TABLE version_test IS
-    'One scenario that two versions of an application ran under equal conditions, sent by qopt-compare (ADR 0091)';
+    'One scenario that two versions of an application ran under equal conditions, sent by qopt-compare (ADR 0093)';
 COMMENT ON COLUMN version_test.measure IS 'Name of the measured work, as endpoint.name';
 COMMENT ON COLUMN version_test.changed_fingerprints IS
     'query_fingerprint.fingerprint of the statements that one version sends more often than the other';

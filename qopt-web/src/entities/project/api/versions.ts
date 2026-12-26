@@ -40,7 +40,7 @@ export function useVersionComparison(
   });
 }
 
-/** Pairs of versions tested under equal conditions, the last tested first (operation listVersionTests, ADR 0091). */
+/** Pairs of versions tested under equal conditions, the last tested first (operation listVersionTests, ADR 0093). */
 export function useTestedVersions(projectId: number) {
   return useQuery({
     queryKey: [...projectKeys.versions(projectId), 'tests'],

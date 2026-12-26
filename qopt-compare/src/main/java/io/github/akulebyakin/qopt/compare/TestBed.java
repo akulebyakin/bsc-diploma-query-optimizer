@@ -34,7 +34,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * Both versions of the application with everything they need (ADR 0091): one database container, a second process of
+ * Both versions of the application with everything they need (ADR 0093): one database container, a second process of
  * the old version, and a network without a way out. Only the relay container reaches it: it leads this process to the
  * versions, and the versions to {@link HostServer}. A version that does not run is paused, so neither its scheduled
  * jobs nor its other threads take time from the one that does.

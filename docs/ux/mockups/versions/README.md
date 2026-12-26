@@ -5,7 +5,7 @@ Mockup approved by the owner on 2026-12-26 (ADR 0090). Numbers are examples for 
 | View | Mockup | State |
 |---|---|---|
 | Two test runs | ![Two test runs](two-test-runs.png) | built: ![Built page](built-desktop.png) |
-| Verified in a test | ![Verified in a test](verified-in-a-test.png) | built (ADR 0091): ![Built page](built-verified.png) |
+| Verified in a test | ![Verified in a test](verified-in-a-test.png) | built (ADR 0093): ![Built page](built-verified.png) |
 | Phone | ![Phone](phone.png) | built |
 | Dark | ![Dark](dark.png) | built through the theme's tokens |
 
@@ -16,6 +16,6 @@ canvas, not by a browser alone.
 |---|---|
 | "Runs" (Tests, In use) on the phone too | without it a phone could not switch the source |
 | Six tabs of an administrator show only the active label under 448 px | the labels do not fit |
-| No button "Run a test" | the platform starts no containers (ADR 0091); a test runs on a developer's machine or in CI |
+| No button "Run a test" | the platform starts no containers (ADR 0093); a test runs on a developer's machine or in CI |
 | Name of the scenario and "Changed queries" on demand | one request can have several scenarios; the queries explain the verdict |
 | Day of the test in "Runs" | an old test is easy to take for a new one |

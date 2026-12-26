@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * A comparison of two versions of an application, schema version 1 (ADR 0091); members the document left out have the
+ * A comparison of two versions of an application, schema version 1 (ADR 0093); members the document left out have the
  * defaults of {@code comparison.schema.json}.
  *
  * @param measure      name of the run to compare, as the collector reports it

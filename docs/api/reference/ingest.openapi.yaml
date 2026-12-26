@@ -140,7 +140,7 @@ paths:
       operationId: ingestVersionTest
       summary: Send the result of a test of two versions
       description: |
-        Stores the result of one scenario that `qopt-compare` ran with both versions of the application (ADR 0091).
+        Stores the result of one scenario that `qopt-compare` ran with both versions of the application (ADR 0093).
         The web API shows it with `getVersionTests`. Same key, size limit and strict validation as a batch. The
         platform runs nothing itself.
       x-qopt-roles: [PROJECT_KEY]

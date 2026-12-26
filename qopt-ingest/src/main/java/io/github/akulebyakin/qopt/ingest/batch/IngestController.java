@@ -155,7 +155,7 @@ class IngestController {
     }
 
     /**
-     * The result of a test of two versions (ADR 0091), sent by the command line of {@code qopt-compare}. Same
+     * The result of a test of two versions (ADR 0093), sent by the command line of {@code qopt-compare}. Same
      * authentication, size limit and strict parsing as a batch; the platform itself runs nothing.
      */
     @PostMapping(path = Protocol.VERSION_TEST_PATH, consumes = MediaType.APPLICATION_JSON_VALUE)

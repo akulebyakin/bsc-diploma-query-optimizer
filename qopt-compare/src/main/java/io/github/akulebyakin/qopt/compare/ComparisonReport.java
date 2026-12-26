@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 
 /**
  * Result of a comparison. It holds no response and no row: of the result only the names of the fields that differ, of
- * SQL the text without values (ADR 0091).
+ * SQL the text without values (ADR 0093).
  */
 public final class ComparisonReport {
 

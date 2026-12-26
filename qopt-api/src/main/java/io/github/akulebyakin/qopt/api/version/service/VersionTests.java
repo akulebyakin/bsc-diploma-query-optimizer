@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * What the tests of two versions under equal conditions say (operation {@code getVersionTests}, ADR 0091).
+ * What the tests of two versions under equal conditions say (operation {@code getVersionTests}, ADR 0093).
  *
  * @param tests     the newest test of each scenario: another result first, then the slower ones
  * @param notTested names of recorded work that uses a changed query and was not tested
