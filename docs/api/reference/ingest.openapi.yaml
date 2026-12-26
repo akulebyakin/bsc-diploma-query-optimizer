@@ -78,6 +78,7 @@ paths:
                         lineNumber: 112
                       batchSize: 1
                       success: true
+                      rowsRead: 2
       responses:
         '202':
           description: Stored
@@ -216,6 +217,11 @@ components:
         success:
           type: boolean
           description: 'False when the statement failed'
+        rowsRead:
+          type: [integer, 'null']
+          format: int64
+          minimum: 0
+          description: 'Result rows the application read; absent or null when they were not counted'
     ParamShape:
       type: object
       description: Shape of one bind parameter; never its value

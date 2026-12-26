@@ -127,9 +127,16 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
     }
   });
 
-  it('names the recorded requests as the workload when the API sends none (E2E-5)', async () => {
+  it('shows how much SQL time an index saves per request (ADR 0084)', async () => {
+    const index = db.verifications.find((v) => v.id === 302);
+    if (index) index.verdict = 'IMPROVES';
+    renderApp('/projects/1/verifications/302', { as: 'developer@example.org' });
+    expect(await screen.findByText(/^Saves about .* SQL time per request$/)).toBeInTheDocument();
+  });
+
+  it('names the replayed period (ADR 0084)', async () => {
     renderApp('/projects/1/verifications/301?show=conditions', { as: 'developer@example.org' });
-    expect(await screen.findByText('Recorded requests of the query')).toBeInTheDocument();
+    expect(await screen.findByText('Recorded executions of the query, last 24 hours')).toBeInTheDocument();
     expect(screen.queryByText('null')).not.toBeInTheDocument();
   });
 

@@ -4,7 +4,6 @@ import java.util.Optional;
 
 import io.github.akulebyakin.qopt.api.verification.persistence.RunCost;
 import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
-import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 
 /**
  * Estimated time that one recorded request or background run saves (ADR 0084): its recorded time in the statement,
@@ -19,9 +18,9 @@ public record RunSaving(String endpoint, String unit, double savedMs, double dat
 
     private static final double NANOS_PER_MILLI = 1_000_000.0;
 
-    /** Empty unless the change improves the statement; {@code ratio} is after / before. */
-    static Optional<RunSaving> of(RunCost cost, VerdictCode verdict, double ratio) {
-        if (verdict != VerdictCode.IMPROVES || ratio >= 1) {
+    /** Empty unless the statement gets faster; {@code ratio} is after / before. */
+    static Optional<RunSaving> of(RunCost cost, double ratio) {
+        if (ratio >= 1) {
             return Optional.empty();
         }
         return Optional.of(new RunSaving(cost.endpoint(), EndpointKind.unitOf(cost.endpoint()),

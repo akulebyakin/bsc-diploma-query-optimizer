@@ -410,6 +410,7 @@ Indexes (besides primary key and unique constraints):
 | `params` | jsonb | yes |  | `'[]'::jsonb` | `((jsonb_typeof(params) = 'array'::text))` | JSON array of parameter shapes (type, length bucket, prefix pattern), never values |
 | `batch_size` | integer | yes |  | `1` | `((batch_size >= 1))` | Rows in a JDBC batch (1 = single statement) |
 | `success` | boolean | yes |  |  |  | False if the statement raised an error |
+| `rows_read` | bigint |  |  |  | `((rows_read >= 0))` | Result rows the application read; NULL when the collector did not count them (ADR 0084) |
 
 Table constraints:
 - `statement_event_batch_fk`: `FOREIGN KEY (batch_id, project_id) REFERENCES ingest_batch(id, project_id) ON DELETE CASCADE`

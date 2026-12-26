@@ -175,6 +175,9 @@ public final class JsonWriter {
         location(sb, e.location()).append(',');
         field(sb, "batchSize").append(e.batchSize()).append(',');
         field(sb, "success").append(e.success());
+        if (e.rowsRead() != null) {
+            field(sb.append(','), "rowsRead").append(e.rowsRead());
+        }
         sb.append('}');
     }
 

@@ -54,7 +54,7 @@ public class AnalysisRepository {
      */
     public static final String STATEMENTS = """
             (SELECT e.id, e.project_id, e.batch_id, e.request_id, e.started_at, e.duration_ns, e.params,
-                    e.batch_size, e.success,
+                    e.batch_size, e.success, e.rows_read,
                     t.normalized_sql, f.fingerprint, p.name AS endpoint,
                     l.class_name AS location_class, l.method_name AS location_method, l.line_number AS location_line
              FROM statement_event e
@@ -93,9 +93,19 @@ public class AnalysisRepository {
         this.json = json;
     }
 
-    /** One fingerprint of one endpoint with its statistics, a sample statement and its most frequent code location. */
+    /**
+     * One fingerprint of one endpoint with its statistics, a sample statement and its most frequent code location.
+     *
+     * @param maxRowsRead most rows the application read from one execution; null if no collector counted them
+     */
     public record FingerprintGroup(String fingerprint, String endpoint, String sql, long calls, long durationNanos,
-                                   StatementRow.Location location) {
+                                   StatementRow.Location location, Long maxRowsRead) {
+
+        /** A group whose rows were not counted. */
+        public FingerprintGroup(String fingerprint, String endpoint, String sql, long calls, long durationNanos,
+                                StatementRow.Location location) {
+            this(fingerprint, endpoint, sql, calls, durationNanos, location, null);
+        }
     }
 
     /** Newest mapping report of the project (ADR 0064); empty if there is none or it cannot be read. */
@@ -217,8 +227,9 @@ public class AnalysisRepository {
                 (RowCallbackHandler) rs -> locations.put(key(rs.getString(1), rs.getString(2)), location(rs, 3)),
                 args(window, projectId));
         return jdbc.query("""
-                SELECT g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration
-                FROM (SELECT fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration, min(id) AS sample
+                SELECT g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration, g.rows_read
+                FROM (SELECT fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration, min(id) AS sample,
+                             max(rows_read) AS rows_read
                       FROM """ + STATEMENTS + """
                        s WHERE project_id = ?""" + WINDOW + """
 
@@ -228,7 +239,7 @@ public class AnalysisRepository {
                 ORDER BY g.fingerprint, g.endpoint NULLS FIRST""",
                 (rs, n) -> new FingerprintGroup(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getLong(5), locations.getOrDefault(key(rs.getString(1), rs.getString(2)),
-                        StatementRow.Location.UNKNOWN)),
+                        StatementRow.Location.UNKNOWN), rs.getObject(6, Long.class)),
                 args(window, projectId));
     }
 

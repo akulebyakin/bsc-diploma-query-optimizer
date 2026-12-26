@@ -59,6 +59,9 @@ public class QoptProperties {
     /** Share of the runs of background work that are collected, from 0 to 1. */
     private double backgroundSampleRate = 1;
 
+    /** Counts the rows that the application reads from each result. */
+    private boolean countRows = true;
+
     /**
      * Version of the application, by which two versions are compared, e.g. the commit; defaults to
      * {@code spring.application.version} (ADR 0090).
@@ -191,5 +194,13 @@ public class QoptProperties {
 
     public void setBackgroundSampleRate(double backgroundSampleRate) {
         this.backgroundSampleRate = backgroundSampleRate;
+    }
+
+    public boolean isCountRows() {
+        return countRows;
+    }
+
+    public void setCountRows(boolean countRows) {
+        this.countRows = countRows;
     }
 }

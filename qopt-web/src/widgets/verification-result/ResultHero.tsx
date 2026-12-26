@@ -70,6 +70,18 @@ export function ResultHero({ result: r }: { result: VerificationResult }) {
             probability. Less than 5% faster or slower counts as no meaningful effect.
           </InfoTip>
         </div>
+        {r.saving ? (
+          <div className={styles.note}>
+            <span>
+              Saves about {formatMs(r.saving.savedMs)} of {formatMs(r.saving.databaseMs)} SQL time per{' '}
+              {r.saving.unit}
+            </span>
+            <InfoTip>
+              Estimate for {r.saving.endpoint}: its recorded time in this query, shortened by the measured
+              speedup.
+            </InfoTip>
+          </div>
+        ) : null}
       </div>
       <div
         className={styles.bars}

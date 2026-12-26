@@ -133,7 +133,7 @@ export function VerifyForm({ suggestionId, projectId, problemHref, options }: Pr
           error={errors.workloadId?.message}
           options={options.workloads.map((w) => ({
             value: w.id,
-            label: `${w.label} - ${formatCount(w.requests)} requests`,
+            label: `${w.label} - ${formatCount(w.requests)} executions`,
           }))}
           {...register('workloadId')}
         />

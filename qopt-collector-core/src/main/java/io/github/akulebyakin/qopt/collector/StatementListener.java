@@ -5,7 +5,7 @@ import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import net.ttddyy.dsproxy.ExecutionInfo;
 import net.ttddyy.dsproxy.QueryInfo;
 import net.ttddyy.dsproxy.listener.QueryExecutionListener;
@@ -32,10 +32,11 @@ final class StatementListener implements QueryExecutionListener {
     private static final String START_ID = UUID.randomUUID().toString().substring(0, 13);
 
     private final CodeLocator locator;
-    private final Consumer<StatementEvent> sink;
+    private final BiConsumer<StatementEvent, RowCounter> sink;
     private final double backgroundSampleRate;
 
-    StatementListener(CodeLocator locator, double backgroundSampleRate, Consumer<StatementEvent> sink) {
+    StatementListener(CodeLocator locator, double backgroundSampleRate,
+                      BiConsumer<StatementEvent, RowCounter> sink) {
         this.locator = locator;
         this.backgroundSampleRate = backgroundSampleRate;
         this.sink = sink;
@@ -85,13 +86,14 @@ final class StatementListener implements QueryExecutionListener {
                 }
                 endpoint = RequestContext.unitName(WorkKind.OTHER, locator.outermost());
             }
+            RowCounter rows = RowCounter.of(execInfo.getResult());
             for (QueryInfo query : queryInfoList) {
                 List<List<ParameterSetOperation>> sets = query.getParametersList();
                 List<ParamShape> params = sets == null || sets.isEmpty() ? List.of() : ParamShapes.of(sets.get(0));
                 int batchSize = execInfo.isBatch() && sets != null && sets.size() > 1 ? sets.size() : 1;
                 String sql = SqlNormalizer.normalize(query.getQuery() == null ? "" : query.getQuery());
                 sink.accept(new StatementEvent(requestId, endpoint, startedAt, share, sql, params, location,
-                        batchSize, execInfo.isSuccess()));
+                        batchSize, execInfo.isSuccess()), rows);
             }
         } catch (VirtualMachineError e) {
             throw e;
