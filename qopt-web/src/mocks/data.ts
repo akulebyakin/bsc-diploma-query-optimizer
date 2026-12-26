@@ -195,6 +195,7 @@ export function initialSnapshots(): Record<number, Snapshot[]> {
         sizeBytes: 858_993_459,
         registeredAt: ago(60 * 24 * 26),
         registeredBy: 'D. B.',
+        uploaded: false,
       },
     ],
     2: [],

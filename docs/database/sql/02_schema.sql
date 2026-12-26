@@ -132,10 +132,19 @@ CREATE TABLE database_snapshot (
     server_version        varchar(20)  NOT NULL CHECK (server_version ~ '^[0-9]+(\.[0-9]+)?$'),
     registered_at         timestamptz  NOT NULL DEFAULT now(),
     registered_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL,
-    CONSTRAINT database_snapshot_file_uq UNIQUE (project_id, file_sha256),
+    stored_name           varchar(60)  CHECK (stored_name ~ '^[0-9a-f-]{36}\.dump$'),
+    file_deleted_at       timestamptz,
     CONSTRAINT database_snapshot_id_project_uq UNIQUE (id, project_id)
 );
+-- the same file once per project; a deleted copy may be added again (ADR 0078)
+CREATE UNIQUE INDEX database_snapshot_file_uq ON database_snapshot (project_id, file_sha256)
+    WHERE file_deleted_at IS NULL;
+CREATE INDEX database_snapshot_project_idx ON database_snapshot (project_id);
 COMMENT ON TABLE database_snapshot IS 'A pg_dump file of the target database registered for analysis and replay (ADR 0005)';
+COMMENT ON COLUMN database_snapshot.stored_name IS
+    'Name of an uploaded file in the upload folder; NULL for a file of the server folder (ADR 0078)';
+COMMENT ON COLUMN database_snapshot.file_deleted_at IS
+    'When the copy was deleted; the row stays for the results of its verifications. NULL = usable';
 
 -- =====================================================================================================
 -- Block 4. Collected workload (US1.1, US1.2, US1.4)

@@ -5,6 +5,7 @@ import {
   formatBytes,
   formatCount,
   formatElapsed,
+  formatFileSize,
   formatMs,
   formatQueries,
   formatShare,
@@ -19,6 +20,13 @@ describe('format helpers (spec examples)', () => {
     expect(formatMs(14.234)).toBe('14.2 ms');
     expect(formatMs(1.7)).toBe('1.70 ms');
     expect(formatMs(0.113)).toBe('0.113 ms');
+  });
+
+  it('names the size of a file without needless decimals', () => {
+    expect(formatFileSize(500)).toBe('500 B');
+    expect(formatFileSize(640 * 1024 ** 2)).toBe('640 MB');
+    expect(formatFileSize(1.2 * 1024 ** 3)).toBe('1.2 GB');
+    expect(formatFileSize(2 * 1024 ** 3)).toBe('2 GB');
   });
 
   it('shows queries per request with at most one decimal', () => {

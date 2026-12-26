@@ -12,6 +12,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -29,6 +30,7 @@ import io.github.akulebyakin.qopt.worker.copy.SnapshotFolder;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
 /**
@@ -102,6 +104,32 @@ class VerificationWorkerTest {
 
         worker.runOnce();
         verify(repository).refuse(eq(41L), org.mockito.ArgumentMatchers.contains("QOPT_SNAPSHOT_DIR"));
+        verify(runner, never()).run(any(), any());
+    }
+
+    @Test
+    void uploadedCopyIsReadFromTheFolderOfUploads(@TempDir Path uploads) throws Exception {
+        Path file = Files.createFile(uploads.resolve("0b2f.dump"));
+        when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB));
+        when(specs.load(41)).thenReturn(indexSpec());
+        when(specs.uploadedFile(41)).thenReturn(Optional.of("0b2f.dump"));
+        when(snapshots.uploads()).thenReturn(Optional.of(uploads));
+
+        worker.runOnce();
+        verify(runner).run(indexSpec(), file);
+    }
+
+    @Test
+    void missingUploadRefusesTheJobAndNamesTheFileThePersonKnows(@TempDir Path uploads) throws Exception {
+        when(repository.claimNext(Duration.ZERO)).thenReturn(Optional.of(JOB), Optional.of(JOB));
+        when(specs.load(41)).thenReturn(indexSpec());
+        when(specs.uploadedFile(41)).thenReturn(Optional.of("0b2f.dump"));
+        when(snapshots.uploads()).thenReturn(Optional.of(uploads), Optional.empty());
+
+        worker.runOnce();
+        verify(repository).refuse(41, "database copy file not found: shop.dump");
+        worker.runOnce();
+        verify(repository).refuse(eq(41L), org.mockito.ArgumentMatchers.contains("QOPT_SNAPSHOT_UPLOAD_DIR"));
         verify(runner, never()).run(any(), any());
     }
 

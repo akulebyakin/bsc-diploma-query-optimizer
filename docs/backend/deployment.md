@@ -138,7 +138,7 @@ Idle web container: 5.1 MiB. Java services: section 10.
 - **Routing**: `/` → `qopt-web` (priority 1); `/api/v1/ingest` → `qopt-ingest` (100); `/api/`, `/oauth2/`, `/login/`,
   `/logout`, `/swagger-ui`, `/v3/api-docs`, `/api-docs/` → `qopt-api` (50).
 - **Observability** (optional): `docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d`.
-- **Project name** `qopt`: volumes `qopt_qopt-metadata`, `qopt_kafka-data`.
+- **Project name** `qopt`: volumes `qopt_qopt-metadata`, `qopt_kafka-data`, `qopt_snapshot-uploads`.
 
 ## 8. Production stack (`deploy/compose.prod.yml`)
 
@@ -299,7 +299,9 @@ Owner's accounts needed. Secrets: `openssl rand -hex 32`, kept only in Coolify o
 
 ### 11.4 Copying a snapshot
 
-The platform never connects to a target database (ADR 0005); a DBA copies a dump to the VM:
+The platform never connects to a target database (ADR 0005). Up to 2 GB a DBA or an administrator uploads the dump in
+the UI (SCR-12, ADR 0078; volume `snapshot-uploads`, refused when less than 10 GB would stay free). A larger one is
+copied to the VM:
 
 ```bash
 # on a machine with access to the target database (read-only role)
@@ -309,8 +311,7 @@ scp petclinic-2026-11-25.dump <vm>:/tmp/
 sudo install -m 0444 /tmp/petclinic-2026-11-25.dump <snapshot folder>/
 ```
 
-The file must be readable by uid 10001 (`0444` is enough). Then register it as a database copy in the UI (SCR-12,
-role DBA).
+The file must be readable by uid 10001 (`0444` is enough). Then press "Add" next to it in the UI (SCR-12).
 
 ### 11.5 Backup with `pg_dump`
 

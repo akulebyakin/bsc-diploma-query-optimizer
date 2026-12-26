@@ -1149,7 +1149,7 @@ paths:
       tags: [snapshots]
       operationId: listSnapshots
       summary: List database copies
-      description: Database copies of the project, newest first, and whether the server folder is configured (SCR-12).
+      description: Database copies of the project, newest first, and, for a role that may add one, the ways to add it (SCR-12).
       x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
       responses:
         '200':
@@ -1170,13 +1170,13 @@ paths:
       operationId: addSnapshot
       summary: Register a database copy
       description: |
-        Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010);
-        nothing is uploaded. The service checks the file name and the custom-format archive header, hashes the file
+        Registers a pg_dump file that an operator has put into the server folder `QOPT_SNAPSHOT_DIR` (ADR 0010).
+        A file on the user's computer is uploaded with `createSnapshotUpload` instead. The service checks the file name and the custom-format archive header, hashes the file
         and stores its name, size, server version and SHA-256. Checks in order: project exists (404); folder
         configured, name `^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$` and a regular file in the folder (422
         `SNAPSHOT_NOT_IN_FOLDER`); custom-format archive (422 `SNAPSHOT_FORMAT`); PostgreSQL major version 9 to 18
         (422 `SNAPSHOT_VERSION`); the same content not yet registered in the project (409 `SNAPSHOT_EXISTS`).
-      x-qopt-roles: [DBA]
+      x-qopt-roles: [DBA, ADMINISTRATOR]
       requestBody:
         required: true
         content:
@@ -1224,6 +1224,215 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
               examples:
                 422-not-in-folder: { $ref: ./examples/addSnapshot/422-not-in-folder.json }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/snapshots/{snapshotId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - name: snapshotId
+        in: path
+        required: true
+        description: Id of the database copy
+        schema: { type: integer, format: int64 }
+    delete:
+      tags: [snapshots]
+      operationId: deleteSnapshot
+      summary: Delete a database copy
+      description: |
+        The copy leaves the lists; the results of its verifications stay. The file of an uploaded copy is erased; a file
+        of the server folder stays there, since the folder is read-only for the platform (ADR 0078).
+      x-qopt-roles: [DBA, ADMINISTRATOR]
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '409':
+          description: >-
+            A queued or running verification uses the copy (code `SNAPSHOT_IN_USE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-in-use: { $ref: ./examples/deleteSnapshot/409-in-use.json }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/snapshot-uploads:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      tags: [snapshots]
+      operationId: createSnapshotUpload
+      summary: Start or continue an upload
+      description: |
+        Announces a pg_dump file that the client sends in parts (ADR 0078). The answer tells where to start: `offset` is 0
+        for a new upload, and the number of stored bytes when the caller has an unfinished upload of the same file (name,
+        size and time). An upload without a new part for 24 hours is removed. 404 when uploads are off on this server
+        (`SnapshotList.upload` is absent).
+      x-qopt-roles: [DBA, ADMINISTRATOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: The file as the client knows it
+              required: [fileName, sizeBytes, lastModified]
+              properties:
+                fileName:
+                  type: string
+                  maxLength: 255
+                  description: Name of the file; characters outside `A-Za-z0-9._-` become `-`
+                sizeBytes:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: Size of the whole file
+                lastModified:
+                  type: integer
+                  format: int64
+                  description: Time of the file in milliseconds since 1970, only to recognize the same file
+            examples:
+              start: { $ref: ./examples/createSnapshotUpload/request-start.json }
+      responses:
+        '200':
+          description: The upload to send parts to
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotUpload' }
+              examples:
+                200-started: { $ref: ./examples/createSnapshotUpload/200-started.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: >-
+            Field errors, file over the limit (code `SNAPSHOT_TOO_LARGE`, with `maxBytes`) or not enough free disk space (code `SNAPSHOT_NO_SPACE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-too-large: { $ref: ./examples/createSnapshotUpload/422-too-large.json }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/snapshot-uploads/{uploadId}:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - { $ref: '#/components/parameters/SnapshotUploadId' }
+    put:
+      tags: [snapshots]
+      operationId: uploadSnapshotPart
+      summary: Send the next part
+      description: |
+        Appends at most `partBytes` bytes at `offset`, which must be the number of bytes stored so far. After a broken
+        connection the bytes that arrived stay; 409 tells the offset to continue from. The first part is checked for the
+        archive header, so a wrong file is refused before the rest is sent, and its upload is removed.
+      x-qopt-roles: [DBA, ADMINISTRATOR]
+      parameters:
+        - name: offset
+          in: query
+          required: true
+          description: Position of the first byte of the part in the file
+          schema: { type: integer, format: int64, minimum: 0 }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary, description: Bytes of the file }
+            examples:
+              part: { summary: The first bytes of a dump, value: PGDMP }
+      responses:
+        '200':
+          description: Stored; `offset` is where the next part starts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotUpload' }
+              examples:
+                200-stored: { $ref: ./examples/uploadSnapshotPart/200-stored.json }
+        '400': { $ref: '#/components/responses/MalformedRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '409':
+          description: >-
+            Not the next part, or another part is being written (code `SNAPSHOT_UPLOAD_OFFSET`, with `offset`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-offset: { $ref: ./examples/uploadSnapshotPart/409-offset.json }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: >-
+            Part too long, not a custom-format dump (code `SNAPSHOT_FORMAT`), unsupported server version (code `SNAPSHOT_VERSION`) or no disk space (code `SNAPSHOT_NO_SPACE`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-format: { $ref: ./examples/uploadSnapshotPart/422-format.json }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [snapshots]
+      operationId: cancelSnapshotUpload
+      summary: Cancel an upload
+      description: Removes the unfinished upload with the bytes that have arrived.
+      x-qopt-roles: [DBA, ADMINISTRATOR]
+      responses:
+        '204':
+          description: Removed
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/snapshot-uploads/{uploadId}/complete:
+    parameters:
+      - { $ref: '#/components/parameters/ProjectId' }
+      - { $ref: '#/components/parameters/SnapshotUploadId' }
+    post:
+      tags: [snapshots]
+      operationId: completeSnapshotUpload
+      summary: Finish an upload
+      description: |
+        Checks and hashes the whole file as `addSnapshot` does and registers it. Takes some seconds for a large file. A
+        refused file is removed.
+      x-qopt-roles: [DBA, ADMINISTRATOR]
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Snapshot' }
+              examples:
+                201-registered: { $ref: ./examples/completeSnapshotUpload/201-registered.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '409':
+          description: >-
+            Bytes are missing (code `SNAPSHOT_UPLOAD_OFFSET`, with `offset`), or the same content is already registered in the project (code `SNAPSHOT_EXISTS`, ERR-14)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                409-bytes-missing: { $ref: ./examples/completeSnapshotUpload/409-bytes-missing.json }
+        '422':
+          description: >-
+            Not a custom-format dump (code `SNAPSHOT_FORMAT`, V-12) or unsupported server version (code `SNAPSHOT_VERSION`, ERR-15)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                422-format: { $ref: ./examples/completeSnapshotUpload/422-format.json }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /assistant:
@@ -1839,6 +2048,12 @@ components:
       required: true
       description: Id of the conversation (from `createConversation`)
       schema: { type: string, format: uuid }
+    SnapshotUploadId:
+      name: uploadId
+      in: path
+      required: true
+      description: Id of the upload (from `createSnapshotUpload`)
+      schema: { type: string, format: uuid }
     ProjectId:
       name: projectId
       in: path
@@ -1970,7 +2185,7 @@ components:
             | `NOT_FOUND` | 404 | Unknown id, a project the caller may not open, or no such resource yet |
             | `METHOD_NOT_ALLOWED` | 405 | Method not supported by the resource |
             | `NOT_ACCEPTABLE` | 406 | `Accept` excludes JSON |
-            | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not `application/json` |
+            | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body is not of the operation's media type, usually `application/json` |
             | `MALFORMED_REQUEST` | 400 | Body is not JSON |
             | `VALIDATION_FAILED` | 422 | Field errors, see `fieldErrors` |
             | `PROJECT_NAME_TAKEN` | 409 | Project name used in any letter case |
@@ -1979,6 +2194,8 @@ components:
             | `VERIFICATION_NOT_CANCELLABLE` | 409 | The verification is no longer queued |
             | `SUGGESTION_MERGED` | 409 | The suggestion is a duplicate merged into another (`mergedIntoId`) |
             | `SNAPSHOT_EXISTS` | 409 | The same dump content is already registered |
+            | `SNAPSHOT_UPLOAD_OFFSET` | 409 | Not the next part of the upload (`offset`), or bytes are missing |
+            | `SNAPSHOT_IN_USE` | 409 | A queued or running verification uses the database copy |
             | `EMAIL_TAKEN` | 409 | E-mail used in any letter case |
             | `OWN_ACCOUNT` | 409 | An administrator tried to deactivate the own account or remove its ADMINISTRATOR role |
             | `NO_SNAPSHOT` | 422 | The project has no database copy |
@@ -1988,6 +2205,8 @@ components:
             | `SNAPSHOT_NOT_IN_FOLDER` | 422 | File not in the server folder, or folder not configured |
             | `SNAPSHOT_FORMAT` | 422 | Not a pg_dump custom-format archive |
             | `SNAPSHOT_VERSION` | 422 | Unsupported PostgreSQL version of the dump |
+            | `SNAPSHOT_TOO_LARGE` | 422 | The file is larger than an upload may be (`maxBytes`) |
+            | `SNAPSHOT_NO_SPACE` | 422 | Not enough free disk space on the server |
             | `ASSISTANT_INPUT_REFUSED` | 422 | The assistant refused the message before any model saw it (prompt-injection pattern) |
             | `ASSISTANT_RATE_LIMITED` | 429 | Too many assistant messages this minute; see the `Retry-After` header |
             | `ASSISTANT_BUDGET_EXCEEDED` | 429 | The user's daily token budget of the assistant is spent; see `Retry-After` |
@@ -1996,7 +2215,8 @@ components:
           enum: [UNAUTHENTICATED, ACCOUNT_DEACTIVATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, MALFORMED_REQUEST,
                 METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE, PROJECT_NAME_TAKEN, DECISION_CONFLICT,
                 VERIFICATION_RUNNING, VERIFICATION_NOT_CANCELLABLE, SUGGESTION_MERGED, NO_SNAPSHOT, NO_WORKLOAD, STATEMENT_CHANGES_DATA,
-                INVALID_SCENARIO, SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, EMAIL_TAKEN, OWN_ACCOUNT,
+                INVALID_SCENARIO, SNAPSHOT_EXISTS, SNAPSHOT_NOT_IN_FOLDER, SNAPSHOT_FORMAT, SNAPSHOT_VERSION, SNAPSHOT_TOO_LARGE,
+                SNAPSHOT_NO_SPACE, SNAPSHOT_UPLOAD_OFFSET, SNAPSHOT_IN_USE, EMAIL_TAKEN, OWN_ACCOUNT,
                 ASSISTANT_INPUT_REFUSED, ASSISTANT_RATE_LIMITED, ASSISTANT_BUDGET_EXCEEDED, ASSISTANT_UNAVAILABLE,
                 INTERNAL]
         detail:
@@ -2035,6 +2255,14 @@ components:
           type: array
           description: With `INVALID_SCENARIO`, every message of the schema, the replay engine or the change comparison
           items: { type: string }
+        maxBytes:
+          type: integer
+          format: int64
+          description: 'With `SNAPSHOT_TOO_LARGE`: the largest file in bytes'
+        offset:
+          type: integer
+          format: int64
+          description: 'With `SNAPSHOT_UPLOAD_OFFSET`: where the next part starts'
         decidedBy:
           type: string
           description: With `DECISION_CONFLICT`, masked name of the user who made the last status change
@@ -3617,7 +3845,7 @@ components:
     Snapshot:
       type: object
       description: A registered database copy
-      required: [id, fileName, serverVersion, sizeBytes, registeredAt]
+      required: [id, fileName, serverVersion, sizeBytes, registeredAt, uploaded]
       properties:
         id:
           type: integer
@@ -3625,7 +3853,7 @@ components:
           description: 'Id of the database copy'
         fileName:
           type: string
-          description: 'File name in the server folder'
+          description: 'File name of the dump'
         serverVersion:
           type: string
           description: 'PostgreSQL version the dump came from, e.g. "18" or "9.6"'
@@ -3640,6 +3868,9 @@ components:
         registeredBy:
           type: [string, 'null']
           description: 'Masked name of the user who registered it'
+        uploaded:
+          type: boolean
+          description: 'True for a file uploaded through the web interface, false for a file of the server folder'
     SnapshotList:
       type: object
       description: Database copies of a project
@@ -3651,13 +3882,79 @@ components:
           items: { $ref: '#/components/schemas/Snapshot' }
         folderConfigured:
           type: boolean
-          description: 'False when the server folder is not configured (I-10); no copy can be added'
+          description: 'False when the server folder is not configured (I-10)'
         files:
           type: array
-          description: >-
-            Custom-format dumps of the folder that the project does not have yet, newest first, at most 100; empty for
-            a user who may not add a copy
+          deprecated: true
+          description: 'Use `folder.files`. Names of the same files'
           items: { type: string }
+        folder:
+          $ref: '#/components/schemas/SnapshotFolder'
+          description: 'The server folder; absent without one, and for a role that may not add a copy'
+        upload:
+          $ref: '#/components/schemas/SnapshotUploadLimits'
+          description: 'Limits of an upload; absent when uploads are off, and for a role that may not add a copy'
+    SnapshotFolder:
+      type: object
+      description: The folder on the server where an operator puts pg_dump files
+      required: [path, files]
+      properties:
+        path:
+          type: string
+          description: 'Path on the host, from `QOPT_SNAPSHOT_HOST_DIR`'
+        files:
+          type: array
+          description: 'Custom-format dumps that the project does not have yet, newest first, at most 100'
+          items: { $ref: '#/components/schemas/SnapshotFolderFile' }
+    SnapshotFolderFile:
+      type: object
+      description: A dump in the server folder
+      required: [fileName, sizeBytes]
+      properties:
+        fileName:
+          type: string
+          description: Name for `addSnapshot`
+        sizeBytes:
+          type: integer
+          format: int64
+          description: Size of the file
+    SnapshotUploadLimits:
+      type: object
+      description: Limits of an upload
+      required: [maxBytes, partBytes]
+      properties:
+        maxBytes:
+          type: integer
+          format: int64
+          description: Largest file
+        partBytes:
+          type: integer
+          format: int64
+          description: Largest part
+    SnapshotUpload:
+      type: object
+      description: An unfinished upload of a pg_dump file
+      required: [id, fileName, sizeBytes, offset, partBytes]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id of the upload
+        fileName:
+          type: string
+          description: Name the copy will have
+        sizeBytes:
+          type: integer
+          format: int64
+          description: Size of the whole file
+        offset:
+          type: integer
+          format: int64
+          description: Bytes stored so far; the next part starts here
+        partBytes:
+          type: integer
+          format: int64
+          description: Largest part
 
     User:
       type: object

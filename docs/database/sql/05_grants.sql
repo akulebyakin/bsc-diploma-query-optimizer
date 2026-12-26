@@ -143,5 +143,8 @@ GRANT SELECT, INSERT, UPDATE (requests, duration_ns, database_ns, statement_coun
 GRANT EXECUTE ON FUNCTION duration_bucket(bigint) TO svc_ingest, svc_api;
 GRANT SELECT ON request_event, endpoint_hourly TO svc_api;
 
+-- a deleted database copy keeps its row for the results (V37, ADR 0078)
+GRANT UPDATE (file_deleted_at) ON database_snapshot TO svc_api;
+
 -- the last runs of rare jobs for the analysis (V38, ADR 0086)
 GRANT SELECT ON request_event TO svc_worker;

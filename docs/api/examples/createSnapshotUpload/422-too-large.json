@@ -1,0 +1,12 @@
+{
+  "summary" : "Larger than an upload may be",
+  "value" : {
+    "detail" : "the largest upload is 2147483648 bytes",
+    "instance" : "/api/v1/projects/1/snapshot-uploads",
+    "status" : 422,
+    "title" : "Unprocessable Content",
+    "code" : "SNAPSHOT_TOO_LARGE",
+    "reference" : "9FAE-A7C3",
+    "maxBytes" : 2147483648
+  }
+}

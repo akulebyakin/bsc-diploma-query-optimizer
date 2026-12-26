@@ -2,14 +2,18 @@ package io.github.akulebyakin.qopt.api.snapshot;
 
 import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** Database copies end to end (B8): {@code listSnapshots} and {@code addSnapshot} with files in the test folder. */
@@ -152,13 +157,104 @@ class SnapshotsApiIT extends AbstractApiIT {
     }
 
     @Test
-    void onlyADbaMayAddACopy() throws Exception {
+    void aDbaOrAnAdministratorMayAddACopy() throws Exception {
         String file = SnapshotFolder.dump("18.0");
-        for (PlatformRole role : List.of(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.ADMINISTRATOR)) {
+        for (PlatformRole role : List.of(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD)) {
             mvc.perform(add(project, file).with(SignedIn.as(developer, role)))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            mvc.perform(get(path(project)).with(SignedIn.as(developer, role)))
+                    .andExpect(jsonPath("$.folder").doesNotExist())
+                    .andExpect(jsonPath("$.upload").doesNotExist());
         }
+        mvc.perform(add(project, file).with(SignedIn.as(dba, PlatformRole.ADMINISTRATOR)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void theListShowsTheFolderOnTheHostItsFilesAndTheUploadLimits() throws Exception {
+        String file = SnapshotFolder.dump("18.0");
+        long size = Files.size(Path.of(SnapshotFolder.path(), file));
+        mvc.perform(get(path(project)).with(SignedIn.as(dba, PlatformRole.DBA)))
+                .andExpect(jsonPath("$.folder.path").value("/srv/qopt/snapshots"))
+                .andExpect(jsonPath("$.folder.files[?(@.fileName == '" + file + "')].sizeBytes").value((int) size))
+                .andExpect(jsonPath("$.upload.maxBytes").value(2L * 1024 * 1024 * 1024))
+                .andExpect(jsonPath("$.upload.partBytes").value(8 * 1024 * 1024));
+    }
+
+    @Test
+    void aFileUploadedInPartsBecomesACopyAndItsFileIsErasedWithIt() throws Exception {
+        byte[] dump = dumpOf(2500);
+        String upload = start("my shop.dump", dump.length);
+        send(upload, 0, dump, 1024).andExpect(status().isOk()).andExpect(jsonPath("$.offset").value(1024));
+
+        // the page is opened again: the same file continues where it stopped
+        assertThat(start("my shop.dump", dump.length)).isEqualTo(upload);
+        send(upload, 0, dump, 1024).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SNAPSHOT_UPLOAD_OFFSET"))
+                .andExpect(jsonPath("$.offset").value(1024));
+        complete(upload).andExpect(status().isConflict());
+        send(upload, 1024, dump, 1024).andExpect(status().isOk());
+        send(upload, 2048, dump, 452).andExpect(status().isOk());
+
+        String body = complete(upload).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fileName").value("my-shop.dump"))
+                .andExpect(jsonPath("$.sizeBytes").value(2500))
+                .andExpect(jsonPath("$.uploaded").value(true))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        Path stored = Path.of(SnapshotFolder.uploadPath(), upload + ".dump");
+        assertThat(stored).hasBinaryContent(dump);
+
+        mvc.perform(delete(path(project) + "/" + id).with(SignedIn.csrfToken())
+                .with(SignedIn.as(dba, PlatformRole.DBA))).andExpect(status().isNoContent());
+        assertThat(stored).doesNotExist();
+        assertThat(db.queryForObject("SELECT count(*) FROM database_snapshot WHERE id = ? AND file_deleted_at IS NOT "
+                + "NULL", Long.class, id)).as("the row stays for the results").isEqualTo(1);
+        mvc.perform(get(path(project)).with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/v1/projects/" + project).with(SignedIn.as(developer, PlatformRole.DEVELOPER)))
+                .andExpect(jsonPath("$.hasSnapshot").value(false));
+
+        // the same file may come back
+        String again = start("my shop.dump", dump.length);
+        for (int offset = 0; offset < dump.length; offset += 1024) {
+            send(again, offset, dump, Math.min(1024, dump.length - offset)).andExpect(status().isOk());
+        }
+        complete(again).andExpect(status().isCreated());
+    }
+
+    @Test
+    void aWrongFileIsRefusedAndRemovedWithItsFirstPart() throws Exception {
+        byte[] text = "-- PostgreSQL database dump, plain SQL".getBytes(StandardCharsets.US_ASCII);
+        String upload = start("plain.sql", text.length);
+        send(upload, 0, text, text.length).andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("SNAPSHOT_FORMAT"));
+        assertThat(Path.of(SnapshotFolder.uploadPath(), upload + ".part")).doesNotExist();
+    }
+
+    @Test
+    void aFileOverTheLimitIsRefusedBeforeAnythingIsSent() throws Exception {
+        mvc.perform(startRequest("big.dump", 2L * 1024 * 1024 * 1024 + 1)).andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("SNAPSHOT_TOO_LARGE"))
+                .andExpect(jsonPath("$.maxBytes").value(2L * 1024 * 1024 * 1024));
+    }
+
+    @Test
+    void aCancelledUploadIsGone() throws Exception {
+        String upload = start("shop.dump", 100);
+        mvc.perform(delete(uploads() + "/" + upload).with(SignedIn.csrfToken())
+                .with(SignedIn.as(dba, PlatformRole.DBA))).andExpect(status().isNoContent());
+        complete(upload).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aCopyOfAnotherProjectCannotBeDeleted() throws Exception {
+        insertCopies(1);
+        long id = db.queryForObject("SELECT id FROM database_snapshot WHERE project_id = ?", Long.class, project);
+        newProject();
+        mvc.perform(delete(path(project) + "/" + id).with(SignedIn.csrfToken())
+                .with(SignedIn.as(dba, PlatformRole.DBA))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -187,6 +283,39 @@ class SnapshotsApiIT extends AbstractApiIT {
                     + "registered_by_user_id) VALUES (?, ?, encode(sha256(?::bytea), 'hex'), 1, '18.0', ?)",
                     project, "bulk-" + i + ".dump", UUID.randomUUID().toString(), i % 2 == 0 ? dba : developer);
         }
+    }
+
+    /** A dump header followed by zeros. */
+    private static byte[] dumpOf(int size) {
+        return Arrays.copyOf(SnapshotFolder.header("18.0"), size);
+    }
+
+    private String uploads() {
+        return "/api/v1/projects/" + project + "/snapshot-uploads";
+    }
+
+    private MockHttpServletRequestBuilder startRequest(String fileName, long size) {
+        return post(uploads()).with(SignedIn.csrfToken()).with(SignedIn.as(dba, PlatformRole.DBA))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"fileName\":\"" + fileName + "\",\"sizeBytes\":"
+                        + size + ",\"lastModified\":1000}");
+    }
+
+    private String start(String fileName, long size) throws Exception {
+        return JsonPath.read(mvc.perform(startRequest(fileName, size)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private ResultActions send(String upload, int offset, byte[] file, int length)
+            throws Exception {
+        return mvc.perform(put(uploads() + "/" + upload).param("offset", String.valueOf(offset))
+                .with(SignedIn.csrfToken()).with(SignedIn.as(dba, PlatformRole.DBA))
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .content(Arrays.copyOfRange(file, offset, offset + length)));
+    }
+
+    private ResultActions complete(String upload) throws Exception {
+        return mvc.perform(post(uploads() + "/" + upload + "/complete").with(SignedIn.csrfToken())
+                .with(SignedIn.as(dba, PlatformRole.DBA)));
     }
 
     private static String path(long projectId) {

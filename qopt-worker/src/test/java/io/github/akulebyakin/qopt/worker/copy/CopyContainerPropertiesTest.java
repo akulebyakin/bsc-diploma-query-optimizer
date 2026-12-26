@@ -39,4 +39,11 @@ class CopyContainerPropertiesTest {
         assertThat(new SnapshotFolder(null).folder()).isEmpty();
         assertThat(new SnapshotFolder(" /srv/copies ").folder()).contains(Path.of("/srv/copies"));
     }
+
+    @Test
+    void folderOfUploadsIsOptionalToo() {
+        assertThat(new SnapshotFolder("/srv/copies").uploads()).isEmpty();
+        assertThat(new SnapshotFolder(null, null).uploads()).isEmpty();
+        assertThat(new SnapshotFolder("", " /srv/uploads ").uploads()).contains(Path.of("/srv/uploads"));
+    }
 }

@@ -2316,6 +2316,15 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: the problem types page and the problem details panel use them.
 - Open questions: none.
 
+## 2026-12-25 - implementation role (upload of database copies)
+- Done: SCR-12 rebuilt from the approved mockup: upload in 8 MB parts up to 2 GB, continues after a break, server folder
+  with its real path, delete; administrators may add a copy too. ADR 0078, migration V37, volume `snapshot-uploads`,
+  five new API operations, mockup and comparison in `docs/ux/mockups/database-copies/`.
+- Decided: a deleted copy keeps its row, so results stay; a file of the server folder is never erased by the platform.
+- Known: uploads need the new compose file in production, not only new images; until then the page says "Upload is not
+  available on this server yet." (I-20).
+- Next: common release with the other four works of 2026-12-25; check on the site.
+
 ## 2026-12-25 - coding role (catalogue of problem types)
 - Done: page "Problem types" (SCR-18, ADR 0084) with everything the platform can find, open to guests; `GET /problem-types`
   from one file next to the checks, so a check without its card does not build; "New" mark, counts of the project, link to its
