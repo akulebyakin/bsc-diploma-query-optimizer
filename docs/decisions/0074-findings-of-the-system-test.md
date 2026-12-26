@@ -2,6 +2,7 @@
 
 - Status: accepted (owner's request to fix all findings, 2026-12-25)
 - Date: 2026-12-25
+- Amended by: ADR 0085 (eager associations, lead finding)
 - Amends: ADR 0006 and ADR 0070 (verdict rule), ADR 0064 (mapping checks), ADR 0005 (replay image), ADR 0019 (first
   administrator)
 

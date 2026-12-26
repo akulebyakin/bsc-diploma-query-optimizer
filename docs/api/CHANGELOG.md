@@ -3,7 +3,12 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
-## 0.10.0 - unreleased
+## 0.11.0 - unreleased
+### Added
+- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
+  Additive.
+
+## 0.10.0 - 2026-12-26
 ### Changed
 - SQL of background work (ADR 0086, #393):
   - `Workload.requests` counts recorded executions of the statement in every request and background run. Before, it
@@ -15,6 +20,8 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
     `VerificationResult.cvLimit` no longer changes it.
   - Every time of a verification (`medianMs`, `p95Ms`, `durationMs`, `beforeMedianMs`, `afterMedianMs`) is the time of
     one request. Before, it was the time of a whole measured run.
+- `ProblemSummary.leadProblemId` and `ProblemDetail.sameQuery` also join findings that the same missing index explains
+  (ADR 0085).
 - `AddUserRequest.temporaryPassword`: `minLength` 7 instead of 12; it needs a Latin letter and a symbol, otherwise 422
   `FORMAT` (ADR 0072).
 - Projects are open to their owner, members and administrators only (ADR 0073): `listProjects` returns those, and every
@@ -24,8 +31,6 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
-- `ProblemType` values `HELD_CONNECTION` and `ROWS_READ_AGAIN`, `ProblemMeasure.unit` value `MILLISECONDS` (ADR 0087).
-  Additive.
 - `VerificationResult.saving` (schema `RunSaving`): estimated time saved per request or background run (ADR 0086).
   Additive.
 - Database copies uploaded in parts and deleted (ADR 0078), DBA or ADMINISTRATOR: `createSnapshotUpload`,

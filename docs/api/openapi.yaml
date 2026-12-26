@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.10.0
+  version: 0.11.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -2976,8 +2976,9 @@ components:
           type: integer
           format: int64
           description: >-
-            Findings of one query at one endpoint with the same status share this id: that of the finding closest to
-            the cause (ADR 0074). The own id for a finding that stands alone or leads
+            Findings with one cause and the same status share this id: that of the finding closest to the cause. One
+            cause is one query at one endpoint (ADR 0074) or one missing index (ADR 0085). The own id for a finding
+            that stands alone or leads
         measure:
           $ref: '#/components/schemas/ProblemMeasure'
           description: 'How large the problem is; absent when its type has no such number'
@@ -3066,7 +3067,7 @@ components:
                 problems, and for detections stored before this field was filled
             sameQuery:
               type: array
-              description: 'The other findings of the same query, the likely cause first (ADR 0074)'
+              description: 'The other findings of the same query or the same missing index, the likely cause first (ADR 0074, 0085)'
               items: { $ref: '#/components/schemas/RelatedProblem' }
             topQueries:
               type: array

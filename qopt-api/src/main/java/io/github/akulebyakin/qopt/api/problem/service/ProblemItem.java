@@ -11,7 +11,7 @@ import io.github.akulebyakin.qopt.commons.reference.ProblemType;
  * {@code ProblemSummary}).
  *
  * @param shareOfTime   share of the endpoint's database time, 0..1; null when it was not measured (ADR 0074)
- * @param leadProblemId the finding of the same query closest to the cause; the own id for a finding that leads
+ * @param leadProblemId the finding closest to the cause of the same query or the same missing index; the own id for a finding that leads
  * @param measure       how large the problem is (ADR 0081); null when its type has no such number
  * @param activity executions of the problem's statement per part of the window, oldest first (ADR 0062)
  */

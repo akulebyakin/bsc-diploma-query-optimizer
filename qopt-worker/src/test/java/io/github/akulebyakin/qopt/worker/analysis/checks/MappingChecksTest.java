@@ -73,15 +73,12 @@ class MappingChecksTest {
     }
 
     @Test
-    void aJoinOrALoadRightAfterTheOwnerProvesAnEagerAssociation() {
+    void aSeparateLoadRightAfterTheOwnerProvesAnEagerAssociation() {
         List<CheckFinding> findings = eager(new Trace()
-                .add("r1", "GET /owners", PAGE_JOIN, 1)
-                .add("r2", "GET /pets", PET_BY_ID, 1).add("r2", "GET /pets", TYPES, 2)
-                .add("r3", "GET /vets", "select v1_0.id from vets v1_0", 1).add("r3", "GET /vets", VET_JOIN, 3));
+                .add("r1", "GET /pets", PET_BY_ID, 1).add("r1", "GET /pets", TYPES, 2));
 
-        assertThat(findings).extracting(CheckFinding::subject)
-                .containsExactly("Owner.pets", "Pet.type", "Vet.specialties");
-        CheckFinding type = findings.get(1);
+        assertThat(findings).extracting(CheckFinding::subject).containsExactly("Pet.type");
+        CheckFinding type = findings.getFirst();
         assertThat(type.type()).isEqualTo("EAGER_FETCH");
         assertThat(type.endpoint()).isNull();
         assertThat(type.shareOfEndpointTime()).isNull();
@@ -92,11 +89,32 @@ class MappingChecksTest {
         assertThat(fact(type, "executions")).isEqualTo("2");
         assertThat(fact(type, "used_in")).isEqualTo("GET /pets");
         assertThat(fact(type, "advice")).contains("@ManyToOne(fetch = FetchType.LAZY) on Pet.type");
-        assertThat(fact(findings.get(0), "evidence")).isEqualTo("a join in the query of its owner");
-        assertThat(fact(findings.get(2), "table")).isEqualTo("vet_specialties");
-        assertThat(fact(findings.get(0), "advice")).contains("Remove fetch = FetchType.EAGER from Owner.pets")
-                .contains("@BatchSize");
-        findings.forEach(MappingChecksTest::endsWithAdvice);
+        endsWithAdvice(type);
+    }
+
+    @Test
+    void aSeparateLoadOfAnEagerCollectionAdvisesToBatchIt() {
+        assertThat(eager(new Trace().add("r1", "GET /owners", "select o1_0.id from owners o1_0 where o1_0.id=?", 1)
+                .add("r1", "GET /owners", "select p1_0.owner_id,p1_0.id from pets p1_0 where p1_0.owner_id=?", 1)))
+                .singleElement().satisfies(f -> {
+                    assertThat(f.subject()).isEqualTo("Owner.pets");
+                    assertThat(fact(f, "advice")).contains("Remove fetch = FetchType.EAGER from Owner.pets")
+                            .contains("@BatchSize");
+                });
+    }
+
+    @Test
+    void theJoinTableOfAnEagerCollectionIsTheLoadedTable() {
+        assertThat(eager(new Trace().add("r1", "GET /vets", "select v1_0.id from vets v1_0", 1)
+                .add("r1", "GET /vets", VET_JOIN, 3))).singleElement().satisfies(f -> {
+                    assertThat(f.subject()).isEqualTo("Vet.specialties");
+                    assertThat(fact(f, "table")).isEqualTo("vet_specialties");
+                });
+    }
+
+    @Test
+    void aJoinInTheQueryOfTheOwnerCostsNoExtraQueryAndIsNotFound() {
+        assertThat(eager(new Trace().add("r1", "GET /owners", PAGE_JOIN, 1))).isEmpty();
     }
 
     @Test

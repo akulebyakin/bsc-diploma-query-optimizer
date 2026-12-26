@@ -2359,10 +2359,26 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   that reads the same rows again.
 - Open questions: none.
 
+## 2026-12-25 - coding role (join indexes, one cause, stricter evidence)
+- Done: DEF-50 to DEF-54 of the system test (#399-#403) fixed (#405), ADR 0085. Index from join conditions and correlated subqueries;
+  findings of one missing index have one lead (V39); an index on the wrong table shares the suggestion of the missing one;
+  eager associations only with extra queries; no unbounded result for a constant condition.
+- Files: `qopt-worker/.../analysis/`, `qopt-migrate/.../V39__one_missing_index_one_cause.sql`, `qopt-api`, `qopt-web`,
+  `docs/checks/README.md`, `docs/decisions/0085-*.md`, `docs/testing/qa/`.
+- Next: rerun Experiment 1.
+- Open questions: none.
+
+## 2026-12-26 - release role (release 0.10.0)
+- Done: release notes with the upgrade order, screenshots of the changed pages. Before the deployment: the integration
+  tests of the previous version pass on the schema with V34-V39, and the migrations leave the existing demo data
+  unchanged. No database dump was taken on the server.
+- Files: `docs/releases/0.10.0.md`, `docs/api/CHANGELOG.md`, `qopt-web/e2e/`.
+- Next: a regular automatic dump of the production database; full measurement of the collector's overhead.
+
 ## 2026-12-26 - coding role (held connections, rows read again)
 - Done: two checks. C19 finds requests and runs that keep a database connection without SQL, C20 finds jobs that read the
   rows of their previous run again and write nothing. The collector measures both; no value or hash leaves the
-  application. ADR 0087, migration V41.
+  application. ADR 0087, migration V40.
 - Files: `qopt-{protocol,collector-core,ingest,migrate,worker,api,web}`, `docs/`.
 - Next: deploy the platform first, then the applications.
 - Open questions: none.

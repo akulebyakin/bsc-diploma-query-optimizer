@@ -26,6 +26,7 @@ flowchart LR
 |---|---|
 | Understand the project and its state | [`CONTEXT.md`](CONTEXT.md), [`PLAN.md`](PLAN.md) |
 | Run it locally | [`docs/run-locally.md`](docs/run-locally.md) |
+| See what is new and upgrade | [`docs/releases/0.10.0.md`](docs/releases/0.10.0.md) |
 | Work on it as an agent or contributor | [`AGENTS.md`](AGENTS.md), [`LOG.md`](LOG.md), [`docs/decisions/`](docs/decisions/) |
 | Check university rules and deadlines | [`docs/university/requirements-and-deadlines.md`](docs/university/requirements-and-deadlines.md) |
 
