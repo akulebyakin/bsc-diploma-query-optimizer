@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 
 /**
@@ -118,6 +119,7 @@ public final class NPlusOneAdvisor {
         int batchSize = batchSize(finding.repeatMax());
         String association = (parentTable == null ? "?" : parentTable) + " -> " + childTable + "." + fkColumn;
         String location = location(finding.location());
+        String unit = EndpointKind.unitOf(finding.endpoint());
 
         if (aggregate) {
             // one value per parent row: @BatchSize and JOIN FETCH load entities and change nothing here (ADR 0071)
@@ -125,7 +127,7 @@ public final class NPlusOneAdvisor {
             return Optional.of(new Fix(childTable, fkColumn, parentTable, association, batchSize, finding.sql(),
                     afterSql, afterNote, finding.parentSql(),
                     List.of(new OrmChange(OrmChange.GROUP_BY_QUERY, association, snippet)),
-                    "N+1 on " + association + ": up to " + finding.repeatMax() + " aggregate queries per request at "
+                    "N+1 on " + association + ": up to " + finding.repeatMax() + " aggregate queries per " + unit + " at "
                             + location + "; read all values with one query and GROUP BY " + column));
         }
         String parent = parentTable == null ? "(parent)" : parentTable;
@@ -137,7 +139,7 @@ public final class NPlusOneAdvisor {
         // alias of the parent entity and the child table for its collection (said in the summary)
         changes.add(new OrmChange(OrmChange.JOIN_FETCH, association,
                 "left join fetch " + (parentTable == null ? "parent" : parentTable) + "." + childTable));
-        String summary = "N+1 on " + association + ": up to " + finding.repeatMax() + " statements per request at "
+        String summary = "N+1 on " + association + ": up to " + finding.repeatMax() + " statements per " + unit + " at "
                 + location + "; batch the loads with @BatchSize(size = " + batchSize + ") on the " + childTable
                 + " collection of the " + parent + " entity, or with hibernate.default_batch_fetch_size, or read them"
                 + " by JOIN FETCH in that query (entity association not inferred from SQL; named by table and foreign"

@@ -282,7 +282,7 @@ PetClinic run of 2026-11-27, only where its report shows it.
 **Steps:**
 1. Open the result page and its tab "Conditions".
 
-**Expected result:** "Conditions" shows "Workload: Recorded requests of the query" and the database copy; the word "null" does not appear.
+**Expected result:** "Conditions" shows "Workload: Recorded executions of the query, last 24 hours" and the database copy; the word "null" does not appear.
 
 ## TC-VER-13 Plans before and after are shown as trees with the changed nodes marked
 

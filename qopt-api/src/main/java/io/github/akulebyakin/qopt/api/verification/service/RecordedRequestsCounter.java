@@ -9,7 +9,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
 /**
- * Counts the recorded requests of a suggestion (a scan of {@code statement_event}). The Verify form reads the cached
+ * Counts the recorded executions of a suggestion's statement (a scan of {@code statement_event}). The Verify form reads the cached
  * value (cache {@value CacheConfig#RECORDED_REQUESTS}, evicted when a verification completes, TTL as fallback); a
  * start always counts afresh, so a cached count never lets a verification without workload through.
  */
@@ -30,8 +30,7 @@ public class RecordedRequestsCounter {
 
     /** Counts from the database. */
     public RecordedRequests count(SuggestionFacts suggestion) {
-        WorkloadCounts counts = runs.countWorkload(suggestion.projectId(), suggestion.endpointId(),
-                suggestion.fingerprintId());
+        WorkloadCounts counts = runs.countWorkload(suggestion.projectId(), suggestion.beforeSql());
         return new RecordedRequests(counts.last24h(), counts.last7d(), counts.last30d());
     }
 }

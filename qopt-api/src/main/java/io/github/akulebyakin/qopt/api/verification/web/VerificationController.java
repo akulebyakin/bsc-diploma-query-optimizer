@@ -95,7 +95,7 @@ public class VerificationController {
                     schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))
     @ApiResponse(responseCode = "422",
             description = "Field errors (V-07 to V-09), a statement that changes data (code `STATEMENT_CHANGES_DATA`, "
-                    + "I-06), no database\ncopy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded requests in "
+                    + "I-06), no database\ncopy in the project (code `NO_SNAPSHOT`, ERR-05) or no recorded executions in "
                     + "the period (code `NO_WORKLOAD`,\nERR-07)\n",
             content = @Content(mediaType = ApiResponseTexts.PROBLEM_JSON,
                     schema = @Schema(ref = ApiResponseTexts.PROBLEM_SCHEMA)))

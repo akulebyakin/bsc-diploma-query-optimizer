@@ -75,6 +75,13 @@ final class SpikeBatches {
         return batch(events);
     }
 
+    /** The same statements sent by background work instead of the request. */
+    static EventBatch sentBy(String endpoint, EventBatch batch) {
+        return batch(batch.statements().stream().map(e -> new StatementEvent(e.requestId(), endpoint,
+                e.startedAtEpochMillis(), e.durationNanos(), e.sql(), e.params(), e.location(), e.batchSize(),
+                e.success())).toList());
+    }
+
     static SpikeBatches start() {
         return new SpikeBatches();
     }

@@ -59,7 +59,8 @@ public interface VerificationRunRepository extends Repository<VerificationRunEnt
                 s.fileName, v.warmupRuns, v.cpuLimit, v.memoryLimitMb, v.latencyMs, v.orderSeed, v.synthesisSeed,
                 v.imageDigest, d.verdict, d.ratio, d.ciLower, d.ciUpper, d.baselineCv, sv.beforeMedianNs,
                 sv.beforeP95Ns, sv.beforeAvgStatements, sv.afterMedianNs, sv.afterP95Ns, sv.afterAvgStatements,
-                v.evidence, v.scenarioVersionId, sv.requestsPerRun)
+                v.evidence, v.scenarioVersionId, sv.requestsPerRun,
+                v.workloadPeriod)
             from VerificationRunEntity v
             join v.snapshot s
             join VerificationVerdictEntity d on d.verificationRunId = v.id

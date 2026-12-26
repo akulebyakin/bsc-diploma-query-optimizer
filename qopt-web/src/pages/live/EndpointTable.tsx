@@ -2,8 +2,18 @@ import { useNavigate, Link } from 'react-router';
 import type { EndpointTimes } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
 import { formatCount } from '@/shared/lib/format';
-import { SortHeader, Table, tableStyles } from '@/shared/ui';
-import { applicationOf, averageOf, ms, splitText, type SortKey, type SortOrder } from './figures';
+import { L } from '@/shared/config/messages';
+import { Chip, SortHeader, Table, tableStyles } from '@/shared/ui';
+import {
+  applicationOf,
+  averageOf,
+  hasBackground,
+  ms,
+  splitText,
+  totalTime,
+  type SortKey,
+  type SortOrder,
+} from './figures';
 import { FoundLinks } from './Findings';
 import styles from './LivePage.module.css';
 
@@ -25,6 +35,25 @@ function Average({ endpoint: e }: { endpoint: EndpointTimes }) {
     <span className={styles.average}>
       {e.meanResponseMs == null ? <span className={styles.secondary}>DB </span> : null}
       {ms(averageOf(e))}
+    </span>
+  );
+}
+
+/** "New" and "SQL 2.4× longer" next to a name; nothing for most endpoints. */
+function Marks({ endpoint: e }: { endpoint: EndpointTimes }) {
+  if (!e.isNew && e.databaseGrowth == null) return null;
+  return (
+    <span className={styles.marks}>
+      {e.isNew ? (
+        <span title={L.NEW_HINT}>
+          <Chip tone="info" icon="sparkles" label="New" />
+        </span>
+      ) : null}
+      {e.databaseGrowth == null ? null : (
+        <span title={L.GROWTH_HINT}>
+          <Chip tone="warning" icon="arrow-up" label={`SQL ${e.databaseGrowth.toFixed(1)}× longer`} />
+        </span>
+      )}
     </span>
   );
 }
@@ -64,14 +93,16 @@ export function EndpointTable({
         <col className={styles.requestsCol} />
         <col className={styles.averageCol} />
         <col className={styles.p95Col} />
+        <col className={styles.totalCol} />
         <col />
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Endpoint</th>
-          {header('requests', 'Requests', 'right')}
+          {header('requests', hasBackground(endpoints) ? 'Runs' : 'Requests', 'right')}
           {header('average', 'Average response', 'left')}
           {header('p95', 'p95', 'right')}
+          {header('database', 'Total SQL', 'right')}
           <th scope="col">Found</th>
         </tr>
       </thead>
@@ -95,6 +126,7 @@ export function EndpointTable({
                 >
                   {e.name}
                 </Link>
+                <Marks endpoint={e} />
               </th>
               <td className={tableStyles.num}>{formatCount(e.requests)}</td>
               <td>
@@ -104,6 +136,7 @@ export function EndpointTable({
                 </span>
               </td>
               <td className={tableStyles.num}>{e.p95ResponseMs == null ? '–' : ms(e.p95ResponseMs)}</td>
+              <td className={tableStyles.num}>{totalTime(e.totalDatabaseMs)}</td>
               <td>
                 <FoundLinks projectId={projectId} endpoint={e} detailsHref={hrefFor(e.name)} />
               </td>
@@ -126,6 +159,7 @@ export function EndpointList({ projectId, endpoints, hrefFor }: Omit<Props, 'sel
             <span className={styles.name}>{e.name}</span>
             <Average endpoint={e} />
           </Link>
+          <Marks endpoint={e} />
           <SplitBar endpoint={e} max={max} />
           <FoundLinks projectId={projectId} endpoint={e} detailsHref={hrefFor(e.name)} />
         </li>

@@ -1,6 +1,6 @@
 import type { EndpointAnalytics, EndpointTimes } from '@/shared/api';
 import { formatQueries } from '@/shared/lib/format';
-import { applicationOf, ms } from './figures';
+import { applicationOf, ms, totalTime } from './figures';
 import { FindingLists } from './Findings';
 import { ResponseChart } from './ResponseChart';
 import styles from './LivePage.module.css';
@@ -53,6 +53,7 @@ export function EndpointDetails({
               {`Application ${ms(applicationOf(means))}`}
             </span>
           )}
+          <span>{`Database in total ${totalTime(e.totalDatabaseMs)}`}</span>
         </span>
       </div>
       {analytics ? (

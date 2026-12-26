@@ -73,8 +73,8 @@ class CollectorTest {
         assertThat(events).allSatisfy(e -> {
             assertThat(e.location().className()).isEqualTo(SampleDao.class.getName());
             assertThat(e.location().lineNumber()).isPositive();
-            assertThat(e.requestId()).isNull();
-            assertThat(e.endpoint()).isNull();
+            assertThat(e.requestId()).isNotNull();
+            assertThat(e.endpoint()).isEqualTo("OTHER SampleDao." + e.location().methodName());
             assertThat(e.durationNanos()).isNotNegative();
         });
         assertThat(events).extracting(e -> e.location().methodName())
@@ -140,8 +140,7 @@ class CollectorTest {
         assertThat(events.get(2).endpoint()).isEqualTo("GET /owners/{ownerId}");
         assertThat(events.get(3).requestId()).isNotNull().isNotEqualTo(first);
         assertThat(events.get(3).endpoint()).isEqualTo("POST [unmatched]");
-        assertThat(events.get(4).requestId()).isNull();
-        assertThat(events.get(4).endpoint()).isNull();
+        assertThat(events.get(4).endpoint()).isEqualTo("OTHER SampleDao.findPerson");
     }
 
     @Test

@@ -2349,3 +2349,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   collector measures each request; hourly totals keep "all time" fast. ADR 0076, migration V34, `getEndpointAnalytics`.
 - Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/mockups/live-page/`.
 - Next: deploy the platform first, then the applications with the new collector.
+
+## 2026-12-26 - coding role (background work)
+- Done: scheduled jobs, message listeners, async methods and Temporal activities are collected as runs with an id and a
+  name, analysed like requests and verifiable (ADR 0086, DEF-49). Result rows are counted. Live page: filter by kind of
+  work, total database time, marks "New" and "longer". Migration V38, new module `qopt-temporal`.
+- Files: `qopt-{collector-core,temporal,protocol,ingest,migrate,api,worker,web}`, both starters, `docs/`.
+- Next: deploy the platform first, then the applications. Two checks: a connection held during a remote call, a job
+  that reads the same rows again.
+- Open questions: none.

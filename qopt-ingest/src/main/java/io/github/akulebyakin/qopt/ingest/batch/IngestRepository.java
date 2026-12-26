@@ -77,8 +77,8 @@ public class IngestRepository {
         Map<String, Long> texts = textIds(projectId, statements);
         jdbc.batchUpdate("""
                 INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, code_location_id,
-                                             request_id, started_at, duration_ns, params, batch_size, success)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)""",
+                                             request_id, started_at, duration_ns, params, batch_size, success, rows_read)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)""",
                 statements, JDBC_BATCH, (ps, s) -> {
                     ps.setLong(1, projectId);
                     ps.setLong(2, batchId);
@@ -92,6 +92,7 @@ public class IngestRepository {
                     ps.setString(9, json.writeValueAsString(s.params()));
                     ps.setInt(10, s.batchSize());
                     ps.setBoolean(11, s.success());
+                    setNullableLong(ps, 12, s.rowsRead());
                 });
         return batchId;
     }

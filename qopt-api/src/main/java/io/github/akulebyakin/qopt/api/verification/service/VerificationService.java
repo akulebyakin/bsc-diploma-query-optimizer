@@ -38,6 +38,7 @@ import io.github.akulebyakin.qopt.api.verification.persistence.VerificationRunRe
 import io.github.akulebyakin.qopt.commons.error.ErrorCode;
 import io.github.akulebyakin.qopt.commons.events.VerificationRequested;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
+import io.github.akulebyakin.qopt.commons.reference.VerdictCode;
 import io.github.akulebyakin.qopt.commons.reference.VerificationStatus;
 import io.github.akulebyakin.qopt.scenario.Scenario;
 import tools.jackson.databind.json.JsonMapper;
@@ -131,7 +132,7 @@ public class VerificationService {
      *                      merged into another suggestion (ADR 0034), {@code STATEMENT_CHANGES_DATA} when its
      *                      statement is not a read query (I-06; a batch write is replayed, ADR 0066), {@code NO_SNAPSHOT} when the project has no
      *                      database copy, {@code VALIDATION_FAILED} for a copy or workload that does not belong to the
-     *                      suggestion, {@code NO_WORKLOAD} when no request was recorded in the period,
+     *                      suggestion, {@code NO_WORKLOAD} when no execution was recorded in the period,
      *                      {@code VALIDATION_FAILED} for a scenario version of another suggestion,
      *                      {@code INVALID_SCENARIO} for a stored version that no longer passes the rules, and
      *                      {@code VERIFICATION_RUNNING} (with {@code runningVerificationId}) when one is active
@@ -173,7 +174,7 @@ public class VerificationService {
         WorkloadPeriod period = Workloads.parse(suggestion.endpoint(), request.workloadId())
                 .orElseThrow(() -> fieldError("workloadId"));
         if (period.of(recordedRequests.count(suggestion)) == 0) {
-            throw new ApiException(ErrorCode.NO_WORKLOAD, "no recorded requests in the period");
+            throw new ApiException(ErrorCode.NO_WORKLOAD, "no recorded executions in the period");
         }
         QueuedRun run;
         if (request.scenarioVersionId() == null) {
@@ -181,9 +182,9 @@ public class VerificationService {
                     currentUser.id().orElse(null), request.repetitions(), VerificationRules.WARMUP_RUNS,
                     random.nextLong(MAX_SEED), random.nextLong(MAX_SEED),
                     suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX ? nPlusOneLatencyMs : BigDecimal.ZERO,
-                    null);
+                    period.code(), null);
         } else {
-            run = fromScenario(suggestion, request);
+            run = fromScenario(suggestion, request, period);
         }
         long id = runs.queue(run);
         events.publishAfterCommit(VerificationRequested.of(clock.instant(), suggestion.projectId(), id));
@@ -195,7 +196,7 @@ public class VerificationService {
      * so the job's columns show what is run; the request's repetitions are not used. The worker records the container
      * limits it applied, as for any job.
      */
-    private QueuedRun fromScenario(SuggestionFacts suggestion, StartRequest request) {
+    private QueuedRun fromScenario(SuggestionFacts suggestion, StartRequest request, WorkloadPeriod period) {
         ScenarioVersionRow version = scenarios.findRow(request.scenarioVersionId())
                 .filter(v -> v.recommendationId() == suggestion.id())
                 .orElseThrow(() -> fieldError("scenarioVersionId"));
@@ -204,7 +205,8 @@ public class VerificationService {
         return new QueuedRun(suggestion.projectId(), suggestion.id(), request.snapshotId(),
                 currentUser.id().orElse(null), scenario.measurement().measuredRuns(),
                 scenario.measurement().warmupRuns(), scenario.measurement().orderSeed(), scenario.synthesis().seed(),
-                BigDecimal.valueOf(scenario.measurement().latencyPerStatementNanos(), 6), version.id());
+                BigDecimal.valueOf(scenario.measurement().latencyPerStatementNanos(), 6), period.code(),
+                version.id());
     }
 
     /** Status and progress of a verification. */
@@ -251,7 +253,9 @@ public class VerificationService {
         VerificationRow row = row(verificationId);
         ResultFacts facts = runs.findResultFacts(verificationId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "the verification has no result"));
-        SuggestionView suggestion = suggestionView(suggestion(row.recommendationId()));
+        SuggestionFacts suggestionFacts = suggestion(row.recommendationId());
+        SuggestionView suggestion = suggestionView(suggestionFacts);
+        Optional<WorkloadPeriod> period = WorkloadPeriod.ofCode(facts.workloadPeriod());
         List<MeasurementView> measurements = runs.findMeasuredRuns(verificationId).stream()
                 .map(m -> measurement(m, facts.requestsPerRun())).toList();
         return new VerificationResultView(view(row), suggestion, snapshotName(facts.snapshotFileName()),
@@ -270,7 +274,20 @@ public class VerificationService {
                         facts.imageDigest(), facts.scenarioVersionId(), facts.requestsPerRun(),
                         snapshotVersion(facts.evidence(), "dumpedFrom"),
                         snapshotVersion(facts.evidence(), "serverVersion"), emptyQueryMs(facts.evidence()),
-                        notes(facts.evidence())));
+                        notes(facts.evidence())),
+                period.map(Workloads::label).orElse(null),
+                saving(suggestionFacts, row, facts, period.orElse(WorkloadPeriod.LAST_30_DAYS)));
+    }
+
+    /** An N+1 fix replaces statements instead of shortening one, so its time per request is already the result. */
+    private RunSaving saving(SuggestionFacts suggestion, VerificationRow row, ResultFacts facts,
+            WorkloadPeriod period) {
+        if (suggestion.kind() == RecommendationKind.N_PLUS_ONE_FIX || facts.verdict() != VerdictCode.IMPROVES) {
+            return null;
+        }
+        return runs.findRunCost(suggestion.projectId(), suggestion.beforeSql(),
+                        row.requestedAt().minus(period.length()), row.requestedAt())
+                .flatMap(cost -> RunSaving.of(cost, value(facts.ratio()))).orElse(null);
     }
 
     private SuggestionView suggestionView(SuggestionFacts s) {
@@ -280,7 +297,7 @@ public class VerificationService {
         List<StatusChangeView> history = runs.findHistory(s.id()).stream()
                 .map(VerificationService::statusChange).toList();
         return new SuggestionView(s.id(), s.problemId(), ProblemTexts.title(s.problemType(), s.problemSql(),
-                        new ProblemTexts.Evidence(s.scannedTable(), s.scanFilter(), s.subject())),
+                        new ProblemTexts.Evidence(s.scannedTable(), s.scanFilter(), s.subject(), s.endpoint())),
                 s.kind(), s.status(), s.title(), done.map(LatestDone::verdict).orElse(null),
                 done.map(LatestDone::speedup).orElse(null), latest.map(LatestRun::id).orElse(null),
                 done.map(LatestDone::finishedAt).orElse(null), s.change(),

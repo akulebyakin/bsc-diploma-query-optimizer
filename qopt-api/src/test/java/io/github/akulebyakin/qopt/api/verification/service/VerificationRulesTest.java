@@ -22,8 +22,8 @@ class VerificationRulesTest {
         assertThat(Workloads.parse("GET /owners", "GET /owners")).isEmpty();
         assertThat(Workloads.parse("GET /owners", null)).isEmpty();
         assertThat(Workloads.parse(null, Workloads.NO_ENDPOINT + "|24h")).contains(WorkloadPeriod.LAST_24_HOURS);
-        assertThat(Workloads.label(null, WorkloadPeriod.LAST_24_HOURS))
-                .isEqualTo("Recorded requests of requests without endpoint, last 24 hours");
+        assertThat(Workloads.label(WorkloadPeriod.LAST_24_HOURS))
+                .isEqualTo("Recorded executions of the query, last 24 hours");
     }
 
     @Test

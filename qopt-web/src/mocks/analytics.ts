@@ -1,3 +1,4 @@
+import { workKinds, type WorkKind } from '@/entities/project';
 import type { EndpointAnalytics, EndpointTimes } from '@/shared/api/types';
 import { endpointsByProject, resultNumbers, type MockProject } from './data';
 import { db } from './db';
@@ -11,7 +12,42 @@ interface MockTimes {
   min: number;
   max: number;
   queries: number;
+  isNew?: boolean;
+  growth?: number;
 }
+
+/** Background work of the second project (ADR 0086). */
+const background: Record<string, MockTimes> = {
+  'JOB VisitReminderJob.send': {
+    requests: 48,
+    application: 260,
+    database: 940,
+    p95: 2300,
+    min: 610,
+    max: 2480,
+    queries: 121,
+    growth: 2.4,
+  },
+  'KAFKA PaymentListener.onPaid': {
+    requests: 310,
+    application: 12,
+    database: 18,
+    p95: 52,
+    min: 9,
+    max: 96,
+    queries: 3,
+    isNew: true,
+  },
+  'OTHER ReportThread.run': {
+    requests: 24,
+    application: null,
+    database: 130,
+    p95: 0,
+    min: 0,
+    max: 0,
+    queries: 12,
+  },
+};
 
 /** Request times of Spring PetClinic: the numbers of the approved mockup (docs/ux/mockups/live-page). */
 const petclinic: Record<string, MockTimes> = {
@@ -65,18 +101,19 @@ const petclinic: Record<string, MockTimes> = {
 
 function timesOf(projectId: number): [string, MockTimes][] {
   if (projectId === 1) return Object.entries(petclinic);
-  return (endpointsByProject[projectId] ?? []).map((name, i) => [
+  const http = (endpointsByProject[projectId] ?? []).map((name, i): [string, MockTimes] => [
     name,
     {
       requests: 1200 - i * 350,
-      application: null,
+      application: 30 - i * 8,
       database: 46 - i * 13,
-      p95: 0,
-      min: 0,
-      max: 0,
+      p95: 190 - i * 50,
+      min: 20 - i * 6,
+      max: 420 - i * 110,
       queries: 4 - i,
     },
   ]);
+  return projectId === 2 ? [...http, ...Object.entries(background)] : http;
 }
 
 /** Share of all requests in a period, its times against the mean, and its length. */
@@ -120,6 +157,13 @@ function findings(projectId: number, name: string): Pick<EndpointTimes, 'problem
 }
 
 export const isPeriod = (value: string): value is keyof typeof PERIODS => value in PERIODS;
+const kindOf = (name: string): EndpointTimes['kind'] => {
+  const word = name.split(' ')[0] ?? '';
+  if (['KAFKA', 'RABBIT', 'JMS'].includes(word)) return 'LISTENER';
+  return (['ACTIVITY', 'JOB', 'ASYNC', 'OTHER'] as const).find((k) => k === word) ?? 'HTTP';
+};
+
+export const isKind = (value: string): value is WorkKind => workKinds.some((k) => k === value);
 export const isSource = (value: string): value is keyof typeof SOURCES => value in SOURCES;
 
 /** Response of getEndpointAnalytics (ADR 0076) for a mock project. */
@@ -127,6 +171,7 @@ export function analyticsOf(
   project: MockProject,
   period: keyof typeof PERIODS,
   source: keyof typeof SOURCES,
+  kind: WorkKind,
   endpoint: string | null,
 ): EndpointAnalytics {
   const { share, factor, minutes } = PERIODS[period];
@@ -138,12 +183,13 @@ export function analyticsOf(
   const stepSeconds = Math.max(1, Math.ceil((to - from) / 1000 / SHAPE.length));
   const received = project.queries > 0;
   const endpoints = (received ? timesOf(project.id) : [])
-    .filter(([name]) => !endpoint || name === endpoint)
+    .filter(([name]) => (!endpoint || name === endpoint) && (kind === 'ALL' || kindOf(name) === kind))
     .map(([name, t]): EndpointTimes => {
       const requests = Math.max(1, Math.round(t.requests * share * sourceShare));
       const measured = t.application !== null;
       return {
         name,
+        kind: kindOf(name),
         requests,
         measuredRequests: measured ? requests : 0,
         meanResponseMs: measured ? round((t.application! + t.database) * time) : null,
@@ -151,7 +197,10 @@ export function analyticsOf(
         minResponseMs: measured ? t.min : null,
         maxResponseMs: measured ? round(t.max * time) : null,
         meanDatabaseMs: round(t.database * time),
+        totalDatabaseMs: round(t.database * time * requests),
         queriesPerRequest: t.queries,
+        isNew: t.isNew ?? false,
+        databaseGrowth: t.growth ?? null,
         ...findings(project.id, name),
       };
     })

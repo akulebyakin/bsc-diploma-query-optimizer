@@ -66,6 +66,21 @@ class ReplaySpecsIT extends AbstractVerificationIT {
     }
 
     @Test
+    void onlyTheExecutionsOfTheChosenPeriodCount() {
+        long now = System.currentTimeMillis();
+        long day = 86_400_000L;
+        long id = verificationFor(List.of(owners("r1", now - 3 * day, MATCH_ALL), owners("r2", now - 3 * day, MATCH_ALL),
+                owners("r3", now - 1000, PREFIX)));
+
+        assertThat(specs.load(id).shapes()).containsExactly(MATCH_ALL);
+        adminJdbc.update("UPDATE verification_run SET workload_period = '24h' WHERE id = ?", id);
+        assertThat(specs.load(id).shapes()).containsExactly(PREFIX);
+        assertThat(specs.load(id).recordedExecutions()).isEqualTo(1);
+        adminJdbc.update("UPDATE verification_run SET workload_period = '7d' WHERE id = ?", id);
+        assertThat(specs.load(id).recordedExecutions()).isEqualTo(3);
+    }
+
+    @Test
     void withoutARecordedExecutionThereAreNoShapes() {
         long project = fixtures.project("petclinic");
         fixtures.batch(project, TestBatches.twoStatements());

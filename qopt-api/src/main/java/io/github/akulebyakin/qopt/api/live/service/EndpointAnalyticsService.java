@@ -11,10 +11,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.api.live.persistence.EndpointTimeReads;
 import io.github.akulebyakin.qopt.api.live.persistence.EndpointTimeReads.EndpointBucket;
+import io.github.akulebyakin.qopt.api.live.persistence.EndpointTimeReads.History;
 import io.github.akulebyakin.qopt.api.live.persistence.EndpointTimeReads.Range;
 import io.github.akulebyakin.qopt.api.live.persistence.EndpointTimeReads.StepSums;
 import io.github.akulebyakin.qopt.api.live.persistence.EndpointTimeReads.Sums;
@@ -27,6 +29,7 @@ import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
 import io.github.akulebyakin.qopt.api.project.service.ProjectService;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionItem;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionService;
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +45,12 @@ public class EndpointAnalyticsService {
     static final Duration SINGLE_REQUESTS = Duration.ofHours(24);
     /** Steps of the series of "all time". */
     static final int STEPS = 24;
+    /** The database time per request has to grow at least this many times to be reported, and by {@link #GROWTH_NS}. */
+    static final double GROWTH = 2;
+    private static final double GROWTH_NS = 10_000_000;
+    /** Requests of the week before that the growth is measured against, at least. */
+    private static final int GROWTH_REQUESTS = 3;
+    private static final Duration WEEK = Duration.ofDays(7);
     private static final double PERCENTILE = 0.95;
 
     private final EndpointTimeReads reads;
@@ -63,16 +72,19 @@ public class EndpointAnalyticsService {
      * Analytics of a project.
      *
      * @param source   {@code APPLICATION} or {@code TESTS}; {@code null} = both
+     * @param kind     kind of work; {@code null} = all
      * @param endpoint only this endpoint; {@code null} = all
      * @throws io.github.akulebyakin.qopt.api.error.ApiException {@code NOT_FOUND} for an unknown project
      */
     @Transactional(readOnly = true)
-    public EndpointAnalytics analytics(long projectId, AnalyticsPeriod period, String source, String endpoint) {
+    public EndpointAnalytics analytics(long projectId, AnalyticsPeriod period, String source, EndpointKind kind,
+            String endpoint) {
         projects.requireExists(projectId);
         Instant now = clock.instant();
         Instant first = reads.firstRequestAt(projectId).orElse(null);
         Window window = Window.of(period, first, now);
-        Range range = new Range(projectId, window.from(), window.hourly(), source, endpoint);
+        Range range = new Range(projectId, window.from(), window.hourly(), source, kind == null ? null : kind.name(),
+                endpoint);
 
         Map<String, List<EndpointBucket>> buckets = reads.byEndpoint(range).stream()
                 .collect(Collectors.groupingBy(EndpointBucket::endpoint, LinkedHashMap::new, Collectors.toList()));
@@ -80,8 +92,15 @@ public class EndpointAnalyticsService {
                 : problems.openProblemsAtEndpoints(projectId).stream()
                         .collect(Collectors.groupingBy(EndpointProblem::endpoint));
         List<SuggestionItem> fixes = found.isEmpty() ? List.of() : suggestions.currentSuggestions(projectId);
+        Instant day = now.minus(SINGLE_REQUESTS).truncatedTo(ChronoUnit.HOURS);
+        Instant week = day.minus(WEEK);
+        boolean settled = first != null && first.isBefore(week);
+        Map<String, History> history = buckets.isEmpty() ? Map.of()
+                : reads.history(projectId, source, day, week).stream()
+                        .collect(Collectors.toMap(History::endpoint, Function.identity()));
         List<Endpoint> endpoints = buckets.entrySet().stream()
-                .map(e -> endpoint(e.getKey(), e.getValue(), found.getOrDefault(e.getKey(), List.of()), fixes))
+                .map(e -> endpoint(e.getKey(), e.getValue(), found.getOrDefault(e.getKey(), List.of()), fixes,
+                        history.get(e.getKey()), settled))
                 .sorted(Comparator.comparingDouble(EndpointAnalyticsService::meanNs).reversed())
                 .toList();
         Times total = times(buckets.values().stream().flatMap(List::stream)
@@ -101,11 +120,21 @@ public class EndpointAnalyticsService {
     }
 
     private static Endpoint endpoint(String name, List<EndpointBucket> buckets, List<EndpointProblem> problems,
-            List<SuggestionItem> fixes) {
+            List<SuggestionItem> fixes, History history, boolean settled) {
         Set<Long> ids = problems.stream().map(EndpointProblem::id).collect(Collectors.toSet());
-        return new Endpoint(name, times(buckets.stream().map(b -> new Part(b.bucket() >= 0, b.sums())).toList()),
-                spread(buckets), problems,
+        return new Endpoint(name, EndpointKind.of(name), times(buckets.stream().map(b -> new Part(b.bucket() >= 0, b.sums())).toList()),
+                spread(buckets), buckets.stream().mapToLong(b -> b.sums().databaseNs()).sum(),
+                settled && history != null && history.isNew(), growth(history), problems,
                 fixes.stream().filter(f -> f.problemIds().stream().anyMatch(ids::contains)).toList());
+    }
+
+    static Double growth(History h) {
+        if (h == null || h.requests() == 0 || h.requestsBefore() < GROWTH_REQUESTS || h.databaseNsBefore() == 0) {
+            return null;
+        }
+        double now = (double) h.databaseNs() / h.requests();
+        double before = (double) h.databaseNsBefore() / h.requestsBefore();
+        return now >= GROWTH * before && now - before >= GROWTH_NS ? now / before : null;
     }
 
     private static double meanNs(Endpoint endpoint) {

@@ -21,7 +21,7 @@
             "length" : "UP_TO_8",
             "trailingWildcard" : false
           } ],
-          "sql" : "select o.id,o.first_name,o.last_name from owners o where o.last_name like ? escape ?"
+          "sql" : "select o1_0.id,o1_0.first_name,o1_0.last_name from owners o1_0 where o1_0.last_name like ? escape '\\'"
         } ]
       },
       "measurement" : {

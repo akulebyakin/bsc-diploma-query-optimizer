@@ -10,6 +10,7 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
 - The collector never retries in a way that blocks the application; a failed batch is dropped and counted (NFR6).
 - `droppedEvents`: events dropped since the previous batch: queue overflow or failed send; requests not sampled are not counted.
 - `requests` and `source` are optional (ADR 0076): finished requests with their times, and `APPLICATION` or `TESTS`. An ingest service older than them answers `400`.
+- `rowsRead` is optional (ADR 0086): result rows the application read; absent when the result was still open at sending or is not counted.
 
 ## Privacy (US1.4, NFR4)
 `sql` has inline literals replaced by `?`. Bind values are never sent; each parameter is described only by `ParamShape`. Adding a field that carries a value requires a new ADR.
@@ -36,7 +37,8 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
       "location": { "className": "org.springframework.samples.petclinic.owner.OwnerController",
                     "methodName": "processFindForm", "lineNumber": 112 },
       "batchSize": 1,
-      "success": true
+      "success": true,
+      "rowsRead": 2
     }
   ],
   "source": "APPLICATION",

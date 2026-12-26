@@ -8,7 +8,7 @@ import java.util.Optional;
 final class Workloads {
 
     static final char SEPARATOR = '|';
-    /** Name used in IDs and labels when the statement ran outside an HTTP request. */
+    /** Name used in IDs when the endpoint of the statement is unknown. */
     static final String NO_ENDPOINT = "requests without endpoint";
 
     private Workloads() {
@@ -18,13 +18,14 @@ final class Workloads {
         return name(endpoint) + SEPARATOR + period.code();
     }
 
-    static String label(String endpoint, WorkloadPeriod period) {
-        return "Recorded requests of " + name(endpoint) + ", " + period.label();
+    /** The replay takes the query wherever it ran, so the label names no endpoint (ADR 0086). */
+    static String label(WorkloadPeriod period) {
+        return "Recorded executions of the query, " + period.label();
     }
 
     static List<WorkloadOption> options(String endpoint, RecordedRequests requests) {
         return Arrays.stream(WorkloadPeriod.values())
-                .map(p -> new WorkloadOption(id(endpoint, p), label(endpoint, p), p.of(requests)))
+                .map(p -> new WorkloadOption(id(endpoint, p), label(p), p.of(requests)))
                 .toList();
     }
 

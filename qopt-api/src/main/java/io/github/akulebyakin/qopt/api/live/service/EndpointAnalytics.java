@@ -5,6 +5,7 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.api.problem.service.EndpointProblem;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionItem;
+import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 
 /**
  * Request times of a project over a period (operation {@code getEndpointAnalytics}).
@@ -46,10 +47,14 @@ public record EndpointAnalytics(Instant from, Instant to, Instant firstRequestAt
      * One endpoint.
      *
      * @param spread      {@code null} when no request was measured
+     * @param databaseNs  database time of all requests together
+     * @param isNew       ran for the first time in the last week, in a project that is older than that
+     * @param growth      how many times longer a request is in the database in the last day than in the week before;
+     *                    {@code null} below {@link EndpointAnalyticsService#GROWTH}
      * @param problems    open problems of the endpoint
      * @param suggestions suggestions for these problems that were not rejected
      */
-    public record Endpoint(String name, Times times, Spread spread, List<EndpointProblem> problems,
-            List<SuggestionItem> suggestions) {
+    public record Endpoint(String name, EndpointKind kind, Times times, Spread spread, long databaseNs, boolean isNew,
+            Double growth, List<EndpointProblem> problems, List<SuggestionItem> suggestions) {
     }
 }
