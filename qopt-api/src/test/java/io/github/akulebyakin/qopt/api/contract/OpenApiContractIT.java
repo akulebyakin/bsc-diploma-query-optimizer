@@ -92,7 +92,7 @@ class OpenApiContractIT {
         Map<String, Object> generated = rolesByOperation(parse(generatedDocument()));
         Map<String, Object> documented = rolesByOperation(readContractFile());
 
-        assertThat(generated).hasSize(49);
+        assertThat(generated).hasSize(51);
         assertThat(documented).isEqualTo(generated);
     }
 
@@ -160,7 +160,7 @@ class OpenApiContractIT {
         Set<String> implemented = operations(parse(generatedDocument()));
         Set<String> all = operations(contract);
 
-        assertThat(all).hasSize(49);
+        assertThat(all).hasSize(51);
         assertThat(implemented).isEqualTo(all);
     }
 

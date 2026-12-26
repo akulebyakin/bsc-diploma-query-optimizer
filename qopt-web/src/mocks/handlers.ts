@@ -15,6 +15,7 @@ import type {
   AssistantSettings,
   ConnectionState,
   ConnectionStatus,
+  VersionList,
   CurrentUser,
   Profile,
   ProfileUpdate,
@@ -49,6 +50,7 @@ import {
   type MockVerification,
 } from './data';
 import { analyticsOf, isPeriod, isSource } from './analytics';
+import { comparisonOf, versionsOf } from './versions';
 import { db, nextId, SESSION_KEY } from './db';
 
 /** Set to "problems" (sessionStorage) to make the problem list fail with 500: used by the ERR-11 end-to-end test. */
@@ -689,6 +691,29 @@ export const handlers = [
     const source = query.get('source') ?? 'ALL';
     if (!isPeriod(period) || !isSource(source)) return problem(422, { code: 'VALIDATION_FAILED' });
     return HttpResponse.json(analyticsOf(p, period, source, query.get('endpoint')));
+  }),
+  http.get(api('/projects/:projectId/versions'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json({ items: versionsOf(p) } satisfies VersionList);
+  }),
+  http.get(api('/projects/:projectId/version-comparison'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    const query = new URL(request.url).searchParams;
+    const before = query.get('before');
+    const after = query.get('after');
+    const source = query.get('source') ?? 'APPLICATION';
+    if (!before || !after || (source !== 'APPLICATION' && source !== 'TESTS')) {
+      return problem(422, { code: 'VALIDATION_FAILED' });
+    }
+    return HttpResponse.json(comparisonOf(p, before, after, source));
   }),
   // Server-Sent Events: the demo has no collector, so the stream sends one snapshot and then stays open, quiet.
   http.get(api('/projects/:projectId/live/stream'), ({ params }) => {

@@ -441,6 +441,7 @@ Indexes (besides primary key and unique constraints):
 | `duration_ns` | bigint |  |  |  | `((duration_ns >= 0))` | Time of the whole request in nanoseconds; NULL if not measured |
 | `database_ns` | bigint | yes |  |  | `((database_ns >= 0))` | Time in JDBC calls on the request thread, part of duration_ns |
 | `statement_count` | integer | yes |  |  | `((statement_count >= 0))` | SQL statements of the request |
+| `app_version` | character varying(100) |  |  |  | `((btrim((app_version)::text) <> ''::text))` | Version of the application, sent by the collector (ADR 0090); NULL if not sent |
 
 Table constraints:
 - `request_event_endpoint_fk`: `FOREIGN KEY (endpoint_id, project_id) REFERENCES endpoint(id, project_id)`
@@ -448,6 +449,7 @@ Table constraints:
 Indexes (besides primary key and unique constraints):
 - `INDEX request_event_endpoint_started_idx ON request_event USING btree (endpoint_id, started_at DESC)`
 - `INDEX request_event_project_started_idx ON request_event USING btree (project_id, started_at)`
+- `INDEX request_event_version_idx ON request_event USING btree (project_id, app_version, endpoint_id) WHERE (app_version IS NOT NULL)`
 
 ### endpoint_hourly
 

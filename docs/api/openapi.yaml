@@ -460,6 +460,74 @@ paths:
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /projects/{projectId}/versions:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: listVersions
+      summary: List the versions of the application
+      description: |
+        Versions of the application with recorded runs, the last one used first (ADR 0090). The collector sends the
+        version (`qopt.app-version`); runs without one are not listed. A version that ran normally and in tests is
+        listed twice.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      responses:
+        '200':
+          description: Versions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionList' }
+              examples:
+                200-versions: { $ref: ./examples/listVersions/200-versions.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /projects/{projectId}/version-comparison:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      tags: [projects]
+      operationId: compareVersions
+      summary: Compare two versions of the application
+      description: |
+        Compares the recorded runs of two versions for every endpoint, job, activity and listener (ADR 0090). The
+        figures are over the newest 1,000 runs of each. The whole time of a run decides the verdict; the time in the
+        database decides only where no whole time was measured. **Not a proof:** data, load and machine can differ
+        between the versions; `evidence` says what the figures come from. A version without runs has 0 runs.
+      x-qopt-roles: [DEVELOPER, TECH_LEAD, DBA, ADMINISTRATOR]
+      parameters:
+        - name: before
+          in: query
+          required: true
+          description: Earlier version, compared exactly
+          schema: { type: string }
+        - name: after
+          in: query
+          required: true
+          description: Later version, compared exactly
+          schema: { type: string }
+        - name: source
+          in: query
+          description: Normal runs or runs of the tests; the two are never mixed
+          schema: { type: string, enum: [APPLICATION, TESTS], default: APPLICATION }
+      responses:
+        '200':
+          description: Comparison
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionComparison' }
+              examples:
+                200-two-test-runs: { $ref: ./examples/compareVersions/200-two-test-runs.json }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '406': { $ref: '#/components/responses/NotAcceptable' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /projects/{projectId}/access-key:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
@@ -2356,6 +2424,137 @@ components:
         requestsPerSecond:
           type: number
           description: 'HTTP requests that started in the last minute / 60, rounded to two decimals'
+    VersionList:
+      type: object
+      description: Versions of an application with recorded runs
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: 'The last one used first'
+          items: { $ref: '#/components/schemas/ApplicationVersion' }
+    ApplicationVersion:
+      type: object
+      description: Runs of one version, normal ones or those of the tests
+      required: [version, source, runs, firstRunAt, lastRunAt]
+      properties:
+        version:
+          type: string
+          description: 'Version or commit as the collector sent it'
+        source:
+          type: string
+          enum: [APPLICATION, TESTS]
+          description: 'What the application ran for'
+        runs:
+          type: integer
+          description: 'Requests and runs of background work'
+        firstRunAt:
+          type: string
+          format: date-time
+          description: 'Start of the first run'
+        lastRunAt:
+          type: string
+          format: date-time
+          description: 'Start of the last run'
+    VersionComparison:
+      type: object
+      description: Two versions of an application, compared per kind of work
+      required: [evidence, before, after, minimumRuns, works]
+      properties:
+        evidence:
+          type: string
+          enum: [MEASURED_IN_USE, TWO_TEST_RUNS]
+          description: 'What the figures come from: normal runs, or two runs of the tests'
+        before:
+          $ref: '#/components/schemas/ComparedVersion'
+        after:
+          $ref: '#/components/schemas/ComparedVersion'
+        minimumRuns:
+          type: integer
+          description: 'Runs that each version needs for a verdict'
+        works:
+          type: array
+          description: 'The slower ones first; work that only one version ran last'
+          items: { $ref: '#/components/schemas/ComparedWork' }
+    ComparedVersion:
+      type: object
+      description: One of the two versions
+      required: [version, runs]
+      properties:
+        version:
+          type: string
+          description: 'Version as requested'
+        runs:
+          type: integer
+          description: 'Its runs with this source; 0 for an unknown version'
+        firstRunAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Start of the first run; null without runs'
+        lastRunAt:
+          type: [string, 'null']
+          format: date-time
+          description: 'Start of the last run; null without runs'
+    ComparedWork:
+      type: object
+      description: An endpoint, job, activity or listener in both versions
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 'Name as on the Live page, e.g. `GET /owners/{ownerId}` or `JOB InvoiceJob.sendPending`'
+        before:
+          $ref: '#/components/schemas/WorkFigures'
+          description: 'Absent when only the later version ran it'
+        after:
+          $ref: '#/components/schemas/WorkFigures'
+          description: 'Absent when only the earlier version ran it'
+        statements:
+          type: string
+          enum: [FEWER, SAME, MORE]
+          description: 'Statements per run, after against before; a change within 10 % is SAME. Absent without both sides'
+        database:
+          $ref: '#/components/schemas/TimeRatio'
+          description: 'Time in the database; absent with fewer than `minimumRuns` runs on a side or runs without SQL'
+        response:
+          $ref: '#/components/schemas/TimeRatio'
+          description: 'Whole time of a run; absent with fewer than `minimumRuns` measured runs on a side'
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+          description: 'Of `response`, or of `database` where no whole time was measured; absent with too few runs'
+    WorkFigures:
+      type: object
+      description: A kind of work in one version
+      required: [runs, statementsPerRun, databaseMs]
+      properties:
+        runs:
+          type: integer
+          description: 'All its runs'
+        statementsPerRun:
+          type: number
+          description: 'Mean number of statements, one decimal'
+        databaseMs:
+          type: number
+          description: 'Median time in the database'
+        responseMs:
+          type: [number, 'null']
+          description: 'Median time of a whole run; null when none was measured'
+    TimeRatio:
+      type: object
+      description: Time after / before with its 95 % interval; below 1 means faster (ADR 0074)
+      required: [ratio, ciLower, ciUpper, verdict]
+      properties:
+        ratio:
+          type: number
+          description: 'Ratio of the geometric means'
+        ciLower:
+          type: number
+          description: 'Lower bound of the interval'
+        ciUpper:
+          type: number
+          description: 'Upper bound of the interval'
+        verdict:
+          $ref: '#/components/schemas/Verdict'
     EndpointAnalytics:
       type: object
       description: Request times of a project over a period, in total, over time and per endpoint

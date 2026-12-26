@@ -19,6 +19,10 @@ Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v
 - `registerProject` is open to every role; `createAccessKey` to the owner of the project and administrators.
 
 ### Added
+- `listVersions` (`GET /projects/{projectId}/versions`) and `compareVersions`
+  (`GET /projects/{projectId}/version-comparison`); schemas `VersionList`, `ApplicationVersion`, `VersionComparison`,
+  `ComparedVersion`, `ComparedWork`, `WorkFigures`, `TimeRatio`: the recorded runs of two versions of the application,
+  per kind of work (ADR 0090). Additive.
 - `getEndpointAnalytics` (`GET /projects/{projectId}/live/analytics`; schemas `EndpointAnalytics`,
   `EndpointAnalyticsPoint`, `EndpointTimes`, `EndpointProblem`, `EndpointSuggestion`): request times per endpoint for a
   period from 5 minutes to all time, with the endpoint's problems and suggestions; `LiveIngest.requestsPerSecond`

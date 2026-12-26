@@ -31,6 +31,25 @@ public final class VerdictCalculator {
      * @throws IllegalArgumentException if a variant has too few runs or a value is not positive and finite
      */
     public static VerdictResult evaluate(double[] before, double[] after, VerdictConfig config) {
+        TimeRatio r = ratio(before, after, config);
+        double[] b = before.clone();
+        double[] a = after.clone();
+        double cv = Stats.coefficientOfVariation(b);
+        boolean harmful = isHarmful(r.ciLower(), config);
+        BootstrapInterval bootstrap = BcaBootstrap.ratioOfMeans(b, a, config.confidence(),
+                config.bootstrapResamples(), config.bootstrapSeed());
+
+        return new VerdictResult(Stats.summarize(b), Stats.summarize(a), r.ratio(), r.ciLower(), r.ciUpper(),
+                r.welchDf(), 1 / r.ratio(), cv, r.verdict(), harmful, bootstrap, config);
+    }
+
+    /**
+     * The ratio, its interval and the verdict of {@link #evaluate(double[], double[], VerdictConfig)} without the
+     * bootstrap, whose cost grows with the runs; for many comparisons in one answer (ADR 0090).
+     *
+     * @throws IllegalArgumentException as {@link #evaluate(double[], double[], VerdictConfig)}
+     */
+    public static TimeRatio ratio(double[] before, double[] after, VerdictConfig config) {
         if (config == null) {
             throw new IllegalArgumentException("config must not be null");
         }
@@ -62,15 +81,7 @@ public final class VerdictCalculator {
         double ratio = Math.exp(diff);
         double ciLower = Math.exp(diff - halfWidth);
         double ciUpper = Math.exp(diff + halfWidth);
-        double cv = Stats.coefficientOfVariation(b);
-
-        Verdict verdict = decide(ciLower, ciUpper, config);
-        boolean harmful = isHarmful(ciLower, config);
-        BootstrapInterval bootstrap = BcaBootstrap.ratioOfMeans(b, a, config.confidence(),
-                config.bootstrapResamples(), config.bootstrapSeed());
-
-        return new VerdictResult(Stats.summarize(b), Stats.summarize(a), ratio, ciLower, ciUpper, df, 1 / ratio, cv,
-                verdict, harmful, bootstrap, config);
+        return new TimeRatio(ratio, ciLower, ciUpper, df, decide(ciLower, ciUpper, config));
     }
 
     /** The rule on already computed values; exposed for boundary tests and for re-deciding stored results. */

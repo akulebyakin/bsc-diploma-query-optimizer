@@ -270,6 +270,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions of the application
+         * @description Versions of the application with recorded runs, the last one used first (ADR 0090). The collector sends the
+         *     version (`qopt.app-version`); runs without one are not listed. A version that ran normally and in tests is
+         *     listed twice.
+         */
+        get: operations["listVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/version-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Compare two versions of the application
+         * @description Compares the recorded runs of two versions for every endpoint, job, activity and listener (ADR 0090). The
+         *     figures are over the newest 1,000 runs of each. The whole time of a run decides the verdict; the time in the
+         *     database decides only where no whole time was measured. **Not a proof:** data, load and machine can differ
+         *     between the versions; `evidence` says what the figures come from. A version without runs has 0 runs.
+         */
+        get: operations["compareVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/access-key": {
         parameters: {
             query?: never;
@@ -1415,6 +1466,105 @@ export interface components {
             slowestEndpoints: components["schemas"]["LiveIngestEndpoint"][];
             /** @description HTTP requests that started in the last minute / 60, rounded to two decimals */
             requestsPerSecond: number;
+        };
+        /** @description Versions of an application with recorded runs */
+        VersionList: {
+            /** @description The last one used first */
+            items: components["schemas"]["ApplicationVersion"][];
+        };
+        /** @description Runs of one version, normal ones or those of the tests */
+        ApplicationVersion: {
+            /** @description Version or commit as the collector sent it */
+            version: string;
+            /**
+             * @description What the application ran for
+             * @enum {string}
+             */
+            source: "APPLICATION" | "TESTS";
+            /** @description Requests and runs of background work */
+            runs: number;
+            /**
+             * Format: date-time
+             * @description Start of the first run
+             */
+            firstRunAt: string;
+            /**
+             * Format: date-time
+             * @description Start of the last run
+             */
+            lastRunAt: string;
+        };
+        /** @description Two versions of an application, compared per kind of work */
+        VersionComparison: {
+            /**
+             * @description What the figures come from: normal runs, or two runs of the tests
+             * @enum {string}
+             */
+            evidence: "MEASURED_IN_USE" | "TWO_TEST_RUNS";
+            before: components["schemas"]["ComparedVersion"];
+            after: components["schemas"]["ComparedVersion"];
+            /** @description Runs that each version needs for a verdict */
+            minimumRuns: number;
+            /** @description The slower ones first; work that only one version ran last */
+            works: components["schemas"]["ComparedWork"][];
+        };
+        /** @description One of the two versions */
+        ComparedVersion: {
+            /** @description Version as requested */
+            version: string;
+            /** @description Its runs with this source; 0 for an unknown version */
+            runs: number;
+            /**
+             * Format: date-time
+             * @description Start of the first run; null without runs
+             */
+            firstRunAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Start of the last run; null without runs
+             */
+            lastRunAt?: string | null;
+        };
+        /** @description An endpoint, job, activity or listener in both versions */
+        ComparedWork: {
+            /** @description Name as on the Live page, e.g. `GET /owners/{ownerId}` or `JOB InvoiceJob.sendPending` */
+            name: string;
+            /** @description Absent when only the later version ran it */
+            before?: components["schemas"]["WorkFigures"];
+            /** @description Absent when only the earlier version ran it */
+            after?: components["schemas"]["WorkFigures"];
+            /**
+             * @description Statements per run, after against before; a change within 10 % is SAME. Absent without both sides
+             * @enum {string}
+             */
+            statements?: "FEWER" | "SAME" | "MORE";
+            /** @description Time in the database; absent with fewer than `minimumRuns` runs on a side or runs without SQL */
+            database?: components["schemas"]["TimeRatio"];
+            /** @description Whole time of a run; absent with fewer than `minimumRuns` measured runs on a side */
+            response?: components["schemas"]["TimeRatio"];
+            /** @description Of `response`, or of `database` where no whole time was measured; absent with too few runs */
+            verdict?: components["schemas"]["Verdict"];
+        };
+        /** @description A kind of work in one version */
+        WorkFigures: {
+            /** @description All its runs */
+            runs: number;
+            /** @description Mean number of statements, one decimal */
+            statementsPerRun: number;
+            /** @description Median time in the database */
+            databaseMs: number;
+            /** @description Median time of a whole run; null when none was measured */
+            responseMs?: number | null;
+        };
+        /** @description Time after / before with its 95 % interval; below 1 means faster (ADR 0074) */
+        TimeRatio: {
+            /** @description Ratio of the geometric means */
+            ratio: number;
+            /** @description Lower bound of the interval */
+            ciLower: number;
+            /** @description Upper bound of the interval */
+            ciUpper: number;
+            verdict: components["schemas"]["Verdict"];
         };
         /** @description Request times of a project over a period, in total, over time and per endpoint */
         EndpointAnalytics: {
@@ -3119,6 +3269,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EndpointAnalytics"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    compareVersions: {
+        parameters: {
+            query: {
+                /** @description Earlier version, compared exactly */
+                before: string;
+                /** @description Later version, compared exactly */
+                after: string;
+                /** @description Normal runs or runs of the tests; the two are never mixed */
+                source?: "APPLICATION" | "TESTS";
+            };
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comparison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionComparison"];
                 };
             };
             401: components["responses"]["Unauthorized"];

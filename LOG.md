@@ -2322,3 +2322,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   collector measures each request; hourly totals keep "all time" fast. ADR 0076, migration V34, `getEndpointAnalytics`.
 - Files: `qopt-{protocol,collector-core,ingest,migrate,api,web}`, both starters, `docs/ux/live-page/`.
 - Next: deploy the platform first, then the applications with the new collector.
+
+## 2026-12-26 - coding role (compare two versions of the application, step 1)
+- Done: the collector sends the version of the application, each run keeps it, and the API compares two versions per
+  endpoint, job, activity and listener: statements, database time, whole time, verdict. ADR 0090, migration V40,
+  `listVersions`, `compareVersions`. Marked as measured, not as proven.
+- Files: `qopt-{protocol,collector-core,ingest,migrate,verdict,api,web}`, both starters, `docs/api/`.
+- Next: a screen; then both versions started under equal conditions.
