@@ -1,0 +1,38 @@
+problem	label	defect	reason
+33	CHATTY	-	triage finding (C04), left out of precision
+34	CHATTY	-	triage finding (C04), left out of precision
+36	CHATTY	-	triage finding (C04), left out of precision
+35	CHATTY	-	triage finding (C04), left out of precision
+56	TP-defect	R-I7	
+40	TP-other	-	EAGER Article.author: the mapping behind R-N1
+41	TP-other	-	EAGER Article.userFavorited: the mapping behind R-N2
+65	TP-defect	R-N4	the count of R-N4, reported as a full scan as well
+69	TP-other	-	the same count as problem 72, reported as a full scan
+70	TP-defect	R-N8	
+73	FP	-	page of articles with OFFSET and no filter: a sequential scan that stops at the limit; no avoidable full scan
+76	TP-other	-	articles by author join users on name: the root cause of R-N7 (users.name has no index) in a second endpoint
+78	TP-defect	R-N8	the page query of the tag listing, same root cause as problem 74
+74	TP-other	-	feed by favorites filters article_favorites by user_id; the primary key (article_id user_id) cannot serve it
+66	TP-defect	R-N5	
+60	TP-defect	R-N6	
+67	TP-other	-	the comments endpoint first looks the article up by slug: the root cause of R-N5 in a second endpoint
+77	TP-defect	R-N7	
+57	TP-defect	R-I8	
+63	TP-defect	R-I6	
+72	FP	R-C1	control: the filter keeps almost all rows
+62	TP-defect	R-I10	the count of R-I10, reported as a full scan as well
+59	TP-other	-	comments after a recent date by a sequential scan; an index on created_at helps (same endpoint as R-I5)
+71	TP-defect	R-I9	
+75	TP-defect	R-N9	
+29	TP-defect	R-N3	
+30	TP-defect	R-N2	
+31	TP-defect	R-N1	
+28	TP-defect	R-I1	
+64	TP-defect	R-N4	
+68	TP-other	-	Page<Article> by tag counts every article of the tag with a scan of articles: a C07 defect of the tag listing, not in the ground truth
+61	TP-defect	R-I10	
+32	TP-defect	R-I2	
+39	TP-defect	R-I4	
+58	TP-defect	R-I5	
+38	TP-defect	R-I3	
+37	TP-other	-	inserts into article_views one by one in the endpoint of R-I4; no JDBC batch size is set
