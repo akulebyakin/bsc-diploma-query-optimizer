@@ -2530,3 +2530,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/pages/settings/RepositoryPage.tsx`, `docs/`.
 - Next: first real run on the Hetzner runner in the test repository.
 - Open questions: none.
+
+## 2026-12-27 - coding role (Claude corrects and reviews pull requests)
+- Done: `fix-pr.yml` corrects a pull request whose `ci` failed, `review-pr.yml` reviews those of other developers (ADR 0096).
+- Files: `.github/workflows/`, `scripts/ci/pr-fix.sh`, `docs/cicd/README.md`.
+- Next: the owner adds the secret `CLAUDE_CODE_OAUTH_TOKEN`; then a first real run on a pull request that fails.
+- Open questions: none.
