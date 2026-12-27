@@ -137,8 +137,13 @@
   background: var(--color-bg-subtle);
 }
 
-/* Touch screens (ADR 0014): breadcrumb links are navigation, not words in a sentence, so they get 44 px. */
+/* Touch screens (ADR 0014): breadcrumb links are navigation, not words in a sentence, so they get 44 px. The "i" and
+   the badges are 44 px high too, taller than the title, so the row is centred: on the baseline they hang below it. */
 @media (--touch) {
+  .titleRow {
+    align-items: center;
+  }
+
   .breadcrumbs a {
     display: inline-flex;
     align-items: center;
