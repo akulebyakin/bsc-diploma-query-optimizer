@@ -52,4 +52,6 @@ flowchart LR
 2026-12-27, [PR 437](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/437) with a bug made on purpose:
 [`fix-pr`](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/52158274061) pushed the right
 correction 1.5 minutes after `ci` failed, and `ci` became green. Claude could not run the test itself: the sandbox was
-missing, added afterwards. `review-pr` has no run yet.
+missing. With the sandbox added, [PR 439](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/439) got the
+right correction, again untested. In the sandbox the web tests do not start while the root has no `package.json`, so
+`fix-pr` now writes one; on a runner the web and Java tests then pass. `review-pr` has no run yet.
