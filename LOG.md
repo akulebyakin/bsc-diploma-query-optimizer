@@ -2485,3 +2485,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Checked: same statements and places on PetClinic as before (55,880, N+1 found).
 - Files: `qopt-collector-core`, ADR 0094, protocol of the fifth series.
 - Next: fifth series, 30 blocks.
+
+## 2026-12-27 - coding role (nightly run, second part)
+- Done: the output of a trigger command is read directly instead of through a file in the shared temporary directory;
+  `qopt-compare` added to the own modules of the licence check, two more spellings of MIT; two false Sonar findings about
+  unclosed containers accepted with their reason.
+- Checked: Sonar gate and licence report run locally, both pass. In the nightly run of 27 December the JDK 17 job took
+  24 minutes and the web job 21.
+- Files: `qopt-compare`, `pom.xml`, `config/license/own-modules.properties`.

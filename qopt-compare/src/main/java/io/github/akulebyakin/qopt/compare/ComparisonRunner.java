@@ -1,11 +1,8 @@
 package io.github.akulebyakin.qopt.compare;
 
-import java.io.File;
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -19,7 +16,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.SortedSet;
 import java.util.TreeMap;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.apache.kafka.common.TopicPartition;
@@ -230,29 +226,9 @@ public final class ComparisonRunner {
         if (trigger instanceof Trigger.Message m) {
             bed.broker(v).send(m);
         } else if (trigger instanceof Trigger.Command c) {
-            command(v, c.command());
+            TriggerCommand.run(c.command(), Map.of("QOPT_BASE_URL", bed.baseUrl(v)), comparison.timeout());
         }
         return Map.of();
-    }
-
-    private void command(Version v, List<String> command) throws IOException, InterruptedException {
-        File output = File.createTempFile("qopt-compare", ".log");
-        try {
-            ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output);
-            builder.environment().put("QOPT_BASE_URL", bed.baseUrl(v));
-            Process process = builder.start();
-            if (!process.waitFor(comparison.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly();
-                throw new IllegalStateException("the command did not end within " + comparison.timeout().toSeconds() + " s");
-            }
-            if (process.exitValue() != 0) {
-                String log = new String(Files.readAllBytes(output.toPath()), StandardCharsets.UTF_8);
-                throw new IllegalStateException("the command ended with " + process.exitValue() + " for " + v.id()
-                        + ":\n" + log.substring(Math.max(0, log.length() - 3000)));
-            }
-        } finally {
-            Files.deleteIfExists(output.toPath());
-        }
     }
 
     private static List<Map<String, String>> results(Map<Version, List<Run>> runs, Version... versions) {
