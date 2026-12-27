@@ -2519,3 +2519,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   starting the same application twice, which itself differed by 1.5% [0.2; 2.8]. The CPU goal of 3% stays "not met".
 - Files: `docs/experiments/collector-overhead/`.
 - Next: nothing planned; less CPU would mean collecting less.
+
+## 2026-12-27 - coding role (new sections on the live site)
+- Fixed: a problem that belongs to no endpoint (eager association, duplicate index, Open Session in View) had an empty
+  activity series, so "Problem queries" showed 0 beside 63 calls. Its query is now counted at every endpoint.
+- Files: `qopt-api/.../problem/persistence/ProblemSearchImpl.java`, `ProblemsApiIT`, ADR 0062.
