@@ -62,7 +62,9 @@ logs() {
   gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
     --jq '.jobs[] | select(.conclusion == "failure" and .name != "ci-ok") | "\(.id) \(.name | gsub("[^A-Za-z0-9]+"; "-"))"' \
     | while read -r id name; do
-        gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" | sed 's/\x1b\[[0-9;]*m//g' > "$1/$name.log"
+        # curl, not gh: the gh of the hosted runner refuses a log with colour codes ("terminal escape sequences")
+        curl -sSL --fail-with-body --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+          "${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" | sed 's/\x1b\[[0-9;]*m//g' > "$1/$name.log"
         wc -l "$1/$name.log"
       done
 }
