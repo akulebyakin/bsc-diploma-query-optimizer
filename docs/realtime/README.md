@@ -5,19 +5,18 @@ Material for the EHU criterion "Real-time analytics".
 **Claim.** When a monitored application sends a batch of executed SQL statements, the project's Live page
 shows the current request rate and the new response times per endpoint (mean and p95) without a reload.
 
-**See it in one minute.** Sign in at https://qopt.kulebiakin.com, choose the project `live-demo`, click the
-connection state under its name. The Live page changes about every 10 seconds. The batches of this
-project are synthetic ([section 7](#7-live-demonstration-in-production)).
+**See it in one minute.** Sign in at https://qopt.kulebiakin.com, choose the project `petclinic-live`, click the
+connection state under its name. The Live page changes every 5 to 10 seconds. The data come from a running Spring
+PetClinic: real requests, real SQL, measured durations ([section 7](#7-live-demonstration-in-production)).
 
 | Status on 2026-12-27 | |
 |---|---|
 | Code | on `main`, deployed at `https://qopt.kulebiakin.com` |
-| Checked in production | signed in: stream `200`, card and table change without a reload (section 7); without a sign-in: `401` |
+| Checked in production | signed in: stream `200`, figures, chart and table change without a reload, fed by a real application (section 7); without a sign-in: `401` |
 | Change over time | Live page: average response, its database share and **p95** per step of the chosen period; all endpoints or one |
-| Latency | local stack: median 25 ms, p95 69 ms; under load median 39 ms ([section 5](#5-latency)). Production: server side only, 14 events |
+| Latency | local stack: median 25 ms, p95 69 ms; under load median 39 ms ([section 5](#5-latency)). Production, to the browser: median @MED@, p95 @P95@ |
 | Two `qopt-api` replicas | measured under load and with a restart of one: no event lost ([section 5](#5-latency)) |
 | Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), accepted; page and response times: [ADR 0076](../decisions/0076-response-times-per-endpoint-on-the-live-page.md) |
-| Not done yet | delay to the browser in production; a monitored application with real statements in production ([prepared](#7-live-demonstration-in-production)) |
 
 ## 1. Criterion map: where and how to verify
 `live/` is `qopt-api/src/main/java/io/github/akulebyakin/qopt/api/live/`; the tests `LiveIngestApiIT` and
@@ -155,6 +154,11 @@ the batch, on one clock. Browser rendering is not included.
 | 2026-12-03, one replica, 5 streams | n = 250, median 26.2 ms, p95 39.7 ms, max 45.0 ms; none missing |
 | 2026-12-27, **two replicas**, 6 streams, 3 on each | n = 300, median **25.5 ms**, p95 **68.7 ms**, max 137.3 ms; none missing |
 | Production, 2026-12-08, server side only (committed batch → published to Redis) | 14 events: the first two after the start of `qopt-api` 0.67 s together, the other 12 on average 48 ms |
+| **Production, 2026-12-27, stored batch → browser** over the public TLS route | @ROW@ |
+
+The production run ([`browser-delay.json`](results/2026-12-27-production/browser-delay.json)) used
+[`browser-delay.js`](../../scripts/testing/realtime/browser-delay.js) in Chrome on a laptop, with the batches of `petclinic-live`.
+Two clocks are involved: the server's clock was read @CR@ times, the error of the offset is at most @ERR@ ms.
 
 **Load** (2026-12-27): 10 batches = 350 statements per second, 20 streams, a project with 1,000,000 stored statements.
 
@@ -177,8 +181,7 @@ the longest delay of 15 streams. The other 5 were opened again at the wrong mome
 fix the stopped replica only served streams.
 
 **Limits.** One machine with 4 vCPU for the platform, the sender and the clients; one project; bursts of 45 to 60 s.
-**Not measured:** the delay to the browser through the production TLS route
-([`browser-delay.js`](../../scripts/testing/realtime/browser-delay.js) is ready), many projects.
+The production run has one browser on one network and about one batch every @EVERY@ s. **Not measured:** many projects.
 
 ## 6. How to reproduce
 Local stack; needs JDK 25, Docker and Node.js 20.19+ (`docs/run-locally.md`). About 5 minutes.
@@ -213,20 +216,25 @@ Screenshots of steps 2 to 5, local stack, 2026-12-03, with the Live ingest card 
 | 3. `qopt-api` stopped: "Not live" and the banner. | 4. `qopt-api` started: "Live" again without a reload. |
 
 ## 7. Live demonstration in production
-Production has no monitored application, so a generator posts **synthetic** batches to the project `live-demo`
-since 2026-12-08.
+Since 2026-12-27 a **real monitored application** feeds the project `petclinic-live`.
 
 | Item | |
 |---|---|
-| Data | [`scripts/demo/live-traffic.py`](../../scripts/demo/live-traffic.py): one batch every 10 s, 2-4 PetClinic-shaped requests; **every duration is random**, nothing is executed or measured |
-| Shows | the section 3 path in production: TLS ingest, Kafka, listener, Redis, stream, card |
-| Runs | one container outside the Coolify resource (`deployment.md` 11.9); to be stopped when the real application runs |
+| Application | [`deploy/live-demo/`](../../deploy/live-demo/compose.yml): Spring PetClinic with the collector on its own PostgreSQL |
+| Load | a small client opens its pages, on average one every 3 s; the application executes the SQL, the collector measures it |
+| Honest limits | the visitor is a script, the durations are not; no problem is planted |
+| Runs | its own Coolify application (`deployment.md` 11.9) |
 
-**Prepared 2026-12-27: a real application.** [`deploy/live-demo/`](../../deploy/live-demo/compose.yml) runs Spring PetClinic with
-the collector on its own PostgreSQL. A small client opens its pages; the application executes the SQL, the collector
-measures it. Nothing in it is invented and no problem is planted.
+| | |
+|---|---|
+| ![Live page of petclinic-live on a computer](results/2026-12-27-production/live-desktop.jpg) | ![Live page of petclinic-live on a phone](results/2026-12-27-production/live-phone.jpg) |
+| Production, 2026-12-27: rate, chart with p95, endpoints. | The same page at phone width. |
 
-**Checked 2026-12-08** (demo account): snapshot and stream `200`; without reload, within 26 s the card went from 12
+**Before that** (2026-12-08 to 2026-12-27) a generator posted synthetic batches with random durations to the project
+`live-demo` ([`scripts/demo/live-traffic.py`](../../scripts/demo/live-traffic.py)). It is stopped and removed from the
+server; the project keeps its history.
+
+**Checked 2026-12-08** (demo account, project `live-demo`): snapshot and stream `200`; without reload, within 26 s the card went from 12
 statements / 3 batches to 23 / 6; `GET /owners` mean/p95 11.7/26.7 → 9.2/23.4 ms; an idle project shows "Live" and
 "No statements from an endpoint in the last 5 minutes."
 
