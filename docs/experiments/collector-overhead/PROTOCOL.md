@@ -68,3 +68,16 @@ Fixed on 2026-12-26 after the second series and before its runs. Same question, 
 | Why | the CPU per request still fell by 10% in the 8 minutes after the warm-up of the second series, with and without the collector; and the wrapper of prepared statements became cheaper |
 | Variants of A and B | without; all requests (default) |
 | Runs | 10 blocks, warm-up 260 s per JVM instead of 130 s |
+
+## Fourth series
+Fixed on 2026-12-27 before its runs. Same load, warm-up and rule for "met" as in the third series.
+
+| Item | Value |
+|---|---|
+| Why | the starter is one library instead of four (ADR 0095), and with 10 blocks the interval is wider than the goal itself |
+| Variants | without; all requests (default) |
+| Part | A only: the limits are about ordinary pages |
+| Runs | 30 blocks, evaluated once, after the last one |
+| Expected width | about +-2.4 points for p95, +-1.6 for CPU (spread of the third series) |
+| Data | the visits added by the load are deleted before every block, so that the pages stay equally long over 30 blocks |
+| Judged | requirement p95 <= 15%; goals p95 <= 5% and CPU <= 3% |
