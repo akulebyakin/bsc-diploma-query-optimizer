@@ -70,7 +70,8 @@ Boot variables for the database and Kafka are set without it.
   build its own.
 
 ## Good to know
-- The ready address should use the database: it is called before each run until the connections are open again.
+- The ready address should use the database: it is called before each run until the connections are open again. It must
+  not answer while the application still does work at its start, because the database is replaced right after that.
 - A command comes from the document and runs with your rights. Run only documents you trust.
 - Without `--upload` nothing leaves your machine. With it the platform gets versions, times, names of fields and SQL
   without values; never a response or a row.

@@ -2466,3 +2466,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/.../live`, `qopt-web/src/{pages/live,entities/project}`, `scripts/testing/realtime/`,
   `docs/{realtime,api,decisions,ux,backend}`.
 - Next: start PetClinic on the server, stop the random generator, measure the delay to the browser in production.
+
+## 2026-12-27 - coding role (nightly run after the version comparison)
+- Done: a comparison of a scheduled job no longer answers "Different result" because of ids: the sequences of the three
+  database copies get the same position before the first run. Test: the new sample version writes a report at its start.
+- CI: the dependency scan builds without the container tests; the web job and the JDK 17 job get 45 minutes.
+- Files: `qopt-compare`, `.github/workflows/ci.yml`, ADR 0093.
+- Next: check the next nightly run.
