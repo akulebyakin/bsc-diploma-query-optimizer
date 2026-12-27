@@ -40,6 +40,7 @@ export type Period = S['Period'];
 export type ProblemSummary = S['ProblemSummary'];
 export type ProblemList = S['ProblemList'];
 export type ProblemDetail = S['ProblemDetail'];
+export type WontFixRequest = S['WontFixRequest'];
 export type ProblemMeasure = S['ProblemMeasure'];
 export type TopQuery = S['TopQuery'];
 export type SuggestionKind = S['SuggestionKind'];

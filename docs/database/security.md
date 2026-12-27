@@ -44,6 +44,7 @@ service has `TRUNCATE`, `TEMPORARY`, or rights on `audit_log` and `flyway_schema
 | `analysis_run`, `problem`, `recommendation` and its kind tables | read | - | read, insert, update |
 | `problem_detection`, evidence tables | read | - | read, insert |
 | `recommendation.status` | update (decisions) | - | (whole row, see above) |
+| `problem.status` and its `wont_fix_*` columns (V47, ADR 0099) | update | - | (whole row, see above) |
 | `recommendation_status_history` | read | - | - |
 | `verification_run` | read, insert, update of `status` (cancel) | - | read, update of the job columns (not `project_id`, `recommendation_id`, `snapshot_id`, `requested_by_user_id`, `requested_at`) |
 | `verification_measurement`, `verification_verdict` | read | - | read, insert |

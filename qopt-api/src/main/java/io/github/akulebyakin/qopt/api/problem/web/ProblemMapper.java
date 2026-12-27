@@ -18,6 +18,7 @@ import io.github.akulebyakin.qopt.api.problem.web.dto.RelatedProblem;
 import io.github.akulebyakin.qopt.api.problem.web.dto.TopQuery;
 import io.github.akulebyakin.qopt.api.problem.web.dto.TraceComparison;
 import io.github.akulebyakin.qopt.api.problem.web.dto.TraceMeasure;
+import io.github.akulebyakin.qopt.api.problem.web.dto.WontFix;
 import io.github.akulebyakin.qopt.api.suggestion.service.SuggestionItem;
 import io.github.akulebyakin.qopt.api.suggestion.web.SuggestionMapper;
 import io.github.akulebyakin.qopt.api.suggestion.web.dto.Suggestion;
@@ -70,7 +71,11 @@ final class ProblemMapper {
                 noSuggestionReason(details, suggestions), details.sameQuery().stream()
                         .map(ProblemMapper::toRelated).toList(),
                 details.topQueries().stream().map(q -> toTopQuery(q, topQueryFixes)).toList(),
-                toTrace(details.trace()));
+                toTrace(details.trace()), toWontFix(details.wontFix()));
+    }
+
+    static WontFix toWontFix(ProblemDetails.WontFix mark) {
+        return mark == null ? null : new WontFix(mark.reason(), mark.markedAt(), mark.markedBy());
     }
 
     static RelatedProblem toRelated(ProblemDetails.RelatedProblem r) {

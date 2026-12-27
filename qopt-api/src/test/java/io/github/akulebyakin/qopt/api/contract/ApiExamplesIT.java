@@ -793,6 +793,24 @@ class ApiExamplesIT extends AbstractApiIT {
                 version, runs, petclinic, endpoint);
     }
 
+    /** Last, because the mark changes the counts of the project; it is taken back at the end. */
+    @Test
+    @Order(25)
+    void wontFix() throws Exception {
+        long id = id(db, "SELECT id FROM problem WHERE type = 'FULL_SCAN' AND project_id = " + petclinic);
+        String path = "/api/v1/problems/" + id + "/wont-fix";
+        String reason = request("markWontFix", "request-reason", "Leave the problem as it is",
+                Map.of("reason", "The table has 50 rows and does not grow."));
+        capture("markWontFix", "422", "422-reason-too-short", "The mark needs at least 10 characters of reason",
+                put(path).with(asLead()).with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Too small\"}"));
+        capture("markWontFix", "200", "200-marked", "The problem with the mark, its reason and author",
+                put(path).with(asLead()).with(SignedIn.csrfToken()).contentType(MediaType.APPLICATION_JSON)
+                        .content(reason));
+        capture("clearWontFix", "200", "200-open-again", "The latest analysis found the problem, so it is open again",
+                delete(path).with(asLead()).with(SignedIn.csrfToken()));
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**

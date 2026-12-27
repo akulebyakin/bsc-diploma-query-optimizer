@@ -67,6 +67,16 @@
   margin-left: auto;
 }
 
+.below {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8) var(--spacing-12);
+}
+
+.below:empty {
+  display: none;
+}
+
 .title {
   font: 600 1.75rem/1.25 var(--font-sans);
   letter-spacing: -0.01em;

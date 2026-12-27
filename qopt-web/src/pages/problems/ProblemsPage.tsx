@@ -48,6 +48,7 @@ const PERIOD_SHORT: Record<ProblemFilters['period'], string> = {
 const LISTED: Record<ProblemFilters['status'], string> = {
   OPEN: 'open',
   NOT_DETECTED: 'no longer found',
+  WONT_FIX: "won't fix",
   ALL: 'in total',
 };
 
@@ -106,7 +107,12 @@ export function ProblemsPage() {
     if (!items) return undefined;
     const count = (status: ProblemFilters['status']) =>
       applyProblemFilters(items, { ...filters, status }).length;
-    return { OPEN: count('OPEN'), NOT_DETECTED: count('NOT_DETECTED'), ALL: count('ALL') };
+    return {
+      OPEN: count('OPEN'),
+      NOT_DETECTED: count('NOT_DETECTED'),
+      WONT_FIX: count('WONT_FIX'),
+      ALL: count('ALL'),
+    };
   }, [problems.data, filters]);
   // With a problem open the filters wait behind their button, unless they are what made this list (ADR 0081).
   const [filtersOpen, setFiltersOpen] = useState(() => hasActiveFilters(filters));

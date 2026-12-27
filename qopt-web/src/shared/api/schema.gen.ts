@@ -572,6 +572,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/problems/{problemId}/wont-fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the problem */
+                problemId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a problem as "Won't fix"
+         * @description The team decided to leave this problem as it is (SCR-06, ADR 0099). It leaves the open problems and keeps the
+         *     mark after later analyses, until `clearWontFix`. The reason has 10 to 500 characters (V-23); a repeated call
+         *     replaces it. Other problems of the same query and the suggestions do not change.
+         */
+        put: operations["markWontFix"];
+        post?: never;
+        /**
+         * Take "Won't fix" back
+         * @description The problem is `OPEN` again when the latest analysis found it, otherwise `NOT_DETECTED` (SCR-06). A problem
+         *     without the mark stays as it is.
+         */
+        delete: operations["clearWontFix"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/suggestions": {
         parameters: {
             query?: never;
@@ -2232,10 +2262,10 @@ export interface components {
             bars: number[];
         };
         /**
-         * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again
+         * @description OPEN = found by the analysis; NOT_DETECTED = a later analysis did not find it again; WONT_FIX = the team decided not to fix it (ADR 0099)
          * @enum {string}
          */
-        ProblemStatus: "OPEN" | "NOT_DETECTED";
+        ProblemStatus: "OPEN" | "NOT_DETECTED" | "WONT_FIX";
         /**
          * @description The last 24 hours, 7 days or 30 days before the request
          * @default 24h
@@ -2332,6 +2362,25 @@ export interface components {
             topQueries: components["schemas"]["TopQuery"][];
             /** @description Trace before and after a fix (ADR 0065); absent until an analysis measured the endpoint */
             trace?: components["schemas"]["TraceComparison"];
+            /** @description Present only when the status is WONT_FIX */
+            wontFix?: components["schemas"]["WontFix"];
+        };
+        /** @description Why, when and by whom a problem was marked as "Won't fix" (ADR 0099) */
+        WontFix: {
+            /** @description Reason given by the tech lead */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description Time of the mark
+             */
+            markedAt: string;
+            /** @description Masked name; null = the account was deleted */
+            markedBy?: string | null;
+        };
+        /** @description Reason for leaving a problem as it is */
+        WontFixRequest: {
+            /** @description Why the team will not fix it; spaces around it do not count (V-23) */
+            reason: string;
         };
         /** @description Another finding of the same query (ADR 0074) */
         RelatedProblem: {
@@ -4421,7 +4470,7 @@ export interface operations {
                 /** @description Only problems of this type */
                 type?: components["schemas"]["ProblemType"];
                 /** @description Only problems with this status; ALL turns the filter off */
-                status?: "OPEN" | "NOT_DETECTED" | "ALL";
+                status?: "OPEN" | "NOT_DETECTED" | "WONT_FIX" | "ALL";
                 /** @description Only problems detected within this period before the request */
                 period?: components["schemas"]["Period"];
                 /**
@@ -4477,6 +4526,70 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Problem */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    markWontFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the problem */
+                problemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WontFixRequest"];
+            };
+        };
+        responses: {
+            /** @description The marked problem */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    clearWontFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the problem */
+                problemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The problem without the mark */
             200: {
                 headers: {
                     [name: string]: unknown;

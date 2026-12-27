@@ -26,7 +26,7 @@ public enum Action {
     CANCEL_OWN_VERIFICATION(roles(PlatformRole.DEVELOPER, PlatformRole.TECH_LEAD, PlatformRole.DBA)),
     /** "Cancel verification" of anyone's verification. */
     CANCEL_ANY_VERIFICATION(roles(PlatformRole.TECH_LEAD)),
-    /** "Accept", "Reject", "Reopen decision" ({@code decide}). */
+    /** "Accept", "Reject", "Reopen decision" ({@code decide}); "Won't fix" of a problem (ADR 0099). */
     DECIDE(roles(PlatformRole.TECH_LEAD)),
     /**
      * Change the fix plan ({@code addPlannedFix}, {@code removePlannedFix}, {@code markCodeChanged}, ADR 0091): who
