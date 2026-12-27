@@ -17,4 +17,5 @@ Mockup approved by the owner on 2026-12-25, built 1:1 (ADR 0076). Numbers are ex
 | Opening an endpoint on a phone shows it in place of the list | the mockup has no phone frame of it; same pattern as Problems |
 | "Not tested" instead of "Not verified"; no colour unless the verdict is "Improves" | wording and rule of the Suggestions page |
 | p95 column hidden when the table is narrower than 760 px | no sideways scrolling; the details show p95 |
+| Dashed p95 line in the chart (2026-12-27) | an average hides a few slow requests |
 | "DB 46 ms" and "Average DB time" | an older collector does not measure the response |

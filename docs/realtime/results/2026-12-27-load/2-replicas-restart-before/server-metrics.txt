@@ -1,0 +1,10 @@
+# qopt-qopt-api-1
+# stopped
+# qopt-qopt-api-2
+qopt_live_events_total{result="failed"} 0.0
+qopt_live_events_total{result="published"} 1100.0
+qopt_live_events_total{result="unknown_batch"} 0.0
+qopt_live_publish_delay_seconds_count 1100
+qopt_live_publish_delay_seconds_sum 29.437749251
+qopt_live_publish_delay_seconds_max 0.174993349
+qopt_live_streams 20.0

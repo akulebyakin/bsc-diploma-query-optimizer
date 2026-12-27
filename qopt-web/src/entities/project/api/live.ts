@@ -21,6 +21,11 @@ export const BACKOFF_MAX_MS = 30_000;
 /** Snapshot poll while the stream is down (the documented real-time channel is the stream). */
 export const FALLBACK_POLL_MS = 5000;
 
+/** The server sends a snapshot as soon as a stream opens; without it, the connection leads nowhere. */
+export const FIRST_EVENT_MS = 5000;
+/** The server sends a snapshot every 15 s; two missing ones mean a connection that broke without an error. */
+export const SILENCE_MS = 35_000;
+
 export function backoffDelay(attempt: number, random: () => number = Math.random): number {
   const base = Math.min(BACKOFF_MAX_MS, BACKOFF_START_MS * 2 ** attempt);
   return Math.round(base * (0.8 + 0.4 * random()));
@@ -33,7 +38,8 @@ export const liveStreamUrl = (projectId: number) =>
  * Live ingest telemetry of a project (operation streamLiveIngest, docs/realtime/README.md): a Server-Sent Events
  * stream with the session cookie (EventSource sends cookies of the same origin, never custom headers). On an error
  * the stream is closed and opened again after an exponential backoff; the server's `reconnect` event (end of the
- * stream's lifetime) reconnects at once. While the stream is down, the snapshot operation getLiveIngest is polled
+ * stream's lifetime) reconnects at once. A silent stream counts as an error too: a browser reports neither a replica
+ * that is gone nor a network that changed. While the stream is down, the snapshot operation getLiveIngest is polled
  * every 5 seconds as a fallback, and the status stays "unavailable" so that the page says so.
  */
 export function useLiveIngest(projectId: number): LiveIngestState {
@@ -47,9 +53,15 @@ export function useLiveIngest(projectId: number): LiveIngestState {
     if (!Number.isFinite(projectId)) return undefined;
     let source: EventSource | null = null;
     let timer: number | undefined;
+    let watchdog: number | undefined;
     let attempt = 0;
     let disposed = false;
     setStream({ status: 'connecting', data: null, receivedAt: null });
+
+    const expectEventWithin = (ms: number) => {
+      window.clearTimeout(watchdog);
+      watchdog = window.setTimeout(retry, ms);
+    };
 
     const onData = (event: MessageEvent<string>) => {
       let data: LiveIngest;
@@ -59,10 +71,12 @@ export function useLiveIngest(projectId: number): LiveIngestState {
         return; // not a telemetry event; the next snapshot replaces it
       }
       attempt = 0;
+      expectEventWithin(SILENCE_MS);
       setStream({ status: 'live', data, receivedAt: Date.now() });
     };
 
-    const retry = () => {
+    function retry() {
+      window.clearTimeout(watchdog);
       source?.close();
       source = null;
       if (disposed) return;
@@ -70,7 +84,7 @@ export function useLiveIngest(projectId: number): LiveIngestState {
       attempt += 1;
       setStream((s) => ({ ...s, status: 'unavailable' }));
       timer = window.setTimeout(connect, delay);
-    };
+    }
 
     function connect() {
       if (disposed) return;
@@ -87,12 +101,14 @@ export function useLiveIngest(projectId: number): LiveIngestState {
         connect();
       });
       source.onerror = retry;
+      expectEventWithin(FIRST_EVENT_MS);
     }
 
     connect();
     return () => {
       disposed = true;
       window.clearTimeout(timer);
+      window.clearTimeout(watchdog);
       source?.close();
     };
   }, [projectId]);

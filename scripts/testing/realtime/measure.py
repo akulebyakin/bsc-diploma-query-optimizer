@@ -77,25 +77,28 @@ class Stream(threading.Thread):
         self.ready = threading.Event()
         self.error = None
         self.reconnects = 0
+        self.failures = 0
         self.lock = threading.Lock()
 
     def run(self):
         self.read()
-        while RATE > 0:  # only under load: a closed stream is opened again after a second
-            time.sleep(1)
+        while RATE > 0:  # only under load: a lost stream is opened again after 1 s, 2 s, 4 s ... as the page does
+            time.sleep(min(30, 2 ** self.failures))
+            self.failures += 1
             self.reconnects += 1
             self.read()
 
     def read(self):
         url = urllib.parse.urlsplit(BASE_URL)
         conn_type = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-        conn = conn_type(url.hostname, url.port, timeout=60)
+        conn = conn_type(url.hostname, url.port, timeout=5)  # the first snapshot comes at once
         try:
             conn.request("GET", f"{url.path}/api/v1/projects/{PROJECT_ID}/live/stream",
                          headers={"Accept": "text/event-stream", "Authorization": f"Bearer {TOKEN}"})
             response = conn.getresponse()
             if response.status != 200:
                 raise RuntimeError(f"stream answered {response.status}")
+            conn.sock.settimeout(35)  # two missing snapshots: the stream is dead
             name, data = None, []
             while True:
                 raw = response.readline()
@@ -109,6 +112,7 @@ class Stream(threading.Thread):
                         with self.lock:
                             self.arrivals.setdefault(body.get("lastBatchId"), arrived)
                     elif name == "snapshot":
+                        self.failures = 0
                         self.ready.set()
                     name, data = None, []
                 elif line.startswith("event:"):

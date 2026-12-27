@@ -416,5 +416,14 @@ bash /srv/qopt/live-demo/bin/live-demo-server.sh stop
 the container with `--restart unless-stopped`; `stop` removes container and key. ~36,000 `statement_event` rows per
 day: stop after the review.
 
+**A real application instead (2026-12-27, not started yet).** [`deploy/live-demo/compose.yml`](../../deploy/live-demo/compose.yml):
+PetClinic with the collector, its own PostgreSQL and a small client; at most 832 MB; no published port.
+
+| Step | |
+|---|---|
+| Coolify | new resource beside `qopt-platform`: public repository, build pack Docker Compose, base directory `/deploy/live-demo`, file `/compose.yml` |
+| Variables | `QOPT_URL`, `LIVE_DEMO_PROJECT_KEY` (access key of its project), `LIVE_DEMO_DB_PASSWORD` (random), `QOPT_SOURCE` (`https://github.com/akulebyakin/bsc-diploma-query-optimizer.git#<commit>`) |
+| Undo | stop or delete that resource; the platform does not depend on it |
+
 ### 11.10 Demo account and data (2026-12-07)
 Account `demo@qopt.kulebiakin.com` (DEVELOPER, TECH_LEAD, DBA) with the synthetic set `20_test_data.sql` loaded as `app_admin`. Use, limits and the date-refresh script: [`docs/demo-account.md`](../demo-account.md). A dump from before the load is in `/srv/qopt/backups/`.

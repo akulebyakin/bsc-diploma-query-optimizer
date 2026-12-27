@@ -1,0 +1,34 @@
+{
+  "rate_per_s": 10.0,
+  "duration_s": 45.0,
+  "statements_per_batch": 35,
+  "batches_accepted": 450,
+  "batches_refused": 0,
+  "events_per_stream": 450,
+  "streams_opened_again": 0,
+  "clients": 20,
+  "events_expected": 9000,
+  "events_missing": 0,
+  "stream_errors": [],
+  "accept_to_event_all_clients": {
+    "n": 9000,
+    "median_ms": 39.0,
+    "p95_ms": 63.8,
+    "min_ms": 23.5,
+    "max_ms": 170.1
+  },
+  "accept_to_event_client_0": {
+    "n": 450,
+    "median_ms": 38.7,
+    "p95_ms": 64.0,
+    "min_ms": 23.7,
+    "max_ms": 164.0
+  },
+  "ingest_post_round_trip": {
+    "n": 450,
+    "median_ms": 13.1,
+    "p95_ms": 16.2,
+    "min_ms": 10.4,
+    "max_ms": 40.2
+  }
+}
