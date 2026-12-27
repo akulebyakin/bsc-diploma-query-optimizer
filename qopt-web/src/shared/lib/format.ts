@@ -48,7 +48,7 @@ const times = (factor: number): string => `${factor.toFixed(factor < 1.1 ? 2 : 1
 /** 4.58 -> "4.6x faster"; below 1 -> "1.3x slower" */
 export function formatSpeedup(speedup: number): string {
   if (speedup >= 1) return `${times(speedup)} faster`;
-  return `${times(speedup)} slower`;
+  return `${times(1 / speedup)} slower`;
 }
 /** Queries per request, an average over replayed requests: 2 -> "2", 4.25 -> "4.3", 3.3333 -> "3.3" */
 export const formatQueries = (n: number): string => queriesFormat.format(n);
