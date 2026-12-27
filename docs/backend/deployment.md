@@ -400,30 +400,21 @@ the hand-made copies in `/data/coolify/applications/{docker,docs}`; automatic ro
 Coolify stays pinned to `2d52e57`: a later change in `deploy/` needs a new commit there. Way back: commit `b49f7d8`
 with the same `IMAGE_TAG`; uploads of database copies are off then.
 
-### 11.9 Live demonstration traffic (2026-12-08)
-Container `qopt-live-demo` (`python:3.13-alpine`, 64 MB, read-only, no capabilities) posts synthetic batches for
-project `live-demo` ([`docs/realtime/`](../realtime/README.md) §7). It runs outside the Coolify resource (pinned to
-one commit, so a new service would not deploy).
+### 11.9 Live demonstration traffic (2026-12-27)
+Spring PetClinic with the collector, its own PostgreSQL and a small client feed the project `petclinic-live`
+([`docs/realtime/`](../realtime/README.md) §7): [`deploy/live-demo/compose.yml`](../../deploy/live-demo/compose.yml), at most 832 MB,
+no published port, no domain. The platform does not depend on it.
 
-```bash
-# on the server; both files copied to /srv/qopt/live-demo/bin/
-bash /srv/qopt/live-demo/bin/live-demo-server.sh start https://qopt.kulebiakin.com
-bash /srv/qopt/live-demo/bin/live-demo-server.sh status
-bash /srv/qopt/live-demo/bin/live-demo-server.sh stop
-```
-
-`start` creates the project or a new key (SQL as `qopt_api`), stores it in `/srv/qopt/live-demo/env` (mode 600), runs
-the container with `--restart unless-stopped`; `stop` removes container and key. ~36,000 `statement_event` rows per
-day: stop after the review.
-
-**A real application instead (2026-12-27, not started yet).** [`deploy/live-demo/compose.yml`](../../deploy/live-demo/compose.yml):
-PetClinic with the collector, its own PostgreSQL and a small client; at most 832 MB; no published port.
-
-| Step | |
+| | |
 |---|---|
-| Coolify | new resource beside `qopt-platform`: public repository, build pack Docker Compose, base directory `/deploy/live-demo`, file `/compose.yml` |
-| Variables | `QOPT_URL`, `LIVE_DEMO_PROJECT_KEY` (access key of its project), `LIVE_DEMO_DB_PASSWORD` (random), `QOPT_SOURCE` (`https://github.com/akulebyakin/bsc-diploma-query-optimizer.git#<commit>`) |
-| Undo | stop or delete that resource; the platform does not depend on it |
+| Coolify | application `qopt-live-demo` beside `qopt-platform`: public repository, build pack Docker Compose, base directory `/deploy/live-demo`, file `/compose.yml`; automatic deployment off |
+| Variables | `QOPT_URL`, `LIVE_DEMO_PROJECT_KEY` (access key of the project), `LIVE_DEMO_DB_PASSWORD` (random), `QOPT_SOURCE` (`https://github.com/akulebyakin/bsc-diploma-query-optimizer.git#<commit>`) |
+| Update | set the new commit in the application and in `QOPT_SOURCE`, deploy |
+| New key | create it on the project's Connection page, change the variable, deploy; without a valid key the collector logs refused batches |
+| Undo | stop that application |
+
+The generator of synthetic batches (container `qopt-live-demo`, 2026-12-08) was stopped and its folder
+`/srv/qopt/live-demo` deleted on 2026-12-27. `scripts/demo/live-demo-server.sh` can start it again; its data are random.
 
 ### 11.10 Demo account and data (2026-12-07)
 Account `demo@qopt.kulebiakin.com` (DEVELOPER, TECH_LEAD, DBA) with the synthetic set `20_test_data.sql` loaded as `app_admin`. Use, limits and the date-refresh script: [`docs/demo-account.md`](../demo-account.md). A dump from before the load is in `/srv/qopt/backups/`.

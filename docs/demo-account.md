@@ -12,7 +12,7 @@ synthetic data set. This page says how to use it and what it can and cannot show
 | E-mail | `demo@qopt.kulebiakin.com` |
 | Password | sent by the owner to each expert privately; it is never written in this repository |
 | Roles | `DEVELOPER`, `TECH_LEAD`, `DBA` (no `ADMINISTRATOR`: no user management) |
-| Projects | member of the four demo projects below (ADR 0073), not their owner: no new keys, no member changes |
+| Projects | member of the five projects below (ADR 0073), not their owner: no new keys, no member changes |
 
 The account is shared. A decision on a suggestion made by one expert is seen by the next one.
 
@@ -23,14 +23,15 @@ The account is shared. A decision on a suggestion made by one expert is seen by 
 | `petclinic-demo` | Six problems: two N+1 (one no longer detected), a full table scan, a page count that scans `owners` and two duplicate indexes; problem details with the evidence, suggestions, two finished verifications with a verdict |
 | `orders-service` | Seven open problems: N+1, full table scan, repeated identical query, too many statements per request, writes without batching, a sequence call per row, an unbounded result; verifications in the states queued, failed and refused |
 | `empty-project` | The state "no queries yet" with the connection steps |
-| `live-demo` | The Live page fed every 10 s by synthetic traffic ([`realtime/README.md`](realtime/README.md), section 7), while it runs |
+| `petclinic-live` | The Live page fed by a running Spring PetClinic, changes every 5 to 10 s ([`realtime/README.md`](realtime/README.md), section 7) |
+| `live-demo` | History of synthetic traffic until 2026-12-27; nothing arrives any more |
 
 The problem list shows the last 24 hours by default. When that period is empty it offers "Show the last 30 days".
 
 ## Limits
 
-- **Every figure is made up** ([`database/test-data.md`](database/test-data.md)). Nothing on these pages is a
-  measurement or a result of the thesis.
+- **Every figure is made up, except in `petclinic-live`** ([`database/test-data.md`](database/test-data.md)). `petclinic-live` shows measured
+  durations of a real application. Nothing on these pages is a result of the thesis.
 - **No database copy exists on the server**, so a new verification fails. The stored verifications can be opened.
 - The user list contains six fictional users (`example.org`); they have no Keycloak account.
 - The synthetic set is dated 2026-11-20 and 2026-11-21. Without a refresh its problems leave the 24-hour list after a
