@@ -57,7 +57,7 @@ refused.
 | `{"type": "command", "command": ["./test.sh"]}` | a program on this machine; `QOPT_BASE_URL` is the address of the version |
 | `{"type": "http", "method": "GET", "path": "/orders"}` | one request; its response is compared |
 | `{"type": "message", "topic": "orders", "value": {}}` | one Kafka message |
-| `{"type": "schedule"}` | nothing: waits for the next run of the job; its interval must be longer than about 2 s |
+| `{"type": "schedule"}` | nothing: waits for the next run of the job; the database is replaced between two runs, so its interval should be 4 s or more |
 
 These places are filled in inside `application.environment`: `${database.url}`, `${database.host}`, `${database.name}`,
 `${database.user}`, `${database.password}`, `${services.url}`, `${kafka.servers}`, `${container.<name>}`. The usual Spring
