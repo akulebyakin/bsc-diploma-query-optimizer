@@ -150,7 +150,7 @@ secrets of the running stack (16 generated values) are stored only in Coolify.
 | `PUBLIC_HOST` | variable | smoke check | yes (`qopt.kulebiakin.com`) |
 | `NVD_API_KEY` | secret | `dependency-scan` | yes |
 | `AUTO_MERGE_TOKEN` | secret | `auto-merge.yml`, `fix-pr.yml` (personal access token of the owner, this repository only) | yes (2026-12-17); without it `auto-merge.yml` and `fix-pr.yml` change nothing |
-| `CLAUDE_CODE_OAUTH_TOKEN` | secret | `fix-pr.yml`, `review-pr.yml` (`claude setup-token`, uses the owner's Claude subscription) | not yet on 2026-12-27; without it both write a notice |
+| `CLAUDE_CODE_OAUTH_TOKEN` | secret | `fix-pr.yml`, `review-pr.yml` (`claude setup-token`, uses the owner's Claude subscription) | yes (2026-12-27); without it both write a notice |
 
 ## 8. Security scans
 

@@ -47,3 +47,9 @@ flowchart LR
 - Every run uses the owner's Claude subscription.
 - The line check knows common ways to switch a check off, not all; a loosened assertion passes it.
 - A conflict with `main` starts no `ci`, so it is not corrected. Nightly runs are not covered.
+
+## First run
+2026-12-27, [PR 437](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/437) with a bug made on purpose:
+[`fix-pr`](https://github.com/akulebyakin/bsc-diploma-query-optimizer/actions/runs/52158274061) pushed the right
+correction 1.5 minutes after `ci` failed, and `ci` became green. Claude could not run the test itself: the sandbox was
+missing, added afterwards. `review-pr` has no run yet.
