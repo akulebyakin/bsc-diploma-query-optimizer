@@ -1,6 +1,6 @@
 # qopt-collector-core
 
-Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Java 17; the only runtime dependency is datasource-proxy (MIT). No Spring, no Jackson.
+Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Java 17; the only runtime dependency is datasource-proxy (MIT). Both starters contain it (ADR 0095). No Spring, no Jackson.
 
 ## What it does
 | Part | Class | Notes |

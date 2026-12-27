@@ -34,6 +34,8 @@ Where the CPU goes on ordinary pages (profile with async-profiler, one JVM each,
 | Four more libraries in the jar | about 1.2% | no |
 | Rest of the measured 4.7% | not explained; within the interval | - |
 
+ADR 0095 has made one library of the four since; a fourth series measures it (planned in the protocol).
+
 PetClinic looks for its style sheets in every library of its jar, on every page: 45% of its CPU. One lookup takes 66 µs
 with 93 libraries and 68 µs with the 4 of the collector (`scripts/ResourceLookup.java`, median of 6 runs).
 

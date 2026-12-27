@@ -4,6 +4,8 @@ __pycache__/
 .venv/
 node_modules/
 target/
+# written by maven-shade-plugin (ADR 0095)
+dependency-reduced-pom.xml
 build/
 .idea/
 .vscode/

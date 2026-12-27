@@ -15,7 +15,7 @@ final class ConnectionListener implements MethodExecutionListener {
 
     @Override
     public void beforeMethod(MethodExecutionContext context) {
-        if (context.getTarget() instanceof Connection && endsTransaction(context.getMethod().getName())) {
+        if (endsTransaction(context.getMethod().getName()) && context.getTarget() instanceof Connection) {
             context.addCustomValue(START_NANOS, System.nanoTime());
         }
     }

@@ -1,6 +1,6 @@
 # qopt-spring-boot3-starter
 
-Auto-configuration of the collector for Spring Boot 3.x (tested with 3.5.16) applications (ADR 0008). Thin layer over `qopt-collector-core`.
+Auto-configuration of the collector for Spring Boot 3.x (tested with 3.5.16) applications (ADR 0008). Thin layer over `qopt-collector-core`. The jar contains the core, the protocol and datasource-proxy (MIT, under another package name), so it adds one library to the application (ADR 0095).
 
 ## Use
 Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot3-starter` and set the properties below. No source change is needed (US1.1).
@@ -40,7 +40,7 @@ The `qopt.*` properties are bound inside the collector's fail-open code, not by 
 ## Limitations
 - Servlet stack with Spring MVC only; WebFlux is not supported. Requests without a matched MVC route report `METHOD [unmatched]`.
 - Background work is reported as `OTHER Class.method`, without a duration, when it is started by code registered in a `TaskScheduler`, Quartz, Spring Batch or an own thread, or when a proxy could break its class (final class or method, public field, private Spring method). `BackgroundRuns.start` names such work by hand.
-- The wrapped bean is a `ProxyDataSource`; code that injects the concrete pool class (e.g. `HikariDataSource`) instead of `DataSource` must use `unwrap`.
+- The wrapped bean is a proxy; code that injects the concrete pool class (e.g. `HikariDataSource`) instead of `DataSource` must use `unwrap`.
 
 ## Tests
 - `QoptMappingReporterTest` (no Docker, H2): report of a JPA application, Open Session in View on and off, switched off, no JPA.
