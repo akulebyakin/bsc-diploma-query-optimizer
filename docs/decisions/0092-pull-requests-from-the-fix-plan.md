@@ -48,7 +48,7 @@ sequenceDiagram
 
 ## Consequences
 - Works for GitHub only, and needs working GitHub Actions and a Claude key there.
-- **Not tried against real GitHub Actions yet**: tested with a stand-in for the GitHub API; the page is marked "beta".
+- One real run so far ([record](../testing/fix-plan-2026-12-26.md), part 3), without a merge; the page is marked "beta".
 - On an own runner Claude Code runs the build with the rights of the runner's user; use it for private repositories only.
 - The state does not move while nobody reads the plan.
 - The text for the agent holds data of the application (statements without values), so a public repository shows it in

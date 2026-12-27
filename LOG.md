@@ -2535,4 +2535,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: `fix-pr.yml` corrects a pull request whose `ci` failed, `review-pr.yml` reviews those of other developers (ADR 0097).
 - Files: `.github/workflows/`, `scripts/ci/pr-fix.sh`, `docs/cicd/README.md`.
 - Next: the owner adds the secret `CLAUDE_CODE_OAUTH_TOKEN`; then a first real run on a pull request that fails.
+
+## 2026-12-27 - release role (first real run of Create pull request)
+- Done: second runner on `qopt-ci-2` for `qopt-fix-plan-demo` (owner's approval). "Create pull request" ran for real:
+  Claude Code changed the code on that runner, qopt opened the pull request, its tests pass.
+- Files: `docs/testing/fix-plan-2026-12-26.md`, `docs/cicd/README.md`, ADR 0092.
+- Next: a run with a fine-grained token on the public site, with merge and live check.
 - Open questions: none.

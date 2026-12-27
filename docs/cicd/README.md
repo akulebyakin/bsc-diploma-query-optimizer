@@ -37,6 +37,8 @@ The demo at https://qopt-demo.pages.dev was uploaded by hand to Cloudflare Pages
   between jobs ([`docs/testing/README.md`](../testing/README.md#continuous-integration)). The jobs `java` and `system`
   start with [`scripts/ci/prune-runner-docker.sh`](../../scripts/ci/prune-runner-docker.sh): when the disk is at
   least 70 % full it removes Docker volumes and images that no container uses.
+- `qopt-ci-2` also runs a second runner, only for the test repository `qopt-fix-plan-demo`
+  ([ADR 0092](../decisions/0092-pull-requests-from-the-fix-plan.md)); both share its memory.
 
 ## 3. Pipeline
 
