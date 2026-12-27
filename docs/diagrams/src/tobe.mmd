@@ -3,7 +3,8 @@ flowchart TD
   B --> C[Platform generates candidate recommendations]
   C --> D[Platform replays workload on isolated DB copy<br/>repeated runs, confidence interval]
   D --> E{Verified effect}
-  E -- improves --> F[Developer reviews evidence<br/>before / after, side effects]
+  E -- improves --> F[Tech lead reviews evidence<br/>and accepts the fix into the fix plan]
   E -- neutral or degrades --> G[Recommendation rejected, reason shown]
-  F --> H[Developer applies change in code or migration]
-  H --> I([Metrics confirm effect])
+  F --> H[Code is changed: Claude Code opens<br/>a pull request, or the developer]
+  H --> I[People review and merge]
+  I --> J([Platform checks live requests:<br/>works live])
