@@ -29,9 +29,9 @@ def text(px, py, content, size=14, color=INK, anchor="start", weight=400):
 
 
 def panel(top, key, words):
-    first, fourth = rows("http.jsonl"), rows("http-fourth.jsonl")
+    first, last = rows("http.jsonl"), rows("http-fifth.jsonl")
     results = [paired(data, variant, lambda r: r["mix"][key])
-               for data, variant in ((first, "before"), (first, "after"), (fourth, "onejar"))]
+               for data, variant in ((first, "before"), (first, "after"), (last, "ownconn"))]
     bottom = top + 52 + 3 * 40
     out = [text(24, top + 14, words[key], 16, weight=600)]
     for tick in range(0, MAXIMUM + 1, 10):
