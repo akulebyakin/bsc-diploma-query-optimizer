@@ -2444,3 +2444,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   is undecided. Sampling showed no gain on ordinary pages: part of the cost comes from four more libraries in the jar.
 - Files: `qopt-collector-core`, both starters, `docs/experiments/collector-overhead/`.
 - Next: one library instead of four; measure sampling again.
+
+## 2026-12-27 - coding role (one library per starter)
+- Done: ADR 0095: the starters contain core, protocol and datasource-proxy; cheaper key and connection check in the core.
+- Result: a lookup of a missing file costs PetClinic +0.3% instead of +5.0%; statements and places unchanged.
+- Files: `pom.xml`, both starters, `qopt-temporal`, `qopt-collector-core`, `docs/experiments/collector-overhead/PROTOCOL.md`.
+- Next: fourth series of the overhead measurement, 30 blocks.

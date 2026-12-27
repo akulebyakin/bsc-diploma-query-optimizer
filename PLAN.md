@@ -53,7 +53,8 @@ least 5 working days before the pre-defense.
 - [ ] Assistant: decide `ASSISTANT_INPUT_REFUSED` vs `VALIDATION_FAILED` for empty and too long messages
 - [ ] Assistant (Could): summarize long conversations, SSE streaming
 - [x] Sampling of HTTP requests as a property (US1.3, ADR 0094), NFR1 measured again (2026-12-26)
-- [ ] Overhead: one library instead of four (about 1% of CPU in PetClinic); measure sampling again
+- [x] Each starter is one library instead of four (ADR 0095, 2026-12-27)
+- [ ] Overhead: fourth series with 30 blocks; measure sampling again
 
 ### Owner
 - [ ] Accept or change ADR 0047 (real-time) and ADR 0050 (checks) and ADR 0064 (mapping report)

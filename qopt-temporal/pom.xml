@@ -39,9 +39,11 @@
   </dependencyManagement>
 
   <dependencies>
+    <!-- provided: the starter of the application contains it (ADR 0095) -->
     <dependency>
       <groupId>io.github.akulebyakin.qopt</groupId>
       <artifactId>qopt-collector-core</artifactId>
+      <scope>provided</scope>
     </dependency>
     <!-- the application brings its own Temporal SDK and Spring Boot -->
     <dependency>

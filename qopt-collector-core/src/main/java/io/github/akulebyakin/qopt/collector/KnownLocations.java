@@ -68,7 +68,30 @@ final class KnownLocations {
         }
     }
 
-    private record Key(String endpoint, String sql, Step previous) {
+    /** No record: the generated {@code equals} of a record cost more here than the lookup itself. */
+    private static final class Key {
+        private final String endpoint;
+        private final String sql;
+        private final Step previous;
+        private final int hash;
+
+        Key(String endpoint, String sql, Step previous) {
+            this.endpoint = endpoint;
+            this.sql = sql;
+            this.previous = previous;
+            this.hash = 31 * (31 * sql.hashCode() + Objects.hashCode(endpoint)) + Objects.hashCode(previous);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Key key && hash == key.hash && sql.equals(key.sql)
+                    && Objects.equals(endpoint, key.endpoint) && Objects.equals(previous, key.previous);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
     }
 
     private static final class Place {
