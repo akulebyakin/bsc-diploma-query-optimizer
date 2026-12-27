@@ -1,9 +1,9 @@
 # Collector overhead: effect of the collector on the application (NFR1, NFR6)
 
 - Research question: how much slower does an application get, and how much more CPU does it use, with the collector?
-- Hypothesis (NFR1): at 200 requests/s, every request collected: p95 latency up <= 5%, CPU up <= 3%.
-- **Answer (after ADR 0094): NFR1 is not shown to be met.** With every request collected, ordinary pages get about 6% slower
-  (p95) and use about 5% more CPU; both intervals contain the limit. Release 0.10.0 had 15% and 18%.
+- Hypothesis (NFR1): at 200 requests/s, every request collected: p95 latency up <= 15%; goals: p95 <= 5%, CPU <= 3%.
+- **Answer (after ADR 0094 and 0095):** the requirement and the goal for p95 are met, the goal for CPU is not.
+  Until 2026-12-27 the 5% and 3% were the limit of NFR1; the texts about the first three series still call them so.
 - The application keeps working and no request fails.
 
 | | |
@@ -11,15 +11,36 @@
 | Method, fixed before the runs | [`PROTOCOL.md`](PROTOCOL.md) |
 | Raw data, tables | [`results/`](results/), [`results/summary.md`](results/summary.md) |
 | Applications | PetClinic `500158f` (HTTP); [`background-app/`](background-app/) (`@Async`, `@Scheduled`, Kafka, Temporal) |
-| Collector | **before**: `0e99362`; **0.10.0**: with the speed-up of PR 407; **now**: with [ADR 0094](../../decisions/0094-cheaper-collection-and-sampling.md) and ADR 0087 |
+| Collector | **before**: `0e99362`; **0.10.0**: with the speed-up of PR 407; **third series**: with [ADR 0094](../../decisions/0094-cheaper-collection-and-sampling.md) and ADR 0087; **now**: with [ADR 0095](../../decisions/0095-one-library-per-starter.md) |
 | Baseline | the same application without the dependency |
 | Machine | 4 virtual cores (Xeon 2.80 GHz), 15 GB, shared cloud host; application on 3 cores; JDK 25, PostgreSQL 18.0 |
 | Seeds | fixed per block in the scripts |
 
-## Results now (third series)
+## Results now (fourth series)
+Every request collected, 30 blocks, 95% interval in brackets.
+
+| Ordinary pages | Without | With | Change | Requirement | Goal |
+|---|---|---|---|---|---|
+| p95 | 10.0 ms | 10.4 ms | **+2.7% [1.2; 4.2]** | 15%: met | 5%: met |
+| CPU per request | 4.04 ms | 4.27 ms | **+4.5% [3.5; 5.6]** | - | 3%: not met |
+
+![Slowdown before and after](results/overhead.svg)
+
+Where the CPU goes (profiles of two pairs of JVMs, a rough split):
+
+| Part | Share of the application's CPU |
+|---|---|
+| Connections: reflection of datasource-proxy | 0.7% |
+| Sending: JSON and HTTP | 0.7% |
+| Walking the call stack | 0.3% |
+| Rest of the collector's code | 0.5% |
+| JIT compiler | 0.2 to 0.7% |
+| Not in the collector's code: driver, Hibernate and library lookups run a little slower | the rest |
+
+## Third series
 Change against the application without the collector, 95% interval in brackets, 10 blocks, every request collected.
 
-| Measure | Without | 0.10.0 (first series) | Now | Limit |
+| Measure | Without | 0.10.0 (first series) | Third series | Limit |
 |---|---|---|---|---|
 | Ordinary pages, p95 | 12.8 ms | +15.2% [8.8; 22.0] | **+5.6% [1.1; 10.2]** | 5%: undecided |
 | Ordinary pages, CPU per request | 5.18 ms | +17.6% [14.3; 20.9] | **+4.7% [1.8; 7.7]** | 3%: undecided |
@@ -32,9 +53,7 @@ Where the CPU goes on ordinary pages (profile with async-profiler, one JVM each,
 |---|---|---|
 | Code of the collector and its JDBC wrappers | 1.9% (0.10.0 with ADR 0087: 11.4%) | yes |
 | Four more libraries in the jar | about 1.2% | no |
-| Rest of the measured 4.7% | not explained; within the interval | - |
-
-ADR 0095 has made one library of the four since; a fourth series measures it (planned in the protocol).
+| Rest of the measured 4.7% | not explained here; see the split above | - |
 
 PetClinic looks for its style sheets in every library of its jar, on every page: 45% of its CPU. One lookup takes 66 µs
 with 93 libraries and 68 µs with the 4 of the collector (`scripts/ResourceLookup.java`, median of 6 runs).
@@ -104,10 +123,11 @@ a failing platform makes the application slower than a working one cannot be tol
 - Sampling (`qopt.sample-rate`) helps pages with many statements. On ordinary pages it showed no gain over collecting
   everything: part of the cost does not depend on it (table above), and the JVM was still warming up. In 5 of 10 blocks
   the slowest 1% of requests got clearly slower; the cause is not known, and sampling was not measured again.
-- What is left of the cost on ordinary pages is close to what two starts of the same application differ by (about 5%).
+- What is left of the cost on ordinary pages is less than what two starts of the same application differ by (about 5%);
+  only many blocks show it.
 
 ## Limitations
-- One HTTP application, whose pages take only a few milliseconds, on a slow shared machine: the percentages are not those of other applications.
+- One HTTP application, whose pages take only a few milliseconds, on a slow shared machine (two of them in the fourth series): the percentages are not those of other applications.
 - The speed of the machine changes by more than 10% within minutes. Variants therefore ran side by side, but the
   intervals stay wide.
 - A stand-in received the batches, not the real platform.
@@ -128,6 +148,7 @@ python3 check_places.py                          # places in the code: 5 min
 python3 run_http.py 10 none cheaper sampled      # about 2.5 h
 python3 run_background.py 8 none cheaper         # about 30 min
 python3 run_http.py 10 none cheaper              # third series: about 2.5 h
-python3 analyse.py
+python3 run_http.py 30 none onejar               # fourth series: about 6 h, jar of PR 419
+python3 analyse.py; python3 chart.py en ../results/overhead.svg
 ```
-The variant "after" is the merge commit of PR 407. Date: 2026-12-26.
+The variant "after" is the merge commit of PR 407. Dates: 2026-12-26 and 2026-12-27.

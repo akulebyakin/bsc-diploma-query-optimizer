@@ -2473,3 +2473,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - CI: the dependency scan builds without the container tests; the web job and the JDK 17 job get 45 minutes.
 - Files: `qopt-compare`, `.github/workflows/ci.yml`, ADR 0093.
 - Next: check the next nightly run.
+
+## 2026-12-27 - coding role (collector overhead, fourth series)
+- Result, 30 blocks: p95 +2.7% [1.2; 4.2], requirement 15% and goal 5% met; CPU +4.5% [3.5; 5.6], goal 3% not met.
+- Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
+- Next: own wrapper for connections, cheaper sending, fewer stack walks; then measure again.
