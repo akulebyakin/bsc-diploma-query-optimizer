@@ -1,5 +1,5 @@
 # fix-pr: when the ci run of a pull request fails, Claude Code reads the logs, corrects the code and the correction is
-# pushed to the same branch, so ci starts again (ADR 0096). At most two corrections in a row; a commit of anybody else
+# pushed to the same branch, so ci starts again (ADR 0097). At most two corrections in a row; a commit of anybody else
 # starts the count again. Without the secrets below the workflow writes a notice and changes nothing.
 # Skipped: forks, drafts, the labels "no claude fix" and "blocked", and branches claude/project-thread-*, whose own
 # Claude session already watches ci (the label "claude fix", set before the run fails, includes such a branch).

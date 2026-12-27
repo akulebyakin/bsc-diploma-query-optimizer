@@ -1,4 +1,4 @@
-# ADR 0096: Claude Code corrects failed pull requests and reviews those of other developers
+# ADR 0097: Claude Code corrects failed pull requests and reviews those of other developers
 
 - Status: accepted (owner, project thread 2026-12-27)
 - Date: 2026-12-27

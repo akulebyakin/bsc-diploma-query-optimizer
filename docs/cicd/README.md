@@ -97,8 +97,8 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `rollback.yml` | manual, input `sha` | checks the commit is on `main` and its images exist, deploys them, smoke check | return to an earlier image set; database not rolled back (deployment.md 11.7) |
 | `ci` / `ci-ok` | every run | fails when any job of `ci` failed or was cancelled; a skipped job passes | one check for branch protection instead of a list of jobs (ADR 0048) |
 | `auto-merge.yml` | PR opened, reopened, ready for review | turns on auto-merge (squash) for the owner's pull request with `AUTO_MERGE_TOKEN`; skips drafts, forks, the labels `no auto-merge` and `blocked`, and changes of `.github/workflows/` | no waiting for a person after green checks (ADR 0048) |
-| `fix-pr.yml` | `ci` of a pull request failed | Claude Code reads the logs and corrects the code; the correction is checked, pushed to the same branch and described in a comment; at most two in a row. Skips drafts, forks, the labels `no claude fix` and `blocked`, and branches `claude/project-thread-*` (without the label `claude fix`) | a red pull request does not wait for a person (ADR 0096) |
-| `review-pr.yml` | PR of another developer opened, reopened, ready for review | Claude Code comments on the lines; blocks nothing. Label `no claude review` skips it | a second reader for other developers (ADR 0096) |
+| `fix-pr.yml` | `ci` of a pull request failed | Claude Code reads the logs and corrects the code; the correction is checked, pushed to the same branch and described in a comment; at most two in a row. Skips drafts, forks, the labels `no claude fix` and `blocked`, and branches `claude/project-thread-*` (without the label `claude fix`) | a red pull request does not wait for a person (ADR 0097) |
+| `review-pr.yml` | PR of another developer opened, reopened, ready for review | Claude Code comments on the lines; blocks nothing. Label `no claude review` skips it | a second reader for other developers (ADR 0097) |
 
 Dependabot (`.github/dependabot.yml`) opens weekly update pull requests, which run the same PR checks.
 

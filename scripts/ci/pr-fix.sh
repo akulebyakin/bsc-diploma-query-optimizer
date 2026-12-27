@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Steps of .github/workflows/fix-pr.yml (ADR 0096). Always run from a checkout of main, never from the pull request.
+# Steps of .github/workflows/fix-pr.yml (ADR 0097). Always run from a checkout of main, never from the pull request.
 #   gate              decides whether Claude Code corrects the failed pull request; writes pr, attempt, run_code
 #   logs <dir>        saves the log of every failed job of the ci run RUN_ID
 #   push <pr> <dir>   checks <dir>/fix.patch, commits it in the checkout <pr>, pushes it and comments
@@ -18,7 +18,7 @@ run_url="${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/run
 comment() { # <pr> <text>
   jq -n --arg b "$2
 
-[Run]($run_url) of \`fix-pr\` (ADR 0096). To switch it off here, add the label \`no claude fix\`." '{body: $b}' \
+[Run]($run_url) of \`fix-pr\` (ADR 0097). To switch it off here, add the label \`no claude fix\`." '{body: $b}' \
     | gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$1/comments" --input - >/dev/null
 }
 

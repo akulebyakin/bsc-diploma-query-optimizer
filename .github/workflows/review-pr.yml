@@ -1,5 +1,5 @@
 # review-pr: Claude Code reviews a pull request of another developer, when it is opened, reopened or leaves draft, and
-# comments on the lines (ADR 0096). It has no vote: nothing waits for it and it approves nothing.
+# comments on the lines (ADR 0097). It has no vote: nothing waits for it and it approves nothing.
 # Skipped: the owner's pull requests, bots, drafts, the label "no claude review" and forks (GitHub gives their runs no
 # secret, and a stranger must not spend the owner's subscription).
 # Claude only reads here: no command of the pull request runs and nothing is pushed.
