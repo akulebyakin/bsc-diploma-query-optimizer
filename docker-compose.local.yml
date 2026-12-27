@@ -12,7 +12,8 @@
 
 services:
   # One-shot job: insert or update the local project as qopt_api (the role qopt-api uses to create projects); only
-  # the SHA-256 digest of the key is stored (ADR 0007). Idempotent: a changed key replaces the old one.
+  # the SHA-256 digest of the key is stored (ADR 0007). Idempotent: a changed key replaces the old one. With a changed name
+  # the key moves to that project; the former project keeps its data and gets the key back when its name returns.
   qopt-bootstrap:
     image: postgres:18.0
     restart: "no"
@@ -33,11 +34,15 @@ services:
       - |
         set -e
         psql -v ON_ERROR_STOP=1 -qtA -v name="$$QOPT_LOCAL_PROJECT_NAME" -v key="$$QOPT_LOCAL_PROJECT_KEY" <<'SQL'
+        BEGIN;
+        UPDATE project SET token_sha256 = sha256(convert_to(gen_random_uuid()::text, 'UTF8')), token_hint = NULL
+         WHERE token_sha256 = sha256(convert_to(:'key', 'UTF8')) AND lower(name) <> lower(:'name');
         INSERT INTO project (name, token_sha256, token_hint)
         VALUES (:'name', sha256(convert_to(:'key', 'UTF8')), right(:'key', 4))
         ON CONFLICT ((lower(name))) DO UPDATE
           SET token_sha256 = EXCLUDED.token_sha256, token_hint = EXCLUDED.token_hint, token_created_at = now()
           WHERE project.token_sha256 <> EXCLUDED.token_sha256;
+        COMMIT;
         SELECT 'project ' || id || ' "' || name || '" ready' FROM project WHERE lower(name) = lower(:'name');
         SQL
 
