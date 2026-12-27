@@ -2444,3 +2444,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   is undecided. Sampling showed no gain on ordinary pages: part of the cost comes from four more libraries in the jar.
 - Files: `qopt-collector-core`, both starters, `docs/experiments/collector-overhead/`.
 - Next: one library instead of four; measure sampling again.
+
+## 2026-12-27 - coding role (walk through the sections of releases 0.10.0 and 0.11.0)
+- Done: every new section used by hand on the full local stack, desktop and phone: catalogue, problem card, Live, upload
+  of a database copy (wrong file, lost connection, resume), Fix plan up to "Works live", Versions. All work.
+- Fixed: a new user's project list marked every menu section as open; on phones long problem titles were cut without a
+  sign and the "i" hung below the page title; Versions showed "1.1×" beside a range of 1.11 to 1.18.
+- Files: `qopt-web/src/{widgets,shared/ui,pages/versions}`, reference images.
