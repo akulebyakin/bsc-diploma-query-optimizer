@@ -62,6 +62,17 @@ describe('RepositoryPage (SCR-20, ADR 0092)', () => {
       'https://github.com/example/petclinic/new/main?filename=.github/workflows/qopt-fix.yml',
     );
     expect(screen.getByLabelText('.github/workflows/qopt-fix.yml')).toHaveTextContent('claude-code-action');
+
+    const file = screen.getByLabelText('.github/workflows/qopt-fix.yml');
+    const runner = screen.getByLabelText('Runner');
+    expect(file).toHaveTextContent('runs-on: ubuntu-latest');
+    await userEvent.clear(runner);
+    expect(file).toHaveTextContent('runs-on: ubuntu-latest');
+    await userEvent.type(runner, 'self-hosted, linux,ci');
+    expect(file).toHaveTextContent('runs-on: [self-hosted, linux, ci]');
+    await userEvent.type(runner, ': x');
+    expect(screen.getByText(V.V22)).toBeInTheDocument();
+    expect(file).toHaveTextContent('runs-on: ubuntu-latest');
   });
 
   it('shows a member only the state', async () => {

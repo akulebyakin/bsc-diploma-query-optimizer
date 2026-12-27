@@ -27,10 +27,24 @@ import workflow from './qopt-fix.yml?raw';
 import styles from './RepositoryPage.module.css';
 
 const FILE = '.github/workflows/qopt-fix.yml';
+const GITHUB_RUNNER = 'ubuntu-latest';
+/** One label of a runner; GitHub allows letters, digits, "-", "_" and ".". */
+const LABEL = /^[A-Za-z0-9][\w.-]*$/;
 const REPOSITORY = /^[A-Za-z0-9-]+\/(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 /** GitHub fills the form in from these parameters. */
 const NEW_TOKEN =
   'https://github.com/settings/personal-access-tokens/new?name=qopt&actions=write&contents=write&pull_requests=write';
+
+/** `runs-on` of the workflow: one label, or a list for an own runner; null when a label is not valid. */
+function runsOn(runner: string): string | null {
+  const labels = runner
+    .split(',')
+    .map((label) => label.trim())
+    .filter(Boolean);
+  if (!labels.length) return GITHUB_RUNNER;
+  if (!labels.every((label) => LABEL.test(label))) return null;
+  return labels.length === 1 ? labels.join() : `[${labels.join(', ')}]`;
+}
 
 /** SCR-20 Project settings > GitHub: the repository for "Create pull request" in the fix plan (ADR 0092). */
 export function RepositoryPage() {
@@ -152,6 +166,8 @@ function Connected({
   canManage: boolean;
 }) {
   const [asking, setAsking] = useState(false);
+  const [runner, setRunner] = useState(GITHUB_RUNNER);
+  const runs = runsOn(runner);
   const disconnect = useDisconnectRepository(projectId);
   const github = `https://github.com/${name}`;
   return (
@@ -177,6 +193,16 @@ function Connected({
               Add the secret <code>ANTHROPIC_API_KEY</code> or <code>CLAUDE_CODE_OAUTH_TOKEN</code>.
             </li>
           </ol>
+          <div className={styles.form}>
+            <TextField
+              label="Runner"
+              autoComplete="off"
+              hint={PR.RUNNER_HINT}
+              value={runner}
+              error={runs === null ? V.V22 : undefined}
+              onChange={(e) => setRunner(e.target.value)}
+            />
+          </div>
           <div className={styles.actions}>
             <ButtonLink
               to={`${github}/new/${baseBranch}?filename=${FILE}`}
@@ -195,7 +221,10 @@ function Connected({
               Add secret
             </ButtonLink>
           </div>
-          <CodeBlock label={FILE} code={workflow} />
+          <CodeBlock
+            label={FILE}
+            code={workflow.replace(`runs-on: ${GITHUB_RUNNER}`, `runs-on: ${runs ?? GITHUB_RUNNER}`)}
+          />
         </Card>
       )}
       <ConfirmDialog

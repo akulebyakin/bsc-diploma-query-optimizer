@@ -24,6 +24,7 @@ export const V = {
   V19: 'GitHub does not find this repository, or the token is not for it.',
   V20: 'Enter the token.',
   V21: 'GitHub refuses this token. It needs write access to Actions, Contents and Pull requests.',
+  V22: 'Enter labels of letters, digits, "-", "_" and ".", separated by commas.',
 } as const;
 
 export const ERR = {
@@ -193,6 +194,8 @@ export const PR = {
   TOKEN_HINT:
     'A fine-grained token for this repository only, with write access to Actions, Contents and Pull requests. It is stored encrypted and never shown again.',
   WORKFLOW_HINT: 'Claude Code runs in your GitHub Actions and is paid with your key, which stays in GitHub.',
+  RUNNER_HINT:
+    'For your own runner, its labels separated by commas, such as self-hosted, linux. It needs Git and your build tool; Claude Code runs commands on that machine.',
   NO_SECRET: 'Not available on this platform: set QOPT_ASSISTANT_SETTINGS_SECRET.',
   NOT_CONNECTED: 'Claude Code changes the code on a new branch in GitHub.',
   ASK_OWNER: 'Not connected. The owner of the project can connect a repository.',

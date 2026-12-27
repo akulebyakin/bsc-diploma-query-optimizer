@@ -658,7 +658,7 @@ Dialogs:
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
 | SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
 | SCR-19 Fix plan ([mockup](mockups/fix-plan/README.md)) | Four steps with who does each; one card with the next step: "Test N fixes", "Accept N fixes", "Change the code" (Pull request, Claude Code, By hand), waiting for new requests; the fixes with number and state; queries per request before and after | E-10 |
-| SCR-20 GitHub | Not connected: Repository (V-18, V-19), Token (V-20, V-21), "Connect" (S-10), link to create a token; connected: repository, base branch, "Disconnect" (C-07); without the workflow: its file and links to add it | - |
+| SCR-20 GitHub | Not connected: Repository (V-18, V-19), Token (V-20, V-21), "Connect" (S-10), link to create a token; connected: repository, base branch, "Disconnect" (C-07); without the workflow: Runner (V-22), its file and links to add it | - |
 | SCR-21 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-21 or I-22; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-23 comes first when such a test exists (ADR 0093): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-24. [Mockup](mockups/versions/README.md) | E-11, E-12 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
@@ -697,6 +697,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-19 | SCR-20 Repository | GitHub knows it | "GitHub does not find this repository, or the token is not for it." |
 | V-20 | SCR-20 Token | Not empty | "Enter the token." |
 | V-21 | SCR-20 Token | GitHub accepts it | "GitHub refuses this token. It needs write access to Actions, Contents and Pull requests." |
+| V-22 | SCR-20 Runner | Labels of letters, digits, "-", "_", "." | "Enter labels of letters, digits, "-", "_" and ".", separated by commas." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
 
