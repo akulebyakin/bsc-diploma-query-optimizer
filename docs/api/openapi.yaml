@@ -5037,7 +5037,7 @@ components:
           items: { $ref: '#/components/schemas/AssistantProvider' }
     AssistantProvider:
       type: object
-      description: A provider with an OpenAI-compatible chat-completions endpoint
+      description: A provider of language models
       required: [code, name, baseUrl]
       properties:
         code:

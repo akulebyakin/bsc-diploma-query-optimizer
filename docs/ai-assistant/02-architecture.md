@@ -15,8 +15,8 @@ flowchart LR
     S --> PL[PromptLibrary<br/>resources/assistant/*.md]
     S --> T[tools: list_problems, get_problem,<br/>list_suggestions, get_suggestion,<br/>get_verification_result,<br/>summarize_plan_change]
     S --> R[llm: ModelRouter]
-    R --> O1[OpenAiCompatibleClient primary]
-    R --> O2[OpenAiCompatibleClient fallback]
+    R --> O1[LlmClient primary]
+    R --> O2[LlmClient fallback]
     S --> M[AssistantMetrics]
     S --> ST[persistence: ConversationStore, UsageCounters]
   end
@@ -86,6 +86,7 @@ its rate limit and budget (`ConversationServiceTest.withoutRedis*`).
 ## Model choice and cost
 The client speaks the OpenAI chat-completions protocol (`/chat/completions`, `tools`, `tool_choice: auto`,
 `max_completion_tokens`, optional `reasoning_effort`). Any provider with that protocol works without code changes.
+Claude is asked through Anthropic's Messages API ([ADR 0096](../decisions/0096-claude-through-the-messages-api.md)).
 
 | Role | In production | Base URL | Why |
 |---|---|---|---|

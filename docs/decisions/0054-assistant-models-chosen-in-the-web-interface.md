@@ -1,6 +1,7 @@
 # ADR 0054: Models of the assistant chosen in the web interface
 
 - Status: accepted (asked for by the owner on 2026-12-17)
+- Amended by: ADR 0096 (Claude through the Messages API)
 - Date: 2026-12-17
 - Amends ADR 0046 (query tuning assistant): the provider, model and key of the chat may come from the database as
   well as from the environment.

@@ -1,9 +1,10 @@
 package io.github.akulebyakin.qopt.api.assistant.service.settings;
 
 /**
- * Providers the administration page offers (ADR 0054). Each one is reached through the same OpenAI-compatible
- * {@code POST {baseUrl}/chat/completions} as before (ADR 0046); a provider only supplies the default base URL, so a
- * new provider with that protocol needs no code, only {@link #CUSTOM}. The addresses were read from the providers'
+ * Providers the administration page offers (ADR 0054). Claude at its default address is asked through
+ * Anthropic's Messages API (ADR 0096), every other address through the OpenAI-compatible
+ * {@code POST {baseUrl}/chat/completions} (ADR 0046); a provider only supplies the default base URL, so a new
+ * provider with that protocol needs no code, only {@link #CUSTOM}. The addresses were read from the providers'
  * documentation on 2026-12-17 (docs/ai-assistant/deployment.md).
  */
 public enum ModelProvider {

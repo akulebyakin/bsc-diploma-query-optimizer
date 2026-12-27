@@ -34,6 +34,25 @@ interface Values {
   outputUsdPerMillion: string;
 }
 
+type Suggestion = Pick<Values, 'model' | 'reasoningEffort' | 'inputUsdPerMillion' | 'outputUsdPerMillion'>;
+
+const NO_SUGGESTION: Suggestion = {
+  model: '',
+  reasoningEffort: '',
+  inputUsdPerMillion: '',
+  outputUsdPerMillion: '',
+};
+
+/** Filled in when the provider is chosen, so that only the key is left to enter (ADR 0096, prices of 2026-12-10). */
+const SUGGESTED: Partial<Record<string, Suggestion>> = {
+  ANTHROPIC: {
+    model: 'claude-haiku-5-5',
+    reasoningEffort: 'low',
+    inputUsdPerMillion: '0.1',
+    outputUsdPerMillion: '0.5',
+  },
+};
+
 type Errors = Partial<Record<keyof Values, string>>;
 
 function initial(setting: AssistantModelSetting | undefined, providers: AssistantProvider[]): Values {
@@ -49,6 +68,17 @@ function initial(setting: AssistantModelSetting | undefined, providers: Assistan
     inputUsdPerMillion: setting?.inputUsdPerMillion != null ? String(setting.inputUsdPerMillion) : '',
     outputUsdPerMillion: setting?.outputUsdPerMillion != null ? String(setting.outputUsdPerMillion) : '',
   };
+}
+
+function withProvider(
+  v: Values,
+  provider: string,
+  setting: AssistantModelSetting | undefined,
+  providers: AssistantProvider[],
+): Values {
+  if (setting?.provider === provider) return { ...initial(setting, providers), apiKey: v.apiKey };
+  const untouched = SUGGESTED[v.provider]?.model === v.model;
+  return { ...v, provider, ...(SUGGESTED[provider] ?? (untouched ? NO_SUGGESTION : {})) };
 }
 
 const FIELD_MESSAGES: Record<string, string> = {
@@ -216,7 +246,11 @@ export function ModelSlotCard({
           <SelectField
             label="Provider"
             value={values.provider}
-            onChange={set('provider')}
+            onChange={(e) => {
+              const provider = e.target.value;
+              setValues((v) => withProvider(v, provider, setting, providers));
+              setTested(null);
+            }}
             options={providers.map((p) => ({ value: p.code, label: p.name }))}
           />
           <TextField
@@ -335,7 +369,7 @@ function testFailure(result: AssistantModelTestResult): string {
     case 'SERVER':
       return 'The provider had an error. Try again later.';
     case 'INVALID_RESPONSE':
-      return 'The answer was not an OpenAI-compatible chat completion. Check the server address.';
+      return 'The answer could not be used. Check the server address and the model name.';
     case 'INVALID_SETTINGS':
       return 'The server address cannot be used.';
     default:

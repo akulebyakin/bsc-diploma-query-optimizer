@@ -2,6 +2,7 @@
 
 - Status: accepted (coding role, owner's task for the "AI assistant / chatbot" criterion of 2026-12-03; the owner
   reviews it with the pull request)
+- Amended by: ADR 0096 (Claude through the Messages API)
 - Date: 2026-12-03
 - Level: System. Supports US3.4 (Should); not part of the research claim.
 

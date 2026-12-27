@@ -6,6 +6,7 @@ import java.util.List;
 import io.github.akulebyakin.qopt.api.assistant.persistence.ConversationStore;
 import io.github.akulebyakin.qopt.api.assistant.persistence.UsageCounters;
 import io.github.akulebyakin.qopt.api.assistant.service.guard.InputGuard;
+import io.github.akulebyakin.qopt.api.assistant.service.llm.AnthropicClient;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmClientFactory;
 import io.github.akulebyakin.qopt.api.assistant.service.llm.OpenAiCompatibleClient;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.AssistantTool;
@@ -16,6 +17,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.tool.ListProblemsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.ListSuggestionsTool;
 import io.github.akulebyakin.qopt.api.assistant.service.tool.SummarizePlanChangeTool;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.AssistantModels;
+import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelProvider;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingRows;
 import io.github.akulebyakin.qopt.api.assistant.service.settings.ModelSettingsService;
 import io.github.akulebyakin.qopt.api.problem.service.ProblemService;
@@ -101,7 +103,9 @@ public class AssistantConfiguration {
 
     @Bean
     LlmClientFactory assistantClients(JsonMapper json) {
-        return settings -> new OpenAiCompatibleClient(settings, json);
+        return settings -> ModelProvider.of(settings.baseUrl()) == ModelProvider.ANTHROPIC
+                ? new AnthropicClient(settings, json)
+                : new OpenAiCompatibleClient(settings, json);
     }
 
     @Bean

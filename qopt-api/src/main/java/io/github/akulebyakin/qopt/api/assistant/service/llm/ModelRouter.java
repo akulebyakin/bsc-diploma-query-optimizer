@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.api.assistant.service.llm;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,17 +60,30 @@ public class ModelRouter {
      * @param fallbackFirst true when an earlier call of the same message was answered by the fallback
      */
     public Routed complete(List<ChatMessage> messages, List<ToolSpec> tools, boolean fallbackFirst) {
+        return route(client -> client.complete(messages, tools), fallbackFirst);
+    }
+
+    /**
+     * Like {@link #complete}, but the model has to answer in text.
+     *
+     * @param tools tools offered earlier in the same message
+     */
+    public Routed answer(List<ChatMessage> messages, List<ToolSpec> tools, boolean fallbackFirst) {
+        return route(client -> client.answer(messages, tools), fallbackFirst);
+    }
+
+    private Routed route(Function<LlmClient, Completion> call, boolean fallbackFirst) {
         if (fallbackFirst && fallback.isPresent()) {
-            return new Routed(attempt(fallback.get(), messages, tools), fallback.get(), true);
+            return new Routed(attempt(fallback.get(), call), fallback.get(), true);
         }
         LlmException last;
         try {
-            return new Routed(attempt(primary, messages, tools), primary, false);
+            return new Routed(attempt(primary, call), primary, false);
         } catch (LlmException first) {
             last = first;
             if (first.kind().retryable()) {
                 try {
-                    return new Routed(attempt(primary, messages, tools), primary, false);
+                    return new Routed(attempt(primary, call), primary, false);
                 } catch (LlmException second) {
                     last = second;
                 }
@@ -82,7 +96,7 @@ public class ModelRouter {
         log.warn("Assistant model {} failed ({}), asking fallback {}", primary.model(), last.kind(),
                 fallback.get().model());
         try {
-            return new Routed(attempt(fallback.get(), messages, tools), fallback.get(), true);
+            return new Routed(attempt(fallback.get(), call), fallback.get(), true);
         } catch (LlmException e) {
             throw new Unavailable("primary failed (" + last.kind() + "), fallback failed (" + e.kind() + ")", e);
         }
@@ -102,15 +116,16 @@ public class ModelRouter {
         listener.fallback(primary.model(), fallback.get().model());
         log.warn("Assistant model {} gave no text, asking fallback {}", primary.model(), fallback.get().model());
         try {
-            return Optional.of(new Routed(attempt(fallback.get(), messages, tools), fallback.get(), true));
+            return Optional.of(new Routed(attempt(fallback.get(), c -> c.answer(messages, tools)),
+                    fallback.get(), true));
         } catch (LlmException e) {
             throw new Unavailable("the primary gave no text, fallback failed (" + e.kind() + ")", e);
         }
     }
 
-    private Completion attempt(LlmClient client, List<ChatMessage> messages, List<ToolSpec> tools) {
+    private Completion attempt(LlmClient client, Function<LlmClient, Completion> call) {
         try {
-            Completion completion = client.complete(messages, tools);
+            Completion completion = call.apply(client);
             listener.attempt(client.model(), "ok");
             return completion;
         } catch (LlmException e) {

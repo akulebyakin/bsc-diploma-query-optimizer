@@ -3316,7 +3316,7 @@ export interface components {
             /** @description Providers the page offers, with their default base URLs */
             providers: components["schemas"]["AssistantProvider"][];
         };
-        /** @description A provider with an OpenAI-compatible chat-completions endpoint */
+        /** @description A provider of language models */
         AssistantProvider: {
             /**
              * @description Code of the provider

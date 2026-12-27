@@ -8,7 +8,7 @@
 | `.../assistant/service/AssistantConfiguration`, `AssistantProperties` | beans; `qopt.assistant.chat.*` bound from `QOPT_ASSISTANT_*` |
 | `.../assistant/service/PromptLibrary` | system prompt and templates from `src/main/resources/assistant/` |
 | `.../assistant/service/guard/` | `InputGuard`, `LanguageDetector`, `AnswerCheck` |
-| `.../assistant/service/llm/` | `LlmClient`, `OpenAiCompatibleClient`, `ModelRouter` (retry, fallback), message types |
+| `.../assistant/service/llm/` | `LlmClient`, `OpenAiCompatibleClient`, `AnthropicClient`, `ModelRouter` (retry, fallback), message types |
 | `.../assistant/service/tool/` | the five tools, `ProjectScope`, `PlanDiff`, `VerificationReader` |
 | `.../assistant/service/UsageLimits`, `AssistantMetrics` | rate limit and budget; meters |
 | `.../assistant/persistence/` | `ConversationStore`, `UsageCounters` (Redis) |

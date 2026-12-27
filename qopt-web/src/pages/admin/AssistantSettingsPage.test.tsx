@@ -15,6 +15,7 @@ const providers: AssistantSettings['providers'] = [
     name: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
   },
+  { code: 'ANTHROPIC', name: 'Anthropic Claude', baseUrl: 'https://api.anthropic.com/v1' },
   { code: 'CUSTOM', name: 'Other OpenAI-compatible server', baseUrl: null },
 ];
 
@@ -135,6 +136,20 @@ describe('AssistantSettingsPage (ADR 0054)', () => {
     await user.selectOptions(within(main).getByLabelText('Provider'), 'CUSTOM');
     await user.click(within(main).getByRole('button', { name: 'Test connection' }));
     expect(within(main).getByText('Enter the address of the server.')).toBeInTheDocument();
+  });
+
+  it('fills in the settings of Claude, and the saved ones again when the provider is changed back', async () => {
+    const { user, main } = await open();
+    const provider = within(main).getByLabelText('Provider');
+    await user.selectOptions(provider, 'ANTHROPIC');
+    expect(within(main).getByLabelText('Model')).toHaveValue('claude-haiku-5-5');
+    expect(within(main).getByLabelText('Reasoning effort (optional)')).toHaveValue('low');
+    expect(within(main).getByLabelText('Input price, $ per 1M tokens')).toHaveValue('0.1');
+    expect(within(main).getByLabelText('Output price, $ per 1M tokens')).toHaveValue('0.5');
+    await user.selectOptions(provider, 'OPENAI');
+    expect(within(main).getByLabelText('Model')).toHaveValue('');
+    await user.selectOptions(provider, 'GEMINI');
+    expect(within(main).getByLabelText('Model')).toHaveValue('gemini-3.5-flash-lite');
   });
 
   it('reports the result of a test call', async () => {
