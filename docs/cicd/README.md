@@ -31,9 +31,9 @@ The demo at https://qopt-demo.pages.dev was uploaded by hand to Cloudflare Pages
 
 ## 2. Tool and runners
 
-- **GitHub Actions**, five workflows in [`.github/workflows/`](../../.github/workflows/).
-- Every job except one runs on the self-hosted runners labelled `hetzner-ci` (Hetzner VMs `qopt-ci-1` and
-  `qopt-ci-2`, each 4 vCPU, 8 GB, 80 GB disk). They keep Maven, npm, SonarQube scanner, NVD, Trivy and Docker caches
+- **GitHub Actions**, six workflows in [`.github/workflows/`](../../.github/workflows/).
+- The jobs that build and test run on the self-hosted runners labelled `hetzner-ci` (Hetzner VMs `qopt-ci-1` and
+  `qopt-ci-2`, each 4 vCPU, 8 GB, 80 GB disk); `ci-ok`, `auto-merge`, `fix-pr` and `review-pr` run on GitHub's. The own runners keep Maven, npm, SonarQube scanner, NVD, Trivy and Docker caches
   between jobs ([`docs/testing/README.md`](../testing/README.md#continuous-integration)). The jobs `java` and `system`
   start with [`scripts/ci/prune-runner-docker.sh`](../../scripts/ci/prune-runner-docker.sh): when the disk is at
   least 70 % full it removes Docker volumes and images that no container uses.
@@ -99,6 +99,8 @@ fails the whole `ci` run, and `deploy.yml` starts only after a `ci` run with con
 | `rollback.yml` | manual, input `sha` | checks the commit is on `main` and its images exist, deploys them, smoke check | return to an earlier image set; database not rolled back (deployment.md 11.7) |
 | `ci` / `ci-ok` | every run | fails when any job of `ci` failed or was cancelled; a skipped job passes | one check for branch protection instead of a list of jobs (ADR 0048) |
 | `auto-merge.yml` | PR opened, reopened, ready for review | turns on auto-merge (squash) for the owner's pull request with `AUTO_MERGE_TOKEN`; skips drafts, forks, the labels `no auto-merge` and `blocked`, and changes of `.github/workflows/` | no waiting for a person after green checks (ADR 0048) |
+| `fix-pr.yml` | `ci` of a pull request failed | Claude Code reads the logs and corrects the code; the correction is checked, pushed to the same branch and described in a comment; at most two in a row. Skips drafts, forks, the labels `no claude fix` and `blocked`, and branches `claude/project-thread-*` (without the label `claude fix`) | a red pull request does not wait for a person (ADR 0097) |
+| `review-pr.yml` | PR of another developer opened, reopened, ready for review | Claude Code comments on the lines; blocks nothing. Label `no claude review` skips it | a second reader for other developers (ADR 0097) |
 
 Dependabot (`.github/dependabot.yml`) opens weekly update pull requests, which run the same PR checks.
 
@@ -147,7 +149,8 @@ secrets of the running stack (16 generated values) are stored only in Coolify.
 | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | secrets | `deploy.yml`, `rollback.yml` (Coolify is behind Cloudflare Access) | yes |
 | `PUBLIC_HOST` | variable | smoke check | yes (`qopt.kulebiakin.com`) |
 | `NVD_API_KEY` | secret | `dependency-scan` | yes |
-| `AUTO_MERGE_TOKEN` | secret | `auto-merge.yml` (personal access token of the owner, this repository only) | **no**; the workflow does nothing without it |
+| `AUTO_MERGE_TOKEN` | secret | `auto-merge.yml`, `fix-pr.yml` (personal access token of the owner, this repository only) | yes (2026-12-17); without it `auto-merge.yml` and `fix-pr.yml` change nothing |
+| `CLAUDE_CODE_OAUTH_TOKEN` | secret | `fix-pr.yml`, `review-pr.yml` (`claude setup-token`, uses the owner's Claude subscription) | not yet on 2026-12-27; without it both write a notice |
 
 ## 8. Security scans
 
