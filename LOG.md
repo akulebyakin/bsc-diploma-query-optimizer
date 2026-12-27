@@ -2505,3 +2505,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   waiting can take longer on the CI runner; then every attempt meets another run. Reproduced with a slower reset.
 - Done: the test uses 4 s; the instruction asks for 4 s or more instead of 2.
 - Files: `qopt-compare` (test), `docs/comparisons/README.md`.
+
+## 2026-12-27 - coding role (real-time, a real application on the public platform)
+- Done: PetClinic with the collector runs as the Coolify application `qopt-live-demo` and feeds the project
+  `petclinic-live`; the demo account is a member. The generator of random batches is stopped and its folder removed from the server.
+- Result, stored batch to browser in production: n = 150, median 135 ms, p95 1.2 s, max 2.2 s, clock error up to 50 ms.
+- Found: the owner list of PetClinic without a search renders 20,002 page links, p95 about 12 s, 2% of it in the database.
+- Files: `docs/realtime/`, `docs/backend/deployment.md` 11.9, `docs/demo-account.md`, `PLAN.md`.
+- Open: the cause of the 9 delays above 1 s; a screenshot of the public page on a real phone.

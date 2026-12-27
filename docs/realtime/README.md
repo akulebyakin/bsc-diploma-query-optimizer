@@ -14,7 +14,7 @@ PetClinic: real requests, real SQL, measured durations ([section 7](#7-live-demo
 | Code | on `main`, deployed at `https://qopt.kulebiakin.com` |
 | Checked in production | signed in: stream `200`, figures, chart and table change without a reload, fed by a real application (section 7); without a sign-in: `401` |
 | Change over time | Live page: average response, its database share and **p95** per step of the chosen period; all endpoints or one |
-| Latency | local stack: median 25 ms, p95 69 ms; under load median 39 ms ([section 5](#5-latency)). Production, to the browser: median @MED@, p95 @P95@ |
+| Latency | local stack: median 25 ms, p95 69 ms; under load median 39 ms ([section 5](#5-latency)). Production, to the browser: median 135 ms, p95 1.2 s |
 | Two `qopt-api` replicas | measured under load and with a restart of one: no event lost ([section 5](#5-latency)) |
 | Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), accepted; page and response times: [ADR 0076](../decisions/0076-response-times-per-endpoint-on-the-live-page.md) |
 
@@ -154,11 +154,13 @@ the batch, on one clock. Browser rendering is not included.
 | 2026-12-03, one replica, 5 streams | n = 250, median 26.2 ms, p95 39.7 ms, max 45.0 ms; none missing |
 | 2026-12-27, **two replicas**, 6 streams, 3 on each | n = 300, median **25.5 ms**, p95 **68.7 ms**, max 137.3 ms; none missing |
 | Production, 2026-12-08, server side only (committed batch → published to Redis) | 14 events: the first two after the start of `qopt-api` 0.67 s together, the other 12 on average 48 ms |
-| **Production, 2026-12-27, stored batch → browser** over the public TLS route | @ROW@ |
+| **Production, 2026-12-27, stored batch → browser** over the public TLS route | n = 150, median **135 ms**, p95 **1.2 s**, max 2.2 s; one planned reconnect of the stream |
 
 The production run ([`browser-delay.json`](results/2026-12-27-production/browser-delay.json)) used
 [`browser-delay.js`](../../scripts/testing/realtime/browser-delay.js) in Chrome on a laptop, with the batches of `petclinic-live`.
-Two clocks are involved: the server's clock was read @CR@ times, the error of the offset is at most @ERR@ ms.
+Two clocks are involved: the server's clock was read 17 times, the error of the offset is at most 50 ms.
+9 of the 150 events took longer than 1 s. Most of it arose after the snapshot was computed (p95 of that part 1.1 s);
+whether in the network, the proxy or the busy browser was not investigated. All events are within the target.
 
 **Load** (2026-12-27): 10 batches = 350 statements per second, 20 streams, a project with 1,000,000 stored statements.
 
@@ -181,7 +183,7 @@ the longest delay of 15 streams. The other 5 were opened again at the wrong mome
 fix the stopped replica only served streams.
 
 **Limits.** One machine with 4 vCPU for the platform, the sender and the clients; one project; bursts of 45 to 60 s.
-The production run has one browser on one network and about one batch every @EVERY@ s. **Not measured:** many projects.
+The production run has one browser on one network and about one batch every 7 s. **Not measured:** many projects.
 
 ## 6. How to reproduce
 Local stack; needs JDK 25, Docker and Node.js 20.19+ (`docs/run-locally.md`). About 5 minutes.
@@ -227,8 +229,12 @@ Since 2026-12-27 a **real monitored application** feeds the project `petclinic-l
 
 | | |
 |---|---|
-| ![Live page of petclinic-live on a computer](results/2026-12-27-production/live-desktop.jpg) | ![Live page of petclinic-live on a phone](results/2026-12-27-production/live-phone.jpg) |
-| Production, 2026-12-27: rate, chart with p95, endpoints. | The same page at phone width. |
+| ![Live page of petclinic-live on a computer](results/2026-12-27-production/live-desktop.jpg) | ![Live page at phone width](results/2026-12-27-production/live-phone-local.png) |
+| Production, 2026-12-27: rate, chart with p95, endpoints. | The same version and application at phone width, on a local copy. |
+
+**What it shows.** `GET /owners` has a p95 of about 12 s with 2% of it in the database. The cause is in PetClinic, not in the
+measurement: a search without a name renders a link to each of 20,002 pages of owners. Repeated on a local copy: 4 to 11 s with
+20,003 links, against 0.1 s for a search by two letters.
 
 **Before that** (2026-12-08 to 2026-12-27) a generator posted synthetic batches with random durations to the project
 `live-demo` ([`scripts/demo/live-traffic.py`](../../scripts/demo/live-traffic.py)). It is stopped and removed from the
