@@ -25,10 +25,26 @@ With a wrapper for connections that uses no reflection (PR 423). Every request c
 | CPU per request | 3.58 ms | 3.71 ms | **+4.2% [3.4; 5.0]** | - | 3%: not met |
 
 The wrapper halved the collector's own code in the profile, but the measured CPU hardly changed: the intervals of the
-two series overlap. Most of what is left does not run in the collector's code; its cause is being looked for (steps
-series in the protocol).
+two series overlap.
 
 ![Slowdown before and after](results/overhead.svg)
+
+## Steps series: where the rest arises
+Exploratory, 5 variants side by side, 10 blocks, change against the application without the collector.
+
+| Variant | CPU per request | p95 |
+|---|---|---|
+| The same application, started a second time | +1.5% [0.2; 2.8] | +1.2% [-0.1; 2.6] |
+| Starter in the jar, switched off | +1.5% [0.5; 2.5] | +1.5% [0.1; 2.9] |
+| Switched on, `qopt.sample-rate=0` | +1.7% [0.4; 3.0] | +1.0% [-0.9; 3.0] |
+| All requests collected | +3.3% [2.0; 4.6] | +2.7% [0.7; 4.6] |
+
+- The library itself, the filter and the interceptor cost no more than starting the same application twice.
+- Collecting costs about 1.7% (all requests against switched off, [0.0; 3.5]); the profile shows about 1.6%.
+- Two starts of the same application should not differ, but did by 1.5%. By chance or by the method: not known; the
+  order of the starts does not explain it. So a difference of one or two points cannot be blamed on the collector.
+- The goal of 3% is therefore neither shown to be met nor clearly out of reach. By the rule fixed before the runs it
+  counts as not met. Removing more would mean collecting less.
 
 ## Fourth series
 One library instead of four ([ADR 0095](../../decisions/0095-one-library-per-starter.md)), 30 blocks.
@@ -142,6 +158,8 @@ a failing platform makes the application slower than a working one cannot be tol
 - One HTTP application, whose pages take only a few milliseconds, on a slow shared machine (two of them in the fourth series): the percentages are not those of other applications.
 - The speed of the machine changes by more than 10% within minutes. Variants therefore ran side by side, but the
   intervals stay wide.
+- The same application started twice differed by 1.5% in CPU and 1.2% in p95 (steps series); the intervals of the other
+  series do not contain an error of that kind.
 - A stand-in received the batches, not the real platform.
 - Part D has only 2 blocks.
 - The series ran on different hours of a machine whose speed changes; compare the changes, not the milliseconds.

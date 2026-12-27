@@ -103,6 +103,15 @@ def second_series(out, measures):
         out += ["", "| Limit | Verdict |", "|---|---|", f"| NFR1: p95 at most +15% | **{verdict(p95, 1.15)}** |",
                 f"| goal: p95 at most +5% | **{verdict(p95, 1.05)}** |",
                 f"| goal: CPU at most +3% | **{verdict(cpu, 1.03)}** |", "", f"n = {cpu['n']}", ""]
+    steps = rows("http-steps.jsonl")
+    if steps:
+        out += ["## Steps series: where the cost arises, 10 blocks", "",
+                "| Variant | CPU against without | p95 against without |", "|---|---|---|"]
+        for variant, name in (("same", "the same jar again"), ("off", "starter in the jar, switched off"),
+                              ("idle", "switched on, `qopt.sample-rate=0`"), ("ownconn", "all requests collected")):
+            cells = [percent(paired(steps, variant, lambda r, key=key: r["mix"][key])) for key in ("cpuMsPerRequest", "p95Ms")]
+            out.append(f"| {name} | {' | '.join(cells)} |")
+        out.append("")
     background = rows("background-second.jsonl")
     if background:
         out += ["Background work, everything collected:", "", "| Kind | CPU without, µs | CPU with, µs | CPU added, µs |"
@@ -190,7 +199,7 @@ def main():
         out.append("")
     second_series(out, measures)
     problems = check(http + rows("http-second.jsonl") + rows("http-third.jsonl") + rows("http-fourth.jsonl")
-                     + rows("http-fifth.jsonl"))
+                     + rows("http-fifth.jsonl") + rows("http-steps.jsonl"))
     passed = "A and B: every request succeeded, every event arrived, none was dropped"
     out += ["## Checks", "", *(f"- {p}" for p in problems or [passed])]
     (RESULTS / "summary.md").write_text("\n".join(out) + "\n")
