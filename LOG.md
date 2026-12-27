@@ -2524,3 +2524,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Fixed: a problem that belongs to no endpoint (eager association, duplicate index, Open Session in View) had an empty
   activity series, so "Problem queries" showed 0 beside 63 calls. Its query is now counted at every endpoint.
 - Files: `qopt-api/.../problem/persistence/ProblemSearchImpl.java`, `ProblemsApiIT`, ADR 0062.
+
+## 2026-12-27 - coding role (own runner for Create pull request)
+- Done: Project settings > GitHub writes the labels of an own runner into `qopt-fix.yml` (SCR-20, V-22, ADR 0092).
+- Files: `qopt-web/src/pages/settings/RepositoryPage.tsx`, `docs/`.
+- Next: first real run on the Hetzner runner in the test repository.
+- Open questions: none.

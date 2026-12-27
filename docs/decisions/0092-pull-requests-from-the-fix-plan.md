@@ -19,6 +19,7 @@ tests; templates cover only an index or a setting. The platform has no source co
 | Merged | the fixes count as "code changed", then the live check of ADR 0091 |
 | State | asked from GitHub when somebody reads the plan, at most every 10 s: GitHub cannot call a platform on localhost |
 | Access | fine-grained token for one repository, stored encrypted (AES-256-GCM, its own derived key), never returned; owner of the project or administrator |
+| Runner | GitHub's, or the labels of an own runner that the user enters; only the shown file changes, nothing is stored |
 | Claude key | a secret of the repository; qopt never sees it |
 | Limit | one unfinished pull request per project |
 | Tools of the agent | read, edit and the build tool; the push is a separate step, so the agent has no token to push |
@@ -48,6 +49,7 @@ sequenceDiagram
 ## Consequences
 - Works for GitHub only, and needs working GitHub Actions and a Claude key there.
 - **Not tried against real GitHub Actions yet**: tested with a stand-in for the GitHub API; the page is marked "beta".
+- On an own runner Claude Code runs the build with the rights of the runner's user; use it for private repositories only.
 - The state does not move while nobody reads the plan.
 - The text for the agent holds data of the application (statements without values), so a public repository shows it in
   its Actions log.
