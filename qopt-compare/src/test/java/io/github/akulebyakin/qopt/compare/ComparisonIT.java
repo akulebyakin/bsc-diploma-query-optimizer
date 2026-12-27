@@ -75,8 +75,9 @@ class ComparisonIT {
 
     @Test
     void comparesAScheduledJob() throws Exception {
+        // replacing the database and connecting again has to fit between two runs, also on a loaded machine (over 1 s)
         ComparisonReport report = compare("JOIN", "N_PLUS_ONE", "{\"type\":\"schedule\"}", "JOB Jobs.nightlyReport", 10,
-                ",\"SAMPLE_JOBDELAY\":\"1500\"", "");
+                ",\"SAMPLE_JOBDELAY\":\"4000\"", "");
 
         assertThat(report.outcome()).isEqualTo(Outcome.SLOWER);
         assertThat(report.result()).isEqualTo(new ResultDifference(java.util.Set.of(), java.util.Set.of()));
