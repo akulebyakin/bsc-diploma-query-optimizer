@@ -2493,3 +2493,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Checked: Sonar gate and licence report run locally, both pass. In the nightly run of 27 December the JDK 17 job took
   24 minutes and the web job 21.
 - Files: `qopt-compare`, `pom.xml`, `config/license/own-modules.properties`.
+
+## 2026-12-27 - coding role (nightly run, third part)
+- Cause of the last red job: the test of a scheduled job ran it every 1.5 s, while replacing the database, connecting and
+  waiting can take longer on the CI runner; then every attempt meets another run. Reproduced with a slower reset.
+- Done: the test uses 4 s; the instruction asks for 4 s or more instead of 2.
+- Files: `qopt-compare` (test), `docs/comparisons/README.md`.
