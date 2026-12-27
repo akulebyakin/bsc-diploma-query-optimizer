@@ -36,6 +36,8 @@ flowchart LR
 - Module `qopt-compare`, document `comparison.schema.json` (version 1), usage in `docs/comparisons/README.md`.
 - **Start of the scenario:** a command (for example an existing test), an HTTP request, a Kafka message, or waiting for
   a scheduled job. The time is that of the named run, as the collector reports it.
+- **Same next id:** before the first run every sequence gets the same position in all three copies. Otherwise a job that
+  ran once more in a version that starts slowly would give its later rows other ids, which looks like another result.
 - **Verdict:** the rule of ADR 0074 on the range that covers both intervals, new against old and new against old again.
   Runs are compared within their round, so a drift of the machine over the rounds cancels out.
 - **Self-check:** if the old version differs from itself, the answer is "too noisy" and nothing else.

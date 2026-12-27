@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.compare;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -89,6 +90,14 @@ class ComparisonIT {
 
         assertThat(report.outcome()).isEqualTo(Outcome.SLOWER);
         assertThat(report.result()).isEqualTo(new ResultDifference(java.util.Set.of(), java.util.Set.of()));
+    }
+
+    @Test
+    void saysThatAnApplicationStoppedByItself() {
+        assertThatThrownBy(() -> compare("JOIN", "JOIN",
+                "{\"type\":\"http\",\"method\":\"POST\",\"path\":\"/stop\"}", "POST /stop", 10, "", ""))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("stopped by itself; end of its log:");
     }
 
     @Test
