@@ -1,8 +1,8 @@
-import { NavLink } from 'react-router';
 import { Icon } from '@/shared/ui';
 import { AccountMenu } from './AccountMenu';
 import { tabItems, useNavItems } from './nav-items';
 import { ProjectSwitcher } from './ProjectSwitcher';
+import { SectionLink } from './SectionLink';
 import styles from './TopBar.module.css';
 
 /**
@@ -25,7 +25,7 @@ export function TopBar({ iconRow = false }: { iconRow?: boolean }) {
           <ul className={styles.icons} data-icon-row="">
             {tabItems(items).map((item) => (
               <li key={item.label}>
-                <NavLink
+                <SectionLink
                   to={item.to}
                   className={styles.icon}
                   aria-label={item.label}
@@ -33,7 +33,7 @@ export function TopBar({ iconRow = false }: { iconRow?: boolean }) {
                   data-tour={item.tour}
                 >
                   <Icon name={item.icon} />
-                </NavLink>
+                </SectionLink>
               </li>
             ))}
           </ul>

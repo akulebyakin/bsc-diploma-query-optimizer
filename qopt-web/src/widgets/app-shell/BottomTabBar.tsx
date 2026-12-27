@@ -1,8 +1,8 @@
-import { NavLink, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { paths } from '@/shared/config/routes';
-import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui';
 import { tabItems, tabName, useNavItems } from './nav-items';
+import { SectionLink } from './SectionLink';
 import styles from './BottomTabBar.module.css';
 
 /**
@@ -18,11 +18,10 @@ export function BottomTabBar() {
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.label}>
-            <NavLink
+            <SectionLink
               to={item.to}
-              className={({ isActive }) =>
-                cx(styles.tab, (isActive || (inTypes && item.tour === 'problems')) && 'active')
-              }
+              className={styles.tab}
+              marked={inTypes && item.tour === 'problems'}
               aria-label={tabName(item)}
               data-tour={item.tour}
             >
@@ -30,7 +29,7 @@ export function BottomTabBar() {
               <span className={styles.label} aria-hidden="true">
                 {item.shortLabel}
               </span>
-            </NavLink>
+            </SectionLink>
           </li>
         ))}
       </ul>
