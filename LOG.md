@@ -2549,3 +2549,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/testing/fix-plan-2026-12-26.md`, `docs/cicd/README.md`, ADR 0092.
 - Next: a run with a fine-grained token on the public site, with merge and live check.
 - Open questions: none.
+
+## 2026-12-27 - coding role (first real run of fix-pr)
+- Done: `fix-pr` corrected a bug made on purpose (PR 437, closed). Fixed on the way: download of the logs, sandbox for the commands.
+- Files: `.github/workflows/fix-pr.yml`, `scripts/ci/pr-fix.sh`, ADR 0097.
+- Next: first run of `review-pr` on a pull request of another developer.
+- Open questions: none.
