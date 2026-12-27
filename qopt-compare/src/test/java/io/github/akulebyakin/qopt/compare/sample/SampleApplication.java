@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -37,8 +38,8 @@ import org.springframework.web.client.RestClient;
 
 /**
  * A small shop whose "versions" are one image with another {@code SAMPLE_VARIANT}: {@code JOIN} reads the orders with
- * one query, {@code N_PLUS_ONE} with one more per order, {@code LOST_ORDERS} with one query that leaves out orders
- * without items, and {@code OTHER_MAIL} sends another text to the mail service.
+ * one query, {@code N_PLUS_ONE} with one more per order and stores a report when it starts, {@code LOST_ORDERS} with one
+ * query that leaves out orders without items, and {@code OTHER_MAIL} sends another text to the mail service.
  */
 @SpringBootApplication
 @EnableScheduling
@@ -91,6 +92,26 @@ public class SampleApplication {
         }
     }
 
+    /**
+     * Writes once more than the other versions before the first run, as a job does in a version that starts slowly.
+     * Done before the web server starts, so that {@code /ready} does not answer in the middle of it.
+     */
+    @Component
+    @ConditionalOnProperty(name = "sample.variant", havingValue = "N_PLUS_ONE")
+    static class StartReport implements InitializingBean {
+
+        private final Orders orders;
+
+        StartReport(Orders orders) {
+            this.orders = orders;
+        }
+
+        @Override
+        public void afterPropertiesSet() {
+            orders.storeTotals("start");
+        }
+    }
+
     @RestController
     static class OrdersController {
 
@@ -107,6 +128,11 @@ public class SampleApplication {
         @GetMapping("/ready")
         Integer ready() {
             return jdbc.queryForObject("select 1", Integer.class);
+        }
+
+        @PostMapping("/stop")
+        void stop() {
+            Runtime.getRuntime().halt(1);
         }
 
         @GetMapping("/orders")

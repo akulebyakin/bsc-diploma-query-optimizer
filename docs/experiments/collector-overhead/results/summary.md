@@ -87,6 +87,49 @@ Runs: 8 without, 4 before, 8 after; events dropped: 0; errors in the application
 
 NFR1: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 20 µs of CPU per statement.
 
+## Fourth series: one library, 30 blocks, all requests
+
+| Measure | Without (median) | With (median) | Change |
+|---|---|---|---|
+| p50 latency, ms | 6.12 | 6.40 | +3.3% [+2.6; +4.1] |
+| p95 latency, ms | 10.01 | 10.35 | +2.7% [+1.2; +4.2] |
+| p99 latency, ms | 12.83 | 13.31 | +3.7% [-3.4; +11.3] |
+| CPU per request, ms | 4.04 | 4.27 | +4.5% [+3.5; +5.6] |
+
+| Limit | Verdict |
+|---|---|
+| NFR1: p95 at most +15% | **met** |
+| goal: p95 at most +5% | **met** |
+| goal: CPU at most +3% | **not met** |
+
+n = 30
+
+## Fifth series: own wrapper for connections, 30 blocks, all requests
+
+| Measure | Without (median) | With (median) | Change |
+|---|---|---|---|
+| p50 latency, ms | 5.90 | 5.97 | +1.8% [+1.2; +2.4] |
+| p95 latency, ms | 9.26 | 9.62 | +3.5% [+2.3; +4.6] |
+| p99 latency, ms | 11.81 | 12.09 | +5.6% [+2.3; +9.1] |
+| CPU per request, ms | 3.58 | 3.71 | +4.2% [+3.4; +5.0] |
+
+| Limit | Verdict |
+|---|---|
+| NFR1: p95 at most +15% | **met** |
+| goal: p95 at most +5% | **met** |
+| goal: CPU at most +3% | **not met** |
+
+n = 30
+
+## Steps series: where the cost arises, 10 blocks
+
+| Variant | CPU against without | p95 against without |
+|---|---|---|
+| the same jar again | +1.5% [+0.2; +2.8] | +1.2% [-0.1; +2.6] |
+| starter in the jar, switched off | +1.5% [+0.5; +2.5] | +1.5% [+0.1; +2.9] |
+| switched on, `qopt.sample-rate=0` | +1.7% [+0.4; +3.0] | +1.0% [-0.9; +3.0] |
+| all requests collected | +3.3% [+2.0; +4.6] | +2.7% [+0.7; +4.6] |
+
 Background work, everything collected:
 
 | Kind | CPU without, µs | CPU with, µs | CPU added, µs | Time change |

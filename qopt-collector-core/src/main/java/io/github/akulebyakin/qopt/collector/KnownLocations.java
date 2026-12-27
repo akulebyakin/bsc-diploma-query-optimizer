@@ -12,11 +12,12 @@ import java.util.function.Supplier;
 /**
  * Remembers where a statement of an endpoint is called from, because walking the call stack is the most expensive part
  * of collecting a statement (ADR 0094). Nearly every statement of an endpoint comes from one place, if the statement
- * before it is known as well, so after
- * {@value #LEARNED} walks with the same answer only one execution in {@value #CHECK_ONE_IN}, chosen at random and at most one per
- * second, walks the stack again. Once two places are seen, every execution walks the stack, as without this class.
+ * before it is known as well. So after {@value #LEARNED} walks with the same answer only one execution in
+ * {@value #CHECK_ONE_IN}, chosen at random, walks the stack again: at most one per second, and after
+ * {@value #SETTLED} such checks one in ten seconds. Once two places are seen, every execution walks the stack, as
+ * without this class.
  *
- * <p>The error is bounded: until a second place is noticed, its executions of about one second (at least
+ * <p>The error is bounded: until a second place is noticed, its executions of about one second, later ten (at least
  * {@value #CHECK_ONE_IN} on average) are reported with the first place, once per application start.
  */
 final class KnownLocations {
@@ -24,6 +25,9 @@ final class KnownLocations {
     static final int LEARNED = 32;
     static final int CHECK_ONE_IN = 16;
     static final long CHECK_PAUSE_NANOS = 1_000_000_000L;
+    /** After this many checks with the same answer {@link #LONG_PAUSE_NANOS} is the pause between two. */
+    static final int SETTLED = 60;
+    static final long LONG_PAUSE_NANOS = 10_000_000_000L;
     static final int MAX_ENTRIES = 5_000;
     /** Longer texts are not kept in memory for this. */
     static final int MAX_LENGTH = NormalizedSqlCache.MAX_LENGTH;
@@ -103,6 +107,10 @@ final class KnownLocations {
         Place(Step step) {
             this.step = step;
         }
+
+        long pause() {
+            return confirmed.get() < LEARNED + SETTLED ? CHECK_PAUSE_NANOS : LONG_PAUSE_NANOS;
+        }
     }
 
     /**
@@ -121,7 +129,7 @@ final class KnownLocations {
         Place place = places.get(key);
         if (place != null && !place.several && place.confirmed.get() >= LEARNED
                 && (ThreadLocalRandom.current().nextInt(CHECK_ONE_IN) != 0
-                || clock.getAsLong() - place.walkedAt < CHECK_PAUSE_NANOS)) {
+                || clock.getAsLong() - place.walkedAt < place.pause())) {
             return place.step;
         }
         Step found = new Step(sql, walk.get());
@@ -133,7 +141,7 @@ final class KnownLocations {
             place.several = true;
         } else {
             place.walkedAt = clock.getAsLong();
-            if (place.confirmed.get() < LEARNED) {
+            if (place.confirmed.get() < LEARNED + SETTLED) {
                 place.confirmed.incrementAndGet();
             }
         }

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """run_http.py <blocks> [variant ...]: HTTP overhead on PetClinic. Appends one line per variant and block to
 results/http.jsonl; with named variants to results/failures.jsonl (error, hang) or results/http-second.jsonl;
-"none cheaper" alone is the third series: twice the warm-up, results/http-third.jsonl; "none onejar" the fourth: part A
-only, results/http-fourth.jsonl.
+"none cheaper" alone is the third series: twice the warm-up, results/http-third.jsonl; "none onejar" the fourth and
+"none ownconn" the fifth: part A only, results/http-fourth.jsonl, http-fifth.jsonl; "none same off
+idle ownconn" shows where the cost arises, results/http-steps.jsonl.
 
 A block starts a new JVM of every variant, warms all of them up, and then sends the load to one of them at a time, in
 short windows of changing order, so that a slower or faster minute of the machine meets every variant. Finished blocks
@@ -20,15 +21,18 @@ import time
 from common import (APP_CORES, JAVA, LOAD_CORE, WORK, append, cpu, rows, sink_stats, spawn, start_sink, stop,
                     wait_http)
 
-VARIANTS = ["none", "before", "after", "error", "hang", "cheaper", "sampled", "main", "onejar"]
+VARIANTS = ["none", "before", "after", "error", "hang", "cheaper", "sampled", "main", "onejar", "ownconn", "same", "off", "idle"]
+WITHOUT_PLATFORM = ("none", "same", "off", "hang")  # nothing arrives
 WARM_UP = [("mix", 130), ("many-statements", 10)]  # seconds per variant of the block, as fast as it answers
 SCENARIOS = [("mix", 200, 8, 10), ("many-statements", 20, 6, 10)]  # name, requests/s, windows per variant, seconds
 MIN_WARM_UP_REQUESTS = 20_000
 THIRD = sys.argv[2:] == ["none", "cheaper"]
 FOURTH = sys.argv[2:] == ["none", "onejar"]
-if THIRD or FOURTH:
+FIFTH = sys.argv[2:] == ["none", "ownconn"]
+STEPS = sys.argv[2:] == ["none", "same", "off", "idle", "ownconn"]
+if THIRD or FOURTH or FIFTH or STEPS:
     WARM_UP[0] = ("mix", 260)
-if FOURTH:
+if FOURTH or FIFTH or STEPS:
     del WARM_UP[1], SCENARIOS[1]
 
 
@@ -82,17 +86,20 @@ def report(files):
 
 
 def start(variant):
-    jar = {"none": "none", "before": "before", "main": "main", "cheaper": "cheaper", "sampled": "cheaper", "onejar": "onejar"}.get(variant, "after")
+    jar = {"none": "none", "before": "before", "main": "main", "cheaper": "cheaper", "sampled": "cheaper", "onejar": "onejar", "ownconn": "ownconn",
+           "same": "none", "off": "ownconn", "idle": "ownconn"}.get(variant, "after")
     jar = WORK / "jars" / f"petclinic-{jar}.jar"
     args = [JAVA, "-Xms512m", "-Xmx512m", "-jar", jar, "--spring.profiles.active=postgres",
             "--spring.sql.init.mode=never", f"--server.port={port(variant)}",
             "--spring.datasource.url=jdbc:postgresql://127.0.0.1:55451/petclinic",
             "--spring.datasource.username=eval", "--spring.datasource.password=eval"]
-    if variant != "none":
+    if variant not in ("none", "same", "off"):
         args += ["--qopt.enabled=true", "--qopt.token=overhead",
                  f"--qopt.collector-url=http://127.0.0.1:{sink_port(variant)}"]
     if variant == "sampled":
         args.append("--qopt.sample-rate=0.2")
+    if variant == "idle":
+        args.append("--qopt.sample-rate=0")
     log = WORK / f"petclinic-{variant}.log"
     app = spawn(APP_CORES, args, log)
     wait_http(f"http://127.0.0.1:{port(variant)}/vets.html", app)
@@ -105,7 +112,7 @@ def measure(apps, scenario, rate, windows, seconds, rnd):
     """Sends the load window by window; returns the figures of every variant."""
     time.sleep(6)  # one flush interval: events of the load before are sent
     for v in apps:
-        if v not in ("none", "hang"):
+        if v not in WITHOUT_PLATFORM:
             sink_stats(sink_port(v))
     before = {v: cpu(app.pid) for v, app in apps.items()}
     files = {v: [] for v in apps}
@@ -127,7 +134,7 @@ def measure(apps, scenario, rate, windows, seconds, rnd):
                {"meanMs": "mean", "p50Ms": "50th", "p95Ms": "95th", "p99Ms": "99th"}.items()},
             "cpuMsPerRequest": total * 1000 / n, "senderCpuMsPerRequest": sender * 1000 / n,
             "jitCpuMsPerRequest": jit * 1000 / n,
-            "sink": sink_stats(sink_port(v)) if v not in ("none", "hang") else None}
+            "sink": sink_stats(sink_port(v)) if v not in WITHOUT_PLATFORM else None}
     return figures
 
 
@@ -137,7 +144,7 @@ def run(block, variants, out):
     sinks, apps, result = [], {}, {}
     try:
         for v in variants:
-            if v != "none":
+            if v not in ("none", "same", "off"):
                 sinks.append(start_sink(v if v in ("error", "hang") else "ok", sink_port(v)))
             result[v] = {"block": block, "variant": v, "at": int(time.time())}
             apps[v], result[v]["startSeconds"] = start(v)
@@ -171,12 +178,12 @@ def run(block, variants, out):
 
 if __name__ == "__main__":
     named = sys.argv[2:]
-    out = "failures.jsonl" if {"error", "hang"} & set(named) else "http-third.jsonl" if THIRD else "http-fourth.jsonl" if FOURTH else "http-second.jsonl" if named else "http.jsonl"
+    out = "failures.jsonl" if {"error", "hang"} & set(named) else "http-third.jsonl" if THIRD else "http-fourth.jsonl" if FOURTH else "http-fifth.jsonl" if FIFTH else "http-steps.jsonl" if STEPS else "http-second.jsonl" if named else "http.jsonl"
     targets(VARIANTS)
     for block in range(1, int(sys.argv[1]) + 1):
         chosen = named or ["none", "after"] + ["before"] * (block % 3 == 1)
         if not any(r["block"] == block and r["variant"] in chosen for r in rows(out)):
-            if FOURTH:  # the visits that the load has added would make the pages longer from block to block
+            if FOURTH or FIFTH or STEPS:  # the visits that the load has added would make the pages longer from block to block
                 subprocess.run(["docker", "exec", "oh-pg", "psql", "-U", "eval", "-d", "petclinic", "-qc",
                                 "delete from visits where description = 'overhead'", "-c", "vacuum analyze visits"], check=True)
             run(block, chosen[:], out)

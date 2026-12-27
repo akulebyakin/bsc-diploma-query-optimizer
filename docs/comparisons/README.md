@@ -57,7 +57,7 @@ refused.
 | `{"type": "command", "command": ["./test.sh"]}` | a program on this machine; `QOPT_BASE_URL` is the address of the version |
 | `{"type": "http", "method": "GET", "path": "/orders"}` | one request; its response is compared |
 | `{"type": "message", "topic": "orders", "value": {}}` | one Kafka message |
-| `{"type": "schedule"}` | nothing: waits for the next run of the job; its interval must be longer than about 2 s |
+| `{"type": "schedule"}` | nothing: waits for the next run of the job; the database is replaced between two runs, so its interval should be 4 s or more |
 
 These places are filled in inside `application.environment`: `${database.url}`, `${database.host}`, `${database.name}`,
 `${database.user}`, `${database.password}`, `${services.url}`, `${kafka.servers}`, `${container.<name>}`. The usual Spring
@@ -70,7 +70,8 @@ Boot variables for the database and Kafka are set without it.
   build its own.
 
 ## Good to know
-- The ready address should use the database: it is called before each run until the connections are open again.
+- The ready address should use the database: it is called before each run until the connections are open again. It must
+  not answer while the application still does work at its start, because the database is replaced right after that.
 - A command comes from the document and runs with your rights. Run only documents you trust.
 - Without `--upload` nothing leaves your machine. With it the platform gets versions, times, names of fields and SQL
   without values; never a response or a row.

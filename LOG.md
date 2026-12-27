@@ -2467,6 +2467,51 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/{realtime,api,decisions,ux,backend}`.
 - Next: start PetClinic on the server, stop the random generator, measure the delay to the browser in production.
 
+## 2026-12-27 - coding role (nightly run after the version comparison)
+- Done: a comparison of a scheduled job no longer answers "Different result" because of ids: the sequences of the three
+  database copies get the same position before the first run. Test: the new sample version writes a report at its start.
+- CI: the dependency scan builds without the container tests; the web job and the JDK 17 job get 45 minutes.
+- Files: `qopt-compare`, `.github/workflows/ci.yml`, ADR 0093.
+- Next: check the next nightly run.
+
+## 2026-12-27 - coding role (collector overhead, fourth series)
+- Result, 30 blocks: p95 +2.7% [1.2; 4.2], requirement 15% and goal 5% met; CPU +4.5% [3.5; 5.6], goal 3% not met.
+- Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
+- Next: own wrapper for connections, cheaper sending, fewer stack walks; then measure again.
+
+## 2026-12-27 - coding role (own wrapper for connections)
+- Done: `CollectedConnection` instead of the reflection proxy of datasource-proxy; the call stack of a settled statement
+  is walked at most every 10 seconds. Profile of one pair of JVMs: the collector's code takes 1.0% of the CPU, before 2.1%.
+- Checked: same statements and places on PetClinic as before (55,880, N+1 found).
+- Files: `qopt-collector-core`, ADR 0094, protocol of the fifth series.
+- Next: fifth series, 30 blocks.
+
+## 2026-12-27 - coding role (collector overhead, fifth series)
+- Result, 30 blocks: p95 +3.5% [2.3; 4.6], requirement 15% and goal 5% met; CPU +4.2% [3.4; 5.0], goal 3% not met. The
+  own wrapper for connections halved the collector's code in the profile, the measured CPU hardly changed.
+- Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
+- Next: steps series, which part of the starter causes the rest.
+
+## 2026-12-27 - coding role (nightly run, second part)
+- Done: the output of a trigger command is read directly instead of through a file in the shared temporary directory;
+  `qopt-compare` added to the own modules of the licence check, two more spellings of MIT; two false Sonar findings about
+  unclosed containers accepted with their reason.
+- Checked: Sonar gate and licence report run locally, both pass. In the nightly run of 27 December the JDK 17 job took
+  24 minutes and the web job 21.
+- Files: `qopt-compare`, `pom.xml`, `config/license/own-modules.properties`.
+
+## 2026-12-27 - coding role (nightly run, third part)
+- Cause of the last red job: the test of a scheduled job ran it every 1.5 s, while replacing the database, connecting and
+  waiting can take longer on the CI runner; then every attempt meets another run. Reproduced with a slower reset.
+- Done: the test uses 4 s; the instruction asks for 4 s or more instead of 2.
+- Files: `qopt-compare` (test), `docs/comparisons/README.md`.
+
+## 2026-12-27 - coding role (collector overhead, steps series)
+- Result, 10 blocks: collecting costs about 1.7% of the CPU [0.0; 3.5]; the library, filter and interceptor no more than
+  starting the same application twice, which itself differed by 1.5% [0.2; 2.8]. The CPU goal of 3% stays "not met".
+- Files: `docs/experiments/collector-overhead/`.
+- Next: nothing planned; less CPU would mean collecting less.
+
 ## 2026-12-27 - coding role (new sections on the live site)
 - Fixed: a problem that belongs to no endpoint (eager association, duplicate index, Open Session in View) had an empty
   activity series, so "Problem queries" showed 0 beside 63 calls. Its query is now counted at every endpoint.

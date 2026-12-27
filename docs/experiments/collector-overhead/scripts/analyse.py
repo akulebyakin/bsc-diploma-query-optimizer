@@ -6,7 +6,7 @@ import statistics
 from common import RESULTS, rows
 
 # two-sided 95% quantile of Student's t by degrees of freedom
-T = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201}
+T = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 29: 2.045}
 STATEMENTS = {"mix": None, "many-statements": 51}
 
 
@@ -45,7 +45,7 @@ def check(data):
             if m["ok"] != m["requests"]:
                 problems.append(f"{name}: {m['requests'] - m['ok']} requests failed")
             sink = m["sink"]
-            if sink and r["variant"] in ("before", "after", "cheaper"):
+            if sink and r["variant"] in ("before", "after", "cheaper", "onejar", "ownconn"):
                 if sink["dropped"] or sink["requests"] != m["requests"]:
                     problems.append(f"{name}: {sink['requests']} of {m['requests']} requests arrived, "
                                     f"{sink['dropped']} events dropped")
@@ -87,6 +87,31 @@ def second_series(out, measures):
         added = paired(third, "cheaper", lambda r: r["many-statements"]["cpuMsPerRequest"])["diff"] * 1000 / 51
         out += ["", f"NFR1: p95 at most +5%: **{verdict(p95, 1.05)}**; CPU at most +3%: **{verdict(cpu, 1.03)}**"
                     f" (n = {cpu['n']}). Part B: {added:.0f} µs of CPU per statement.", ""]
+    for file, variant, title in (("http-fourth.jsonl", "onejar", "Fourth series: one library, 30 blocks, all requests"),
+                                 ("http-fifth.jsonl", "ownconn", "Fifth series: own wrapper for connections, 30 blocks, all requests")):
+        data = rows(file)
+        if not data:
+            continue
+        out += [f"## {title}", "", "| Measure | Without (median) | With (median) | Change |", "|---|---|---|---|"]
+        for label, key in measures:
+            def value(r, key=key):
+                return r["mix"][key]
+            out.append(f"| {label} | {median(data, 'none', value):.2f} | {median(data, variant, value):.2f}"
+                       f" | {percent(paired(data, variant, value))} |")
+        p95 = paired(data, variant, lambda r: r["mix"]["p95Ms"])
+        cpu = paired(data, variant, lambda r: r["mix"]["cpuMsPerRequest"])
+        out += ["", "| Limit | Verdict |", "|---|---|", f"| NFR1: p95 at most +15% | **{verdict(p95, 1.15)}** |",
+                f"| goal: p95 at most +5% | **{verdict(p95, 1.05)}** |",
+                f"| goal: CPU at most +3% | **{verdict(cpu, 1.03)}** |", "", f"n = {cpu['n']}", ""]
+    steps = rows("http-steps.jsonl")
+    if steps:
+        out += ["## Steps series: where the cost arises, 10 blocks", "",
+                "| Variant | CPU against without | p95 against without |", "|---|---|---|"]
+        for variant, name in (("same", "the same jar again"), ("off", "starter in the jar, switched off"),
+                              ("idle", "switched on, `qopt.sample-rate=0`"), ("ownconn", "all requests collected")):
+            cells = [percent(paired(steps, variant, lambda r, key=key: r["mix"][key])) for key in ("cpuMsPerRequest", "p95Ms")]
+            out.append(f"| {name} | {' | '.join(cells)} |")
+        out.append("")
     background = rows("background-second.jsonl")
     if background:
         out += ["Background work, everything collected:", "", "| Kind | CPU without, µs | CPU with, µs | CPU added, µs |"
@@ -173,11 +198,13 @@ def main():
                        f"{r['errorsInLog']} | {r['qoptWarnings']} |")
         out.append("")
     second_series(out, measures)
-    problems = check(http + rows("http-second.jsonl") + rows("http-third.jsonl"))
+    problems = check(http + rows("http-second.jsonl") + rows("http-third.jsonl") + rows("http-fourth.jsonl")
+                     + rows("http-fifth.jsonl") + rows("http-steps.jsonl"))
     passed = "A and B: every request succeeded, every event arrived, none was dropped"
     out += ["## Checks", "", *(f"- {p}" for p in problems or [passed])]
     (RESULTS / "summary.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
 
 
-main()
+if __name__ == "__main__":
+    main()

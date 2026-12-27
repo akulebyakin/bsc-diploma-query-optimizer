@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.compare;
 
 import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.exception.DockerException;
 import com.github.dockerjava.api.model.ContainerNetwork;
 import com.github.dockerjava.api.model.HostConfig;
 import io.github.akulebyakin.qopt.replay.snapshot.ContainerSettings;
@@ -103,10 +104,20 @@ final class TestBed implements AutoCloseable {
             startApplication(v);
             // a pause in the middle of sending would lose the events of a later run
             Thread.sleep(HostServer.QUIET.toMillis());
-            // the copy as this version has migrated it is what every run starts from
             pause(v);
+        }
+        alignSequences();
+        for (Version v : Version.values()) {
+            // the copy as this version has migrated it is what every run starts from
             database.freezeVariant(v.id(), template(v));
             database.recreateVariant(v.id(), template(v));
+        }
+    }
+
+    private void alignSequences() throws SQLException {
+        try (Connection before = connect(Version.BEFORE); Connection control = connect(Version.CONTROL);
+                Connection after = connect(Version.AFTER)) {
+            Sequences.align(List.of(before, control, after));
         }
     }
 
@@ -235,7 +246,16 @@ final class TestBed implements AutoCloseable {
 
     void pause(Version v) {
         if (paused.add(v)) {
-            docker.pauseContainerCmd(applications.get(v).getContainerId()).exec();
+            try {
+                docker.pauseContainerCmd(applications.get(v).getContainerId()).exec();
+            } catch (DockerException e) {
+                // 409 for a container that has stopped, 500 for one that is just stopping
+                if (applications.get(v).isRunning()) {
+                    throw e;
+                }
+                throw new IllegalStateException(v.id() + " stopped by itself; end of its log:\n"
+                        + tail(applications.get(v).getLogs()), e);
+            }
         }
     }
 

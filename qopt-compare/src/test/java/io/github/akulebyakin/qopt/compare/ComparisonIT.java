@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.compare;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -74,8 +75,9 @@ class ComparisonIT {
 
     @Test
     void comparesAScheduledJob() throws Exception {
+        // replacing the database and connecting again has to fit between two runs, also on a loaded machine (over 1 s)
         ComparisonReport report = compare("JOIN", "N_PLUS_ONE", "{\"type\":\"schedule\"}", "JOB Jobs.nightlyReport", 10,
-                ",\"SAMPLE_JOBDELAY\":\"1500\"", "");
+                ",\"SAMPLE_JOBDELAY\":\"4000\"", "");
 
         assertThat(report.outcome()).isEqualTo(Outcome.SLOWER);
         assertThat(report.result()).isEqualTo(new ResultDifference(java.util.Set.of(), java.util.Set.of()));
@@ -89,6 +91,14 @@ class ComparisonIT {
 
         assertThat(report.outcome()).isEqualTo(Outcome.SLOWER);
         assertThat(report.result()).isEqualTo(new ResultDifference(java.util.Set.of(), java.util.Set.of()));
+    }
+
+    @Test
+    void saysThatAnApplicationStoppedByItself() {
+        assertThatThrownBy(() -> compare("JOIN", "JOIN",
+                "{\"type\":\"http\",\"method\":\"POST\",\"path\":\"/stop\"}", "POST /stop", 10, "", ""))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("stopped by itself; end of its log:");
     }
 
     @Test

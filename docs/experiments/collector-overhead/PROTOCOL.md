@@ -81,3 +81,26 @@ Fixed on 2026-12-27 before its runs. Same load, warm-up and rule for "met" as in
 | Expected width | about +-2.4 points for p95, +-1.6 for CPU (spread of the third series) |
 | Data | the visits added by the load are deleted before every block, so that the pages stay equally long over 30 blocks |
 | Judged | requirement p95 <= 15%; goals p95 <= 5% and CPU <= 3% |
+
+Change on 2026-12-27: after block 12 the cloud machine restarted, on another processor (2.10 instead of 2.80 GHz). Block
+13 had not finished and started again; both variants of a block always ran on the same machine.
+
+## Fifth series
+Fixed on 2026-12-27 before its runs, after the result of the fourth. Same method as the fourth series.
+
+| Item | Value |
+|---|---|
+| Why | the goal for CPU was missed; connections got their own wrapper and settled places are checked every 10 s (ADR 0094) |
+| Variants | without; all requests (default) |
+| Runs | 30 new blocks, evaluated once, after the last one; blocks of the fourth series are not added |
+| Judged | requirement p95 <= 15%; goals p95 <= 5% and CPU <= 3% |
+
+## Steps series
+Fixed on 2026-12-27 before its runs. Exploratory: it looks for the cause of the cost, it does not judge NFR1.
+
+| Item | Value |
+|---|---|
+| Why | the CPU stayed at +4.2% after the collector's own code was halved; a profile shows only about 1.6% in that code and in sending |
+| Variants, side by side | without; the same jar a second time (`same`: must show no difference); starter in the jar, switched off (`off`); switched on, `qopt.sample-rate=0` (`idle`); all requests (`ownconn`) |
+| Runs | part A, 10 blocks, evaluated once, after the last one |
+| Read as | cost of the library in the jar, of filter and interceptor, of collecting |
