@@ -41,8 +41,9 @@ export function workOf(endpoint: string): { name: string; kind: string } {
     : { name: endpoint, kind: 'Request' };
 }
 
-const factor = (value: number) => `${value.toFixed(value < 10 ? 1 : 0)}×`;
 const times = (value: number) => value.toFixed(value < 10 ? 2 : value < 100 ? 1 : 0);
+// as precise as its range: "1.1×" next to "1.11 to 1.18" reads as a value outside of it
+const factor = (value: number) => `${times(value)}×`;
 const range = (from: number, to: number) => `${times(from)} to ${times(to)}`;
 
 /** Verdict of one work in words. Slower and faster both read as "how many times", never as a ratio under one. */

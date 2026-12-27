@@ -72,13 +72,11 @@
     min-width: 0;
   }
 
-  /* On the narrowest phones a long type chip pushes the title to its own line rather than squeezing it. */
+  /* A long title wraps: two findings of one table often differ only in its last words. On the narrowest phones a long
+     type chip pushes the title to its own line rather than squeezing it. */
   .titleLine a {
     flex: 1 1 8rem;
     min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
   .phoneHidden {

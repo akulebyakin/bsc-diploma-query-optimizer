@@ -2450,3 +2450,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Result: a lookup of a missing file costs PetClinic +0.3% instead of +5.0%; statements and places unchanged.
 - Files: `pom.xml`, both starters, `qopt-temporal`, `qopt-collector-core`, `docs/experiments/collector-overhead/PROTOCOL.md`.
 - Next: fourth series of the overhead measurement, 30 blocks.
+
+## 2026-12-27 - coding role (walk through the sections of releases 0.10.0 and 0.11.0)
+- Done: every new section used by hand on the full local stack, desktop and phone: catalogue, problem card, Live, upload
+  of a database copy (wrong file, lost connection, resume), Fix plan up to "Works live", Versions. All work.
+- Fixed: a new user's project list marked every menu section as open; on phones long problem titles were cut without a
+  sign and the "i" hung below the page title; Versions showed "1.1×" beside a range of 1.11 to 1.18.
+- Files: `qopt-web/src/{widgets,shared/ui,pages/versions}`, reference images.
