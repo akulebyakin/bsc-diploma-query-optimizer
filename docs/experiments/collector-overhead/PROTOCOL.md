@@ -84,3 +84,13 @@ Fixed on 2026-12-27 before its runs. Same load, warm-up and rule for "met" as in
 
 Change on 2026-12-27: after block 12 the cloud machine restarted, on another processor (2.10 instead of 2.80 GHz). Block
 13 had not finished and started again; both variants of a block always ran on the same machine.
+
+## Fifth series
+Fixed on 2026-12-27 before its runs, after the result of the fourth. Same method as the fourth series.
+
+| Item | Value |
+|---|---|
+| Why | the goal for CPU was missed; connections got their own wrapper and settled places are checked every 10 s (ADR 0094) |
+| Variants | without; all requests (default) |
+| Runs | 30 new blocks, evaluated once, after the last one; blocks of the fourth series are not added |
+| Judged | requirement p95 <= 15%; goals p95 <= 5% and CPU <= 3% |

@@ -2,7 +2,9 @@ package io.github.akulebyakin.qopt.collector;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.sql.DataSource;
+import net.ttddyy.dsproxy.proxy.ProxyConfig;
 import net.ttddyy.dsproxy.support.ProxyDataSource;
 
 /**
@@ -11,23 +13,31 @@ import net.ttddyy.dsproxy.support.ProxyDataSource;
  */
 final class CollectedDataSource extends ProxyDataSource {
 
-    CollectedDataSource(DataSource dataSource) {
+    /** Numbers the connections of all data sources, so that two of them never share a number. */
+    private static final AtomicLong CONNECTIONS = new AtomicLong();
+
+    private final StatementListener listener;
+
+    CollectedDataSource(DataSource dataSource, ProxyConfig proxyConfig, StatementListener listener) {
         super(dataSource);
+        this.listener = listener;
+        setProxyConfig(proxyConfig);
     }
 
     @Override
     public Connection getConnection() throws SQLException {
-        return notSampled() ? getDataSource().getConnection() : super.getConnection();
+        return collected(getDataSource().getConnection());
     }
 
     @Override
     public Connection getConnection(String username, String password) throws SQLException {
-        return notSampled() ? getDataSource().getConnection(username, password)
-                : super.getConnection(username, password);
+        return collected(getDataSource().getConnection(username, password));
     }
 
-    private static boolean notSampled() {
+    private Connection collected(Connection connection) {
         RequestContext.Info run = RequestContext.current();
-        return run != null && !run.sampled;
+        return connection == null || run != null && !run.sampled ? connection
+                : new CollectedConnection(connection, Long.toString(CONNECTIONS.incrementAndGet()), getProxyConfig(),
+                        listener);
     }
 }

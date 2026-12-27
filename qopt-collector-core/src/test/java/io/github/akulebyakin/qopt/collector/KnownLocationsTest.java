@@ -33,6 +33,7 @@ class KnownLocationsTest {
 
     @Test
     void walksTheStackRarelyOnceThePlaceIsKnown() {
+        step = KnownLocations.LONG_PAUSE_NANOS;
         execute(KnownLocations.LEARNED, FIRST);
         assertThat(walks).isEqualTo(KnownLocations.LEARNED);
 
@@ -51,6 +52,18 @@ class KnownLocationsTest {
 
         // about 6,250 of the executions ask the clock, which moves on by a millisecond each time
         assertThat(walks - KnownLocations.LEARNED).isBetween(4, 8);
+    }
+
+    @Test
+    void walksOnceInTenSecondsWhenThePlaceIsSettled() {
+        execute(5_000, FIRST);
+        assertThat(walks).isGreaterThan(KnownLocations.LEARNED + KnownLocations.SETTLED);
+        walks = 0;
+        step = KnownLocations.LONG_PAUSE_NANOS / 1_000;
+
+        execute(100_000, FIRST);
+
+        assertThat(walks).isBetween(4, 8);
     }
 
     @Test
