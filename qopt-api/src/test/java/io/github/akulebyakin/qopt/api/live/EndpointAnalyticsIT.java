@@ -53,6 +53,9 @@ class EndpointAnalyticsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.measuredRequests").value(22))
                 .andExpect(jsonPath("$.meanResponseMs").value(closeTo(2106 / 22.0, 0.001)))
                 .andExpect(jsonPath("$.series[*].requests").value(contains(20, 2)))
+                // the same definition as per endpoint, for each step
+                .andExpect(jsonPath("$.series[0].p95ResponseMs").value(closeTo(190, 5)))
+                .andExpect(jsonPath("$.series[1].p95ResponseMs").value(3.0))
                 .andExpect(jsonPath("$.endpoints[*].name").value(contains("GET /owners", "GET /oups")))
                 .andExpect(jsonPath("$.endpoints[0].meanResponseMs").value(105.0))
                 .andExpect(jsonPath("$.endpoints[0].meanDatabaseMs").value(26.25))
@@ -144,6 +147,8 @@ class EndpointAnalyticsIT extends AbstractApiIT {
         long vets = fixtures.admin().queryForObject(
                 "INSERT INTO endpoint (project_id, name) VALUES (?, 'GET /vets') RETURNING id", Long.class, project);
         requests(vets, "APPLICATION", "3 hours", 2, "NULL", "400000000", 2);
+        analytics("?endpoint=GET /vets").andExpect(jsonPath("$.series").value(hasSize(1)))
+                .andExpect(jsonPath("$.series[0].p95ResponseMs").doesNotExist());
         analytics("")
                 .andExpect(jsonPath("$.endpoints[0].name").value("GET /vets"))
                 .andExpect(jsonPath("$.endpoints[0].measuredRequests").value(0))

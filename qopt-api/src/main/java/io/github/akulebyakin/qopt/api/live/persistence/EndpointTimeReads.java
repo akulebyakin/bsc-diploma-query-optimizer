@@ -51,15 +51,15 @@ public class EndpointTimeReads {
              ORDER BY en.name, t.bucket
             """;
 
-    private static final String BY_TIME = "SELECT x.step, t.bucket = -1 AS unmeasured, " + SUMS + """
+    private static final String BY_TIME = "SELECT x.step, t.bucket, " + SUMS + """
               FROM (:rows) t
               JOIN endpoint en ON en.id = t.endpoint_id
              CROSS JOIN LATERAL (SELECT least(CAST(floor(extract(epoch FROM t.at - :from) / :stepSeconds) AS integer),
                                               :steps - 1) AS step) x
              WHERE (CAST(:endpoint AS varchar) IS NULL OR en.name = :endpoint)
                AND (CAST(:kind AS varchar) IS NULL OR en.kind = :kind)
-             GROUP BY x.step, t.bucket = -1
-             ORDER BY x.step
+             GROUP BY x.step, t.bucket
+             ORDER BY x.step, t.bucket
             """;
 
     /** Database time per run of the last day against the week before, and whether the endpoint is new (ADR 0086). */
@@ -99,11 +99,14 @@ public class EndpointTimeReads {
                 (rs, row) -> new EndpointBucket(rs.getString("name"), rs.getInt("bucket"), sums(rs)));
     }
 
-    /** Totals per step of {@code stepSeconds} from the start of the range on; steps without requests are left out. */
+    /**
+     * Totals per step of {@code stepSeconds} from the start of the range on and duration bucket, in this order; steps
+     * without requests are left out.
+     */
     public List<StepSums> byTime(Range range, long stepSeconds, int steps) {
         return jdbc.query(sql(BY_TIME, range),
                 parameters(range).addValue("stepSeconds", stepSeconds).addValue("steps", steps),
-                (rs, row) -> new StepSums(rs.getInt("step"), !rs.getBoolean("unmeasured"), sums(rs)));
+                (rs, row) -> new StepSums(rs.getInt("step"), rs.getInt("bucket"), sums(rs)));
     }
 
     /** The last {@code day} and the time from {@code week} to it, per endpoint that ran since {@code week}. */
@@ -156,7 +159,7 @@ public class EndpointTimeReads {
     public record EndpointBucket(String endpoint, int bucket, Sums sums) {
     }
 
-    /** Requests in one step of the series, measured and not measured ones apart. */
-    public record StepSums(int step, boolean measured, Sums sums) {
+    /** Requests in one step of the series and one duration bucket; bucket -1 = not measured. */
+    public record StepSums(int step, int bucket, Sums sums) {
     }
 }

@@ -1,7 +1,6 @@
 # ADR 0047: Live ingest telemetry over Server-Sent Events, with Redis as window and fan-out
 
-- Status: proposed (coding role, for the EHU criterion "Real-time analytics"; the owner reviews it with the pull
-  request)
+- Status: accepted (2026-12-27: in production since 2026-12-08, two replicas checked, amendment below)
 - Date: 2026-12-03
 - Amends ADR 0018 (a second consumer group on `qopt.ingest.batch-received`) and ADR 0022 (one more use of Redis).
 
@@ -91,3 +90,13 @@ first (the definitions of `mv_endpoint_daily_stats`).
   few seconds or moved to bucketed histograms.
 - **Payload:** endpoint names (route templates) are now on the wire besides counts and times; still no SQL text,
   parameters or keys.
+
+## Amendment 2026-12-27: two replicas and load
+Checked with two replicas of `qopt-api`, 350 statements per second, 20 streams and 1,000,000 stored statements
+(`docs/realtime/README.md`, section 5): median 39 ms, no event lost, also when one replica is stopped and started. Three
+changes came out of it:
+
+- **Totals:** the sum of `ingest_batch.statement_count` instead of a count over `statement_event`, which took longer with
+  every statement ever stored. Coalescing of events is not needed at this load.
+- **Shutdown:** a stopping replica ends its streams before the graceful shutdown starts, which would wait for them.
+- **Client:** a stream without a first event for 5 s, or without any for 35 s, is opened again.

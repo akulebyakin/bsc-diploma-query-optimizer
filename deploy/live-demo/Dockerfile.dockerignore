@@ -1,0 +1,10 @@
+# replaces the .dockerignore of the root for this Dockerfile
+*
+!pom.xml
+!config
+!qopt-*
+!bench/petclinic/scale-data.sql
+!deploy/live-demo/visitors.py
+qopt-web
+**/target
+**/node_modules

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.11.0
+  version: 0.12.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -3329,6 +3329,9 @@ components:
         meanResponseMs:
           type: [number, 'null']
           description: 'Mean response time; null when none was measured'
+        p95ResponseMs:
+          type: [number, 'null']
+          description: '95th percentile of the response time; null when none was measured'
         meanDatabaseMs:
           type: number
           description: 'Mean time of a request in the database'

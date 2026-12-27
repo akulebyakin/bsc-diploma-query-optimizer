@@ -9,13 +9,15 @@ shows the current request rate and the new response times per endpoint (mean and
 connection state under its name. The Live page changes about every 10 seconds. The batches of this
 project are synthetic ([section 7](#7-live-demonstration-in-production)).
 
-| Status on 2026-12-08 | |
+| Status on 2026-12-27 | |
 |---|---|
-| Code | on `main` (pull requests 262 and 276), deployed at `https://qopt.kulebiakin.com` |
+| Code | on `main`, deployed at `https://qopt.kulebiakin.com` |
 | Checked in production | signed in: stream `200`, card and table change without a reload (section 7); without a sign-in: `401` |
-| Latency | local stack: median 26 ms, p95 40 ms, n = 250 ([section 5](#5-latency)). Production: server side only, 14 events |
-| Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), status **proposed**; page and response times: [ADR 0076](../decisions/0076-response-times-per-endpoint-on-the-live-page.md) |
-| Not done | delay to the browser in production; two `qopt-api` replicas; a monitored application with real statements in production |
+| Change over time | Live page: average response, its database share and **p95** per step of the chosen period; all endpoints or one |
+| Latency | local stack: median 25 ms, p95 69 ms; under load median 39 ms ([section 5](#5-latency)). Production: server side only, 14 events |
+| Two `qopt-api` replicas | measured under load and with a restart of one: no event lost ([section 5](#5-latency)) |
+| Decision record | [ADR 0047](../decisions/0047-live-ingest-telemetry-over-server-sent-events.md), accepted; page and response times: [ADR 0076](../decisions/0076-response-times-per-endpoint-on-the-live-page.md) |
+| Not done yet | delay to the browser in production; a monitored application with real statements in production ([prepared](#7-live-demonstration-in-production)) |
 
 ## 1. Criterion map: where and how to verify
 `live/` is `qopt-api/src/main/java/io/github/akulebyakin/qopt/api/live/`; the tests `LiveIngestApiIT` and
@@ -36,17 +38,19 @@ project are synthetic ([section 7](#7-live-demonstration-in-production)).
 | Layers, technology choice, scaling, security | section 4; ADR 0047 compares the options | read |
 | Windowed aggregates | `LiveWindow` (Redis sorted set, 1 and 5 min) | `LiveWindowTest`; rows "Last minute", "Last 5 minutes" |
 | Execution time and p95 per endpoint | `LiveIngestReads.endpointLatency`, `LiveIngest.slowestEndpoints` (statement time); `EndpointAnalyticsService` (response time, Live page) | `LiveIngestApiIT.theSnapshotRanksEndpointsByTheP95OfTheirStatementTime` (1 to 20 ms: mean 10.5, p95 19.05); `EndpointAnalyticsIT` |
-| Low latency, several clients | `LiveFanOut` (Redis publish/subscribe) | `scripts/testing/realtime/measure.sh`, 5 parallel streams (section 5). Two replicas: **not tested** |
-| Fault tolerance: reconnect, errors | `useLiveIngest`: backoff 1 s to 30 s with jitter, fallback poll every 5 s | section 6, step 5; `live.test.ts` |
+| Change over time | `EndpointAnalyticsService.series`, `pages/live/ResponseChart` | Live page; `EndpointAnalyticsIT` |
+| Low latency, several clients, two replicas | `LiveFanOut` (Redis publish/subscribe) | `scripts/testing/realtime/measure.sh`, 20 parallel streams, `--scale qopt-api=2` (section 5) |
+| Fault tolerance: reconnect, errors | `useLiveIngest`: backoff 1 s to 30 s with jitter, a silent stream counts as lost, fallback poll every 5 s; `LiveStreams.close`: a stopping replica ends its streams | section 6, step 5; `live.test.ts`, `LiveStreamsTest`; restart under load (section 5) |
 | Authentication and authorization | `@Allowed(VIEW)` on both operations, `SecurityConfig` | `LiveIngestApiIT.theStreamNeedsASignIn`, `anUnknownProjectHasNoStream`, `ProjectAndUserRoleMatrixIT` |
 | Masking of sensitive data | collector `SqlNormalizer`; the payload has counts, times and route templates only | `LiveIngestApiIT.aStoredBatchReachesTheOpenStream` checks the stream body |
 | Proxy does not buffer | Traefik router `qopt-api-live` with `flushinterval: -1` | the first `snapshot` arrives at once |
-| Latency measured | `scripts/testing/realtime/`, `results/2026-12-03T162437Z/` | section 5 |
+| Latency measured | `scripts/testing/realtime/`, [`results/`](results/) | section 5 |
 
 ## 2. What is live and what is not
 **Live**, per project, on the Live page:
 - requests per second over the last minute and the time of the last batch;
-- response times per endpoint for 5 minutes to all time, read again at most every 5 s when batches arrive (ADR 0076).
+- response times per endpoint for 5 minutes to all time, read again at most every 5 s when batches arrive (ADR 0076);
+- the chart: average, database share and p95 of the response time in 24 steps of the period.
 
 **In the live payload** (`LiveIngest`) as well:
 - cumulative statements, batches and endpoints; time of the last batch;
@@ -91,7 +95,7 @@ flowchart LR
 - **Trigger:** every batch that `qopt-ingest` accepts (HTTP 202) and commits; the event is published after the
   commit (ADR 0018).
 - **Kafka event:** `IngestBatchReceived {eventId, schemaVersion, occurredAt, projectId, batchId}`, key = project ID.
-- **Live payload** (`LiveIngest`, contract 0.10.0): body of `GET /api/v1/projects/{id}/live` and `data` of every
+- **Live payload** (`LiveIngest`, contract 0.12.0): body of `GET /api/v1/projects/{id}/live` and `data` of every
   stream event. Illustrative values:
 
 ```json
@@ -119,7 +123,7 @@ flowchart LR
 | Serving | `qopt-api` `live/web`; Redis publish/subscribe | SSE: one direction is enough, the session cookie works as for REST, the browser reconnects. Pub/sub so that any replica serves any stream |
 | Presentation | `qopt-web` `useLiveIngest`, `useEndpointAnalytics`, `LivePage` | `EventSource`; backoff and fallback poll while the stream is down |
 
-**Scaling** (design; one replica was run). Kafka keeps the order per project; one consumer per partition is active
+**Scaling** (run with two replicas, section 5). Kafka keeps the order per project; one consumer per partition is active
 in the group `qopt-api-live`. Every replica subscribes to the Redis channel, so a snapshot published once reaches
 the streams on all replicas. A stream holds no thread.
 
@@ -131,7 +135,8 @@ the streams on all replicas. A stream holds no thread.
 
 | Limitation | |
 |---|---|
-| Cost | every event and 15 s refresh repeats the reads (not cached); **not measured** under load |
+| Cost | every event and 15 s refresh repeats the reads (not cached). The time per endpoint grows with the statements of the last 5 minutes |
+| Throughput | the topic has one partition, so one replica computes the snapshots; the second one serves its streams and takes over |
 | Streams | no limit per user |
 | Failed event | logged, not retried; the next `snapshot` (≤ 15 s) corrects a missed `batch` |
 
@@ -139,20 +144,41 @@ the streams on all replicas. A stream holds no thread.
 **Target:** 1 to 5 s from an accepted batch to the browser. The collector already holds statements for up to 5 s, so
 a shorter platform delay does not change what the user sees.
 
-**Method** (`scripts/testing/realtime/measure.sh`): local Docker Compose stack, 5 SSE streams on one project, 50
-real batches of 7 statements, one per second. Measured: the time from the `202` of the ingest service to the
-`batch` event of that batch, on one clock. Browser rendering is not included.
+**Method** (`scripts/testing/realtime/measure.sh`): local Docker Compose stack, real batches over HTTP, several SSE
+streams on one project. Measured: the time from the `202` of the ingest service to the first `batch` event that includes
+the batch, on one clock. Browser rendering is not included.
+
+**One batch of 7 statements per second**
 
 | Run | Result |
 |---|---|
-| Local, 2026-12-03, commit `faddd1b`, cloud Linux VM with 4 vCPU (`results/2026-12-03T162437Z/`) | **n = 250, median 26.2 ms, p95 39.7 ms**, max 45.0 ms; no event missing |
-| Same run, ingest POST round trip, for scale | n = 50, median 25.4 ms, p95 36.3 ms |
+| 2026-12-03, one replica, 5 streams | n = 250, median 26.2 ms, p95 39.7 ms, max 45.0 ms; none missing |
+| 2026-12-27, **two replicas**, 6 streams, 3 on each | n = 300, median **25.5 ms**, p95 **68.7 ms**, max 137.3 ms; none missing |
 | Production, 2026-12-08, server side only (committed batch → published to Redis) | 14 events: the first two after the start of `qopt-api` 0.67 s together, the other 12 on average 48 ms |
 
-**Limits.** The local run predates the query per endpoint and was not repeated. One machine, one project, client
-and server on localhost. The production figure has too few events for a percentile and covers a project with under
-100 statements. **Not measured:** the delay to the browser through the production TLS route, more than one replica,
-many projects, high batch rates.
+**Load** (2026-12-27): 10 batches = 350 statements per second, 20 streams, a project with 1,000,000 stored statements.
+
+| Run ([`results/2026-12-27-load/`](results/2026-12-27-load/)) | n | median | p95 | max | missing |
+|---|---|---|---|---|---|
+| One replica, before the fix | 9,000 | 306 ms | 1,019 ms | 1,273 ms | 0 |
+| **One replica** | 9,000 | **39 ms** | **64 ms** | 170 ms | 0 |
+| **Two replicas** | 9,000 | **39 ms** | **85 ms** | 134 ms | 0 |
+| Two replicas, one stopped for 20 s and started again, before the fix | 12,000 | 48 ms | 25.3 s | 31.3 s | 0 |
+| **Two replicas, one stopped for 20 s and started again** | 12,000 | **56 ms** | **1.7 s** | 8.2 s | 0 |
+
+| Found by these runs | Fixed |
+|---|---|
+| Every event counted all statements the project had ever sent | the sum of the batch sizes is read instead |
+| A stopping replica held its streams open and silent for 30 s | it ends them at once (`LiveStreams.close`) |
+| A stream opened to a replica that was just gone waited 30 s for the proxy | the page gives up after 5 s without a first event, 35 s without any later one, and tries again |
+
+In the last run the stopped replica was also the one that computes the snapshots: the other one took over within 2.8 s,
+the longest delay of 15 streams. The other 5 were opened again at the wrong moment and waited 8.2 s. In the run before the
+fix the stopped replica only served streams.
+
+**Limits.** One machine with 4 vCPU for the platform, the sender and the clients; one project; bursts of 45 to 60 s.
+**Not measured:** the delay to the browser through the production TLS route
+([`browser-delay.js`](../../scripts/testing/realtime/browser-delay.js) is ready), many projects.
 
 ## 6. How to reproduce
 Local stack; needs JDK 25, Docker and Node.js 20.19+ (`docs/run-locally.md`). About 5 minutes.
@@ -170,7 +196,12 @@ curl -sS -X POST http://localhost:8088/api/v1/ingest/batches -H "Authorization: 
    `docker compose start qopt-api`: the message goes away by itself.
 6. Raw stream with a script token (ADR 0037):
    `curl -N -H "Authorization: Bearer $TOKEN" http://localhost:8088/api/v1/projects/$PROJECT_ID/live/stream`
-7. Measurement: `scripts/testing/realtime/measure.sh` (writes a new folder under `results/`).
+7. Measurement: `scripts/testing/realtime/measure.sh` (writes a new folder under `results/`). Two replicas under load:
+
+```bash
+docker compose up -d --scale qopt-api=2
+HISTORY=1000000 RATE=10 REQUESTS_PER_BATCH=5 CLIENTS=20 DURATION_S=60 RESTART_ONE=1 scripts/testing/realtime/measure.sh
+```
 
 Screenshots of steps 2 to 5, local stack, 2026-12-03, with the Live ingest card that the Live page replaced:
 
@@ -189,7 +220,11 @@ since 2026-12-08.
 |---|---|
 | Data | [`scripts/demo/live-traffic.py`](../../scripts/demo/live-traffic.py): one batch every 10 s, 2-4 PetClinic-shaped requests; **every duration is random**, nothing is executed or measured |
 | Shows | the section 3 path in production: TLS ingest, Kafka, listener, Redis, stream, card |
-| Runs | one container outside the Coolify resource (`deployment.md` 11.9); to be stopped after the review |
+| Runs | one container outside the Coolify resource (`deployment.md` 11.9); to be stopped when the real application runs |
+
+**Prepared 2026-12-27: a real application.** [`deploy/live-demo/`](../../deploy/live-demo/compose.yml) runs Spring PetClinic with
+the collector on its own PostgreSQL. A small client opens its pages; the application executes the SQL, the collector
+measures it. Nothing in it is invented and no problem is planted.
 
 **Checked 2026-12-08** (demo account): snapshot and stream `200`; without reload, within 26 s the card went from 12
 statements / 3 batches to 23 / 6; `GET /owners` mean/p95 11.7/26.7 → 9.2/23.4 ms; an idle project shows "Live" and

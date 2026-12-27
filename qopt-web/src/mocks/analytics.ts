@@ -210,6 +210,7 @@ export function analyticsOf(
   const mean = (value: (e: EndpointTimes) => number) =>
     endpoints.reduce((sum, e) => sum + value(e) * e.requests, 0) / (requests || 1);
   const database = mean((e) => e.meanDatabaseMs);
+  const p95 = mean((e) => e.p95ResponseMs ?? 0);
   const application = mean((e) => (e.meanResponseMs ?? e.meanDatabaseMs) - e.meanDatabaseMs);
   const known = requests > 0;
   return {
@@ -226,6 +227,7 @@ export function analyticsOf(
           startAt: new Date(from + i * stepSeconds * 1000).toISOString(),
           requests: Math.max(1, Math.round(requests / SHAPE.length)),
           meanResponseMs: measuredRequests > 0 ? round(database * s + application) : null,
+          p95ResponseMs: measuredRequests > 0 ? round(p95 * s) : null,
           meanDatabaseMs: round(database * s),
         }))
       : [],

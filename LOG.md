@@ -2429,3 +2429,40 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-{protocol,migrate,ingest,api,compare,web}`, `docs/{api,comparisons,database,ux}`.
 - Next: deploy the platform before the new command line is used with `--upload`; try it on a real application.
 - Open questions: whether the platform itself may ever start comparisons (today it cannot).
+
+## 2026-12-26 - coding role (effect of the collector on the application, NFR1)
+- Done: measured PetClinic and background work with and without the collector, before and after the speed-up of PR 407,
+  and with a failing platform.
+- Result: p95 +15% (limit 5%), CPU +18% (limit 3%): **NFR1 not met**; before the speed-up +35% and +31%. No request
+  failed; with a working platform no event was lost.
+- Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
+- Next: sampling of HTTP requests as a property (US1.3), then measure again.
+
+## 2026-12-26 - coding role (cheaper collection, sampling of HTTP requests)
+- Done: ADR 0094: the place in the code is remembered, lighter JDBC proxies, `qopt.sample-rate`; NFR1 measured again.
+- Result: all requests collected: p95 +5.6% (was +15%), CPU +4.7% (was +18%); the intervals contain the limits, so NFR1
+  is undecided. Sampling showed no gain on ordinary pages: part of the cost comes from four more libraries in the jar.
+- Files: `qopt-collector-core`, both starters, `docs/experiments/collector-overhead/`.
+- Next: one library instead of four; measure sampling again.
+
+## 2026-12-27 - coding role (one library per starter)
+- Done: ADR 0095: the starters contain core, protocol and datasource-proxy; cheaper key and connection check in the core.
+- Result: a lookup of a missing file costs PetClinic +0.3% instead of +5.0%; statements and places unchanged.
+- Files: `pom.xml`, both starters, `qopt-temporal`, `qopt-collector-core`, `docs/experiments/collector-overhead/PROTOCOL.md`.
+- Next: fourth series of the overhead measurement, 30 blocks.
+
+## 2026-12-27 - coding role (walk through the sections of releases 0.10.0 and 0.11.0)
+- Done: every new section used by hand on the full local stack, desktop and phone: catalogue, problem card, Live, upload
+  of a database copy (wrong file, lost connection, resume), Fix plan up to "Works live", Versions. All work.
+- Fixed: a new user's project list marked every menu section as open; on phones long problem titles were cut without a
+  sign and the "i" hung below the page title; Versions showed "1.1×" beside a range of 1.11 to 1.18.
+- Files: `qopt-web/src/{widgets,shared/ui,pages/versions}`, reference images.
+
+## 2026-12-27 - coding role (review of the criterion Real-time analytics)
+- Done: p95 per step in the chart of the Live page (API 0.12.0); two replicas of `qopt-api` measured under load and with a
+  restart of one, ADR 0047 accepted; PetClinic with the collector prepared for the public platform (`deploy/live-demo/`).
+- Result: 350 statements per second, 1,000,000 stored: median 306 ms before, 39 ms after the fix of the totals; no event
+  lost. A stopping replica held its streams silent for 30 s: fixed in `LiveStreams` and in the page.
+- Files: `qopt-api/.../live`, `qopt-web/src/{pages/live,entities/project}`, `scripts/testing/realtime/`,
+  `docs/{realtime,api,decisions,ux,backend}`.
+- Next: start PetClinic on the server, stop the random generator, measure the delay to the browser in production.

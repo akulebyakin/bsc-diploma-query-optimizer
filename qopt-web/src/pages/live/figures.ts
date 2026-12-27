@@ -98,6 +98,8 @@ export interface ChartPoint {
   x: number;
   point: EndpointAnalyticsPoint;
   means: Means;
+  /** 95 percent of the requests of the step were faster; null when none was measured. */
+  p95: number | null;
 }
 
 /** Points of the series on the time axis; steps without requests are bridged by the line. */
@@ -112,6 +114,7 @@ export function chartPoints(
       x: steps === 1 ? 0 : Math.min(1, step / (steps - 1)),
       point,
       means: { response: point.meanResponseMs ?? null, database: point.meanDatabaseMs },
+      p95: point.p95ResponseMs ?? null,
     };
   });
 }

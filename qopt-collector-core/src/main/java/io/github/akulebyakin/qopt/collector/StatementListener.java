@@ -3,6 +3,7 @@ package io.github.akulebyakin.qopt.collector;
 import io.github.akulebyakin.qopt.protocol.CodeLocation;
 import io.github.akulebyakin.qopt.protocol.ParamShape;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
+import java.sql.ResultSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -12,7 +13,8 @@ import net.ttddyy.dsproxy.listener.QueryExecutionListener;
 import net.ttddyy.dsproxy.proxy.ParameterSetOperation;
 
 /**
- * datasource-proxy listener that turns every executed statement into a {@link StatementEvent}.
+ * Turns every executed statement into a {@link StatementEvent}. It hears of prepared statements from
+ * {@link CollectedPreparedStatement} and of all others as a listener of datasource-proxy.
  *
  * <p>Runs on the application thread inside the JDBC call, so both methods catch everything (NFR6). Bind values are
  * read only through {@link ParamShapes}; the event holds the normalized SQL and the shapes, never a value.
@@ -33,6 +35,7 @@ final class StatementListener implements QueryExecutionListener {
 
     private final CodeLocator locator;
     private final NormalizedSqlCache sqlCache = new NormalizedSqlCache();
+    private final KnownLocations locations = new KnownLocations();
     private final BiConsumer<StatementEvent, RowCounter> sink;
     private final double backgroundSampleRate;
 
@@ -76,30 +79,78 @@ final class StatementListener implements QueryExecutionListener {
             if (request != null) {
                 request.addDatabaseTime(duration, queryInfoList.size());
             }
-            CodeLocation location = locator.locate();
-            String requestId = request == null ? null : request.requestId;
-            String endpoint = request == null ? null : request.endpoint;
-            if (request == null && location != null && execInfo.getConnectionId() != null) {
-                // neither a request nor a named run: one use of a connection is the run (ADR 0086)
-                requestId = START_ID + "-" + execInfo.getConnectionId();
-                if (!BackgroundRuns.sampled(requestId.hashCode(), backgroundSampleRate)) {
-                    return;
-                }
-                endpoint = RequestContext.unitName(WorkKind.OTHER, locator.outermost());
+            QueryInfo first = queryInfoList.get(0);
+            String firstSql = sqlCache.normalize(first.getQuery() == null ? "" : first.getQuery());
+            Origin origin = origin(request, firstSql, execInfo.getConnectionId());
+            if (origin == null) {
+                return;
             }
             RowCounter rows = RowCounter.of(execInfo.getResult());
             for (QueryInfo query : queryInfoList) {
                 List<List<ParameterSetOperation>> sets = query.getParametersList();
                 List<ParamShape> params = sets == null || sets.isEmpty() ? List.of() : ParamShapes.of(sets.get(0));
                 int batchSize = execInfo.isBatch() && sets != null && sets.size() > 1 ? sets.size() : 1;
-                String sql = sqlCache.normalize(query.getQuery() == null ? "" : query.getQuery());
-                sink.accept(new StatementEvent(requestId, endpoint, startedAt, share, sql, params, location,
-                        batchSize, execInfo.isSuccess()), rows);
+                String sql = query == first ? firstSql
+                        : sqlCache.normalize(query.getQuery() == null ? "" : query.getQuery());
+                sink.accept(new StatementEvent(origin.requestId, origin.endpoint, startedAt, share, sql, params,
+                        origin.location, batchSize, execInfo.isSuccess()), rows);
             }
         } catch (VirtualMachineError e) {
             throw e;
         } catch (Throwable t) {
             CollectorDiagnostics.internalError(t);
         }
+    }
+    /**
+     * One execution of a {@link CollectedPreparedStatement} has ended.
+     *
+     * @param parameters  what was bound; null if the call had its own SQL text
+     * @param batchSize   number of parameter sets of a batch, otherwise 1
+     * @param startNanos  {@link System#nanoTime} before the call
+     * @param result      rows that the application is going to read; null if there are none
+     */
+    void executed(String connectionId, String query, BoundParameters parameters, int batchSize, long startMillis,
+                  long startNanos, ResultSet result, boolean success) {
+        try {
+            long duration = Math.max(0, System.nanoTime() - startNanos);
+            RequestContext.Info request = RequestContext.current();
+            if (request != null && !request.sampled) {
+                return;
+            }
+            if (request != null) {
+                request.addDatabaseTime(duration, 1);
+            }
+            String sql = sqlCache.normalize(query == null ? "" : query);
+            Origin origin = origin(request, sql, connectionId);
+            if (origin != null) {
+                sink.accept(new StatementEvent(origin.requestId, origin.endpoint, startMillis, duration, sql,
+                        parameters == null ? List.of() : parameters.shapes(batchSize > 1), origin.location,
+                        Math.max(1, batchSize), success), RowCounter.of(result));
+            }
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Throwable t) {
+            CollectorDiagnostics.internalError(t);
+        }
+    }
+
+    /** The request or run of a statement, and its place in the code. */
+    private record Origin(String requestId, String endpoint, CodeLocation location) {
+    }
+
+    /** Null if the statement belongs to a run that is not sampled. */
+    private Origin origin(RequestContext.Info request, String sql, String connectionId) {
+        if (request != null) {
+            request.lastStep = locations.locate(request.endpoint, sql, request.lastStep, locator::locate);
+            return new Origin(request.requestId, request.endpoint, request.lastStep.location());
+        }
+        CodeLocation location = locator.locate();
+        if (location == null || connectionId == null) {
+            return new Origin(null, null, location);
+        }
+        // neither a request nor a named run: one use of a connection is the run (ADR 0086)
+        String requestId = START_ID + "-" + connectionId;
+        return BackgroundRuns.sampled(requestId.hashCode(), backgroundSampleRate)
+                ? new Origin(requestId, RequestContext.unitName(WorkKind.OTHER, locator.outermost()), location) : null;
     }
 }

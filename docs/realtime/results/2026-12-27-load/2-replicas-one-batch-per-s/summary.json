@@ -1,0 +1,29 @@
+{
+  "samples": 50,
+  "interval_ms": 700,
+  "clients": 6,
+  "events_expected": 300,
+  "events_missing": 0,
+  "stream_errors": [],
+  "accept_to_event_all_clients": {
+    "n": 300,
+    "median_ms": 25.5,
+    "p95_ms": 68.7,
+    "min_ms": 18.3,
+    "max_ms": 137.3
+  },
+  "accept_to_event_client_0": {
+    "n": 50,
+    "median_ms": 25.1,
+    "p95_ms": 66.1,
+    "min_ms": 18.6,
+    "max_ms": 113.4
+  },
+  "ingest_post_round_trip": {
+    "n": 50,
+    "median_ms": 12.3,
+    "p95_ms": 15.8,
+    "min_ms": 9.7,
+    "max_ms": 26.4
+  }
+}

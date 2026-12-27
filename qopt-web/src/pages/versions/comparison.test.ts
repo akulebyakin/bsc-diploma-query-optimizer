@@ -29,11 +29,11 @@ describe('outcomeOf', () => {
   it('says how many times slower or faster, with the range the right way round', () => {
     expect(of(work({ verdict: 'DEGRADES', response: ratio(2, 'DEGRADES') }))).toMatchObject({
       label: 'Slower',
-      detail: '2.0× · 1.80 to 2.20',
+      detail: '2.00× · 1.80 to 2.20',
     });
     expect(of(work({ verdict: 'IMPROVES', response: ratio(0.5, 'IMPROVES') }))).toMatchObject({
       label: 'Faster',
-      detail: '2.0× · 1.82 to 2.22',
+      detail: '2.00× · 1.82 to 2.22',
     });
   });
 
@@ -41,7 +41,7 @@ describe('outcomeOf', () => {
     const old = { ...figures, responseMs: null };
     expect(
       of(work({ before: old, after: old, verdict: 'DEGRADES', database: ratio(3, 'DEGRADES') })),
-    ).toMatchObject({ label: 'Slower', detail: '3.0× · 2.70 to 3.30 · database time' });
+    ).toMatchObject({ label: 'Slower', detail: '3.00× · 2.70 to 3.30 · database time' });
   });
 
   it('gives no verdict for too few runs or work that one version did not run', () => {
@@ -110,7 +110,7 @@ describe('testOutcomeOf and testSummaryOf', () => {
   });
 
   it('says how much faster and asks to repeat a noisy test', () => {
-    expect(testOutcomeOf(test({ outcome: 'FASTER' }))).toMatchObject({ detail: '2.0× · 1.82 to 2.22' });
+    expect(testOutcomeOf(test({ outcome: 'FASTER' }))).toMatchObject({ detail: '2.00× · 1.82 to 2.22' });
     expect(testOutcomeOf(test({ outcome: 'TOO_NOISY' }))).toMatchObject({ detail: 'Repeat the test' });
   });
 

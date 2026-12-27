@@ -18,6 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
+import net.ttddyy.dsproxy.proxy.ProxyJdbcObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -141,6 +142,46 @@ class CollectorTest {
         assertThat(events.get(3).requestId()).isNotNull().isNotEqualTo(first);
         assertThat(events.get(3).endpoint()).isEqualTo("POST [unmatched]");
         assertThat(events.get(4).endpoint()).isEqualTo("OTHER SampleDao.findPerson");
+    }
+
+    @Test
+    void anUnsampledRequestGetsTheConnectionOfTheApplication() throws Exception {
+        try (Collector collector = Collector.withSink(TestConfigs.config(100, 50, Duration.ofSeconds(30)),
+                json -> { }, events::add)) {
+            DataSource wrapped = collector.wrap(StubJdbc.dataSource());
+
+            RequestContext.begin("GET", false);
+            assertThat(wrapped.getConnection()).isNotInstanceOf(ProxyJdbcObject.class);
+            assertThat(wrapped.getConnection("user", "password")).isNotInstanceOf(ProxyJdbcObject.class);
+            RequestContext.end();
+
+            RequestContext.begin("GET", true);
+            assertThat(wrapped.getConnection()).isInstanceOf(ProxyJdbcObject.class);
+            assertThat(wrapped.getConnection("user", "password")).isInstanceOf(ProxyJdbcObject.class);
+            RequestContext.end();
+
+            assertThat(wrapped.getConnection()).as("outside a request").isInstanceOf(ProxyJdbcObject.class);
+        }
+    }
+
+    @Test
+    void samplesTheConfiguredShareOfRequests() {
+        CollectorConfig config = TestConfigs.config(100, 50, Duration.ofSeconds(30));
+
+        assertThat(sampled(config)).isEqualTo(10_000);
+        assertThat(sampled(config.withRequestSampleRate(0))).isZero();
+        // 2,000 expected with a standard deviation of 40
+        assertThat(sampled(config.withRequestSampleRate(0.2))).isBetween(1_600, 2_400);
+    }
+
+    private static int sampled(CollectorConfig config) {
+        try (Collector collector = Collector.start(config, json -> { })) {
+            int count = 0;
+            for (int i = 0; i < 10_000; i++) {
+                count += collector.samplesRequest() ? 1 : 0;
+            }
+            return count;
+        }
     }
 
     @Test

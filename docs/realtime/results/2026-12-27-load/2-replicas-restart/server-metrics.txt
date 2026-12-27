@@ -1,0 +1,16 @@
+# qopt-qopt-api-1
+qopt_live_events_total{result="failed"} 0.0
+qopt_live_events_total{result="published"} 0.0
+qopt_live_events_total{result="unknown_batch"} 0.0
+qopt_live_publish_delay_seconds_count 0
+qopt_live_publish_delay_seconds_sum 0.0
+qopt_live_publish_delay_seconds_max 0.0
+qopt_live_streams 0.0
+# qopt-qopt-api-2
+qopt_live_events_total{result="failed"} 0.0
+qopt_live_events_total{result="published"} 754.0
+qopt_live_events_total{result="unknown_batch"} 0.0
+qopt_live_publish_delay_seconds_count 754
+qopt_live_publish_delay_seconds_sum 114.087867879
+qopt_live_publish_delay_seconds_max 2.690152127
+qopt_live_streams 20.0

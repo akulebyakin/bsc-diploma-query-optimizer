@@ -1,17 +1,17 @@
 # qopt-collector-core
 
-Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Java 17; the only runtime dependency is datasource-proxy (MIT). No Spring, no Jackson.
+Framework-neutral collector used by both starters (ADR 0004, ADR 0008). Plain Java 17; the only runtime dependency is datasource-proxy (MIT). Both starters contain it (ADR 0095). No Spring, no Jackson.
 
 ## What it does
 | Part | Class | Notes |
 |---|---|---|
-| Listener | `StatementListener` | datasource-proxy listener; one `StatementEvent` per executed statement. A `PreparedStatement` batch is one event with `batchSize` = parameter sets; a `Statement` batch is one event per SQL string with the time split evenly. |
+| Listener | `StatementListener` | One `StatementEvent` per executed statement: prepared statements through `CollectedPreparedStatement`, all others as a datasource-proxy listener (ADR 0094). A `PreparedStatement` batch is one event with `batchSize` = parameter sets; a `Statement` batch is one event per SQL string with the time split evenly. |
 | SQL normalization | `SqlNormalizer` | Inline string and numeric literals become `?`, except row counts after `LIMIT`/`OFFSET`/`FETCH` and the `1` of `EXISTS (SELECT 1` (ADR 0071). Handles doubled quotes, `E'..'` backslash escapes, `B/X/N/U&` prefixes, dollar quoting, quoted identifiers, `$1` parameters. Comments are removed (they may carry values). A `\'` inside a plain string has two readings (escape under `standard_conforming_strings=off` or MySQL, closing quote otherwise). The text is lexed in both: when only the standard reading terminates every literal, it is used, so Hibernate's `like ? escape '\' fetch first ? rows only` becomes `like ? escape ? fetch first ? rows only` (one `?` per JDBC parameter plus one for the escape literal). Otherwise everything from the opening quote to the end of the statement is masked (fail closed). |
 | Parameter shapes | `ParamShapes` | JDBC type (from the setter, `setNull` type or `setObject` target type; otherwise the Java class name), null flag, `LengthBucket`, leading/trailing `%`. The value is read only to compute the shape and is never stored (US1.4, NFR4). |
-| Code location | `CodeLocator` | First stack frame in `appPackages`; skips the collector itself, CGLIB (`$$`), JDK proxies, Hibernate and ByteBuddy proxies. |
+| Code location | `CodeLocator` | First stack frame in `appPackages`; skips the collector itself, CGLIB (`$$`), JDK proxies, Hibernate and ByteBuddy proxies. In a request or run `KnownLocations` remembers the place and walks the stack again once in 16, at most once a second (ADR 0094). |
 | Request context | `RequestContext` | Thread-local request id (128-bit random hex), endpoint `METHOD /route/{pattern}`, sampling decision. Before a route is matched the endpoint is `METHOD [unmatched]`. Methods other than the nine standard HTTP methods are reported as `OTHER`. Outside a request both are null. |
 | Request times | `RequestContext`, `RequestEvent` | One event per finished request: total time, time in JDBC calls on the request thread, number of statements (ADR 0076). Also for requests without SQL. `source` of the batch is `TESTS` when a test framework started the collector. |
-| Sampling | `Sampler` | Decides per request. Default `Sampler.ALWAYS`. Statements outside a request are always collected. |
+| Sampling | `Sampler`, `CollectorConfig.requestSampleRate` | Decides per request, before the first statement; a request left out gets connections without a proxy (`CollectedDataSource`, ADR 0094). Default: every request. |
 | Queue | `EventQueue` | Bounded, non-blocking; overflow drops and counts. |
 | Sender | `BatchSender`, `HttpBatchTransport` | Daemon thread; a batch is sent at `batchSize` or when its first event has waited `flushInterval`. `java.net.http`, connect and request timeouts, `Authorization: Bearer <token>`, no retries. |
 | JSON | `JsonWriter` | Hand-written, RFC 8259 escaping, format of `qopt-protocol/README.md`. |
@@ -31,7 +31,7 @@ Listener, request context and sender catch every exception except `VirtualMachin
 - The normalizer is a lexer, not a parser; `IN (?, ?, ?)` lists are not collapsed.
 - The normalized form changes with the length of `IN (...)` lists; grouping is left to detection.
 - `close()` waits at most 2 s for the final flush; on Java 17 the `HttpClient` has no `close()` and is left to the garbage collector.
-- Overhead (NFR1) is not measured yet.
+- Overhead (NFR1): p95 +5.6%, CPU +4.7% on ordinary pages of PetClinic, limits 5% and 3% not shown to be met ([report](../docs/experiments/collector-overhead/README.md)).
 
 ## Tests
 `./mvnw -pl qopt-collector-core test` runs the unit tests without Docker: normalization, shapes, masking (marker values never in the produced JSON), code location, JSON escaping, queue overflow, and fault injection (URL unreachable, HTTP 500, server that never answers, exceptions in listener and sender).

@@ -3,6 +3,11 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.12.0 - 2026-12-27
+### Added
+- `EndpointAnalyticsPoint.p95ResponseMs`: the 95th percentile of the response time for every step of the series
+  (ADR 0076). Additive.
+
 ## 0.11.0 - 2026-12-26
 ### Added
 - The fix plan of a project (ADR 0091): `getFixPlan`, `addPlannedFix` (`/projects/{projectId}/fix-plan/fixes`),

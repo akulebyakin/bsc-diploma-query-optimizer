@@ -28,16 +28,17 @@ least 5 working days before the pre-defense.
 | Database (`docs/database/`) | 3NF schema, roles per service, masking, migrations to V26 | - |
 | Front-end, adaptive UI (`docs/frontend/`, `docs/adaptive-ui/`) | SPA on the real API, 11 device projects in CI | phone check on a real iPhone and Android |
 | UX (`docs/ux/`) | specification, Figma, session kit | usability sessions (5 participants) → spec 9.7 |
-| Testing (`docs/testing/`) | two cycles, system test by the owner, 53 defects, report | chartered exploratory session; load rerun; NFR1 |
+| Testing (`docs/testing/`) | two cycles, system test by the owner, 53 defects, report | chartered exploratory session; load rerun; NFR1 measured, not shown to be met |
 | CI/CD, containerization | green `ci`, deploy pipeline, image scans | - |
 | AI assistant (`docs/ai-assistant/`) | real model in production, fallback vendor, models set in the UI (ADR 0054) | k6 with 10 users; forced provider failure; screenshots |
-| Real-time (`docs/realtime/`) | live ingest over SSE, measured locally; connection state with collector heartbeat (ADR 0060); Live page with response times per endpoint (ADR 0076), background work by kind (ADR 0086) | latency through production TLS; stop `qopt-live-demo` |
+| Real-time (`docs/realtime/`) | live ingest over SSE, measured locally; connection state with collector heartbeat (ADR 0060); Live page with response times per endpoint (ADR 0076), background work by kind (ADR 0086), p95 over time; two `qopt-api` replicas and load measured | PetClinic on the stand (`deploy/live-demo/`) instead of `qopt-live-demo`; delay to the browser in production |
 | Compare versions (`docs/comparisons/`) | recorded runs per version (ADR 0090); both versions under equal conditions, result compared, page Versions, CI examples (ADR 0093) | first run on a real application |
 | Checks (`docs/checks/`) | C03-C09 built (PR 295); mapping checks C10, C15, C17 and A01 (ADR 0064); trace before/after (ADR 0065); write replay for C05 INSERTs (ADR 0066); held connections and repeated rows C19, C20 (ADR 0087) | rest of batch 2; defense scenario run |
 
 ## Open tasks
 ### Research (thesis)
 - [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22, third and fourth run of Exp. 1 2026-12-25 and 2026-12-26: precision 0.867)
+- [x] Overhead of the collector (NFR1): `docs/experiments/collector-overhead/` (2026-12-26): p95 +15%, CPU +18%, limits not met; after ADR 0094 p95 +5.6%, CPU +4.7%, undecided
 - [ ] Usability study with participants (UX spec section 9)
 - [ ] Verify every source in `docs/literature.md`
 - [ ] Interviews and survey for the business analysis, if the supervisor still requires them
@@ -51,6 +52,9 @@ least 5 working days before the pre-defense.
 - [ ] T3: result-equivalence check for rewrites in `qopt-replay`
 - [ ] Assistant: decide `ASSISTANT_INPUT_REFUSED` vs `VALIDATION_FAILED` for empty and too long messages
 - [ ] Assistant (Could): summarize long conversations, SSE streaming
+- [x] Sampling of HTTP requests as a property (US1.3, ADR 0094), NFR1 measured again (2026-12-26)
+- [x] Each starter is one library instead of four (ADR 0095, 2026-12-27)
+- [ ] Overhead: fourth series with 30 blocks; measure sampling again
 
 ### Owner
 - [ ] Accept or change ADR 0047 (real-time) and ADR 0050 (checks) and ADR 0064 (mapping report)

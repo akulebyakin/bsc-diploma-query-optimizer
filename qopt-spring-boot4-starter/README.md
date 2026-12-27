@@ -1,6 +1,6 @@
 # qopt-spring-boot4-starter
 
-Auto-configuration of the collector for Spring Boot 4.x (tested with 4.1.2) applications (ADR 0008). Thin layer over `qopt-collector-core`.
+Auto-configuration of the collector for Spring Boot 4.x (tested with 4.1.2) applications (ADR 0008). Thin layer over `qopt-collector-core`. The jar contains the core, the protocol and datasource-proxy (MIT, under another package name), so it adds one library to the application (ADR 0095).
 
 ## Use
 Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` and set the properties below. No source change is needed (US1.1).
@@ -15,6 +15,7 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot4-starter` and se
 | `qopt.app-name` | `spring.application.name` | Application name in batches. |
 | `qopt.app-version` | `spring.application.version` | Version in batches, at most 100 characters, for comparing two versions (ADR 0090). Not sent when neither is set. |
 | `qopt.source` | found from the call stack at start | `application` or `tests`: what the Live page counts the requests as (ADR 0076). Set `tests` when the application runs in a container for its tests. |
+| `qopt.sample-rate` | `1` | Share of HTTP requests that are collected, 0 to 1, chosen at random per request (ADR 0094). The others cost next to nothing. Counts on the platform are those of the collected requests. |
 | `qopt.mapping-report` | `true` | Sends the JPA mapping once after start (ADR 0064). |
 | `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086). |
 | `qopt.background-sample-rate` | `1` | Share of background runs that are collected, 0 to 1. |
@@ -39,7 +40,7 @@ The `qopt.*` properties are bound inside the collector's fail-open code, not by 
 ## Limitations
 - Servlet stack with Spring MVC only; WebFlux is not supported. Requests without a matched MVC route report `METHOD [unmatched]`.
 - Background work is reported as `OTHER Class.method`, without a duration, when it is started by code registered in a `TaskScheduler`, Quartz, Spring Batch or an own thread, or when a proxy could break its class (final class or method, public field, private Spring method). `BackgroundRuns.start` names such work by hand.
-- The wrapped bean is a `ProxyDataSource`; code that injects the concrete pool class (e.g. `HikariDataSource`) instead of `DataSource` must use `unwrap`.
+- The wrapped bean is a proxy; code that injects the concrete pool class (e.g. `HikariDataSource`) instead of `DataSource` must use `unwrap`.
 
 ## Tests
 - `QoptMappingReporterTest` (no Docker, H2): report of a JPA application, Open Session in View on and off, switched off, no JPA.

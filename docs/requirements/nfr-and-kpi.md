@@ -1,6 +1,6 @@
 # KPIs and non-functional requirements
 
-All values are **proposals** to be checked in a pilot. KPI2 and KPI3 definitions changed 2026-10-28 by ADR 0006 (refines the BA-block wording; BA text unchanged). Reference machine: to be described (e.g. 4 vCPU, 16 GB RAM).
+All values are **proposals** to be checked in a pilot. KPI2 and KPI3 definitions changed 2026-10-28 by ADR 0006 (refines the BA-block wording; BA text unchanged). Reference machine: to be described (e.g. 4 vCPU, 16 GB RAM). NFR1 limit set to the BA-block value of 15% by the owner on 2026-12-27; 5% and 3% stay as the internal target.
 
 ## KPIs
 | KPI | Definition | Baseline | Target | Verification |
@@ -13,7 +13,7 @@ All values are **proposals** to be checked in a pilot. KPI2 and KPI3 definitions
 ## NFR
 | ID | Category | Requirement | Indicator and value | Method |
 |---|---|---|---|---|
-| NFR1 | Performance | Agent must not slow the target noticeably | p95 latency up <= 5%, CPU up <= 3%, default sampling, 200 req/s | Load test with/without agent, >= 10 runs, 95% CI |
+| NFR1 | Performance | Agent must not slow the target noticeably | p95 latency up <= 15% (BA block, thesis); internal target: p95 up <= 5%, CPU up <= 3%; 200 req/s | Load test with/without agent, >= 10 runs, 95% CI; [result](../experiments/collector-overhead/README.md) |
 | NFR2 | Performance | Results soon after collection; verification in acceptable time | Problems for 100,000 statements visible within 60 s; 10 runs per variant on a snapshot <= 1 GB within 15 min | Timed tests on reference machine |
 | NFR3 | Measurement validity | Statistically sound verdicts | >= 10 runs per variant; 95% interval; verdict rule of ADR 0006 as amended by ADR 0074 | Automated unit test of the pure verdict module with synthetic runs of known effect (interval coverage, verdicts) |
 | NFR4 | Privacy | Raw parameter values do not leave the application by default | 0 raw values in metadata DB for 100% of test statements | Automated scan after test suite |

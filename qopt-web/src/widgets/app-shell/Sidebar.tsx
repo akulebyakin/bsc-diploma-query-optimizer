@@ -1,9 +1,9 @@
-import { NavLink } from 'react-router';
 import { cx } from '@/shared/lib/cx';
 import { Icon, IconButton } from '@/shared/ui';
 import { AccountMenu } from './AccountMenu';
 import { problemTypesItem, useNavItems, type NavItem } from './nav-items';
 import { ProjectSwitcher } from './ProjectSwitcher';
+import { SectionLink } from './SectionLink';
 import { useNavCounts } from './useNavCounts';
 import styles from './Sidebar.module.css';
 
@@ -22,7 +22,7 @@ export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarP
   const counts = useNavCounts(projectId);
   const link = (item: NavItem, className?: string) => (
     <li key={item.label} className={className}>
-      <NavLink
+      <SectionLink
         to={item.to}
         className={styles.item}
         title={collapsed ? item.label : undefined}
@@ -35,7 +35,7 @@ export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarP
             {counts[item.count]}
           </span>
         ) : null}
-      </NavLink>
+      </SectionLink>
     </li>
   );
   return (
@@ -45,10 +45,10 @@ export function Sidebar({ id, className, collapsed = false, onToggle }: SidebarP
       aria-label="Main menu"
     >
       <div className={styles.top}>
-        <NavLink to={items[0]?.to ?? '/'} className={styles.brand} aria-label="Query Optimizer, Problems">
+        <SectionLink to={items[0]?.to ?? '/'} className={styles.brand} aria-label="Query Optimizer, Problems">
           <span className={styles.mark} aria-hidden="true" />
           <span className={styles.brandText}>Query Optimizer</span>
-        </NavLink>
+        </SectionLink>
         {onToggle ? (
           <IconButton
             icon={collapsed ? 'panel-left-open' : 'panel-left-close'}

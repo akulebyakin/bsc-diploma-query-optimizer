@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -110,20 +109,22 @@ public class EndpointAnalyticsService {
     }
 
     private List<Step> series(Range range, Window window) {
-        Map<Integer, List<Part>> steps = new TreeMap<>();
-        for (StepSums s : reads.byTime(range, window.stepSeconds(), window.steps())) {
-            steps.computeIfAbsent(s.step(), i -> new ArrayList<>()).add(new Part(s.measured(), s.sums()));
-        }
-        return steps.entrySet().stream()
-                .map(e -> new Step(window.from().plusSeconds(e.getKey() * window.stepSeconds()), times(e.getValue())))
-                .toList();
+        Map<Integer, List<StepSums>> steps = reads.byTime(range, window.stepSeconds(), window.steps()).stream()
+                .collect(Collectors.groupingBy(StepSums::step, TreeMap::new, Collectors.toList()));
+        return steps.entrySet().stream().map(e -> {
+            Spread spread = spread(e.getValue().stream().filter(s -> s.bucket() >= 0).map(StepSums::sums).toList());
+            return new Step(window.from().plusSeconds(e.getKey() * window.stepSeconds()),
+                    times(e.getValue().stream().map(s -> new Part(s.bucket() >= 0, s.sums())).toList()),
+                    spread == null ? null : spread.p95Ns());
+        }).toList();
     }
 
     private static Endpoint endpoint(String name, List<EndpointBucket> buckets, List<EndpointProblem> problems,
             List<SuggestionItem> fixes, History history, boolean settled) {
         Set<Long> ids = problems.stream().map(EndpointProblem::id).collect(Collectors.toSet());
         return new Endpoint(name, EndpointKind.of(name), times(buckets.stream().map(b -> new Part(b.bucket() >= 0, b.sums())).toList()),
-                spread(buckets), buckets.stream().mapToLong(b -> b.sums().databaseNs()).sum(),
+                spread(buckets.stream().filter(b -> b.bucket() >= 0).map(EndpointBucket::sums).toList()),
+                buckets.stream().mapToLong(b -> b.sums().databaseNs()).sum(),
                 settled && history != null && history.isNew(), growth(history), problems,
                 fixes.stream().filter(f -> f.problemIds().stream().anyMatch(ids::contains)).toList());
     }
@@ -160,9 +161,8 @@ public class EndpointAnalyticsService {
                 counted.stream().mapToLong(Sums::statements).sum() / n);
     }
 
-    /** Shortest, longest and 95th percentile of the measured requests; buckets are in ascending order. */
-    static Spread spread(List<EndpointBucket> buckets) {
-        List<Sums> measured = buckets.stream().filter(b -> b.bucket() >= 0).map(EndpointBucket::sums).toList();
+    /** Shortest, longest and 95th percentile; one element per duration bucket, in ascending order. */
+    static Spread spread(List<Sums> measured) {
         if (measured.isEmpty()) {
             return null;
         }

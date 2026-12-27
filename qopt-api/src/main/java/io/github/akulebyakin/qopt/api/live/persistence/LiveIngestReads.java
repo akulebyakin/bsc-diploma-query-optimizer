@@ -18,8 +18,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class LiveIngestReads {
 
+    /**
+     * Read on every live event, so the statements are summed from the batches: counting {@code statement_event} takes
+     * longer with every statement a project has ever sent (docs/realtime/README.md, "Load").
+     */
     private static final String TOTALS = """
-            SELECT (SELECT count(*) FROM statement_event e WHERE e.project_id = p.id) AS statements,
+            SELECT (SELECT coalesce(sum(b.statement_count), 0) FROM ingest_batch b
+                     WHERE b.project_id = p.id) AS statements,
                    (SELECT count(*) FROM ingest_batch b WHERE b.project_id = p.id) AS batches,
                    (SELECT count(*) FROM endpoint en WHERE en.project_id = p.id) AS endpoints,
                    (SELECT max(b.received_at) FROM ingest_batch b WHERE b.project_id = p.id) AS last_received_at
