@@ -2513,3 +2513,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Found: the owner list of PetClinic without a search renders 20,002 page links, p95 about 12 s, 2% of it in the database.
 - Files: `docs/realtime/`, `docs/backend/deployment.md` 11.9, `docs/demo-account.md`, `PLAN.md`.
 - Open: the cause of the 9 delays above 1 s; a screenshot of the public page on a real phone.
+
+## 2026-12-27 - coding role (collector overhead, steps series)
+- Result, 10 blocks: collecting costs about 1.7% of the CPU [0.0; 3.5]; the library, filter and interceptor no more than
+  starting the same application twice, which itself differed by 1.5% [0.2; 2.8]. The CPU goal of 3% stays "not met".
+- Files: `docs/experiments/collector-overhead/`.
+- Next: nothing planned; less CPU would mean collecting less.
