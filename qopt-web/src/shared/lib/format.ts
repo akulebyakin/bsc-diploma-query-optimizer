@@ -46,8 +46,10 @@ export const formatMs = (ms: number): string => `${formatDuration(ms)} ms`;
 /** 4.58 -> "4.6x"; near 1 two decimals, so that a small change does not read as none: 1.04 -> "1.04x" */
 const times = (factor: number): string => `${factor.toFixed(factor < 1.1 ? 2 : 1)}x`;
 /** 4.58 -> "4.6x faster"; below 1 -> "1.3x slower" */
-export const formatSpeedup = (speedup: number): string =>
-  speedup >= 1 ? `${times(speedup)} faster` : `${times(1 / speedup)} slower`;
+export function formatSpeedup(speedup: number): string {
+  if (speedup >= 1) return `${times(speedup)} faster`;
+  return `${times(speedup)} slower`;
+}
 /** Queries per request, an average over replayed requests: 2 -> "2", 4.25 -> "4.3", 3.3333 -> "3.3" */
 export const formatQueries = (n: number): string => queriesFormat.format(n);
 /** "23 Nov 2026, 10:12" */
