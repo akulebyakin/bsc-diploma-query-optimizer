@@ -2,7 +2,14 @@ import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backoffDelay, BACKOFF_MAX_MS, liveStreamUrl, useLiveIngest } from './live';
+import {
+  backoffDelay,
+  BACKOFF_MAX_MS,
+  FIRST_EVENT_MS,
+  liveStreamUrl,
+  SILENCE_MS,
+  useLiveIngest,
+} from './live';
 import type { LiveIngest } from '@/shared/api';
 
 /** Minimal EventSource stand-in: jsdom has none, and the tests decide when events and errors happen. */
@@ -122,6 +129,31 @@ describe('useLiveIngest (docs/realtime/README.md)', () => {
 
     act(() => FakeEventSource.latest().emit('snapshot', snapshot({ totalStatements: 1900 })));
     expect(live.current).toMatchObject({ status: 'live', data: { totalStatements: 1900 } });
+  });
+
+  it('gives up a stream that opens but never sends its first snapshot', () => {
+    vi.useFakeTimers();
+    const live = start();
+    act(() => {
+      vi.advanceTimersByTime(FIRST_EVENT_MS);
+    });
+    expect(FakeEventSource.latest().closed).toBe(true);
+    expect(live.current.status).toBe('unavailable');
+  });
+
+  it('gives up a stream that falls silent without an error', () => {
+    vi.useFakeTimers();
+    const live = start();
+    act(() => FakeEventSource.latest().emit('snapshot', snapshot()));
+    act(() => {
+      vi.advanceTimersByTime(SILENCE_MS - 1);
+    });
+    expect(live.current.status).toBe('live');
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(live.current.status).toBe('unavailable');
+    expect(FakeEventSource.latest().closed).toBe(true);
   });
 
   it('reconnects at once without a warning when the server ends the stream', () => {

@@ -59,7 +59,7 @@ export function EndpointDetails({
       {analytics ? (
         <ResponseChart
           data={analytics}
-          label="Average response of this endpoint over the period"
+          label="Average response and p95 of this endpoint over the period"
           width={320}
           height={72}
         />

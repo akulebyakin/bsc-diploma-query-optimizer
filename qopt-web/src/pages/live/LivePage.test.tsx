@@ -41,6 +41,15 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     expect(screen.getByRole('link', { name: /^Fastest/ })).toHaveTextContent('4 msGET /oups0%');
   });
 
+  it('draws the p95 over time and names it for every step', async () => {
+    renderApp('/projects/1/live?period=5m', { as });
+    const chart = await screen.findByRole('img', { name: /^Average response over the period.* and p95$/ });
+    const steps = [...chart.querySelectorAll('title')].map((t) => t.textContent);
+    expect(steps.length).toBeGreaterThan(1);
+    for (const step of steps) expect(step).toMatch(/\np95 [\d.,]+ ms$/);
+    expect(screen.getByRole('region', { name: 'Average response' })).toHaveTextContent('p95');
+  });
+
   it('lists the endpoints, the slowest first, and sorts by another column and direction', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/live', { as });
@@ -108,7 +117,9 @@ describe('LivePage (SCR-15, ADR 0076)', () => {
     expect(pane).toHaveTextContent('Fastest38 msAverage412 msp95690 msSlowest2,140 ms');
     expect(pane).toHaveTextContent('Database 356 ms, 21 queriesApplication 56 ms');
     expect(
-      await within(pane).findByRole('img', { name: 'Average response of this endpoint over the period' }),
+      await within(pane).findByRole('img', {
+        name: 'Average response and p95 of this endpoint over the period',
+      }),
     ).toBeInTheDocument();
     expect(within(within(pane).getByRole('region', { name: 'Problems' })).getAllByRole('link')).toHaveLength(
       3,

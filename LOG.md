@@ -2457,3 +2457,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Fixed: a new user's project list marked every menu section as open; on phones long problem titles were cut without a
   sign and the "i" hung below the page title; Versions showed "1.1×" beside a range of 1.11 to 1.18.
 - Files: `qopt-web/src/{widgets,shared/ui,pages/versions}`, reference images.
+
+## 2026-12-27 - coding role (review of the criterion Real-time analytics)
+- Done: p95 per step in the chart of the Live page (API 0.12.0); two replicas of `qopt-api` measured under load and with a
+  restart of one, ADR 0047 accepted; PetClinic with the collector prepared for the public platform (`deploy/live-demo/`).
+- Result: 350 statements per second, 1,000,000 stored: median 306 ms before, 39 ms after the fix of the totals; no event
+  lost. A stopping replica held its streams silent for 30 s: fixed in `LiveStreams` and in the page.
+- Files: `qopt-api/.../live`, `qopt-web/src/{pages/live,entities/project}`, `scripts/testing/realtime/`,
+  `docs/{realtime,api,decisions,ux,backend}`.
+- Next: start PetClinic on the server, stop the random generator, measure the delay to the browser in production.

@@ -16,7 +16,8 @@ import io.github.akulebyakin.qopt.api.live.service.LiveMetrics;
 import io.github.akulebyakin.qopt.api.live.service.LiveProperties;
 import io.github.akulebyakin.qopt.api.live.service.LiveSnapshot;
 
-import org.springframework.beans.factory.DisposableBean;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -36,7 +37,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * missed events, because the next snapshot carries the full state.
  */
 @Component
-public class LiveStreams implements DisposableBean {
+public class LiveStreams {
 
     static final String SNAPSHOT = "snapshot";
     static final String BATCH = "batch";
@@ -48,6 +49,7 @@ public class LiveStreams implements DisposableBean {
     private final Clock clock;
     private final Map<Long, Set<Stream>> streams = new ConcurrentHashMap<>();
     private final ScheduledExecutorService refresher;
+    private volatile boolean closing;
 
     public LiveStreams(LiveIngestService live, LiveFanOut fanOut, LiveMetrics metrics, LiveProperties properties,
             Clock clock) {
@@ -79,6 +81,10 @@ public class LiveStreams implements DisposableBean {
         emitter.onError(error -> remove(projectId, stream));
         streams.computeIfAbsent(projectId, id -> ConcurrentHashMap.newKeySet()).add(stream);
         if (!stream.send(SNAPSHOT, first)) {
+            remove(projectId, stream);
+        }
+        if (closing) { // without "reconnect": the client waits a second and then finds another replica
+            emitter.complete();
             remove(projectId, stream);
         }
         return emitter;
@@ -129,8 +135,14 @@ public class LiveStreams implements DisposableBean {
         });
     }
 
-    @Override
-    public void destroy() {
+    /**
+     * Ends the streams of this replica as soon as it starts to stop, so that the clients move to another one. An open
+     * stream is an active request: the graceful shutdown of the web server would wait for it until its time limit
+     * (30 s), while the stream gets no more events.
+     */
+    @EventListener(ContextClosedEvent.class)
+    void close() {
+        closing = true;
         refresher.shutdownNow();
         streams.values().forEach(set -> set.forEach(Stream::reconnect));
         streams.clear();

@@ -96,8 +96,15 @@ describe('figures of the Live page (ADR 0076)', () => {
       startAt: at(0),
       endAt: at(5),
       stepSeconds: 60,
-      series: [0, 1, 4].map((m) => ({ startAt: at(m), requests: 1, meanResponseMs: 2, meanDatabaseMs: 1 })),
+      series: [0, 1, 4].map((m) => ({
+        startAt: at(m),
+        requests: 1,
+        meanResponseMs: 2,
+        p95ResponseMs: m || null,
+        meanDatabaseMs: 1,
+      })),
     });
     expect(points.map((p) => p.x)).toEqual([0, 0.25, 1]);
+    expect(points.map((p) => p.p95)).toEqual([null, 1, 4]);
   });
 });

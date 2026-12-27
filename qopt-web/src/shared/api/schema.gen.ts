@@ -2057,6 +2057,8 @@ export interface components {
             requests: number;
             /** @description Mean response time; null when none was measured */
             meanResponseMs?: number | null;
+            /** @description 95th percentile of the response time; null when none was measured */
+            p95ResponseMs?: number | null;
             /** @description Mean time of a request in the database */
             meanDatabaseMs: number;
         };

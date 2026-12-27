@@ -1,0 +1,45 @@
+{
+  "rate_per_s": 10.0,
+  "duration_s": 60.0,
+  "statements_per_batch": 35,
+  "batches_accepted": 600,
+  "batches_refused": 0,
+  "events_per_stream": 580,
+  "streams_opened_again": 15,
+  "clients": 20,
+  "events_expected": 12000,
+  "events_missing": 0,
+  "stream_errors": [
+    "RuntimeError: stream closed",
+    "RuntimeError: stream closed",
+    "RuntimeError: stream closed",
+    "TimeoutError: timed out",
+    "RuntimeError: stream closed",
+    "TimeoutError: timed out",
+    "TimeoutError: timed out",
+    "RuntimeError: stream closed",
+    "TimeoutError: timed out",
+    "TimeoutError: timed out"
+  ],
+  "accept_to_event_all_clients": {
+    "n": 12000,
+    "median_ms": 55.6,
+    "p95_ms": 1653.3,
+    "min_ms": 25.2,
+    "max_ms": 8158.5
+  },
+  "accept_to_event_client_0": {
+    "n": 600,
+    "median_ms": 54.7,
+    "p95_ms": 855.8,
+    "min_ms": 26.0,
+    "max_ms": 2710.2
+  },
+  "ingest_post_round_trip": {
+    "n": 600,
+    "median_ms": 14.9,
+    "p95_ms": 20.9,
+    "min_ms": 9.2,
+    "max_ms": 99.5
+  }
+}

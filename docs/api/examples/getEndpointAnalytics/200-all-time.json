@@ -1,18 +1,19 @@
 {
   "summary" : "Request times of the demo project since its first request, with the findings of each endpoint",
   "value" : {
-    "startAt" : "2026-12-19T10:00:00Z",
-    "endAt" : "2026-12-26T00:28:55.565808599Z",
-    "firstRequestAt" : "2026-12-19T10:23:24.357098Z",
+    "startAt" : "2026-12-20T10:00:00Z",
+    "endAt" : "2026-12-27T00:43:28.239077972Z",
+    "firstRequestAt" : "2026-12-20T10:37:45.13202Z",
     "requests" : 74,
     "measuredRequests" : 74,
     "meanResponseMs" : 25.743,
     "meanDatabaseMs" : 12.229,
     "stepSeconds" : 25200,
     "series" : [ {
-      "startAt" : "2026-12-19T10:00:00Z",
+      "startAt" : "2026-12-20T10:00:00Z",
       "requests" : 74,
       "meanResponseMs" : 25.743,
+      "p95ResponseMs" : 43.75,
       "meanDatabaseMs" : 12.229
     } ],
     "endpoints" : [ {

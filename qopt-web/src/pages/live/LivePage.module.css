@@ -154,6 +154,21 @@ a.tile:hover {
   stroke: var(--color-chart-before);
 }
 
+.p95Line {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.p95Swatch {
+  flex: none;
+  width: 0.875rem;
+  border-top: 2px dashed var(--color-text-primary);
+}
+
 .axis {
   display: flex;
   justify-content: space-between;

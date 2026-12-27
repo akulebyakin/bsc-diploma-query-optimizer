@@ -34,3 +34,7 @@ time, nothing about requests without SQL, nothing about tests. The Live ingest c
 - An application with an older collector still works; the page then shows the database time only.
 - Request volume follows the sampling of the collector (`Sampler`).
 - One row per request has no retention rule yet; the hourly totals would survive one.
+
+## Amendment 2026-12-27: p95 over time
+Each step of the series also has `p95ResponseMs`, from the same duration buckets as the p95 of an endpoint (under 9 % off),
+drawn as a dashed line. The approved mockup had the average only; an average hides a few slow requests.

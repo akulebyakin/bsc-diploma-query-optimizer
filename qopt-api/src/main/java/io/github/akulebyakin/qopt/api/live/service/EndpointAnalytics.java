@@ -35,8 +35,8 @@ public record EndpointAnalytics(Instant from, Instant to, Instant firstRequestAt
             Double queriesPerRequest) {
     }
 
-    /** Times of the requests that started in one step of the series. */
-    public record Step(Instant at, Times times) {
+    /** Times of the requests that started in one step; {@code p95Ns} is {@code null} when none was measured. */
+    public record Step(Instant at, Times times, Double p95Ns) {
     }
 
     /** Response times of an endpoint's measured requests; {@code p95Ns} is interpolated in the histogram. */
