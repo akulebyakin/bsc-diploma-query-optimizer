@@ -87,6 +87,23 @@ Runs: 8 without, 4 before, 8 after; events dropped: 0; errors in the application
 
 NFR1: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). Part B: 20 µs of CPU per statement.
 
+## Fourth series: one library, 30 blocks, all requests
+
+| Measure | Without (median) | With (median) | Change |
+|---|---|---|---|
+| p50 latency, ms | 6.12 | 6.40 | +3.3% [+2.6; +4.1] |
+| p95 latency, ms | 10.01 | 10.35 | +2.7% [+1.2; +4.2] |
+| p99 latency, ms | 12.83 | 13.31 | +3.7% [-3.4; +11.3] |
+| CPU per request, ms | 4.04 | 4.27 | +4.5% [+3.5; +5.6] |
+
+| Limit | Verdict |
+|---|---|
+| NFR1: p95 at most +15% | **met** |
+| goal: p95 at most +5% | **met** |
+| goal: CPU at most +3% | **not met** |
+
+n = 30
+
 Background work, everything collected:
 
 | Kind | CPU without, µs | CPU with, µs | CPU added, µs | Time change |

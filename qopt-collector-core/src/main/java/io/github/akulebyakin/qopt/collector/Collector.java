@@ -85,10 +85,8 @@ public final class Collector implements AutoCloseable {
         }
         try {
             ProxyDataSourceBuilder proxy = ProxyDataSourceBuilder.create(dataSource).name(PROXY_NAME).listener(listener);
-            CollectedDataSource collected = new CollectedDataSource(dataSource);
-            collected.setProxyConfig(LightProxyFactory.configure((countRows ? proxy.proxyResultSet() : proxy).build()
-                    .getProxyConfig(), listener, new ConnectionListener()));
-            return collected;
+            return new CollectedDataSource(dataSource, LightProxyFactory.configure(
+                    (countRows ? proxy.proxyResultSet() : proxy).build().getProxyConfig()), listener);
         } catch (VirtualMachineError e) {
             throw e;
         } catch (Throwable t) {
