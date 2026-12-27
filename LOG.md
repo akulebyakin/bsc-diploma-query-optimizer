@@ -2505,3 +2505,9 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   waiting can take longer on the CI runner; then every attempt meets another run. Reproduced with a slower reset.
 - Done: the test uses 4 s; the instruction asks for 4 s or more instead of 2.
 - Files: `qopt-compare` (test), `docs/comparisons/README.md`.
+
+## 2026-12-27 - coding role (collector overhead, steps series)
+- Result, 10 blocks: collecting costs about 1.7% of the CPU [0.0; 3.5]; the library, filter and interceptor no more than
+  starting the same application twice, which itself differed by 1.5% [0.2; 2.8]. The CPU goal of 3% stays "not met".
+- Files: `docs/experiments/collector-overhead/`.
+- Next: nothing planned; less CPU would mean collecting less.

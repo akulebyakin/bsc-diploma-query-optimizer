@@ -121,6 +121,15 @@ n = 30
 
 n = 30
 
+## Steps series: where the cost arises, 10 blocks
+
+| Variant | CPU against without | p95 against without |
+|---|---|---|
+| the same jar again | +1.5% [+0.2; +2.8] | +1.2% [-0.1; +2.6] |
+| starter in the jar, switched off | +1.5% [+0.5; +2.5] | +1.5% [+0.1; +2.9] |
+| switched on, `qopt.sample-rate=0` | +1.7% [+0.4; +3.0] | +1.0% [-0.9; +3.0] |
+| all requests collected | +3.3% [+2.0; +4.6] | +2.7% [+0.7; +4.6] |
+
 Background work, everything collected:
 
 | Kind | CPU without, µs | CPU with, µs | CPU added, µs | Time change |
