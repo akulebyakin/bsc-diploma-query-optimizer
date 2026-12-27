@@ -10,7 +10,7 @@ comparison of each verified fix. The API did not return these numbers.
 ## Decision
 | Schema | New field | Source |
 |---|---|---|
-| `ProblemSummary`, `ProblemDetail` | `activity`: statements per bucket, oldest first, zeros included | `statement_event` of the problem's statement and endpoint |
+| `ProblemSummary`, `ProblemDetail` | `activity`: statements per bucket, oldest first, zeros included | `statement_event` of the problem's statement and endpoint; of every endpoint when the problem has none |
 | `VerificationSummary` | `beforeMedianMs`, `afterMedianMs`, `speedup` (null without a verdict) | `v_verification_summary` view |
 | `SuggestionSummary`, `Suggestion` | `beforeMedianMs`, `afterMedianMs` of the last finished verification | `v_verification_summary` view |
 

@@ -4,6 +4,7 @@ import static io.github.akulebyakin.qopt.api.testsupport.PageBounds.assertPageIs
 import static io.github.akulebyakin.qopt.api.testsupport.StatementCounts.assertStatementCount;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -102,6 +103,18 @@ class ProblemsApiIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.page.size").value(50))
                 .andExpect(jsonPath("$.page.totalElements").value(2))
                 .andExpect(jsonPath("$.page.totalPages").value(1));
+    }
+
+    @Test
+    void aProblemOfNoEndpointCountsItsQueryAtEveryEndpoint() throws Exception {
+        Project own = FIXTURES.project("DONE");
+        long eager = FIXTURES.problem(own, "EAGER_FETCH", VISITS_SQL, 3, 0.1);
+        FIXTURES.jdbc().update("UPDATE problem SET endpoint_id = NULL WHERE id = ?", eager);
+        FIXTURES.request(own, eager, false, true, true, true);
+
+        mvc.perform(list(own.id()))
+                .andExpect(jsonPath("$.items[0].id").value((int) eager))
+                .andExpect(jsonPath("$.items[0].activity", hasItem(3)));
     }
 
     @Test

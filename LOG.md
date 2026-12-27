@@ -2466,3 +2466,8 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-api/.../live`, `qopt-web/src/{pages/live,entities/project}`, `scripts/testing/realtime/`,
   `docs/{realtime,api,decisions,ux,backend}`.
 - Next: start PetClinic on the server, stop the random generator, measure the delay to the browser in production.
+
+## 2026-12-27 - coding role (new sections on the live site)
+- Fixed: a problem that belongs to no endpoint (eager association, duplicate index, Open Session in View) had an empty
+  activity series, so "Problem queries" showed 0 beside 63 calls. Its query is now counted at every endpoint.
+- Files: `qopt-api/.../problem/persistence/ProblemSearchImpl.java`, `ProblemsApiIT`, ADR 0062.

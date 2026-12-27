@@ -67,13 +67,16 @@ class ProblemSearchImpl implements ProblemSearch {
              ORDER BY s.position
             """;
 
-    /** Executions of each problem's statement at its endpoint per part of the window (text and endpoint indexes). */
+    /**
+     * Executions of each problem's statement per part of the window: at its endpoint, or at every endpoint for a finding
+     * that is not tied to one (an eager association, a duplicate index, Open Session in View).
+     */
     private static final String ACTIVITY_SQL = """
             SELECT p.id, x.bucket, count(*)
               FROM problem p
               JOIN statement_text t ON t.fingerprint_id = p.fingerprint_id AND t.project_id = p.project_id
               JOIN statement_event e ON e.statement_text_id = t.id AND e.project_id = p.project_id
-                                    AND e.endpoint_id IS NOT DISTINCT FROM p.endpoint_id
+                                    AND (p.endpoint_id IS NULL OR e.endpoint_id = p.endpoint_id)
              CROSS JOIN LATERAL (SELECT CAST(floor(extract(epoch FROM e.started_at - CAST(:fromAt AS timestamptz))
                                                    / :step) AS integer) AS bucket) x
              WHERE p.id IN (:problemIds) AND e.started_at >= CAST(:fromAt AS timestamptz) AND x.bucket < :buckets
