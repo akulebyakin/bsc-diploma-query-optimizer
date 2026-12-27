@@ -72,7 +72,7 @@ Test cases ids are shown without the prefix `TC-`.
 | US5.4 (Could) | Could story (ADR 0045); automated tests only |
 | US5.5 (Could) | added 2026-12-26 (ADR 0091, 0092); automated tests and one [run by hand](../fix-plan-2026-12-26.md) |
 | US6.1 (Should) | not built (cut order in PLAN.md) |
-| NFR1 (NFR) | measured 2026-12-27 outside the test cycles: p95 +2.7%, limit 15% **met**, goal 5% met; CPU +4.5%, goal 3% not met: [collector overhead](../../experiments/collector-overhead/README.md) |
+| NFR1 (NFR) | measured 2026-12-27 outside the test cycles: p95 +3.5%, limit 15% **met**, goal 5% met; CPU +4.2%, goal 3% not met: [collector overhead](../../experiments/collector-overhead/README.md) |
 
 ## 4. Epics
 

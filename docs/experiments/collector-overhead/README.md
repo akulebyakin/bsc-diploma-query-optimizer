@@ -2,7 +2,7 @@
 
 - Research question: how much slower does an application get, and how much more CPU does it use, with the collector?
 - Hypothesis (NFR1): at 200 requests/s, every request collected: p95 latency up <= 15%; goals: p95 <= 5%, CPU <= 3%.
-- **Answer (after ADR 0094 and 0095):** the requirement and the goal for p95 are met, the goal for CPU is not.
+- **Answer (fifth series, 2026-12-27):** the requirement and the goal for p95 are met, the goal for CPU is not.
   Until 2026-12-27 the 5% and 3% were the limit of NFR1; the texts about the first three series still call them so.
 - The application keeps working and no request fails.
 
@@ -11,22 +11,34 @@
 | Method, fixed before the runs | [`PROTOCOL.md`](PROTOCOL.md) |
 | Raw data, tables | [`results/`](results/), [`results/summary.md`](results/summary.md) |
 | Applications | PetClinic `500158f` (HTTP); [`background-app/`](background-app/) (`@Async`, `@Scheduled`, Kafka, Temporal) |
-| Collector | **before**: `0e99362`; **0.10.0**: with the speed-up of PR 407; **third series**: with [ADR 0094](../../decisions/0094-cheaper-collection-and-sampling.md) and ADR 0087; **now**: with [ADR 0095](../../decisions/0095-one-library-per-starter.md) |
+| Collector | **before**: `0e99362`; **0.10.0**: with the speed-up of PR 407; **third series**: with [ADR 0094](../../decisions/0094-cheaper-collection-and-sampling.md) and ADR 0087; **fourth**: with [ADR 0095](../../decisions/0095-one-library-per-starter.md); **now**: with PR 423 |
 | Baseline | the same application without the dependency |
 | Machine | 4 virtual cores (Xeon 2.80 GHz), 15 GB, shared cloud host; application on 3 cores; JDK 25, PostgreSQL 18.0 |
 | Seeds | fixed per block in the scripts |
 
-## Results now (fourth series)
-Every request collected, 30 blocks, 95% interval in brackets.
+## Results now (fifth series)
+With a wrapper for connections that uses no reflection (PR 423). Every request collected, 30 blocks, 95% interval in brackets.
 
 | Ordinary pages | Without | With | Change | Requirement | Goal |
 |---|---|---|---|---|---|
-| p95 | 10.0 ms | 10.4 ms | **+2.7% [1.2; 4.2]** | 15%: met | 5%: met |
-| CPU per request | 4.04 ms | 4.27 ms | **+4.5% [3.5; 5.6]** | - | 3%: not met |
+| p95 | 9.3 ms | 9.6 ms | **+3.5% [2.3; 4.6]** | 15%: met | 5%: met |
+| CPU per request | 3.58 ms | 3.71 ms | **+4.2% [3.4; 5.0]** | - | 3%: not met |
+
+The wrapper halved the collector's own code in the profile, but the measured CPU hardly changed: the intervals of the
+two series overlap. Most of what is left does not run in the collector's code; its cause is being looked for (steps
+series in the protocol).
 
 ![Slowdown before and after](results/overhead.svg)
 
-Where the CPU goes (profiles of two pairs of JVMs, a rough split):
+## Fourth series
+One library instead of four ([ADR 0095](../../decisions/0095-one-library-per-starter.md)), 30 blocks.
+
+| Ordinary pages | Without | With | Change |
+|---|---|---|---|
+| p95 | 10.0 ms | 10.4 ms | +2.7% [1.2; 4.2] |
+| CPU per request | 4.04 ms | 4.27 ms | +4.5% [3.5; 5.6] |
+
+Where the CPU went (profiles of two pairs of JVMs, a rough split):
 
 | Part | Share of the application's CPU |
 |---|---|
@@ -149,6 +161,8 @@ python3 run_http.py 10 none cheaper sampled      # about 2.5 h
 python3 run_background.py 8 none cheaper         # about 30 min
 python3 run_http.py 10 none cheaper              # third series: about 2.5 h
 python3 run_http.py 30 none onejar               # fourth series: about 6 h, jar of PR 419
+python3 run_http.py 30 none ownconn              # fifth series: about 6 h, jar of PR 423
+python3 run_http.py 10 none same off idle ownconn  # steps series: about 5 h
 python3 analyse.py; python3 chart.py en ../results/overhead.svg
 ```
 The variant "after" is the merge commit of PR 407. Dates: 2026-12-26 and 2026-12-27.

@@ -31,7 +31,7 @@ Listener, request context and sender catch every exception except `VirtualMachin
 - The normalizer is a lexer, not a parser; `IN (?, ?, ?)` lists are not collapsed.
 - The normalized form changes with the length of `IN (...)` lists; grouping is left to detection.
 - `close()` waits at most 2 s for the final flush; on Java 17 the `HttpClient` has no `close()` and is left to the garbage collector.
-- Overhead (NFR1): p95 +2.7%, CPU +4.5% on ordinary pages of PetClinic; limit 15% and goal 5% for p95 met, goal 3% for CPU not met ([report](../docs/experiments/collector-overhead/README.md)).
+- Overhead (NFR1): p95 +3.5%, CPU +4.2% on ordinary pages of PetClinic; limit 15% and goal 5% for p95 met, goal 3% for CPU not met ([report](../docs/experiments/collector-overhead/README.md)).
 
 ## Tests
 `./mvnw -pl qopt-collector-core test` runs the unit tests without Docker: normalization, shapes, masking (marker values never in the produced JSON), code location, JSON escaping, queue overflow, and fault injection (URL unreachable, HTTP 500, server that never answers, exceptions in listener and sender).

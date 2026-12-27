@@ -104,6 +104,23 @@ NFR1: p95 at most +5%: **undecided**; CPU at most +3%: **undecided** (n = 10). P
 
 n = 30
 
+## Fifth series: own wrapper for connections, 30 blocks, all requests
+
+| Measure | Without (median) | With (median) | Change |
+|---|---|---|---|
+| p50 latency, ms | 5.90 | 5.97 | +1.8% [+1.2; +2.4] |
+| p95 latency, ms | 9.26 | 9.62 | +3.5% [+2.3; +4.6] |
+| p99 latency, ms | 11.81 | 12.09 | +5.6% [+2.3; +9.1] |
+| CPU per request, ms | 3.58 | 3.71 | +4.2% [+3.4; +5.0] |
+
+| Limit | Verdict |
+|---|---|
+| NFR1: p95 at most +15% | **met** |
+| goal: p95 at most +5% | **met** |
+| goal: CPU at most +3% | **not met** |
+
+n = 30
+
 Background work, everything collected:
 
 | Kind | CPU without, µs | CPU with, µs | CPU added, µs | Time change |

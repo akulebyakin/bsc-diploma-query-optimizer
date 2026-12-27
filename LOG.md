@@ -2486,6 +2486,12 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-collector-core`, ADR 0094, protocol of the fifth series.
 - Next: fifth series, 30 blocks.
 
+## 2026-12-27 - coding role (collector overhead, fifth series)
+- Result, 30 blocks: p95 +3.5% [2.3; 4.6], requirement 15% and goal 5% met; CPU +4.2% [3.4; 5.0], goal 3% not met. The
+  own wrapper for connections halved the collector's code in the profile, the measured CPU hardly changed.
+- Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
+- Next: steps series, which part of the starter causes the rest.
+
 ## 2026-12-27 - coding role (nightly run, second part)
 - Done: the output of a trigger command is read directly instead of through a file in the shared temporary directory;
   `qopt-compare` added to the own modules of the licence check, two more spellings of MIT; two false Sonar findings about

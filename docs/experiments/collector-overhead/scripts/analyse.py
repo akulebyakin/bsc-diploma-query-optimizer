@@ -45,7 +45,7 @@ def check(data):
             if m["ok"] != m["requests"]:
                 problems.append(f"{name}: {m['requests'] - m['ok']} requests failed")
             sink = m["sink"]
-            if sink and r["variant"] in ("before", "after", "cheaper", "onejar"):
+            if sink and r["variant"] in ("before", "after", "cheaper", "onejar", "ownconn"):
                 if sink["dropped"] or sink["requests"] != m["requests"]:
                     problems.append(f"{name}: {sink['requests']} of {m['requests']} requests arrived, "
                                     f"{sink['dropped']} events dropped")
@@ -87,17 +87,19 @@ def second_series(out, measures):
         added = paired(third, "cheaper", lambda r: r["many-statements"]["cpuMsPerRequest"])["diff"] * 1000 / 51
         out += ["", f"NFR1: p95 at most +5%: **{verdict(p95, 1.05)}**; CPU at most +3%: **{verdict(cpu, 1.03)}**"
                     f" (n = {cpu['n']}). Part B: {added:.0f} µs of CPU per statement.", ""]
-    fourth = rows("http-fourth.jsonl")
-    if fourth:
-        out += ["## Fourth series: one library, 30 blocks, all requests", "",
-                "| Measure | Without (median) | With (median) | Change |", "|---|---|---|---|"]
+    for file, variant, title in (("http-fourth.jsonl", "onejar", "Fourth series: one library, 30 blocks, all requests"),
+                                 ("http-fifth.jsonl", "ownconn", "Fifth series: own wrapper for connections, 30 blocks, all requests")):
+        data = rows(file)
+        if not data:
+            continue
+        out += [f"## {title}", "", "| Measure | Without (median) | With (median) | Change |", "|---|---|---|---|"]
         for label, key in measures:
             def value(r, key=key):
                 return r["mix"][key]
-            out.append(f"| {label} | {median(fourth, 'none', value):.2f} | {median(fourth, 'onejar', value):.2f}"
-                       f" | {percent(paired(fourth, 'onejar', value))} |")
-        p95 = paired(fourth, "onejar", lambda r: r["mix"]["p95Ms"])
-        cpu = paired(fourth, "onejar", lambda r: r["mix"]["cpuMsPerRequest"])
+            out.append(f"| {label} | {median(data, 'none', value):.2f} | {median(data, variant, value):.2f}"
+                       f" | {percent(paired(data, variant, value))} |")
+        p95 = paired(data, variant, lambda r: r["mix"]["p95Ms"])
+        cpu = paired(data, variant, lambda r: r["mix"]["cpuMsPerRequest"])
         out += ["", "| Limit | Verdict |", "|---|---|", f"| NFR1: p95 at most +15% | **{verdict(p95, 1.15)}** |",
                 f"| goal: p95 at most +5% | **{verdict(p95, 1.05)}** |",
                 f"| goal: CPU at most +3% | **{verdict(cpu, 1.03)}** |", "", f"n = {cpu['n']}", ""]
@@ -187,7 +189,8 @@ def main():
                        f"{r['errorsInLog']} | {r['qoptWarnings']} |")
         out.append("")
     second_series(out, measures)
-    problems = check(http + rows("http-second.jsonl") + rows("http-third.jsonl") + rows("http-fourth.jsonl"))
+    problems = check(http + rows("http-second.jsonl") + rows("http-third.jsonl") + rows("http-fourth.jsonl")
+                     + rows("http-fifth.jsonl"))
     passed = "A and B: every request succeeded, every event arrived, none was dropped"
     out += ["## Checks", "", *(f"- {p}" for p in problems or [passed])]
     (RESULTS / "summary.md").write_text("\n".join(out) + "\n")
