@@ -7,6 +7,7 @@ import io.github.akulebyakin.qopt.collector.CodeLocator.Frame;
 import io.github.akulebyakin.qopt.protocol.StatementEvent;
 import io.github.akulebyakin.qopt.sample.SampleDao;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -64,6 +65,86 @@ class BackgroundRunsTest {
         }
         assertThat(events).extracting(StatementEvent::endpoint).containsExactly("JOB Outer.run", "JOB Outer.run");
         assertThat(events).extracting(StatementEvent::requestId).containsOnly(events.get(0).requestId());
+    }
+
+    private static void find(SampleDao dao) {
+        try {
+            dao.findPerson();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void onAnotherThread(Runnable task) throws InterruptedException {
+        Thread thread = new Thread(task);
+        thread.start();
+        thread.join();
+    }
+
+    /** ADR 0098: a task of a pool is a run of its own under the name of the job. */
+    @Test
+    void aTaskForAnotherThreadIsShownUnderItsJob() throws Exception {
+        try (Collector collector = collector(1)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            BackgroundRuns runs = new BackgroundRuns(() -> collector);
+            Runnable query = () -> find(dao);
+            Runnable first;
+            Runnable second;
+            Runnable withoutSql;
+            try (BackgroundRuns.Run run = runs.start(WorkKind.JOB, "First.run")) {
+                first = runs.passOn(query);
+                withoutSql = runs.passOn(() -> { });
+                runs.passOn(query).run(); // e.g. CallerRunsPolicy
+                assertThat(RequestContext.isActive()).isTrue();
+            }
+            try (BackgroundRuns.Run run = runs.start(WorkKind.JOB, "Second.run")) {
+                second = runs.passOn(() -> {
+                    try (BackgroundRuns.Run own = runs.start(WorkKind.ASYNC, "Mails.send")) {
+                        find(dao);
+                    }
+                });
+            }
+            onAnotherThread(() -> {
+                first.run();
+                withoutSql.run();
+                second.run();
+                first.run();
+                assertThat(RequestContext.isActive()).isFalse();
+                query.run();
+            });
+        }
+        assertThat(events).extracting(StatementEvent::endpoint).containsExactly("JOB First.run",
+                "JOB First.run [pool]", "ASYNC Mails.send", "JOB First.run [pool]", "OTHER SampleDao.findPerson");
+        assertThat(events).extracting(StatementEvent::requestId).doesNotHaveDuplicates();
+        // reported with a duration: both jobs, the method and two tasks; not the task without SQL
+        assertThat(String.join("", sent).split("\"requestId\"", -1)).hasSize(6);
+    }
+
+    @Test
+    void aTaskOfARequestOrOfNoWorkIsLeftAsItIs() {
+        try (Collector collector = collector(1)) {
+            BackgroundRuns runs = new BackgroundRuns(() -> collector);
+            Runnable task = () -> { };
+            assertThat(runs.passOn(task)).isSameAs(task);
+            RequestContext.begin("GET", true);
+            assertThat(runs.passOn(task)).isSameAs(task);
+        }
+    }
+
+    @Test
+    void aThreadCanNameItsSqlWithoutARun() throws Exception {
+        try (Collector collector = collector(1)) {
+            SampleDao dao = new SampleDao(collector.wrap(StubJdbc.dataSource()));
+            try (BackgroundRuns.Run outer = BackgroundRuns.named("Workflow Outer")) {
+                try (BackgroundRuns.Run inner = BackgroundRuns.named("Workflow Inner")) {
+                    dao.findPerson();
+                }
+                dao.findPerson();
+            }
+            dao.findPerson();
+        }
+        assertThat(events).extracting(StatementEvent::endpoint).containsExactly("OTHER Workflow Inner",
+                "OTHER Workflow Outer", "OTHER SampleDao.findPerson");
     }
 
     @Test

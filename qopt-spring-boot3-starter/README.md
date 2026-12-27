@@ -12,12 +12,12 @@ Add the dependency `io.github.akulebyakin.qopt:qopt-spring-boot3-starter` and se
 | `qopt.token` | none | Project token from the platform (US7.1). |
 | `qopt.collector-url` | none | Base URL of the platform, e.g. `http://localhost:8080`. |
 | `qopt.app-packages` | auto-configuration packages (package of `@SpringBootApplication`) | Packages used for code location (US1.2). |
-| `qopt.app-name` | `spring.application.name` | Application name in batches. |
+| `qopt.app-name` | `spring.application.name` | Name of the service. Several services may share a project; each is checked on its own (ADR 0098). |
 | `qopt.app-version` | `spring.application.version` | Version in batches, at most 100 characters, for comparing two versions (ADR 0090). Not sent when neither is set. |
 | `qopt.source` | found from the call stack at start | `application` or `tests`: what the Live page counts the requests as (ADR 0076). Set `tests` when the application runs in a container for its tests. |
 | `qopt.sample-rate` | `1` | Share of HTTP requests that are collected, 0 to 1, chosen at random per request (ADR 0094). The others cost next to nothing. Counts on the platform are those of the collected requests. |
 | `qopt.mapping-report` | `true` | Sends the JPA mapping once after start (ADR 0064). |
-| `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086). |
+| `qopt.background-runs` | `true` | Names the runs of `@Scheduled`, `@Async` and Kafka, RabbitMQ and JMS listener methods (ADR 0086) and of the tasks they give to a pool, `JOB X [pool]` (ADR 0098). |
 | `qopt.background-sample-rate` | `1` | Share of background runs that are collected, 0 to 1. |
 | `qopt.count-rows` | `true` | Counts the rows the application reads from each result; for jobs and activities also how many the previous run read (ADR 0087). |
 | `qopt.queue-capacity` | `10000` | Events waiting to be sent; more are dropped and counted. |
@@ -39,7 +39,7 @@ The `qopt.*` properties are bound inside the collector's fail-open code, not by 
 
 ## Limitations
 - Servlet stack with Spring MVC only; WebFlux is not supported. Requests without a matched MVC route report `METHOD [unmatched]`.
-- Background work is reported as `OTHER Class.method`, without a duration, when it is started by code registered in a `TaskScheduler`, Quartz, Spring Batch or an own thread, or when a proxy could break its class (final class or method, public field, private Spring method). `BackgroundRuns.start` names such work by hand.
+- Background work is reported as `OTHER Class.method`, without a duration, when it is started by code registered in a `TaskScheduler`, Quartz, Spring Batch an own thread or an executor that is no Spring bean, or when a proxy could break its class (final class or method, public field, private Spring method). `BackgroundRuns.start` names such work by hand.
 - The wrapped bean is a proxy; code that injects the concrete pool class (e.g. `HikariDataSource`) instead of `DataSource` must use `unwrap`.
 
 ## Tests

@@ -9,8 +9,12 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.protocol.MappingReport;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Session;
@@ -98,28 +102,42 @@ public class AnalysisService {
         Map<String, Long> endpointTotals = repository.endpointTotals(projectId, window);
         NPlusOneDetector detector = new NPlusOneDetector(properties.nPlusOneThreshold());
         List<RequestCheck> requestChecks = new ArrayList<>(Checks.requestChecks(checks, properties.nPlusOneThreshold()));
+        // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks; ADR 0098:
+        // of every service, which is checked with its own statements only
+        List<ServiceMapping> services = checks.enabled() ? repository.latestMappings(projectId).entrySet().stream()
+                .map(e -> new ServiceMapping(e.getKey(), e.getValue(), new ArrayList<>(Checks.mappingChecks(checks))))
+                .toList() : List.of();
+        Set<String> senders = services.isEmpty() ? Set.of() : repository.services(projectId);
+        boolean several = senders.size() > 1;
         if (checks.enabled()) {
             requestChecks.add(new HeldConnectionCheck(
-                    repository.longConnectionUses(projectId, window, checks.heldConnection())));
+                    repository.longConnectionUses(projectId, window, checks.heldConnection()),
+                    services.stream().filter(s -> s.report().openInView()).map(ServiceMapping::name)
+                            .collect(Collectors.toSet()), several));
         }
-        // ADR 0064: the newest mapping report names causes of trace findings and feeds the mapping checks
-        MappingReport mapping = checks.enabled() ? repository.latestMapping(projectId).orElse(null) : null;
-        List<MappingCheck> mappingChecks = new ArrayList<>(mapping == null ? List.of() : Checks.mappingChecks(checks));
         repository.forEachRequest(projectId, window, request -> {
             detector.acceptRequest(request);
-            mappingChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(mapping, request)));
+            services.stream().filter(s -> s.name().equals(request.getFirst().service())).forEach(s -> s.checks()
+                    .removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(s.report(), request))));
             requestChecks.removeIf(check -> !safely(projectId, check, () -> check.acceptRequest(request)));
         });
         List<NPlusOneFinding> nPlusOne = detector.findings(endpointTotals);
         List<FingerprintGroup> groups = repository.fingerprintGroups(projectId, window);
+        Map<String, List<FingerprintGroup>> byService = several
+                ? repository.fingerprintGroupsByService(projectId, window)
+                : senders.stream().collect(Collectors.toMap(Function.identity(), s -> groups));
         List<ProblemDraft> traceDrafts = new ArrayList<>();
         for (RequestCheck check : requestChecks) {
             safely(projectId, check, () -> check.findings(endpointTotals)
-                    .forEach(f -> traceDrafts.add(draft(MappingCauses.explain(f, mapping, groups)))));
+                    .forEach(f -> traceDrafts.add(draft(sender(f, services, byService).map(s -> MappingCauses.explain(
+                            f, s.report(), byService.get(s.name()))).orElse(f)))));
         }
-        for (MappingCheck check : mappingChecks) {
-            safely(projectId, check, () -> check.check(mapping, groups, endpointTotals)
-                    .forEach(f -> traceDrafts.add(draft(f))));
+        for (ServiceMapping service : services) {
+            List<FingerprintGroup> own = byService.getOrDefault(service.name(), List.of());
+            for (MappingCheck check : service.checks()) {
+                safely(projectId, check, () -> check.check(service.report(), own, endpointTotals)
+                        .forEach(f -> traceDrafts.add(draft(several ? f.ofService(service.name()) : f))));
+            }
         }
 
         FullScanResult fullScan;
@@ -177,6 +195,21 @@ public class AnalysisService {
                 run.nPlusOneProblems(), run.fullScanProblems(), run.fullScanStatus(), run.plansExplained(),
                 run.plansFailed());
         return Optional.of(run);
+    }
+
+    /** The mapping report of one service and its checks (ADR 0098). */
+    private record ServiceMapping(String name, MappingReport report, List<MappingCheck> checks) {
+    }
+
+    /** The service that spent the most time in the statement of a finding, if it sent a mapping report. */
+    private static Optional<ServiceMapping> sender(CheckFinding finding, List<ServiceMapping> services,
+                                                   Map<String, List<FingerprintGroup>> byService) {
+        return byService.entrySet().stream()
+                .flatMap(e -> e.getValue().stream().filter(g -> g.fingerprint().equals(finding.fingerprint())
+                        && Objects.equals(g.endpoint(), finding.endpoint()))
+                        .map(g -> Map.entry(e.getKey(), g.durationNanos())))
+                .max(Map.Entry.comparingByValue())
+                .flatMap(e -> services.stream().filter(s -> s.name().equals(e.getKey())).findFirst());
     }
 
     private record FullScanResult(String status, String note, int explained, int failed, List<ProblemDraft> drafts) {
@@ -361,14 +394,16 @@ public class AnalysisService {
                 : withoutCatalog.flatMap(fix -> session.table(null, fix.childTable()));
         Optional<String> referenced = child.flatMap(t -> session.referencedTable(t.oid(),
                 withoutCatalog.orElseThrow().fkColumn()));
-        NPlusOneFinding f = referenced.map(found::withParentOn).orElse(found);
+        boolean byId = withoutCatalog.isPresent() && referenced.isEmpty()
+                && loadedById(withoutCatalog.get(), child.orElse(null), session);
+        NPlusOneFinding f = byId ? found.withoutParent() : referenced.map(found::withParentOn).orElse(found);
         Problem problem = new Problem(null, Problem.N_PLUS_ONE, Problem.OPEN, f.endpoint(), f.fingerprint(), f.sql(),
                 f.calls(), f.durationNanos(), f.shareOfEndpointTime(), f.location(),
                 new Problem.NPlusOne(f.parentSql(), f.repeatMax(), f.repeatMedian(), f.affectedRequests()), null);
         if (withoutCatalog.isEmpty()) {
             return new ProblemDraft(problem, List.of());
         }
-        NPlusOneAdvisor.Fix fix = withoutCatalog.get();
+        NPlusOneAdvisor.Fix fix = byId ? NPlusOneAdvisor.adviseById(f).orElseThrow() : withoutCatalog.get();
         String supportingIndex = null;
         if (child.isPresent()) {
             if (referenced.isPresent()) {
@@ -385,6 +420,22 @@ public class AnalysisService {
                 fix.afterSqlNote(), fix.parentSql(), fix.childTable(), fix.fkColumn(), fix.parentTable(),
                 fix.association(), fix.batchSize(), fix.ormChanges());
         return new ProblemDraft(problem, List.of(recommendation));
+    }
+
+    /**
+     * Whether the repeated statement reads rows by their own primary key and not for an association: the statement
+     * before it reads the same table, or a table without a foreign key to this one (ADR 0098). Without the table in a
+     * copy, only a column {@code id} after a statement on the same table or none counts.
+     */
+    private static boolean loadedById(NPlusOneAdvisor.Fix fix, Table table, Session session) {
+        String parent = fix.parentTable();
+        boolean ownTable = parent == null || parent.equalsIgnoreCase(fix.childTable());
+        if (table == null) {
+            return ownTable && "id".equalsIgnoreCase(fix.fkColumn());
+        }
+        return session.primaryKey(table.oid()).filter(fix.fkColumn()::equalsIgnoreCase).isPresent()
+                && (ownTable || session.table(null, parent).filter(t -> session.references(t.oid(), table.oid()))
+                        .isEmpty());
     }
 
     private static String columnList(IndexAdvisor.IndexCandidate c) {

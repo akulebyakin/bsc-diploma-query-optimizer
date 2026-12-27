@@ -7,6 +7,7 @@ package io.github.akulebyakin.qopt.worker.analysis;
  * @param startedAtMillis start time, epoch milliseconds; 0 if not loaded
  * @param rowsRead        rows the application read; null if not counted (ADR 0086)
  * @param rowsRepeated    of these, rows that the previous run of the same work read too; null if not compared (ADR 0087)
+ * @param service         name of the application that sent the statement (ADR 0098); null if not loaded
  */
 public record StatementRow(
         long id,
@@ -19,12 +20,13 @@ public record StatementRow(
         int batchSize,
         long startedAtMillis,
         Long rowsRead,
-        Long rowsRepeated) {
+        Long rowsRepeated,
+        String service) {
 
     /** Without a start time and rows. */
     public StatementRow(long id, String requestId, String endpoint, long durationNanos, String sql, String fingerprint,
                         Location location, int batchSize) {
-        this(id, requestId, endpoint, durationNanos, sql, fingerprint, location, batchSize, 0, null, null);
+        this(id, requestId, endpoint, durationNanos, sql, fingerprint, location, batchSize, 0, null, null, null);
     }
 
     /** A single execution (batch size 1). */

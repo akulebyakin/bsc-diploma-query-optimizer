@@ -162,7 +162,7 @@ cmd_mcp() {
   key="${QOPT_LOCAL_AGENT_KEY:-}"
   active=0
   if [[ -n "$key" ]]; then
-    active="$(api_sql -qtA -v key="$key" <<<"SELECT count(*) FROM agent_key WHERE key_sha256 = sha256(convert_to(:'key', 'UTF8'))
+    active="$(api_sql -qtA -v key="$key" -v id="$id" <<<"SELECT count(*) FROM agent_key WHERE project_id = :id AND key_sha256 = sha256(convert_to(:'key', 'UTF8'))
       AND revoked_at IS NULL AND expires_at > now() + interval '1 day';" | tr -d '[:space:]')"
   fi
   if [[ "$active" == 0 ]]; then

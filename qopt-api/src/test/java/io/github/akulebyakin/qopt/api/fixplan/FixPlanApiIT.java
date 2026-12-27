@@ -124,6 +124,42 @@ class FixPlanApiIT extends AbstractApiIT {
         plan().andExpect(jsonPath("$.fixes[0].step").value("DONE"));
     }
 
+    /** A held connection is judged by the time it was kept, not by the change of the code alone (ADR 0098). */
+    @Test
+    void aFixOfAHeldConnectionWaitsUntilRequestsKeepItForLess() throws Exception {
+        long held = FIXTURES.problem(project, "HELD_CONNECTION", "select p.id from pets p where p.id = ?", 5, 0.1);
+        long endpoint = FIXTURES.jdbc().queryForObject("SELECT endpoint_id FROM problem WHERE id = ?", Long.class, held);
+        FIXTURES.request(project, held, true);
+        kept(endpoint, "-1 hour", 5, "2000000000");
+        String body = "{\"problemId\":" + held + "}";
+        add(body).andExpect(jsonPath("$.fixes[0].before.heldMedianMs").value(2000.0))
+                .andExpect(jsonPath("$.fixes[0].before.heldMaxMs").value(2000.0));
+        long planned = FIXTURES.jdbc().queryForObject("SELECT id FROM fix_plan_item WHERE problem_id = ?", Long.class,
+                held);
+        send(post(PLAN + "/code-changed", project.id()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fixIds\":[" + planned + "]}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fixes[0].step").value("CHECK_LIVE"))
+                .andExpect(jsonPath("$.fixes[0].live").value("WAITING"));
+
+        kept(endpoint, "1 second", 5, "1900000000");
+        plan().andExpect(jsonPath("$.fixes[0].live").value("NO_CHANGE"));
+        kept(endpoint, "2 seconds", 9, "NULL");
+        plan().andExpect(jsonPath("$.fixes[0].live").value("WORKS"))
+                .andExpect(jsonPath("$.fixes[0].step").value("DONE"));
+    }
+
+    /** Runs that began this long after now and kept a connection for so many nanoseconds, as the ingest stores them. */
+    private void kept(long endpoint, String delay, int runs, String nanos) {
+        FIXTURES.jdbc().update("""
+                INSERT INTO request_event (project_id, request_id, endpoint_id, source, started_at, duration_ns,
+                                           database_ns, statement_count, connection_ns, connection_database_ns,
+                                           idle_ns, idle_since)
+                SELECT ?, 'held-' || gen_random_uuid(), ?, 'APPLICATION', now() + CAST(? AS interval), 3000000000,
+                       1000000, 1, k.ns, k.ns / 10, k.ns / 2, CASE WHEN k.ns IS NOT NULL THEN now() END
+                  FROM generate_series(1, ?), (SELECT CAST(%s AS bigint) AS ns) k""".formatted(nanos), project.id(),
+                endpoint, delay, runs);
+    }
+
     @Test
     void onlySuggestionsOfTheProjectCanBePlanned() throws Exception {
         Project other = FIXTURES.project("DONE");

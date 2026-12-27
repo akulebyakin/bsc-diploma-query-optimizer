@@ -322,6 +322,9 @@ components:
           format: int64
           minimum: 0
           description: 'When that time began, epoch milliseconds'
+        idleInTransaction:
+          type: [boolean, 'null']
+          description: 'Whether a transaction was open during that time (ADR 0098); absent from an older collector'
     StatementEvent:
       type: object
       description: One executed SQL statement

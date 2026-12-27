@@ -21,13 +21,17 @@
         "runs" : 30,
         "statementsPerRun" : 5.0,
         "databaseMs" : 20.0,
-        "responseMs" : 40.0
+        "responseMs" : 40.0,
+        "heldMedianMs" : null,
+        "heldMaxMs" : null
       },
       "after" : {
         "runs" : 30,
         "statementsPerRun" : 14.0,
         "databaseMs" : 48.0,
-        "responseMs" : 72.0
+        "responseMs" : 72.0,
+        "heldMedianMs" : null,
+        "heldMaxMs" : null
       },
       "statements" : "MORE",
       "database" : {
@@ -49,13 +53,17 @@
         "runs" : 30,
         "statementsPerRun" : 21.0,
         "databaseMs" : 180.0,
-        "responseMs" : 240.0
+        "responseMs" : 240.0,
+        "heldMedianMs" : null,
+        "heldMaxMs" : null
       },
       "after" : {
         "runs" : 30,
         "statementsPerRun" : 2.0,
         "databaseMs" : 60.0,
-        "responseMs" : 110.0
+        "responseMs" : 110.0,
+        "heldMedianMs" : null,
+        "heldMaxMs" : null
       },
       "statements" : "FEWER",
       "database" : {
@@ -77,7 +85,9 @@
         "runs" : 12,
         "statementsPerRun" : 3.0,
         "databaseMs" : 9.0,
-        "responseMs" : 15.0
+        "responseMs" : 15.0,
+        "heldMedianMs" : null,
+        "heldMaxMs" : null
       }
     } ]
   }

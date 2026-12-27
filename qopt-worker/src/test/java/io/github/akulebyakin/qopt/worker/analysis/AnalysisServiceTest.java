@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -114,7 +115,8 @@ class AnalysisServiceTest {
                         null, 0, 0)),
                 List.of(new MappingReport.AssociationMapping("Owner", "pets", MappingReport.AssociationKind.ONE_TO_MANY,
                         MappingReport.Fetch.EAGER, "pets", null, 0)));
-        when(repository.latestMapping(1)).thenReturn(Optional.of(report));
+        when(repository.latestMappings(1)).thenReturn(Map.of("petclinic", report));
+        when(repository.services(1)).thenReturn(Set.of("petclinic"));
         AnalysisDatabase down = new StubDatabase(null) {
             @Override
             public Session open() {

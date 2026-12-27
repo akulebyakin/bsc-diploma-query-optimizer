@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 
 import io.github.akulebyakin.qopt.api.fixplan.persistence.EndpointLoad;
+import io.github.akulebyakin.qopt.api.fixplan.persistence.HeldTime;
 import io.github.akulebyakin.qopt.api.fixplan.service.LiveCheck.Result;
-import io.github.akulebyakin.qopt.commons.reference.ProblemType;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
 
 import org.junit.jupiter.api.Test;
@@ -51,11 +51,29 @@ class LiveCheckTest {
                 .as("10 % faster is within the noise").isEqualTo(Result.NO_CHANGE);
     }
 
+    static Result held(HeldTime before, HeldTime after) {
+        return LiveCheck.ofHeldConnection(BEFORE, before, CHANGED, BEFORE, after).result();
+    }
+
     @Test
-    void aHeldConnectionAndAProblemWithoutAnEndpointAreNotMeasured() {
-        assertThat(FixPlanService.measurable(ProblemType.N_PLUS_ONE, 1L, 2L)).isTrue();
-        assertThat(FixPlanService.measurable(ProblemType.HELD_CONNECTION, 1L, 2L))
-                .as("a shorter hold keeps every query as it is").isFalse();
-        assertThat(FixPlanService.measurable(ProblemType.N_PLUS_ONE, null, null)).isFalse();
+    void aShorterHoldProvesTheFixOfAHeldConnection() {
+        HeldTime usual = new HeldTime(10, 8, 4_000 * MS, 9_000 * MS);
+        assertThat(LiveCheck.ofHeldConnection(BEFORE, usual, null, EndpointLoad.NONE, null).result())
+                .isEqualTo(Result.WAITING);
+        assertThat(held(usual, new HeldTime(4, 0, 0, 0))).as("too few runs").isEqualTo(Result.WAITING);
+        assertThat(held(usual, new HeldTime(5, 0, 0, 0))).as("below 0.1 s is a result").isEqualTo(Result.WORKS);
+        assertThat(held(usual, new HeldTime(5, 5, 3_900 * MS, 4_000 * MS))).isEqualTo(Result.NO_CHANGE);
+        assertThat(LiveCheck.ofHeldConnection(BEFORE, usual, CHANGED, BEFORE, new HeldTime(5, 0, 0, 200 * MS)).after())
+                .satisfies(l -> assertThat(l.heldMedianMs()).isZero())
+                .satisfies(l -> assertThat(l.heldMaxMs()).isEqualTo(200));
+    }
+
+    /** A median says nothing where only some runs wait, and a few quick runs after the change prove nothing. */
+    @Test
+    void rareLongHoldsNeedEnoughRunsAndHaveToBecomeRarer() {
+        HeldTime rare = new HeldTime(100, 5, 0, 6_000 * MS);
+        assertThat(held(rare, new HeldTime(59, 0, 0, 0))).isEqualTo(Result.WAITING);
+        assertThat(held(rare, new HeldTime(60, 0, 0, 0))).isEqualTo(Result.WORKS);
+        assertThat(held(rare, new HeldTime(60, 3, 0, 5_000 * MS))).isEqualTo(Result.NO_CHANGE);
     }
 }

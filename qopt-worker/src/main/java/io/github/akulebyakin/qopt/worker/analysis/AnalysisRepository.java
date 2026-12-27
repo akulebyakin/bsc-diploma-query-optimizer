@@ -12,10 +12,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
 import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
@@ -51,16 +54,18 @@ public class AnalysisRepository {
     /**
      * The collected statements with their shared values joined back (V7 stores SQL text, fingerprint, endpoint and
      * code location once and references them). Column names are those of the analysis model; PostgreSQL inlines
-     * the subquery, so filters on project and request still use the statement_event indexes.
+     * the subquery, so filters on project and request still use the statement_event indexes, and leaves out the join
+     * with the batch where {@code service} is not read.
      */
     public static final String STATEMENTS = """
             (SELECT e.id, e.project_id, e.batch_id, e.request_id, e.started_at, e.duration_ns, e.params,
-                    e.batch_size, e.success, e.rows_read, e.rows_repeated,
+                    e.batch_size, e.success, e.rows_read, e.rows_repeated, b.app_name AS service,
                     t.normalized_sql, f.fingerprint, p.name AS endpoint,
                     l.class_name AS location_class, l.method_name AS location_method, l.line_number AS location_line
              FROM statement_event e
              JOIN statement_text t ON t.id = e.statement_text_id
              JOIN query_fingerprint f ON f.id = t.fingerprint_id
+             LEFT JOIN ingest_batch b ON b.id = e.batch_id
              LEFT JOIN endpoint p ON p.id = e.endpoint_id
              LEFT JOIN code_location l ON l.id = e.code_location_id)""";
 
@@ -109,21 +114,29 @@ public class AnalysisRepository {
         }
     }
 
-    /** Newest mapping report of the project (ADR 0064); empty if there is none or it cannot be read. */
-    public Optional<MappingReport> latestMapping(long projectId) {
-        List<String> rows = jdbc.queryForList("""
-                SELECT report::text FROM mapping_report WHERE project_id = ?
-                ORDER BY received_at DESC, id DESC LIMIT 1""", String.class, projectId);
-        if (rows.isEmpty()) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(json.readValue(rows.get(0), MappingReport.class));
-        } catch (JacksonException e) {
-            log.warn("Mapping report of project={} not readable ({}); mapping checks skipped", projectId,
-                    e.getClass().getSimpleName());
-            return Optional.empty();
-        }
+    /**
+     * Newest mapping report of every service of the project, by application name (ADR 0064, ADR 0098); a report that
+     * cannot be read is left out.
+     */
+    public Map<String, MappingReport> latestMappings(long projectId) {
+        Map<String, MappingReport> reports = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT DISTINCT ON (app_name) app_name, report::text FROM mapping_report WHERE project_id = ?
+                ORDER BY app_name, received_at DESC, id DESC""", (RowCallbackHandler) rs -> {
+            try {
+                reports.put(rs.getString(1), json.readValue(rs.getString(2), MappingReport.class));
+            } catch (JacksonException e) {
+                log.warn("Mapping report of project={} not readable ({}); mapping checks of one service skipped",
+                        projectId, e.getClass().getSimpleName());
+            }
+        }, projectId);
+        return reports;
+    }
+
+    /** Names of the applications that sent statements to the project. */
+    public Set<String> services(long projectId) {
+        return new TreeSet<>(jdbc.queryForList("SELECT DISTINCT app_name FROM ingest_batch WHERE project_id = ?",
+                String.class, projectId));
     }
 
     public boolean projectExists(long projectId) {
@@ -189,10 +202,12 @@ public class AnalysisRepository {
     /** Requests and runs that kept a connection for at least {@code minHeld}, by request id (ADR 0087). */
     public Map<String, ConnectionUse> longConnectionUses(long projectId, AnalysisWindow window, Duration minHeld) {
         Map<String, ConnectionUse> uses = new HashMap<>();
-        jdbc.query("SELECT request_id, connection_ns, connection_database_ns, idle_ns, idle_since FROM request_event"
+        jdbc.query("SELECT request_id, connection_ns, connection_database_ns, idle_ns, idle_since, idle_in_transaction"
+                        + " FROM request_event"
                         + " WHERE project_id = ? AND connection_ns >= ?" + WINDOW,
                 (RowCallbackHandler) rs -> uses.put(rs.getString(1), new ConnectionUse(rs.getLong(2), rs.getLong(3),
-                        rs.getLong(4), rs.getTimestamp(5).getTime())), args(window, projectId, minHeld.toNanos()));
+                        rs.getLong(4), rs.getTimestamp(5).getTime(), rs.getObject(6, Boolean.class))),
+                args(window, projectId, minHeld.toNanos()));
         return uses;
     }
 
@@ -203,7 +218,7 @@ public class AnalysisRepository {
             streaming.query("""
                     SELECT id, request_id, endpoint, duration_ns, normalized_sql, fingerprint,
                            location_class, location_method, location_line, batch_size, started_at, rows_read,
-                           rows_repeated
+                           rows_repeated, service
                     FROM """ + STATEMENTS + """
                      s
                     WHERE project_id = ? AND request_id IS NOT NULL""" + WINDOW + """
@@ -211,7 +226,8 @@ public class AnalysisRepository {
                     ORDER BY request_id, started_at, id""", (RowCallbackHandler) rs -> {
                 StatementRow row = new StatementRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getString(5), rs.getString(6), location(rs, 7), rs.getInt(10),
-                        rs.getTimestamp(11).getTime(), rs.getObject(12, Long.class), rs.getObject(13, Long.class));
+                        rs.getTimestamp(11).getTime(), rs.getObject(12, Long.class), rs.getObject(13, Long.class),
+                        rs.getString(14));
                 if (!current.isEmpty() && !current.get(0).requestId().equals(row.requestId())) {
                     consumer.accept(List.copyOf(current));
                     current.clear();
@@ -226,34 +242,54 @@ public class AnalysisRepository {
 
     /** All fingerprint and endpoint groups of the project. */
     public List<FingerprintGroup> fingerprintGroups(long projectId, AnalysisWindow window) {
+        return groups(projectId, window, "NULL::text").getOrDefault("", List.of());
+    }
+
+    /** The groups of {@link #fingerprintGroups}, counted for each service alone, by application name. */
+    public Map<String, List<FingerprintGroup>> fingerprintGroupsByService(long projectId, AnalysisWindow window) {
+        return groups(projectId, window, "service");
+    }
+
+    /** Groups by the value of {@code service}, a column or constant of {@link #STATEMENTS} ("" for null). */
+    private Map<String, List<FingerprintGroup>> groups(long projectId, AnalysisWindow window, String service) {
         Map<List<String>, StatementRow.Location> locations = new HashMap<>();
         jdbc.query("""
-                SELECT DISTINCT ON (fingerprint, endpoint) fingerprint, endpoint,
+                SELECT DISTINCT ON (service, fingerprint, endpoint) service, fingerprint, endpoint,
                        location_class, location_method, location_line
-                FROM (SELECT fingerprint, endpoint, location_class, location_method, location_line, count(*) AS n
+                FROM (SELECT """ + " " + service + """
+                              AS service, fingerprint, endpoint, location_class, location_method, location_line,
+                             count(*) AS n
                       FROM """ + STATEMENTS + """
                        s
                       WHERE project_id = ? AND location_class IS NOT NULL""" + WINDOW + """
 
-                      GROUP BY 1, 2, 3, 4, 5) t
-                ORDER BY fingerprint, endpoint, n DESC, location_class, location_method, location_line""",
-                (RowCallbackHandler) rs -> locations.put(key(rs.getString(1), rs.getString(2)), location(rs, 3)),
+                      GROUP BY 1, 2, 3, 4, 5, 6) t
+                ORDER BY service, fingerprint, endpoint, n DESC, location_class, location_method, location_line""",
+                (RowCallbackHandler) rs -> locations.put(
+                        Arrays.asList(rs.getString(1), rs.getString(2), rs.getString(3)), location(rs, 4)),
                 args(window, projectId));
-        return jdbc.query("""
-                SELECT g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration, g.rows_read
-                FROM (SELECT fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration, min(id) AS sample,
-                             max(rows_read) AS rows_read
+        Map<String, List<FingerprintGroup>> groups = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT g.service, g.fingerprint, g.endpoint, s.normalized_sql, g.calls, g.duration, g.rows_read
+                FROM (SELECT """ + " " + service + """
+                              AS service, fingerprint, endpoint, count(*) AS calls, sum(duration_ns) AS duration,
+                             min(id) AS sample, max(rows_read) AS rows_read
                       FROM """ + STATEMENTS + """
-                       s WHERE project_id = ?""" + WINDOW + """
+                       s
+                      WHERE project_id = ?""" + WINDOW + """
 
-                      GROUP BY fingerprint, endpoint) g
+                      GROUP BY 1, 2, 3) g
                 JOIN """ + STATEMENTS + """
                  s ON s.id = g.sample
-                ORDER BY g.fingerprint, g.endpoint NULLS FIRST""",
-                (rs, n) -> new FingerprintGroup(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4),
-                        rs.getLong(5), locations.getOrDefault(key(rs.getString(1), rs.getString(2)),
-                        StatementRow.Location.UNKNOWN), rs.getObject(6, Long.class)),
+                ORDER BY g.service, g.fingerprint, g.endpoint NULLS FIRST""",
+                (RowCallbackHandler) rs -> groups
+                        .computeIfAbsent(Objects.requireNonNullElse(rs.getString(1), ""), k -> new ArrayList<>())
+                        .add(new FingerprintGroup(rs.getString(2), rs.getString(3), rs.getString(4), rs.getLong(5),
+                                rs.getLong(6), locations.getOrDefault(
+                                        Arrays.asList(rs.getString(1), rs.getString(2), rs.getString(3)),
+                                        StatementRow.Location.UNKNOWN), rs.getObject(7, Long.class))),
                 args(window, projectId));
+        return groups;
     }
 
     /** Prefix-shaped and total executions per parameter index of one fingerprint (from the stored value shapes). */
@@ -332,7 +368,8 @@ public class AnalysisRepository {
                 run.requests(), run.nPlusOneThreshold(), run.fullScanRowThreshold(), run.fullScanStatus(),
                 run.fullScanNote(), run.plansExplained(), run.plansFailed());
         // CREATE_INDEX: the primary problem of each DDL is the draft with the largest total time among those whose
-        // statement a verification can replay, else among all (ADR 0034, amended by ADR 0041)
+        // statement a verification can replay, else among all (ADR 0034, amended by ADR 0041); one that locks rows is
+        // replayed without the lock, so it comes after the others (ADR 0098)
         Map<ProblemDraft, Boolean> replayable = new IdentityHashMap<>();
         Map<String, ProblemDraft> primaryByDdl = new HashMap<>();
         for (ProblemDraft draft : drafts) {
@@ -348,6 +385,10 @@ public class AnalysisRepository {
                         boolean rb = replayable.get(b);
                         if (ra != rb) {
                             return rb ? b : a;
+                        }
+                        boolean la = ColumnInference.locksRows(a.problem().statementSql());
+                        if (la != ColumnInference.locksRows(b.problem().statementSql())) {
+                            return la ? b : a;
                         }
                         return b.problem().totalDurationNanos() > a.problem().totalDurationNanos() ? b : a;
                     });
@@ -719,10 +760,4 @@ public class AnalysisRepository {
         return new StatementRow.Location(className, method, rs.wasNull() ? null : line);
     }
 
-    private static List<String> key(String fingerprint, String endpoint) {
-        List<String> key = new ArrayList<>(2);
-        key.add(fingerprint);
-        key.add(endpoint);
-        return key;
-    }
 }

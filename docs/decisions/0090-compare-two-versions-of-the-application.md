@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-26
+- Amended by: ADR 0098
 
 ## Context
 A verification proves one suggested change: its SQL is replayed on a database copy (ADR 0005). Most changes a developer

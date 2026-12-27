@@ -64,6 +64,7 @@ database, before and after the change.
   HELD_CONNECTION: requests keep a database connection for long with little SQL; what they wait for is not recorded,
   usually a call to another service (move it out of the transaction). ROWS_READ_AGAIN: every run of a job reads the
   rows of its previous run and writes nothing (exclude or postpone rows that keep failing; cache reference data).
+  FK_WITHOUT_INDEX: the application joins, filters or deletes by a foreign key that has no index (create it).
 
 ## Safety of advice
 - You cannot run anything. SQL you write is advice for a person to review; say so when you propose a statement.

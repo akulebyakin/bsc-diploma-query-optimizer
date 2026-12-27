@@ -49,6 +49,7 @@ that reads do not get worse), **no** (detection only; the effect is a count of r
 | C18 | `TRANSACTION_PER_STATEMENT` | many short transactions in one request (autocommit) | needs transaction events | `@Transactional` around the unit of work | no | collector change | UNVERIFIED (no primary source opened yet) |
 | C19 | `HELD_CONNECTION` | a request or run keeps a connection >= 1 s (setting) with less than 20 % of it in SQL, in >= 3 requests | H, T | move the call out of the transaction | no | **implemented** (ADR 0087) | [20] |
 | C20 | `ROWS_READ_AGAIN` | a job or activity reads >= 100 rows (setting), >= 90 % of them read by its previous run, and writes nothing, in >= 3 runs and at least half of them | H, T | exclude or postpone rows that keep failing; cache reference data | no | **implemented** (ADR 0087) | [21] |
+| C21 | `FK_WITHOUT_INDEX` | no usable index starts with the columns of a foreign key, and a statement looks up rows by them or deletes parent rows | C, T | `CREATE INDEX` | no; the full scan with the same index: yes | **implemented** (ADR 0098) | [22] |
 
 Out of scope (CONTEXT.md): locking and deadlocks, other databases, cross-service traces, applying a fix without a
 person. Schema-design anti-patterns of SQLCheck ([7], e.g. "God table", "Multi-valued attribute") are not runtime checks
@@ -60,6 +61,7 @@ and are left to code review.
 | C03-C06 | trace only, no analysis copy, deterministic: a unit test is a list of statements and the expected finding |
 | C07-C09 | reuse the plan and catalogue access of C02 |
 | C05, C06, C09, C10 | **configuration defects** (Hibernate setting, sequence increment, schema script on every start) found without reading source code |
+| C21 | reads the schema only, so it works on an empty copy, where C02 is silent |
 | C08, C14, C15 | the fix *adds* statements ("one query is worse than three"): statement count and time disagree, the strongest case for the verification gate |
 
 ## 2a. How a fix is verified
@@ -82,7 +84,9 @@ Every check has a way to confirm its fix; R, S, T and W (INSERTs) are built.
 | C16 | R | after the collector change |
 | C17, A01 | S, T | finding gone; statements on the table |
 | C18 | W, T | N commits vs one |
-| C19, C20 | T | finding gone |
+| C19 | T | held time before/after in the fix plan (ADR 0098) |
+| C20 | T | finding gone |
+| C21 | S | finding gone; time through C02 (R) |
 
 Mapping checks report a defect only when the trace shows statements it affects (unlike Hypersistence Optimizer [16],
 which reports every mapping); the cost is that a defect no request reaches stays hidden.
@@ -100,8 +104,9 @@ Thresholds are settings `qopt.analysis.*`.
 | C07 PAGE_COUNT_SCAN | `count(...)` SELECT with a Seq Scan above `full-scan-row-threshold`, endpoint also runs a paged SELECT on that table | table, estimated rows, paged statement | C02 may report the same statement; both kept (different fixes) | `Slice`, keyset pagination [12], or an index (C02) |
 | C08 UNBOUNDED_RESULT | SELECT without `LIMIT`/`FETCH`, most rows read ≥ `large-result-rows` (1000); without counted rows the plan root estimate (ADR 0086), not used for a constant filter (ADR 0085) | rows read, or estimate (generic plan, so "estimated") | joins a child collection → C15 | pagination, projection |
 | C09 DUPLICATE_INDEX | two valid indexes with equal `indkey`, `indclass`, `indcollation`, `indexprs`, `indpred` (non-unique one is the duplicate) | table, both names and definitions | attached to the costliest statement writing the table, else reading it (a problem needs a fingerprint); replay shows only "neutral" for reads | `DROP INDEX`; when it is named after another table that lacks it, create it there (ADR 0085) |
-| C19 HELD_CONNECTION | use of a connection ≥ `checks.held-connection` (1s), SQL, commit and rollback < 20 % of it, ≥ 3 requests; statement = the last one before the longest wait | time held and longest wait (median), share in SQL, affected requests | the reason of the wait is not recorded: a remote call, a lock in the application, heavy computing; not seen for `OTHER` work and for a connection given back on another thread | read, commit, call, write in a second transaction |
+| C19 HELD_CONNECTION | use of a connection ≥ `checks.held-connection` (1s), SQL, commit and rollback < 20 % of it, ≥ 3 requests; statement = the last one before the longest wait | time held and longest wait (median), share in SQL, affected requests | outside a transaction with Open Session in View on, that setting is named as the cause (ADR 0098); otherwise the reason of the wait is not recorded: a remote call, a lock in the application, heavy computing; not seen for `OTHER` work and for a connection given back on another thread | read, commit, call, write in a second transaction |
 | C20 ROWS_READ_AGAIN | `JOB` and `ACTIVITY` only; rows read per run ≥ `checks.repeated-rows` (100), ≥ 90 % read by the previous run with equal values, no write except to `shedlock` | rows per run, repeated share, runs | reference data read in every run is reported too, with the advice to cache it; streams, arrays and large objects are not compared; each instance of the application compares its own runs | status or next attempt time in `WHERE` |
+| C21 FK_WITHOUT_INDEX | valid btree or hash index with the key's columns first (any order), also partial `IS NOT NULL`; statement with a filter on the columns, or a join that looks up the child rows | constraint, executions that filter, executions that delete parent rows | a small table that never grows; a key that is only joined towards its parent is not reported | `CREATE INDEX` |
 
 ## 4. Checks that need a collector change
 `StatementEvent` (protocol version) would gain: a transaction id, and a "view phase" flag set by the request filter after the handler returned. This is a protocol
@@ -201,6 +206,9 @@ Numbers in brackets refer to the list below; `[L11]` is entry 11 of `docs/litera
 21. S. Maheshwary, "Transactional Outbox with RabbitMQ (Part 2): Handling Retries, Dead-Letter Queues, and
     Observability" (blog). https://dev.to/sagarmaheshwary/transactional-outbox-with-rabbitmq-part-2-handling-retries-dead-letter-queues-and-observability-4h19
     (opened 2026-12-26: a next attempt time in the table keeps failing rows out of the next polls).
+22. PostgreSQL documentation, 5.5.5 Foreign Keys. https://www.postgresql.org/docs/current/ddl-constraints.html
+    (opened 2026-12-27: "the declaration of a foreign key constraint does not automatically create an index on the
+    referencing columns"; a `DELETE` of a referenced row scans the referencing table).
 
 Blogs and vendor pages ([10], [12]-[17], [20], [21]) support the engineering claims only; the thesis cites [1]-[3], [7] for the
 classification and the PostgreSQL and Hibernate documentation for the mechanisms.

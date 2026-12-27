@@ -2,7 +2,8 @@
 
 Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-27/README.md#6-defects-and-observations)),
 [`strategy.md` §9](../strategy.md#9-real-defects-found-by-the-tests), cycle 1 (2026-12-03), the owner's system test
-(2026-12-25, commit `9503a02`, DEF-27 to DEF-54; retested by automated tests only). Every row has evidence.
+(2026-12-25, commit `9503a02`, DEF-27 to DEF-54, and 2026-12-27, commit `a9c4270`, DEF-55 to DEF-64; retested by
+automated tests only, DEF-63 by hand). Every row has evidence.
 `scripts/testing/qa-metrics.py` reads the log table: keep its columns.
 
 ## Fields
@@ -72,8 +73,18 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-52 | An index on the wrong table is not connected with the missing index ([#401](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/401)) | Minor | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 405](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/405), ADR 0085 | PASS (automated: `AnalysisServiceScenarioTest`, `PlanAndCatalogChecksTest`) |
 | DEF-53 | An eager association that is only joined is reported as a problem ([#402](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/402)) | Minor | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 405](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/405), ADR 0085 | PASS (automated: `MappingChecksTest`) |
 | DEF-54 | An unbounded result is reported for a query with a constant condition ([#403](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/403)) | Minor | product | R08 | 2026-12-25 | manual system test by the owner | system | Closed | [PR 405](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/405), ADR 0085 | PASS (automated: `PlanAndCatalogChecksTest`) |
+| DEF-55 | A suggestion for a query that locks rows cannot be verified ([#442](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/442)) | Major | product | R02 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `ColumnInferenceTest`, `VerificationApiIT`) |
+| DEF-56 | Rows loaded by id in a loop get a suggestion for a collection ([#443](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/443)) | Major | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `NPlusOneVerificationIT`) |
+| DEF-57 | Temporal activities are not recorded with an older Temporal starter ([#444](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/444)) | Major | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `QoptTemporalInterceptorTest` with starter 1.22.3 and 1.42.0) |
+| DEF-58 | SQL that a job gives to a thread pool is shown as OTHER ([#445](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/445)) | Minor | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `BackgroundRunsTest`, `QoptWorkPostProcessorTest`) |
+| DEF-59 | The held time of a connection is shown as a number of queries ([#446](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/446)) | Trivial | product | R12 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `MeasureValue.test.tsx`) |
+| DEF-60 | Open Session in View counts background work ([#447](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/447)) | Minor | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `MappingChecksTest`) |
+| DEF-61 | Only one service of a project is checked against its mapping ([#448](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/448)) | Major | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `AnalysisServiceTest`, `MappingChecksTest`) |
+| DEF-62 | A fix for a held connection is marked as done without a measurement ([#449](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/449)) | Major | product | R12 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `LiveCheckTest`, `FixPlanApiIT`, `AgentMcpIT`) |
+| DEF-63 | The local script prints the agent key of another project ([#450](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/450)) | Minor | product | R09 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (script run by hand) |
+| DEF-64 | A held connection does not name Open Session in View as its cause ([#451](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/451)) | Minor | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR @@](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/@@), ADR 0098 | PASS (automated: `RunChecksTest`, `HeldConnectionsTest`, `ProblemsApiIT`) |
 
-## Details of the defects DEF-18 to DEF-54
+## Details of the defects DEF-18 to DEF-64
 | Id | Cause | Fix / state |
 |---|---|---|
 | DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
@@ -113,6 +124,16 @@ Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-
 | DEF-52 | the check looked only at the table that has the index | the finding names the missing index and shares its suggestion |
 | DEF-53 | a join from the owner counted as evidence | only a separate read right after the owner counts |
 | DEF-54 | the planner's estimate was trusted although the condition is a constant | the estimate is not used for such a query |
+| DEF-55 | the replay used the statement with its lock clause; the workload counted every execution | the clause is left out; only executions that can be replayed count |
+| DEF-56 | a table read by its own id was taken for a parent and a child | one query for all ids (`FIND_ALL_BY_ID`) |
+| DEF-57 | the interceptor was offered only as a bean, which older starters ignore | it is added through the options customizer; a worker without it gives a warning |
+| DEF-58 | the run of a job was bound to its thread | a pool task is a run under the name of its job |
+| DEF-59 | the list always formatted the measure as a number of queries | the unit of the measure decides |
+| DEF-60 | every traced endpoint counted | only HTTP endpoints count |
+| DEF-61 | one mapping report was read per project | one per service (V44) |
+| DEF-62 | what the plan could not measure counted as done | held time before and after is compared (V45) |
+| DEF-63 | the script checked that the key is active, not its project | the project is part of the check |
+| DEF-64 | the collector did not tell whether the wait was inside a transaction | it does (V46), and the finding names the setting |
 
 For DEF-18 to DEF-26 the log keeps the state of cycle 2; later updates are in the last column here.
 
@@ -128,6 +149,6 @@ Defined per stage as the share of defects of a type that the stage was meant to 
 
 `leakage(pre-merge) = product defects found post-merge or in the system test / all product defects`
 
-With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (44 product
-defects, 27 of them from one system test), so a single test moves the figure a lot; the
+With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (55 product
+defects, 38 of them from two system tests), so a single test moves the figure a lot; the
 value describes this project, not a rate to compare with other projects.

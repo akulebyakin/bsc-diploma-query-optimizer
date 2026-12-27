@@ -57,7 +57,14 @@ const works: ComparedWork[] = [
   },
   {
     name: 'GET /owners',
-    before: { runs: 30, statementsPerRun: 21, databaseMs: 180, responseMs: 240 },
+    before: {
+      runs: 30,
+      statementsPerRun: 21,
+      databaseMs: 180,
+      responseMs: 240,
+      heldMedianMs: 230,
+      heldMaxMs: 410,
+    },
     after: { runs: 30, statementsPerRun: 2, databaseMs: 60, responseMs: 110 },
     statements: 'FEWER',
     database: ratio(0.3333, 'IMPROVES'),

@@ -38,13 +38,23 @@ public record ReplaySpec(long verificationId, String kind, String indexDdl, Stri
      * @param batchSize              the batch size of the fix ({@code @BatchSize(size = n)}); null when not stored
      * @param afterSqlTemplate       the stored {@code IN} after-variant; null when the rewrite is not safe
      * @param afterSqlNote           why there is no after-variant
+     * @param idsPerRun              for rows loaded by their own id (ADR 0098): how many one request or run loads;
+     *                               null for a fix of an association
      */
     public record NPlusOne(String parentSql, List<ParamShape> parentShapes, long parentShapeExecutions,
                            long parentRecorded, String childTable, String fkColumn, String parentTable,
-                           Integer batchSize, String afterSqlTemplate, String afterSqlNote) {
+                           Integer batchSize, String afterSqlTemplate, String afterSqlNote, Integer idsPerRun) {
 
         public NPlusOne {
             parentShapes = parentShapes == null ? null : List.copyOf(parentShapes);
+        }
+
+        /** The fix of an association. */
+        public NPlusOne(String parentSql, List<ParamShape> parentShapes, long parentShapeExecutions,
+                        long parentRecorded, String childTable, String fkColumn, String parentTable,
+                        Integer batchSize, String afterSqlTemplate, String afterSqlNote) {
+            this(parentSql, parentShapes, parentShapeExecutions, parentRecorded, childTable, fkColumn, parentTable,
+                    batchSize, afterSqlTemplate, afterSqlNote, null);
         }
     }
 

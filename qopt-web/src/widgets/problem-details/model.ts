@@ -1,5 +1,5 @@
 import type { ProblemDetail } from '@/shared/api';
-import { formatCount, formatQueries } from '@/shared/lib/format';
+import { formatCount, formatQueries, formatSeconds } from '@/shared/lib/format';
 
 /** The worker's number of a fact ("1,200" or "27.5"); null when the check did not write it. */
 export function factNumber(p: ProblemDetail, name: string): number | null {
@@ -50,7 +50,7 @@ export function headline(p: ProblemDetail): string {
     case 'UNBOUNDED_RESULT':
       return n === null ? p.title : `One query returns about ${rows(n)} rows`;
     case 'HELD_CONNECTION':
-      return n === null ? p.title : `A connection is held for ${(n / 1000).toFixed(1)} s with almost no SQL`;
+      return n === null ? p.title : `A connection is held for ${formatSeconds(n)} with almost no SQL`;
     case 'ROWS_READ_AGAIN':
       return n === null ? p.title : `Every run reads the same ${rows(n)} rows again`;
     default:

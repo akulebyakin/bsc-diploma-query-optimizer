@@ -40,6 +40,7 @@ prints the ready command; skip step 1.
 | `get_verification_result` | Read | verdict and timings |
 | `summarize_plan_change` | Read | plan before and after |
 | `get_fix_plan` | Read | the fixes the team chose, their step, and the text for the ones ready for the code ([ADR 0091](../decisions/0091-fix-plan.md)) |
+| `compare_versions` | Read | recorded runs of two versions: queries, times, time with a connection; without arguments the versions |
 | `mark_code_changed` | Read and verify | reports that the code of these fixes is changed; qopt then checks new requests |
 | `cancel_verification` | Read and verify | cancel the own queued verification |
 

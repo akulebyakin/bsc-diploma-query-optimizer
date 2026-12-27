@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * Relates each {@code ?} of a normalized statement to the column it is compared with (ADR 0005, parameter synthesis).
@@ -47,15 +48,22 @@ public final class ColumnInference {
                 escapeLiterals.add(i + 1);
             }
         }
-        String executable = normalizedSql;
-        if (!escapeLiterals.isEmpty()) {
-            StringBuilder sb = new StringBuilder(normalizedSql);
-            for (int i = tokens.size() - 1; i >= 0; i--) {
-                if (escapeLiterals.contains(i)) {
-                    sb.replace(tokens.get(i).start(), tokens.get(i).end(), "'\\'");
-                }
+        StringBuilder executable = new StringBuilder(normalizedSql);
+        boolean locks = false;
+        for (int i = tokens.size() - 1; i >= 0; i--) {
+            int lockEnd = lockClauseEnd(tokens, i);
+            if (escapeLiterals.contains(i)) {
+                executable.replace(tokens.get(i).start(), tokens.get(i).end(), "'\\'");
+            } else if (lockEnd > i) {
+                executable.delete(tokens.get(i).start(), tokens.get(lockEnd - 1).end());
+                locks = true;
             }
-            executable = sb.toString();
+        }
+        if (locks) {
+            notes.add("row lock left out (SELECT ... FOR UPDATE or SHARE): the replay only reads, so the time of the"
+                    + " lock is not measured");
+        }
+        if (!escapeLiterals.isEmpty()) {
             notes.add("masked ESCAPE literal restored as '\\' (" + escapeLiterals.size() + "x); synthesized LIKE "
                     + "patterns are escaped with a backslash");
         }
@@ -78,7 +86,51 @@ public final class ColumnInference {
             byToken.put(p, binding);
             bindings.add(binding);
         }
-        return new InferredStatement(executable, bindings, notes);
+        return new InferredStatement(locks ? executable.toString().strip() : executable.toString(), bindings,
+                notes);
+    }
+
+    /** Whether the statement locks the rows it reads, so that a read-only transaction refuses it. */
+    public static boolean locksRows(String sql) {
+        List<SqlToken> tokens = SqlLexer.tokenize(sql);
+        return IntStream.range(0, tokens.size()).anyMatch(i -> lockClauseEnd(tokens, i) > i);
+    }
+
+    /**
+     * Index after the lock clause that starts at token {@code i}, or {@code i} if none does: {@code FOR} with
+     * {@code UPDATE}, {@code NO KEY UPDATE}, {@code SHARE} or {@code KEY SHARE}, then optionally {@code OF} names and
+     * {@code NOWAIT} or {@code SKIP LOCKED}.
+     */
+    private static int lockClauseEnd(List<SqlToken> t, int i) {
+        if (!keywords(t, i, "for")) {
+            return i;
+        }
+        int end;
+        if (keywords(t, i + 1, "update") || keywords(t, i + 1, "share")) {
+            end = i + 2;
+        } else if (keywords(t, i + 1, "key", "share")) {
+            end = i + 3;
+        } else if (keywords(t, i + 1, "no", "key", "update")) {
+            end = i + 4;
+        } else {
+            return i;
+        }
+        if (keywords(t, end, "of")) {
+            end++;
+            while (at(t, end) != null && at(t, end).isName() && !keywords(t, end, "nowait")
+                    && !keywords(t, end, "skip", "locked")) {
+                end++;
+                while (at(t, end) != null && (at(t, end).is(",") || at(t, end).is("."))) {
+                    end += 2;
+                }
+            }
+        }
+        return keywords(t, end, "nowait") ? end + 1 : keywords(t, end, "skip", "locked") ? end + 2 : end;
+    }
+
+    private static boolean keywords(List<SqlToken> t, int from, String... words) {
+        return IntStream.range(0, words.length)
+                .allMatch(k -> at(t, from + k) != null && at(t, from + k).isKeyword(words[k]));
     }
 
     /** Names of the tables in {@code FROM} and {@code JOIN} clauses (case-folded like PostgreSQL, without schema). */

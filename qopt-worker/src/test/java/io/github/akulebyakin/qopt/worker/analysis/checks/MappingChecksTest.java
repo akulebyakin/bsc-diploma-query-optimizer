@@ -160,6 +160,33 @@ class MappingChecksTest {
         assertThat(new OpenSessionInViewCheck().check(report(true, Map.of()), List.of(), TOTALS)).isEmpty();
     }
 
+    @Test
+    void openSessionInViewCountsOnlyHttpEndpoints() {
+        FingerprintGroup request = group("GET /owners", TYPES, 2_000);
+        FingerprintGroup job = group("JOB VisitReminderJob.run", VET_JOIN, 9_000);
+        FingerprintGroup listener = group("KAFKA visits", VET_JOIN, 8_000);
+        OpenSessionInViewCheck check = new OpenSessionInViewCheck();
+
+        assertThat(check.check(report(true, Map.of()), List.of(request, job, listener), TOTALS)).singleElement()
+                .satisfies(f -> {
+                    assertThat(f.sql()).isEqualTo(TYPES);
+                    assertThat(fact(f, "endpoints")).isEqualTo("1");
+                });
+        assertThat(check.check(report(true, Map.of()), List.of(job, listener), TOTALS)).isEmpty();
+    }
+
+    @Test
+    void theServiceIsAFactAndPartOfTheSubject() {
+        List<FingerprintGroup> groups = List.of(group("GET /owners", COUNT, 1_000), group("GET /owners", PAGE_JOIN, 3_000));
+        CheckFinding page = new InMemoryPaginationCheck().check(report(true, Map.of()), groups, TOTALS).getFirst();
+        CheckFinding setting = new OpenSessionInViewCheck().check(report(true, Map.of()), groups, TOTALS).getFirst();
+
+        assertThat(page.ofService("visits").subject()).isEqualTo("visits: " + page.fingerprint());
+        assertThat(setting.ofService("visits").subject()).isEqualTo("visits: spring.jpa.open-in-view");
+        assertThat(fact(setting.ofService("visits"), "service")).isEqualTo("visits");
+        endsWithAdvice(setting.ofService("visits"));
+    }
+
     // C15 IN_MEMORY_PAGINATION
 
     @Test

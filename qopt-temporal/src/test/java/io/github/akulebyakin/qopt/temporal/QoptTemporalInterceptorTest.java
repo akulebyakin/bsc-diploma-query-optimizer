@@ -16,10 +16,15 @@ import io.temporal.common.interceptors.ActivityInboundCallsInterceptor;
 import io.temporal.common.interceptors.ActivityInboundCallsInterceptorBase;
 import io.temporal.common.interceptors.WorkerInterceptor;
 import io.temporal.common.interceptors.WorkerInterceptorBase;
+import io.temporal.common.interceptors.WorkflowInboundCallsInterceptor;
+import io.temporal.common.interceptors.WorkflowInboundCallsInterceptorBase;
+import io.temporal.spring.boot.TemporalOptionsCustomizer;
 import io.temporal.testing.TestEnvironmentOptions;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
+import io.temporal.worker.WorkerFactory;
 import io.temporal.worker.WorkerFactoryOptions;
+import io.temporal.worker.WorkerOptions;
 import io.temporal.workflow.Workflow;
 import io.temporal.workflow.WorkflowInterface;
 import io.temporal.workflow.WorkflowMethod;
@@ -33,12 +38,20 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** Runs of Temporal activities on the in-memory test server: names, retries, local activities, own interceptors. */
+@ExtendWith(OutputCaptureExtension.class)
 class QoptTemporalInterceptorTest {
 
     private static final String QUEUE = "orders";
@@ -82,23 +95,129 @@ class QoptTemporalInterceptorTest {
         runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WorkerInterceptor.class));
     }
 
-    @Test
-    void theSpringBootIntegrationOfTemporalUsesTheBean() {
-        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(QoptAutoConfiguration.class,
-                        QoptTemporalAutoConfiguration.class,
+    /** The Temporal starter with workers, in the version of the class path (see the pom: a new and an old one). */
+    private static ApplicationContextRunner starter() {
+        return new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(QoptAutoConfiguration.class,
                         io.temporal.spring.boot.autoconfigure.ServiceStubsAutoConfiguration.class,
                         io.temporal.spring.boot.autoconfigure.TestServerAutoConfiguration.class,
                         io.temporal.spring.boot.autoconfigure.RootNamespaceAutoConfiguration.class))
-                .withBean("ownInterceptor", WorkerInterceptor.class, () -> new Counting(ownInterceptorCalls))
                 .withPropertyValues("qopt.enabled=true", "qopt.token=t", "qopt.collector-url=http://127.0.0.1:9",
                         "spring.temporal.test-server.enabled=true", "spring.temporal.start-workers=false",
-                        "spring.temporal.workers[0].task-queue=" + QUEUE)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(io.temporal.worker.WorkerFactory.class)).extracting("factoryOptions")
-                            .satisfies(o -> assertThat(((WorkerFactoryOptions) o).getWorkerInterceptors())
-                                    .hasSize(2).hasAtLeastOneElementOfType(QoptTemporalInterceptor.class));
-                });
+                        "spring.temporal.workers[0].task-queue=" + QUEUE);
+    }
+
+    private static WorkerInterceptor[] interceptors(ApplicationContext context) {
+        return ((WorkerFactoryOptions) ReflectionTestUtils.getField(context.getBean(WorkerFactory.class),
+                "factoryOptions")).getWorkerInterceptors();
+    }
+
+    @Test
+    void theTemporalStarterGetsTheInterceptorOnce() {
+        ApplicationContextRunner runner = starter().withConfiguration(
+                AutoConfigurations.of(QoptTemporalAutoConfiguration.class));
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(interceptors(context)).hasSize(1).hasOnlyElementsOfType(QoptTemporalInterceptor.class);
+        });
+        // a customizer of the application replaces the list; its interceptor stays
+        runner.withUserConfiguration(OwnCustomizer.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(interceptors(context)).hasExactlyElementsOfTypes(Counting.class,
+                    QoptTemporalInterceptor.class);
+        });
+        runner.withUserConfiguration(OwnCustomizerClass.class, OtherCustomizer.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(WorkerFactoryCustomizer.class)).isNotNull();
+            assertThat(interceptors(context)).hasSize(1).hasOnlyElementsOfType(QoptTemporalInterceptor.class);
+        });
+    }
+
+    @Test
+    void workersWithoutTheInterceptorGiveAWarning(CapturedOutput output) {
+        starter().run(context -> assertThat(output).contains("add the dependency qopt-temporal"));
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(QoptAutoConfiguration.class,
+                        QoptTemporalAutoConfiguration.class))
+                .withPropertyValues("qopt.enabled=true", "qopt.token=t", "qopt.collector-url=http://127.0.0.1:9")
+                .withUserConfiguration(OwnFactory.class)
+                .run(context -> assertThat(output).contains("WorkerFactory 'forgotten'")
+                        .doesNotContain("WorkerFactory 'known'"));
+    }
+
+    /** SQL that an interceptor of the application runs on the workflow thread. */
+    @Test
+    void namesSqlOnTheWorkflowThreadAfterTheWorkflow() throws Exception {
+        try (Collector collector = collector()) {
+            JdbcTemplate jdbc = new Orders(collector).jdbc;
+            run(() -> collector, new Orders(collector), new WorkerInterceptorBase() {
+                @Override
+                public WorkflowInboundCallsInterceptor interceptWorkflow(WorkflowInboundCallsInterceptor next) {
+                    return new WorkflowInboundCallsInterceptorBase(next) {
+                        @Override
+                        public WorkflowOutput execute(WorkflowInput input) {
+                            jdbc.queryForObject("select 3", Integer.class);
+                            return super.execute(input);
+                        }
+                    };
+                }
+            });
+        }
+        assertThat(runsByName()).containsKey("OTHER Workflow OrderWorkflow")
+                .containsKey("ACTIVITY OrderWorkflow/Ship");
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OwnCustomizer {
+
+        @Bean
+        TemporalOptionsCustomizer<WorkerFactoryOptions.Builder> customizer() {
+            return options -> options.setWorkerInterceptors(new Counting(new AtomicInteger()));
+        }
+    }
+
+    static class WorkerFactoryCustomizer implements TemporalOptionsCustomizer<WorkerFactoryOptions.Builder> {
+
+        @Override
+        public WorkerFactoryOptions.Builder customize(WorkerFactoryOptions.Builder options) {
+            return options.setWorkflowCacheSize(100);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OwnCustomizerClass {
+
+        @Bean
+        WorkerFactoryCustomizer customizer() {
+            return new WorkerFactoryCustomizer();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OtherCustomizer {
+
+        @Bean
+        TemporalOptionsCustomizer<WorkerOptions.Builder> workerCustomizer() {
+            return options -> options.setMaxConcurrentActivityExecutionSize(5);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OwnFactory {
+
+        @Bean(destroyMethod = "close")
+        TestWorkflowEnvironment temporalServer() {
+            return TestWorkflowEnvironment.newInstance();
+        }
+
+        @Bean
+        WorkerFactory forgotten(TestWorkflowEnvironment temporalServer) {
+            return WorkerFactory.newInstance(temporalServer.getWorkflowClient());
+        }
+
+        @Bean
+        WorkerFactory known(TestWorkflowEnvironment temporalServer, QoptTemporalInterceptor interceptor) {
+            return WorkerFactory.newInstance(temporalServer.getWorkflowClient(),
+                    interceptor.addTo(interceptor.addTo(WorkerFactoryOptions.getDefaultInstance())));
+        }
     }
 
     private Collector collector() {
@@ -107,8 +226,11 @@ class QoptTemporalInterceptorTest {
     }
 
     private String run(Supplier<Collector> collector, Orders orders) {
-        WorkerFactoryOptions own = WorkerFactoryOptions.newBuilder()
-                .setWorkerInterceptors(new Counting(ownInterceptorCalls)).build();
+        return run(collector, orders, new Counting(ownInterceptorCalls));
+    }
+
+    private static String run(Supplier<Collector> collector, Orders orders, WorkerInterceptor interceptor) {
+        WorkerFactoryOptions own = WorkerFactoryOptions.newBuilder().setWorkerInterceptors(interceptor).build();
         try (TestWorkflowEnvironment environment = TestWorkflowEnvironment.newInstance(
                 TestEnvironmentOptions.newBuilder().setWorkerFactoryOptions(
                         new QoptTemporalInterceptor(new BackgroundRuns(collector)).addTo(own)).build())) {

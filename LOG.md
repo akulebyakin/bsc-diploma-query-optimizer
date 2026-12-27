@@ -2555,3 +2555,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `.github/workflows/fix-pr.yml`, `scripts/ci/pr-fix.sh`, ADR 0097.
 - Next: first run of `review-pr` on a pull request of another developer.
 - Open questions: none.
+
+## 2026-12-28 - coding role (second system test by the owner)
+- Done: DEF-55 to DEF-64 and the check `FK_WITHOUT_INDEX` (C21), ADR 0098, V44 to V46, API 0.13.0.
+- Files: `qopt-worker` (checks), `qopt-replay`, `qopt-api` (fix plan, versions, MCP), `qopt-collector-core`, starters,
+  `qopt-temporal`, `docs/checks/README.md`, `docs/testing/qa/06-defect-log.md`.
+- Next: Experiment 1 again: the new check adds findings in RealWorld (`comments.article_id`, `articles_tags.tag_id`,
+  `article_favorites.user_id`, perhaps `articles.author_id`). Deploy the platform before the new starters.
+- Open questions: none.

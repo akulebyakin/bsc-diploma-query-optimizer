@@ -3,6 +3,12 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.13.0 - 2026-12-28
+### Added
+- `heldMedianMs` and `heldMaxMs` in `WorkFigures` and `EndpointLoad`: how long a run kept a connection (ADR 0098).
+  Additive.
+- `ProblemType` value `FK_WITHOUT_INDEX` (ADR 0098). Additive.
+
 ## 0.12.0 - 2026-12-27
 ### Added
 - `EndpointAnalyticsPoint.p95ResponseMs`: the 95th percentile of the response time for every step of the series

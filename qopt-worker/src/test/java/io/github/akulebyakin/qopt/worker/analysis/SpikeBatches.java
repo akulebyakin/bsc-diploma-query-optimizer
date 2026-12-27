@@ -24,6 +24,8 @@ final class SpikeBatches {
             + "o1_0.telephone,p1_0.owner_id,p1_0.id,p1_0.birth_date,p1_0.name,t1_0.id,t1_0.name from owners o1_0"
             + " left join pets p1_0 on o1_0.id=p1_0.owner_id left join types t1_0 on t1_0.id=p1_0.type_id"
             + " where o1_0.id=? order by p1_0.name";
+    static final String PET_BY_ID_SQL = "select p1_0.id,p1_0.birth_date,p1_0.name,p1_0.owner_id,p1_0.type_id"
+            + " from pets p1_0 where p1_0.id=?";
     static final CodeLocation FIND_FORM = new CodeLocation(
             "org.springframework.samples.petclinic.owner.OwnerController", "processFindForm", 112);
     static final CodeLocation SHOW_OWNER = new CodeLocation(
@@ -65,6 +67,16 @@ final class SpikeBatches {
         return batch(events);
     }
 
+    /** Pets loaded one by one with {@code findById} in a loop, after a statement that does not read their ids. */
+    static EventBatch petsById(SpikeBatches s, String requestId, int pets) {
+        List<StatementEvent> events = new ArrayList<>();
+        events.add(s.event(requestId, "GET /pets", OWNERS_COUNT_SQL, 700_000, List.of(PREFIX), FIND_FORM));
+        for (int i = 0; i < pets; i++) {
+            events.add(s.event(requestId, "GET /pets", PET_BY_ID_SQL, 80_000, List.of(INT_1), FIND_FORM));
+        }
+        return batch(events);
+    }
+
     /** Statements outside a request (e.g. a scheduled job): 12 visits queries after a pets query. */
     static EventBatch outsideRequest(SpikeBatches s) {
         List<StatementEvent> events = new ArrayList<>();
@@ -80,6 +92,12 @@ final class SpikeBatches {
         return batch(batch.statements().stream().map(e -> new StatementEvent(e.requestId(), endpoint,
                 e.startedAtEpochMillis(), e.durationNanos(), e.sql(), e.params(), e.location(), e.batchSize(),
                 e.success())).toList());
+    }
+
+    /** The same statements sent by another application. */
+    static EventBatch ofService(String appName, EventBatch b) {
+        return new EventBatch(b.protocolVersion(), appName, b.collectorVersion(), b.sentAtEpochMillis(),
+                b.droppedEvents(), b.statements());
     }
 
     static SpikeBatches start() {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.12.0
+  version: 0.13.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -3258,6 +3258,12 @@ components:
         responseMs:
           type: [number, 'null']
           description: 'Median time of a whole run; null when none was measured'
+        heldMedianMs:
+          type: [number, 'null']
+          description: 'Median time a run kept a connection, 0 below 0.1 s; null when no run kept it that long'
+        heldMaxMs:
+          type: [number, 'null']
+          description: 'Longest of these times'
     TimeRatio:
       type: object
       description: Time after / before with its 95 % interval; below 1 means faster (ADR 0074)
@@ -3533,10 +3539,11 @@ components:
         whose table the trace reads; IN_MEMORY_PAGINATION = a counted endpoint reads an entity with a collection join
         and no LIMIT; OPEN_SESSION_IN_VIEW = the persistence context stays open while views render. ADR 0087:
         HELD_CONNECTION = requests keep a connection for long with little SQL; ROWS_READ_AGAIN = every run of a job reads
-        the rows of its previous run and writes nothing
+        the rows of its previous run and writes nothing. ADR 0098: FK_WITHOUT_INDEX = the application uses a foreign
+        key whose columns no index starts with
       enum: [N_PLUS_ONE, FULL_SCAN, REPEATED_QUERY, CHATTY_REQUEST, WRITE_ONE_BY_ONE, SEQUENCE_PER_ROW,
              PAGE_COUNT_SCAN, UNBOUNDED_RESULT, DUPLICATE_INDEX, EAGER_FETCH, IN_MEMORY_PAGINATION,
-             OPEN_SESSION_IN_VIEW, HELD_CONNECTION, ROWS_READ_AGAIN]
+             OPEN_SESSION_IN_VIEW, HELD_CONNECTION, ROWS_READ_AGAIN, FK_WITHOUT_INDEX]
     ProblemTypeInfo:
       type: object
       description: One kind of problem the platform can find, described without a project
@@ -4223,7 +4230,8 @@ components:
       type: string
       description: |
         WAITING = no new requests; WORKS = at least 10% fewer executions of the query per request, or for an index at
-        least 20% less time per execution over 5 or more; NO_CHANGE = neither
+        least 20% less time per execution over 5 or more, or for a held connection a median 20% shorter where most runs
+        kept it long and else half as many such runs; NO_CHANGE = neither
       enum: [WAITING, WORKS, NO_CHANGE]
     EndpointLoad:
       type: object
@@ -4243,6 +4251,12 @@ components:
         problemQueryMs:
           type: [number, 'null']
           description: 'Database time of one execution of that query, ms; null when it did not run'
+        heldMedianMs:
+          type: [number, 'null']
+          description: 'Median time a run kept a connection, ms, 0 below 0.1 s; null unless the problem is a held connection'
+        heldMaxMs:
+          type: [number, 'null']
+          description: 'Longest of these times, ms'
     AddPlannedFixRequest:
       type: object
       description: A suggestion, or a problem that has only advice; exactly one of the two

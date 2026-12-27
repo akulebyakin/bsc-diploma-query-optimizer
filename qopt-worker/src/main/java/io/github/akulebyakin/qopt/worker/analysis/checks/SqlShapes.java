@@ -34,6 +34,20 @@ public final class SqlShapes {
     private static final Pattern OR_START = Pattern.compile("or\\b");
     private static final Pattern CONSTANTS = Pattern.compile("(\\?|\\d+)(=|<>|!=)(\\?|\\d+)|false");
 
+    /** What can follow a table without an alias. */
+    private static final String AFTER_TABLE = "where|on|set|join|left|right|inner|full|cross|natural|using|group|order"
+            + "|having|limit|offset|fetch|for|union|intersect|except|returning|window|tablesample";
+    /** More than one table: a join, a list of tables or a subquery. */
+    private static final Pattern SEVERAL_TABLES = Pattern.compile("\\bjoin\\b|\\bfrom\\b[^()]*?,|\\bselect\\b.*\\bselect\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+    private static final String NOT_IN_NAME = "(?<![\\w$.\"])";
+    private static final String VALUE = "\\(*\\s*(?:\\?|\\$\\d|\\d|'|any\\b|cast\\b)";
+    private static final String EQUALS_VALUE = "(?:=\\s*" + VALUE + "|in\\s*\\()";
+    /** The rest of a comparison of some column with a value, after the alias. */
+    private static final String FILTERED = "\"?[\\w$]+\"?\\)*\\s*(?:(?:=|<>|!=|<=?|>=?|~~\\*?|like|ilike|between)\\s*"
+            + VALUE + "|in\\s*\\()";
+
     private SqlShapes() {
     }
 
@@ -60,6 +74,57 @@ public final class SqlShapes {
         String quoted = Pattern.quote(table);
         return Pattern.compile("\\b(from|join|into|update)\\s+(\"?[\\w$]+\"?\\.)?\"?" + quoted + "\"?(\\s|$|,|\\))",
                 Pattern.CASE_INSENSITIVE).matcher(sql).find();
+    }
+
+    /**
+     * True if an index on {@code column} of {@code table} (without schema) would find the rows of the statement: the
+     * column is compared with a value, or it joins this table to rows that were found first. For
+     * {@code pets p join types t on t.id = p.type_id} the pets come first and {@code types} is looked up, so
+     * {@code type_id} needs no index there. A value that an UPDATE or INSERT writes does not count.
+     */
+    public static boolean looksUpBy(String sql, String table, String column) {
+        Optional<String> write = writeKind(sql);
+        int where = topLevel(sql, 0, WHERE_START);
+        if (write.isPresent() && (write.get().equals("INSERT") || where < 0)) {
+            return false;
+        }
+        String name = "\"?" + Pattern.quote(table) + "\"?";
+        Matcher named = Pattern.compile("(?:\\b(?:from|join|update)\\s+|,\\s*)(?:\"?[\\w$]+\"?\\.)?" + name
+                + "(?![\\w$.\"])(?:\\s+(?:as\\s+)?(?!(?:" + AFTER_TABLE + ")\\b)(\"?[\\w$]+\"?))?",
+                Pattern.CASE_INSENSITIVE).matcher(sql);
+        // without an alias the column is that of the table only if the statement reads no other one
+        boolean several = SEVERAL_TABLES.matcher(sql).find();
+        String text = write.isPresent() ? sql.substring(where) : sql;
+        String filter = where < 0 ? "" : sql.substring(where);
+        while (named.find()) {
+            String owner = NOT_IN_NAME + (named.group(1) == null ? name : Pattern.quote(named.group(1))) + "\\.";
+            String own = "(?:" + owner + (several ? "" : "|" + NOT_IN_NAME) + ")\"?" + Pattern.quote(column)
+                    + "\"?(?![\\w$\"])";
+            if (matches(own + "\\s*" + EQUALS_VALUE, text)
+                    || (!matches(owner + FILTERED, filter) && joinedToRowsFoundFirst(own, named.start(), text, filter, sql))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the other table of a join by {@code own} is read first: it stands before this one or is filtered. */
+    private static boolean joinedToRowsFoundFirst(String own, int position, String text, String filter, String sql) {
+        String other = "(\"?[\\w$]+\"?)\\.\"?[\\w$]+\"?";
+        Matcher join = Pattern.compile(own + "\\s*=\\s*" + other + "|" + other + "\\s*=\\s*" + own,
+                Pattern.CASE_INSENSITIVE).matcher(text);
+        while (join.find()) {
+            String alias = NOT_IN_NAME + Pattern.quote(join.group(1) == null ? join.group(2) : join.group(1));
+            Matcher declared = Pattern.compile(alias + "(?![\\w$.\"])", Pattern.CASE_INSENSITIVE).matcher(sql);
+            if ((declared.find() && declared.start() < position) || matches(alias + "\\." + FILTERED, filter)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matches(String pattern, String text) {
+        return Pattern.compile(pattern, Pattern.CASE_INSENSITIVE).matcher(text).find();
     }
 
     /**

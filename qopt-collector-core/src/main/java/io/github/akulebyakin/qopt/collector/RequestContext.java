@@ -23,6 +23,9 @@ public final class RequestContext {
     /** Endpoint suffix used until a route pattern is known (e.g. a statement in a filter or an unmapped URL). */
     public static final String UNMATCHED = "[unmatched]";
 
+    /** Endpoint suffix of the SQL that a run of background work did on the threads of a pool (ADR 0098). */
+    static final String POOL = " [pool]";
+
     /** Methods reported as they are; anything else becomes {@code OTHER}, so the endpoint length stays bounded. */
     private static final Set<String> KNOWN_METHODS =
             Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT");
@@ -44,7 +47,7 @@ public final class RequestContext {
     public static void begin(String httpMethod, boolean sampled) {
         try {
             String method = httpMethod != null && KNOWN_METHODS.contains(httpMethod) ? httpMethod : "OTHER";
-            CURRENT.set(new Info(newRequestId(), method, method + " " + UNMATCHED, sampled));
+            CURRENT.set(new Info(newRequestId(), method, method + " " + UNMATCHED, sampled, false));
         } catch (RuntimeException e) {
             CollectorDiagnostics.internalError(e);
         }
@@ -52,20 +55,39 @@ public final class RequestContext {
 
     /**
      * Starts a run of background work on the current thread, e.g. {@code JOB InvoiceJob.sendPending} (ADR 0086).
-     * A run inside a request or another run belongs to that one.
+     * A run inside a request or another run belongs to that one; one that begins a task of a pool replaces it.
      *
      * @return true if the run was started; only that caller may end it
      */
     static boolean beginUnit(WorkKind kind, String name, boolean sampled) {
         try {
-            if (CURRENT.get() != null) {
+            Info current = CURRENT.get();
+            if (current != null && !(current.poolTask && current.statements.get() == 0)) {
                 return false;
             }
-            CURRENT.set(new Info(newRequestId(), kind.name(), unitName(kind, name), sampled));
+            CURRENT.set(new Info(newRequestId(), kind.name(), unitName(kind, name), sampled, true));
             return true;
         } catch (RuntimeException e) {
             CollectorDiagnostics.internalError(e);
             return false;
+        }
+    }
+
+    /** Starts the part of {@code run} that this thread of a pool does; null if the thread has a run of its own. */
+    static Info beginPoolTask(Info run) {
+        try {
+            if (CURRENT.get() != null) {
+                return null; // e.g. CallerRunsPolicy: the task runs inside the job itself
+            }
+            String endpoint = run.endpoint;
+            Info task = new Info(newRequestId(), run.method, endpoint.endsWith(POOL) ? endpoint : endpoint + POOL,
+                    run.sampled, true);
+            task.poolTask = true;
+            CURRENT.set(task);
+            return task;
+        } catch (RuntimeException e) {
+            CollectorDiagnostics.internalError(e);
+            return null;
         }
     }
 
@@ -95,7 +117,7 @@ public final class RequestContext {
 
     /**
      * Ends the request on the current thread and returns its measurement (ADR 0076), or null if there is nothing to
-     * report: no request, an unsampled one, or a static file or unmatched URL without SQL.
+     * report: no request, an unsampled one, or a static file, unmatched URL or task of a pool without SQL.
      */
     public static RequestEvent finish() {
         return detach().get();
@@ -137,6 +159,8 @@ public final class RequestContext {
         final String requestId;
         final String method;
         final boolean sampled;
+        /** Whether this is a run of background work and not a request. */
+        final boolean background;
         final long startedAtMillis = System.currentTimeMillis();
         final long startNanos = System.nanoTime();
         final AtomicLong databaseNanos = new AtomicLong();
@@ -144,13 +168,15 @@ public final class RequestContext {
         final HeldConnections connections = new HeldConnections();
         volatile String endpoint;
         volatile boolean staticResource;
+        volatile boolean poolTask;
         volatile KnownLocations.Step lastStep;
 
-        Info(String requestId, String method, String endpoint, boolean sampled) {
+        Info(String requestId, String method, String endpoint, boolean sampled, boolean background) {
             this.requestId = requestId;
             this.method = method;
             this.endpoint = endpoint;
             this.sampled = sampled;
+            this.background = background;
         }
 
         void addDatabaseTime(long nanos, int executed) {
@@ -161,7 +187,7 @@ public final class RequestContext {
 
         RequestEvent measure() {
             try {
-                boolean noRoute = staticResource || endpoint.endsWith(UNMATCHED);
+                boolean noRoute = staticResource || poolTask || endpoint.endsWith(UNMATCHED);
                 if (!sampled || (noRoute && statements.get() == 0)) {
                     return null;
                 }

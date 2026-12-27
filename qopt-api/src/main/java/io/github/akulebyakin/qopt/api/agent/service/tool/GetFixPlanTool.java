@@ -61,6 +61,10 @@ public class GetFixPlanTool implements AgentTool {
         return new ToolResult(data, refs);
     }
 
+    private static Map<String, Object> held(LiveCheck.Load load) {
+        return Map.of("median", load.heldMedianMs(), "max", load.heldMaxMs());
+    }
+
     private static Map<String, Object> fix(PlannedFix fix) {
         Map<String, Object> m = new LinkedHashMap<>();
         SuggestionDetails suggestion = fix.suggestion();
@@ -85,6 +89,10 @@ public class GetFixPlanTool implements AgentTool {
         }
         m.put("queriesPerRequestBefore", live.before() == null ? null : live.before().queriesPerRequest());
         m.put("queriesPerRequestAfter", live.after() == null ? null : live.after().queriesPerRequest());
+        if (live.before() != null && live.before().heldMedianMs() != null) {
+            m.put("connectionHeldMsBefore", held(live.before()));
+            m.put("connectionHeldMsAfter", live.after() == null ? null : held(live.after()));
+        }
         return m;
     }
 }

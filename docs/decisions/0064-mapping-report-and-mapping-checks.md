@@ -2,6 +2,7 @@
 
 - Status: accepted (owner's go in the project thread, 2026-12-21: "давай" to the proposed order)
 - Date: 2026-12-21
+- Amended by: ADR 0098
 - Amends ADR 0004 (what the collector sends), ADR 0050 (a fourth kind of check)
 
 ## Context

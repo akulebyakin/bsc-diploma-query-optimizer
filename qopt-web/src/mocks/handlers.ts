@@ -359,7 +359,11 @@ function toFixPlan(projectId: number): FixPlan {
           runningVerificationId: s?.runningVerificationId ?? null,
           addedAt: item.addedAt,
           codeChangedAt: item.codeChangedAt,
-          before: { ...before, problemQueryMs: time.before },
+          before: {
+            ...before,
+            problemQueryMs: time.before,
+            ...(p.type === 'HELD_CONNECTION' ? { heldMedianMs: 4200, heldMaxMs: 9100 } : {}),
+          },
           after:
             step === 'DONE'
               ? {

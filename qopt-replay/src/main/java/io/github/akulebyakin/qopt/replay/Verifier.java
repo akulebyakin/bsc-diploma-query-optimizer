@@ -240,6 +240,7 @@ public final class Verifier {
     static NPlusOneWorkload.KeyColumn keyColumn(Connection c, NPlusOneChange.ParentKey key, List<String> notes)
             throws SQLException {
         if (key.label() != null) {
+            notes.add("child ids read from column " + key.label() + " of the first statement");
             return NPlusOneWorkload.KeyColumn.label(key.label());
         }
         try (PreparedStatement ps = c.prepareStatement("""

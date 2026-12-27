@@ -23,7 +23,8 @@ import net.ttddyy.dsproxy.proxy.ParameterSetOperation;
  * measured time is split evenly between them.
  *
  * <p>A statement outside a request and a named run gets the kind {@link WorkKind#OTHER}: its run is one use of a
- * connection, so the statements of a transaction stay together, and its name is the outermost application frame.
+ * connection, so the statements of a transaction stay together, and its name is that of
+ * {@link BackgroundRuns#named} or the outermost application frame.
  */
 final class StatementListener implements QueryExecutionListener {
 
@@ -150,7 +151,11 @@ final class StatementListener implements QueryExecutionListener {
         }
         // neither a request nor a named run: one use of a connection is the run (ADR 0086)
         String requestId = START_ID + "-" + connectionId;
-        return BackgroundRuns.sampled(requestId.hashCode(), backgroundSampleRate)
-                ? new Origin(requestId, RequestContext.unitName(WorkKind.OTHER, locator.outermost()), location) : null;
+        if (!BackgroundRuns.sampled(requestId.hashCode(), backgroundSampleRate)) {
+            return null;
+        }
+        String work = BackgroundRuns.threadWork();
+        return new Origin(requestId, RequestContext.unitName(WorkKind.OTHER,
+                work == null ? locator.outermost() : work), location);
     }
 }

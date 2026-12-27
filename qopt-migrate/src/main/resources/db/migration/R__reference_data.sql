@@ -37,7 +37,9 @@ INSERT INTO problem_type (code, name, description) VALUES
     ('HELD_CONNECTION', 'Connection held without SQL',
      'Requests keep a database connection for long and spend little of the time in SQL (check C19, ADR 0087)'),
     ('ROWS_READ_AGAIN', 'Same rows read again',
-     'Every run of a job reads the rows of its previous run and writes nothing (check C20, ADR 0087)')
+     'Every run of a job reads the rows of its previous run and writes nothing (check C20, ADR 0087)'),
+    ('FK_WITHOUT_INDEX', 'Foreign key without index',
+     'The application uses a foreign key whose columns no index starts with (check C21, ADR 0098)')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
 
 INSERT INTO problem_status (code, name, description) VALUES

@@ -45,7 +45,8 @@ public final class ProblemTexts {
      *
      * @param scannedTable table of the full-scan evidence, else null
      * @param scanFilter   filter of the full-scan evidence as the plan shows it, else null
-     * @param subject      association, collection, index or table of the facts of a catalog check, else null
+     * @param subject      association, collection, index or table of the facts of a catalog check, with the
+     *                     service if the project has several (ADR 0098), else null
      * @param endpoint     endpoint or background work the problem was found in (ADR 0086), or null
      */
     public record Evidence(String scannedTable, String scanFilter, String subject, String endpoint) {
@@ -69,9 +70,10 @@ public final class ProblemTexts {
             case DUPLICATE_INDEX -> with("Duplicate index", " ", subject);
             case EAGER_FETCH -> with("Eager association", " ", subject);
             case IN_MEMORY_PAGINATION -> with("Pagination in memory", " of ", subject);
-            case OPEN_SESSION_IN_VIEW -> "Open Session in View";
+            case OPEN_SESSION_IN_VIEW -> with("Open Session in View", " in ", subject);
             case HELD_CONNECTION -> "Connection held without SQL";
             case ROWS_READ_AGAIN -> with("Same rows read again", " from ", table);
+            case FK_WITHOUT_INDEX -> with("Foreign key without index", " on ", subject);
         };
     }
 
@@ -147,6 +149,7 @@ public final class ProblemTexts {
             case OPEN_SESSION_IN_VIEW -> "Lazy loading can run while the view renders";
             case HELD_CONNECTION -> "The connection waits while the application does something else";
             case ROWS_READ_AGAIN -> "Every run reads the rows of the run before and writes nothing";
+            case FK_WITHOUT_INDEX -> "A join, filter or delete reads the whole table";
             case N_PLUS_ONE, FULL_SCAN -> throw new IllegalArgumentException(type + " has its own summary");
         };
     }

@@ -106,9 +106,13 @@ public final class PlatformFixtures {
                 INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id, request_id,
                                              started_at, duration_ns, params, batch_size, success)
                 SELECT ?, ?, ?, ?, ? || g, now() - make_interval(secs => ?), 9000000,
-                       '[]'::jsonb, 1, true
+                       (SELECT coalesce(jsonb_agg(jsonb_build_object('index', n, 'type', 'VARCHAR')), '[]')
+                          FROM statement_text t,
+                               generate_series(1, length(regexp_replace(t.normalized_sql, '[^?]', '', 'g'))) AS n
+                         WHERE t.id = ?), 1, true
                 FROM generate_series(1, ?) AS g""",
-                s.projectId(), batchId, s.statementTextId(), s.endpointId(), idPrefix, age.toSeconds(), requests);
+                s.projectId(), batchId, s.statementTextId(), s.endpointId(), idPrefix, age.toSeconds(), s.statementTextId(),
+                requests);
     }
 
     /** {@code runs} runs of a job {@code age} ago: each sent the statement twice and spent 24 ms in the database. */

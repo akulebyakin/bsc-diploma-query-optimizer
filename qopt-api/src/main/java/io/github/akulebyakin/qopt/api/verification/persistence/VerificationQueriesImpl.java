@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import io.github.akulebyakin.qopt.api.snapshot.persistence.SnapshotEntity;
 import io.github.akulebyakin.qopt.api.suggestion.persistence.IndexRecommendation;
@@ -18,6 +19,8 @@ import jakarta.persistence.PersistenceContext;
 
 /** Implementation of {@link VerificationQueries} with the entity manager (Spring Data repository fragment). */
 class VerificationQueriesImpl implements VerificationQueries {
+
+    private static final Pattern MASKED_ESCAPE = Pattern.compile("\\bescape\\s+\\?", Pattern.CASE_INSENSITIVE);
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -111,11 +114,21 @@ class VerificationQueriesImpl implements VerificationQueries {
                 FROM statement_event e
                 JOIN statement_text t ON t.id = e.statement_text_id
                 WHERE e.project_id = :projectId AND t.normalized_sql = :sql
-                  AND e.started_at >= now() - interval '30 days'""")
+                  AND e.started_at >= now() - interval '30 days'
+                  AND jsonb_array_length(e.params) >= :placeholders""")
                 .setParameter("projectId", projectId)
                 .setParameter("sql", sql)
+                .setParameter("placeholders", placeholders(sql))
                 .getSingleResult();
         return new WorkloadCounts(number(row[0]), number(row[1]), number(row[2]));
+    }
+
+    /**
+     * Placeholders that need a recorded parameter. A constant that the collector masked has none, and a statement with
+     * one cannot be replayed (ADR 0041); only the constant of {@code escape ?} is known.
+     */
+    static int placeholders(String sql) {
+        return (int) (sql.chars().filter(c -> c == '?').count() - MASKED_ESCAPE.matcher(sql).results().count());
     }
 
     @Override

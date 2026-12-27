@@ -18,7 +18,7 @@
         "beforeMedianMs" : 97.4,
         "afterMedianMs" : 11.75,
         "lastVerificationId" : 2,
-        "lastTestedAt" : "2027-01-24T03:42:17.836259Z",
+        "lastTestedAt" : "2027-01-27T22:44:05.204262Z",
         "problemIds" : [ 1 ]
       },
       "step" : "CHANGE_CODE",
@@ -26,13 +26,15 @@
       "endpoint" : "GET /owners",
       "placeInCode" : "OwnerController.processFindForm()",
       "runningVerificationId" : null,
-      "addedAt" : "2026-12-26T01:51:42.199440Z",
+      "addedAt" : "2026-12-27T23:23:01.304322Z",
       "codeChangedAt" : null,
       "before" : {
         "requests" : 40,
         "queriesPerRequest" : 16.0,
         "problemQueriesPerRequest" : 1.0,
-        "problemQueryMs" : 9.75
+        "problemQueryMs" : 9.75,
+        "heldMedianMs" : null,
+        "heldMaxMs" : null
       },
       "after" : null,
       "live" : "WAITING"
