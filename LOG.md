@@ -2478,3 +2478,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Result, 30 blocks: p95 +2.7% [1.2; 4.2], requirement 15% and goal 5% met; CPU +4.5% [3.5; 5.6], goal 3% not met.
 - Files: `docs/experiments/collector-overhead/`, NFR1 rows in `docs/testing/`, `PLAN.md`.
 - Next: own wrapper for connections, cheaper sending, fewer stack walks; then measure again.
+
+## 2026-12-27 - coding role (own wrapper for connections)
+- Done: `CollectedConnection` instead of the reflection proxy of datasource-proxy; the call stack of a settled statement
+  is walked at most every 10 seconds. Profile of one pair of JVMs: the collector's code takes 1.0% of the CPU, before 2.1%.
+- Checked: same statements and places on PetClinic as before (55,880, N+1 found).
+- Files: `qopt-collector-core`, ADR 0094, protocol of the fifth series.
+- Next: fifth series, 30 blocks.
