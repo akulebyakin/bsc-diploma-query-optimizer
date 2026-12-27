@@ -38,7 +38,7 @@ least 5 working days before the pre-defense.
 ## Open tasks
 ### Research (thesis)
 - [x] Experiments 1-3 (KPI1-KPI3) on PetClinic, RealWorld, JHipster: `docs/experiments/evaluation/` (2026-12-21, second run 2026-12-22, third and fourth run of Exp. 1 2026-12-25 and 2026-12-26: precision 0.867)
-- [x] Overhead of the collector (NFR1): `docs/experiments/collector-overhead/` (2026-12-26): p95 +15%, CPU +18%, limits not met; after ADR 0094 p95 +5.6%, CPU +4.7%, undecided
+- [x] Overhead of the collector (NFR1): `docs/experiments/collector-overhead/` (2026-12-26): p95 +15%, CPU +18%, limits not met; after ADR 0095 p95 +2.7% (limit 15% and goal 5% met), CPU +4.5% (goal 3% not met)
 - [ ] Usability study with participants (UX spec section 9)
 - [ ] Verify every source in `docs/literature.md`
 - [ ] Interviews and survey for the business analysis, if the supervisor still requires them
@@ -54,7 +54,7 @@ least 5 working days before the pre-defense.
 - [ ] Assistant (Could): summarize long conversations, SSE streaming
 - [x] Sampling of HTTP requests as a property (US1.3, ADR 0094), NFR1 measured again (2026-12-26)
 - [x] Each starter is one library instead of four (ADR 0095, 2026-12-27)
-- [ ] Overhead: fourth series with 30 blocks; measure sampling again
+- [ ] Overhead: CPU to 3% (connections, sending, stack walks); measure sampling again
 
 ### Owner
 - [ ] Accept or change ADR 0047 (real-time) and ADR 0050 (checks) and ADR 0064 (mapping report)

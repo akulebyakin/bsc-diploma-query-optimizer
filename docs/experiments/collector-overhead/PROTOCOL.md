@@ -81,3 +81,6 @@ Fixed on 2026-12-27 before its runs. Same load, warm-up and rule for "met" as in
 | Expected width | about +-2.4 points for p95, +-1.6 for CPU (spread of the third series) |
 | Data | the visits added by the load are deleted before every block, so that the pages stay equally long over 30 blocks |
 | Judged | requirement p95 <= 15%; goals p95 <= 5% and CPU <= 3% |
+
+Change on 2026-12-27: after block 12 the cloud machine restarted, on another processor (2.10 instead of 2.80 GHz). Block
+13 had not finished and started again; both variants of a block always ran on the same machine.
