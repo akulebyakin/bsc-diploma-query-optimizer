@@ -10,11 +10,14 @@
 #   2. creates a project "realtime-<time>" with a fresh key (SQL as qopt_api; the key stays in this process);
 #   3. gets a client-credentials token of qopt-scripts from Keycloak;
 #   4. runs measure.py: CLIENTS streams, SAMPLES batches of 7 statements, one every INTERVAL_MS;
-#   5. copies the server-side histogram qopt_live_publish_delay_seconds of qopt-api (management port, inside the
-#      container) and writes environment.txt (commit, machine, Docker, images).
+#   5. copies the live figures of every replica of qopt-api (management port, inside the container) and writes environment.txt (commit, machine, Docker, images).
+# Two replicas: `docker compose up -d --scale qopt-api=2` before the run.
 # Environment (all optional): ENV_FILE (default .env), BASE_URL (default http://localhost:$QOPT_HTTP_PORT or 8088),
 #   KC_URL (default $KC_HOSTNAME or http://localhost:8180), SAMPLES (50), CLIENTS (5), INTERVAL_MS (1000),
-#   EVENT_TIMEOUT_S (10), OUT_DIR (default docs/realtime/results/<UTC time>).
+#   EVENT_TIMEOUT_S (10), RATE (0 = one batch after the other; else batches per second for DURATION_S (60), each of
+#   REQUESTS_PER_BATCH (1) x 7 statements), HISTORY (0: statements the project has before the run),
+#   RESTART_ONE (0; 1 = with RATE, stops one replica of qopt-api after a third of the run and starts it again after
+#   two thirds), OUT_DIR (default docs/realtime/results/<UTC time>).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -64,26 +67,65 @@ SQL
 )"
 echo "project $project_id"
 
+if [[ "${HISTORY:-0}" -gt 0 ]]; then
+  echo "== history of $HISTORY statements in batches of 40 (SQL as app_admin)"
+  psql_as app_admin "$QOPT_DB_ADMIN_PASSWORD" -v project="$project_id" -v statements="$HISTORY" >/dev/null <<'SQL'
+WITH batch AS (
+    INSERT INTO ingest_batch (project_id, received_at, sent_at, protocol_version, app_name, collector_version,
+                              dropped_events, statement_count)
+    SELECT :project, now() - interval '1 day' - g * interval '10 seconds', now(), 1, 'history', '0.1.0', 0, 40
+      FROM generate_series(1, :statements / 40) AS g RETURNING id, received_at),
+fingerprint AS (
+    INSERT INTO query_fingerprint (project_id, fingerprint, fingerprint_sql)
+    VALUES (:project, repeat('0', 64), 'select 1') RETURNING id),
+statement AS (
+    INSERT INTO statement_text (project_id, fingerprint_id, sql_sha256, normalized_sql)
+    SELECT :project, id, repeat('0', 64), 'select 1' FROM fingerprint RETURNING id)
+INSERT INTO statement_event (project_id, batch_id, statement_text_id, started_at, duration_ns, success)
+SELECT :project, b.id, s.id, b.received_at, 100000, true FROM batch b, statement s, generate_series(1, 40);
+ANALYZE ingest_batch, statement_event;
+SQL
+fi
+
 echo "== token of qopt-scripts"
 token="$(curl -fsS "$kc_url/realms/qopt/protocol/openid-connect/token" -d grant_type=client_credentials \
   -d client_id=qopt-scripts --data-urlencode "client_secret=$QOPT_SCRIPTS_CLIENT_SECRET" | jq -r .access_token)"
 [[ -n "$token" && "$token" != null ]] || { echo "no token from $kc_url" >&2; exit 1; }
 
-echo "== measurement: ${SAMPLES:-50} batches, ${CLIENTS:-5} streams, every ${INTERVAL_MS:-1000} ms"
+mapfile -t replicas < <(compose ps -q qopt-api | xargs docker inspect --format '{{.Name}}' | tr -d / | sort)
+live_metrics() { # the live figures of every replica of qopt-api, from inside its container
+  for replica in "${replicas[@]}"; do
+    echo "# $replica"
+    docker exec "$replica" wget -qO- http://127.0.0.1:8081/actuator/prometheus 2>/dev/null \
+      | grep -E '^qopt_live_(publish_delay_seconds_(count|sum|max)|events_total|streams)' || echo "# stopped"
+  done
+}
+
+echo "== measurement with ${#replicas[@]} replica(s) of qopt-api, ${CLIENTS:-5} streams"
+background=()
+if [[ "${RATE:-0}" != 0 ]]; then
+  third=$((${DURATION_S:-60} / 3))
+  (sleep "$third"; live_metrics > "$out/metrics-during.txt") & background+=($!)
+  if [[ "${RESTART_ONE:-0}" == 1 ]]; then
+    (sleep $((third + 3)); docker stop "${replicas[0]}"; sleep "$third"; docker start "${replicas[0]}") >/dev/null &
+    background+=($!)
+  fi
+fi
 BASE_URL="$base_url" API_TOKEN="$token" PROJECT_ID="$project_id" PROJECT_KEY="$key" OUT_DIR="$out" \
   SAMPLES="${SAMPLES:-50}" CLIENTS="${CLIENTS:-5}" INTERVAL_MS="${INTERVAL_MS:-1000}" \
-  EVENT_TIMEOUT_S="${EVENT_TIMEOUT_S:-10}" python3 scripts/testing/realtime/measure.py
+  EVENT_TIMEOUT_S="${EVENT_TIMEOUT_S:-10}" RATE="${RATE:-0}" DURATION_S="${DURATION_S:-60}" \
+  REQUESTS_PER_BATCH="${REQUESTS_PER_BATCH:-1}" python3 scripts/testing/realtime/measure.py
+[[ ${#background[@]} -eq 0 ]] || wait "${background[@]}"
 
-echo "== server-side histogram qopt_live_publish_delay_seconds (qopt-api, cumulative since its start)"
-compose exec -T qopt-api wget -qO- http://127.0.0.1:8081/actuator/prometheus \
-  | grep -E '^qopt_live_(publish_delay_seconds_(count|sum|max)|events_total|streams)' > "$out/server-metrics.txt" || true
-cat "$out/server-metrics.txt"
+echo "== server-side figures of qopt-api, cumulative since its start"
+live_metrics | tee "$out/server-metrics.txt"
 
 {
   echo "commit: $commit"
   echo "measured: $stamp"
   echo "base URL: $base_url (local Traefik of docker-compose.yml)"
-  echo "samples: ${SAMPLES:-50}, clients: ${CLIENTS:-5}, interval: ${INTERVAL_MS:-1000} ms"
+  echo "replicas of qopt-api: ${#replicas[@]}, one restarted: ${RESTART_ONE:-0}"
+  echo "history: ${HISTORY:-0} statements; load in summary.json"
   echo "kernel: $(uname -sr)"
   echo "cpus: $(nproc)"
   echo "memory: $(awk '/MemTotal/ {printf "%.1f GiB", $2 / 1048576}' /proc/meminfo)"

@@ -20,7 +20,7 @@ final class EndpointAnalyticsMapper {
         return new EndpointAnalyticsResponse(utc(a.from()), utc(a.to()), utc(a.firstRequestAt()), total.requests(),
                 total.measured(), millis(total.responseNs()), millis(total.databaseNs()), a.stepSeconds(),
                 a.series().stream().map(s -> new EndpointAnalyticsResponse.Point(utc(s.at()), s.times().requests(),
-                        millis(s.times().responseNs()), millis(s.times().databaseNs()))).toList(),
+                        millis(s.times().responseNs()), millis(s.p95Ns()), millis(s.times().databaseNs()))).toList(),
                 a.endpoints().stream().map(EndpointAnalyticsMapper::endpoint).toList());
     }
 

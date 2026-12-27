@@ -7,9 +7,15 @@ records, per stream, the time from the moment the ingest service answered 202 (t
 moment the stream delivered the `batch` event whose lastBatchId is that batch. Clocks: one monotonic clock of this
 process; the server clocks are not used. Standard library only.
 
+With RATE > 0 the batches are sent at that constant rate for DURATION_S instead, whether or not the events of the
+earlier ones have arrived (load). A stream that is closed is opened again, as the page does; a batch counts as
+delivered with the first event that includes it (lastBatchId is not older).
+
 Environment (set by measure.sh): BASE_URL, API_TOKEN (bearer of the client qopt-scripts), PROJECT_ID, PROJECT_KEY
-(ingest key; never printed), SAMPLES, CLIENTS, INTERVAL_MS, EVENT_TIMEOUT_S, OUT_DIR.
+(ingest key; never printed), SAMPLES, CLIENTS, INTERVAL_MS, EVENT_TIMEOUT_S, RATE, DURATION_S, REQUESTS_PER_BATCH,
+OUT_DIR.
 """
+import concurrent.futures
 import http.client
 import json
 import os
@@ -28,6 +34,9 @@ SAMPLES = int(os.environ.get("SAMPLES", "50"))
 CLIENTS = int(os.environ.get("CLIENTS", "5"))
 INTERVAL_MS = int(os.environ.get("INTERVAL_MS", "1000"))
 EVENT_TIMEOUT_S = float(os.environ.get("EVENT_TIMEOUT_S", "10"))
+RATE = float(os.environ.get("RATE", "0"))
+DURATION_S = float(os.environ.get("DURATION_S", "60"))
+REQUESTS_PER_BATCH = int(os.environ.get("REQUESTS_PER_BATCH", "1"))
 OUT_DIR = os.environ["OUT_DIR"]
 
 VISITS_SQL = ("select v1_0.pet_id,v1_0.id,v1_0.visit_date,v1_0.description from visits v1_0 where v1_0.pet_id=?"
@@ -41,17 +50,21 @@ INT_1 = {"index": 1, "jdbcType": "INTEGER", "isNull": False, "length": "NOT_APPL
 
 
 def batch(i):
-    """One owner page of the PetClinic shape: the owner and 6 visits queries (7 statements)."""
+    """REQUESTS_PER_BATCH owner pages of the PetClinic shape, each the owner and 6 visits queries (7 statements)."""
     now = int(time.time() * 1000)
-    request = f"realtime-{os.getpid()}-{i}"
+    statements = [s for n in range(REQUESTS_PER_BATCH) for s in page(f"realtime-{os.getpid()}-{i}-{n}", now)]
+    return dict(protocolVersion=1, appName="petclinic", collectorVersion="0.1.0", sentAtEpochMillis=now,
+                droppedEvents=0, statements=statements)
+
+
+def page(request, now):
     statements = [dict(requestId=request, endpoint="GET /owners/{ownerId}", startedAtEpochMillis=now,
                        durationNanos=300000, sql=OWNER_SQL, params=[INT_1], location=SHOW_OWNER, batchSize=1,
                        success=True)]
     statements += [dict(requestId=request, endpoint="GET /owners/{ownerId}", startedAtEpochMillis=now + k,
                         durationNanos=80000, sql=VISITS_SQL, params=[INT_1], location=SHOW_OWNER, batchSize=1,
                         success=True) for k in range(1, 7)]
-    return dict(protocolVersion=1, appName="petclinic", collectorVersion="0.1.0", sentAtEpochMillis=now,
-                droppedEvents=0, statements=statements)
+    return statements
 
 
 class Stream(threading.Thread):
@@ -63,9 +76,17 @@ class Stream(threading.Thread):
         self.arrivals = {}
         self.ready = threading.Event()
         self.error = None
+        self.reconnects = 0
         self.lock = threading.Lock()
 
     def run(self):
+        self.read()
+        while RATE > 0:  # only under load: a closed stream is opened again after a second
+            time.sleep(1)
+            self.reconnects += 1
+            self.read()
+
+    def read(self):
         url = urllib.parse.urlsplit(BASE_URL)
         conn_type = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
         conn = conn_type(url.hostname, url.port, timeout=60)
@@ -101,6 +122,18 @@ class Stream(threading.Thread):
     def arrival(self, batch_id):
         with self.lock:
             return self.arrivals.get(batch_id)
+
+    def first_event_with(self, batch_ids):
+        """Arrival of the first event that includes each of the batches; None for one that no event included."""
+        with self.lock:
+            events = sorted((arrived, batch) for batch, arrived in self.arrivals.items() if batch is not None)
+        found, newest, k = {}, 0, 0
+        for batch_id in sorted(batch_ids):
+            while newest < batch_id and k < len(events):
+                newest = max(newest, events[k][1])
+                k += 1
+            found[batch_id] = events[k - 1][0] if k and newest >= batch_id else None
+        return found
 
 
 def post(i):
@@ -138,6 +171,40 @@ def main():
     for s in streams:
         if not s.ready.wait(30) or s.error:
             sys.exit(f"stream {s.index} did not open: {s.error or 'no snapshot within 30 s'}")
+    rows, load = send_at_rate(streams) if RATE > 0 else (send_one_by_one(streams), None)
+    report(streams, rows, load)
+
+
+def send_at_rate(streams):
+    """RATE batches per second for DURATION_S; the clock, not the answers, decides when the next one is sent."""
+    start, due = time.monotonic(), []
+    with concurrent.futures.ThreadPoolExecutor(64) as pool:
+        for i in range(int(RATE * DURATION_S)):
+            time.sleep(max(0.0, start + i / RATE - time.monotonic()))
+            due.append(pool.submit(post, i))
+    sent, refused = [], 0
+    for future in due:
+        try:
+            sent.append(future.result())
+        except (OSError, RuntimeError):
+            refused += 1
+    time.sleep(EVENT_TIMEOUT_S)
+    rows = []
+    for s in streams:
+        arrivals = s.first_event_with([b for b, _, _ in sent])
+        for i, (batch_id, posted, accepted) in enumerate(sent):
+            arrived = arrivals[batch_id]
+            # the event may overtake the answer of the ingest service: then the delay is 0
+            rows.append({"sample": i, "batch_id": batch_id, "client": s.index,
+                         "post_ms": round((accepted - posted) * 1000, 1), "accept_to_event_ms":
+                             None if arrived is None else round(max(0.0, arrived - accepted) * 1000, 1)})
+    return rows, {"rate_per_s": RATE, "duration_s": DURATION_S, "statements_per_batch": 7 * REQUESTS_PER_BATCH,
+                  "batches_accepted": len(sent), "batches_refused": refused,
+                  "events_per_stream": round(statistics.mean(len(s.arrivals) for s in streams)),
+                  "streams_opened_again": sum(s.reconnects for s in streams)}
+
+
+def send_one_by_one(streams):
     rows = []
     for i in range(SAMPLES):
         batch_id, sent, accepted = post(i)
@@ -154,11 +221,16 @@ def main():
                          "post_ms": round((accepted - sent) * 1000, 1),
                          "accept_to_event_ms": None if arrived is None else round((arrived - accepted) * 1000, 1)})
         time.sleep(max(0.0, INTERVAL_MS / 1000 - (time.monotonic() - accepted)))
+    return rows
+
+
+def report(streams, rows, load):
     delays = [r["accept_to_event_ms"] for r in rows if r["accept_to_event_ms"] is not None]
     first_client = [r["accept_to_event_ms"] for r in rows if r["client"] == 0 and r["accept_to_event_ms"] is not None]
     posts = [r["post_ms"] for r in rows if r["client"] == 0]
-    summary = {"samples": SAMPLES, "clients": CLIENTS, "interval_ms": INTERVAL_MS,
-               "events_expected": SAMPLES * CLIENTS, "events_missing": SAMPLES * CLIENTS - len(delays),
+    how = load or {"samples": SAMPLES, "interval_ms": INTERVAL_MS}
+    summary = {**how, "clients": CLIENTS,
+               "events_expected": len(rows), "events_missing": len(rows) - len(delays),
                "stream_errors": [s.error for s in streams if s.error],
                "accept_to_event_all_clients": describe(delays),
                "accept_to_event_client_0": describe(first_client),

@@ -32,6 +32,7 @@ public record EndpointAnalyticsResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) OffsetDateTime startAt,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = BigInteger.class) long requests,
             @Schema(types = {"number", "null"}) Double meanResponseMs,
+            @Schema(types = {"number", "null"}) Double p95ResponseMs,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double meanDatabaseMs) {
     }
 

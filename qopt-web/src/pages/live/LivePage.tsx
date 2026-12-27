@@ -357,7 +357,7 @@ function Tiles({
           <Legend response={measured} />
           <ResponseChart
             data={data}
-            label="Average response over the period, split into database and application time"
+            label="Average response over the period, split into database and application time, and p95"
             width={480}
             height={84}
           />

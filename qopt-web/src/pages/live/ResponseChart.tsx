@@ -20,11 +20,20 @@ export function Legend({ response }: { response: boolean }) {
           Application
         </span>
       ) : null}
+      {response ? (
+        <span>
+          <span className={styles.p95Swatch} />
+          p95
+        </span>
+      ) : null}
     </span>
   );
 }
 
-/** Mean response over the period as two stacked areas: time in the database, and the rest above it. */
+/**
+ * Mean response over the period as two stacked areas, time in the database and the rest above it, and the 95th
+ * percentile as a dashed line on the same scale.
+ */
 export function ResponseChart({
   data,
   label,
@@ -47,12 +56,13 @@ export function ResponseChart({
         ]
       : measured;
   const total = (p: (typeof points)[number]) => p.means.database + applicationOf(p.means);
-  const top = Math.max(...points.map(total), 0) * 1.08 || 1;
+  const top = Math.max(...points.map((p) => Math.max(total(p), p.p95 ?? 0)), 0) * 1.08 || 1;
   const x = (p: (typeof points)[number]) => (p.x * width).toFixed(1);
   const y = (value: number) => (height - 1 - (value / top) * (height - 2)).toFixed(1);
   const database = points.map((p) => `${x(p)} ${y(p.means.database)}`);
   const [left, right] = [points[0]?.x ?? 0, points[points.length - 1]?.x ?? 1].map((v) => v * width);
   const response = points.map((p) => `${x(p)} ${y(total(p))}`);
+  const p95 = points.flatMap((p) => (p.p95 === null ? [] : [`${x(p)} ${y(p.p95)}`]));
   const from = new Date(data.startAt);
   const long = Date.parse(data.endAt) - from.getTime() >= DAY_MS;
 
@@ -77,6 +87,7 @@ export function ResponseChart({
             />
             <path className={styles.applicationLine} d={`M ${response.join(' L ')}`} />
             <path className={styles.databaseLine} d={`M ${database.join(' L ')}`} />
+            {p95.length > 1 ? <path className={styles.p95Line} d={`M ${p95.join(' L ')}`} /> : null}
             {measured.map((p, i) => {
               const before = measured[i - 1];
               const after = measured[i + 1];
@@ -84,7 +95,7 @@ export function ResponseChart({
               const end = after ? ((p.x + after.x) / 2) * width : width;
               return (
                 <rect key={p.point.startAt} x={start} width={end - start} height={height} fill="transparent">
-                  <title>{`${formatDateTime(p.point.startAt)}: ${ms(p.means.response ?? p.means.database)}\n${splitText(p.means)}`}</title>
+                  <title>{`${formatDateTime(p.point.startAt)}: ${ms(p.means.response ?? p.means.database)}\n${splitText(p.means)}${p.p95 === null ? '' : `\np95 ${ms(p.p95)}`}`}</title>
                 </rect>
               );
             })}
