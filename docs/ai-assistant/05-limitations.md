@@ -5,7 +5,7 @@
 |---|---|
 | Small real-model sample | 14 of 15 dialog cases ran once with the real model in production on 2026-12-16 ([dialogs/review.md](dialogs/review.md)); latency for one user and 10 messages ([08-benchmarks.md](08-benchmarks.md)). Load, run-to-run variation and a forced provider failure in production not measured; automated tests use a scripted double |
 | Wrong details | 1 of 8 fact-stating answers gave a wrong count (typical-02). Mitigation: "Generated, not tested" label and sources; nothing checks numbers against tool results |
-| Real providers | the client speaks OpenAI chat-completions and is tested against a local server; provider differences (e.g. Gemini's compatibility layer) untested |
+| Real providers | the clients (OpenAI chat-completions, Anthropic Messages API) are tested against a local server; provider differences (e.g. Gemini's compatibility layer) untested |
 | Model ids and prices | UNVERIFIED (provider pages unreachable on 2026-12-03) |
 
 ## Safety

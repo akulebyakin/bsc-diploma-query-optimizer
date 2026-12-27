@@ -26,7 +26,7 @@ Passed to the container by `deploy/compose.prod.yml`:
 | Variable | Default | Meaning |
 |---|---|---|
 | `QOPT_ASSISTANT_CHAT_ENABLED` | `false` | Turns the chat on. While false, every assistant operation answers 404 and the SPA hides it |
-| `QOPT_ASSISTANT_BASE_URL` | empty | OpenAI-compatible base URL of the primary, without `/chat/completions` |
+| `QOPT_ASSISTANT_BASE_URL` | empty | Base URL of the primary, without `/chat/completions`; `https://api.anthropic.com/v1` is asked through the Messages API |
 | `QOPT_ASSISTANT_MODEL` | empty | Model id of the primary |
 | `QOPT_ASSISTANT_API_KEY` | empty | Key of the primary (**secret**) |
 | `QOPT_ASSISTANT_REASONING_EFFORT` | empty | Sent as `reasoning_effort` when set (e.g. `low`); leave empty for a model without it |
@@ -55,6 +55,7 @@ unrelated. Start-up of qopt-api fails when the chat is on but the primary model 
 |---|---|---|---|---|
 | Primary in production | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-3.5-flash-lite` | 0.30 / 2.50 (output includes thinking tokens), paid tier | id from the endpoint's model list, prices from https://ai.google.dev/gemini-api/docs/pricing, both read 2026-12-07 |
 | Fallback in production (since 2026-12-17) | `https://api.openai.com/v1` | `gpt-4.1-mini` (reported as `gpt-4.1-mini-2025-04-14`) | 0.40 / 1.60 | prices from https://developers.openai.com pricing page, read 2026-12-17; model id as the API reported it in the [fallback dialogs](dialogs/fallback/README.md) |
+| Suggested by the settings page for Anthropic ([ADR 0096](../decisions/0096-claude-through-the-messages-api.md)) | `https://api.anthropic.com/v1` | `claude-haiku-5-5` (`reasoning_effort=low`) | 0.10 / 0.50 for prompts up to 100,000 tokens | price list of 2026-12-10; not yet tried with a key |
 | Alternative of ADR 0046 | `https://api.openai.com/v1` | `gpt-5-mini` (`reasoning_effort=low`) | UNVERIFIED | not checked |
 
 ADR 0046 names OpenAI as primary and Gemini as fallback. Production runs the other way round, Gemini as primary and

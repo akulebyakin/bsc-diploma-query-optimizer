@@ -2530,3 +2530,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/pages/settings/RepositoryPage.tsx`, `docs/`.
 - Next: first real run on the Hetzner runner in the test repository.
 - Open questions: none.
+
+## 2026-12-27 - coding role (Claude for the assistant)
+- Done: Claude is asked through Anthropic's Messages API with tools, effort and its thinking returned; choosing Anthropic
+  in Administration > Assistant fills in the model, the effort and the prices.
+- Checked: unit tests against a local server; no request with a real key yet.
+- Files: `AnthropicClient`, `ProviderHttp`, `ModelSlotCard.tsx`, ADR 0096, `docs/ai-assistant/`.
+- Next: the owner enters a key; then the Russian N+1 explanation and a verification result are asked in production.

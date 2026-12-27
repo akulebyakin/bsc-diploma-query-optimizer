@@ -258,15 +258,16 @@ public class ConversationService {
             if (last && round > 0) {
                 messages.add(ChatMessage.user(LAST_ROUND));
             }
-            ModelRouter.Routed routed = active.router().complete(messages, last ? List.of() : specs,
-                    turn.fallbackUsed);
+            ModelRouter.Routed routed = last
+                    ? active.router().answer(messages, specs, turn.fallbackUsed)
+                    : active.router().complete(messages, specs, turn.fallbackUsed);
             turn.add(routed, active);
             Completion completion = routed.completion();
             if (completion.toolCalls().isEmpty() || last) {
                 if (blank(completion) && !turn.fallbackUsed) {
                     // an empty final answer counts as a failure of the primary: the fallback answers without tools
                     Optional<ModelRouter.Routed> retried =
-                            active.router().fallbackAfterEmptyAnswer(messages, List.of());
+                            active.router().fallbackAfterEmptyAnswer(messages, specs);
                     if (retried.isPresent()) {
                         turn.add(retried.get(), active);
                         completion = retried.get().completion();
