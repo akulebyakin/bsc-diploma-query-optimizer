@@ -2530,3 +2530,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web/src/pages/settings/RepositoryPage.tsx`, `docs/`.
 - Next: first real run on the Hetzner runner in the test repository.
 - Open questions: none.
+
+## 2026-12-27 - release role (first real run of Create pull request)
+- Done: second runner on `qopt-ci-2` for `qopt-fix-plan-demo` (owner's approval). "Create pull request" ran for real:
+  Claude Code changed the code on that runner, qopt opened the pull request, its tests pass.
+- Files: `docs/testing/fix-plan-2026-12-26.md`, `docs/cicd/README.md`, ADR 0092.
+- Next: a run with a fine-grained token on the public site, with merge and live check.
+- Open questions: none.
