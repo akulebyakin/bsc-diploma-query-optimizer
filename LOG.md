@@ -2629,3 +2629,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/database`, `docs/ux/ux-specification.md`, `docs/agents/README.md`.
 - Next: create the App in production and run "Create pull request" for a demo repository.
 - Open questions: none.
+
+## 2026-12-28 - UX research role (tester guide: port taken)
+- Done: the guide says how to move each port of the demo through `.env` (a tester's port 8080 was taken by another
+  container).
+- Files: `docs/ux/usability/tester-guide.md`.
+- Next: task 7 (pull request from qopt) once it works with `petclinic-qopt-demo`.
+- Open questions: none.

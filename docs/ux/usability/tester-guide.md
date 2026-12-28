@@ -120,8 +120,21 @@ flowchart LR
 
 | Проблема | Что сделать |
 |---|---|
-| `port is already allocated` | `PETCLINIC_PORT=9080 QOPT_PORT=9088 KEYCLOAK_PORT=9180 PETCLINIC_DB_PORT=5434 docker compose up -d` |
+| `port is already allocated` | Порт занят другой программой. Задайте свободный порт в файле `.env` в папке демо и снова `docker compose up -d`, см. таблицу ниже |
 | Сервис падает или перезапускается | дайте Docker больше памяти (Docker Desktop → Settings → Resources) |
 | Список проблем пуст | `docker compose up -d` ещё раз |
 | Демо уже запускали раньше | `docker compose down -v`, `git pull`, `docker compose up -d --build` |
 | После теста | `docker compose down -v` удалит всё |
+
+**Занят порт.** Добавьте строку в файл `.env` в папке `petclinic-qopt-demo`, например
+`echo PETCLINIC_PORT=9080 >> .env`, и снова `docker compose up -d`:
+
+| Порт | Что | Строка в `.env` | Потом открывать |
+|---|---|---|---|
+| 8080 | PetClinic | `PETCLINIC_PORT=9080` | http://localhost:9080 |
+| 8088 | Query Optimizer | `QOPT_PORT=9088` | http://localhost:9088 |
+| 8180 | вход (Keycloak) | `KEYCLOAK_PORT=9180` | - |
+| 5433 | база PetClinic | `PETCLINIC_DB_PORT=5434` | - |
+
+Если меняете `QOPT_PORT` или `KEYCLOAK_PORT` после первого запуска: сначала `docker compose down -v`, иначе вход не
+сработает.
