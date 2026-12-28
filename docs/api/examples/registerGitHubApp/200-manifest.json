@@ -1,7 +1,7 @@
 {
   "summary" : "The browser posts it to GitHub",
   "value" : {
-    "url" : "http://127.0.0.1:34635/settings/apps/new?state=d3c08990-445f-4003-95c2-81f788a56959",
-    "manifest" : "{\"callback_urls\":[\"http://localhost/api/v1/github/callback\"],\"redirect_url\":\"http://localhost/api/v1/github/callback\",\"description\":\"Opens pull requests with the fixes of a Query Optimizer fix plan. Never merges.\",\"name\":\"Query Optimizer 00541d\",\"public\":false,\"default_permissions\":{\"actions\":\"write\",\"pull_requests\":\"write\",\"metadata\":\"read\",\"workflows\":\"write\",\"contents\":\"write\"},\"request_oauth_on_install\":true,\"url\":\"http://localhost\"}"
+    "url" : "https://github.com/settings/apps/new?state=7fb7ec67-d74b-4138-b6d6-e3e1b8b5c0f8",
+    "manifest" : "{\"callback_urls\":[\"http://localhost/api/v1/github/callback\"],\"default_permissions\":{\"actions\":\"write\",\"contents\":\"write\",\"metadata\":\"read\",\"pull_requests\":\"write\",\"workflows\":\"write\"},\"description\":\"Opens pull requests with the fixes of a Query Optimizer fix plan. Never merges.\",\"name\":\"Query Optimizer 000000\",\"public\":false,\"redirect_url\":\"http://localhost/api/v1/github/callback\",\"request_oauth_on_install\":true,\"url\":\"http://localhost\"}"
   }
 }
