@@ -2757,3 +2757,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web`, `qopt-api` (`fixplan`), `docs/api`, `docs/ux/ux-specification.md` (D30, SCR-22).
 - Next: new Figma frames, SC3 diagram, visual snapshots.
 - Open questions: none.
+
+## 2026-12-28 - UX research role (tester guide for the one-path design)
+- Done: tester guide, answers and seven annotated screenshots match the one-path design (demo `usability-test` at
+  `ae21adc`, platform `c8af90a7d221`); task 7 steps: tick the fix, By hand or Claude Code, Check live, Open page.
+- Files: `docs/ux/usability/tester-guide.md`, `petclinic-demo-answers.md`, `img/guide-*.png`.
+- Next: participant P3 on this version; results only from the form.
+- Open questions: none.
