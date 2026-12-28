@@ -2636,3 +2636,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `docs/ux/usability/tester-guide.md`.
 - Next: task 7 (pull request from qopt) once it works with `petclinic-qopt-demo`.
 - Open questions: none.
+
+## 2026-12-28 - UX research role (tester guide: tasks in the guide, task 7)
+- Done: the six tasks written into the guide, the form link at the top, task 7 (apply the accepted fix through the
+  Fix plan and check it live) with its steps; the same task added to the Google Form.
+- Files: `docs/ux/usability/tester-guide.md`, `docs/ux/usability/img/guide-5-change-code.png`.
+- Next: score today's session after Andrei describes its course.
+- Open questions: none.
