@@ -222,9 +222,9 @@ Since 2026-12-27 a **real monitored application** feeds the project `petclinic-l
 
 | Item | |
 |---|---|
-| Application | [`deploy/live-demo/`](../../deploy/live-demo/compose.yml): Spring PetClinic with the collector on its own PostgreSQL |
+| Application | Spring PetClinic of [`petclinic-qopt-demo`](https://github.com/akulebyakin/petclinic-qopt-demo) with the collector on its own PostgreSQL; until 2026-12-28 the unchanged PetClinic |
 | Load | a small client opens its pages, on average one every 3 s; the application executes the SQL, the collector measures it |
-| Honest limits | the visitor is a script, the durations are not; no problem is planted |
+| Honest limits | the visitor is a script, the durations are not; since 2026-12-28 PetClinic contains an example of each problem type on purpose |
 | Runs | its own Coolify application (`deployment.md` 11.9) |
 
 | | |
@@ -232,7 +232,7 @@ Since 2026-12-27 a **real monitored application** feeds the project `petclinic-l
 | ![Live page of petclinic-live on a computer](results/2026-12-27-production/live-desktop.jpg) | ![Live page at phone width](results/2026-12-27-production/live-phone-local.png) |
 | Production, 2026-12-27: rate, chart with p95, endpoints. | The same version and application at phone width, on a local copy. |
 
-**What it shows.** `GET /owners` has a p95 of about 12 s with 2% of it in the database. The cause is in PetClinic, not in the
+**What it showed on 2026-12-27.** `GET /owners` had a p95 of about 12 s with 2% of it in the database. The cause is in PetClinic, not in the
 measurement: a search without a name renders a link to each of 20,002 pages of owners. Repeated on a local copy: 4 to 11 s with
 20,003 links, against 0.1 s for a search by two letters.
 
