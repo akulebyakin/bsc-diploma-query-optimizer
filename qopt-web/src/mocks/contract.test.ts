@@ -486,6 +486,38 @@ const cases: Case[] = [
     body: { repository: 'example/petclinic', token: 'github_pat_1' },
     status: 403,
   },
+  { operationId: 'registerGitHubApp', path: '/projects/1/repository/github-app', as: 'admin', status: 200 },
+  {
+    operationId: 'registerGitHubApp',
+    path: '/projects/1/repository/github-app',
+    as: 'developer',
+    status: 403,
+  },
+  { operationId: 'signInToGitHub', path: '/projects/1/repository/github-sign-in', as: 'admin', status: 200 },
+  { operationId: 'listRepositoryChoices', path: '/projects/1/repository/choices', as: 'admin', status: 200 },
+  {
+    operationId: 'addWorkflow',
+    path: '/projects/1/repository/workflow',
+    as: 'admin',
+    body: { runnerLabels: ['self-hosted'] },
+    before: [
+      {
+        operationId: 'connectRepository',
+        path: '/projects/1/repository',
+        as: 'admin',
+        body: { repository: 'example/petclinic', token: 'github_pat_1' },
+        status: 200,
+      },
+    ],
+    status: 200,
+  },
+  {
+    operationId: 'addWorkflow',
+    path: '/projects/1/repository/workflow',
+    as: 'admin',
+    body: { runnerLabels: ['self-hosted'] },
+    status: 422,
+  },
   { operationId: 'disconnectRepository', path: '/projects/1/repository', as: 'admin', status: 204 },
   // verifications
   {
@@ -893,6 +925,7 @@ const noAssistant =
   'the static demo has no language model (ADR 0046): the mock answers like a server with the assistant off (404) ' +
   'or unable to answer (503); real answers are covered by qopt-api AssistantApiIT and ApiExamplesIT';
 const allowedGaps: Record<string, string> = {
+  returnFromGitHub: 'a redirect for the browser, which the demo never sends to GitHub (ADR 0102)',
   getAssistant: noAssistant,
   createConversation: noAssistant,
   getConversation: noAssistant,

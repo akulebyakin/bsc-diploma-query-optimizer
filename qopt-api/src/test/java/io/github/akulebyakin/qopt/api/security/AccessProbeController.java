@@ -92,6 +92,12 @@ public class AccessProbeController {
         return "CONFIGURE_ASSISTANT";
     }
 
+    @Allowed(Action.CONFIGURE_GITHUB)
+    @GetMapping("/CONFIGURE_GITHUB")
+    public String configureGitHub() {
+        return "CONFIGURE_GITHUB";
+    }
+
     @Allowed(Action.START_ANALYSIS)
     @GetMapping("/START_ANALYSIS")
     public String startAnalysis() {

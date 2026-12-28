@@ -796,9 +796,9 @@ export interface paths {
         get: operations["getRepository"];
         /**
          * Connect a GitHub repository
-         * @description Owner of the project or ADMINISTRATOR. GitHub is asked first: 422 `OUT_OF_RANGE` on `token` when it refuses the
-         *     token or the token may not write, on `repository` when the token does not see the repository. The token is stored
-         *     encrypted and never returned. Replaces an earlier repository.
+         * @description Owner of the project or ADMINISTRATOR. Without `token` the GitHub App is used, after `signInToGitHub`. GitHub is
+         *     asked first: 422 `OUT_OF_RANGE` on `token` when it refuses the token, on `repository` when the repository is not
+         *     found or not writable. A token is stored encrypted and never returned. Replaces an earlier repository.
          */
         put: operations["connectRepository"];
         post?: never;
@@ -808,6 +808,125 @@ export interface paths {
          *     does not follow it any more.
          */
         delete: operations["disconnectRepository"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/repository/github-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start creating the GitHub App of the platform
+         * @description Once per platform, by an ADMINISTRATOR (ADR 0102). The browser posts `manifest` to `url` as a form; GitHub shows
+         *     the App and creates it after a click, then sends the browser to `returnFromGitHub`. An existing App is replaced.
+         */
+        post: operations["registerGitHubApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/repository/github-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the sign-in at GitHub
+         * @description Owner of the project or ADMINISTRATOR. The browser opens `url`; GitHub sends it back to `returnFromGitHub`. 422
+         *     `VALIDATION_FAILED` while the platform has no GitHub App.
+         */
+        post: operations["signInToGitHub"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/repository/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the repositories to connect
+         * @description Owner of the project or ADMINISTRATOR. The repositories that the GitHub App may use and the person may push to;
+         *     none before the sign-in at GitHub.
+         */
+        get: operations["listRepositoryChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/repository/workflow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a pull request with the workflow
+         * @description Owner of the project or ADMINISTRATOR. Adds `.github/workflows/qopt-fix.yml` for the given runner to the
+         *     connected repository, or changes its runner; an earlier open pull request of this kind is closed. A person merges
+         *     it. 422 `VALIDATION_FAILED` when GitHub refuses.
+         */
+        post: operations["addWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/github/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Take the browser back from GitHub
+         * @description GitHub sends the browser here with a one-time code. It is used only when it belongs to a step that this session
+         *     has started. The answer leads to the GitHub settings of the project or on to the choice of repositories in GitHub;
+         *     after a refusal the address ends with `?github=failed`.
+         */
+        get: operations["returnFromGitHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2757,20 +2876,69 @@ export interface components {
             repository?: string | null;
             /** @description Default branch; pull requests go into it */
             baseBranch?: string | null;
-            /** @description The default branch has `.github/workflows/qopt-fix.yml` */
+            /** @description The default branch has `.github/workflows/qopt-fix.yml`, and the platform can start it */
             workflowFound: boolean;
             /** @description False when the deployment has no secret to encrypt a token */
             canBeConnected: boolean;
+            /** @description The platform has a GitHub App (ADR 0102) */
+            appRegistered: boolean;
+            /**
+             * Format: uri
+             * @description Open pull request that adds or changes the workflow
+             */
+            workflowPullRequestUrl?: string | null;
         };
-        /** @description A repository and a GitHub token that is limited to it */
+        /** @description The runner of the workflow (ADR 0102) */
+        AddWorkflowRequest: {
+            /** @description `ubuntu-latest` for a runner of GitHub, or the labels of an own runner */
+            runnerLabels: string[];
+        };
+        /** @description The GitHub App to create (ADR 0102) */
+        GitHubAppManifest: {
+            /**
+             * Format: uri
+             * @description Page of GitHub that takes the form
+             */
+            url: string;
+            /** @description Value of the form field `manifest`, JSON as text */
+            manifest: string;
+        };
+        /** @description The way to GitHub (ADR 0102) */
+        GitHubSignIn: {
+            /**
+             * Format: uri
+             * @description Page of GitHub to open
+             */
+            url: string;
+        };
+        /** @description Repositories that can be connected (ADR 0102) */
+        RepositoryChoices: {
+            /** @description False when `signInToGitHub` is needed first */
+            signedIn: boolean;
+            /**
+             * Format: uri
+             * @description Page of GitHub that gives the App more repositories
+             */
+            installationUrl?: string | null;
+            /** @description By name */
+            repositories: components["schemas"]["RepositoryChoice"][];
+        };
+        /** @description A repository on GitHub */
+        RepositoryChoice: {
+            /** @description owner/name */
+            repository: string;
+            /** @description Only its members see it */
+            privateRepository: boolean;
+        };
+        /** @description A repository, and a GitHub token that is limited to it when the GitHub App is not used */
         ConnectRepositoryRequest: {
             /** @description owner/name */
             repository: string;
             /**
              * Format: password
-             * @description Fine-grained personal access token: Actions and Pull requests read and write, Contents read and write
+             * @description Fine-grained personal access token: Actions, Contents, Pull requests and Workflows read and write
              */
-            token: string;
+            token?: string | null;
         };
         /** @description One fix of the plan and what is left to do for it */
         PlannedFix: {
@@ -4992,7 +5160,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description The repository and a token for it */
+        /** @description The repository, and a token for it when the GitHub App is not used */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConnectRepositoryRequest"];
@@ -5049,6 +5217,177 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerGitHubApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the manifest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubAppManifest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    signInToGitHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of GitHub to open */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubSignIn"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRepositoryChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repositories, by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryChoices"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+            /** @description GitHub did not answer (code `GITHUB_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the project */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The runner on which Claude Code works */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWorkflowRequest"];
+            };
+        };
+        responses: {
+            /** @description The repository with the open pull request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRepository"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            406: components["responses"]["NotAcceptable"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+            /** @description GitHub did not answer (code `GITHUB_UNAVAILABLE`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    returnFromGitHub: {
+        parameters: {
+            query?: {
+                /** @description One-time code of GitHub */
+                code?: string;
+                /** @description Value with which the step was started */
+                state?: string;
+                /** @description Set by GitHub after a choice of repositories */
+                setup_action?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the project settings or back to GitHub */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             406: components["responses"]["NotAcceptable"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];

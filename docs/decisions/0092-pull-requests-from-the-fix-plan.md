@@ -2,6 +2,7 @@
 
 - Status: accepted (owner changed the requirement, project thread 2026-12-26)
 - Date: 2026-12-26
+- Access, runner and the way of the workflow file: changed by [ADR 0102](0102-github-app-for-repositories.md)
 - Changes the scope of ADR 0003: US5.5 "automatic application of changes" becomes "a change is prepared as a pull
   request". Applying it without a person stays out of scope.
 

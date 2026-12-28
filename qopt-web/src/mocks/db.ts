@@ -47,6 +47,8 @@ function fresh() {
     }[],
     /** GitHub repository per project (ADR 0092); the token is never kept. */
     repositories: {} as Record<number, ProjectRepository>,
+    /** The person has signed in at GitHub (ADR 0102). */
+    gitHubSignedIn: false,
     /** Newest pull request per project, and how often the plan was read since its last step. */
     pullRequests: {} as Record<number, { pullRequest: PullRequest; looks: number }>,
     nextId: 1000,

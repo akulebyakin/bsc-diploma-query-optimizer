@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import jakarta.servlet.http.Cookie;
+
 import io.github.akulebyakin.qopt.api.security.PlatformOidcUser;
 import io.github.akulebyakin.qopt.api.security.Roles;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
@@ -46,7 +48,7 @@ public final class SignedIn {
     public static RequestPostProcessor csrfToken() {
         return request -> {
             String token = UUID.randomUUID().toString();
-            request.setCookies(new jakarta.servlet.http.Cookie("XSRF-TOKEN", token));
+            SessionCookie.add(request, new Cookie("XSRF-TOKEN", token));
             request.addHeader("X-XSRF-TOKEN", token);
             return request;
         };

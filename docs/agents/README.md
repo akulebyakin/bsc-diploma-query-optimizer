@@ -75,8 +75,8 @@ Claude Code runs in GitHub Actions of your repository ([ADR 0092](../decisions/0
 
 | Step | Where |
 |---|---|
-| 1. Fine-grained token for this repository: Actions, Contents, Pull requests = read and write | GitHub → Settings → Developer settings |
-| 2. Connect repository and token | Project settings → GitHub |
-| 3. Add `.github/workflows/qopt-fix.yml` to the default branch; set its Java version | the page shows the file for the runner you enter |
+| 1. "Connect GitHub", choose the repositories, then one for the project ([ADR 0102](../decisions/0102-github-app-for-repositories.md)) | Project settings → GitHub |
+| 2. Choose the runner, "Create pull request"; it adds `.github/workflows/qopt-fix.yml` | Project settings → GitHub |
+| 3. Check the Java version in it and merge | GitHub |
 | 4. Secret `ANTHROPIC_API_KEY`, or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` | repository → Settings → Secrets → Actions |
 | 5. "Create pull request", review, merge, deploy | Fix plan, GitHub |

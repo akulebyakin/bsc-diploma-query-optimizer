@@ -58,6 +58,7 @@ service has `TRUNCATE`, `TEMPORARY`, or rights on `audit_log` and `flyway_schema
 | `endpoint_hourly` (V34, ADR 0076) | read | read, insert, update of the totals | - |
 | `fix_plan_item` (V41, ADR 0091; V45, ADR 0098) | read, insert, delete, update `code_changed_at`, `code_changed_by_user_id` | - | - |
 | `repository_connection` (V42, ADR 0092) | read, insert, update, delete | - | - |
+| `github_app` (V48, ADR 0102) | read, insert, update | - | - |
 | `fix_pull_request`, `fix_pull_request_item` (V42, ADR 0092) | read, insert; update the state of `fix_pull_request` | - | - |
 | `mapping_report` (V27, ADR 0064; V41) | `project_id`, `received_at` only | read, insert | read |
 | `version_test` (V43, ADR 0093) | read | read, insert | - |

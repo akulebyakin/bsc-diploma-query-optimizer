@@ -3,6 +3,15 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.16.0 - 2026-12-28
+### Added
+- Connecting a repository through a GitHub App (ADR 0102): `registerGitHubApp`, `signInToGitHub`,
+  `listRepositoryChoices`, `returnFromGitHub`; `addWorkflow` opens a pull request with the workflow; schemas
+  `GitHubAppManifest`, `GitHubSignIn`, `RepositoryChoices`, `RepositoryChoice`, `AddWorkflowRequest`;
+  `ProjectRepository.appRegistered`, `ProjectRepository.workflowPullRequestUrl`. Additive.
+### Changed
+- `ConnectRepositoryRequest.token` is optional: without it the GitHub App is used.
+
 ## 0.15.0 - 2026-12-28
 ### Added
 - `getRunQueries` (`GET /projects/{projectId}/live/queries`); schemas `RunQueries`, `AverageQuery`, `RecordedRun`,

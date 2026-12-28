@@ -1,0 +1,6 @@
+{
+  "summary" : "A runner of the team, by its labels",
+  "value" : {
+    "runnerLabels" : [ "self-hosted", "linux" ]
+  }
+}

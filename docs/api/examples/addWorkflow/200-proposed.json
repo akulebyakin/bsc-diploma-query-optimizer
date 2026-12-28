@@ -1,0 +1,11 @@
+{
+  "summary" : "A person merges the pull request",
+  "value" : {
+    "repository" : "example/petclinic",
+    "baseBranch" : "main",
+    "workflowFound" : true,
+    "canBeConnected" : true,
+    "appRegistered" : true,
+    "workflowPullRequestUrl" : "https://github.com/example/petclinic/pull/1"
+  }
+}

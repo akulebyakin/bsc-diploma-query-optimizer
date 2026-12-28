@@ -22,6 +22,7 @@ import io.github.akulebyakin.qopt.api.assistant.service.llm.LlmException;
 import io.github.akulebyakin.qopt.api.testsupport.AbstractApiIT;
 import io.github.akulebyakin.qopt.api.testsupport.ApiDatabase;
 import io.github.akulebyakin.qopt.api.testsupport.GitHubStub;
+import io.github.akulebyakin.qopt.api.testsupport.SessionCookie;
 import io.github.akulebyakin.qopt.api.testsupport.SignedIn;
 import io.github.akulebyakin.qopt.api.testsupport.SnapshotFolder;
 import io.github.akulebyakin.qopt.commons.reference.PlatformRole;
@@ -275,6 +276,7 @@ class ApiExamplesIT extends AbstractApiIT {
                         .contentType(MediaType.APPLICATION_JSON).content(body));
         capture("getRepository", "200", "200-connected", "The repository, without the token",
                 get(repository).with(asDeveloper()));
+        gitHubApp(repository);
         String fixes = request("createPullRequest", "request-fixes", "One accepted fix",
                 Map.of("fixIds", List.of(planned)));
         capture("createPullRequest", "200", "200-started", "Claude Code changes the code",
@@ -283,6 +285,38 @@ class ApiExamplesIT extends AbstractApiIT {
         capture("disconnectRepository", "204", null, null,
                 delete(repository).with(asAdmin()).with(SignedIn.csrfToken()));
         db.update("DELETE FROM fix_pull_request");
+    }
+
+    /** The GitHub App (ADR 0102): created, signed in, the repositories and the workflow. */
+    private void gitHubApp(String repository) throws Exception {
+        SessionCookie session = new SessionCookie();
+        MvcResult manifest = session.keep(capture("registerGitHubApp", "200", "200-manifest",
+                "The browser posts it to GitHub",
+                post(repository + "/github-app").with(session).with(asAdmin()).with(SignedIn.csrfToken())));
+        GitHubStub.registerApp(GitHubStub.newKeys());
+        capture("returnFromGitHub", "302", null, null, get("/api/v1/github/callback").with(session).with(asAdmin())
+                .param("code", "code1").param("state", GitHubStub.state(manifest)));
+        MvcResult signIn = capture("signInToGitHub", "200", "200-address", "The browser opens it",
+                post(repository + "/github-sign-in").with(session).with(asAdmin()).with(SignedIn.csrfToken()));
+        capture("returnFromGitHub", "302", null, null, get("/api/v1/github/callback").with(session).with(asAdmin())
+                .param("code", "code2").param("state", GitHubStub.state(signIn)));
+        GitHubStub.installed("example/petclinic");
+        capture("listRepositoryChoices", "200", "200-one", "One repository chosen in GitHub",
+                get(repository + "/choices").with(session).with(asAdmin()));
+        GitHubStub.answer("GET /user/installations", 502, "");
+        capture("listRepositoryChoices", "503", "503-no-answer", "GitHub does not answer",
+                get(repository + "/choices").with(session).with(asAdmin()));
+        GitHubStub.workflowPull("example/petclinic", 1);
+        String runner = request("addWorkflow", "request-own-runner", "A runner of the team, by its labels",
+                Map.of("runnerLabels", List.of("self-hosted", "linux")));
+        capture("addWorkflow", "200", "200-proposed", "A person merges the pull request",
+                post(repository + "/workflow").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(runner));
+        GitHubStub.answer("POST /repos/example/petclinic/git/refs", 502, "");
+        capture("addWorkflow", "503", "503-no-answer", "GitHub does not answer",
+                post(repository + "/workflow").with(asAdmin()).with(SignedIn.csrfToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(runner));
+        db.update("DELETE FROM github_app");
     }
 
     private long plannedFix(long suggestionId) {

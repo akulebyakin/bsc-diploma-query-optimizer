@@ -1,0 +1,11 @@
+{
+  "summary" : "One repository chosen in GitHub",
+  "value" : {
+    "signedIn" : true,
+    "installationUrl" : "http://127.0.0.1:34635/apps/query-optimizer-test/installations/new",
+    "repositories" : [ {
+      "repository" : "example/petclinic",
+      "privateRepository" : true
+    } ]
+  }
+}

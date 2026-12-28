@@ -78,6 +78,14 @@ class ProjectAndUserRoleMatrixIT extends AbstractApiIT {
                         post("/api/v1/projects/" + UNKNOWN + "/members"), "{\"email\":\"x@example.org\"}")),
                 new Operation("removeMember", Action.MANAGE_PROJECT,
                         () -> delete("/api/v1/projects/" + UNKNOWN + "/members/1").with(SignedIn.csrfToken())),
+                new Operation("registerGitHubApp", Action.CONFIGURE_GITHUB, () -> post("/api/v1/projects/" + UNKNOWN
+                        + "/repository/github-app").with(SignedIn.csrfToken())),
+                new Operation("signInToGitHub", Action.MANAGE_PROJECT, () -> post("/api/v1/projects/" + UNKNOWN
+                        + "/repository/github-sign-in").with(SignedIn.csrfToken())),
+                new Operation("listRepositoryChoices", Action.MANAGE_PROJECT,
+                        () -> get("/api/v1/projects/" + UNKNOWN + "/repository/choices")),
+                new Operation("addWorkflow", Action.MANAGE_PROJECT, () -> json(post("/api/v1/projects/" + UNKNOWN
+                        + "/repository/workflow"), "{\"runnerLabels\":[\"ubuntu-latest\"]}")),
                 new Operation("listEndpoints", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/endpoints")),
                 new Operation("listSnapshots", Action.VIEW, () -> get("/api/v1/projects/" + UNKNOWN + "/snapshots")),
                 new Operation("addSnapshot", Action.ADD_SNAPSHOT, () -> json(

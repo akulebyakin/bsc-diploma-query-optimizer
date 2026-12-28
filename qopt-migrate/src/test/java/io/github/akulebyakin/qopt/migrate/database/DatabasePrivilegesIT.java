@@ -117,6 +117,8 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("fix_plan_item", Access.READ_WRITE),
             // V42, ADR 0092: app_read reads the connection without the token
             Map.entry("repository_connection", Access.PERSONAL),
+            // V48, ADR 0102: keys of the GitHub App, encrypted
+            Map.entry("github_app", Access.PERSONAL),
             Map.entry("fix_pull_request", Access.READ_WRITE),
             Map.entry("fix_pull_request_item", Access.READ_WRITE),
             Map.entry("recommendation_status_history", Access.READ_ONLY),
@@ -200,6 +202,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
             Map.entry("agent_key", new Rights("SELECT INSERT UPDATE(last_used_at,revoked_at)", NONE, NONE)),
             Map.entry("fix_plan_item", new Rights(
                     "SELECT INSERT DELETE UPDATE(code_changed_at,code_changed_by_user_id)", NONE, NONE)),
+            Map.entry("github_app", new Rights("SELECT INSERT UPDATE", NONE, NONE)),
             Map.entry("repository_connection", new Rights("SELECT INSERT UPDATE DELETE", NONE, NONE)),
             Map.entry("fix_pull_request", new Rights("SELECT INSERT UPDATE(branch,checks,failure,finished_at,"
                     + "looked_at,number,run_id,status,url)", NONE, NONE)),
@@ -322,6 +325,7 @@ class DatabasePrivilegesIT extends AbstractMigratedDatabaseIT {
                 "SELECT token_sha256 FROM project",
                 "SELECT api_key_encrypted FROM assistant_model_setting",
                 "SELECT token_encrypted FROM repository_connection",
+                "SELECT private_key_encrypted FROM github_app",
                 "SELECT previous_token_sha256 FROM collector_contact",
                 "SELECT key_sha256 FROM agent_key",
                 "INSERT INTO project (name, token_sha256) VALUES ('x', sha256('x'))",

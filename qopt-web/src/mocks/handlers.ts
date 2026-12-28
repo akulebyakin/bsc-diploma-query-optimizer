@@ -6,6 +6,7 @@
  */
 import { delay, http, HttpResponse, type DefaultBodyType } from 'msw';
 import type {
+  AddWorkflowRequest,
   AddMemberRequest,
   AddUserRequest,
   AgentKey,
@@ -398,6 +399,8 @@ const NOT_CONNECTED: ProjectRepository = {
   baseBranch: null,
   workflowFound: false,
   canBeConnected: true,
+  appRegistered: true,
+  workflowPullRequestUrl: null,
 };
 
 function pullRequestOf(projectId: number): PullRequest | null {
@@ -1348,15 +1351,73 @@ export const handlers = [
     if (!p) return problem(404, { code: 'NOT_FOUND' });
     if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
     const { repository, token } = ((await readJson(request)) ?? {}) as Partial<ConnectRepositoryRequest>;
-    const field = !/^[\w-]+\/[\w.-]+$/.test(repository ?? '') ? 'repository' : !token ? 'token' : null;
+    const app = db.gitHubSignedIn && (db.repositories[p.id] ?? NOT_CONNECTED).appRegistered;
+    const field = !/^[\w-]+\/[\w.-]+$/.test(repository ?? '')
+      ? 'repository'
+      : !token && !app
+        ? 'token'
+        : null;
     if (field) return problem(422, { code: 'VALIDATION_FAILED', fieldErrors: [{ field, code: 'FORMAT' }] });
-    const connected = {
+    const connected: ProjectRepository = {
+      ...(db.repositories[p.id] ?? NOT_CONNECTED),
       repository: repository!,
       baseBranch: 'main',
-      workflowFound: true,
-      canBeConnected: true,
+      workflowFound: Boolean(token),
     };
     db.repositories[p.id] = connected;
+    return HttpResponse.json(connected);
+  }),
+  http.get(api('/github/callback'), () => requireUser().error ?? HttpResponse.redirect('/', 302)),
+  http.post(api('/projects/:projectId/repository/github-app'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    if (!g.user.roles.includes('ADMINISTRATOR')) return problem(403, { code: 'FORBIDDEN' });
+    if (!openProject(g.user, params.projectId)) return problem(404, { code: 'NOT_FOUND' });
+    return HttpResponse.json({ url: 'https://github.com/settings/apps/new?state=demo', manifest: '{}' });
+  }),
+  http.post(api('/projects/:projectId/repository/github-sign-in'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
+    // the demo has no GitHub: the browser stays on the page
+    db.gitHubSignedIn = true;
+    return HttpResponse.json({ url: `${window.location.href.replace(/#.*/, '')}#github` });
+  }),
+  http.get(api('/projects/:projectId/repository/choices'), async ({ params }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
+    return HttpResponse.json(
+      db.gitHubSignedIn
+        ? {
+            signedIn: true,
+            installationUrl: 'https://github.com/apps/query-optimizer/installations/new',
+            repositories: [
+              { repository: 'example/petclinic', privateRepository: true },
+              { repository: 'example/shop', privateRepository: false },
+            ],
+          }
+        : { signedIn: false, installationUrl: null, repositories: [] },
+    );
+  }),
+  http.post(api('/projects/:projectId/repository/workflow'), async ({ params, request }) => {
+    await latency();
+    const g = requireUser();
+    if (g.error) return g.error;
+    const p = openProject(g.user, params.projectId);
+    if (!p) return problem(404, { code: 'NOT_FOUND' });
+    if (!canManage(p, g.user)) return problem(403, { code: 'FORBIDDEN' });
+    const { runnerLabels } = ((await readJson(request)) ?? {}) as Partial<AddWorkflowRequest>;
+    const connected = db.repositories[p.id];
+    if (!runnerLabels?.length || !connected?.repository) return problem(422, { code: 'VALIDATION_FAILED' });
+    connected.workflowPullRequestUrl = `https://github.com/${connected.repository}/pull/11`;
     return HttpResponse.json(connected);
   }),
   http.delete(api('/projects/:projectId/repository'), async ({ params }) => {

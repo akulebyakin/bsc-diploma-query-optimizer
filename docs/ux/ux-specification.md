@@ -352,7 +352,7 @@ all states; the others are drawn in their filled and empty states.
 | SCR-17 | Project settings > Members | Project settings | All; add, remove: owner of the project, Administrator | - | ADR 0073 | - |
 | SCR-18 | Problem types | Problem types (sidebar, under the project sections; on a phone from Problems) | Any, also without sign-in; counts and assistant: signed in | - | ADR 0084 | - |
 | SCR-19 | Fix plan | Fix plan (sidebar, after Problems); "Add to plan" on SCR-06 | Signed in; change: Developer, Tech lead, DBA; accept: Tech lead | - | US5.5, ADR 0091 | - |
-| SCR-20 | Project settings > GitHub | Project settings; "Connect GitHub" on SCR-19 | All; connect: owner of the project, Administrator | - | US5.5, ADR 0092 | - |
+| SCR-20 | Project settings > GitHub | Project settings; "Connect GitHub" on SCR-19 | All; connect: owner of the project, Administrator | - | US5.5, ADR 0092, ADR 0102 | - |
 | SCR-21 | Versions: two versions of the application compared | Versions | Signed in | - | ADR 0090 | - |
 
 Common to every signed-in screen: the main navigation with the 5 sections (sidebar of 200 px on desktop, side rail on
@@ -663,7 +663,7 @@ Dialogs:
 | SCR-17 Members | Name, E-mail (both masked, own in clear), Access (Owner, Member), Added; owner and administrators: "Add member" (V-01, V-02, V-17, S-06), "Remove" (C-06, S-07; not for the owner) | E-09 |
 | SCR-18 Problem types | List of every check by group with search and "All / Found in this project"; description: example now and after the fix, found when, how the fix is checked, typical fix, link to the open problems; "Ask AI" opens the assistant beside it (ADR 0083). [Mockup](mockups/problem-types/README.md) | "Nothing found." |
 | SCR-19 Fix plan ([mockup](mockups/fix-plan/README.md)) | Four steps with who does each; one card with the next step: "Test N fixes", "Accept N fixes", "Change the code" (Pull request, Claude Code, By hand), waiting for new requests; the fixes with number and state; queries per request before and after | E-10 |
-| SCR-20 GitHub | Not connected: Repository (V-18, V-19), Token (V-20, V-21), "Connect" (S-10), link to create a token; connected: repository, base branch, "Disconnect" (C-07); without the workflow: Runner (V-22), its file and links to add it | - |
+| SCR-20 GitHub | Not connected: "Connect GitHub", then Repository from the list (V-19, V-24), "Connect" (S-10), "Add repositories"; without a GitHub App of the platform: token form (V-18 to V-21). Connected: repository, base branch, "Disconnect" (C-07). Workflow: Runner "GitHub" or "Own runner" with Labels (V-22), "Create pull request", then "Add secret" and "Merge pull request"; later "Change runner" | - |
 | SCR-21 Versions | Before, After and Runs (Tests, In use), kept in the address; one line with how many became slower, and "Two test runs" or "Measured in use" with I-21 or I-22; per request, job or listener, slower first: queries before and after, time per run as a database and application bar, verdict with its 95 % range. Too few runs: no verdict. "Verified in a test" with I-23 comes first when such a test exists (ADR 0093): per scenario the result (Same, or the fields that differ), and the changed queries on demand; "Not tested" with I-24. [Mockup](mockups/versions/README.md) | E-11, E-12 |
 | SCR-14 System pages | ERR-17 Access denied (403), ERR-18 Not found (404), ERR-19 Something went wrong (500); one button back to Problems | - |
 
@@ -699,11 +699,12 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-16 | SCR-12 server folder | File is still in the folder | "{name} is no longer in the server folder." |
 | V-17 | SCR-17 E-mail | An active account has it | "No active account has this e-mail address. The person must sign up first." |
 | V-18 | SCR-20 Repository | Format owner/name | "Enter the repository in the format owner/name." |
-| V-19 | SCR-20 Repository | GitHub knows it | "GitHub does not find this repository, or the token is not for it." |
+| V-19 | SCR-20 Repository | GitHub knows it | "GitHub does not find this repository, or it may not be written to." |
 | V-20 | SCR-20 Token | Not empty | "Enter the token." |
-| V-21 | SCR-20 Token | GitHub accepts it | "GitHub refuses this token. It needs write access to Actions, Contents and Pull requests." |
-| V-22 | SCR-20 Runner | Labels of letters, digits, "-", "_", "." | "Enter labels of letters, digits, "-", "_" and ".", separated by commas." |
+| V-21 | SCR-20 Token | GitHub accepts it | "GitHub refuses this token. It needs write access to Actions, Contents, Pull requests and Workflows." |
+| V-22 | SCR-20 Labels | Labels of letters, digits, "-", "_", "." | "Enter labels of letters, digits, "-", "_" and ".", separated by commas." |
 | V-23 | SCR-06 Reason of "Won't fix" | Required, at least 10 characters | "Write why the team will not fix it (at least 10 characters)." |
+| V-24 | SCR-20 Repository | One is chosen | "Choose a repository." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
 
@@ -790,7 +791,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | C-04 | SCR-09 | "Reopen the decision? The suggestion returns to Tested (or Not tested) and can be decided again. The history keeps the old decision." "Reopen" / "Cancel" |
 | C-05 | SCR-13 | "Deactivate this user? They cannot sign in, and their history is kept." "Deactivate" (danger) / "Cancel" |
 | C-06 | SCR-17 | "Remove {name}? They no longer see this project." "Remove" (danger) / "Cancel" |
-| C-07 | SCR-20 | "Disconnect the repository? Its token is deleted here. Open pull requests stay in GitHub." "Disconnect" (danger) / "Cancel" |
+| C-07 | SCR-20 | "Disconnect the repository? The access to it is deleted here. Open pull requests stay in GitHub." "Disconnect" (danger) / "Cancel" |
 | C-08 | SCR-06 | "The mark "Won't fix" and its reason are removed." "Reopen" / "Cancel" |
 
 ## 6. Visual style and component library

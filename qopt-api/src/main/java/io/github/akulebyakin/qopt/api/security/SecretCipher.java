@@ -29,6 +29,8 @@ public final class SecretCipher {
     public static final String ASSISTANT_KEYS = "qopt assistant model settings v1";
     /** Purpose of the GitHub tokens. */
     public static final String REPOSITORY_TOKENS = "qopt repository tokens v1";
+    /** Purpose of the private key and the client secret of the GitHub App (ADR 0102). */
+    public static final String GITHUB_APP = "qopt github app v1";
 
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;

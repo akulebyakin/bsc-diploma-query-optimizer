@@ -13,7 +13,7 @@ measurements for the containerization criterion: [`docs/containerization/`](../c
 | `qopt-web/Dockerfile`, `qopt-web/.dockerignore` | Production build of the SPA served by nginx |
 | `qopt-web/nginx.conf` | SPA fallback, cache rules, `/healthz`, 503 for unrouted `/api/`, `/oauth2/`, `/login`, `/logout` |
 | `qopt-web/nginx/security-headers.conf` | Security headers, CSP with a placeholder for the inline-script hash |
-| `qopt-web/nginx/csp.conf.template` | Rendered at start-up: adds `QOPT_KEYCLOAK_ORIGIN` to `form-action` |
+| `qopt-web/nginx/csp.conf.template` | Rendered at start-up: adds `QOPT_KEYCLOAK_ORIGIN` and GitHub to `form-action` |
 | `qopt-web/scripts/csp-hashes.mjs` | Hashes the inline scripts of the built `index.html`; fails on inline styles or event handlers |
 | `scripts/docker/build-images.sh` | Builds the images of existing modules, tagged `qopt-<module>:<git sha>` |
 
@@ -40,8 +40,9 @@ measurements for the containerization criterion: [`docs/containerization/`](../c
 
 CSP: `default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self'; img-src 'self'; font-src 'self';
 connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';
-form-action 'self' [QOPT_KEYCLOAK_ORIGIN]`. The one inline script is allowed by a hash computed at build
-(`csp-hashes.mjs`); `form-action` includes Keycloak because sign-out posts a form that redirects there.
+form-action 'self' [QOPT_KEYCLOAK_ORIGIN] https://github.com`. The one inline script is allowed by a hash computed at build
+(`csp-hashes.mjs`); `form-action` includes Keycloak because sign-out posts a form that redirects there, and GitHub because the GitHub App
+is created with a form (ADR 0102).
 
 ## 4. Building
 
@@ -90,7 +91,7 @@ Docker 29.9.3, trivy 0.76.2.
 | Health check of the `service` target (stand-in module) | healthy after about 8 s; a 404 path stays unhealthy |
 | Web routes `/`, `/projects/1/problems` | 200 `text/html`, `no-cache`, all security headers |
 | Web hashed asset / missing asset / `/api/v1/session` | 200 with immutable cache / 404 / 404, no long cache |
-| Web `form-action` with `QOPT_KEYCLOAK_ORIGIN` | `form-action 'self' https://auth.example.org`; container healthy |
+| Web `form-action` with `QOPT_KEYCLOAK_ORIGIN` | `form-action 'self' https://auth.example.org https://github.com`; container healthy |
 | CSP in a browser (production image and the mock build in the same nginx, signed-in pages) | 0 violations |
 | `trivy image --severity HIGH,CRITICAL` | 0 in both images; one MEDIUM each (zlib CVE-2026-4738, no fixed package in the base images yet) |
 

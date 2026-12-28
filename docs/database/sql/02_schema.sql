@@ -903,16 +903,43 @@ CREATE TABLE repository_connection (
     project_id           bigint       PRIMARY KEY REFERENCES project (id) ON DELETE CASCADE,
     repository           varchar(140) NOT NULL CHECK (repository ~ '^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$'),
     base_branch          varchar(255) NOT NULL CHECK (btrim(base_branch) <> ''),
-    token_encrypted      bytea        NOT NULL,
+    token_encrypted      bytea,
     workflow_found       boolean      NOT NULL,
     connected_at         timestamptz  NOT NULL DEFAULT now(),
-    connected_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL
+    connected_by_user_id bigint       REFERENCES user_account (id) ON DELETE SET NULL,
+    installation_id      bigint,
+    workflow_pull_number integer      CHECK (workflow_pull_number > 0),
+    workflow_pull_url    varchar(500),
+    CONSTRAINT repository_connection_access_ck CHECK ((token_encrypted IS NULL) <> (installation_id IS NULL)),
+    CONSTRAINT repository_connection_workflow_pull_ck
+        CHECK ((workflow_pull_number IS NULL) = (workflow_pull_url IS NULL))
 );
 COMMENT ON TABLE repository_connection IS 'GitHub repository in which qopt opens pull requests (ADR 0092)';
 COMMENT ON COLUMN repository_connection.token_encrypted IS
     'GitHub token, AES-256-GCM: 12-byte nonce then ciphertext and tag; the key is in the environment of qopt-api only';
 COMMENT ON COLUMN repository_connection.workflow_found IS
     'The default branch had .github/workflows/qopt-fix.yml at the last look';
+COMMENT ON COLUMN repository_connection.installation_id IS
+    'Installation of the GitHub App; NULL for a connection with a token of a person (ADR 0102)';
+COMMENT ON COLUMN repository_connection.workflow_pull_number IS
+    'Open pull request that adds or changes the workflow; NULL when there is none';
+
+-- GitHub App of the platform (V48, ADR 0102)
+CREATE TABLE github_app (
+    id                      smallint     PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    app_id                  bigint       NOT NULL CHECK (app_id > 0),
+    slug                    varchar(100) NOT NULL CHECK (slug ~ '^[a-z0-9-]+$'),
+    client_id               varchar(100) NOT NULL CHECK (client_id ~ '^[A-Za-z0-9._-]+$'),
+    client_secret_encrypted bytea        NOT NULL,
+    private_key_encrypted   bytea        NOT NULL,
+    created_at              timestamptz  NOT NULL DEFAULT now(),
+    created_by_user_id      bigint       REFERENCES user_account (id) ON DELETE SET NULL
+);
+COMMENT ON TABLE github_app IS 'GitHub App through which qopt reaches repositories, one row at most (ADR 0102)';
+COMMENT ON COLUMN github_app.slug IS 'Name in the addresses of GitHub; the App acts as the user slug[bot]';
+COMMENT ON COLUMN github_app.client_secret_encrypted IS
+    'AES-256-GCM: 12-byte nonce then ciphertext and tag; the key is in the environment of qopt-api only';
+COMMENT ON COLUMN github_app.private_key_encrypted IS 'Private key of the App, encrypted like client_secret_encrypted';
 
 CREATE TABLE fix_pull_request (
     id                 bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

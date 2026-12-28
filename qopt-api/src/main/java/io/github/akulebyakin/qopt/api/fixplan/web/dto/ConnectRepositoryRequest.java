@@ -10,8 +10,8 @@ import jakarta.validation.constraints.Size;
 public record ConnectRepositoryRequest(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull @Size(max = 140) @Pattern(regexp = "^[A-Za-z0-9-]+/(?!\\.{1,2}$)[A-Za-z0-9._-]+$") String repository,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "password", writeOnly = true)
-        @NotNull @Size(max = 255) @Pattern(regexp = "^[A-Za-z0-9_]+$") String token) {
+        @Schema(types = {"string", "null"}, format = "password", writeOnly = true)
+        @Size(max = 255) @Pattern(regexp = "^[A-Za-z0-9_]+$") String token) {
 
     @Override
     public String toString() {
