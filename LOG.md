@@ -2705,6 +2705,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: docs/ux/usability/tester-guide.md.
 - Next: next participant session on usability-test with platform eab7077.
 
+## 2026-12-28 - testing role (two nightly tests that failed)
+- Done: `ProjectAccessIT` knows the operations only for an owner or an administrator and the required parameter of
+  `/live/queries` (the access rules were right); `ApiExamplesIT` no longer depends on the random name, port and field
+  order of the GitHub App manifest.
+- Files: `ProjectAccessIT`, `ExampleFiles`, `GitHubApp` (sorted manifest), three examples in `docs/api/examples`.
+- Next: none.
+- Open questions: none.
+
 ## 2026-12-28 - backend and frontend role (test result: the whole request)
 - Done: a verification measures the time of each query in its runs; the result page compares one request before and
   after, query by query with a total, plans closed below (ADR 0108, API 0.22.0). Queries per request of a batch write fixed.

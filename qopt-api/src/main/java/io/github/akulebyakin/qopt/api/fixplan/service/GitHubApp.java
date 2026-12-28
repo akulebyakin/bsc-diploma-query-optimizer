@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -38,8 +39,8 @@ public class GitHubApp {
 
     private static final Logger log = LoggerFactory.getLogger(GitHubApp.class);
     /** What "Create pull request" needs, and {@code workflows} for the pull request with the workflow. */
-    private static final Map<String, String> PERMISSIONS = Map.of("actions", "write", "contents", "write",
-            "metadata", "read", "pull_requests", "write", "workflows", "write");
+    private static final Map<String, String> PERMISSIONS = new TreeMap<>(Map.of("actions", "write",
+            "contents", "write", "metadata", "read", "pull_requests", "write", "workflows", "write"));
     private static final Duration CLOCK_DIFFERENCE = Duration.ofMinutes(1);
     /** GitHub accepts at most ten minutes. */
     private static final Duration SIGNED_FOR = Duration.ofMinutes(8);
@@ -90,7 +91,8 @@ public class GitHubApp {
      * @param callback where GitHub sends the browser back to
      */
     public String manifest(String platform, String callback) {
-        return json.writeValueAsString(Map.of(
+        // sorted, because the order of Map.of differs in every process
+        return json.writeValueAsString(new TreeMap<>(Map.of(
                 "name", "Query Optimizer " + UUID.randomUUID().toString().substring(0, NAME_SUFFIX),
                 "url", platform,
                 "description", "Opens pull requests with the fixes of a Query Optimizer fix plan. Never merges.",
@@ -99,7 +101,7 @@ public class GitHubApp {
                 "request_oauth_on_install", true,
                 // others can install it only when they can reach the platform
                 "public", platform.startsWith("https://"),
-                "default_permissions", PERMISSIONS));
+                "default_permissions", PERMISSIONS)));
     }
 
     /** Saves the App that GitHub has created. Only for an administrator, whose role may have ended on the way. */
