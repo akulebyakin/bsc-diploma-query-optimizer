@@ -4,7 +4,7 @@ import { useProjectId } from '@/entities/project';
 import { E } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { useDelayedFlag } from '@/shared/lib/hooks';
-import { ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
+import { Banner, ButtonLink, EmptyState, InlineError, PageHeader, SkeletonRows } from '@/shared/ui';
 import { EndpointCard } from './EndpointCard';
 import { count, fixCount, planSteps } from './model';
 import { PlanCards } from './PlanCards';
@@ -18,7 +18,10 @@ export function FixPlanPage() {
   const projectId = useProjectId();
   const plan = useFixPlan(projectId);
   const skeleton = useDelayedFlag(plan.isPending);
-  const fixes = useMemo(() => plan.data?.fixes ?? [], [plan.data]);
+  const all = useMemo(() => plan.data?.fixes ?? [], [plan.data]);
+  // Prototype: a fix that works live leaves the plan; its problem is in the Fixed tab of Problems.
+  const fixes = useMemo(() => all.filter((f) => f.step !== 'DONE'), [all]);
+  const works = all.length - fixes.length;
   const steps = useMemo(() => planSteps(fixes), [fixes]);
   const problems = new Set(fixes.flatMap((f) => f.suggestion?.problemIds ?? [f.problemId])).size;
 
@@ -31,6 +34,19 @@ export function FixPlanPage() {
         }
         info="The fixes for your next change of the code. The project's team shares one plan."
       />
+      {works ? (
+        <div className={styles.works}>
+          <Banner
+            tone="success"
+            action={
+              <ButtonLink to={`${paths.problems(projectId)}?status=NOT_DETECTED`}>Open Fixed</ButtonLink>
+            }
+          >
+            <b>{`${fixCount(works)} ${works === 1 ? 'works' : 'work'} live.`}</b>{' '}
+            {`Moved to Fixed on the Problems page.`}
+          </Banner>
+        </div>
+      ) : null}
       {plan.isError && !plan.data ? (
         <InlineError noun="plan" onRetry={() => void plan.refetch()} retrying={plan.isFetching} />
       ) : plan.isPending ? (

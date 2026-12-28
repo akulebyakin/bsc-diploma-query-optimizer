@@ -1077,7 +1077,11 @@ export const handlers = [
     const period: keyof typeof periodMinutes = raw === '7d' || raw === '30d' ? raw : '24h';
     const since = Date.now() - periodMinutes[period] * 60_000;
     const items: ProblemSummary[] = db.problems
-      .filter((x) => x.projectId === projectId && new Date(x.lastDetectedAt).getTime() >= since)
+      .filter(
+        (x) =>
+          x.projectId === projectId &&
+          (x.status === 'NOT_DETECTED' || new Date(x.lastDetectedAt).getTime() >= since),
+      )
       .map(
         ({
           id,
@@ -1095,7 +1099,8 @@ export const handlers = [
         }) => ({
           id,
           type,
-          status,
+          // Mockup: problems whose fix works live.
+          status: (localStorage.getItem('mockup.fixed') ?? '').includes(`"${id}":`) ? 'NOT_DETECTED' : status,
           title,
           summary,
           endpoint,

@@ -1,0 +1,34 @@
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.title a {
+  font: var(--type-body-strong);
+}
+
+.change s {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.change b {
+  color: var(--color-success-text);
+}
+
+.change small,
+.by small {
+  display: block;
+  color: var(--color-text-secondary);
+}
+
+.by a {
+  display: block;
+}
+
+.gone td,
+.gone .title a {
+  color: var(--color-text-secondary);
+}
