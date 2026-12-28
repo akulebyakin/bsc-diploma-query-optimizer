@@ -2,8 +2,8 @@ import type { Verification } from '@/shared/api';
 
 export const stepTitles = [
   'Starting a fresh database copy',
-  'Running without the change',
-  'Running with the change',
+  'Preparing it without and with the change',
+  'Running the workload',
   'Computing the verdict',
 ];
 

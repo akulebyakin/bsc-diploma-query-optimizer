@@ -445,13 +445,13 @@ function advance(v: MockVerification) {
   if (v.status !== 'QUEUED' && v.status !== 'RUNNING') return;
   const polls = (db.verificationPolls[v.id] ?? 0) + 1;
   db.verificationPolls[v.id] = polls;
-  const total = 2 + v.repetitions * 2;
+  const total = 4 + v.repetitions * 2;
   if (polls <= 1) {
     Object.assign(v, { status: 'QUEUED', queuePosition: 1, step: null, run: null, secondsLeft: 150 });
   } else if (polls < total) {
     const progress = polls - 1;
-    const step = progress === 1 ? 1 : progress <= 1 + v.repetitions ? 2 : 3;
-    const run = step === 1 ? null : step === 2 ? progress - 1 : progress - 1 - v.repetitions;
+    const step = Math.min(progress, 3);
+    const run = step === 3 ? progress - 2 : null;
     Object.assign(v, {
       status: 'RUNNING',
       queuePosition: null,

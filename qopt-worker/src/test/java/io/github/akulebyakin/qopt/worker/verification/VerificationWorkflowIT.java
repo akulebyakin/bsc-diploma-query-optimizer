@@ -110,9 +110,11 @@ class VerificationWorkflowIT extends AbstractWorkerIT {
                         s.verification())).isEqualTo("DONE");
         Map<String, Object> run = jdbc.queryForMap("""
                 SELECT started_at <= finished_at AS ordered, repetitions, image_digest, memory_limit_mb,
-                       evidence IS NOT NULL AS evidence
+                       evidence IS NOT NULL AS evidence, progress_step, progress_run
                 FROM verification_run WHERE id = ?""", s.verification());
         assertThat(run).containsEntry("ordered", true).containsEntry("repetitions", 10).containsEntry("evidence", true);
+        // the replay reported its last step (ADR 0103)
+        assertThat(run).containsEntry("progress_step", 4).containsEntry("progress_run", null);
         assertThat((String) run.get("image_digest")).startsWith("sha256:");
         // ADR 0026: the stored scenario is a valid document of qopt-scenario that reruns this replay headless
         String scenarioJson = jdbc.queryForObject("SELECT evidence -> 'scenario' FROM verification_run WHERE id = ?",

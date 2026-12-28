@@ -532,7 +532,7 @@ One index can address several problems (ADR 0034): its card appears under each o
 | Scenario (select) | "Default settings", or "Version 2: twenty runs, 30 Nov 2026" | Default settings preselected; options are the suggestion's stored versions (ADR 0042) | - |
 | Edit scenario (button, DEVELOPER, TECH_LEAD, DBA) | Opens a JSON editor with the selected version, else the scenario of the last verification; "Save as new version" stores it and selects it | The server checks the schema and that the change is the suggestion's | The server's messages as a list; without a draft: "No draft yet: run one verification with the default settings, then edit the scenario it used." |
 | Runs per variant (number with - and + buttons) | 10 | Whole number from 10 to 50; default 10; replaced by "Runs per variant: 20 (from version 2)" when a version is selected | V-07, V-08; hint "More runs give a more certain result but take longer." |
-| What happens (side panel) | 1 Start a fresh database copy; 2 Run the workload 10 times without the change; 3 Apply the change and run 10 times again; 4 Compare and compute the verdict | Numbers update with "Runs per variant" | - |
+| What happens (side panel) | 1 Start a fresh database copy; 2 Prepare it without and with the change; 3 Run the workload 10 times each way, in random order; 4 Compare and compute the verdict | Numbers update with "Runs per variant" | - |
 | Safety note | Shield icon + "The production database is not touched." | Always shown | - |
 | Buttons | "Cancel" (back to SCR-06), "Start verification" (primary) | Disabled with spinner while sending | ERR-06, ERR-08 |
 
@@ -560,7 +560,7 @@ Figma frames show the form without it.
 | State (database code) | Content | Actions |
 |---|---|---|
 | Queued (`QUEUED`) | "Waiting for a free worker. 1 verification ahead." | "Cancel verification" |
-| Running (`RUNNING`) | Step list with the current step marked (icon + "In progress" text), progress bar "Step 3 of 4: Running with the change, run 6 of 10", "About 2 min left" | "Cancel verification" -> C-03 |
+| Running (`RUNNING`) | Step list with the current step marked (icon + "In progress" text), progress bar "Step 3 of 4: Running the workload, run 6 of 20" (runs of both variants, ADR 0103), "About 2 min left" | "Cancel verification" -> C-03 |
 | Finished (`DONE`) | Opens SCR-09 automatically; screen readers hear "Verification finished. Verdict: Improves." | - |
 | Failed (`FAILED`) | ERR-10 with the stored reason | "Try again" (SCR-07 prefilled), "Back to problem" |
 | Not started (`REFUSED`) | ERR-12 with the stored reason | "Back to problem" |

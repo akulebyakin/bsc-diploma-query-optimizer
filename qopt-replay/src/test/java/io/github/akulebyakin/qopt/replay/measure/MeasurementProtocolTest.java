@@ -64,6 +64,23 @@ class MeasurementProtocolTest {
     }
 
     @Test
+    void everyMeasuredRunIsAnnouncedOnceBeforeItStartsAndWarmUpsAreNot() throws Exception {
+        List<String> calls = new ArrayList<>();
+        RunExecutor executor = repetitions -> {
+            calls.add("run");
+            return new RunSample(1_000_000, 1, 0, 0);
+        };
+        MeasurementRunner.run(executor, executor, MeasurementConfig.defaults(), n -> calls.add("next " + n));
+
+        List<String> expected = new ArrayList<>(java.util.Collections.nCopies(6, "run"));
+        for (int i = 1; i <= 20; i++) {
+            expected.add("next " + i);
+            expected.add("run");
+        }
+        assertThat(calls).isEqualTo(expected);
+    }
+
+    @Test
     void repetitionCalibration() {
         long min = Duration.ofMillis(50).toNanos();
         assertThat(RepetitionCalibrator.repetitions(Duration.ofMillis(60).toNanos(), min, 1000)).isEqualTo(1);

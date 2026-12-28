@@ -49,8 +49,14 @@ public final class Verifier {
     private final MeasurementConfig measurement;
     private final SynthesisConfig synthesis;
     private final VerdictConfig verdict;
+    private final ReplayProgress progress;
 
     public Verifier(SnapshotDatabase snapshot, MeasurementConfig measurement, SynthesisConfig synthesis, VerdictConfig verdict) {
+        this(snapshot, measurement, synthesis, verdict, ReplayProgress.NONE);
+    }
+
+    public Verifier(SnapshotDatabase snapshot, MeasurementConfig measurement, SynthesisConfig synthesis,
+                    VerdictConfig verdict, ReplayProgress progress) {
         if (measurement.measuredRuns() < verdict.minRuns()) {
             throw new IllegalArgumentException("measuredRuns below the verdict's minRuns");
         }
@@ -58,10 +64,12 @@ public final class Verifier {
         this.measurement = measurement;
         this.synthesis = synthesis;
         this.verdict = verdict;
+        this.progress = progress;
     }
 
     public VerificationResult verifyIndex(IndexChange change) throws SQLException {
         Instant started = Instant.now();
+        progress.preparing();
         String[] names = variantNames();
         snapshot.createVariant(names[0]);
         snapshot.createVariant(names[1]);
@@ -93,6 +101,7 @@ public final class Verifier {
 
     public VerificationResult verifyNPlusOne(NPlusOneChange change) throws SQLException {
         Instant started = Instant.now();
+        progress.preparing();
         String[] names = variantNames();
         snapshot.createVariant(names[0]);
         snapshot.createVariant(names[1]);
@@ -133,6 +142,7 @@ public final class Verifier {
      */
     public VerificationResult verifyBatchWrite(BatchWriteChange change) throws SQLException {
         Instant started = Instant.now();
+        progress.preparing();
         InsertShape shape = InsertShape.of(change.sql()).orElseThrow(() -> new ReplayRefusedException(
                 "not a single-row INSERT with one placeholder per column: " + change.sql()));
         String[] names = variantNames();
@@ -350,12 +360,13 @@ public final class Verifier {
         long emptyQuery = before.emptyQueryNanos();
         Measurement m;
         try {
-            m = MeasurementRunner.run(before, after, measurement);
+            m = MeasurementRunner.run(before, after, measurement, progress::measuring);
         } catch (SQLException e) {
             throw e;
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+        progress.judging();
         // ADR 0044: EXPLAIN ANALYZE executes the statements, so it runs after the measured runs and cannot change them
         List<Workload.Plan> beforePlans = List.of();
         List<Workload.Plan> afterPlans = List.of();

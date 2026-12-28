@@ -158,4 +158,52 @@ class VerificationIT extends AbstractVerificationIT {
                 .map(VerificationRepository.Claimed::id).contains(id);
         assertThat(verifications.queueDepth()).isZero();
     }
+
+    @Test
+    void progressIsStoredOnlyWhileTheJobRunsAndIsNotAudited() {
+        Ids ids = setUpProject();
+        long id = requests().request(request(ids));
+        verifications.storeProgress(id, 2, null);
+        assertThat(progress(id)).as("still queued").isEqualTo("-/-");
+
+        verifications.claim(id);
+        long audited = adminJdbc.queryForObject("SELECT count(*) FROM audit_log", Long.class);
+        verifications.storeProgress(id, 2, null);
+        verifications.storeProgress(id, 3, 7);
+        assertThat(progress(id)).isEqualTo("3/7");
+        assertThat(adminJdbc.queryForObject("SELECT count(*) FROM audit_log", Long.class)).isEqualTo(audited);
+
+        verifications.fail(id, "stopped");
+        verifications.storeProgress(id, 4, null);
+        assertThat(progress(id)).as("ended").isEqualTo("3/7");
+    }
+
+    private String progress(long id) {
+        return jdbc.queryForObject("SELECT coalesce(progress_step::text, '-') || '/' || coalesce(progress_run::text, '-')"
+                + " FROM verification_run WHERE id = ?", String.class, id);
+    }
+
+    @Test
+    void jobWithoutAWorkerIsEndedAndCanBeRequestedAgain() throws Exception {
+        java.time.Duration grace = java.time.Duration.ofSeconds(30);
+        Ids ids = setUpProject();
+        long id = requests().request(request(ids));
+        verifications.claim(id);
+        assertThat(verifications.failAbandoned(grace, null, "gone")).as("claimed a moment ago").isEmpty();
+        adminJdbc.update("UPDATE verification_run SET requested_at = now() - interval '6 minutes',"
+                + " started_at = now() - interval '5 minutes' WHERE id = ?", id);
+
+        VerificationRepository.Lease lease = verifications.lease(id);
+        assertThat(verifications.failAbandoned(grace, null, "gone")).as("a worker holds the lease").isEmpty();
+        lease.close();
+        assertThat(verifications.failAbandoned(grace, id, "gone")).as("the job of this process").isEmpty();
+
+        assertThat(verifications.failAbandoned(grace, null, "gone")).singleElement().satisfies(a -> {
+            assertThat(a.id()).isEqualTo(id);
+            assertThat(a.projectId()).isEqualTo(ids.project());
+            assertThat(a.duration()).isGreaterThanOrEqualTo(java.time.Duration.ofMinutes(5));
+        });
+        assertThat(verifications.find(id).orElseThrow().failureReason()).isEqualTo("gone");
+        assertThat(requests().request(request(ids))).isGreaterThan(id);
+    }
 }

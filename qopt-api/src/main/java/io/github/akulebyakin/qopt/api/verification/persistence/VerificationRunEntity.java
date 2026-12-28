@@ -114,6 +114,14 @@ public class VerificationRunEntity {
     @Column(name = "workload_period", length = 3, updatable = false)
     private String workloadPeriod;
 
+    /** Step 2 to 4 of a running job, written by the worker (V49, ADR 0103). */
+    @Column(name = "progress_step", insertable = false, updatable = false)
+    private Integer progressStep;
+
+    /** Measured run of step 3, counted over both variants. */
+    @Column(name = "progress_run", insertable = false, updatable = false)
+    private Integer progressRun;
+
     protected VerificationRunEntity() {
         // for JPA
     }
@@ -221,6 +229,14 @@ public class VerificationRunEntity {
 
     public String getWorkloadPeriod() {
         return workloadPeriod;
+    }
+
+    public Integer getProgressStep() {
+        return progressStep;
+    }
+
+    public Integer getProgressRun() {
+        return progressRun;
     }
 
     public Long getScenarioVersionId() {

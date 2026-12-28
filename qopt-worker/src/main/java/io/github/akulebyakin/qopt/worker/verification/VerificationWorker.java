@@ -35,7 +35,8 @@ import org.springframework.stereotype.Component;
  * The replay runs outside any database transaction on the {@link ReplayThread}; the job ends DONE with runs and
  * verdict, REFUSED (cannot be replayed) or FAILED (exception or {@link Error} during the run; a fatal error in the
  * sense of {@link FatalErrors} is thrown on after the job is ended), with a reason of at most
- * {@value #MAX_REASON_LENGTH} characters. One job at a time in this process. Switched off with
+ * {@value #MAX_REASON_LENGTH} characters. A job that stayed RUNNING because its worker stopped is ended as FAILED by the
+ * next sweep of any worker (ADR 0103). One job at a time in this process. Switched off with
  * {@code qopt.verification.worker.enabled=false}.
  */
 @Component
@@ -43,6 +44,9 @@ import org.springframework.stereotype.Component;
 public class VerificationWorker {
 
     static final int MAX_REASON_LENGTH = 500;
+    static final String ABANDONED = "the worker was stopped while the verification ran";
+    /** Between the claim and the lease of a job; far longer than that takes. */
+    static final Duration LEASE_GRACE = Duration.ofSeconds(30);
 
     private static final Logger log = LoggerFactory.getLogger(VerificationWorker.class);
 
@@ -54,6 +58,7 @@ public class VerificationWorker {
     private final List<VerificationObserver> observers;
     private final Duration minAge;
     private final ReentrantLock oneJobAtATime = new ReentrantLock();
+    private volatile Long currentJob;
 
     @Autowired
     VerificationWorker(VerificationRepository verifications, ReplaySpecs specs, SnapshotFolder folder,
@@ -71,12 +76,26 @@ public class VerificationWorker {
         }
     }
 
-    /** The sweep: works through the queue until no claimable job is left. */
+    /** The sweep: ends jobs whose worker is gone, then works through the queue until no claimable job is left. */
     @Scheduled(fixedDelayString = "${qopt.verification.worker.poll-interval:5s}",
             initialDelayString = "${qopt.verification.worker.poll-interval:5s}")
     void poll() {
+        endAbandonedJobs();
         while (runOnce()) {
             // next job
+        }
+    }
+
+    private void endAbandonedJobs() {
+        try {
+            for (VerificationRepository.Abandoned job : verifications.failAbandoned(LEASE_GRACE, currentJob, ABANDONED)) {
+                log.warn("Verification {} failed: {}", job.id(), ABANDONED);
+                notifyObservers(new VerificationObserver.Finished(job.id(), job.projectId(), VerificationStatus.FAILED,
+                        null, job.duration()));
+            }
+        } catch (RuntimeException e) {
+            // the queue goes on; the next sweep tries again
+            log.warn("Abandoned verifications could not be ended: {}", e.getMessage());
         }
     }
 
@@ -116,10 +135,12 @@ public class VerificationWorker {
         long started = System.nanoTime();
         VerificationStatus status;
         VerdictCode verdict = null;
-        try {
+        currentJob = id;
+        try (VerificationRepository.Lease _ = verifications.lease(id)) {
             ReplaySpec spec = specs.load(id);
             Path file = copyOf(id, spec);
-            VerificationResult result = replayThread.call(() -> runner.run(spec, file));
+            VerificationResult result = replayThread.call(
+                    () -> runner.run(spec, file, new StoredProgress(verifications, id, System::nanoTime)));
             verifications.storeResult(id, result, VerificationRepository.batchFormOf(result), spec);
             status = VerificationStatus.DONE;
             verdict = verdictCode(result);
@@ -142,6 +163,8 @@ public class VerificationWorker {
                 // the job is ended if the database still answers, so it does not stay RUNNING; then the error goes on
                 throw e;
             }
+        } finally {
+            currentJob = null;
         }
         if (status != null) {
             notifyObservers(new VerificationObserver.Finished(id, job.projectId(), status, verdict,

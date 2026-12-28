@@ -208,9 +208,9 @@ BEGIN
     IF TG_OP = 'UPDATE' THEN
         SELECT array_agg(n.key ORDER BY n.key) INTO cols
           FROM jsonb_each(new_row) n
-         WHERE n.value IS DISTINCT FROM old_row -> n.key AND n.key <> 'updated_at';
+         WHERE n.value IS DISTINCT FROM old_row -> n.key AND n.key NOT IN ('updated_at', 'progress_step', 'progress_run');
         IF cols IS NULL THEN
-            RETURN NULL;  -- nothing but updated_at changed
+            RETURN NULL;  -- nothing worth a row changed
         END IF;
     END IF;
     INSERT INTO audit_log (actor_user_id, action, table_name, row_pk, changed_columns)

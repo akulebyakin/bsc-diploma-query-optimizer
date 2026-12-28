@@ -13,12 +13,12 @@ export const verificationStatuses: Record<
   CANCELLED: { label: 'Cancelled', tone: 'neutral', icon: 'x' },
 };
 
-/** The four steps of SCR-08, numbered because they are a real sequence. */
+/** The four steps of SCR-08, numbered because they are a real sequence (ADR 0103). */
 export function verificationSteps(runs: number): string[] {
   return [
     'Start a fresh database copy',
-    `Run the workload ${runs} times without the change`,
-    `Apply the change and run ${runs} times again`,
+    'Prepare it without and with the change',
+    `Run the workload ${runs} times each way, in random order`,
     'Compare and compute the verdict',
   ];
 }
