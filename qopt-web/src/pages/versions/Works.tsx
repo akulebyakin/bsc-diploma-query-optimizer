@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { ComparedWork, VersionTest } from '@/shared/api';
 import { cx } from '@/shared/lib/cx';
 import { formatHeld, formatQueries, formatWholeMs } from '@/shared/lib/format';
-import { Chip, Icon, InfoTip, Table } from '@/shared/ui';
+import { Chip, CodeLine, Icon, InfoTip, Table } from '@/shared/ui';
 import { workOf, type Row } from './comparison';
 import styles from './VersionsPage.module.css';
 
@@ -134,7 +134,7 @@ function ChangedQueries({ test }: { test: VersionTest }) {
               <span className="visually-hidden">{`Per run: ${before}, then ${after}`}</span>
               <span aria-hidden="true">{`${before} → ${after}`}</span>
             </span>
-            <code>{sql}</code>
+            <CodeLine code={sql} copyLabel="Copy the query" />
           </li>
         ))}
       </ul>

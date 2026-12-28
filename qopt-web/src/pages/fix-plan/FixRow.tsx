@@ -4,7 +4,7 @@ import { can, useCurrentUser } from '@/entities/session';
 import { SuggestionStatusChip, VerdictChip } from '@/entities/suggestion';
 import type { PlannedFix } from '@/shared/api';
 import { paths } from '@/shared/config/routes';
-import { Chip, IconButton } from '@/shared/ui';
+import { Chip, CodeLine, IconButton } from '@/shared/ui';
 import { effect } from './model';
 import styles from './FixPlanPage.module.css';
 
@@ -24,7 +24,11 @@ export function FixRow({ projectId, fix }: { projectId: number; fix: PlannedFix 
         >
           {fix.title}
         </Link>
-        <code>{fix.placeInCode ?? fix.change}</code>
+        {fix.placeInCode ? (
+          <code>{fix.placeInCode}</code>
+        ) : (
+          <CodeLine code={fix.change} copyLabel={`Copy the fix: ${fix.title}`} />
+        )}
         {s ? <span className={styles.problem}>{fix.problemTitle}</span> : null}
       </div>
       <div className={styles.fixState}>

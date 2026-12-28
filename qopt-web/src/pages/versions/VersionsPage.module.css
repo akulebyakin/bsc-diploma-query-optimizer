@@ -305,10 +305,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.changed code {
-  font: var(--type-code);
-}
-
 .notTested {
   padding: var(--spacing-16);
   border: 1px solid var(--color-border-default);

@@ -438,9 +438,6 @@
 .change {
   flex: 1 1 13.75rem;
   min-width: 0;
-  font: 400 0.8125rem/1.25rem var(--font-mono);
-  color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
 }
 
 .nowAfter {

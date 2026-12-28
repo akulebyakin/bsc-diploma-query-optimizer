@@ -7,7 +7,7 @@ import type { Suggestion } from '@/shared/api';
 import { ERR, I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
 import { formatMs } from '@/shared/lib/format';
-import { ButtonLink } from '@/shared/ui';
+import { ButtonLink, CodeLine } from '@/shared/ui';
 import { Bar } from './Bar';
 import { FixResult } from './FixResult';
 import styles from './ProblemDetails.module.css';
@@ -74,7 +74,9 @@ export function SuggestionCard({
         {decided ? <SuggestionStatusChip status={s.status} /> : null}
       </div>
       <div className={styles.suggestionBody}>
-        <code className={styles.change}>{s.change}</code>
+        <div className={styles.change}>
+          <CodeLine code={s.change} copyLabel={`Copy the fix: ${s.title}`} />
+        </div>
         {compared && before != null && after != null ? (
           <dl className={styles.nowAfter} aria-label="Typical database time per request">
             <div>
