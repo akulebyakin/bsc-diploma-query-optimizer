@@ -41,7 +41,8 @@ describe('VerificationPage: result (SCR-09, SC2.5, SC3.3)', () => {
   it('shows every recorded plan pair; for an N+1 fix the child statement against the batch (ADR 0043)', async () => {
     const user = userEvent.setup();
     renderApp('/projects/1/verifications/301', { as: 'developer@example.org' });
-    await user.click(await screen.findByRole('tab', { name: 'Plans' }));
+    await user.click(await screen.findByRole('tab', { name: 'What changed' }));
+    await user.click(screen.getByText('PostgreSQL plans'));
     expect(screen.getByRole('region', { name: 'Plans of parent' })).toBeInTheDocument();
     const batch = screen.getByRole('region', { name: 'Plans of child -> batch' });
     const after = within(batch).getByRole('list', { name: 'Plan tree after' });

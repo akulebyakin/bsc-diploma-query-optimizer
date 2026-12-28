@@ -123,6 +123,12 @@ class NPlusOneVerificationIT extends AbstractWorkerIT {
                 .contains("child id read from parent column pets.id (foreign key visits.pet_id in the copy)");
         assertThat(evidence.path("change").asText()).contains("= any (?)").contains("at most 32 ids per statement");
         assertThat(evidence.path("afterPlans").get(1).path("label").asText()).isEqualTo("batch");
+        // every query of the request with its time (ADR 0108)
+        assertThat(evidence.path("beforeQueries").get(1).path("label").asText()).isEqualTo("child");
+        assertThat(evidence.path("beforeQueries").get(1).path("statements").asInt())
+                .isEqualTo(evidence.path("beforeWorkload").path("childStatements").asInt());
+        assertThat(evidence.path("afterQueries").get(1).path("label").asText()).isEqualTo("batch");
+        assertThat(evidence.path("afterQueries").get(1).path("nanos").asLong()).isPositive();
 
         // ADR 0026: the stored scenario is a valid document of qopt-scenario that describes this replay
         io.github.akulebyakin.qopt.scenario.Scenario scenario = io.github.akulebyakin.qopt.scenario.ScenarioReader

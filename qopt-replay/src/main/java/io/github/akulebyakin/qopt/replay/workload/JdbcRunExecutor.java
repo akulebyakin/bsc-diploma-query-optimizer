@@ -43,7 +43,9 @@ public final class JdbcRunExecutor implements RunExecutor {
                 workload.execute(connection, meter);
             }
             long wall = System.nanoTime() - start;
-            return new RunSample(wall, meter.statements(), meter.injectedNanos(), meter.waitedNanos());
+            meter.finish();
+            return new RunSample(wall, meter.statements(), meter.injectedNanos(), meter.waitedNanos(),
+                    meter.queries());
         });
     }
 

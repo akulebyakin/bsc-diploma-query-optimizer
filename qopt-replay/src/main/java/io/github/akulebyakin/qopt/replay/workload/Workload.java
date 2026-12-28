@@ -6,7 +6,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
-/** One execution of a replayed workload on a connection. Must call {@link RoundTripMeter#beforeStatement()} per statement. */
+/** One execution of a replayed workload on a connection. Must call the meter before every statement. */
 @FunctionalInterface
 public interface Workload {
 

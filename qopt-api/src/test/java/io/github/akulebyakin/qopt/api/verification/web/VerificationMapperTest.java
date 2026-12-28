@@ -7,6 +7,7 @@ import java.util.List;
 
 import io.github.akulebyakin.qopt.api.verification.service.MeasurementView;
 import io.github.akulebyakin.qopt.api.verification.service.PlanPair;
+import io.github.akulebyakin.qopt.api.verification.service.QueryChange;
 import io.github.akulebyakin.qopt.api.verification.service.RunConditions;
 import io.github.akulebyakin.qopt.api.verification.service.RunSaving;
 import io.github.akulebyakin.qopt.api.verification.service.SnapshotOption;
@@ -19,6 +20,8 @@ import io.github.akulebyakin.qopt.api.verification.service.VerificationPage;
 import io.github.akulebyakin.qopt.api.verification.service.VerificationResultView;
 import io.github.akulebyakin.qopt.api.verification.service.VerificationView;
 import io.github.akulebyakin.qopt.api.verification.service.WorkloadOption;
+import io.github.akulebyakin.qopt.api.verification.web.dto.QueryChangeInfo;
+import io.github.akulebyakin.qopt.api.verification.web.dto.QueryLoadInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.RunSavingInfo;
 import io.github.akulebyakin.qopt.api.verification.web.dto.VerificationResultInfo;
 import io.github.akulebyakin.qopt.commons.reference.RecommendationKind;
@@ -68,6 +71,7 @@ class VerificationMapperTest {
                 VerdictCode.IMPROVES, 0.1, 0.09, 0.11, 0.95, 1.05, 0.03, 0.1, new VariantStats(100, 110, 2),
                 new VariantStats(10, 11, 2), List.of(new MeasurementView(7, "BEFORE", 100, 2)), "[]", null,
                 List.of(new PlanPair("child -> batch", "select 1", "select 2", "[]", "[{}]")),
+                List.of(new QueryChange("child", "select 1", new QueryChange.Load(14, 90), null)),
                 new RunConditions(3, 2.0, 1024, 0.5, 1, 2, null, null, 4, "17.6", "17.12", 0.05,
                         List.of("a note")), "Recorded executions of the query, last 7 days",
                 new RunSaving("JOB InvoiceJob.sendPending", "run", 900, 1200)));
@@ -83,6 +87,8 @@ class VerificationMapperTest {
         assertThat(info.measurements().getFirst().variant()).isEqualTo("BEFORE");
         assertThat(info.conditions().memoryLimitMb()).isEqualTo(1024);
         assertThat(info.planBefore()).isEqualTo("[]");
+        assertThat(info.queries()).containsExactly(
+                new QueryChangeInfo("child", "select 1", new QueryLoadInfo(14, 90), null));
         assertThat(info.plans()).singleElement().satisfies(p -> {
             assertThat(p.label()).isEqualTo("child -> batch");
             assertThat(p.sqlAfter()).isEqualTo("select 2");

@@ -2704,3 +2704,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Done: tester guide task 7 after the second session: Accept does not add to the plan; press "Code is changed" only after the change is applied; restart PetClinic; where to find the page to open (endpoint in the problem title).
 - Files: docs/ux/usability/tester-guide.md.
 - Next: next participant session on usability-test with platform eab7077.
+
+## 2026-12-28 - backend and frontend role (test result: the whole request)
+- Done: a verification measures the time of each query in its runs; the result page compares one request before and
+  after, query by query with a total, plans closed below (ADR 0108, API 0.22.0). Queries per request of a batch write fixed.
+- Files: `qopt-replay`, `qopt-worker`, `qopt-api`, `qopt-web`, `docs/api`, `docs/ux`, `docs/database/design.md`.
+- Next: visual snapshots of SCR-09 after the redesign.
+- Open questions: none.

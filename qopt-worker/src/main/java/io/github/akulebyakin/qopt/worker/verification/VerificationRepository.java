@@ -448,6 +448,8 @@ public class VerificationRepository {
         evidence.put("afterWorkload", e.afterWorkload());
         evidence.put("beforePlans", e.beforePlans());
         evidence.put("afterPlans", e.afterPlans());
+        evidence.put("beforeQueries", e.beforeQueries());
+        evidence.put("afterQueries", e.afterQueries());
         evidence.put("notes", e.notes());
         evidence.put("startedAt", e.startedAt());
         evidence.put("finishedAt", e.finishedAt());

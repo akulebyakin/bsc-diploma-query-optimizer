@@ -187,6 +187,7 @@
       "before" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Seq Scan\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Relation Name\": \"owners\",\n      \"Alias\": \"o\",\n      \"Startup Cost\": 0.0,\n      \"Total Cost\": 2137.0,\n      \"Plan Rows\": 120,\n      \"Plan Width\": 58,\n      \"Filter\": \"((last_name)::text ~~ 'Dav%'::text)\"\n    }\n  }\n]",
       "after" : "[\n  {\n    \"Plan\": {\n      \"Node Type\": \"Index Scan\",\n      \"Parallel Aware\": false,\n      \"Async Capable\": false,\n      \"Scan Direction\": \"Forward\",\n      \"Index Name\": \"owners_last_name_idx\",\n      \"Relation Name\": \"owners\",\n      \"Alias\": \"o\",\n      \"Startup Cost\": 0.42,\n      \"Total Cost\": 12.1,\n      \"Plan Rows\": 120,\n      \"Plan Width\": 58,\n      \"Index Cond\": \"(((last_name)::text ~>=~ 'Dav'::text) AND ((last_name)::text ~<~ 'Daw'::text))\",\n      \"Filter\": \"((last_name)::text ~~ 'Dav%'::text)\"\n    }\n  }\n]"
     } ],
+    "queries" : [ ],
     "conditions" : {
       "warmupRuns" : 3,
       "cpuLimit" : 2.0,

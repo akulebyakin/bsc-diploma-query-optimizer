@@ -122,6 +122,8 @@ class VerificationIT extends AbstractVerificationIT {
                 v.bootstrap().lower(), v.bootstrap().upper()));
         assertThat(json.readTree(stored.evidenceJson()).at("/serverSettings/jit").asString()).isEqualTo("off");
         assertThat(json.readTree(stored.evidenceJson()).at("/repetitionsPerRun").asInt()).isEqualTo(4);
+        assertThat(json.readTree(stored.evidenceJson()).at("/beforeQueries/0/nanos").asLong()).isEqualTo(25_000_000);
+        assertThat(json.readTree(stored.evidenceJson()).at("/afterQueries/0/label").asString()).isEqualTo("statement 1");
         // the values used where the collector records none (ADR 0005 amendment, defect E2E-2)
         var synthesis = json.readTree(stored.evidenceJson()).at("/synthesis");
         assertThat(List.of(synthesis.at("/rowLimit").asInt(), synthesis.at("/rowOffset").asInt(),
