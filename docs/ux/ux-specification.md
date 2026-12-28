@@ -182,6 +182,7 @@ Roles come from `docs/database` (`role` table). A user can have several roles; r
 | "Verify" and "Verify again" buttons | - | yes | yes | yes | hidden unless also Developer |
 | "Cancel verification" | - | own verifications | any | own | - |
 | Decision panel: "Accept", "Reject", "Reopen decision" | - | hidden; status shown | yes | hidden | hidden |
+| "Won't fix" and "Reopen" of a problem (ADR 0099) | - | hidden; reason shown | yes | hidden | hidden |
 | Projects on SCR-02 and everything in them (ADR 0073) | - | own and member | own and member | own and member | all |
 | Project settings > Connection (setup steps) | - | view, key hidden; own project: "Create new key" | as Developer | as Developer | yes, "Create new key" |
 | Project settings > Members (ADR 0073) | - | view; own project: "Add member", "Remove" | as Developer | as Developer | yes |
@@ -446,9 +447,10 @@ qopt.app-packages=org.springframework.samples.petclinic
 | Element | Content (example) | Result of interaction |
 |---|---|---|
 | Title and subtitle | "Problems", "Found in queries collected in the last 24 hours" | - |
-| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status: Open / Not found in the latest analysis / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
+| Filters (dropdowns) | Endpoint: `GET /owners`; Type: All / Repeated queries (N+1) / Full table scan; Status (tabs with counts): Open / No longer found / Won't fix / All; Period: 24 hours / 7 days / 30 days | Each change reloads the table and updates the URL; focus stays on the filter; "Clear filters" appears when any filter is set |
 | Table columns | Type (chip), Problem (title + one-line summary), Place in code (monospace, `OwnerController.processFindForm()`), Calls (1,840), Share of time (bar + "62%", or "Not measured"), Status | Sort by Share of time (default, descending) or Calls; header buttons announce the sort order |
 | Row | "Visits loaded one pet at a time - 14 repeated queries per request"; the endpoint under the title | Whole row opens SCR-06; the title is the link for keyboard users |
+| Row marked "Won't fix" (ADR 0099) | grey text and bar, no colour of the type | As every row |
 | Rows with one cause | the finding closest to the cause first, the others below it with "Same cause as above" (ADR 0074, 0085) | - |
 | Setup steps (until all are done) | Connect the application, Add a database copy, Test a suggestion | SCR-04, SCR-12, SCR-10 |
 | Banner (only without a database copy) | I-03 | Link to SCR-12 |
@@ -495,6 +497,8 @@ Shown as the wide panel of SCR-05 (from 1024 px) or as a full page (narrower win
 | Block | Content (example) | Result of interaction |
 |---|---|---|
 | Header | Chip "Repeated query", endpoint, headline in words: "The same query runs 14 times in one request" | "Ask AI" and "Close details" |
+| "Won't fix" (open problem, tech lead) | Dialog with the reason (V-23, V-11) | Toast S-11; the problem leaves the open ones |
+| Marked "Won't fix" | Chip in the header, the reason, who and when; no "Add to plan" | "Reopen" (tech lead): C-08, then S-12 |
 | How bad is it | One picture per type: strip of the queries of one request, scale "up to 20 is normal", rows read against rows used; share of the database time where it says something | "i" explains the numbers |
 | Where the 21 come from (too many queries only) | One line per repeated query: name, count, bar, its fix and result | "Open fix" (SCR-09), "Test fix" (SCR-07) |
 | How to fix it | Card per suggestion: title, change, "4.6× faster" with bars Now and After, or "Not tested yet" | "Open fix" (SCR-09), "Test fix" (SCR-07) |
@@ -686,7 +690,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-08 | SCR-07 Runs per variant | Whole number 10-50 | "Enter a whole number from 10 to 50. At least 10 runs are needed for a reliable verdict." |
 | V-09 | SCR-07 Database copy | Required | "Select a database copy." |
 | V-10 | SCR-09 Reject reason | Required, at least 10 characters | "Write why you reject this suggestion (at least 10 characters). The team will see it." |
-| V-11 | SCR-09 Note or reason | At most 500 characters | "Use at most 500 characters. Now: 534." |
+| V-11 | SCR-06, SCR-09 Note or reason | At most 500 characters | "Use at most 500 characters. Now: 534." |
 | V-12 | SCR-12 File | `pg_dump` custom format | "This file is not a pg_dump custom-format file. Create it with pg_dump -Fc and try again." |
 | V-13 | SCR-13 Full name | Required, not only spaces, at most 200 characters | "Enter the user's full name." |
 | V-14 | SCR-13 Roles | At least one | "Select at least one role." |
@@ -698,6 +702,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | V-20 | SCR-20 Token | Not empty | "Enter the token." |
 | V-21 | SCR-20 Token | GitHub accepts it | "GitHub refuses this token. It needs write access to Actions, Contents and Pull requests." |
 | V-22 | SCR-20 Runner | Labels of letters, digits, "-", "_", "." | "Enter labels of letters, digits, "-", "_" and ".", separated by commas." |
+| V-23 | SCR-06 Reason of "Won't fix" | Required, at least 10 characters | "Write why the team will not fix it (at least 10 characters)." |
 
 **Errors (ERR)**, shown in an error banner at the top of the form or page unless stated:
 
@@ -764,6 +769,8 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | S-08 | SCR-12 | "Copy added. Suggestions can be verified now." |
 | S-09 | SCR-12, screen readers | "Copy deleted." |
 | S-10 | SCR-20 toast | "Repository connected." |
+| S-11 | SCR-06 toast | "Marked as "Won't fix". New analyses keep the mark." |
+| S-12 | SCR-06 toast | "Mark removed." |
 | E-01 | SCR-02 | "No projects yet. Register a project to connect your first application." + "Register project" |
 | E-03 | SCR-05 | "No queries collected yet. Connect your application to start." + "Open connection steps" |
 | E-04 | SCR-05 | "No problems match these filters." + "Clear filters" |
@@ -782,6 +789,7 @@ number on SCR-14; no blame ("you entered..."); placed next to its cause; announc
 | C-05 | SCR-13 | "Deactivate this user? They cannot sign in, and their history is kept." "Deactivate" (danger) / "Cancel" |
 | C-06 | SCR-17 | "Remove {name}? They no longer see this project." "Remove" (danger) / "Cancel" |
 | C-07 | SCR-20 | "Disconnect the repository? Its token is deleted here. Open pull requests stay in GitHub." "Disconnect" (danger) / "Cancel" |
+| C-08 | SCR-06 | "The mark "Won't fix" and its reason are removed." "Reopen" / "Cancel" |
 
 ## 6. Visual style and component library
 

@@ -1,7 +1,8 @@
-import { AddToPlanButton } from '@/features/plan-fix';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ProblemStatusChip, ProblemTypeChip } from '@/entities/problem';
+import { AddToPlanButton } from '@/features/plan-fix';
+import { WontFixButton, WontFixNote } from '@/features/wont-fix';
 import type { ProblemDetail } from '@/shared/api';
 import { I } from '@/shared/config/messages';
 import { paths } from '@/shared/config/routes';
@@ -44,8 +45,17 @@ export function ProblemDetails({
   const Title = headingLevel === 1 ? 'h1' : 'h2';
   // Sections are one level below the title, cards two (no skipped levels, WCAG 1.3.1).
   const level = headingLevel === 1 ? 2 : 3;
+  // The button that changes the status leaves with it; the focus goes to the headline instead of the page (2.4.3).
+  const title = useRef<HTMLHeadingElement>(null);
+  const shown = useRef({ id: p.id, status: p.status });
+  useEffect(() => {
+    const changed = shown.current.id === p.id && shown.current.status !== p.status;
+    shown.current = { id: p.id, status: p.status };
+    if (changed && document.activeElement === document.body) title.current?.focus();
+  }, [p.id, p.status]);
+  const wontFix = p.status === 'WONT_FIX';
   const advice = factText(p, 'advice');
-  const addAdvice = (
+  const addAdvice = wontFix ? null : (
     <span>
       <AddToPlanButton projectId={projectId} problemId={p.id} title={p.title} />
     </span>
@@ -82,6 +92,7 @@ export function ProblemDetails({
               suggestion={s}
               projectId={projectId}
               problemId={p.id}
+              plannable={!wontFix}
               headingLevel={headingLevel === 1 ? 3 : 4}
             />
           ))
@@ -96,9 +107,15 @@ export function ProblemDetails({
           <ProblemTypeChip type={p.type} />
           {p.status === 'OPEN' ? null : <ProblemStatusChip status={p.status} />}
           {p.endpoint ? <code className={styles.endpoint}>{p.endpoint}</code> : null}
-          {actions ? <span className={styles.actions}>{actions}</span> : null}
+          {actions ? (
+            <span className={styles.actions}>
+              <WontFixButton key={p.id} problem={p} />
+              {actions}
+            </span>
+          ) : null}
         </div>
         <Title
+          ref={title}
           className={styles.title}
           tabIndex={-1}
           data-page-title={headingLevel === 1 ? true : undefined}
@@ -106,8 +123,14 @@ export function ProblemDetails({
         >
           {headline(p)}
         </Title>
-        {below}
+        {actions ? null : (
+          <div className={styles.below}>
+            {below}
+            <WontFixButton key={p.id} problem={p} />
+          </div>
+        )}
       </header>
+      <WontFixNote key={p.id} problem={p} />
       <div className={aside ? styles.split : styles.contents}>
         <div className={aside ? styles.column : styles.contents}>
           <HowBad problem={p} level={level} />

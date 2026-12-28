@@ -51,7 +51,8 @@ public record ProblemDetail(
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED))
         List<RelatedProblem> sameQuery,
         @ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED)) List<TopQuery> topQueries,
-        @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) TraceComparison trace,
+        @JsonInclude(JsonInclude.Include.NON_NULL) WontFix wontFix) {
 
     public ProblemDetail {
         activity = List.copyOf(activity);

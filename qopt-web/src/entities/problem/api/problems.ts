@@ -1,5 +1,12 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { api, MAX_PAGE_SIZE, type ProblemDetail, type ProblemList, type ProblemTypeInfo } from '@/shared/api';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  api,
+  MAX_PAGE_SIZE,
+  type ProblemDetail,
+  type ProblemList,
+  type ProblemTypeInfo,
+  type WontFixRequest,
+} from '@/shared/api';
 import type { PeriodFilter } from '../model/filter';
 
 export const problemKeys = {
@@ -42,6 +49,33 @@ export function useProblem(id: number) {
     queryFn: ({ signal }) => api.get<ProblemDetail>(`/problems/${id}`, { signal }),
     enabled: Number.isFinite(id),
   });
+}
+
+/** The answer is the problem with its new status; the lists and the open counts of the projects are read again. */
+function useWontFixChange<T = undefined>(id: number, send: (body: T) => Promise<ProblemDetail>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    meta: { handlesErrors: true },
+    onSuccess: (problem) => {
+      client.setQueryData(problemKeys.one(id), problem);
+      void client.invalidateQueries({
+        predicate: (q) => ['problems', 'projects'].includes(String(q.queryKey[0])),
+      });
+    },
+  });
+}
+
+/** Marks a problem as "Won't fix" with a reason (ADR 0099). */
+export function useMarkWontFix(id: number) {
+  return useWontFixChange(id, (body: WontFixRequest) =>
+    api.put<ProblemDetail>(`/problems/${id}/wont-fix`, body),
+  );
+}
+
+/** Takes the mark back: the problem is open again, or no longer found, as the latest analysis says. */
+export function useClearWontFix(id: number) {
+  return useWontFixChange(id, () => api.delete<ProblemDetail>(`/problems/${id}/wont-fix`));
 }
 
 export function useEndpoints(projectId: number) {

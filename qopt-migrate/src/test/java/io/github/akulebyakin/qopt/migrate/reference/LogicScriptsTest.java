@@ -54,18 +54,43 @@ class LogicScriptsTest {
 
     /**
      * 03 = the functions and triggers of V10, then the refresh function of V15, then the detail-type trigger of V30
-     * (ADR 0066) and the functions of V34 (ADR 0076); 03 grants nothing.
+     * (ADR 0066), the functions of V34 (ADR 0076) and the audit trigger of V47, which also redefines the procedure
+     * {@code complete_analysis_run} (ADR 0099); 03 grants nothing.
      */
     @Test
-    void functionsScriptHoldsTheBodiesOfV10AndV15AndTheTriggerOfV30AndTheFunctionsOfV34() throws IOException {
+    void functionsScriptHoldsTheBodiesOfV10AndV15AndTheLaterFunctionsAndTriggers() throws IOException {
         List<String> documented = docs("03_functions_triggers.sql");
         assertThat(documented).isNotEmpty().noneMatch(l -> l.matches("^(GRANT|REVOKE) .*"));
-        assertThat(documented).isEqualTo(concat(parts("V10__functions_and_triggers.sql").body(),
+        List<String> wontFix = parts("V47__wont_fix.sql").body();
+        assertThat(documented).isEqualTo(concat(
+                withProcedure(parts("V10__functions_and_triggers.sql").body(), wontFix),
                 parts("V15__refresh_function.sql").body(),
                 statement(parts("V30__batch_write_recommendation.sql").body(),
                         "CREATE TRIGGER batch_write_recommendation_kind BEFORE INSERT OR UPDATE ON"
                                 + " batch_write_recommendation"),
-                functions(parts("V34__request_times.sql").body())));
+                functions(parts("V34__request_times.sql").body()),
+                statement(wontFix, "CREATE TRIGGER problem_wont_fix_audit AFTER UPDATE ON problem")));
+    }
+
+    /** The body with its procedure replaced by the one of a later migration. */
+    private static List<String> withProcedure(List<String> body, List<String> later) {
+        List<String> latest = new ArrayList<>(procedure(later, "CREATE OR REPLACE PROCEDURE "));
+        latest.set(0, latest.getFirst().replace("CREATE OR REPLACE", "CREATE"));
+        List<String> old = procedure(body, "CREATE PROCEDURE ");
+        int start = Collections.indexOfSubList(body, old);
+        return concat(body.subList(0, start), latest, body.subList(start + old.size(), body.size()));
+    }
+
+    private static List<String> procedure(List<String> lines, String prefix) {
+        int start = 0;
+        while (!lines.get(start).startsWith(prefix)) {
+            start++;
+        }
+        int end = start;
+        while (!lines.get(end).equals("END $$;")) {
+            end++;
+        }
+        return lines.subList(start, end + 1);
     }
 
     /**
@@ -125,7 +150,8 @@ class LogicScriptsTest {
      * settings, ADR 0054), V26 (collector contact, ADR 0060), V27 (mapping reports, ADR 0064), V29 (trace measures,
      * ADR 0065), V30 (batch writes, ADR 0066), V31 (agent keys, ADR 0063), V33 (project members, ADR 0073), V34
      * (request times, ADR 0076), V37 (uploaded copies, ADR 0078), V38 (background runs, ADR 0086), V41 (fix plan,
-     * ADR 0091), V42 (pull requests, ADR 0092) and V43 (versions, ADR 0093), in this order.
+     * ADR 0091), V42 (pull requests, ADR 0092), V43 (versions, ADR 0093) and V47 (won't fix, ADR 0099), in this
+     * order.
      */
     @Test
     void grantsScriptHoldsTheGrantsOfV12AndOfTheServiceMigrations() throws IOException {
@@ -146,7 +172,8 @@ class LogicScriptsTest {
                 parts("V38__background_runs.sql").grants(),
                 parts("V41__fix_plan.sql").grants(),
                 parts("V42__pull_requests.sql").grants(),
-                parts("V43__application_versions.sql").grants());
+                parts("V43__application_versions.sql").grants(),
+                parts("V47__wont_fix.sql").grants());
         assertThat(later).isNotEmpty();
         assertThat(documented.size()).isGreaterThan(later.size());
         int split = documented.size() - later.size();

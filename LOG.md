@@ -2563,3 +2563,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: Experiment 1 again: the new check adds findings in RealWorld (`comments.article_id`, `articles_tags.tag_id`,
   `article_favorites.user_id`, perhaps `articles.author_id`). Deploy the platform before the new starters.
 - Open questions: none.
+
+## 2026-12-28 - coding role ("Won't fix" mark of a problem)
+- Done: a tech lead marks a problem as "Won't fix" with a reason and takes it back; grey in the list, not counted as
+  open, kept by later analyses. ADR 0099, V47, API 0.14.0.
+- Files: `qopt-migrate`, `qopt-api` (problem), `qopt-web` (`features/wont-fix`, list, details), `docs/api`,
+  `docs/database`, `docs/ux/ux-specification.md`.
+- Next: none.
+- Open questions: none.

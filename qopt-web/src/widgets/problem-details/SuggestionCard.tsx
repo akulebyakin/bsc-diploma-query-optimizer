@@ -24,12 +24,15 @@ export function SuggestionCard({
   suggestion: s,
   projectId,
   problemId,
+  plannable = true,
   headingLevel,
 }: {
   suggestion: Suggestion;
   projectId: number;
   /** The problem the card is shown for; the other problems of the suggestion are linked (ADR 0034). */
   problemId: number;
+  /** False for a problem that will not be fixed (ADR 0099): no "Add to plan". */
+  plannable?: boolean;
   headingLevel: 3 | 4;
 }) {
   const user = useCurrentUser();
@@ -90,13 +93,15 @@ export function SuggestionCard({
             </div>
           </dl>
         ) : null}
-        <AddToPlanButton
-          projectId={projectId}
-          suggestionId={s.id}
-          problemId={s.problemId}
-          title={s.title}
-          className={styles.action}
-        />
+        {plannable ? (
+          <AddToPlanButton
+            projectId={projectId}
+            suggestionId={s.id}
+            problemId={s.problemId}
+            title={s.title}
+            className={styles.action}
+          />
+        ) : null}
         {s.runningVerificationId ? (
           <Link to={paths.verification(projectId, s.runningVerificationId)}>{ERR.ERR06}</Link>
         ) : resultHref ? (

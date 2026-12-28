@@ -30,6 +30,19 @@
   padding-left: var(--spacing-24) !important;
 }
 
+/* A problem the team will not fix (ADR 0099): grey text, no colour of its type. */
+.wontFix .titleLine a,
+.wontFix .shortTitle,
+.wontFix td {
+  color: var(--color-text-secondary);
+}
+
+.wontFix .titleLine > :first-child,
+.wontFix .spark,
+.wontFix .share {
+  filter: grayscale(1);
+}
+
 /* Calls with the sparkline of the period before them (ADR 0062). */
 .calls {
   display: inline-flex;

@@ -45,7 +45,11 @@ const Row = memo(function Row({ p, follower, selected, showStatus, href, onOpen,
   return (
     <tr
       data-problem-id={p.id}
-      className={cx(tableStyles.clickable, selected && tableStyles.selected)}
+      className={cx(
+        tableStyles.clickable,
+        selected && tableStyles.selected,
+        p.status === 'WONT_FIX' && styles.wontFix,
+      )}
       aria-selected={selected}
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
@@ -110,11 +114,21 @@ const ShortRow = memo(function ShortRow({
 }: RowProps) {
   const type = problemTypes[p.type];
   // The strong warning colour is for bars; as text it is too light.
-  const color = type.tone === 'warning' ? 'var(--color-warning-text)' : toneColor(type.tone);
+  const wontFix = p.status === 'WONT_FIX';
+  const color = wontFix
+    ? 'var(--color-text-secondary)'
+    : type.tone === 'warning'
+      ? 'var(--color-warning-text)'
+      : toneColor(type.tone);
   return (
     <tr
       data-problem-id={p.id}
-      className={cx(tableStyles.clickable, styles.short, selected && styles.shortSelected)}
+      className={cx(
+        tableStyles.clickable,
+        styles.short,
+        selected && styles.shortSelected,
+        wontFix && styles.wontFix,
+      )}
       aria-selected={selected}
       onClick={() => onOpen(p.id)}
       onKeyDown={(e) => onKey(e, p.id)}
@@ -137,7 +151,7 @@ const ShortRow = memo(function ShortRow({
               <span className={styles.shortEndpoint}>{follower ? 'Same cause as above' : p.endpoint}</span>
             ) : null}
             {showStatus && p.status !== 'OPEN' ? (
-              <span className={styles.shortEndpoint}>No longer found</span>
+              <span className={styles.shortEndpoint}>{wontFix ? "Won't fix" : 'No longer found'}</span>
             ) : null}
           </span>
           {p.measure ? (

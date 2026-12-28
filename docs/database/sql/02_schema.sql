@@ -340,6 +340,10 @@ CREATE TABLE problem (
     first_detected_at timestamptz NOT NULL DEFAULT now(),
     last_detected_at  timestamptz NOT NULL DEFAULT now(),
     updated_at        timestamptz NOT NULL DEFAULT now(),
+    -- the mark "Won't fix" of a tech lead (V47, ADR 0099)
+    wont_fix_reason     varchar(500),
+    wont_fix_at         timestamptz,
+    wont_fix_by_user_id bigint REFERENCES user_account (id) ON DELETE SET NULL,
     CONSTRAINT problem_key_uq UNIQUE (project_id, problem_key),
     CONSTRAINT problem_id_project_uq UNIQUE (id, project_id),
     CONSTRAINT problem_fingerprint_fk FOREIGN KEY (fingerprint_id, project_id)
@@ -348,7 +352,10 @@ CREATE TABLE problem (
         REFERENCES endpoint (id, project_id),
     CONSTRAINT problem_location_fk FOREIGN KEY (code_location_id, project_id)
         REFERENCES code_location (id, project_id),
-    CHECK (last_detected_at >= first_detected_at)
+    CHECK (last_detected_at >= first_detected_at),
+    CONSTRAINT problem_wont_fix_ck CHECK (
+        CASE WHEN status = 'WONT_FIX' THEN wont_fix_at IS NOT NULL AND wont_fix_reason IS NOT NULL
+             ELSE wont_fix_at IS NULL AND wont_fix_reason IS NULL AND wont_fix_by_user_id IS NULL END)
 );
 -- the problem list shows open problems of one project and endpoint (US5.1): partial index on the common filter
 CREATE INDEX problem_open_endpoint_idx ON problem (project_id, endpoint_id) WHERE status = 'OPEN';
@@ -356,6 +363,9 @@ CREATE INDEX problem_fingerprint_idx ON problem (fingerprint_id);
 CREATE INDEX problem_location_idx ON problem (code_location_id);
 CREATE INDEX problem_endpoint_idx ON problem (endpoint_id);
 COMMENT ON TABLE problem IS 'A detected inefficiency, stable across analysis runs';
+COMMENT ON COLUMN problem.wont_fix_reason IS 'Why the team will not fix it (ADR 0099); set only with status WONT_FIX';
+COMMENT ON COLUMN problem.wont_fix_at IS 'When it was marked WONT_FIX';
+COMMENT ON COLUMN problem.wont_fix_by_user_id IS 'Who marked it; NULL after the user was deleted';
 
 CREATE TABLE problem_detection (
     problem_id             bigint           NOT NULL,
