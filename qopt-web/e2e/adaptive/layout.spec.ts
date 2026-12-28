@@ -45,7 +45,7 @@ test.describe('navigation of the device class (ADR 0014)', () => {
     if (panes === 3) {
       const pane = page.getByRole('complementary', { name: /Details:/ });
       const where = await pane.getByRole('heading', { name: 'Where in the code' }).boundingBox();
-      const fix = await pane.getByRole('heading', { name: 'How to fix it' }).boundingBox();
+      const fix = await pane.getByRole('heading', { name: 'Choose a fix' }).boundingBox();
       expect(fix!.x).toBeGreaterThan(where!.x + where!.width);
     }
   });
