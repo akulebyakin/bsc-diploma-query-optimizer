@@ -8,11 +8,14 @@ taken on petclinic-qopt-demo. -->
 Вы проверяете **Query Optimizer**. Он находит медленные запросы к базе данных в Java-приложении и проверяет,
 помогает ли исправление. Тестовое приложение — **Spring PetClinic**, оно уже подключено к платформе.
 
+> **Задания — в [разделе 4](#4-задания), ответы — в форме [Тест Query Optimizer: отчёт](https://docs.google.com/forms/d/e/1FAIpQLSdZfHZ5pdsLtkMYSIiubn1yLA6Yi_H6gjFH5zGmB6OpHqPY_A/viewform).**
+> Откройте форму сразу и держите рядом.
+
 > Мы проверяем интерфейс, а не вас. Если что-то непонятно, это ошибка интерфейса, и именно её мы ищем.
 
 ```mermaid
 flowchart LR
-    A[0. Доступ<br/>к GitHub] --> B[1. Запустить демо<br/>5–15 мин] --> C[2. Войти] --> D[3. Где что находится] --> E[4. Шесть заданий<br/>и форма]
+    A[0. Доступ<br/>к GitHub] --> B[1. Запустить демо<br/>5–15 мин] --> C[2. Войти] --> D[3. Где что находится] --> E[4. Задания<br/>в форме]
 ```
 
 ## 0. Доступ
@@ -106,22 +109,83 @@ flowchart LR
 
 ## 4. Задания
 
-Задания и ответы — в форме: **[Тест Query Optimizer: отчёт](https://docs.google.com/forms/d/e/1FAIpQLSdZfHZ5pdsLtkMYSIiubn1yLA6Yi_H6gjFH5zGmB6OpHqPY_A/viewform)**.
+Задания ниже, ответы — в форме: **[Тест Query Optimizer: отчёт](https://docs.google.com/forms/d/e/1FAIpQLSdZfHZ5pdsLtkMYSIiubn1yLA6Yi_H6gjFH5zGmB6OpHqPY_A/viewform)**.
 
 | Правило | |
 |---|---|
-| Порядок | задания по порядку, 1 → 6 |
+| Порядок | задания по порядку, 1 → 7 |
 | Вслух | говорите, что ищете и чего ожидаете |
 | Застряли больше 2 минут | попросите подсказку |
 | После задания | ответьте на его вопросы в форме |
 | Второй раз | номер участника `P1-повтор` |
 
+Всё делается в Query Optimizer (http://localhost:8088, проект `petclinic`) и в PetClinic (http://localhost:8080).
+
+### Задание 1. Проверить подключение
+Убедитесь, что PetClinic подключён к Query Optimizer. Найдите настройки, которые нужно передать приложению для
+подключения.
+
+### Задание 2. Найти медленный код
+Пользователи жалуются, что поиск владельцев (**Find Owners** в PetClinic) работает медленно. Найдите в Query
+Optimizer код, который больше всего нагружает базу данных.
+
+### Задание 3. Запустить проверку
+Проверьте, помогает ли загрузка визитов пакетами. Используйте 20 запусков.
+
+### Задание 4. Понять результат
+Помогает ли изменение? Насколько можно доверять результату? Ответьте для своей проверки из задания 3, потом для
+проверки «индекс на visits.visit_date».
+
+### Задание 5. Принять решение
+Вы техлид. Примите решение по двум проверенным предложениям: индекс на owners.telephone и индекс на
+visits.visit_date.
+
+### Задание 6. Посмотреть остальное
+Откройте в PetClinic страницы **Find Owners**, **Veterinarians** и **Reports**. Платформа уже нашла их проблемы при
+запуске демо: найдите их в Query Optimizer. Что бы вы исправили первым и почему?
+
+### Задание 7. Исправить код и убедиться
+Возьмите исправление, которое вы приняли в задании 5, и внесите его в код PetClinic: сами или через Claude Code.
+Потом убедитесь в Query Optimizer, что стало быстрее.
+
+1. На странице проблемы нажмите **Add to plan**, пока код ещё не изменён, и откройте **Fix plan**.
+2. Внесите изменение (таблица ниже). Текст для Claude Code — на шаге **Change the code**.
+3. Нажмите **Code is changed**.
+4. Откройте страницу PetClinic с этой проблемой **не меньше 5 раз**, потом смотрите **Fix plan**.
+
+| Что меняете | Куда | Применить |
+|---|---|---|
+| Индекс, SQL | новый файл `demo/migrations/V8__что_меняете.sql` в папке `petclinic-qopt-demo` | `docker compose up -d petclinic-migrate` |
+| Java-код | файлы в `src/main/java` | `docker compose up -d --build petclinic` |
+
+![Шаг Change the code](img/guide-5-change-code.png)
+
+| № | Что |
+|---|---|
+| 1 | Шаг плана: **Change code** |
+| 2 | Как менять: Pull request, Claude Code или By hand |
+| 3 | Скопировать текст для Claude Code |
+| 4 | **Code is changed**: код изменён, дальше платформа проверит сама |
+
 ## 5. Если что-то не так
 
 | Проблема | Что сделать |
 |---|---|
-| `port is already allocated` | `PETCLINIC_PORT=9080 QOPT_PORT=9088 KEYCLOAK_PORT=9180 PETCLINIC_DB_PORT=5434 docker compose up -d` |
+| `port is already allocated` | Порт занят другой программой. Задайте свободный порт в файле `.env` в папке демо и снова `docker compose up -d`, см. таблицу ниже |
 | Сервис падает или перезапускается | дайте Docker больше памяти (Docker Desktop → Settings → Resources) |
 | Список проблем пуст | `docker compose up -d` ещё раз |
 | Демо уже запускали раньше | `docker compose down -v`, `git pull`, `docker compose up -d --build` |
 | После теста | `docker compose down -v` удалит всё |
+
+**Занят порт.** Добавьте строку в файл `.env` в папке `petclinic-qopt-demo`, например
+`echo PETCLINIC_PORT=9080 >> .env`, и снова `docker compose up -d`:
+
+| Порт | Что | Строка в `.env` | Потом открывать |
+|---|---|---|---|
+| 8080 | PetClinic | `PETCLINIC_PORT=9080` | http://localhost:9080 |
+| 8088 | Query Optimizer | `QOPT_PORT=9088` | http://localhost:9088 |
+| 8180 | вход (Keycloak) | `KEYCLOAK_PORT=9180` | - |
+| 5433 | база PetClinic | `PETCLINIC_DB_PORT=5434` | - |
+
+Если меняете `QOPT_PORT` или `KEYCLOAK_PORT` после первого запуска: сначала `docker compose down -v`, иначе вход не
+сработает.
