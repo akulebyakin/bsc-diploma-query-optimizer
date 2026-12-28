@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.util.List;
 
+import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
 import io.github.akulebyakin.qopt.worker.testsupport.AbstractWorkerIT;
 
 import org.junit.jupiter.api.Test;
@@ -117,6 +118,45 @@ class CatalogChecksIT extends AbstractWorkerIT {
         });
         assertThat(readModelAsOwner().problems(projectId, null, "OPEN_SESSION_IN_VIEW", null)).isEmpty();
         assertThat(readModelAsOwner().latestMappings(projectId + 1000)).isEmpty();
+    }
+
+    /** ADR 0105: neither batch fetching nor JOIN FETCH reaches over the end of a transaction. */
+    @Test
+    void rowsReadInTransactionsOfTheirOwnAreReadBeforeTheLoop() {
+        long projectId = fixtures.project("petclinic");
+        fixtures.batch(projectId, SpikeBatches.inOwnTransactions(
+                SpikeBatches.petsById(SpikeBatches.start(), "req-pets", 12)));
+        service.analyze(projectId).orElseThrow();
+
+        assertThat(readModelAsOwner().recommendations(projectId, null, Recommendation.N_PLUS_ONE_FIX, null))
+                .singleElement().satisfies(r -> {
+                    assertThat(r.summary()).contains("each time in its own transaction");
+                    assertThat(r.ormChanges()).extracting(OrmChange::type)
+                            .containsExactly(OrmChange.FIND_ALL_BY_ID);
+                });
+    }
+
+    /** ADR 0105: Hibernate loads the side of a one-to-one that has no key one by one, whatever @BatchSize says. */
+    @Test
+    void aOneToOneOfTheMappingReportIsNotBatched() {
+        long projectId = storeSpike();
+        adminJdbc.update("INSERT INTO mapping_report (project_id, received_at, sent_at, app_name, collector_version,"
+                + " entity_count, report) VALUES (?, now(), now(), 'petclinic', '0.13.0', 0, ?::jsonb)", projectId, """
+                {"protocolVersion":1,"appName":"petclinic","collectorVersion":"0.13.0","sentAtEpochMillis":0,
+                 "ormVersion":null,"openInView":false,"settings":{},
+                 "entities":[{"name":"Pet","className":"o.Pet","table":"pets","idGeneration":"IDENTITY",
+                              "sequence":null,"allocationSize":0,"batchSize":0}],
+                 "associations":[{"entity":"Pet","attribute":"visit","kind":"ONE_TO_ONE","fetch":"EAGER",
+                                  "targetTable":"visits","joinTable":null,"batchSize":0,"mappedBy":"pet",
+                                  "declaredFetch":"LAZY","keyColumn":"pet_id"}]}""");
+        service.analyze(projectId).orElseThrow();
+
+        assertThat(readModelAsOwner().recommendations(projectId, null, Recommendation.N_PLUS_ONE_FIX, null))
+                .anySatisfy(r -> {
+                    assertThat(r.summary()).contains("load Pet.visit in the query that reads Pet");
+                    assertThat(r.ormChanges()).extracting(OrmChange::type)
+                            .containsExactly(OrmChange.JOIN_FETCH, OrmChange.ENTITY_GRAPH);
+                });
     }
 
     /** DEF-66: an older collector reports an application without a name as "unknown", its statements as "application". */

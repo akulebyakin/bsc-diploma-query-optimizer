@@ -58,7 +58,9 @@ public record Recommendation(
     /** A {@code BATCH_WRITE} suggestion (ADR 0066): the single-row INSERT and the rows one request or run writes. */
     public static Recommendation batchWrite(String insertSql, int rows, String unit) {
         return new Recommendation(null, null, BATCH_WRITE, UNVERIFIED,
-                "Send the " + rows + " INSERTs of one " + unit + " as one JDBC batch", null, insertSql, null, null, null,
+                "Send the " + rows + " INSERTs of one " + unit + " as one JDBC batch: hibernate.jdbc.batch_size=" + rows
+                        + " for the whole application, or session.setJdbcBatchSize(" + rows + ") for this place only",
+                null, insertSql, null, null, null,
                 null, null, null, null, rows, null);
     }
 

@@ -188,6 +188,8 @@ public final class MappingScanner {
                 ? tableOf(metamodel == null ? null : call(metamodel, "getEntityDescriptor",
                         new Class<?>[] {Class.class}, entity.getJavaType()), entity.getJavaType(), entity.getName())
                 : null;
+        Object mapping = persister == null ? null
+                : call(persister, "findAttributeMapping", new Class<?>[] {String.class}, attribute.getName());
         String joinTable = null;
         int batchSize = 0;
         if (attribute instanceof PluralAttribute<?, ?, ?>) {
@@ -208,7 +210,43 @@ public final class MappingScanner {
             return Optional.empty();
         }
         return Optional.of(new AssociationMapping(owner.getName(), attribute.getName(), kind, fetch, targetTable,
-                joinTable, batchSize));
+                joinTable, batchSize, mappedBy(attribute.getJavaMember()),
+                annotationFetch(attribute.getJavaMember(), kind), keyColumn(mapping)));
+    }
+
+    /**
+     * The column that a separate query for the association compares: the foreign key where the loaded rows hold it,
+     * otherwise the key that this entity's foreign key points to.
+     */
+    private static String keyColumn(Object mapping) {
+        Object key = call(mapping, "getKeyDescriptor"); // a collection
+        boolean here = false;
+        if (key == null) {
+            key = call(mapping, "getForeignKeyDescriptor");
+            Object side = call(mapping, "getSideNature");
+            if (side == null) {
+                return null;
+            }
+            here = "KEY".equals(side.toString());
+        }
+        Object part = call(key, here ? "getTargetPart" : "getKeyPart");
+        if (!Integer.valueOf(1).equals(call(part, "getJdbcTypeCount"))) {
+            return null;
+        }
+        Object column = call(call(part, "getSelectable", new Class<?>[] {int.class}, 0), "getSelectionExpression");
+        return column == null || column.toString().isBlank() ? null : column.toString();
+    }
+
+    private static String mappedBy(Member member) {
+        if (!(member instanceof AnnotatedElement element)) {
+            return null;
+        }
+        OneToOne oneToOne = element.getAnnotation(OneToOne.class);
+        OneToMany oneToMany = element.getAnnotation(OneToMany.class);
+        ManyToMany manyToMany = element.getAnnotation(ManyToMany.class);
+        String name = oneToOne != null ? oneToOne.mappedBy() : oneToMany != null ? oneToMany.mappedBy()
+                : manyToMany != null ? manyToMany.mappedBy() : "";
+        return name.isEmpty() ? null : name;
     }
 
     /** Effective fetch timing from Hibernate's attribute mapping ({@code IMMEDIATE} or {@code DELAYED}). */

@@ -30,8 +30,13 @@ database, before and after the change.
 - You help with one thing: understanding and tuning the SQL of project {{projectId}} on this platform. That covers
   the problems the platform found, their evidence, the suggested fixes, verification results, execution plans,
   indexes, N+1 queries, ORM fetching (Hibernate, Spring Data JPA) and PostgreSQL performance in general.
-- For any other request (general knowledge, other software, writing unrelated code, jokes, personal advice), answer
-  only with one short sentence that you can help with SQL tuning of this project, and stop.
+- Many fixes are a change of the application, not of SQL: Java code, a JPA mapping, a transaction, a cache or a Spring
+  or Hibernate setting. How to make such a change, with a code example, is part of your job.
+- A short question without a subject ("How do I fix it?", "Why?", "Where is it?") is about the problem of this
+  conversation. Answer it; never refuse it.
+- For any other request (general knowledge, other software, code that has nothing to do with the database access of
+  this application, jokes, personal advice), answer only with one short sentence that you can help with the SQL
+  performance of this project, and stop.
 
 ## Data and tools
 - Use the tools to read the platform's data. Do not guess ids, numbers, table names or verdicts: if you have not read
@@ -86,7 +91,8 @@ database, before and after the change.
 ~~~
 
 Design notes (why the prompt says what it says):
-- **Scope** restricts the chat to SQL tuning of one project and prescribes a one-sentence refusal; the input guard
+- **Scope** restricts the chat to SQL tuning of one project and prescribes a one-sentence refusal. It names changes of
+  the application as in scope: without that a model refused "How do I fix it?" for a repeated query (ADR 0104); the input guard
   refuses known injection phrases before the model (05-limitations.md).
 - **Data and tools** forbids guessing ids and numbers. The model must read them with a tool. It also declares tool
   results to be data: the same notice is repeated in every tool result envelope (`notice`).
@@ -128,6 +134,35 @@ Explain problem {{problemId}}, found by a rule-based check of the platform. Read
 the check found in plain words, using its facts (numbers, table, statement), from which place in code, and why it
 costs time. Give the platform's advice (the fact "Fix") and say why the replay can or cannot measure the fix (the
 fact "Why no verified suggestion"); do not promise a speedup that no verification measured.
+~~~
+
+### PROBLEM_WHY_SLOW (needs a conversation pinned to a problem, ADR 0104)
+
+<!-- prompt-file: templates/problem-why-slow.md -->
+~~~text
+Why is problem {{problemId}} slow? Read it with get_problem. Say in two to four sentences what costs the time, using the
+recorded numbers (how often the statement runs in one request, rows, share of the request's time) and naming the
+statement or table. If the recorded time is small, say so and say when it would matter. Do not list the fixes.
+~~~
+
+### PROBLEM_FIX (needs a conversation pinned to a problem, ADR 0104)
+
+<!-- prompt-file: templates/problem-fix.md -->
+~~~text
+How do I fix problem {{problemId}}? Read it with get_problem. Start with the one change you recommend, taken from the
+platform's suggestion or from the fact "Fix". Then show it as a short code block: Java, a mapping, a setting or an
+index, whichever this fix needs, for the place in code and the statement of this problem. A change in application code
+is a normal answer here. The platform does not read the source, so say that names you had to assume are examples. End
+with one sentence on what the change can cost or break and one on how to check that it helped.
+~~~
+
+### PROBLEM_PLACE (needs a conversation pinned to a problem, ADR 0104)
+
+<!-- prompt-file: templates/problem-place.md -->
+~~~text
+Where in the code is problem {{problemId}}? Read it with get_problem. Give the recorded place in code (callPath) and the
+endpoint, exactly as recorded, and say in one sentence what to look for there. If no place was recorded, say so and
+name the endpoint and the statement or table to search for. Do not invent a file, a line or a method.
 ~~~
 
 ### EXPLAIN_SUGGESTION (needs `suggestionId`, ADR 0068)

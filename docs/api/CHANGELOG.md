@@ -3,6 +3,16 @@
 Versions of `docs/api/openapi.yaml` (`info.version`); the API path stays `/api/v1`. Dates are those of the merge to
 `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); rules: [Versioning](reference/versioning.md).
 
+## 0.19.0 - 2026-12-28
+### Changed
+- `placeInCode` is null and `callPath` empty for `DUPLICATE_INDEX` and `OPEN_SESSION_IN_VIEW` (ADR 0105). No schema
+  change.
+
+## 0.18.0 - 2026-12-28
+### Added
+- Templates `PROBLEM_WHY_SLOW`, `PROBLEM_FIX` and `PROBLEM_PLACE` of `sendMessage`: the ready questions about a problem
+  (ADR 0104). Additive.
+
 ## 0.17.0 - 2026-12-28
 ### Changed
 - `Verification.step` is set while a verification runs and `Verification.run` counts the measured runs of step 3; both

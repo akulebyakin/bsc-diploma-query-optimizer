@@ -273,6 +273,7 @@ CREATE TABLE statement_event (
     success           boolean      NOT NULL,
     rows_read         bigint       CHECK (rows_read >= 0),
     rows_repeated     bigint,
+    transaction_no    integer      CONSTRAINT statement_event_transaction_ck CHECK (transaction_no >= 1),  -- V50, ADR 0105
     CONSTRAINT statement_event_rows_repeated_ck CHECK (
         rows_repeated IS NULL OR (rows_read IS NOT NULL AND rows_repeated BETWEEN 0 AND rows_read)),  -- V40, ADR 0087
     CONSTRAINT statement_event_batch_fk FOREIGN KEY (batch_id, project_id)
@@ -299,6 +300,8 @@ COMMENT ON COLUMN statement_event.rows_read IS
     'Result rows the application read; NULL when the collector did not count them (ADR 0086)';
 COMMENT ON COLUMN statement_event.rows_repeated IS
     'How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087)';
+COMMENT ON COLUMN statement_event.transaction_no IS
+    'Number of the transaction within the request or run; with auto-commit every statement has its own; NULL outside a request or from an older collector (ADR 0105)';
 
 -- =====================================================================================================
 -- Block 5. Analysis and problems (US2.1-US2.4, US5.1)

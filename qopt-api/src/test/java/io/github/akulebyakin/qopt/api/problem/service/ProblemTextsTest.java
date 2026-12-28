@@ -88,6 +88,15 @@ class ProblemTextsTest {
         assertThat(ProblemTexts.placeInCode(null, "showOwner")).isNull();
     }
 
+    /** DEF-82: the statement of these problems is only an example. */
+    @Test
+    void aProblemOfTheSchemaOrOfASettingHasNoPlaceInCode() {
+        assertThat(ProblemTexts.placeInCode(ProblemType.DUPLICATE_INDEX, "OwnerController", "showOwner")).isNull();
+        assertThat(ProblemTexts.placeInCode(ProblemType.OPEN_SESSION_IN_VIEW, "OwnerController", "showOwner")).isNull();
+        assertThat(ProblemTexts.placeInCode(ProblemType.HELD_CONNECTION, "OwnerController", "showOwner"))
+                .isEqualTo("OwnerController.showOwner()");
+    }
+
     @Test
     void readQueriesAreSelectOrWith() {
         assertThat(ProblemTexts.isReadQuery("  SELECT 1")).isTrue();

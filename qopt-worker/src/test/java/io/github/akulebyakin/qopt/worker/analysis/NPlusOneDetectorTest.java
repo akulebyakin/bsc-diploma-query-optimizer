@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.worker.analysis;
 
+import java.util.ArrayList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -230,5 +231,23 @@ class NPlusOneDetectorTest {
         // small: 3 of 103; large: 300 of 301
         assertThat(NPlusOneDetector.detect(rows.list(), 3)).extracting(NPlusOneFinding::endpoint)
                 .containsExactly("GET /large", "GET /small");
+    }
+
+    private static StatementRow row(int id, String sql, Integer transaction) {
+        return new StatementRow(id, "r", "JOB Mailer.send", 5, sql, StatementFingerprint.of(sql), null, 1, id, null, null,
+                null, transaction);
+    }
+
+    /** ADR 0105: a batch cannot reach over the end of a transaction. */
+    @Test
+    void tellsRepeatsInTransactionsOfTheirOwn() {
+        for (Integer[] transactions : new Integer[][] {{2, 3, 4, 5, 6}, {1, 1, 1, 1, 1}, {null, null, null, null, null}}) {
+            List<StatementRow> request = new ArrayList<>(List.of(row(1, Rows.PETS_SQL, 1)));
+            for (int i = 0; i < transactions.length; i++) {
+                request.add(row(2 + i, Rows.VISITS_SQL, transactions[i]));
+            }
+            assertThat(NPlusOneDetector.detect(request, 5)).singleElement().satisfies(f ->
+                    assertThat(f.ownTransactions()).isEqualTo(Integer.valueOf(2).equals(transactions[0])));
+        }
     }
 }

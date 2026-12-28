@@ -8,8 +8,6 @@ import { ERR } from '@/shared/config/messages';
 export const A = {
   ASK: 'Ask AI',
   TITLE: 'AI assistant',
-  /** Follow-up questions offered in the chat; each sends itself as typed text. */
-  PROMPTS: ['Why is it slow?', 'How do I fix it?', 'Where is it in the code?'],
   PROMPTS_LABEL: 'Ask the AI assistant',
   HINT: 'Ask why a problem is slow, where it is in the code and how to fix it. Answers are generated and not tested: check them before you act.',
   EXPLAIN_TOP: 'Explain the top problem',
@@ -48,6 +46,13 @@ export const TYPE_PROMPTS = [
   { label: 'Explain simply', template: 'EXPLAIN_PROBLEM_TYPE' },
   { label: 'Give an example', template: 'PROBLEM_TYPE_EXAMPLE' },
   { label: 'How do I fix it?', template: 'PROBLEM_TYPE_FIX' },
+] as const;
+
+/** The ready questions about a problem (ADR 0104); each is a prompt template of the server. */
+export const PROBLEM_PROMPTS = [
+  { label: 'Why is it slow?', template: 'PROBLEM_WHY_SLOW' },
+  { label: 'How do I fix it?', template: 'PROBLEM_FIX' },
+  { label: 'Where is it in the code?', template: 'PROBLEM_PLACE' },
 ] as const;
 
 /** What the panel says about a failed call to the assistant. */

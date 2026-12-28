@@ -15,6 +15,8 @@ Add `io.github.akulebyakin.qopt:qopt-temporal` next to a collector starter, in t
 A worker factory without the interceptor gives a warning at the start.
 
 ## Limitations
+- The frames of qopt are taken out of an activity's error, so Temporal stores the same error as without qopt (ADR 0104).
+  Temporal keeps about 4 KB of a stack trace.
 - SQL in workflow code is `OTHER Workflow <type>`.
 - The workflow id is never sent: it often holds a business number.
 - An activity completed from another thread (`doNotCompleteOnReturn`) is measured until its method returns.

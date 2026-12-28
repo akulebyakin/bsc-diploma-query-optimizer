@@ -59,7 +59,8 @@ public class AnalysisRepository {
      */
     public static final String STATEMENTS = """
             (SELECT e.id, e.project_id, e.batch_id, e.request_id, e.started_at, e.duration_ns, e.params,
-                    e.batch_size, e.success, e.rows_read, e.rows_repeated, b.app_name AS service,
+                    e.batch_size, e.success, e.rows_read, e.rows_repeated, e.transaction_no,
+                    b.app_name AS service,
                     t.normalized_sql, f.fingerprint, p.name AS endpoint,
                     l.class_name AS location_class, l.method_name AS location_method, l.line_number AS location_line
              FROM statement_event e
@@ -225,7 +226,7 @@ public class AnalysisRepository {
             streaming.query("""
                     SELECT id, request_id, endpoint, duration_ns, normalized_sql, fingerprint,
                            location_class, location_method, location_line, batch_size, started_at, rows_read,
-                           rows_repeated, service
+                           rows_repeated, service, transaction_no
                     FROM """ + STATEMENTS + """
                      s
                     WHERE project_id = ? AND request_id IS NOT NULL""" + WINDOW + """
@@ -234,7 +235,7 @@ public class AnalysisRepository {
                 StatementRow row = new StatementRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
                         rs.getString(5), rs.getString(6), location(rs, 7), rs.getInt(10),
                         rs.getTimestamp(11).getTime(), rs.getObject(12, Long.class), rs.getObject(13, Long.class),
-                        rs.getString(14));
+                        rs.getString(14), rs.getObject(15, Integer.class));
                 if (!current.isEmpty() && !current.get(0).requestId().equals(row.requestId())) {
                     consumer.accept(List.copyOf(current));
                     current.clear();
@@ -410,7 +411,8 @@ public class AnalysisRepository {
                     INSERT INTO problem (project_id, problem_key, type, status, fingerprint_id, endpoint_id,
                                          code_location_id)
                     VALUES (?, ?, ?, 'OPEN', ?, ?, ?)
-                    ON CONFLICT (project_id, problem_key) DO UPDATE SET code_location_id = EXCLUDED.code_location_id
+                    ON CONFLICT (project_id, problem_key) DO UPDATE SET code_location_id = EXCLUDED.code_location_id,
+                        fingerprint_id = EXCLUDED.fingerprint_id
                     RETURNING id""",
                     Long.class, projectId, problemKey, p.type(), fingerprintId(projectId, p.fingerprint()),
                     p.endpoint() == null ? null : endpointId(projectId, p.endpoint()),

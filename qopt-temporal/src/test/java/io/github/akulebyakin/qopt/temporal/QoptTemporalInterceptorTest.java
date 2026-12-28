@@ -1,6 +1,7 @@
 package io.github.akulebyakin.qopt.temporal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,13 +13,16 @@ import io.temporal.activity.ActivityInterface;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.activity.LocalActivityOptions;
 import io.temporal.client.WorkflowOptions;
+import io.temporal.common.RetryOptions;
 import io.temporal.common.interceptors.ActivityInboundCallsInterceptor;
 import io.temporal.common.interceptors.ActivityInboundCallsInterceptorBase;
 import io.temporal.common.interceptors.WorkerInterceptor;
 import io.temporal.common.interceptors.WorkerInterceptorBase;
 import io.temporal.common.interceptors.WorkflowInboundCallsInterceptor;
 import io.temporal.common.interceptors.WorkflowInboundCallsInterceptorBase;
+import io.temporal.failure.ActivityFailure;
 import io.temporal.spring.boot.TemporalOptionsCustomizer;
+import io.temporal.testing.TestActivityEnvironment;
 import io.temporal.testing.TestEnvironmentOptions;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
@@ -28,6 +32,8 @@ import io.temporal.worker.WorkerOptions;
 import io.temporal.workflow.Workflow;
 import io.temporal.workflow.WorkflowInterface;
 import io.temporal.workflow.WorkflowMethod;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -37,6 +43,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -141,6 +148,67 @@ class QoptTemporalInterceptorTest {
                 .withUserConfiguration(OwnFactory.class)
                 .run(context -> assertThat(output).contains("WorkerFactory 'forgotten'")
                         .doesNotContain("WorkerFactory 'known'"));
+    }
+
+    /** Temporal cuts a stored stack trace, so a frame of qopt would push out one of the application (ADR 0105). */
+    @Test
+    void anErrorOfAnActivityIsStoredAsWithoutQopt() {
+        try (Collector collector = collector()) {
+            WorkerInterceptor qopt = new QoptTemporalInterceptor(new BackgroundRuns(() -> collector));
+            storedError(qopt, collector); // the JVM changes how it calls a method after some calls
+            assertThat(storedError(qopt, collector)).contains("Orders.fail", "Caused by")
+                    .isEqualTo(storedError(new WorkerInterceptorBase(), null));
+        }
+    }
+
+    /** What Temporal stores of an activity that fails, and of the SQL error behind it. */
+    private static String storedError(WorkerInterceptor interceptor, Collector collector) {
+        DataSource database = new DriverManagerDataSource("jdbc:h2:mem:errors;DB_CLOSE_DELAY=-1");
+        FailingOrders orders = new FailingOrders(
+                new JdbcTemplate(collector == null ? database : collector.wrap(database)));
+        TestActivityEnvironment environment = TestActivityEnvironment.newInstance(
+                TestEnvironmentOptions.newBuilder().setWorkerFactoryOptions(WorkerFactoryOptions.newBuilder()
+                        .setWorkerInterceptors(interceptor).build()).build());
+        try {
+            environment.registerActivitiesImplementations(orders);
+            FailingActivities stub = environment.newActivityStub(FailingActivities.class, ActivityOptions.newBuilder()
+                    .setStartToCloseTimeout(Duration.ofSeconds(10))
+                    .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(1).build()).build());
+            for (int i = 0; i < 40; i++) {
+                assertThatThrownBy(stub::fail).isInstanceOf(ActivityFailure.class);
+            }
+        } finally {
+            environment.close();
+        }
+        StringWriter text = new StringWriter();
+        orders.last.printStackTrace(new PrintWriter(text));
+        return text.toString();
+    }
+
+    @ActivityInterface
+    public interface FailingActivities {
+
+        void fail();
+    }
+
+    public static class FailingOrders implements FailingActivities {
+
+        private final JdbcTemplate jdbc;
+        private volatile Throwable last;
+
+        FailingOrders(JdbcTemplate jdbc) {
+            this.jdbc = jdbc;
+        }
+
+        @Override
+        public void fail() {
+            try {
+                jdbc.queryForObject("select missing from orders where id = ?", Integer.class, 1);
+            } catch (RuntimeException e) {
+                last = e;
+                throw e;
+            }
+        }
     }
 
     /** SQL that an interceptor of the application runs on the workflow thread. */

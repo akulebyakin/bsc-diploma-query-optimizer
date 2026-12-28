@@ -94,7 +94,7 @@ from the system test of 2026-12-25 are in the [defect log](../qa/06-defect-log.m
 | DEF-19 nullable id unboxed | Trivial | fixed (PR 258) |
 | DEF-20 stale visual references | Minor (test) | fixed |
 | DEF-21 HIGH CVEs in images | Major (env) | images patched (PR 261), scan green |
-| DEF-22 empty `NVD_API_KEY` | Major (env) | key set, not yet verified |
+| DEF-22 empty `NVD_API_KEY` | Major (env) | key set, findings handled (PR 353, 354), scan green |
 | DEF-24 UX spec shows cancel of a running job | Minor (doc) | open |
 | DEF-25 system test fails on macOS + colima | Minor (env) | open, CI runs it |
 | DEF-26 "1 verification ahead" off by one | Minor | fixed |

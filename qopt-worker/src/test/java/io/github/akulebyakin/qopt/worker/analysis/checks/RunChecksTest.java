@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.worker.analysis.checks;
 
+import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -156,5 +157,51 @@ class RunChecksTest {
                 .hasMessageContaining("held-connection");
         assertThatThrownBy(() -> new CheckProperties(true, 20, 1000, Duration.ofSeconds(1), 0))
                 .hasMessageContaining("repeated-rows");
+    }
+
+    /** One problem per endpoint, wherever the waits begin (ADR 0105). */
+    @Test
+    void waitsAfterDifferentStatementsAreOneProblemOfTheEndpoint() {
+        Trace trace = new Trace();
+        Map<String, ConnectionUse> uses = new HashMap<>();
+        StatementRow.Location mail = new StatementRow.Location("com.example.Mailer", "send", 12);
+        for (int i = 0; i < 5; i++) {
+            if (i < 3) {
+                trace.add("r" + i, "POST /orders", LOAD, 1000, null, null);
+            } else {
+                trace.add("r" + i, "POST /orders", SAVE, mail);
+            }
+            uses.put("r" + i, new ConnectionUse(1510 * MILLIS, 10 * MILLIS, 1500 * MILLIS, 1005));
+        }
+        assertThat(trace.run(new HeldConnectionCheck(uses, Set.of(), false))).singleElement().satisfies(f -> {
+            assertThat(f.subject()).isEqualTo("connection");
+            assertThat(f.fingerprint()).isEqualTo(StatementFingerprint.of(LOAD));
+            assertThat(Trace.fact(f, "affected_requests")).isEqualTo("5");
+            assertThat(Trace.fact(f, "places")).isEqualTo("Service.run:7 (3), Mailer.send:12 (2)");
+        });
+    }
+
+    private static CheckFinding locked(int lockTransaction, boolean inTransaction) {
+        Trace trace = new Trace();
+        Map<String, ConnectionUse> uses = new HashMap<>();
+        for (int i = 0; i < 3; i++) {
+            trace.inTransaction(lockTransaction, "r" + i, JOB,
+                    "select o1_0.id from orders o1_0 where o1_0.id=? for no key update", 1000);
+            trace.inTransaction(2, "r" + i, JOB, LOAD, 1002);
+            uses.put("r" + i, new ConnectionUse(1510 * MILLIS, 10 * MILLIS, 1500 * MILLIS, 1005, inTransaction));
+        }
+        return trace.run(new HeldConnectionCheck(uses, Set.of(), false)).get(0);
+    }
+
+    @Test
+    void aRowLockDuringTheWaitWarnsBeforeMovingTheCall() {
+        CheckFinding held = locked(2, true);
+        assertThat(Trace.fact(held, "row_locks")).isEqualTo("yes, by FOR UPDATE, in 3 of 3 runs");
+        assertThat(Trace.fact(held, "advice")).contains("holds a row lock during the wait")
+                .contains("lock the row again");
+        for (CheckFinding other : List.of(locked(1, true), locked(2, false), held(3, 10))) {
+            assertThat(other.facts()).noneMatch(f -> f.name().equals("row_locks"));
+            assertThat(Trace.fact(other, "advice")).doesNotContain("row lock");
+        }
     }
 }

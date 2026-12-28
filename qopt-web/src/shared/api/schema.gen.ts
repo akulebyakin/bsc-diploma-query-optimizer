@@ -2502,7 +2502,7 @@ export interface components {
             summary: string;
             /** @description "METHOD route" of the requests that ran the statement; null outside a request */
             endpoint: string | null;
-            /** @description Recorded application frame, e.g. OwnerController.processFindForm(); null when none */
+            /** @description Recorded application frame, e.g. OwnerController.processFindForm(); null when none, and for DUPLICATE_INDEX and OPEN_SESSION_IN_VIEW, which no code location causes */
             placeInCode?: string | null;
             /** @description Executions of the statement counted by that run */
             calls: number;
@@ -3742,14 +3742,15 @@ export interface components {
             /** @description The question; 1 to 2000 characters after normalization */
             text?: string;
             /**
-             * @description A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE` and
-             *     `EXPLAIN_CHECK` (the other problem types, ADR 0050) need a conversation pinned to a problem,
+             * @description A prepared question (`docs/ai-assistant/03-prompts.md`). `EXPLAIN_FULL_SCAN`, `EXPLAIN_N_PLUS_ONE`,
+             *     `EXPLAIN_CHECK` (the other problem types, ADR 0050), `PROBLEM_WHY_SLOW`, `PROBLEM_FIX` and `PROBLEM_PLACE`
+             *     (ADR 0104) need a conversation pinned to a problem,
              *     `EXPLAIN_SUGGESTION` (ADR 0068) needs `suggestionId`; `EXPLAIN_PROBLEM_TYPE`, `PROBLEM_TYPE_EXAMPLE` and
              *     `PROBLEM_TYPE_FIX` (ADR 0084) need a conversation about a kind of problem,
              *     `INTERPRET_VERIFICATION` needs `verificationId`
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "PROBLEM_WHY_SLOW" | "PROBLEM_FIX" | "PROBLEM_PLACE" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
             /**
              * Format: int64
              * @description With `EXPLAIN_SUGGESTION`, the suggestion to explain
@@ -3848,7 +3849,7 @@ export interface components {
              * @description Questions only; the template the text was built from
              * @enum {string}
              */
-            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
+            template?: "EXPLAIN_FULL_SCAN" | "EXPLAIN_N_PLUS_ONE" | "EXPLAIN_CHECK" | "PROBLEM_WHY_SLOW" | "PROBLEM_FIX" | "PROBLEM_PLACE" | "EXPLAIN_SUGGESTION" | "EXPLAIN_PROBLEM_TYPE" | "PROBLEM_TYPE_EXAMPLE" | "PROBLEM_TYPE_FIX" | "INTERPRET_VERIFICATION";
         };
         /** @description Where an answer came from */
         AnswerSources: {

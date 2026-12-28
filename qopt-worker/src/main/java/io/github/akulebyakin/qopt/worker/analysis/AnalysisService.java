@@ -17,6 +17,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.protocol.MappingReport;
+import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationMapping;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Session;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Table;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.FingerprintGroup;
@@ -31,6 +32,7 @@ import io.github.akulebyakin.qopt.worker.analysis.checks.DuplicateIndexCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.HeldConnectionCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCauses;
 import io.github.akulebyakin.qopt.worker.analysis.checks.MappingCheck;
+import io.github.akulebyakin.qopt.worker.analysis.checks.Mappings;
 import io.github.akulebyakin.qopt.worker.analysis.checks.Checks;
 import io.github.akulebyakin.qopt.worker.analysis.checks.PlanCheck;
 import io.github.akulebyakin.qopt.worker.analysis.checks.RequestCheck;
@@ -52,8 +54,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class AnalysisService {
 
-    static final int MIN_GENERIC_PLAN_VERSION = 16;
+    static final int MIN_GENERIC_PLAN_VERSION = 12;
     static final String NO_FILTER = "the query reads the whole table: it has no condition on it, so no index can help";
+    static final String ONLY_ALTERNATIVES = "the condition combines columns with OR, which qopt cannot analyze, so it"
+            + " names no index. An index on each of the columns can help";
 
     private static final Logger log = LoggerFactory.getLogger(AnalysisService.class);
 
@@ -129,7 +133,7 @@ public class AnalysisService {
         List<ProblemDraft> traceDrafts = new ArrayList<>();
         for (RequestCheck check : requestChecks) {
             safely(projectId, check, () -> check.findings(endpointTotals)
-                    .forEach(f -> traceDrafts.add(draft(sender(f, services, byService).map(s -> MappingCauses.explain(
+                    .forEach(f -> traceDrafts.add(draft(sender(f.fingerprint(), f.endpoint(), services, byService).map(s -> MappingCauses.explain(
                             f, s.report(), byService.get(s.name()))).orElse(f)))));
         }
         for (ServiceMapping service : services) {
@@ -140,13 +144,15 @@ public class AnalysisService {
             }
         }
 
+        Function<NPlusOneFinding, Optional<AssociationMapping>> oneToOne = f -> sender(f.fingerprint(), f.endpoint(),
+                services, byService).flatMap(s -> Mappings.inverseOneToOne(s.report(), f.sql()));
         FullScanResult fullScan;
         List<ProblemDraft> drafts = new ArrayList<>();
         AnalysisDatabase database = copies.forProject(projectId);
         Long snapshotId = null;
         if (!database.configured()) {
             fullScan = FullScanResult.skipped(database.unavailableReason());
-            nPlusOne.forEach(f -> drafts.add(nPlusOneDraft(f, null)));
+            nPlusOne.forEach(f -> drafts.add(nPlusOneDraft(f, null, oneToOne.apply(f))));
             drafts.addAll(traceDrafts);
         } else {
             try (Session session = database.open()) {
@@ -154,12 +160,12 @@ public class AnalysisService {
                 int version = session.serverMajorVersion();
                 if (version < MIN_GENERIC_PLAN_VERSION) {
                     fullScan = FullScanResult.skipped("analysis database is PostgreSQL " + version
-                            + "; EXPLAIN (GENERIC_PLAN) needs " + MIN_GENERIC_PLAN_VERSION + " or later");
+                            + "; the plan checks need " + MIN_GENERIC_PLAN_VERSION + " or later");
                 } else {
                     fullScan = detectFullScans(projectId, window, session, groups, endpointTotals, started);
                 }
                 for (NPlusOneFinding f : nPlusOne) {
-                    drafts.add(nPlusOneDraft(f, session));
+                    drafts.add(nPlusOneDraft(f, session, oneToOne.apply(f)));
                 }
                 drafts.addAll(traceDrafts);
                 for (CatalogCheck check : Checks.catalogChecks(checks)) {
@@ -172,7 +178,7 @@ public class AnalysisService {
                 fullScan = FullScanResult.skipped("analysis database failed: " + e.getMessage());
                 snapshotId = null;
                 drafts.clear();
-                nPlusOne.forEach(f -> drafts.add(nPlusOneDraft(f, null)));
+                nPlusOne.forEach(f -> drafts.add(nPlusOneDraft(f, null, oneToOne.apply(f))));
                 drafts.addAll(traceDrafts);
             }
             drafts.addAll(fullScan.drafts());
@@ -201,12 +207,12 @@ public class AnalysisService {
     private record ServiceMapping(String name, MappingReport report, List<MappingCheck> checks) {
     }
 
-    /** The service that spent the most time in the statement of a finding, if it sent a mapping report. */
-    private static Optional<ServiceMapping> sender(CheckFinding finding, List<ServiceMapping> services,
+    /** The service that spent the most time in a statement of an endpoint, if it sent a mapping report. */
+    private static Optional<ServiceMapping> sender(String fingerprint, String endpoint, List<ServiceMapping> services,
                                                    Map<String, List<FingerprintGroup>> byService) {
         return byService.entrySet().stream()
-                .flatMap(e -> e.getValue().stream().filter(g -> g.fingerprint().equals(finding.fingerprint())
-                        && Objects.equals(g.endpoint(), finding.endpoint()))
+                .flatMap(e -> e.getValue().stream().filter(g -> g.fingerprint().equals(fingerprint)
+                        && Objects.equals(g.endpoint(), endpoint))
                         .map(g -> Map.entry(e.getKey(), g.durationNanos())))
                 .max(Map.Entry.comparingByValue())
                 .flatMap(e -> services.stream().filter(s -> s.name().equals(e.getKey())).findFirst());
@@ -301,9 +307,15 @@ public class AnalysisService {
                 if (advice.candidate().isEmpty() && scan.join() != null) {
                     IndexAdvisor.Advice joined = IndexAdvisor.adviseJoin(t, scan.join(), session.columns(t.oid()),
                             session.indexes(t.oid()));
-                    if (joined.candidate().isPresent() || predicates.isEmpty()) {
+                    // without a candidate the join explains the scan only if nothing else filters the table
+                    if (joined.candidate().isPresent() || scan.filter() == null || (predicates.isEmpty()
+                            && !FilterPredicates.joinColumns(scan.filter(), scan.alias()).isEmpty())) {
                         advice = joined;
                     }
+                }
+                if (advice.candidate().isEmpty() && predicates.isEmpty()
+                        && FilterPredicates.hasAlternatives(scan.filter())) {
+                    advice = new IndexAdvisor.Advice(Optional.empty(), ONLY_ALTERNATIVES);
                 }
                 for (FingerprintGroup g : entry.getValue()) {
                     drafts.add(fullScanDraft(g, t, scan, advice, endpointTotals));
@@ -387,28 +399,30 @@ public class AnalysisService {
         return new ProblemDraft(problem, recommendations);
     }
 
-    /** US3.2; {@code session} null when no analysis database is available. */
-    private ProblemDraft nPlusOneDraft(NPlusOneFinding found, Session session) {
+    /**
+     * US3.2; {@code session} null when no analysis database is available, {@code oneToOne} the association that the
+     * repeated statement loads if it is one that Hibernate cannot batch (ADR 0105).
+     */
+    private ProblemDraft nPlusOneDraft(NPlusOneFinding found, Session session, Optional<AssociationMapping> oneToOne) {
         Optional<NPlusOneAdvisor.Fix> withoutCatalog = NPlusOneAdvisor.advise(found, Optional.empty());
         Optional<Table> child = session == null ? Optional.empty()
                 : withoutCatalog.flatMap(fix -> session.table(null, fix.childTable()));
         Optional<String> referenced = child.flatMap(t -> session.referencedTable(t.oid(),
                 withoutCatalog.orElseThrow().fkColumn()));
-        boolean byId = withoutCatalog.isPresent() && referenced.isEmpty()
+        boolean byId = withoutCatalog.isPresent() && referenced.isEmpty() && oneToOne.isEmpty()
                 && loadedById(withoutCatalog.get(), child.orElse(null), session);
-        NPlusOneFinding f = byId ? found.withoutParent() : referenced.map(found::withParentOn).orElse(found);
+        NPlusOneFinding f = byId || found.ownTransactions() ? found.withoutParent() : referenced.map(found::withParentOn).orElse(found);
         Problem problem = new Problem(null, Problem.N_PLUS_ONE, Problem.OPEN, f.endpoint(), f.fingerprint(), f.sql(),
                 f.calls(), f.durationNanos(), f.shareOfEndpointTime(), f.location(),
                 new Problem.NPlusOne(f.parentSql(), f.repeatMax(), f.repeatMedian(), f.affectedRequests()), null);
         if (withoutCatalog.isEmpty()) {
             return new ProblemDraft(problem, List.of());
         }
-        NPlusOneAdvisor.Fix fix = byId ? NPlusOneAdvisor.adviseById(f).orElseThrow() : withoutCatalog.get();
+        NPlusOneAdvisor.Fix fix = byId ? NPlusOneAdvisor.adviseById(f).orElseThrow()
+                : oneToOne.isPresent() ? NPlusOneAdvisor.adviseOneToOne(f, referenced, oneToOne.get()).orElseThrow()
+                : NPlusOneAdvisor.advise(f, referenced).orElseThrow();
         String supportingIndex = null;
         if (child.isPresent()) {
-            if (referenced.isPresent()) {
-                fix = NPlusOneAdvisor.advise(f, referenced).orElse(fix);
-            }
             supportingIndex = IndexAdvisor.advise(child.get(),
                             List.of(new Predicate(fix.fkColumn(), Kind.EQUALITY, 1)),
                             session.columns(child.get().oid()), new IndexAdvisor.LikeShapes(Map.of()),

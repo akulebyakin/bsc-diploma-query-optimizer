@@ -2652,8 +2652,55 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: score today's session after Andrei describes its course.
 - Open questions: none.
 
+## 2026-12-28 - coding role (assistant refused "How do I fix it?")
+- Done: the three offered questions about a problem are prompt templates, and the scope of the system prompt includes
+  changes in application code. ADR 0104, API 0.18.0. Not tried with a real model yet.
+- Files: `qopt-api` (assistant prompts), `qopt-web/src/features/ask-assistant`, `docs/ai-assistant`, `docs/api`.
+- Next: ask the three questions for each problem type in production after the deployment.
+
 ## 2026-12-28 - UX research role (tester guide: pull request from the site)
 - Done: optional task 8 in the tester guide: a pull request from the Fix plan on the site (project `petclinic-live`).
 - Files: `docs/ux/usability/tester-guide.md`, `docs/ux/usability/img/guide-6-pull-request.png`.
 - Next: redo the Fix plan screenshots after its redesign.
 - Open questions: none.
+
+## 2026-12-28 - coding role (code in code blocks)
+- Done: SQL, plans and fixes that stood as plain monospace text are in a block with "Copy": problem card, Plans tab,
+  Live, Versions, Problem types, Fix plan (principle 4 of the UX specification). Endpoints, file names and places in
+  code inside a line stay as text.
+- Files: `qopt-web` (`shared/ui/CodeLine` and the pages above).
+- Next: lighter problem page, mockup first.
+- Open questions: none.
+
+## 2026-12-28 - review role (issues on GitHub)
+- Done: 13 outdated issues closed (#4, #5, #7, #10-#12, #14, #17, #18, #24, #25, #27, #199), #64 and #214 brought up to
+  date, issues for DEF-24 (#478) and DEF-25 (#479); DEF-21 and DEF-22 closed in the defect log, US6.1 marked as built.
+- Files: `docs/testing/qa`, `docs/testing/report/technical-report.md`, `docs/ux/ux-specification.md`.
+- Next: fix DEF-24 in the UX specification.
+- Open questions: #1, #2 and #26 (done or dropped?).
+
+## 2026-12-28 - operations role (PetClinic deploys itself)
+- Done: a merge into `main` of `petclinic-qopt-demo` deploys PetClinic on the server (1 min 27 s, measured); only the
+  owner may merge there; testers have their own branch `usability-test`.
+- Files: `docs/backend/deployment.md` 11.9.
+- Next: a key for the service and the build before that repository becomes private.
+- Open questions: none.
+
+## 2026-12-28 - testing and backend role (system test: advice that did not work)
+- Done: 16 defects of a manual system test (DEF-67 to DEF-82, #482-#496, #498) fixed, ADR 0105: transactions of a
+  request are collected (V50), plans for PostgreSQL 12 to 15, advice for one-to-one, implicit casts, rare values, locks
+  and separate transactions, one held connection problem per endpoint, errors of Temporal activities unchanged. API 0.19.0.
+- Files: `qopt-collector-core`, `qopt-temporal`, `qopt-worker`, `qopt-api`, `docs/checks`, `docs/testing/qa`.
+- Next: repeat Experiment 1, since checks and advice changed; #497 (fast calls inside a transaction).
+- Open questions: none.
+
+## 2026-12-28 - review role (e-mail addresses removed)
+- Done: the experts' addresses removed from two transcriptions and one PDF (added on 2026-10-29 by an agent in PR #23) and
+  from issue #24; all files, PDFs, pictures, issues and pull requests searched for others; the rule in `AGENTS.md` is explicit.
+- Files: `docs/university`, `AGENTS.md`.
+- Open questions: none.
+
+## 2026-12-28 - usability agent
+- Done: tester guide task 7 after the second session: Accept does not add to the plan; press "Code is changed" only after the change is applied; restart PetClinic; where to find the page to open (endpoint in the problem title).
+- Files: docs/ux/usability/tester-guide.md.
+- Next: next participant session on usability-test with platform eab7077.

@@ -59,11 +59,11 @@ for module in "${selected[@]}"; do
   image="${PREFIX}${module}:${tag}"
   echo ">>> building ${image}"
   if [[ "$module" == qopt-web ]]; then
-    docker build "${EXTRA[@]}" --build-arg REVISION="$revision" -t "$image" qopt-web
+    docker build ${EXTRA[@]+"${EXTRA[@]}"} --build-arg REVISION="$revision" -t "$image" qopt-web
   else
     target=service
     if [[ "$module" == qopt-migrate ]]; then target=job; fi
-    docker build "${EXTRA[@]}" "${JAVA_EXTRA[@]}" -f docker/java-service.Dockerfile --target "$target" \
+    docker build ${EXTRA[@]+"${EXTRA[@]}"} ${JAVA_EXTRA[@]+"${JAVA_EXTRA[@]}"} -f docker/java-service.Dockerfile --target "$target" \
       --build-arg MODULE="$module" --build-arg REVISION="$revision" -t "$image" .
   fi
   built+=("${module} ${image}")

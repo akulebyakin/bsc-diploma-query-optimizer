@@ -145,4 +145,15 @@ class SqlNormalizerTest {
         assertThat(n(null)).isNull();
         assertThat(n("")).isEmpty();
     }
+
+    /** Hibernate writes them for an empty IN list; masked, they look like a condition that can match rows (ADR 0105). */
+    @Test
+    void keepsAConditionOfTwoConstants() {
+        for (String sql : new String[] {"select o.id from owners o where (1=0)", "select 1 from t where 1 = 1 and a=?",
+                "select o.id from owners o where o.city=? and (1=0) order by o.id"}) {
+            assertThat(SqlNormalizer.normalize(sql)).as(sql).endsWith(sql.substring(sql.indexOf("where")));
+        }
+        assertThat(SqlNormalizer.normalize("select id from t where a+1=0 and 1=0+b and 1=05 and 11=0"))
+                .isEqualTo("select id from t where a+?=? and ?=?+b and ?=? and ?=?");
+    }
 }

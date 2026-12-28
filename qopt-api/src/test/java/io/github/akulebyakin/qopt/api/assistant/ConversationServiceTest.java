@@ -503,6 +503,26 @@ class ConversationServiceTest {
     }
 
     @Test
+    void theReadyQuestionsAboutAProblemNameItAndCountFixesInCodeAsInScope() {
+        ConversationService service = service();
+        String pinned = service.create(PROJECT, 7L, null).id();
+        String unpinned = service.create(PROJECT, null, null).id();
+
+        for (PromptLibrary.Template template : List.of(PromptLibrary.Template.PROBLEM_WHY_SLOW,
+                PromptLibrary.Template.PROBLEM_FIX, PromptLibrary.Template.PROBLEM_PLACE)) {
+            SendCommand command = new SendCommand(null, template, null, null, null);
+            AssistantViews.Exchange exchange = service.send(pinned, command);
+            assertThat(exchange.question().template()).isEqualTo(template.name());
+            assertThat(exchange.question().text()).contains("problem 7").contains("get_problem").doesNotContain("{{");
+            assertThatThrownBy(() -> service.send(unpinned, command)).isInstanceOfSatisfying(ApiException.class,
+                    e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+        }
+        assertThat(primary.requests().getFirst().getFirst().content())
+                .contains("Many fixes are a change of the application, not of SQL")
+                .contains("(\"How do I fix it?\", \"Why?\", \"Where is it?\") is about the problem");
+    }
+
+    @Test
     void theQuestionsAboutAKindOfProblemNeedSuchAConversation() {
         ConversationService service = service();
         String id = service.create(PROJECT, 7L, null).id();

@@ -27,6 +27,10 @@ public class PromptLibrary {
         EXPLAIN_FULL_SCAN("assistant/templates/explain-full-scan.md"),
         EXPLAIN_N_PLUS_ONE("assistant/templates/explain-n-plus-one.md"),
         EXPLAIN_CHECK("assistant/templates/explain-check.md"),
+        /** The three questions offered in a conversation about a problem (ADR 0104). */
+        PROBLEM_WHY_SLOW("assistant/templates/problem-why-slow.md"),
+        PROBLEM_FIX("assistant/templates/problem-fix.md"),
+        PROBLEM_PLACE("assistant/templates/problem-place.md"),
         EXPLAIN_SUGGESTION("assistant/templates/explain-suggestion.md"),
         /** Three ready questions about a kind of problem, without a found problem (ADR 0084). */
         EXPLAIN_PROBLEM_TYPE("assistant/templates/explain-problem-type.md"),

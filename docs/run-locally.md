@@ -148,8 +148,9 @@ networks:
 | `QOPT_LOCAL_PROJECT_KEY` | random, written by `up` | key in `QOPT_TOKEN` |
 | `QOPT_LOCAL_AGENT_KEY` | random, written by `mcp` | MCP key of the user "Local agent" (Developer), read and verify, 90 days |
 | `QOPT_COLLECT_NETWORK` | `qopt-collect` | network name |
-| `QOPT_ANALYSIS_JDBC_URL`, `_USERNAME`, `_PASSWORD` | empty | e.g. `jdbc:postgresql://test-db:5432/app`: plans on the test DB (keep it up until `analyse` ends); empty = a registered database copy; with neither, only N+1 and other checks without plans run |
+| `QOPT_ANALYSIS_JDBC_URL`, `_USERNAME`, `_PASSWORD` | empty | e.g. `jdbc:postgresql://test-db:5432/app`: plans on the test DB, PostgreSQL 12 or later (keep it up until `analyse` ends); empty = a registered database copy; with neither, only N+1 and other checks without plans run |
 | `QOPT_ANALYSIS_MIN_INTERVAL` | `30s` | pause between automatic analyses |
+| `QOPT_ANALYSIS_CHECKS_HELD_CONNECTION` | `1s` | a connection kept this long with little SQL is a problem; test doubles answer fast, so set e.g. `200ms` (at least `100ms`) or give them a delay |
 
 What crosses the machine boundary:
 

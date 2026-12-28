@@ -66,20 +66,20 @@ All modules above the 80 % gate (starters lowest, 80.6 %). The added tests check
 ## 5. Defects and leakage
 | | Cycles 0-2 (2026-12-03) | With the system tests (2026-12-28) |
 |---|---|---|
-| Defects | 26 | 66 |
-| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 57 / 4 / 4 / 1 |
-| Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 25 / 37 / 3 |
-| Closed / open | 22 / 4 | 62 / 4 (DEF-21, DEF-22 environment; DEF-24 documentation; DEF-25 test host) |
-| Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 0.88 (64.8 KLOC) |
-| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 87.7 % (50 of 57) |
+| Defects | 26 | 82 |
+| Product / test / environment / documentation | 17 / 4 / 4 / 1 | 73 / 4 / 4 / 1 |
+| Critical / Major / Minor / Trivial | 1 / 9 / 15 / 1 | 1 / 34 / 44 / 3 |
+| Closed / open | 22 / 4 | 80 / 2 (DEF-24 documentation; DEF-25 test host) |
+| Product defects per 1,000 lines | 0.55 (30.8 KLOC) | 1.07 (68.2 KLOC) |
+| Leakage past the pre-merge suite | 58.8 % (10 of 17) | 90.4 % (66 of 73) |
 
-38 of the 40 new defects come from two manual tests, of 2026-12-25 and 2026-12-27, two from repeating Experiment 1.
+54 of the 56 new defects come from three manual tests, of 2026-12-25, 2026-12-27 and 2026-12-28, two from repeating Experiment 1.
 
 | Metric | Value |
 |---|---|
-| Found after the pre-merge suite | DEF-01-07 and DEF-27-64 by system tests, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough, DEF-65, DEF-66 by Experiment 1 |
+| Found after the pre-merge suite | DEF-01-07, DEF-27-64 and DEF-67-82 by system tests, DEF-18, DEF-19 by Sonar on `main`, DEF-26 by the walkthrough, DEF-65, DEF-66 by Experiment 1 |
 | Retest of E2E-1..7 | 7 of 7 passed (Newman, UI retest, automated tests) |
-| Closed | 93.9 % |
+| Closed | 97.6 % |
 
 ![Defects](metrics/defects.svg)
 

@@ -2,6 +2,7 @@ package io.github.akulebyakin.qopt.worker.analysis;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -9,6 +10,7 @@ import java.util.regex.Pattern;
 
 import io.github.akulebyakin.qopt.commons.reference.EndpointKind;
 import io.github.akulebyakin.qopt.commons.suggestion.OrmChange;
+import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationMapping;
 
 /**
  * US3.2: an ORM-level fix for an N+1 finding, derived from the SQL text. The child table and foreign key column come
@@ -69,7 +71,18 @@ public final class NPlusOneAdvisor {
      *         {@code ORDER BY} without row limits follows
      */
     public static Optional<Fix> advise(NPlusOneFinding finding, Optional<String> referencedTable) {
-        return advise(finding, referencedTable, false);
+        return advise(finding, referencedTable, false, null);
+    }
+
+    /**
+     * The fix for the side of a one-to-one association without the foreign key (ADR 0105). Hibernate loads it one by
+     * one whatever the batch size is, so the query of its owner has to load it.
+     *
+     * @param inverse the association that the repeated statement loads
+     */
+    public static Optional<Fix> adviseOneToOne(NPlusOneFinding finding, Optional<String> referencedTable,
+                                               AssociationMapping inverse) {
+        return advise(finding, referencedTable, false, inverse);
     }
 
     /**
@@ -77,10 +90,11 @@ public final class NPlusOneAdvisor {
      * query for all ids. There is no parent and no association, so batch fetching and {@code JOIN FETCH} do not apply.
      */
     public static Optional<Fix> adviseById(NPlusOneFinding finding) {
-        return advise(finding, Optional.empty(), true);
+        return advise(finding, Optional.empty(), true, null);
     }
 
-    private static Optional<Fix> advise(NPlusOneFinding finding, Optional<String> referencedTable, boolean byId) {
+    private static Optional<Fix> advise(NPlusOneFinding finding, Optional<String> referencedTable, boolean byId,
+                                        AssociationMapping inverse) {
         Optional<TableRef> child = firstTable(finding.sql());
         if (child.isEmpty()) {
             return Optional.empty();
@@ -143,7 +157,20 @@ public final class NPlusOneAdvisor {
                     afterSql, afterNote, finding.parentSql(),
                     List.of(new OrmChange(OrmChange.GROUP_BY_QUERY, association, snippet)),
                     "N+1 on " + association + ": up to " + finding.repeatMax() + " aggregate queries per " + unit + " at "
-                            + location + "; read all values with one query and GROUP BY " + column));
+                            + location + "; read all values with one query and GROUP BY " + column
+                            + (finding.ownTransactions() ? ", before the loop" : "")));
+        }
+        if (finding.ownTransactions()) {
+            // neither @BatchSize nor JOIN FETCH reaches over the end of a transaction (ADR 0105)
+            String key = childTable + "." + fkColumn;
+            return Optional.of(new Fix(childTable, fkColumn, null, key, null, finding.sql(), afterSql, afterNote, null,
+                    List.of(new OrmChange(OrmChange.FIND_ALL_BY_ID, key,
+                            byId ? "findAllById(ids)" : "where " + fkColumn + " in (:ids)")),
+                    childTable + " is read by " + fkColumn + " up to " + finding.repeatMax() + " times per " + unit
+                            + " at " + location + ", each time in its own transaction. This can be on purpose, so that"
+                            + " one error does not stop the rest; then change nothing. Otherwise read the rows once"
+                            + " before the loop with one query for all ids. @BatchSize and JOIN FETCH cannot help"
+                            + " here"));
         }
         if (byId) {
             String key = childTable + "." + fkColumn;
@@ -152,6 +179,23 @@ public final class NPlusOneAdvisor {
                     childTable + " is loaded by id up to " + finding.repeatMax() + " times per " + unit + " at "
                             + location + "; load all ids with one query: findAllById(ids), or where " + fkColumn
                             + " in (:ids)"));
+        }
+        if (inverse != null) {
+            String owner = inverse.entity().substring(Math.max(inverse.entity().lastIndexOf('.'),
+                    inverse.entity().lastIndexOf('$')) + 1);
+            String attribute = inverse.attribute();
+            return Optional.of(new Fix(childTable, fkColumn, parentTable, association, null, finding.sql(), afterSql,
+                    afterNote, finding.parentSql(), List.of(
+                            new OrmChange(OrmChange.JOIN_FETCH, association, "left join fetch "
+                                    + owner.substring(0, 1).toLowerCase(Locale.ROOT) + owner.substring(1) + "."
+                                    + attribute),
+                            new OrmChange(OrmChange.ENTITY_GRAPH, association,
+                                    "@EntityGraph(attributePaths = \"" + attribute + "\")")),
+                    "N+1 on " + association + ": up to " + finding.repeatMax() + " statements per " + unit + " at "
+                            + location + "; load " + owner + "." + attribute + " in the query that reads " + owner
+                            + ", by JOIN FETCH or @EntityGraph. The foreign key of this one-to-one is in " + childTable
+                            + ", so Hibernate loads it one by one: @BatchSize and hibernate.default_batch_fetch_size"
+                            + " have no effect"));
         }
         String parent = parentTable == null ? "(parent)" : parentTable;
         List<OrmChange> changes = new ArrayList<>();

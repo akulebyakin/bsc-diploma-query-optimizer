@@ -169,4 +169,42 @@ class HeldConnectionsTest {
         assertThat(statements).extracting(s -> s.path("rowsRepeated").asLong(-1)).as("requests are not compared")
                 .containsExactly(-1L, 3L, -1L, -1L);
     }
+
+    /** ADR 0105: a statement alone with auto-commit, all statements up to the commit without it. */
+    @Test
+    void numbersTheTransactionsOfARequest() {
+        HeldConnections held = new HeldConnections();
+        assertThat(held.transactionOf("c")).as("taken before the request").isNull();
+        held.opened("c", false);
+        assertThat(held.transactionOf("c")).isEqualTo(1);
+        assertThat(held.transactionOf("c")).isEqualTo(2);
+        held.autoCommit("c", false);
+        assertThat(held.transactionOf("c")).isEqualTo(3);
+        held.opened("inner", true);
+        assertThat(held.transactionOf("inner")).as("a transaction inside another").isEqualTo(4);
+        assertThat(held.transactionOf("c")).isEqualTo(3);
+        held.ended("c", 1);
+        assertThat(held.transactionOf("c")).isEqualTo(5);
+        held.closed("c");
+        held.opened("c", true);
+        assertThat(held.transactionOf("c")).isEqualTo(6);
+    }
+
+    @Test
+    void sendsTheNumberWithTheStatement() throws Exception {
+        try (Connection c = dataSource.getConnection()) {
+            c.setAutoCommit(false);
+            query(c);
+            query(c);
+            c.commit();
+            query(c);
+        }
+        RequestContext.end();
+        collector.close();
+        List<Integer> numbers = new ArrayList<>();
+        for (String json : sent) {
+            new ObjectMapper().readTree(json).get("statements").forEach(s -> numbers.add(s.path("transaction").asInt()));
+        }
+        assertThat(numbers).containsExactly(1, 1, 2);
+    }
 }

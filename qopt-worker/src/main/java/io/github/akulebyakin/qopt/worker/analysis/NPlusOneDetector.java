@@ -92,6 +92,9 @@ public final class NPlusOneDetector {
             Accumulator acc = accumulators.computeIfAbsent(new Key(first.endpoint(), entry.getKey()),
                     k -> new Accumulator(first.sql()));
             acc.repeatCounts.add(repeats.size());
+            if (StatementRow.inSeparateTransactions(repeats.stream().map(request::get).toList(), threshold)) {
+                acc.ownTransactions++;
+            }
             acc.parents.merge(parent.fingerprint(), 1, Integer::sum);
             acc.parentSql.putIfAbsent(parent.fingerprint(), parent.sql());
             nearestByTable.forEach((table, row) -> {
@@ -135,7 +138,8 @@ public final class NPlusOneDetector {
                     acc.durationNanos,
                     total == 0 ? 0.0 : (double) acc.durationNanos / total,
                     acc.locations.isEmpty() ? StatementRow.Location.UNKNOWN : mostFrequent(acc.locations),
-                    parentsByTable));
+                    parentsByTable,
+                    2 * acc.ownTransactions > acc.repeatCounts.size()));
         }
         findings.sort(Comparator.comparingDouble(NPlusOneFinding::shareOfEndpointTime).reversed());
         return findings;
@@ -175,6 +179,7 @@ public final class NPlusOneDetector {
         final Map<String, String> parentSql = new HashMap<>();
         final Map<StatementRow.Location, Integer> locations = new LinkedHashMap<>();
         long durationNanos;
+        int ownTransactions;
 
         Accumulator(String sql) {
             this.sql = sql;

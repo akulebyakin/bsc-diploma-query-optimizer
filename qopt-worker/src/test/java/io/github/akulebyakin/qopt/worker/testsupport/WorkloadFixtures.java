@@ -60,11 +60,12 @@ public final class WorkloadFixtures {
             admin.update("""
                     INSERT INTO statement_event (project_id, batch_id, statement_text_id, endpoint_id,
                                                  code_location_id, request_id, started_at, duration_ns, params,
-                                                 batch_size, success)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)""",
+                                                 batch_size, success, transaction_no)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)""",
                     projectId, batchId, statementText(projectId, s.sql()), endpoint(projectId, s.endpoint()),
                     location(projectId, s.location()), s.requestId(), new Timestamp(s.startedAtEpochMillis()),
-                    s.durationNanos(), JSON.writeValueAsString(s.params()), s.batchSize(), s.success());
+                    s.durationNanos(), JSON.writeValueAsString(s.params()), s.batchSize(), s.success(),
+                    s.transaction());
         }
         // the requests and runs of the batch as the ingest service sums them up (ADR 0076)
         admin.update("""
