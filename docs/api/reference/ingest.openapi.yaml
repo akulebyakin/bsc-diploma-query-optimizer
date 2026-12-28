@@ -376,6 +376,13 @@ components:
           description: |
             How many of `rowsRead` the previous run of the same job or activity read as well, with the same values
             (ADR 0087); an estimate above 128 rows. Not above `rowsRead`; absent or null when nothing was compared
+        transaction:
+          type: [integer, 'null']
+          format: int32
+          minimum: 1
+          description: |
+            Number of the transaction within the request or run; with auto-commit every statement has its own (ADR
+            0105). Absent or null outside a request or from an older collector
     ParamShape:
       type: object
       description: Shape of one bind parameter; never its value

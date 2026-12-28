@@ -2,8 +2,8 @@
 
 Sources: PetClinic system test (E2E-1..7, [report §6](../e2e-petclinic-2026-11-27/README.md#6-defects-and-observations)),
 [`strategy.md` §9](../strategy.md#9-real-defects-found-by-the-tests), cycle 1 (2026-12-03), the owner's system test
-(2026-12-25, commit `9503a02`, DEF-27 to DEF-54, and 2026-12-27, commit `a9c4270`, DEF-55 to DEF-64; retested by
-automated tests only, DEF-63 by hand). Every row has evidence.
+(2026-12-25, commit `9503a02`, DEF-27 to DEF-54, 2026-12-27 and 2026-12-28, commit `a9c4270`, DEF-55 to DEF-64 and DEF-67 to
+DEF-82; retested by automated tests only, DEF-63 and DEF-81 by hand). Every row has evidence.
 `scripts/testing/qa-metrics.py` reads the log table: keep its columns.
 
 ## Fields
@@ -85,8 +85,24 @@ automated tests only, DEF-63 by hand). Every row has evidence.
 | DEF-64 | A held connection does not name Open Session in View as its cause ([#451](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/451)) | Minor | product | R08 | 2026-12-27 | manual system test by the owner | system | Closed | [PR 453](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/453), ADR 0098 | PASS (automated: `RunChecksTest`, `HeldConnectionsTest`, `ProblemsApiIT`) |
 | DEF-65 | Foreign keys are not checked on a copy restored from a snapshot ([#456](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/456)) | Major | product | R08 | 2026-12-28 | Experiment 1 repeated | post-merge | Closed | [PR 458](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/458), ADR 0098 | PASS (automated: `AnalysisCopyIT`) |
 | DEF-66 | An application without a name gets no mapping checks ([#457](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/457)) | Major | product | R08 | 2026-12-28 | Experiment 1 repeated | post-merge | Closed | [PR 458](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/458), ADR 0098 | PASS (automated: `CatalogChecksIT`, `MappingScannerTest`) |
+| DEF-67 | qopt changes the error that Temporal stores for an activity ([#482](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/482)) | Major | product | R09 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `StackTracesTest`, `QoptTemporalInterceptorTest`) |
+| DEF-68 | The advice for a held connection does not mention a row lock ([#483](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/483)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `RunChecksTest`) |
+| DEF-69 | A full scan by a rare value gets no index because half of the table is assumed to match ([#484](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/484)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `IndexAdvisorTest`, `JdbcAnalysisDatabaseIT`) |
+| DEF-70 | Write batching is offered only for the whole application ([#485](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/485)) | Minor | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `RequestChecksTest`, `SuggestionChangesTest`) |
+| DEF-71 | Reads in separate transactions are offered batch fetching ([#486](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/486)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `CatalogChecksIT`, `HeldConnectionsTest`) |
+| DEF-72 | An OR in the filter hides the reason of a full scan ([#487](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/487)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `FilterPredicatesTest`, `JdbcAnalysisDatabaseIT`) |
+| DEF-73 | The enum mapping advice breaks a query if the database has implicit casts ([#488](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/488)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `JdbcAnalysisDatabaseIT`, PostgreSQL 12 and 18) |
+| DEF-74 | Batch fetching is offered for the inverse side of a one-to-one ([#489](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/489)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `CatalogChecksIT`, `MappingScannerTest`) |
+| DEF-75 | An association that is LAZY in the code is reported with the advice to make it LAZY ([#490](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/490)) | Minor | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `MappingChecksTest`) |
+| DEF-76 | A query with an empty list is reported as a full scan ([#491](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/491)) | Minor | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `SqlNormalizerTest`) |
+| DEF-77 | One statement is the evidence of two eager associations ([#492](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/492)) | Minor | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `MappingChecksTest`) |
+| DEF-78 | Write batching is offered for update queries that Hibernate never batches ([#493](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/493)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `RequestChecksTest`) |
+| DEF-79 | One endpoint has a held connection problem per statement, and none in a fast test environment ([#494](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/494)) | Minor | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `RunChecksTest`, `HeldConnectionKeyMigrationIT`) |
+| DEF-80 | No full scan is found with PostgreSQL 12 to 15 ([#495](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/495)) | Major | product | R08 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `JdbcAnalysisDatabaseIT`, PostgreSQL 12) |
+| DEF-81 | qopt-local.sh report stops on macOS ([#496](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/496)) | Minor | product | R09 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (by hand with bash 3.2 in a container) |
+| DEF-82 | A duplicate index names a place in the code that has nothing to do with it ([#498](https://github.com/akulebyakin/bsc-diploma-query-optimizer/issues/498)) | Minor | product | R12 | 2026-12-28 | manual system test by the owner | system | Closed | [PR 500](https://github.com/akulebyakin/bsc-diploma-query-optimizer/pull/500), ADR 0105 | PASS (automated: `ProblemTextsTest`) |
 
-## Details of the defects DEF-18 to DEF-66
+## Details of the defects DEF-18 to DEF-82
 | Id | Cause | Fix / state |
 |---|---|---|
 | DEF-18 | `'(?:[^']\|'')*'` in `AssistantAnswer` recurses per character; a 9,940-char literal (limit 10,000) overflows the stack | possessive quantifier (PR 258); test `aRewriteWithALiteralOfTheMaximumLengthIsCheckedWithoutStackOverflow` kept. Minor: assistant is off by default |
@@ -138,6 +154,22 @@ automated tests only, DEF-63 by hand). Every row has evidence.
 | DEF-64 | the collector did not tell whether the wait was inside a transaction | it does (V46), and the finding names the setting |
 | DEF-65 | the wrapper of the restored copy did not pass on three catalog methods, and their defaults were empty | they are passed on; the methods have no defaults any more, so the compiler finds a gap |
 | DEF-66 | the collector used two names for an application without one, and the analysis matches by name (ADR 0098) | one name in the collector; reports of older collectors are matched in the analysis |
+| DEF-67 | the interceptor added two frames to every stack trace | its frames are removed from the error, its causes and suppressed exceptions; it calls the next interceptor itself |
+| DEF-68 | the check did not look for lock clauses | locked rows are a fact of the finding and change the advice |
+| DEF-69 | a plan without a value assumes equal shares | the text says so, shows the shares from `pg_stats` and names a partial index for a rare value |
+| DEF-70 | the suggestion knew only the setting | both options are shown |
+| DEF-71 | transactions were not collected | the collector numbers them (V50); the advice says what it means |
+| DEF-72 | one `OR` anywhere made the whole filter unreadable, and the reason of the join took its place | the terms next to the `OR` are read |
+| DEF-73 | implicit casts were not looked at | the comparison is planned first; if it fails, the advice covers the cast and the mapping together |
+| DEF-74 | the mapping report did not tell which side has the key | it does (`mappedBy`); the advice is a fetch in the query |
+| DEF-75 | Hibernate reports the fetch type it uses, not the one in the code | the report has both |
+| DEF-76 | the collector masked `1=0` like a value | constant conditions stay as they are |
+| DEF-77 | an association matched by table only | the key column decides |
+| DEF-78 | every repeated write was taken for one of an entity | writes of entities and update queries are told apart, also by transaction |
+| DEF-79 | the statement before the wait was part of the key | one problem per endpoint (V50) with its places; the limit is documented and can be set for a local run |
+| DEF-80 | the plan needed an option of version 16 | a prepared statement gives it from version 12 on |
+| DEF-81 | bash 3.2 takes an empty array for an unset one under `set -u` | the arrays are expanded only if set |
+| DEF-82 | every problem showed the code of its example statement | none for problems of the schema or of a setting |
 
 The state of DEF-18 to DEF-26 at the end of cycle 2 is in [05](05-execution-report.md); the log shows the current one.
 
@@ -153,6 +185,6 @@ Defined per stage as the share of defects of a type that the stage was meant to 
 
 `leakage(pre-merge) = product defects found post-merge or in the system test / all product defects`
 
-With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (57 product
-defects, 38 of them from two system tests), so a single test moves the figure a lot; the
+With the log above: see [07-metrics.md](07-metrics.md) section 3 for the computed value. The set is small (73 product
+defects, 54 of them from three system tests), so a single test moves the figure a lot; the
 value describes this project, not a rate to compare with other projects.

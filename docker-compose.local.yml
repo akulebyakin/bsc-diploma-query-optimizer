@@ -66,6 +66,8 @@ services:
       QOPT_ANALYSIS_PASSWORD: ${QOPT_ANALYSIS_PASSWORD:-}
       # a test run is short: analyse again 30 s after the previous analysis instead of 5 min
       QOPT_ANALYSIS_MIN_INTERVAL: ${QOPT_ANALYSIS_MIN_INTERVAL:-30s}
+      # a connection kept this long is a finding (C19); services of a test run answer fast, so lower it there
+      QOPT_ANALYSIS_CHECKS_HELD_CONNECTION: ${QOPT_ANALYSIS_CHECKS_HELD_CONNECTION:-1s}
 
 networks:
   collect:

@@ -30,6 +30,13 @@
     <Class name="io.github.akulebyakin.qopt.replay.snapshot.SnapshotDatabase"/>
     <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
   </Match>
+  <!-- The collected statement itself is planned, never executed: PREPARE and EXPLAIN without ANALYZE. A second statement
+       after a semicolon is refused before the call (ADR 0105). -->
+  <Match>
+    <Class name="io.github.akulebyakin.qopt.worker.analysis.JdbcAnalysisDatabase$JdbcSession"/>
+    <Method name="explainPrepared"/>
+    <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE"/>
+  </Match>
   <!-- Table and column names come from the catalog and are double-quoted; there are no other parts. -->
   <Match>
     <Class name="io.github.akulebyakin.qopt.compare.DatabaseState"/>

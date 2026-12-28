@@ -2686,6 +2686,14 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: a key for the service and the build before that repository becomes private.
 - Open questions: none.
 
+## 2026-12-28 - testing and backend role (system test: advice that did not work)
+- Done: 16 defects of a manual system test (DEF-67 to DEF-82, #482-#496, #498) fixed, ADR 0105: transactions of a
+  request are collected (V50), plans for PostgreSQL 12 to 15, advice for one-to-one, implicit casts, rare values, locks
+  and separate transactions, one held connection problem per endpoint, errors of Temporal activities unchanged. API 0.19.0.
+- Files: `qopt-collector-core`, `qopt-temporal`, `qopt-worker`, `qopt-api`, `docs/checks`, `docs/testing/qa`.
+- Next: repeat Experiment 1, since checks and advice changed; #497 (fast calls inside a transaction).
+- Open questions: none.
+
 ## 2026-12-28 - review role (e-mail addresses removed)
 - Done: the experts' addresses removed from two transcriptions and one PDF (added on 2026-10-29 by an agent in PR #23) and
   from issue #24; all files, PDFs, pictures, issues and pull requests searched for others; the rule in `AGENTS.md` is explicit.

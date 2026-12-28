@@ -1,7 +1,9 @@
 package io.github.akulebyakin.qopt.collector;
 
 import io.github.akulebyakin.qopt.protocol.ConnectionUse;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -19,6 +21,9 @@ final class HeldConnections {
     private final Set<String> manual = new HashSet<>(4);
     /** Held connections with an open transaction. */
     private final Set<String> open = new HashSet<>(4);
+    /** Number of the open transaction of a connection, given to its first statement (ADR 0105). */
+    private final Map<String, Integer> numbers = new HashMap<>(4);
+    private int transactions;
     private long heldSince;
     private long databaseNanos;
     private long workedUntil;
@@ -59,6 +64,7 @@ final class HeldConnections {
         if (!held.contains(id)) {
             return;
         }
+        numbers.remove(id);
         if (on) {
             manual.remove(id);
             open.remove(id);
@@ -80,10 +86,29 @@ final class HeldConnections {
         }
     }
 
+    /**
+     * Number of the transaction that a statement on the connection {@code id} belongs to; with auto-commit every
+     * statement is one of its own. Null for a connection that was taken before the request.
+     */
+    synchronized Integer transactionOf(String id) {
+        if (!held.contains(id)) {
+            return null;
+        }
+        Integer number = manual.contains(id) ? numbers.get(id) : null;
+        if (number == null) {
+            number = ++transactions;
+            if (manual.contains(id)) {
+                numbers.put(id, number);
+            }
+        }
+        return number;
+    }
+
     /** The transaction of the connection {@code id} was committed or rolled back, which took {@code nanos}. */
     synchronized void ended(String id, long nanos) {
         if (!held.isEmpty()) {
             open.remove(id);
+            numbers.remove(id);
             work(nanos);
         }
     }
@@ -92,6 +117,7 @@ final class HeldConnections {
     synchronized void closed(String id) {
         manual.remove(id);
         open.remove(id);
+        numbers.remove(id);
         if (!held.remove(id) || !held.isEmpty()) {
             return;
         }

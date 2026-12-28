@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import io.github.akulebyakin.qopt.commons.workload.StatementFingerprint;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisDatabase.Column;
@@ -141,7 +142,7 @@ public final class IndexAdvisor {
         }
         double part = table.estimatedRows() > 0 ? matchingRows / table.estimatedRows() : 0;
         if (range == null && part >= MAX_MATCHING_PART) {
-            return Advice.none(largePartReason(indexColumns, columns, part));
+            return Advice.none(largePartReason(table, predicates, indexColumns, columns, part));
         }
         for (Index index : existing) {
             if (covers(index, indexColumns, equality.size())) {
@@ -183,9 +184,18 @@ public final class IndexAdvisor {
         String index = existing.stream().filter(i -> i.valid() && !i.columns().isEmpty()
                         && name.equals(i.columns().get(0))).map(Index::name).findFirst()
                 .map(i -> "index " + i).orElse("an index on " + name);
-        String reason = "the filter converts " + name + " from " + column.baseType() + " to " + p.castType()
-                + ", so " + index + " cannot be used. Compare " + name + " without the conversion: bind the parameter"
-                + " as " + column.baseType();
+        String converted = "the filter converts " + name + " from " + column.baseType() + " to " + p.castType()
+                + ", so " + index + " cannot be used. ";
+        if (!column.blockingCasts().isEmpty()) {
+            return converted + "Two changes in one release: drop the implicit cast ("
+                    + column.blockingCasts().stream().map(c -> "DROP CAST (" + c + ")").collect(Collectors.joining("; "))
+                    + ") and bind the parameter as " + column.baseType()
+                    + " (Hibernate: @JdbcTypeCode(SqlTypes.NAMED_ENUM) on the attribute). One change alone breaks the"
+                    + " query: with the cast PostgreSQL cannot choose the operator, and without it a text parameter has"
+                    + " none. First check what else relies on the cast";
+        }
+        String reason = converted + "Compare " + name + " without the conversion: bind the parameter as "
+                + column.baseType();
         // enum_out is not IMMUTABLE, so PostgreSQL refuses an index on enum::text
         return column.enumType()
                 ? reason + " (Hibernate: @JdbcTypeCode(SqlTypes.NAMED_ENUM) on the attribute)"
@@ -193,13 +203,41 @@ public final class IndexAdvisor {
                         + p.castType() + ")";
     }
 
-    private static String largePartReason(List<IndexColumn> indexColumns, Map<String, Column> columns, double part) {
+    /**
+     * The planner's estimate for a parameter is the average over the values, and the collector does not send the value
+     * (ADR 0004). With uneven values the reason says so and names the index that helps a rare one (ADR 0105).
+     */
+    private static String largePartReason(Table table, List<Predicate> predicates, List<IndexColumn> indexColumns,
+                                          Map<String, Column> columns, double part) {
         String names = String.join(", ", indexColumns.stream().map(IndexColumn::name).toList());
-        String reason = "about " + Math.round(Math.min(1, part) * 100) + "% of the table matches the condition on "
-                + names + ", so an index would not be faster than reading the table";
-        return indexColumns.size() == 1 && "bool".equals(columns.get(names).baseType())
-                ? reason + ". If one of the two values is rare, a partial index for that value can help"
-                : reason;
+        String reason = "about " + percent(part) + " of the table matches the condition on " + names;
+        String result = ", so an index would not be faster than reading the table";
+        Column column = columns.get(indexColumns.getFirst().name());
+        boolean parameter = predicates.stream().anyMatch(p -> p.column().equals(column.name()) && p.paramIndex() > 0);
+        if (indexColumns.size() > 1 || !parameter) {
+            return reason + result;
+        }
+        Column.Shares shares = column.shares();
+        String partial = "CREATE INDEX ON " + quote(table.schema()) + "." + quote(table.name()) + " ("
+                + quote(column.name()) + ") WHERE " + quote(column.name()) + " = <value>";
+        if (shares == null) {
+            return "bool".equals(column.baseType()) || column.enumType()
+                    ? reason + result + ". If one of the values is rare, a partial index for that value can help: "
+                            + partial
+                    : reason + result;
+        }
+        if (shares.rarest() >= MAX_MATCHING_PART) {
+            return reason + result;
+        }
+        return reason + " on average. qopt does not see which value the query looks for: the most common one fills "
+                + percent(shares.mostCommon()) + " of the table, the rarest " + percent(shares.rarest())
+                + ". For a rare value create a partial index: " + partial + ". For the most common one no index helps";
+    }
+
+    /** With one decimal below 10%, where whole numbers hide the difference. */
+    private static String percent(double part) {
+        double value = Math.min(1, part) * 100;
+        return (value >= 10 ? String.valueOf(Math.round(value)) : String.format(Locale.ROOT, "%.1f", value)) + "%";
     }
 
     /** A prefix pattern: a parameter with a prefix-shaped execution, or a constant such as the planning literal. */

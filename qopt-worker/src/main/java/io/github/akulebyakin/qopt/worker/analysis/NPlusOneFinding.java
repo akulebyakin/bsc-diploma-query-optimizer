@@ -13,6 +13,7 @@ import java.util.Map;
  * @param shareOfEndpointTime {@code durationNanos} divided by the time of all statements of the endpoint
  * @param parentsByTable     by first table (lower case): the statement on it that most often ran nearest before the
  *                           repeats; aggregate queries are left out, they return no ids
+ * @param ownTransactions    the repeats ran in transactions of their own, so no batch can join them (ADR 0105)
  */
 public record NPlusOneFinding(
         String endpoint,
@@ -27,7 +28,8 @@ public record NPlusOneFinding(
         long durationNanos,
         double shareOfEndpointTime,
         StatementRow.Location location,
-        Map<String, Parent> parentsByTable) {
+        Map<String, Parent> parentsByTable,
+        boolean ownTransactions) {
 
     /** A statement that ran before the repeats. */
     public record Parent(String fingerprint, String sql) {
@@ -35,6 +37,15 @@ public record NPlusOneFinding(
 
     public NPlusOneFinding {
         parentsByTable = Map.copyOf(parentsByTable);
+    }
+
+    /** With repeats in one transaction, or in unknown ones. */
+    public NPlusOneFinding(String endpoint, String fingerprint, String sql, String parentFingerprint, String parentSql,
+                           long calls, int repeatMax, double repeatMedian, int affectedRequests, long durationNanos,
+                           double shareOfEndpointTime, StatementRow.Location location,
+                           Map<String, Parent> parentsByTable) {
+        this(endpoint, fingerprint, sql, parentFingerprint, parentSql, calls, repeatMax, repeatMedian,
+                affectedRequests, durationNanos, shareOfEndpointTime, location, parentsByTable, false);
     }
 
     /**
@@ -45,12 +56,12 @@ public record NPlusOneFinding(
         Parent parent = parentsByTable.get(table.toLowerCase(Locale.ROOT));
         return parent == null ? this : new NPlusOneFinding(endpoint, fingerprint, sql, parent.fingerprint(),
                 parent.sql(), calls, repeatMax, repeatMedian, affectedRequests, durationNanos, shareOfEndpointTime,
-                location, parentsByTable);
+                location, parentsByTable, ownTransactions);
     }
 
     /** The finding without a parent statement: the rows are read by their own id, not for a parent (ADR 0098). */
     public NPlusOneFinding withoutParent() {
         return new NPlusOneFinding(endpoint, fingerprint, sql, null, null, calls, repeatMax, repeatMedian,
-                affectedRequests, durationNanos, shareOfEndpointTime, location, parentsByTable);
+                affectedRequests, durationNanos, shareOfEndpointTime, location, parentsByTable, ownTransactions);
     }
 }

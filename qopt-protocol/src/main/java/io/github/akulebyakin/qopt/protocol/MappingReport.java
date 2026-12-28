@@ -108,9 +108,20 @@ public record MappingReport(
      * @param targetTable table of the associated rows (of the target entity, or of the element collection)
      * @param joinTable   join table of a many-to-many or unidirectional one-to-many association, else null
      * @param batchSize   batch size for loading the collection or target ({@code @BatchSize}), 0 if not set
+     * @param mappedBy    attribute of the target entity that owns the association; null on the owning side
+     * @param declaredFetch what the code asks for: it differs from {@code fetch} where the ORM cannot be lazy (ADR 0105)
+     * @param keyColumn   column of the loaded table that a separate query for this association compares; null if it
+     *                    has several or is unknown
      */
     public record AssociationMapping(String entity, String attribute, AssociationKind kind, Fetch fetch,
-                                     String targetTable, String joinTable, int batchSize) {
+                                     String targetTable, String joinTable, int batchSize, String mappedBy,
+                                     Fetch declaredFetch, String keyColumn) {
+
+        /** As reported before ADR 0105. */
+        public AssociationMapping(String entity, String attribute, AssociationKind kind, Fetch fetch,
+                                  String targetTable, String joinTable, int batchSize) {
+            this(entity, attribute, kind, fetch, targetTable, joinTable, batchSize, null, null, null);
+        }
 
         public AssociationMapping {
             Objects.requireNonNull(entity, "entity");
@@ -118,6 +129,14 @@ public record MappingReport(
             Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(fetch, "fetch");
             Objects.requireNonNull(targetTable, "targetTable");
+        }
+
+        /**
+         * True for the side of a one-to-one without the foreign key. The ORM has to ask the database whether there is
+         * a row, so it loads it at once and one by one.
+         */
+        public boolean inverseOneToOne() {
+            return kind == AssociationKind.ONE_TO_ONE && mappedBy != null;
         }
 
         /** True for a to-many association or element collection. */

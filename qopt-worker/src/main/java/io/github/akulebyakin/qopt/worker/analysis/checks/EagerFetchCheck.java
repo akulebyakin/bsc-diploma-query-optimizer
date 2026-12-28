@@ -1,8 +1,11 @@
 package io.github.akulebyakin.qopt.worker.analysis.checks;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +33,10 @@ import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
  * in the code (Hibernate sends both inside one call of the application). A join in the query of the owner does not
  * count: it costs no extra query, and the trace cannot tell whether the page needs the data (ADR 0085).
  *
+ * <p>Two associations can lead to the same table, as {@code Order.homeAddress} and {@code Order.workAddress}. A load
+ * counts for the association whose key column it compares; if that fits several, for the one whose owner was read
+ * before it most often, and on a tie the finding names all of them (ADR 0105).
+ *
  * <p>One finding per association, attached to the most expensive statement of that evidence. An eager mapping without
  * evidence gives no finding (ADR 0064).
  */
@@ -43,7 +50,8 @@ public final class EagerFetchCheck implements MappingCheck {
     private record Load(String fingerprint, String endpoint) {
     }
 
-    private final Map<AssociationMapping, Set<Load>> followed = new HashMap<>();
+    /** How often a load followed the owner of an association, in the order of the first load. */
+    private final Map<Load, Map<AssociationMapping, Integer>> followed = new LinkedHashMap<>();
 
     @Override
     public void acceptRequest(MappingReport report, List<StatementRow> request) {
@@ -59,10 +67,11 @@ public final class EagerFetchCheck implements MappingCheck {
             boolean caused = false;
             if (owner != null && Objects.equals(owner.location(), row.location())) {
                 for (AssociationMapping a : report.associations()) {
-                    if (a.fetch() == Fetch.EAGER && same(root.get(), table(a))
-                            && ownerTable(report, a).filter(t -> loaded.stream().anyMatch(l -> same(l, t))).isPresent()) {
-                        followed.computeIfAbsent(a, k -> new HashSet<>())
-                                .add(new Load(row.fingerprint(), row.endpoint()));
+                    if (a.fetch() == Fetch.EAGER && Mappings.sameTable(root.get(), table(a))
+                            && (a.keyColumn() == null || SqlShapes.filteredBy(row.sql(), a.keyColumn()))
+                            && ownerTable(report, a).filter(t -> loaded.stream().anyMatch(l -> Mappings.sameTable(l, t))).isPresent()) {
+                        followed.computeIfAbsent(new Load(row.fingerprint(), row.endpoint()),
+                                k -> new LinkedHashMap<>()).merge(a, 1, Integer::sum);
                         caused = true;
                     }
                 }
@@ -78,27 +87,43 @@ public final class EagerFetchCheck implements MappingCheck {
     @Override
     public List<CheckFinding> check(MappingReport report, List<FingerprintGroup> groups,
                                     Map<String, Long> endpointTotals) {
+        Map<List<AssociationMapping>, Set<Load>> loads = new HashMap<>();
+        followed.forEach((load, votes) -> {
+            int most = Collections.max(votes.values());
+            loads.computeIfAbsent(report.associations().stream()
+                    .filter(a -> votes.getOrDefault(a, 0) == most).toList(), k -> new HashSet<>()).add(load);
+        });
         List<CheckFinding> findings = new ArrayList<>();
-        for (AssociationMapping a : report.associations()) {
-            Optional<String> ownerTable = ownerTable(report, a);
-            if (a.fetch() != Fetch.EAGER || ownerTable.isEmpty()) {
-                continue;
-            }
-            Set<Load> loads = followed.getOrDefault(a, Set.of());
-            List<FingerprintGroup> evidence = groups.stream()
-                    .filter(g -> loads.contains(new Load(g.fingerprint(), g.endpoint())))
-                    .toList();
-            Mappings.costliest(evidence, g -> true).ifPresent(g -> findings.add(finding(a, g, evidence)));
-        }
+        loads.entrySet().stream()
+                .sorted(Comparator.comparingInt(e -> report.associations().indexOf(e.getKey().getFirst())))
+                .forEach(e -> {
+                    List<FingerprintGroup> evidence = groups.stream()
+                            .filter(g -> e.getValue().contains(new Load(g.fingerprint(), g.endpoint())))
+                            .toList();
+                    Mappings.costliest(evidence, g -> true)
+                            .ifPresent(g -> findings.add(finding(e.getKey(), g, evidence)));
+                });
         return findings;
     }
 
-    private static CheckFinding finding(AssociationMapping a, FingerprintGroup g, List<FingerprintGroup> evidence) {
-        String name = Mappings.simple(a.entity()) + "." + a.attribute();
+    private static CheckFinding finding(List<AssociationMapping> associations, FingerprintGroup g,
+                                        List<FingerprintGroup> evidence) {
+        AssociationMapping a = associations.getFirst();
+        String name = associations.stream().map(EagerFetchCheck::name).collect(Collectors.joining(" or "));
         long executions = evidence.stream().mapToLong(FingerprintGroup::calls).sum();
         Set<String> endpoints = evidence.stream().map(FingerprintGroup::endpoint).filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        String advice = a.collection()
+        boolean declaredLazy = a.declaredFetch() == Fetch.LAZY;
+        String advice = a.inverseOneToOne()
+                ? "fetch = FetchType.LAZY has no effect here: the foreign key is in " + a.targetTable() + ", so"
+                + " Hibernate has to look there whether " + Mappings.simple(a.entity()) + " has a row. Load it in the"
+                + " query that reads " + Mappings.simple(a.entity()) + ": JOIN FETCH or @EntityGraph. Or remove "
+                + a.attribute() + " from " + Mappings.simple(a.entity()) + " and find it by the shared id (@MapsId on "
+                + a.mappedBy() + "). Hibernate's bytecode enhancement makes it lazy as well."
+                : declaredLazy
+                ? name + " is declared LAZY, but Hibernate loads it at once. Look for @Fetch(FetchMode.JOIN) or a final"
+                + " entity class without a proxy, or load it in the query: JOIN FETCH or @EntityGraph."
+                : a.collection()
                 ? "Remove fetch = FetchType.EAGER from " + name + " (collections are LAZY by default) and load"
                 + " the collection where a use case needs it: JOIN FETCH, @EntityGraph"
                 + (a.batchSize() > 0 ? "." : ", or @BatchSize to load it for many owners at once.")
@@ -107,7 +132,8 @@ public final class EagerFetchCheck implements MappingCheck {
         List<Fact> facts = new ArrayList<>(List.of(
                 Fact.of("association", "Association", name),
                 Fact.of("kind", "Kind", a.kind()),
-                Fact.of("fetch", "Fetch", "EAGER" + (a.collection() ? "" : " (JPA default for to-one)")),
+                Fact.of("fetch", "Fetch", declaredLazy ? "EAGER, although the code says LAZY"
+                        : "EAGER" + (a.collection() ? "" : " (JPA default for to-one)")),
                 Fact.of("table", "Loaded table", table(a)),
                 Fact.of("evidence", "Seen as", "a separate query right after its owner"),
                 Fact.of("statements", "Queries loading it", evidence.size()),
@@ -133,8 +159,8 @@ public final class EagerFetchCheck implements MappingCheck {
                 .map(EntityMapping::table);
     }
 
-    private static boolean same(String a, String b) {
-        return SqlShapes.bareName(SqlShapes.unquote(a)).equalsIgnoreCase(SqlShapes.bareName(SqlShapes.unquote(b)));
+    private static String name(AssociationMapping a) {
+        return Mappings.simple(a.entity()) + "." + a.attribute();
     }
 
     private static String kindAnnotation(AssociationMapping a) {

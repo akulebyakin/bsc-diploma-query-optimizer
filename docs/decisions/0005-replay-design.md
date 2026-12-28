@@ -65,6 +65,8 @@ Workload option A, snapshot option B, with the following protocol.
 - A project without a registered snapshot cannot be analyzed for full scans or verified.
 
 ## Amendment 2026-11-01: generic plans for detection
+*Amended by ADR 0105: PostgreSQL 12 to 15 give the same plan through a prepared statement.*
+
 Full-scan detection (US2.2) does not synthesize parameter values. It plans each captured SELECT statement on the analysis copy with `EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON)` (PostgreSQL 16 or later), with the `?` placeholders written as `$1..$n`; the planner then uses default selectivities instead of values. Reasons: detection needs only the plan shape, and a generic plan needs no values, so it is cheaper and does not depend on the parameter synthesizer.
 
 Two planning aids replace a placeholder by a constant:

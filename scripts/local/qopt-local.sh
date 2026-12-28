@@ -138,10 +138,10 @@ SQL
 
 cmd_report() {
   load_env
-  local id format=()
+  local id format=() # bash 3.2 of macOS: an empty array is "unbound" with set -u, hence ${format[@]+...} below
   id="$(project_id)"
   [[ "${1:-}" == --csv ]] && format=(--csv)
-  report_sql "${format[@]}" -v id="$id" <<'SQL'
+  report_sql ${format[@]+"${format[@]}"} -v id="$id" <<'SQL'
 SELECT problem_id, type, status, endpoint, calls,
        round(total_duration_ns / 1e6, 1) AS total_ms,
        round(share_of_endpoint_time::numeric, 3) AS share,

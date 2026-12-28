@@ -274,11 +274,11 @@ class IndexAdvisorTest {
 
     @Test
     void anIndexOnAConvertedEnumColumnIsNotCalledCovering() {
-        Advice advice = cast(new Column("status", "order_status", null, null, true), "text", 5_000);
+        Advice advice = cast(new Column("status", "visit_state", null, null, true), "text", 5_000);
         assertThat(advice.candidate()).isEmpty();
-        assertThat(advice.reason()).isEqualTo("the filter converts status from order_status to text, so index"
+        assertThat(advice.reason()).isEqualTo("the filter converts status from visit_state to text, so index"
                 + " orders_status_idx cannot be used. Compare status without the conversion: bind the parameter as"
-                + " order_status (Hibernate: @JdbcTypeCode(SqlTypes.NAMED_ENUM) on the attribute)");
+                + " visit_state (Hibernate: @JdbcTypeCode(SqlTypes.NAMED_ENUM) on the attribute)");
     }
 
     @Test
@@ -310,5 +310,29 @@ class IndexAdvisorTest {
     void theEstimateOfARangeWithAParameterIsNotTrusted() {
         assertThat(IndexAdvisor.advise(OWNERS, List.of(new Predicate("created", Kind.RANGE, 1)), columns("C"),
                 NO_SHAPES, List.of(), 6_667).candidate()).isPresent();
+    }
+
+    /** The estimate for a parameter is an average; the value itself is never collected (ADR 0004, ADR 0105). */
+    @Test
+    void unevenValuesNameThePartialIndexForARareOne() {
+        Column uneven = new Column("status", "visit_state", null, null, true, List.of(),
+                new Column.Shares(0.9, 0.02));
+        Advice advice = cast(uneven, null, 10_000);
+        assertThat(advice.candidate()).isEmpty();
+        assertThat(advice.reason()).isEqualTo("about 50% of the table matches the condition on status on average. qopt"
+                + " does not see which value the query looks for: the most common one fills 90% of the table, the rarest"
+                + " 2.0%. For a rare value create a partial index: CREATE INDEX ON \"public\".\"orders\" (\"status\")"
+                + " WHERE \"status\" = <value>. For the most common one no index helps");
+
+        Column even = new Column("status", "visit_state", null, null, true, List.of(), new Column.Shares(0.5, 0.5));
+        assertThat(cast(even, null, 10_000).reason()).endsWith("not be faster than reading the table");
+    }
+
+    /** One change without the other makes PostgreSQL refuse the query. */
+    @Test
+    void anImplicitCastAndTheParameterAreChangedTogether() {
+        Column status = new Column("status", "visit_state", null, null, true, List.of("visit_state AS text"));
+        assertThat(cast(status, "text", 1).reason()).contains("Two changes in one release")
+                .contains("DROP CAST (visit_state AS text)").contains("NAMED_ENUM");
     }
 }

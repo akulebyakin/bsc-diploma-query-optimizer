@@ -417,6 +417,7 @@ Indexes (besides primary key and unique constraints):
 | `success` | boolean | yes |  |  |  | False if the statement raised an error |
 | `rows_read` | bigint |  |  |  | `((rows_read >= 0))` | Result rows the application read; NULL when the collector did not count them (ADR 0086) |
 | `rows_repeated` | bigint |  |  |  |  | How many of rows_read the previous run of the same job or activity read as well; an estimate above 128 rows, NULL if not compared (ADR 0087) |
+| `transaction_no` | integer |  |  |  | `((transaction_no >= 1))` | Number of the transaction within the request or run; with auto-commit every statement has its own; NULL outside a request or from an older collector (ADR 0105) |
 
 Table constraints:
 - `statement_event_rows_repeated_ck`: `CHECK (((rows_repeated IS NULL) OR ((rows_read IS NOT NULL) AND ((rows_repeated >= 0) AND (rows_repeated <= rows_read)))))`

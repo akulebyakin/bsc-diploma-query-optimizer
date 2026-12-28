@@ -163,6 +163,19 @@ public final class ProblemTexts {
         return methodName == null ? simple : simple + "." + methodName + "()";
     }
 
+    /**
+     * The place in code of a problem, or null for a problem of the schema or of a setting: it is attached to a
+     * statement only because every problem needs one, so the code that ran the statement has nothing to do with it.
+     */
+    public static String placeInCode(ProblemType type, String className, String methodName) {
+        return hasOwnStatement(type) ? placeInCode(className, methodName) : null;
+    }
+
+    /** Whether the statement of the problem causes it. */
+    static boolean hasOwnStatement(ProblemType type) {
+        return type != ProblemType.OPEN_SESSION_IN_VIEW && type != ProblemType.DUPLICATE_INDEX;
+    }
+
     /** True when the statement only reads ({@code SELECT} or {@code WITH}); replay is SELECT-only (ADR 0005, I-06). */
     public static boolean isReadQuery(String sql) {
         return sql != null && READ_QUERY.matcher(sql).find();

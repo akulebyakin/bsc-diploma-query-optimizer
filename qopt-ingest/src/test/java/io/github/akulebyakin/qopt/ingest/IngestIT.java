@@ -197,7 +197,7 @@ class IngestIT extends AbstractIngestIT {
         long projectId = createProject("petclinic-background", key);
         StatementEvent s = TestBatches.ownersStatement("c1");
         StatementEvent other = new StatementEvent("c1", "OTHER ReportThread.run", s.startedAtEpochMillis(),
-                s.durationNanos(), s.sql(), s.params(), s.location(), s.batchSize(), s.success(), 750L, 700L);
+                s.durationNanos(), s.sql(), s.params(), s.location(), s.batchSize(), s.success(), 750L, 700L, 2);
 
         ingest(key, body(new EventBatch(Protocol.VERSION, "petclinic", "0.1.0", 1793568000000L, 0,
                 List.of(other, TestBatches.ownersStatement("r9")), TrafficSource.APPLICATION, List.of(new RequestEvent(
@@ -208,6 +208,8 @@ class IngestIT extends AbstractIngestIT {
                 Long.class, projectId)).containsExactly(750L, null);
         assertThat(adminJdbc.queryForList("SELECT rows_repeated FROM statement_event WHERE project_id = ? ORDER BY id",
                 Long.class, projectId)).containsExactly(700L, null);
+        assertThat(adminJdbc.queryForList("SELECT transaction_no FROM statement_event WHERE project_id = ? ORDER BY id",
+                Integer.class, projectId)).containsExactly(2, null);
         assertThat(adminJdbc.queryForList("""
                 SELECT concat_ws(' ', request_id, connection_ns, connection_database_ns, idle_ns,
                                  (extract(epoch FROM idle_since) * 1000)::bigint, idle_in_transaction) FROM request_event ORDER BY 1""", String.class))

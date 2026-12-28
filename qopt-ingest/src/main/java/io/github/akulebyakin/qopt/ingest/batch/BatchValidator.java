@@ -119,6 +119,8 @@ public class BatchValidator {
             requireText(prefix + "attribute", a.attribute(), MAX_MAPPING_NAME);
             requireText(prefix + "targetTable", a.targetTable(), MAX_MAPPING_NAME);
             optionalText(prefix + "joinTable", a.joinTable(), MAX_MAPPING_NAME);
+            optionalText(prefix + "mappedBy", a.mappedBy(), MAX_MAPPING_NAME);
+            optionalText(prefix + "keyColumn", a.keyColumn(), MAX_MAPPING_NAME);
             if (a.batchSize() < 0) {
                 throw new InvalidBatchException(prefix + "batchSize is negative");
             }

@@ -1,5 +1,6 @@
 package io.github.akulebyakin.qopt.worker.analysis.checks;
 
+import io.github.akulebyakin.qopt.worker.analysis.StatementRow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -166,5 +167,58 @@ class RequestChecksTest {
         assertThat(Checks.requestChecks(off, 10)).isEmpty();
         assertThat(Checks.planChecks(off, 10_000)).isEmpty();
         assertThat(Checks.catalogChecks(off)).isEmpty();
+    }
+
+    private static String writeAdvice(String sql, boolean ownTransactions) {
+        Trace trace = new Trace();
+        for (int i = 0; i < 10; i++) {
+            trace.inTransaction(ownTransactions ? i + 1 : 1, "r1", "JOB Mailer.send", sql, i);
+        }
+        return Trace.fact(trace.run(new WriteOneByOneCheck(10)).get(0), "advice");
+    }
+
+    /** ADR 0105: hibernate.jdbc.batch_size batches changes of entities only. */
+    @Test
+    void aWriteOfTheApplicationIsNotToldToSetTheBatchSizeOfHibernate() {
+        for (String entity : List.of("update owners set city=?,version=? where id=? and version=?",
+                "delete from owners where owner_id=?")) {
+            assertThat(writeAdvice(entity, false)).contains("session.setJdbcBatchSize(30)")
+                    .contains("hibernate.jdbc.batch_size (10 to 50)");
+        }
+        for (String query : List.of("update owners set city = ? where telephone = ?",
+                "update owners o1_0 set city=? where o1_0.id=?", "update owners set visits=visits+? where id=?",
+                "delete from visits where pet_id=?")) {
+            assertThat(writeAdvice(query, false)).as(query).contains("JdbcTemplate.batchUpdate")
+                    .contains("does not apply");
+        }
+    }
+
+    @Test
+    void writesInTransactionsOfTheirOwnGetNoBatchingAdvice() {
+        for (String sql : List.of(INSERT_VISIT, "update owners set city=? where id=?")) {
+            assertThat(writeAdvice(sql, true)).contains("its own transaction").contains("on purpose")
+                    .doesNotContain("batch_size");
+        }
+        Trace trace = new Trace();
+        for (int i = 0; i < 10; i++) {
+            trace.inTransaction(i + 1, "r1", "POST /import", INSERT_VISIT, i);
+        }
+        CheckFinding finding = trace.run(new WriteOneByOneCheck(10)).get(0);
+        assertThat(finding.suggestion()).isNull();
+        assertThat(Trace.fact(finding, "no_suggestion_reason")).contains("one transaction");
+        assertThat(MappingCauses.explain(finding, MappingChecksTest.report(false, java.util.Map.of()), List.of()))
+                .isSameAs(finding);
+    }
+
+    @Test
+    void theBatchSizeOfOneSessionComesFirstIfOnlyOnePlaceNeedsIt() {
+        assertThat(writeAdvice(INSERT_VISIT, false)).contains("Only this place writes one by one");
+        StatementRow.Location other = new StatementRow.Location("com.example.Importer", "run", 3);
+        Trace two = new Trace().add("r1", "POST /import", INSERT_VISIT, 10);
+        for (int i = 0; i < 10; i++) {
+            two.add("r2", "POST /other", INSERT_VISIT, other);
+        }
+        assertThat(two.run(new WriteOneByOneCheck(10))).hasSize(2).allSatisfy(f ->
+                assertThat(Trace.fact(f, "advice")).contains("For the whole application").contains("For this place only"));
     }
 }

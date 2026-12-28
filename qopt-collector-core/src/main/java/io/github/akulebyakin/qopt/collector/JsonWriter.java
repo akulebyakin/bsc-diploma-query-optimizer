@@ -154,7 +154,13 @@ public final class JsonWriter {
             string(sb, a.targetTable()).append(',');
             field(sb, "joinTable");
             string(sb, a.joinTable()).append(',');
-            field(sb, "batchSize").append(a.batchSize());
+            field(sb, "batchSize").append(a.batchSize()).append(',');
+            field(sb, "mappedBy");
+            string(sb, a.mappedBy()).append(',');
+            field(sb, "declaredFetch");
+            string(sb, a.declaredFetch() == null ? null : a.declaredFetch().name()).append(',');
+            field(sb, "keyColumn");
+            string(sb, a.keyColumn());
             sb.append('}');
         }
         sb.append("]}");
@@ -190,6 +196,9 @@ public final class JsonWriter {
         }
         if (e.rowsRepeated() != null) {
             field(sb.append(','), "rowsRepeated").append(e.rowsRepeated());
+        }
+        if (e.transaction() != null) {
+            field(sb.append(','), "transaction").append(e.transaction());
         }
         sb.append('}');
     }

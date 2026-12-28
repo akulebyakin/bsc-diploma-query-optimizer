@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Query Optimizer Platform - web API
-  version: 0.18.0
+  version: 0.19.0
   summary: JSON API of the platform service qopt-api, used by the single page application and experiment scripts.
   contact:
     name: Query Optimizer Platform (diploma project)
@@ -3992,7 +3992,7 @@ components:
           description: '"METHOD route" of the requests that ran the statement; null outside a request'
         placeInCode:
           type: [string, 'null']
-          description: 'Recorded application frame, e.g. OwnerController.processFindForm(); null when none'
+          description: 'Recorded application frame, e.g. OwnerController.processFindForm(); null when none, and for DUPLICATE_INDEX and OPEN_SESSION_IN_VIEW, which no code location causes'
         calls:
           type: integer
           description: 'Executions of the statement counted by that run'

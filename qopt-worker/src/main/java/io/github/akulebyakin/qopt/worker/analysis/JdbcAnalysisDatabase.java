@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,12 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
 
     private static final class JdbcSession implements Session {
 
+        /** First version with {@code EXPLAIN (GENERIC_PLAN)}. */
+        private static final int GENERIC_PLAN_OPTION_VERSION = 16;
+        private static final String PREPARED = "qopt_generic_plan";
+        /** SQLState of "operator is not unique". */
+        private static final String AMBIGUOUS_FUNCTION = "42725";
+
         private final Connection connection;
 
         JdbcSession(Connection connection) {
@@ -112,16 +119,52 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
         @Override
         public String explainGenericPlan(String positionalSql) {
             String sql = singleStatement(positionalSql);
+            if (serverMajorVersion() < GENERIC_PLAN_OPTION_VERSION) {
+                return explainPrepared(sql);
+            }
             try (Statement s = connection.createStatement();
                  ResultSet rs = s.executeQuery("EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) " + sql)) {
-                StringBuilder plan = new StringBuilder();
-                while (rs.next()) {
-                    plan.append(rs.getString(1));
-                }
-                return plan.toString();
+                return text(rs);
             } catch (SQLException e) {
                 throw new AnalysisDatabaseException("EXPLAIN failed (SQLState " + e.getSQLState() + ")", e);
             }
+        }
+
+        /**
+         * The generic plan of a prepared statement, for PostgreSQL 12 to 15. It does not depend on the values, so NULL
+         * stands for each. Pruning is off, because it would leave out the partitions that no NULL can be in.
+         */
+        private String explainPrepared(String sql) {
+            try (Statement s = connection.createStatement()) {
+                s.execute("SET plan_cache_mode = force_generic_plan");
+                s.execute("SET enable_partition_pruning = off");
+                s.execute("PREPARE " + PREPARED + " AS " + sql);
+                try {
+                    int parameters;
+                    try (ResultSet rs = s.executeQuery("SELECT cardinality(parameter_types) FROM pg_prepared_statements"
+                            + " WHERE name = '" + PREPARED + "'")) {
+                        rs.next();
+                        parameters = rs.getInt(1);
+                    }
+                    String values = parameters == 0 ? "" : "(" + String.join(", ", Collections.nCopies(parameters, "NULL"))
+                            + ")";
+                    try (ResultSet rs = s.executeQuery("EXPLAIN (VERBOSE, FORMAT JSON) EXECUTE " + PREPARED + values)) {
+                        return text(rs);
+                    }
+                } finally {
+                    s.execute("DEALLOCATE " + PREPARED);
+                }
+            } catch (SQLException e) {
+                throw new AnalysisDatabaseException("EXPLAIN failed (SQLState " + e.getSQLState() + ")", e);
+            }
+        }
+
+        private static String text(ResultSet rs) throws SQLException {
+            StringBuilder plan = new StringBuilder();
+            while (rs.next()) {
+                plan.append(rs.getString(1));
+            }
+            return plan.toString();
         }
 
         @Override
@@ -149,20 +192,32 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
         @Override
         public Map<String, Column> columns(long tableOid) {
             // the database default collation is resolved through pg_database; the ICU or builtin locale column is
-            // datlocale/colllocale since PostgreSQL 17 and daticulocale/colliculocale in 16, read through to_jsonb
+            // datlocale/colllocale since PostgreSQL 17 and daticulocale/colliculocale before, read through to_jsonb;
+            // before 15 there is no datlocprovider and the default collation is always the one of libc
             String sql = """
                     SELECT a.attname, coalesce(bt.typname, t.typname),
                            CASE WHEN a.attcollation = 0 THEN NULL
-                                WHEN co.collprovider = 'd' THEN d.datlocprovider::text
+                                WHEN co.collprovider = 'd' THEN coalesce(to_jsonb(d) ->> 'datlocprovider', 'c')
                                 ELSE co.collprovider::text END,
                            CASE WHEN a.attcollation = 0 THEN NULL
                                 WHEN co.collprovider = 'd' THEN
-                                    CASE WHEN d.datlocprovider = 'c' THEN d.datcollate
+                                    CASE WHEN coalesce(to_jsonb(d) ->> 'datlocprovider', 'c') = 'c' THEN d.datcollate
                                          ELSE coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') END
                                 WHEN co.collprovider = 'c' THEN co.collcollate
                                 ELSE coalesce(to_jsonb(co) ->> 'colllocale', to_jsonb(co) ->> 'colliculocale') END,
-                           coalesce(bt.typtype, t.typtype) = 'e'
+                           coalesce(bt.typtype, t.typtype) = 'e',
+                           array(SELECT format_type(pc.castsource, NULL) || ' AS ' || format_type(pc.casttarget, NULL)
+                                 FROM pg_cast pc
+                                 WHERE pc.castsource = coalesce(bt.oid, t.oid) AND pc.castcontext = 'i'
+                                   AND coalesce(bt.typtype, t.typtype) = 'e'
+                                 ORDER BY 1),
+                           format('SELECT 1 FROM %s WHERE %I = NULL::%s', a.attrelid::regclass, a.attname,
+                                  format_type(coalesce(bt.oid, t.oid), NULL)),
+                           ps.most_common_freqs[1], ps.most_common_freqs[cardinality(ps.most_common_freqs)]
                     FROM pg_attribute a
+                    JOIN pg_class tc ON tc.oid = a.attrelid
+                    LEFT JOIN pg_stats ps ON ps.schemaname = tc.relnamespace::regnamespace::name
+                                         AND ps.tablename = tc.relname AND ps.attname = a.attname AND NOT ps.inherited
                     JOIN pg_type t ON t.oid = a.atttypid
                     LEFT JOIN pg_type bt ON bt.oid = t.typbasetype AND t.typtype = 'd'
                     LEFT JOIN pg_collation co ON co.oid = a.attcollation
@@ -174,14 +229,31 @@ public class JdbcAnalysisDatabase implements AnalysisDatabase {
                 ps.setLong(1, tableOid);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
+                        List<String> casts = strings(rs.getArray(6));
                         columns.put(rs.getString(1),
                                 new Column(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                                        rs.getBoolean(5)));
+                                        rs.getBoolean(5), casts.isEmpty() || accepted(rs.getString(7)) ? List.of()
+                                                : List.copyOf(casts), shares(rs)));
                     }
                 }
                 return columns;
             } catch (SQLException e) {
                 throw new AnalysisDatabaseException("cannot read column metadata", e);
+            }
+        }
+
+        private static Column.Shares shares(ResultSet rs) throws SQLException {
+            Float mostCommon = rs.getObject(8, Float.class);
+            return mostCommon == null ? null : new Column.Shares(mostCommon, rs.getFloat(9));
+        }
+
+        /** Whether PostgreSQL can plan the query; it is not run. */
+        private boolean accepted(String query) {
+            try (Statement s = connection.createStatement()) {
+                s.execute("EXPLAIN " + query);
+                return true;
+            } catch (SQLException e) {
+                return !AMBIGUOUS_FUNCTION.equals(e.getSQLState());
             }
         }
 

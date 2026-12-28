@@ -7,12 +7,13 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 import io.github.akulebyakin.qopt.protocol.MappingReport;
+import io.github.akulebyakin.qopt.protocol.MappingReport.AssociationMapping;
 import io.github.akulebyakin.qopt.protocol.MappingReport.EntityMapping;
 import io.github.akulebyakin.qopt.worker.analysis.AnalysisRepository.FingerprintGroup;
 import io.github.akulebyakin.qopt.worker.analysis.Fingerprints;
 
 /** Helpers of the mapping checks (ADR 0064): matching the mapping to observed statements. */
-final class Mappings {
+public final class Mappings {
 
     static final String NO_SUGGESTION = "The fix changes the mapping or a setting; the replay runs the recorded SQL,"
             + " so it cannot measure it. Restart the application with the fix: the next analysis reads the new"
@@ -37,6 +38,22 @@ final class Mappings {
         return report.entities().stream()
                 .filter(e -> SqlShapes.bareName(e.table()).toLowerCase(Locale.ROOT).equals(bare))
                 .findFirst();
+    }
+
+    /** Whether two names of a table are the same without schema, quotes and case. */
+    static boolean sameTable(String a, String b) {
+        return SqlShapes.bareName(SqlShapes.unquote(a)).equalsIgnoreCase(SqlShapes.bareName(SqlShapes.unquote(b)));
+    }
+
+    /**
+     * The one-to-one association without the foreign key that the statement loads for one owner (ADR 0105): it reads
+     * the table that holds the foreign key by that key. Empty for a report of an older collector.
+     */
+    public static Optional<AssociationMapping> inverseOneToOne(MappingReport report, String sql) {
+        return SqlShapes.firstTable(sql).flatMap(table -> report.associations().stream()
+                .filter(a -> a.inverseOneToOne() && a.keyColumn() != null && sameTable(a.targetTable(), table)
+                        && SqlShapes.filteredBy(sql, a.keyColumn()))
+                .findFirst());
     }
 
     /** A setting of the report, or "not set". */

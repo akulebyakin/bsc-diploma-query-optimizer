@@ -50,11 +50,11 @@ public record ProblemDetails(ProblemItem summary, long projectId, String query, 
     }
 
     /**
-     * The query that causes the problem, for the report of an agent; null for a problem of a setting, which is attached
-     * to a query only because every problem needs one.
+     * The query that causes the problem, for the report of an agent; null for a problem of the schema or of a
+     * setting, which is attached to a query only because every problem needs one.
      */
     public String ownQuery() {
-        return summary.type() == ProblemType.OPEN_SESSION_IN_VIEW ? null : query;
+        return ProblemTexts.hasOwnStatement(summary.type()) ? query : null;
     }
 
     /** The value of the fact {@code name}, or null. */

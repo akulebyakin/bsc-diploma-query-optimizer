@@ -22,7 +22,7 @@ final class Rows {
 
     Rows add(String requestId, String endpoint, String sql, long durationNanos) {
         rows.add(new StatementRow(nextId++, requestId, endpoint, durationNanos, sql, StatementFingerprint.of(sql), CONTROLLER,
-                1, 0, null, null, "petclinic"));
+                1, 0, null, null, "petclinic", null));
         return this;
     }
 

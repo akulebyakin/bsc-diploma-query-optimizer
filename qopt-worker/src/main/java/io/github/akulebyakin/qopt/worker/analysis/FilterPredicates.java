@@ -2,15 +2,14 @@ package io.github.akulebyakin.qopt.worker.analysis;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Reads the simple predicates of a scan's {@code Filter} as PostgreSQL prints it, e.g.
- * {@code ((visit_date >= $1) AND (description = $2))} or {@code (last_name ~~ like_escape($1, $2))}. Only a
- * conjunction of {@code column op value} terms is understood; a filter with {@code OR} gives no predicates, and terms
- * that compare two columns or use other operators are left out.
+ * {@code ((visit_date >= $1) AND (description = $2))} or {@code (last_name ~~ like_escape($1, $2))}. Only
+ * {@code column op value} terms joined by {@code AND} at the top level are understood; a term with {@code OR}, one
+ * that compares two columns and one with another operator are left out.
  */
 public final class FilterPredicates {
 
@@ -53,17 +52,13 @@ public final class FilterPredicates {
     private FilterPredicates() {
     }
 
-    /** Predicates of the filter; empty if the filter is null, contains OR, or has no supported term. */
+    /** Predicates of the filter; empty if the filter is null or has no supported term. */
     public static List<Predicate> parse(String filter, String alias) {
         if (filter == null) {
             return List.of();
         }
-        Optional<List<String>> terms = conjuncts(stripParens(filter.strip()));
-        if (terms.isEmpty()) {
-            return List.of();
-        }
         List<Predicate> predicates = new ArrayList<>();
-        for (String term : terms.get()) {
+        for (String term : conjuncts(stripParens(filter.strip()))) {
             Matcher m = TERM.matcher(stripParens(term));
             if (!m.matches() || (m.group(1) != null && !m.group(1).equals(alias))) {
                 continue;
@@ -94,14 +89,14 @@ public final class FilterPredicates {
 
     /**
      * Columns of {@code alias} that the condition compares for equality with a column of another table, e.g. of
-     * {@code (v.pet_id = p.id)}; empty if the condition is null or contains OR.
+     * {@code (v.pet_id = p.id)}; empty if the condition is null.
      */
     static List<Predicate> joinColumns(String condition, String alias) {
         if (condition == null || alias == null) {
             return List.of();
         }
         List<Predicate> columns = new ArrayList<>();
-        for (String term : conjuncts(stripParens(condition.strip())).orElse(List.of())) {
+        for (String term : conjuncts(stripParens(condition.strip()))) {
             Matcher m = EQUAL_COLUMNS.matcher(stripParens(term));
             if (!m.matches()) {
                 continue;
@@ -115,8 +110,34 @@ public final class FilterPredicates {
         return columns;
     }
 
-    /** Splits on top-level AND; empty if a top-level or nested OR is present. */
-    static Optional<List<String>> conjuncts(String expression) {
+    /** Whether a part of the filter was left out by {@link #parse} because of an {@code OR}. */
+    static boolean hasAlternatives(String filter) {
+        String expression = filter == null ? "" : stripParens(filter.strip());
+        return conjuncts(expression).size() < split(expression, " AND ").size();
+    }
+
+    /** The terms joined by top-level {@code AND}; one with an {@code OR}, nested or not, is left out. */
+    static List<String> conjuncts(String expression) {
+        if (split(expression, " OR ").size() > 1) {
+            return List.of();
+        }
+        return split(expression, " AND ").stream().filter(term -> !containsOr(term)).toList();
+    }
+
+    private static boolean containsOr(String term) {
+        boolean quoted = false;
+        for (int i = 0; i < term.length(); i++) {
+            if (term.charAt(i) == '\'') {
+                quoted = !quoted;
+            } else if (!quoted && term.startsWith(" OR ", i)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Splits on {@code operator} outside parentheses and quotes. */
+    private static List<String> split(String expression, String operator) {
         List<String> parts = new ArrayList<>();
         int depth = 0;
         int start = 0;
@@ -131,15 +152,13 @@ public final class FilterPredicates {
                 depth++;
             } else if (c == ')') {
                 depth--;
-            } else if (expression.startsWith(" OR ", i)) {
-                return Optional.empty();
-            } else if (depth == 0 && expression.startsWith(" AND ", i)) {
+            } else if (depth == 0 && expression.startsWith(operator, i)) {
                 parts.add(expression.substring(start, i));
-                start = i + 5;
+                start = i + operator.length();
             }
         }
         parts.add(expression.substring(start));
-        return Optional.of(parts);
+        return parts;
     }
 
     /** Removes parentheses that enclose the whole expression. */
