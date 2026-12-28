@@ -20,7 +20,7 @@ import java.util.Objects;
  * @param rowsRepeated         how many of {@code rowsRead} the previous run of the same background work read as well, with
  *                             the same values; an estimate above 128 rows. Null if there is nothing to compare (ADR 0087)
  * @param transaction          number of the transaction within the request or run, so that statements of one transaction
- *                             have the same; null outside a request or from an older collector (ADR 0105)
+ *                             have the same; null with auto-commit, outside a request or from an older collector (ADR 0105)
  */
 public record StatementEvent(
         String requestId,

@@ -2721,9 +2721,16 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Next: none.
 - Open questions: none.
 
+## 2026-12-28 - backend role (transactions that prove nothing)
+- Done: two regressions of ADR 0105 (DEF-83, DEF-84, #505, #506): statements with auto-commit get no transaction number, Open
+  Session in View counts as one session, and the `GROUP BY` fix keeps its parent statement for the replay. V51 (comment).
+- Files: `HeldConnections`, `NPlusOneDetector`, `AnalysisService`.
+- Next: the full check of the PetClinic demo with the new library.
+- Open questions: none.
+
 ## 2026-12-28 - backend and frontend role (test result: the whole request)
 - Done: a verification measures the time of each query in its runs; the result page compares one request before and
   after, query by query with a total, plans closed below (ADR 0108, API 0.22.0). Queries per request of a batch write fixed.
 - Files: `qopt-replay`, `qopt-worker`, `qopt-api`, `qopt-web`, `docs/api`, `docs/ux`, `docs/database/design.md`.
-- Next: visual snapshots of SCR-09 after the redesign.
+- Next: none.
 - Open questions: none.

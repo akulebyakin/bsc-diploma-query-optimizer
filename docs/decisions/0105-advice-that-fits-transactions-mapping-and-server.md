@@ -22,7 +22,7 @@ the database has. The plan checks needed PostgreSQL 16.
 
 | Subject | Decision |
 |---|---|
-| Transaction | the collector numbers the transactions of a request (`StatementEvent.transaction`, V50). Repeated statements that each have their own get no batch fetching, `JOIN FETCH` or batch size; the text says that this can be on purpose |
+| Transaction | the collector numbers the transactions of a request (`StatementEvent.transaction`, V50). Repeated statements that each have their own get no batch fetching, `JOIN FETCH` or batch size; the text says that this can be on purpose. Two cases are no evidence (DEF-83): auto-commit, which gets no number, and Open Session in View, where one session lives through all transactions of the request |
 | Filter with `OR` | the terms joined by `AND` are read, a term with `OR` is left out. If none is left, the finding says so and does not take the reason from the join |
 | Enum compared as text | the comparison of two enum values is planned on the analysis database. If an implicit cast makes it ambiguous, the advice is `DROP CAST` and `NAMED_ENUM` in one release |
 | Share of a value | values are never collected, so the finding shows the shares of the most common and the rarest value (`pg_stats`) and names a partial index for the case of a rare one |
@@ -36,6 +36,7 @@ the database has. The plan checks needed PostgreSQL 16.
 
 ## Consequences
 - Deploy the platform before the new collector: an older ingest rejects the new fields.
+- Code that reads with auto-commit and without a shared session still gets the usual advice for an N+1.
 - With an older collector the transaction, the side of a one-to-one and the constant condition stay unknown, and the
   advice is the one from before.
 - A copy restored from a snapshot still runs on PostgreSQL 16 to 18; versions 12 to 15 are for an own analysis database.

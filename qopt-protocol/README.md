@@ -14,7 +14,7 @@ Contract between the collector (`qopt-collector-core`, used by both starters) an
 - `appVersion` is optional (ADR 0090): the version of the application, at most 100 characters. An ingest service older than it answers `400`.
 - `rowsRead` is optional (ADR 0086): result rows the application read; absent when the result was still open at sending or is not counted.
 - `rowsRepeated` and `connection` are optional (ADR 0087). `rowsRepeated`: how many of `rowsRead` the previous run of the same job or activity read as well; the rows are compared inside the application. `connection`: the use of a connection with the most time without SQL, for uses of 0.1 s or more.
-- `transaction` is optional (ADR 0105): number of the transaction within the request. In a mapping report an association has optionally `mappedBy`, `declaredFetch` and `keyColumn`.
+- `transaction` is optional (ADR 0105): number of the transaction within the request; absent with auto-commit. In a mapping report an association has optionally `mappedBy`, `declaredFetch` and `keyColumn`.
 
 ## Privacy (US1.4, NFR4)
 `sql` has inline literals replaced by `?`. Bind values are never sent; each parameter is described only by `ParamShape`. Adding a field that carries a value requires a new ADR.
