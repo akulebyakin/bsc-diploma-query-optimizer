@@ -2671,3 +2671,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web` (`shared/ui/CodeLine` and the pages above).
 - Next: lighter problem page, mockup first.
 - Open questions: none.
+
+## 2026-12-28 - operations role (PetClinic deploys itself)
+- Done: a merge into `main` of `petclinic-qopt-demo` deploys PetClinic on the server (1 min 27 s, measured); only the
+  owner may merge there; testers have their own branch `usability-test`.
+- Files: `docs/backend/deployment.md` 11.9.
+- Next: a key for the service and the build before that repository becomes private.
+- Open questions: none.

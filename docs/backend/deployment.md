@@ -409,16 +409,23 @@ PostgreSQL and a small client feed the project `petclinic-live` ([`docs/realtime
 | | |
 |---|---|
 | Address | <https://petclinic.kulebiakin.com>, name `andrei`; Traefik asks for the password (basic authentication). DNS: `A` record, DNS only |
-| Coolify | application `qopt-live-demo` beside `qopt-platform`: build pack Docker Compose, base directory `/`, file `/compose.server.yml`, pinned commit; automatic deployment off |
+| Coolify | application `qopt-live-demo` beside `qopt-platform`: build pack Docker Compose, base directory `/`, file `/compose.server.yml`, latest commit of `main` |
 | Setting | "Escape special characters in labels" off; with it the address answers `503` |
 | Variables | `QOPT_URL`, `LIVE_DEMO_PROJECT_KEY` (access key of the project), `LIVE_DEMO_DB_PASSWORD` (random), `PETCLINIC_DOMAIN`, `PETCLINIC_PASSWORD` (to look it up; nothing reads it), `PETCLINIC_BASIC_AUTH` (`name:{SHA}hash` of it) |
 | New password | change `PETCLINIC_PASSWORD` and `PETCLINIC_BASIC_AUTH`, deploy |
-| Update | set the new commit, deploy; a changed table is a new Flyway file in `demo/migrations` |
+| Update | merge into `main`: the Coolify service `petclinic-autodeploy` looks at the branch every 15 s and starts the deployment; a changed table is a new Flyway file in `demo/migrations` |
+| Who may merge | the owner only (ruleset `main only by owner`), because a merge runs code on the server |
+| Time | 1 min 27 s from the merge to the new version, 32 s of them without an answer (measured without a change of the Java code) |
+| Automatic deployment off | stop `petclinic-autodeploy` in Coolify; its token can only start deployments |
 | New key | create it on the project's Connection page, change the variable, deploy; without a valid key the collector logs refused batches |
-| Undo | stop that application |
+| Undo | stop `petclinic-autodeploy`, then `qopt-live-demo` |
 
 Until 2026-12-28 it was the unchanged PetClinic of `deploy/live-demo/` (last in commit `860b756`); its volume
 `petclinic-data` is still on the server.
+
+Coolify's own webhook is not used: Cloudflare Access stands in front of Coolify and turns GitHub away. The service reads
+the public repository without signing in; a private one needs a key for it and for the build.
+Testers clone the branch `usability-test`, which keeps every planted problem.
 
 The generator of synthetic batches (container `qopt-live-demo`, 2026-12-08) was stopped and its folder
 `/srv/qopt/live-demo` deleted on 2026-12-27. `scripts/demo/live-demo-server.sh` can start it again; its data are random.
