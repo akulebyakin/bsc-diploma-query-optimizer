@@ -880,9 +880,7 @@ class ApiExamplesIT extends AbstractApiIT {
         String content = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(String.valueOf(result.getResponse().getStatus())).as("%s: %s", operationId, content)
                 .isEqualTo(status);
-        // links to GitHub lead to the stub, whose port differs on every run
-        JsonNode body = content.isEmpty() ? null
-                : JSON.readTree(content.replace(GitHubStub.url(), "https://github.com"));
+        JsonNode body = content.isEmpty() ? null : JSON.readTree(content);
         String mediaType = result.getResponse().getContentType() == null ? null
                 : MediaType.parseMediaType(result.getResponse().getContentType()).getSubtype().contains("problem")
                 ? "application/problem+json" : "application/json";

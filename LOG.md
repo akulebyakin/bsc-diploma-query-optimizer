@@ -2712,3 +2712,11 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
   `docs/api`.
 - Next: check the links in production on `petclinic-live`.
 - Open questions: none.
+
+## 2026-12-28 - testing role (two nightly tests that failed)
+- Done: `ProjectAccessIT` knows the operations only for an owner or an administrator and the required parameter of
+  `/live/queries` (the access rules were right); `ApiExamplesIT` no longer depends on the random name, port and field
+  order of the GitHub App manifest.
+- Files: `ProjectAccessIT`, `ExampleFiles`, `GitHubApp` (sorted manifest), three examples in `docs/api/examples`.
+- Next: none.
+- Open questions: none.
