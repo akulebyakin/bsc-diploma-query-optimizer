@@ -2671,3 +2671,10 @@ Append-only session journal. Newest entry at the bottom. Format: date - role - d
 - Files: `qopt-web` (`shared/ui/CodeLine` and the pages above).
 - Next: lighter problem page, mockup first.
 - Open questions: none.
+
+## 2026-12-28 - review role (issues on GitHub)
+- Done: 13 outdated issues closed (#4, #5, #7, #10-#12, #14, #17, #18, #24, #25, #27, #199), #64 and #214 brought up to
+  date, issues for DEF-24 (#478) and DEF-25 (#479); DEF-21 and DEF-22 closed in the defect log, US6.1 marked as built.
+- Files: `docs/testing/qa`, `docs/testing/report/technical-report.md`, `docs/ux/ux-specification.md`.
+- Next: fix DEF-24 in the UX specification.
+- Open questions: #1, #2 and #26 (done or dropped?).

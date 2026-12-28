@@ -1231,7 +1231,7 @@ Problems found and changes made:
 | US5.1 | SC2.1 | SCR-05 | E-03 to E-05, ERR-11 |
 | US5.2 | SC3.1-SC3.4 | SCR-09, SCR-10 | V-10, V-11, ERR-09, I-08, S-04, S-05, C-04 |
 | US5.3 | SC3.3 | SCR-09 (details) | - |
-| US6.1 | - | SCR-15 (planned) | - |
+| US6.1 | - | SCR-15 | - |
 | US7.1 | SC1.2-SC1.4 | SCR-02, SCR-03, SCR-04 | V-04, V-05, ERR-03, ERR-04, C-01, C-02, S-01 |
 | US7.2 | SC3-E3 | SCR-01, SCR-13, SCR-14 | V-01 to V-03, V-13 to V-15, ERR-01, ERR-02, ERR-16, ERR-17, C-05, I-09 |
 
